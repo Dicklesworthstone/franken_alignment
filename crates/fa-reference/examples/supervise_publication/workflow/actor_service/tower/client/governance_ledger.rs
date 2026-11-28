@@ -26,7 +26,7 @@ pub(super) fn matches(value: &Json, request: &TowerRequest, envelope: &Json) -> 
 }
 
 pub(super) fn refused_matches(value: &Json, request: &TowerRequest, envelope: &Json) -> bool {
-    if !matches!(request.verb, Verb::Ledger | Verb::Findings) {
+    if !matches!(request.verb, Verb::Ledger | Verb::Findings | Verb::Cost) {
         return true;
     }
     if value.get("type").and_then(Json::as_str) != Some("PublicationRefusal")

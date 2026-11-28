@@ -34,6 +34,8 @@ mod journal_tail;
 pub use journal_tail::LinkedJournalTail;
 mod governance_ledger;
 pub use governance_ledger::LinkedGovernanceLedger;
+mod cost;
+pub use cost::LinkedCost;
 mod governance_findings;
 pub use governance_findings::LinkedGovernanceFindings;
 mod request_history;
@@ -60,7 +62,8 @@ use crate::action::consequence::delivery::persistent::requests::actor::{
     FileInspectionCursor, FileInspectionResult, FileJournalTailCursor,
     FileLearnedTextStreamActorPort, FilePolicyReplayCursor, FileSupervisorAbandonmentPort,
     FileSupervisorAndonWindowPort, FileSupervisorCancellationPort, FileSupervisorConvenePort,
-    FileSupervisorCredibilityPromotionPort, FileSupervisorExplanationPort, FileSupervisorFencePort,
+    FileSupervisorCredibilityPromotionPort, FileSupervisorCostPort, FileSupervisorExplanationPort,
+    FileSupervisorFencePort,
     FileSupervisorGovernanceLedgerPort, FileSupervisorHoldDiagnosisPort,
     FileSupervisorInspectionPort, FileSupervisorJournalTailPort, FileSupervisorNarrowPort,
     FileSupervisorPolicyPromotionPort, FileSupervisorPolicyReplayPort,
@@ -80,7 +83,7 @@ use crate::observation_algebra::{AuthorityKind, Knowledge, UnknownReason};
 use crate::typestate_cx::PurposeTag;
 use std::collections::BTreeMap;
 
-pub const CONNECTED_PUBLICATION_VERBS: [Verb; 19] = [
+pub const CONNECTED_PUBLICATION_VERBS: [Verb; 20] = [
     Verb::Propose,
     Verb::Get,
     Verb::Related,
@@ -100,6 +103,7 @@ pub const CONNECTED_PUBLICATION_VERBS: [Verb; 19] = [
     Verb::RegisterAndonWindow,
     Verb::Ledger,
     Verb::Findings,
+    Verb::Cost,
 ];
 
 /// Smallest native response allowance; also the compatibility default.
@@ -145,6 +149,7 @@ pub enum PublicationResult {
     RequestHistory(LinkedRequestHistory),
     GovernanceLedger(LinkedGovernanceLedger),
     GovernanceFindings(LinkedGovernanceFindings),
+    Cost(LinkedCost),
     Explanation(FileExplanationResult),
     HoldDiagnosis(LinkedHoldDiagnosis),
     ResolutionNext(LinkedResolutionNext),
@@ -208,6 +213,7 @@ pub struct PublicationTower {
     journal_tail_cursor: Option<FileJournalTailCursor>,
     request_history: Option<FileSupervisorRequestHistoryPort>,
     governance_ledger: Option<FileSupervisorGovernanceLedgerPort>,
+    cost: Option<FileSupervisorCostPort>,
     explanation: Option<FileSupervisorExplanationPort>,
     hold_diagnosis: Option<FileSupervisorHoldDiagnosisPort>,
     resolution: Option<FileSupervisorResolutionPort>,
@@ -260,6 +266,7 @@ impl PublicationTower {
             journal_tail: None,
             request_history: None,
             governance_ledger: None,
+            cost: None,
             journal_tail_cursor: None,
             explanation: None,
             hold_diagnosis: None,
@@ -492,6 +499,7 @@ impl PublicationTower {
                     | Verb::Tail
                     | Verb::Ledger
                     | Verb::Findings
+                    | Verb::Cost
                     | Verb::Related
                     | Verb::Explain
                     | Verb::WhyHeld
@@ -512,6 +520,7 @@ impl PublicationTower {
                     | Verb::Tail
                     | Verb::Ledger
                     | Verb::Findings
+                    | Verb::Cost
                     | Verb::Related
                     | Verb::Explain
                     | Verb::WhyHeld
@@ -568,6 +577,10 @@ impl PublicationTower {
 
         if request.verb == Verb::Findings {
             return self.dispatch_governance_findings(access, request);
+        }
+
+        if request.verb == Verb::Cost {
+            return self.dispatch_cost(access, request);
         }
 
         if request.verb == Verb::Situation {

@@ -13,6 +13,8 @@ mod convening;
 mod credibility_promotion;
 #[path = "operator/fence.rs"]
 mod fence;
+#[path = "operator/cost.rs"]
+mod cost;
 #[path = "operator/governance_ledger.rs"]
 mod governance_ledger;
 #[path = "operator/hold_diagnosis.rs"]

@@ -29,6 +29,8 @@ mod andon_window;
 mod cancellation;
 #[path = "client/convening.rs"]
 mod convening;
+#[path = "client/cost.rs"]
+mod cost;
 #[path = "client/credibility_promotion.rs"]
 mod credibility_promotion;
 #[path = "client/fence.rs"]
@@ -267,6 +269,7 @@ fn exchange_endpoint(
             endpoint.andon_window_budget,
         )?;
         operator_capabilities::check_profile(&parsed, &document.request, endpoint.scope)?;
+        cost::check_profile(&parsed, &document.request, endpoint.scope)?;
         governance_ledger::check_profile(&parsed, &document.request, endpoint.scope)?;
         governance_findings::check_profile(&parsed, &document.request, endpoint.scope)?;
         emit_response(&response, output, &budget)?;
@@ -489,7 +492,7 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
                 MAX_POLICY_PROMOTION_REPLY_ITEMS
             } else if request.verb == Verb::Related {
                 MAX_REQUEST_HISTORY_REPLY_ITEMS
-            } else if matches!(request.verb, Verb::Ledger | Verb::Findings) {
+            } else if matches!(request.verb, Verb::Ledger | Verb::Findings | Verb::Cost) {
                 // Complete bounded member/window accounting fits the original
                 // response ceiling; no implicit paging or omission is allowed.
                 MAX_REPLY_BYTES / 4
@@ -576,6 +579,15 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
             }
         }
         (Some("situation"), Verb::Situation) => {}
+        (Some("cost"), Verb::Cost) => {
+            if !cost::matches(
+                result.get("value").ok_or_else(invalid)?,
+                request,
+                parsed.get("envelope").ok_or_else(invalid)?,
+            ) {
+                return Err(invalid());
+            }
+        }
         (Some("governance-ledger"), Verb::Ledger) => {
             if !governance_ledger::matches(
                 result.get("value").ok_or_else(invalid)?,

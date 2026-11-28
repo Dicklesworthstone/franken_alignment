@@ -181,10 +181,20 @@ Eight regression tests are written in
 Five compile-fail examples cover snapshot construction, permit conversion,
 grant cloning, actor provisioning, and host access through the port.
 
-The implementation and tests were source-reviewed, but **these tests and
-compile-fail examples were not compiled or executed during this implementation
-session** because the execution environment became unavailable. This document
-does not record a passing test or qualification result.
+The native and Tower implementation, the eight native regression tests, the
+seven Tower regression tests and the existing operator-capability integration
+target passed targeted type-checking with qualified `nightly-2026-09-08`:
+
+```text
+cargo +nightly-2026-09-08 check -p fa-reference \
+  --test file_cost --test tower_cost --test tower_operator_capabilities
+```
+
+The executable test build was killed by SIGKILL during library code generation,
+before any test ran. The host then became unavailable again before broader
+checks could be confirmed. The five compile-fail examples and runtime behavior
+remain unexecuted; targeted type-checking does not replace runtime, Clippy or
+canonical RCH qualification.
 
 ## Implementation references
 

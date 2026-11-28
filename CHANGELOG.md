@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-28 · Connect logical Cost to live Tower operators
+
+- Connect `cost` to separately granted original-owner observations and sealed
+  `fa.cost/1` responses with exact scope, basis and logical counter semantics.
+- Add explicit finite operator profile selection, no-spend capability discovery,
+  retained service custody and strict authenticated client response validation.
+- Add seven Tower, five service and seven client regressions; preserve complete
+  operator-capability coverage and document the executable request workflow.
+- Targeted native/Tower integration type-checking passed with the qualified
+  nightly. Runtime code generation was killed; broader executable qualification
+  remains pending after repeated host outages.
+
 ## 2026-11-28 · Expose original numerical cost through finite disclosure
 
 - Add a separate original-owner Cost port with finite shared query spending,

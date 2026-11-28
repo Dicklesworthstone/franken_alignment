@@ -178,6 +178,10 @@ deployment's values:
     "queries": 32,
     "disclosure": "recorded_governance_accounting"
   },
+  "cost": {
+    "queries": 16,
+    "disclosure": "recorded_logical_cost"
+  },
   "hold_diagnosis": {
     "queries": 32,
     "disclosure": "recorded_publication_state"
@@ -198,7 +202,7 @@ deployment's values:
 ```
 
 The schema is closed: missing required fields, duplicate fields and unknown
-fields fail. `journal_tail`, `request_history`, `governance_ledger`, `hold_diagnosis`, `policy_replay`,
+fields fail. `journal_tail`, `request_history`, `governance_ledger`, `cost`, `hold_diagnosis`, `policy_replay`,
 `review_explanation`, `resolution`, `cancellation`, `abandonment`, `narrowing`, `convening`, `policy_promotion`, `credibility_promotion`
 and `fence` are independently optional;
 omitting one or setting it to `null` keeps that capability
@@ -230,7 +234,7 @@ grant and does not enable an otherwise disabled operation.
 
 Inspection and explanation have separate allowances, each bounded by the
 original native maximum of 1,024 queries. At least one of inspection, admission
-explanation, journal Tail, request history, governance accounting, recorded-state diagnosis, completed-review explanation,
+explanation, journal Tail, request history, governance accounting, logical cost, recorded-state diagnosis, completed-review explanation,
 policy replay, receipt reconciliation, undispatched-request cancellation,
 Unknown disposition, ordinary target restriction, explicit held-review convening,
 independent policy/credibility promotion or
@@ -271,6 +275,19 @@ ledger-only profile may disable the other capabilities. The authenticated
 explicit-document client checks complete scope, basis and report consistency
 before printing or sending the next supplied request. See
 [governance ledger observation](TOWER_GOVERNANCE_LEDGER.md).
+
+The optional `cost` object requires exactly `queries` (1–1,024) and
+`disclosure: "recorded_logical_cost"`. It enables `cost` with null arguments
+on the original run address, including native and learned observation mounts.
+It reads existing acknowledged numerical counters without generation, replay
+or source capture. Native numerical and monitoring totals preserve cumulative
+work; learned active and cumulative counters remain separate. An uninstalled
+numerical source stays Unknown, and physical latency, currency and complete
+control overhead are unmeasured. A cost-only profile may disable the other
+capabilities. Its original finite grant survives reconnects and resident
+handoffs. The client validates scope, exact basis, decimal counters and explicit
+time-scope markers before output or another request. See the
+[Cost query and request example](TOWER_COST.md).
 
 The optional `request_history` object requires exactly `queries` (1–1,024),
 `max_history_events` (1–4,096), `max_reviews` (1–2,048) and

@@ -1,6 +1,6 @@
 # Durable publication through the Tower
 
-On Unix, `fa_reference::tower::publication::PublicationTower` connects seventeen
+On Unix, `fa_reference::tower::publication::PublicationTower` connects twenty
 registered operations to an original `FileActorPort<FileOversight>`: `propose`,
 `get`, `precheck`, actor or operator `capabilities`, and separately granted operator `situation`,
 historical admission or separately granted completed-review `explain`, candidate `policy-replay`,
@@ -10,8 +10,9 @@ or explicit Unknown disposition through `next` and `resolve`, independently
 granted target-ceiling restriction through `next` and `narrow`, explicit
 ordinary held-review admission through `next` and `convene`, separately granted
 original journal `tail`, request-to-review `related`, recorded governance
-`ledger`, independently approved policy `promote`, and original-domain `fence`
-through its restricted control mount.
+`ledger` and supported `findings`, original logical `cost`, independently
+approved policy or credibility `promote`, explicit `register-andon-window`,
+and original-domain `fence` through its restricted control mount.
 It uses the same `TowerRequest`, verb vocabulary
 and sixteen-field response envelope as the [snapshot Tower](TOWER_REFERENCE.md).
 The original file owner supplies durable intake, exact proposal binding,
@@ -32,6 +33,11 @@ finite disclosure grant to the original owner's helper credibility and Andon
 accounting. The read preserves its acknowledged scope and cut, consumes no
 source or model work, and grants no evaluation or publication authority. The
 imported snapshot Tower remains unsupported for this live observation.
+
+The [logical Cost contract](TOWER_COST.md) connects a separate finite grant to
+the original native or learned numerical owner. It exposes actual recorded
+logical work at one acknowledged cut, preserves cumulative/reset semantics,
+and keeps physical costs and complete control overhead Unknown.
 
 ## Mount one actor session
 
@@ -119,14 +125,15 @@ This mode is supported by ordinary, learned and generated observer,
 reconciliation and control mounts. It returns the sealed
 `PublicationResult::OperatorCapabilities` with wire kind
 `operator-capabilities` and schema `fa.operator-capabilities/1`. Its fixed
-fifteen entries describe the mount's original supervisor roles:
+eighteen entries describe the mount's original supervisor roles:
 
 | Capability | Native routes | Required caller purpose |
 |---|---|---|
 | `situation` | `situation` | Operator observation |
 | `journal_tail` | `tail` | Operator observation |
 | `request_history` | `related` | Operator observation |
-| `governance_ledger` | `ledger` | Operator observation |
+| `governance_ledger` | `ledger`, `findings` | Operator observation |
+| `cost` | `cost` | Operator observation |
 | `admission_explanation` | `explain` | Operator observation |
 | `review_explanation` | `explain` | Operator observation |
 | `hold_diagnosis` | `why-held` | Operator observation |
@@ -138,6 +145,8 @@ fifteen entries describe the mount's original supervisor roles:
 | `fence` | `fence` | `Permit` |
 | `policy_replay` | `policy-replay` | `Experiment` |
 | `policy_promotion` | `next`, `promote` | `Permit` |
+| `credibility_promotion` | `next`, `promote` | `Permit` |
+| `andon_window` | `next`, `register-andon-window` | `Permit` |
 
 `configuration` is a Known observation with `origin: "host_registration"` and
 the exact versioned registration. Each entry separately reports the registered
@@ -343,7 +352,7 @@ connect that owner to the same separately granted operator operations:
 
 | Constructor | Available profile |
 |---|---|
-| `new_generated_observer` | Operator capability discovery, original inspection, journal tail, request history, governance accounting, admission/completed-review explanation, hold diagnosis and policy comparison |
+| `new_generated_observer` | Operator capability discovery, original inspection, journal tail, request history, governance accounting, logical cost, admission/completed-review explanation, hold diagnosis and policy comparison |
 | `new_generated_reconciliation_operator` | The same reads and explicitly granted original receipt reconciliation through `next` / `resolve` |
 | `new_generated_control_operator` | The same operations plus separately granted undispatched cancellation, Unknown abandonment, target narrowing and admission fencing |
 
@@ -914,6 +923,12 @@ credibility and Andon sections distinguish absent subsystems from configured
 empty ledgers and retain complete bounded summaries. The
 [governance ledger contract](TOWER_GOVERNANCE_LEDGER.md) defines the disclosure,
 decimal integer encoding and original finite-query lifetime.
+
+The `cost` body seals the original query and acknowledged numerical basis.
+Its exact decimal counters retain their native meanings and active/cumulative
+scope markers. An absent numerical source remains Unknown; physical latency,
+currency and complete control overhead are always unobserved. The
+[Cost contract](TOWER_COST.md) specifies finite custody and client validation.
 
 The `policy-replay` body preserves its sealed original policy comparison and
 native journal revision, control sequence, policy generation/epoch and recorded

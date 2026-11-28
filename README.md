@@ -396,6 +396,13 @@ or another request. Observation supplies no publication authority and does not
 verify label truth or population calibration. Native, Tower and real-socket
 regression sources are authored; RCH execution qualification remains pending.
 
+The [original logical Cost query](docs/TOWER_COST.md) connects native and learned
+numerical accounting to an explicit finite operator grant and authenticated
+Tower client. It preserves native cumulative work through checkpoint replay
+and separates learned active counters from cumulative abandoned work. Missing
+sources remain Unknown; measured logical work grants no effect authority and
+does not invent latency, currency or a complete control-overhead ratio.
+
 The [native journal-tail capability](docs/TOWER_JOURNAL_TAIL.md) now connects
 the original live journal to privileged Tower reads. Separately retained finite
 grants expose redacted event metadata through coherent pages pinned to one

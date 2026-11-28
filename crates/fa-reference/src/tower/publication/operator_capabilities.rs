@@ -15,6 +15,7 @@ pub enum OperatorCapabilityKind {
     JournalTail,
     RequestHistory,
     GovernanceLedger,
+    Cost,
     AdmissionExplanation,
     ReviewExplanation,
     HoldDiagnosis,
@@ -31,11 +32,12 @@ pub enum OperatorCapabilityKind {
 }
 
 impl OperatorCapabilityKind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Situation,
         Self::JournalTail,
         Self::RequestHistory,
         Self::GovernanceLedger,
+        Self::Cost,
         Self::AdmissionExplanation,
         Self::ReviewExplanation,
         Self::HoldDiagnosis,
@@ -57,6 +59,7 @@ impl OperatorCapabilityKind {
             Self::JournalTail => "journal_tail",
             Self::RequestHistory => "request_history",
             Self::GovernanceLedger => "governance_ledger",
+            Self::Cost => "cost",
             Self::AdmissionExplanation => "admission_explanation",
             Self::ReviewExplanation => "review_explanation",
             Self::HoldDiagnosis => "hold_diagnosis",
@@ -79,6 +82,7 @@ impl OperatorCapabilityKind {
             Self::JournalTail => &[Verb::Tail],
             Self::RequestHistory => &[Verb::Related],
             Self::GovernanceLedger => &[Verb::Ledger, Verb::Findings],
+            Self::Cost => &[Verb::Cost],
             Self::AdmissionExplanation | Self::ReviewExplanation => &[Verb::Explain],
             Self::HoldDiagnosis => &[Verb::WhyHeld],
             Self::Resolution | Self::Cancellation | Self::Abandonment => {
@@ -115,6 +119,7 @@ impl OperatorCapabilityKind {
             Self::JournalTail => "supervisor_journal_tail",
             Self::RequestHistory => "supervisor_request_history",
             Self::GovernanceLedger => "supervisor_governance_ledger",
+            Self::Cost => "supervisor_cost",
             Self::AdmissionExplanation => "supervisor_explanation",
             Self::ReviewExplanation => "supervisor_review_explanation",
             Self::HoldDiagnosis => "supervisor_hold_diagnosis",
@@ -185,7 +190,7 @@ pub struct LinkedOperatorCapabilities {
     query_address: Address,
     query_operation_id: String,
     query_idempotency_key: Option<String>,
-    entries: [OperatorCapabilityEntry; 17],
+    entries: [OperatorCapabilityEntry; 18],
 }
 
 impl LinkedOperatorCapabilities {
@@ -201,7 +206,7 @@ impl LinkedOperatorCapabilities {
     pub fn query_idempotency_key(&self) -> Option<&str> {
         self.query_idempotency_key.as_deref()
     }
-    pub fn entries(&self) -> &[OperatorCapabilityEntry; 17] {
+    pub fn entries(&self) -> &[OperatorCapabilityEntry; 18] {
         &self.entries
     }
 }
@@ -234,6 +239,7 @@ impl PublicationTower {
             self.governance_ledger
                 .as_ref()
                 .map(|port| port.capability_snapshot()),
+            self.cost.as_ref().map(|port| port.capability_snapshot()),
             self.explanation
                 .as_ref()
                 .map(|port| port.capability_snapshot()),

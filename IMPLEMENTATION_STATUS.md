@@ -1,5 +1,35 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-28 · Connect original Cost to Tower and authenticated operators
+
+The existing `cost` verb now reaches the original numerical owner through a
+separate installed disclosure port on ordinary, native and learned operator
+mounts. Sealed responses retain exact query identity, registration and native
+basis. The closed `fa.cost/1` schema preserves canonical full-width counters,
+native cumulative work and learned active/cumulative work. Missing numerical
+sources remain Unknown; latency, currency and total control overhead stay
+unobserved, and global Tower authority/evidence fields remain Unknown.
+
+Operator profiles independently opt in with finite queries and
+`recorded_logical_cost` disclosure. The original grant survives reconnects and
+resident handoffs without replenishment. Capability discovery reports its
+state and remaining allowance without exercising it. The authenticated client
+checks closed fields, decimal spelling, complete audience, identical nested
+basis and exact counter-scope markers before output or later requests.
+
+Seven new Tower regressions, five real operator-service regressions and seven
+client regressions cover native and learned work, held computation, rewind,
+finite custody, missing sources, malformed authenticated responses and unchanged
+journal/admission state. The existing complete operator-capability regression
+also installs and checks Cost. The native implementation and
+`file_cost`, `tower_cost`, and `tower_operator_capabilities` integration targets
+passed `cargo check` under qualified `nightly-2026-09-08` with one build job.
+This is type-checking, not runtime evidence: the executable build was killed by
+SIGKILL during library code generation. Repeated host outages prevented
+confirmation of example-harness, formatting, Clippy, doctest and canonical RCH
+checks. No production gate or bead is closed. See the
+[operator Cost contract](docs/TOWER_COST.md).
+
 ## 2026-11-28 · Observe original native and learned logical cost
 
 A separately granted `FileActorSupervisor<FileOversight>::cost_port` now
@@ -19,9 +49,10 @@ control overhead; snapshots carry no effect authority.
 Eight causal integration tests cover actual generation and Holds, both reset
 paths, absent sources, finite custody, storage failure, owner loss and equal-scope
 replacement. Five compile-fail examples guard snapshot and grant authority
-boundaries. Independent source review is complete. Central executable checks
-are in progress after host recovery; this entry records no passing runtime or
-canonical qualification. FA-116 remains incomplete. See the
+boundaries. Independent source review and targeted native/Tower integration
+type-checking are complete. The executable build was killed during library code
+generation before tests ran; runtime and canonical qualification remain pending.
+FA-116 remains incomplete. See the
 [native logical cost contract](docs/LOGICAL_COST_OBSERVATION.md).
 
 ## 2026-11-28 · Preserve observation-only recorded native recovery

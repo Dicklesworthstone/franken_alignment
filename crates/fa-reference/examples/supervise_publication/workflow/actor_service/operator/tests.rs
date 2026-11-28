@@ -10,6 +10,8 @@ mod cancellation;
 mod credibility_promotion;
 #[path = "tests/fence.rs"]
 mod fence;
+#[path = "tests/cost.rs"]
+mod cost;
 #[path = "tests/governance_ledger.rs"]
 mod governance_ledger;
 #[path = "tests/hold_diagnosis.rs"]

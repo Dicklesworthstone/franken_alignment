@@ -5,7 +5,7 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     MAX_ABANDONMENT_OPERATIONS, MAX_ABANDONMENT_QUERIES, MAX_ABANDONMENT_REPLAY_EVENTS,
     MAX_ANDON_WINDOW_QUERIES, MAX_ANDON_WINDOW_REPLAY_EVENTS, MAX_CANCELLATION_OPERATIONS,
     MAX_CANCELLATION_QUERIES, MAX_CANCELLATION_REPLAY_EVENTS, MAX_CONVENE_OPERATIONS,
-    MAX_CONVENE_QUERIES, MAX_CREDIBILITY_PROMOTION_QUERIES,
+    MAX_CONVENE_QUERIES, MAX_COST_QUERIES, MAX_CREDIBILITY_PROMOTION_QUERIES,
     MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS, MAX_EXPLANATION_EVENTS, MAX_EXPLANATION_QUERIES,
     MAX_FENCE_REPLAY_EVENTS, MAX_GOVERNANCE_LEDGER_QUERIES, MAX_HOLD_DIAGNOSIS_QUERIES,
     MAX_INSPECTION_QUERIES, MAX_JOURNAL_TAIL_PAGE_EVENTS, MAX_JOURNAL_TAIL_QUERIES,
@@ -52,6 +52,7 @@ pub(crate) struct Settings {
     pub(crate) explanation_disclosure: String,
     pub(crate) journal_tail: Option<JournalTailSettings>,
     pub(crate) governance_ledger: Option<GovernanceLedgerSettings>,
+    pub(crate) cost: Option<CostSettings>,
     pub(crate) request_history: Option<RequestHistorySettings>,
     pub(crate) hold_diagnosis: Option<HoldDiagnosisSettings>,
     pub(crate) resolution: Option<ResolutionSettings>,
@@ -65,6 +66,40 @@ pub(crate) struct Settings {
     pub(crate) policy_promotion: Option<PolicyPromotionSettings>,
     pub(crate) credibility_promotion: Option<CredibilityPromotionSettings>,
     pub(crate) andon_window: Option<AndonWindowSettings>,
+}
+
+/// Explicit disclosure of the original owner's measured logical work.
+/// This grants no numerical execution, helper inputs or effect authority.
+#[derive(Clone, Debug)]
+pub(crate) struct CostSettings {
+    pub(crate) queries: usize,
+    pub(crate) disclosure: String,
+}
+
+impl CostSettings {
+    fn decode(value: Json) -> Result<Self, String> {
+        let mut fields = Fields::new(value)?;
+        let selected = Self {
+            queries: usize::try_from(fields.number("queries")?).map_err(debug)?,
+            disclosure: fields.text("disclosure")?,
+        };
+        fields.end()?;
+        selected.validate()?;
+        Ok(selected)
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        if self.queries == 0
+            || self.queries > MAX_COST_QUERIES
+            || self.disclosure != "recorded_logical_cost"
+        {
+            return Err(
+                "cost requires explicit recorded-logical-cost disclosure and bounded queries"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
 }
 
 /// Explicit disclosure of acknowledged governance accounting. This selection
@@ -865,6 +900,10 @@ impl Settings {
                 None | Some(Json::Null) => None,
                 Some(value) => Some(GovernanceLedgerSettings::decode(value)?),
             },
+            cost: match fields.optional("cost") {
+                None | Some(Json::Null) => None,
+                Some(value) => Some(CostSettings::decode(value)?),
+            },
             request_history: match fields.optional("request_history") {
                 None | Some(Json::Null) => None,
                 Some(value) => Some(RequestHistorySettings::decode(value)?),
@@ -977,6 +1016,7 @@ impl Settings {
                 && self.explanation_queries == 0
                 && self.journal_tail.is_none()
                 && self.governance_ledger.is_none()
+                && self.cost.is_none()
                 && self.request_history.is_none()
                 && self.hold_diagnosis.is_none()
                 && self.resolution.is_none()
@@ -1036,6 +1076,9 @@ impl Settings {
             selected.validate()?;
         }
         if let Some(selected) = &self.governance_ledger {
+            selected.validate()?;
+        }
+        if let Some(selected) = &self.cost {
             selected.validate()?;
         }
         if let Some(selected) = &self.request_history {

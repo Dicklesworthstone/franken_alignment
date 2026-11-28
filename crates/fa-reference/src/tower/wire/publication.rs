@@ -8,6 +8,7 @@ mod abandonment;
 mod andon_window;
 mod cancellation;
 mod convening;
+mod cost;
 mod credibility_promotion;
 mod explanation;
 mod fence;
@@ -156,6 +157,19 @@ impl PublicationResponse {
                 (
                     "governance-findings",
                     governance_findings::encode(
+                        linked,
+                        &self.envelope.address,
+                        &self.envelope.operation_id,
+                        self.envelope.idempotency_key.as_deref(),
+                        &encoder,
+                    )?,
+                )
+            }
+            PublicationResult::Cost(linked) => {
+                cost::validate_envelope(linked, &self.envelope)?;
+                (
+                    "cost",
+                    cost::encode(
                         linked,
                         &self.envelope.address,
                         &self.envelope.operation_id,
