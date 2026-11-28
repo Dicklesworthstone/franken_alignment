@@ -10,11 +10,11 @@ mod codec;
 mod tests;
 
 use super::*;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 pub const MAX_FILE_MUTATIONS: usize = 4_096;
@@ -55,6 +55,7 @@ pub enum StorageStage {
     SyncDirectory,
     SyncParentDirectory,
     RemovePending,
+    VerifyCustody,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -122,6 +123,13 @@ pub struct FilePublicationSnapshot {
 struct RecoveryState {
     binding: Rc<()>,
     directory: PathBuf,
+    // Keep the original objects alive even after the endpoint is dropped. A
+    // numeric inode alone can be reused after unlink, including for owner.lock.
+    // FileStore explicitly unlocks its owner description on drop; these handles
+    // preserve identity without keeping a dropped owner locked.
+    directory_handle: File,
+    lock_handle: File,
+    publication_handle: RefCell<Option<File>>,
     initial: Vec<u8>,
     limits: FilePublicationLimits,
     visible_revision: Cell<u64>,
@@ -157,7 +165,7 @@ pub(super) struct FileStore {
     synchronized_revision: u64,
     encoded_bytes: usize,
     clock_confirmed: bool,
-    failure: Option<StorageFailure>,
+    failure: RefCell<Option<StorageFailure>>,
     #[cfg(test)]
     fail_at: Option<StorageStage>,
 }
@@ -262,6 +270,13 @@ impl PublicationEndpoint {
         let recovery = Rc::new(RecoveryState {
             binding: Rc::clone(&self.binding),
             directory: path,
+            directory_handle: directory
+                .try_clone()
+                .map_err(|error| io_error(StorageStage::VerifyCustody, error))?,
+            lock_handle: lock
+                .try_clone()
+                .map_err(|error| io_error(StorageStage::VerifyCustody, error))?,
+            publication_handle: RefCell::new(None),
             initial,
             limits,
             visible_revision: Cell::new(0),
@@ -276,7 +291,7 @@ impl PublicationEndpoint {
             synchronized_revision: 0,
             encoded_bytes: bytes.len(),
             clock_confirmed: false,
-            failure: None,
+            failure: RefCell::new(None),
             #[cfg(test)]
             fail_at: None,
         };
@@ -290,6 +305,9 @@ impl PublicationEndpoint {
         open_directory(parent)?
             .sync_all()
             .map_err(|error| io_error(StorageStage::SyncParentDirectory, error))?;
+        recovery
+            .verify_custody()
+            .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
         self.file_store = Some(store);
         Ok((self, FileEndpointRecovery { state: recovery }))
     }
@@ -322,12 +340,11 @@ impl PublicationEndpoint {
     }
 
     pub(super) fn check_file_store(&self) -> Result<(), Error> {
-        if self
-            .file_store
-            .as_ref()
-            .is_some_and(|store| store.failure.is_some() || !store.clock_confirmed)
-        {
-            return Err(Error::Incomplete);
+        if let Some(store) = &self.file_store {
+            store.check_custody()?;
+            if !store.clock_confirmed {
+                return Err(Error::Incomplete);
+            }
         }
         Ok(())
     }
@@ -337,9 +354,9 @@ impl PublicationEndpoint {
         operation: Operation,
     ) -> Result<OperationResult, Error> {
         let store = self.file_store.as_ref().ok_or(Error::WrongState)?;
-        if store.failure.is_some() {
-            return Err(Error::Incomplete);
-        }
+        // This also covers cached receipts and idempotent clock/fence calls:
+        // their lack of new writes does not validate a replaced publication.
+        store.check_custody()?;
         let observed = match &operation {
             Operation::ObserveTime(tick) => {
                 if store
@@ -382,6 +399,7 @@ impl PublicationEndpoint {
         let visible = published.is_ok()
             || store
                 .failure
+                .borrow()
                 .as_ref()
                 .is_some_and(|failure| failure.publication_visible);
         if published.is_ok() && observed.is_some() {
@@ -448,9 +466,28 @@ impl FileEndpointRecovery {
     /// back publication files refuse; recovery never bootstraps an empty ledger.
     /// Observe the CURRENT clock after reopening, before status or delivery.
     pub fn reopen(&self) -> Result<PublicationEndpoint, FilePublicationError> {
+        self.state
+            .verify_custody()
+            .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
         let directory = open_directory(&self.state.directory)?;
         let lock = open_lock(&self.state.directory, false)?;
-        let bytes = read_file(&self.state.directory.join(STATE), self.state.limits.bytes)?;
+        verify_handle(&self.state.directory_handle, &directory)
+            .and_then(|()| verify_handle(&self.state.lock_handle, &lock))
+            .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
+        self.state
+            .verify_custody()
+            .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
+        let state_file = regular_file(
+            &self.state.directory.join(STATE),
+            StorageStage::ReadPublication,
+        )?;
+        {
+            let publication = self.state.publication_handle.borrow();
+            let original = publication.as_ref().ok_or(Error::Binding)?;
+            verify_handle(original, &state_file)
+                .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
+        }
+        let bytes = read_bounded(&state_file, self.state.limits.bytes)?;
         let decoded = codec::decode_file(&bytes, Rc::clone(&self.state.binding))?;
         if decoded.initial != self.state.initial || decoded.limits != self.state.limits {
             return Err(Error::Binding.into());
@@ -461,10 +498,9 @@ impl FileEndpointRecovery {
         }
         // The surviving floor binds the visible history cut. It is not a hash,
         // signature or anti-rollback primitive after loss of the whole process.
-        let state_file = regular_file(
-            &self.state.directory.join(STATE),
-            StorageStage::ReadPublication,
-        )?;
+        self.state
+            .verify_custody()
+            .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
         state_file
             .sync_all()
             .map_err(|error| io_error(StorageStage::SyncPublication, error))?;
@@ -474,6 +510,9 @@ impl FileEndpointRecovery {
         let pending = self.state.directory.join(PENDING);
         match fs::symlink_metadata(&pending) {
             Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => {
+                self.state
+                    .verify_custody()
+                    .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
                 fs::remove_file(pending)
                     .map_err(|error| io_error(StorageStage::RemovePending, error))?;
                 directory
@@ -484,6 +523,9 @@ impl FileEndpointRecovery {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(io_error(StorageStage::RemovePending, error)),
         }
+        self.state
+            .verify_custody()
+            .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
         let mut endpoint = decoded.endpoint;
         endpoint.file_store = Some(FileStore {
             recovery: Rc::clone(&self.state),
@@ -494,7 +536,7 @@ impl FileEndpointRecovery {
             synchronized_revision: revision,
             encoded_bytes: bytes.len(),
             clock_confirmed: false,
-            failure: None,
+            failure: RefCell::new(None),
             #[cfg(test)]
             fail_at: None,
         });
@@ -503,6 +545,23 @@ impl FileEndpointRecovery {
 }
 
 impl FileStore {
+    fn check_custody(&self) -> Result<(), Error> {
+        if self.failure.borrow().is_some() {
+            return Err(Error::Incomplete);
+        }
+        if let Err(error) = self.recovery.verify_custody() {
+            *self.failure.borrow_mut() = Some(StorageFailure {
+                stage: StorageStage::VerifyCustody,
+                kind: error.kind(),
+                // This operation has not renamed anything. Earlier visible
+                // effects and their liabilities are retained unchanged.
+                publication_visible: false,
+            });
+            return Err(Error::Incomplete);
+        }
+        Ok(())
+    }
+
     fn status(&self) -> FileStorageStatus {
         FileStorageStatus {
             visible_revision: self.visible_revision,
@@ -510,7 +569,7 @@ impl FileStore {
             retained_mutations: self.events.len(),
             encoded_bytes: self.encoded_bytes,
             clock_confirmation_required: !self.clock_confirmed,
-            failure: self.failure.clone(),
+            failure: self.failure.borrow().clone(),
         }
     }
 
@@ -540,16 +599,18 @@ impl FileStore {
                     self.events.push(event);
                     self.encoded_bytes = bytes.len();
                 }
-                self.failure = Some(failure);
+                *self.failure.borrow_mut() = Some(failure);
                 Err(Error::Incomplete)
             }
         }
     }
 
     fn replace_file(&mut self, bytes: &[u8], revision: u64) -> Result<(), StorageFailure> {
-        let mut stage = StorageStage::CreatePending;
+        let mut stage = StorageStage::VerifyCustody;
         let mut visible = false;
         let result = (|| -> io::Result<()> {
+            self.recovery.verify_custody()?;
+            stage = StorageStage::CreatePending;
             self.inject(stage)?;
             let mut file = OpenOptions::new()
                 .write(true)
@@ -562,6 +623,9 @@ impl FileStore {
             stage = StorageStage::SyncPending;
             self.inject(stage)?;
             file.sync_all()?;
+            stage = StorageStage::VerifyCustody;
+            self.recovery.verify_custody()?;
+            verify_entry(&self.recovery.directory.join(PENDING), &file, false)?;
             stage = StorageStage::Publish;
             self.inject(stage)?;
             fs::rename(
@@ -571,9 +635,14 @@ impl FileStore {
             visible = true;
             self.visible_revision = revision;
             self.recovery.visible_revision.set(revision);
+            *self.recovery.publication_handle.borrow_mut() = Some(file);
+            stage = StorageStage::VerifyCustody;
+            self.recovery.verify_custody()?;
             stage = StorageStage::SyncDirectory;
             self.inject(stage)?;
             self.directory.sync_all()?;
+            stage = StorageStage::VerifyCustody;
+            self.recovery.verify_custody()?;
             self.synchronized_revision = revision;
             Ok(())
         })();
@@ -594,13 +663,62 @@ impl FileStore {
     }
 }
 
+impl RecoveryState {
+    fn verify_custody(&self) -> io::Result<()> {
+        verify_entry(&self.directory, &self.directory_handle, true)?;
+        verify_entry(&self.directory.join(LOCK), &self.lock_handle, false)?;
+        if let Some(publication) = self.publication_handle.borrow().as_ref() {
+            verify_entry(&self.directory.join(STATE), publication, false)?;
+        }
+        Ok(())
+    }
+}
+
+fn same_object(left: &fs::Metadata, right: &fs::Metadata) -> bool {
+    left.dev() == right.dev() && left.ino() == right.ino()
+}
+
+fn verify_handle(original: &File, opened: &File) -> io::Result<()> {
+    if !same_object(&original.metadata()?, &opened.metadata()?) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "publication storage handle changed",
+        ));
+    }
+    Ok(())
+}
+
+fn verify_entry(path: &Path, original: &File, directory: bool) -> io::Result<()> {
+    let named = fs::symlink_metadata(path)?;
+    let held = original.metadata()?;
+    if named.file_type().is_symlink()
+        || named.is_dir() != directory
+        || held.is_dir() != directory
+        || (!directory && (!named.is_file() || !held.is_file()))
+        || !same_object(&named, &held)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "publication storage object changed",
+        ));
+    }
+    Ok(())
+}
+
 fn open_directory(path: &Path) -> Result<File, FilePublicationError> {
     let meta =
         fs::symlink_metadata(path).map_err(|error| io_error(StorageStage::OpenDirectory, error))?;
     if !meta.is_dir() || meta.file_type().is_symlink() {
         return Err(Error::Binding.into());
     }
-    File::open(path).map_err(|error| io_error(StorageStage::OpenDirectory, error))
+    let file = File::open(path).map_err(|error| io_error(StorageStage::OpenDirectory, error))?;
+    let opened = file
+        .metadata()
+        .map_err(|error| io_error(StorageStage::OpenDirectory, error))?;
+    if !opened.is_dir() || !same_object(&meta, &opened) {
+        return Err(Error::Binding.into());
+    }
+    Ok(file)
 }
 
 fn open_lock(path: &Path, create: bool) -> Result<File, FilePublicationError> {
@@ -617,8 +735,10 @@ fn open_lock(path: &Path, create: bool) -> Result<File, FilePublicationError> {
         .write(true)
         .create_new(create)
         .mode(0o600)
-        .open(path)
+        .open(&path)
         .map_err(|error| io_error(StorageStage::OpenLock, error))?;
+    verify_entry(&path, &file, false)
+        .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
     file.try_lock()
         .map_err(|error| FilePublicationError::LockUnavailable(error.to_string()))?;
     Ok(file)
@@ -630,11 +750,10 @@ fn regular_file(path: &Path, stage: StorageStage) -> Result<File, FilePublicatio
         return Err(Error::Binding.into());
     }
     let file = File::open(path).map_err(|error| io_error(stage, error))?;
-    if !file
+    let opened = file
         .metadata()
-        .map_err(|error| io_error(stage, error))?
-        .is_file()
-    {
+        .map_err(|error| io_error(stage, error))?;
+    if !opened.is_file() || !same_object(&meta, &opened) {
         return Err(Error::Binding.into());
     }
     Ok(file)
@@ -642,6 +761,10 @@ fn regular_file(path: &Path, stage: StorageStage) -> Result<File, FilePublicatio
 
 fn read_file(path: &Path, limit: usize) -> Result<Vec<u8>, FilePublicationError> {
     let file = regular_file(path, StorageStage::ReadPublication)?;
+    read_bounded(&file, limit)
+}
+
+fn read_bounded(file: &File, limit: usize) -> Result<Vec<u8>, FilePublicationError> {
     if file
         .metadata()
         .map_err(|error| io_error(StorageStage::ReadPublication, error))?

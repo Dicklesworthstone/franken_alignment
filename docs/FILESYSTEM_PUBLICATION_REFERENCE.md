@@ -24,6 +24,22 @@ The original broker remains independently responsible for recording lost acknowl
 
 Creation returns a separately held, nonclonable `FileEndpointRecovery`. It retains the original process-local endpoint binding, directory, immutable initial contract, storage limits, visible-history revision and latest admitted clock observation. The controller and this handle must survive; neither can be reconstructed from the publication file by this API.
 
+The surviving handle also pins the original directory, owner-lock file and latest
+visible canonical publication file. Live mutations, cached receipt/status reads
+and recovery require those paths to name the retained filesystem objects. Moving
+the directory aside and placing a clone at its old pathname, replacing the lock,
+or replacing the canonical publication with byte-identical contents cannot
+redirect an approved effect or make cached history certify a different resource.
+Retained handles prevent inode reuse from making a replacement appear original.
+The owner still explicitly releases its advisory lock on drop; retaining the
+identity handles does not prevent lawful reopening of the original resource.
+
+A detected custody failure returns no receipt and cannot refund an unknown
+dispatch. Returning the actual retained objects to their original paths permits
+the existing recovery protocol; a fresh clock observation and the original
+durable receipt or seal are still required to reconcile the broker. The checks
+also apply to otherwise idempotent operations, so a no-op cannot bypass custody.
+
 `reopen` first acquires the directory's exclusive `File::try_lock` owner lock, reads and checks the bounded canonical file, and replays every operation through the existing memory-only endpoint semantics. It checks the exact initial contract, limits and surviving revision floor, synchronizes the recovered canonical file and directory, and removes an inert leftover regular staging file. It does not install a partial staging file as an outcome. A second owner cannot open concurrently under this cooperating local lock profile, and closing the owner releases the OS-managed lock rather than requiring deletion of a stale boolean lockfile.
 
 Persisted attachment prevents the recovered endpoint from being attached to a newly funded controller. Recovered receipts carry the ORIGINAL endpoint binding and requests, including the consumed human key's issuance/expiry data. Read-only inspection without the recovery handle returns only a `FilePublicationSnapshot`, not a receipt accepted by a live broker or a dispatch envelope.
@@ -42,6 +58,12 @@ An actor reset preserves unknown disclosures and Finish obligations. Endpoint re
 
 The directory and its ancestors must be controlled by the operator, outside actor write authority. New directories request mode 0700 and new files 0600. The profile rejects obvious symlink/nonregular canonical and lock entries, but its path-based checks do not establish security against a hostile parent, malicious filesystem, changing mounts, forged host state or a process that ignores the advisory lock. Payloads and retained earlier requests are plaintext; these modes are not encryption or an export authorization.
 
+Filesystem identity checks detect replacement at the checked boundaries; they
+are not a descriptor-relative atomic filesystem protocol. A hostile parent can
+still race separate pathname operations, and same-inode byte tampering is not
+authenticated. These changes do not enlarge the operator-controlled namespace
+assumption or change the version-one publication format.
+
 The version-one `FAPUBFS` format retains scope, target identities, original payload bytes, dispatcher/clock operations, retention boundaries and human approval metadata. It stores no policy witnesses, helper packets, actor caches or checkpoint data. Parsing bounds lengths and counts before replay; it rejects unsupported tags, malformed scope/target fields, truncation, trailing bytes, inconsistent revisions, illegal transition order, duplicate no-op history events and invalid approval windows. All replay operations must succeed under the original endpoint implementation. No alternate reducer or outcome callback is used.
 
 The format is NOT a cryptographic integrity mechanism. The surviving handle detects an older history cut and a different initial contract, not every adversarial edit to a semantically valid same-length payload. Read-only inspection has no independent anti-rollback anchor. Authentication, secure namespaces, durable key management, power-loss tests, filesystem-specific guarantees and independent real actor bypass tests remain production obligations. Successful `sync_all` calls are recorded API outcomes, not a universal claim about hardware behavior or every local/network filesystem.
@@ -49,6 +71,22 @@ The format is NOT a cryptographic integrity mechanism. The surviving handle dete
 The fixed ceilings are 4,096 retained non-idempotent mutations and a 16 MiB canonical file, with smaller configured limits. Existing endpoint delivery and payload limits still apply. A full snapshot is rewritten for each mutation; endpoint staging copies retained endpoint data, and replay visits the retained history. This has write amplification and is intended for bounded disposable publication, not an optimized long-running store. The byte bound is encoded-file size, not peak memory, allocation traffic, CPU, syscall count or latency. Idempotent operations and read-only inspection do not replenish quotas. Exhaustion can prevent new writes and fresh clock publication; no stale-clock fallback is supplied. Already held broker receipts and cancellation of eligible undispatched reservations remain governed by their original APIs.
 
 ## Qualification and change record
+
+### 2026-11-28 · Retain original publication custody
+
+New regression definitions exercise directory, lock and canonical-file custody,
+including idempotent paths and surviving-controller recovery. Two public broker
+regressions pair the refusal cases with restored-resource recovery: an unknown
+unexecuted dispatch is refunded only after its durable seal, while an already
+executed dispatch retains its charge and exact receipt. A later independently
+approved effect can still publish through the restored original endpoint.
+
+Required runtime qualification remains pending: the canonical RCH command cannot
+start in this environment because `rch` is unavailable (exit 127), and no Rust
+compiler is installed. These new tests do not replace the earlier execution
+obligations or close FA-012/FA-014.
+
+### Original filesystem increment
 
 Nine storage-unit tests cover each named pre-write/publication/synchronization failure point, a real create-new failure, owner locking, retained revision floors, every truncation of a selected complete file, replay order, quotas, source-clock nonresurrection, second-key expiry, path refusal and file permissions. The injected failures are source-level barrier tests, not actual power cuts.
 

@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-28 · Preserve original filesystem publication custody
+
+The local publication endpoint now retains the original directory, owner-lock
+and latest visible canonical-file identities across its surviving-controller
+recovery handle. Live transitions, idempotent results, status queries and
+recovery check that the selected paths still name those original objects. A
+replacement directory, lock or byte-identical canonical file cannot redirect an
+approved effect or certify another publication with a cached receipt.
+
+Original handles pin the filesystem identities without keeping the endpoint's
+advisory lock held after owner retirement. Restoring the original resource keeps
+lawful recovery available. Custody failures preserve unknown charges; only an
+original execution receipt or newly durable seal can settle the broker's
+obligation. No durable format, authority contract or dependency changed, and the
+operator-controlled namespace assumption remains required.
+
+Added unit boundary and public broker regression definitions cover replacement,
+cached outcomes, restoration, charge conservation and fresh approved publication.
+Required execution remains pending: `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run
+--locked -p xtask -- check` exits 127 because `rch` is unavailable, and this
+environment has no Rust compiler. No bead or qualification gate is closed.
+See [the filesystem publication contract](docs/FILESYSTEM_PUBLICATION_REFERENCE.md).
+
 ## 2026-11-27 · Label original governed native cases after policy promotion and shutdown
 
 Historical native `--evaluate-only` now accepts the existing strict complete

@@ -313,7 +313,7 @@
       "id": "FA-012",
       "gate": "G1",
       "title": "Implement one narrow disposable publication adapter",
-      "status": "planned",
+      "status": "in_progress",
       "depends_on": [
         "FA-009",
         "FA-010",
@@ -330,7 +330,12 @@
       ],
       "owner_role": "systems",
       "estimated_scope": "One independently reviewable work packet; split before implementation if multiple semantics change.",
-      "result_artifacts": []
+      "result_artifacts": [
+        "crates/fa-reference/src/action/consequence/delivery/endpoint/filesystem.rs",
+        "crates/fa-reference/src/action/consequence/delivery/endpoint/filesystem/tests/custody.rs",
+        "crates/fa-reference/tests/filesystem_publication.rs",
+        "docs/FILESYSTEM_PUBLICATION_REFERENCE.md"
+      ]
     },
     {
       "id": "FA-013",

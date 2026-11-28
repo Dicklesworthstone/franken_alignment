@@ -4,7 +4,7 @@
 
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use fa_reference::action::consequence::delivery::filesystem::{
-    FilePublicationError, FilePublicationLimits,
+    FilePublicationError, FilePublicationLimits, StorageStage,
 };
 use fa_reference::action::consequence::delivery::stream::StreamProfile;
 use fa_reference::action::consequence::delivery::{
@@ -641,5 +641,111 @@ fn actual_io_failure_keeps_original_charge_until_recovered_endpoint_seals_the_ke
             reason: NonExecutionReason::Sealed
         }
     );
+    conserved(&broker);
+}
+
+#[test]
+fn replaced_publication_directory_cannot_redirect_an_approved_effect_or_refund_its_charge() {
+    let (root, mut broker, mut endpoint, key, contracts) = fixture(true);
+    let message = send(&mut broker, &contracts, 1, Some("must stay undisclosed"));
+    let directory = key.directory().to_path_buf();
+    let original = root.0.join("original-directory");
+    let replacement = root.0.join("replacement-directory");
+    let before = fs::read(directory.join("publication.bin")).unwrap();
+    fs::rename(&directory, &original).unwrap();
+    fs::DirBuilder::new().mode(0o700).create(&directory).unwrap();
+    // Identical bytes and contract are not the original locked resource.
+    fs::copy(original.join("publication.bin"), directory.join("publication.bin")).unwrap();
+    fs::copy(original.join("owner.lock"), directory.join("owner.lock")).unwrap();
+
+    assert_eq!(endpoint.deliver(&message).unwrap_err(), Error::Incomplete);
+    broker.acknowledgment_lost(1).unwrap();
+    let charged = broker.inspect().ledger.charged;
+    assert!(charged > 0);
+    assert_eq!(broker.inspect().ledger.stages[&1], ActionState::Unknown);
+    assert!(broker.cancel(1).is_err());
+    let query = broker.status_query(1).unwrap();
+    assert_eq!(endpoint.status(&query), Err(Error::Incomplete));
+    assert_eq!(endpoint.seal_unexecuted(&query).unwrap_err(), Error::Incomplete);
+    assert_eq!(fs::read(directory.join("publication.bin")).unwrap(), before);
+    assert_eq!(fs::read(original.join("publication.bin")).unwrap(), before);
+    assert!(!directory.join("publication.pending").exists());
+    drop(endpoint);
+    assert!(matches!(key.reopen(), Err(FilePublicationError::Io {
+        stage: StorageStage::VerifyCustody,
+        kind: std::io::ErrorKind::InvalidData,
+    })));
+    assert_eq!(broker.inspect().ledger.charged, charged);
+    conserved(&broker);
+
+    // Returning the actual retained resource permits recovery, not an automatic
+    // refund: only its durable seal can settle the original unknown dispatch.
+    fs::rename(&directory, &replacement).unwrap();
+    fs::rename(&original, &directory).unwrap();
+    let mut recovered = key.reopen().unwrap();
+    recovered.observe_time(ElapsedTick(1)).unwrap();
+    assert_eq!(recovered.status(&query).unwrap(), EndpointStatus::AwaitingResolution);
+    let receipt = recovered.seal_unexecuted(&query).unwrap();
+    assert_eq!(receipt.outcome(), EndpointOutcome::NotExecuted {
+        reason: NonExecutionReason::Sealed,
+    });
+    broker.accept_receipt(receipt.clone()).unwrap();
+    assert_eq!(broker.inspect().ledger.available, TOTAL);
+    assert_eq!(recovered.deliver(&message).unwrap(), receipt);
+    let permitted = send(&mut broker, &contracts, 2, Some("fresh approved publication"));
+    broker.accept_receipt(recovered.deliver(&permitted).unwrap()).unwrap();
+    assert_eq!(PublicationEndpoint::read_file_publication(&directory).unwrap().payload,
+        b"fresh approved publication");
+    assert_eq!(fs::read(replacement.join("publication.bin")).unwrap(), before);
+    assert_eq!(recovered.execution_count(), 1);
+    conserved(&broker);
+}
+
+#[test]
+fn replaced_canonical_file_cannot_settle_a_lost_execution_acknowledgment() {
+    let (root, mut broker, mut endpoint, key, contracts) = fixture(true);
+    let message = send(&mut broker, &contracts, 1, Some("already published"));
+    let executed = endpoint.deliver(&message).unwrap();
+    broker.acknowledgment_lost(1).unwrap();
+    let query = broker.status_query(1).unwrap();
+    let charged = broker.inspect().ledger.charged;
+    assert!(charged > 0);
+    let state = key.directory().join("publication.bin");
+    let original = root.0.join("original-publication.bin");
+    let replacement = root.0.join("replacement-publication.bin");
+    let bytes = fs::read(&state).unwrap();
+    fs::rename(&state, &original).unwrap();
+    fs::write(&state, &bytes).unwrap();
+
+    // A byte-identical replacement must not make an in-memory receipt certify
+    // a different publication object, or turn a real effect into nonexecution.
+    assert_eq!(endpoint.status(&query), Err(Error::Incomplete));
+    assert_eq!(endpoint.deliver(&message).unwrap_err(), Error::Incomplete);
+    assert_eq!(endpoint.seal_unexecuted(&query).unwrap_err(), Error::Incomplete);
+    assert_eq!(endpoint.resolve_expired(&query).unwrap_err(), Error::Incomplete);
+    assert_eq!(endpoint.execution_count(), 1);
+    assert_eq!(fs::read(&state).unwrap(), bytes);
+    drop(endpoint);
+    assert!(matches!(key.reopen(), Err(FilePublicationError::Io {
+        stage: StorageStage::VerifyCustody,
+        kind: std::io::ErrorKind::InvalidData,
+    })));
+    assert_eq!(broker.inspect().ledger.charged, charged);
+    assert_eq!(broker.inspect().ledger.stages[&1], ActionState::Unknown);
+    conserved(&broker);
+
+    fs::rename(&state, &replacement).unwrap();
+    fs::rename(&original, &state).unwrap();
+    let mut recovered = key.reopen().unwrap();
+    recovered.observe_time(ElapsedTick(1)).unwrap();
+    assert_eq!(recovered.status(&query).unwrap(), EndpointStatus::Resolved(executed.clone()));
+    assert_eq!(recovered.seal_unexecuted(&query).unwrap(), executed);
+    assert_eq!(recovered.deliver(&message).unwrap(), executed);
+    broker.accept_receipt(executed).unwrap();
+    assert_eq!(broker.inspect().ledger.stages[&1], ActionState::Confirmed);
+    assert_eq!(broker.inspect().ledger.charged, charged);
+    assert_eq!(recovered.execution_count(), 1);
+    assert_eq!(PublicationEndpoint::read_file_publication(key.directory()).unwrap().payload,
+        b"already published");
     conserved(&broker);
 }

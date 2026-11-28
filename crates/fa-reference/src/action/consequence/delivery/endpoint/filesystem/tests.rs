@@ -2,6 +2,8 @@
 //! Private envelopes isolate storage behavior. Public integration tests separately
 //! exercise the real congress/permit construction path without forged messages.
 
+mod custody;
+
 use super::*;
 use crate::action::{Purpose, VERSION};
 use std::os::unix::fs::{PermissionsExt, symlink};

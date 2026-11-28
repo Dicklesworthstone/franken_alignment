@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-28 · Bind filesystem publication to its retained resources
+
+- Pin the original directory, owner lock and visible canonical file across live
+  publication and surviving-controller recovery; refuse replacement paths before
+  they can redirect an approved effect or return a cached receipt.
+- Preserve unknown charges and exact executed receipts; restoring the original
+  objects allows the existing durable recovery and reconciliation protocol.
+- Add boundary and public broker regressions with permitted restoration and
+  fresh-publication twins. Required compilation/runtime qualification is pending.
+
 ## 2026-11-27 · Evaluate governed native history after policy promotion
 
 - Accept explicit complete native policy/campaign requirements in historical
