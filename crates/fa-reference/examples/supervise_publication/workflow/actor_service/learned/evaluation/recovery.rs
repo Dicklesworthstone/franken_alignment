@@ -160,6 +160,9 @@ impl Selection {
         // the historical ledger, counters and native generation budget persist.
         // No old actor, approval, clock, source eligibility or evaluator revives.
         let (host, roles) = recovery.finish().map_err(debug)?;
+        // Exact retained campaign guards may be recovered for historical
+        // assessment, but their newly provisioned governor is never exposed.
+        drop(roles.oversight.policy_governor);
         Ok((
             (
                 host,

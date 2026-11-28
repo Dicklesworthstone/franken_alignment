@@ -176,6 +176,12 @@ pub(super) struct Selection {
     pub(super) history_input: Option<PathBuf>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Use {
+    Live,
+    History,
+}
+
 impl Options {
     pub(super) fn read(self) -> Result<Selection, String> {
         let settings = andon_settings::Settings::read(&self.accounting)?;
@@ -410,6 +416,38 @@ impl Selection {
         after_message: Option<u64>,
         credibility: Option<&Path>,
     ) -> Result<(), String> {
+        self.check_selected(config, loaded, actor, reviewer, services, continuing,
+            finishing, after_message, credibility, Use::Live)
+    }
+
+    /// Historical selection may retain an independently specified campaign
+    /// guard and effective policy. It exposes no live governor or publication
+    /// service, and cannot relax the corresponding live selection checks.
+    pub(super) fn check_history(
+        &self,
+        config: &Config,
+        loaded: &Loaded,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        finishing: Option<u64>,
+    ) -> Result<(), String> {
+        self.check_selected(config, loaded, Some(actor), reviewer, (None, None),
+            true, finishing, None, None, Use::History)
+    }
+
+    fn check_selected(
+        &self,
+        config: &Config,
+        loaded: &Loaded,
+        actor: Option<&Profile>,
+        reviewer: &PeerProfile,
+        services: (Option<&operator::Selection>, Option<&precheck::Settings>),
+        continuing: bool,
+        finishing: Option<u64>,
+        after_message: Option<u64>,
+        credibility: Option<&Path>,
+        usage: Use,
+    ) -> Result<(), String> {
         let actor = actor.ok_or(USAGE)?;
         self.check_operator_joint(services.0)?;
         mediated::check_selection(loaded, continuing)?;
@@ -419,7 +457,7 @@ impl Selection {
             || credibility.is_some()
             || loaded.anchor_output.is_none()
             || loaded.creation_campaigns.is_some()
-            || loaded.expected_campaigns.is_some()
+            || (usage == Use::Live && loaded.expected_campaigns.is_some())
             || loaded.generation.required_pre_output_forecast().is_some()
             || loaded
                 .generation

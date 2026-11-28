@@ -1,5 +1,31 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-28 · Evaluate governed learned history after policy promotion
+
+Explicit learned `--evaluate-only` now admits the original campaign inventory
+and independently selected full effective policy through the existing strict
+`fa.learned-recovery-policy/2` recipe. The historical selection uses complete
+native recovery requirements, original numerical provenance, Andon accounting,
+all recovery floors and the independent history anchor before its single Fence.
+Both ordinary and topology-protected historical completion discard the recovered
+governor role before serving the independent evaluator and authenticated Stop.
+
+Late labels remain attached to the original case, evidence and policy after
+promotion and shutdown. Old-policy labels cannot inflate current-policy
+credibility, while historical false Holds retain their original window costs.
+Assessment preserves numerical work, publication, reservations and charged
+effects. The live learned service keeps its existing campaign restrictions;
+historical mode does not start source capture, generation, helpers, actor intake,
+policy governance or a human-approval session.
+
+Four new regression definitions cover real fixture generation/publication or
+Hold followed by campaign promotion and independent historical assessment,
+twelve contract/floor/rollback refusals, Ready Stop/deadline interruption and
+explicit live-mode/output-custody boundaries. Independent source review found no
+blocking issue. Required RCH compilation, Clippy and runtime qualification remain
+pending because the runner and Rust toolchain are unavailable. FA-105 and FA-130
+remain in progress. See [the historical learned evaluation contract](docs/LIVE_ANDON_EVALUATION.md#evaluate-governed-learned-history-after-shutdown).
+
 ## 2026-11-28 · Preserve original filesystem publication custody
 
 The local publication endpoint now retains the original directory, owner-lock

@@ -358,6 +358,9 @@ impl Selection {
                     .into(),
             )
         })?;
+        // Historical accounting retains the original campaign inventory, not
+        // live policy authority. The source observer stays unbound below.
+        drop(roles.oversight.policy_governor);
         Ok((
             (
                 host,

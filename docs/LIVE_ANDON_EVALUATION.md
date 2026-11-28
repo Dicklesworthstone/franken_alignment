@@ -605,8 +605,43 @@ Only the independent evaluator and authenticated Stop endpoints are served.
 The actor profile supplies original audience, request identity and finite service
 limits; its socket is never bound. The reviewer profile supplies the existing
 Stop credentials; no approval session is opened. `--continue-generation`,
-`--after-message`, operator/precheck service options, campaigns,
-predictors, stronger qualification and checkpoint compositions are excluded.
+`--after-message`, operator/precheck service options, live campaign/governor
+selection, predictors, stronger qualification and checkpoint compositions are
+excluded.
+
+### Evaluate governed learned history after shutdown
+
+For an original owner with policy campaigns, wrap `ORIGINAL_RECIPE` in the
+existing strict `fa.learned-recovery-policy/2` envelope. Its `effective_policy`
+must be the complete independently retained current policy, and its `campaigns`
+must match the original `cases`, `input_bytes` and `max_campaigns` bounds. Keep
+the original numerical recipe, journal/control/authority floors, independent
+input history and exact accounting contract. Both marginal `/1` and explicitly
+selected joint `/2` Andon profiles preserve their original recovery checks.
+
+This uses the same explicit `--evaluate-only` command above. It requires no new
+campaign approval or governor service. Complete replay checks the selected
+policy and guard inventory before the sole recovery Fence; omitted campaigns,
+a changed policy or bounds, advanced floors and a rolled-back journal refuse.
+The recovered governor role is discarded before the independent evaluator is
+served. Live learned evaluation retains its existing campaign restrictions.
+
+Cases recorded under a previous policy remain discoverable and independently
+labelable after a real policy promotion and service shutdown. Their original
+case and evidence identities remain fixed. An old-policy label does not count
+as current-policy credibility, while a historical false Hold still incurs its
+original Andon-window cost. Numerical work, publication bytes, executions,
+reservations and charged effects remain unchanged by assessment. Original
+model/codec inputs are still required for historical replay; fresh source,
+helper work, actor intake and human approval are not started.
+
+Four added regression definitions cover actual learned publication and Hold
+histories through policy promotion and delayed independent assessment, twelve
+contract/floor/rollback refusals, Ready Stop/deadline interruption, and live-mode
+and output-custody boundaries. They are source coverage; required compilation
+and runtime qualification remain pending.
+
+### Historical topology, Stop and retained outputs
 
 For a topology-protected learned history, additionally select
 `--topology-profile HISTORY_TOPOLOGY` with its exact v2 `source_checkpoint` and

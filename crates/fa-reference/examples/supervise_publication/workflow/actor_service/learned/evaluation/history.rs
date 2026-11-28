@@ -74,17 +74,7 @@ where
     if let Some(after) = finish_after {
         finish::check_ids(loaded.request, after)?;
     }
-    selected.check(
-        &config,
-        &loaded,
-        Some(actor),
-        reviewer,
-        (None, None),
-        true,
-        finish_after,
-        None,
-        None,
-    )?;
+    selected.check_history(&config, &loaded, actor, reviewer, finish_after)?;
     let start = time();
     // This is a fresh finite assessment transport, never a renewed action
     // deadline or numerical allowance. Replay spends this same remaining lease.

@@ -1,5 +1,7 @@
 //! Restarted historical labels use original learned cases and accounting.
 //! Fixture models test custody and publication causality, not detector quality.
+#[path = "history/governed.rs"]
+mod governed_tests;
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::{
     observed::decoder::learned::FileLearnedInspection,

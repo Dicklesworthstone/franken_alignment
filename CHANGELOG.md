@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-28 · Evaluate governed learned cases after shutdown
+
+- Admit complete independently selected effective-policy and campaign
+  requirements in explicit historical learned evaluation, preserving original
+  numerical, accounting, history and recovery-floor contracts.
+- Drop recovered governor custody and retain evaluator/Stop service only;
+  delayed old-policy labels preserve case identities and historical costs.
+- Add four regression definitions with actual publication/Hold, policy promotion,
+  strict mismatch/rollback, Stop and custody cases. Live campaign restrictions
+  remain intact; required compilation/runtime qualification remains pending.
+
 ## 2026-11-28 · Bind filesystem publication to its retained resources
 
 - Pin the original directory, owner lock and visible canonical file across live
