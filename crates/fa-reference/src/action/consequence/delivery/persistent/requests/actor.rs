@@ -5,6 +5,12 @@ mod capabilities;
 pub use capabilities::{
     FileOperatorCapabilityBasis, FileOperatorCapabilityBudget, FileOperatorCapabilityObservation,
 };
+mod cost;
+pub use cost::{
+    FileCostBasis, FileCostObservation, FileCostResult, FileCostSnapshot, FileDecoderCost,
+    FileLearnedCost, FileNumericalCost, FileSupervisorCostGrant, FileSupervisorCostPort,
+    MAX_COST_QUERIES,
+};
 mod governance_ledger;
 pub use governance_ledger::{
     FileAndonCalibrationFindings, FileAndonLedgerSnapshot, FileCredibilityCalibrationSnapshot,

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-28 · Expose original numerical cost through finite disclosure
+
+- Add a separate original-owner Cost port with finite shared query spending,
+  revocation, exact acknowledged basis and sealed observation-only snapshots.
+- Report native cumulative numerical/monitoring work and learned active versus
+  cumulative work/telemetry without inference, replay, payloads or new authority.
+- Preserve missing numerical sources as unknown and leave physical cost and
+  complete control overhead unmeasured.
+- Add eight causal integration tests, five authority compile-fail examples and
+  the native contract. Executable and canonical qualification remain pending.
+
 ## 2026-11-28 · Keep recorded native receipt services read-only
 
 - Reject credibility-promotion and Andon-window mutation grants in recorded

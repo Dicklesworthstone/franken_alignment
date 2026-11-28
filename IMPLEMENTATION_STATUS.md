@@ -1,5 +1,29 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-28 · Observe original native and learned logical cost
+
+A separately granted `FileActorSupervisor<FileOversight>::cost_port` now
+exposes acknowledged logical accounting from the original numerical owner.
+The finite, noncloneable disclosure grant binds weak ports to the original
+gateway, journal identity and scope. Accepted reads spend once before fallible
+inspection, retain one immutable owner borrow, and preserve the same native
+journal/control/authority cut without generation, replay or journal mutation.
+
+Native decoder numerical and monitoring totals retain spending through
+checkpoint replay. Learned observations preserve active work and telemetry
+separately from cumulative abandoned-continuation and restart-audit totals.
+An absent numerical source remains distinct from measured zero. Logical state
+encoding lengths do not assert physical memory, latency, currency or complete
+control overhead; snapshots carry no effect authority.
+
+Eight causal integration tests cover actual generation and Holds, both reset
+paths, absent sources, finite custody, storage failure, owner loss and equal-scope
+replacement. Five compile-fail examples guard snapshot and grant authority
+boundaries. Independent source review is complete. Central executable checks
+are in progress after host recovery; this entry records no passing runtime or
+canonical qualification. FA-116 remains incomplete. See the
+[native logical cost contract](docs/LOGICAL_COST_OBSERVATION.md).
+
 ## 2026-11-28 · Preserve observation-only recorded native recovery
 
 Recorded source-linked native receipt recovery now rejects the separately
