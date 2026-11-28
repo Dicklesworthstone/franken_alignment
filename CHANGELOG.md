@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-28 · Verify original mediation cuts without installing authority
+
+- Add a finite, separately held original-owner verification port with exact
+  graph/inventory/authority selection and immutable acknowledged evidence.
+- Distinguish verified coverage, bypasses, unreachable sinks, withdrawn or
+  incomplete sources, stale pins and exhausted checks without certification.
+- Preserve canonical bytes, accepted cuts, one-use admission snapshots and
+  separate congress/human publication requirements.
+- Add nine native regression functions and five compile-fail authority cases;
+  source review is complete, with required compilation and execution pending.
+
 ## 2026-11-28 · Keep learned evaluation active across policy promotion
 
 - Compose resident learned publication with original marginal Andon accounting,

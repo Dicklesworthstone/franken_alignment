@@ -1,5 +1,29 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-28 · Verify the original mediation graph without certifying it
+
+A separately granted original-owner port now checks an explicit registered
+enforcer set using the existing untrusted cut proposal and independent checker.
+One immutable healthy owner borrow binds the result to the exact acknowledged
+scope, journal/control/authority cut, graph and inventory. Finite query custody
+and a fixed checker ceiling remain shared across port clones; stale and failed
+checks cannot refund entered work.
+
+Sealed results distinguish conditional verified coverage, original bypass
+witnesses, unreachable sinks, unavailable/incomplete/stale inventory, stale
+expected coordinates and rejected gates/checker exhaustion. Withdrawn source
+custody cannot turn its retained historical graph into current coverage.
+Verification never certifies, journals, observes Time, refreshes sources or
+replays numerical history. The original effect and human keys remain separate.
+
+Nine original-owner regression functions and five compile-fail examples cover
+the useful read plus its authority boundary, including actual separately
+certified congress/human publication. Independent source review and Rust 2024
+parsing/scoped formatting are complete. Compilation and execution remain pending
+with no required RCH runner installed. This exposes existing checker work;
+it does not reopen closed native checker beads or close the open Tower packet.
+See [the native verification contract](docs/MEDIATION_VERIFICATION.md).
+
 ## 2026-11-28 · Retain learned evaluation through live policy governance
 
 Resident nonpredictive learned sequences now compose original independent

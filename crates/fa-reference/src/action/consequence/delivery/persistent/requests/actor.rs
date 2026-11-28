@@ -11,6 +11,16 @@ pub use cost::{
     FileLearnedCost, FileNumericalCost, FileSupervisorCostGrant, FileSupervisorCostPort,
     MAX_COST_QUERIES,
 };
+mod mediation_verification;
+pub use mediation_verification::{
+    FileMediationVerificationBasis, FileMediationVerificationObservation,
+    FileMediationVerificationOutcome, FileMediationVerificationPin,
+    FileMediationVerificationRejection, FileMediationVerificationRequest,
+    FileMediationVerificationResult, FileMediationVerificationSnapshot,
+    FileMediationVerificationUnknownReason, FileSupervisorMediationVerificationGrant,
+    FileSupervisorMediationVerificationPort, MAX_MEDIATION_VERIFICATION_EDGE_VISITS,
+    MAX_MEDIATION_VERIFICATION_QUERIES,
+};
 mod governance_ledger;
 pub use governance_ledger::{
     FileAndonCalibrationFindings, FileAndonLedgerSnapshot, FileCredibilityCalibrationSnapshot,
