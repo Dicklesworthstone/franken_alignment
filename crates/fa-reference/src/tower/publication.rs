@@ -36,6 +36,8 @@ mod governance_ledger;
 pub use governance_ledger::LinkedGovernanceLedger;
 mod cost;
 pub use cost::LinkedCost;
+mod mediation_verification;
+pub use mediation_verification::LinkedMediationVerification;
 mod governance_findings;
 pub use governance_findings::LinkedGovernanceFindings;
 mod request_history;
@@ -62,10 +64,10 @@ use crate::action::consequence::delivery::persistent::requests::actor::{
     FileInspectionCursor, FileInspectionResult, FileJournalTailCursor,
     FileLearnedTextStreamActorPort, FilePolicyReplayCursor, FileSupervisorAbandonmentPort,
     FileSupervisorAndonWindowPort, FileSupervisorCancellationPort, FileSupervisorConvenePort,
-    FileSupervisorCredibilityPromotionPort, FileSupervisorCostPort, FileSupervisorExplanationPort,
-    FileSupervisorFencePort,
-    FileSupervisorGovernanceLedgerPort, FileSupervisorHoldDiagnosisPort,
-    FileSupervisorInspectionPort, FileSupervisorJournalTailPort, FileSupervisorNarrowPort,
+    FileSupervisorCostPort, FileSupervisorCredibilityPromotionPort, FileSupervisorExplanationPort,
+    FileSupervisorFencePort, FileSupervisorGovernanceLedgerPort, FileSupervisorHoldDiagnosisPort,
+    FileSupervisorInspectionPort, FileSupervisorJournalTailPort,
+    FileSupervisorMediationVerificationPort, FileSupervisorNarrowPort,
     FileSupervisorPolicyPromotionPort, FileSupervisorPolicyReplayPort,
     FileSupervisorRequestHistoryPort, FileSupervisorResolutionPort,
     FileSupervisorReviewExplanationPort,
@@ -83,7 +85,7 @@ use crate::observation_algebra::{AuthorityKind, Knowledge, UnknownReason};
 use crate::typestate_cx::PurposeTag;
 use std::collections::BTreeMap;
 
-pub const CONNECTED_PUBLICATION_VERBS: [Verb; 20] = [
+pub const CONNECTED_PUBLICATION_VERBS: [Verb; 21] = [
     Verb::Propose,
     Verb::Get,
     Verb::Related,
@@ -104,6 +106,7 @@ pub const CONNECTED_PUBLICATION_VERBS: [Verb; 20] = [
     Verb::Ledger,
     Verb::Findings,
     Verb::Cost,
+    Verb::Verify,
 ];
 
 /// Smallest native response allowance; also the compatibility default.
@@ -138,8 +141,7 @@ impl PublicationLimits {
 /// Original request and reconciliation responses preserve each native epistemic variant
 /// and basis. A request generation is not a supervisor situation's control cut.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PublicationResult {
-    Request(WireResponse),
+pub enum PublicationResult {    Request(WireResponse),
     Precheck(PrecheckWireResponse),
     Capabilities(PrecheckCapabilitiesResponse),
     OperatorCapabilities(LinkedOperatorCapabilities),
@@ -150,6 +152,7 @@ pub enum PublicationResult {
     GovernanceLedger(LinkedGovernanceLedger),
     GovernanceFindings(LinkedGovernanceFindings),
     Cost(LinkedCost),
+    MediationVerification(LinkedMediationVerification),
     Explanation(FileExplanationResult),
     HoldDiagnosis(LinkedHoldDiagnosis),
     ResolutionNext(LinkedResolutionNext),
@@ -214,6 +217,7 @@ pub struct PublicationTower {
     request_history: Option<FileSupervisorRequestHistoryPort>,
     governance_ledger: Option<FileSupervisorGovernanceLedgerPort>,
     cost: Option<FileSupervisorCostPort>,
+    mediation_verification: Option<FileSupervisorMediationVerificationPort>,
     explanation: Option<FileSupervisorExplanationPort>,
     hold_diagnosis: Option<FileSupervisorHoldDiagnosisPort>,
     resolution: Option<FileSupervisorResolutionPort>,
@@ -267,6 +271,7 @@ impl PublicationTower {
             request_history: None,
             governance_ledger: None,
             cost: None,
+            mediation_verification: None,
             journal_tail_cursor: None,
             explanation: None,
             hold_diagnosis: None,
@@ -500,6 +505,7 @@ impl PublicationTower {
                     | Verb::Ledger
                     | Verb::Findings
                     | Verb::Cost
+                    | Verb::Verify
                     | Verb::Related
                     | Verb::Explain
                     | Verb::WhyHeld
@@ -521,6 +527,7 @@ impl PublicationTower {
                     | Verb::Ledger
                     | Verb::Findings
                     | Verb::Cost
+                    | Verb::Verify
                     | Verb::Related
                     | Verb::Explain
                     | Verb::WhyHeld
@@ -581,6 +588,10 @@ impl PublicationTower {
 
         if request.verb == Verb::Cost {
             return self.dispatch_cost(access, request);
+        }
+
+        if request.verb == Verb::Verify {
+            return self.dispatch_mediation_verification(access, request);
         }
 
         if request.verb == Verb::Situation {

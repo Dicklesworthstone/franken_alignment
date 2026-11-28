@@ -9,6 +9,7 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS, MAX_EXPLANATION_EVENTS, MAX_EXPLANATION_QUERIES,
     MAX_FENCE_REPLAY_EVENTS, MAX_GOVERNANCE_LEDGER_QUERIES, MAX_HOLD_DIAGNOSIS_QUERIES,
     MAX_INSPECTION_QUERIES, MAX_JOURNAL_TAIL_PAGE_EVENTS, MAX_JOURNAL_TAIL_QUERIES,
+    MAX_MEDIATION_VERIFICATION_EDGE_VISITS, MAX_MEDIATION_VERIFICATION_QUERIES,
     MAX_NARROW_OPERATIONS, MAX_NARROW_QUERIES, MAX_NARROW_REPLAY_EVENTS,
     MAX_POLICY_PROMOTION_QUERIES, MAX_POLICY_PROMOTION_REPLAY_EVENTS,
     MAX_POLICY_REPLAY_PAGE_QUERIES, MAX_POLICY_REPLAY_QUERIES, MAX_REQUEST_HISTORY_EVENTS,
@@ -53,6 +54,7 @@ pub(crate) struct Settings {
     pub(crate) journal_tail: Option<JournalTailSettings>,
     pub(crate) governance_ledger: Option<GovernanceLedgerSettings>,
     pub(crate) cost: Option<CostSettings>,
+    pub(crate) mediation_verification: Option<MediationVerificationSettings>,
     pub(crate) request_history: Option<RequestHistorySettings>,
     pub(crate) hold_diagnosis: Option<HoldDiagnosisSettings>,
     pub(crate) resolution: Option<ResolutionSettings>,
@@ -95,6 +97,45 @@ impl CostSettings {
         {
             return Err(
                 "cost requires explicit recorded-logical-cost disclosure and bounded queries"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+}
+
+/// Conditional evidence about the owner's declared mediation graph. This
+/// disclosure cannot certify the live gate or acquire topology-source custody.
+#[derive(Clone, Debug)]
+pub(crate) struct MediationVerificationSettings {
+    pub(crate) queries: usize,
+    pub(crate) checker_edge_budget: usize,
+    pub(crate) disclosure: String,
+}
+
+impl MediationVerificationSettings {
+    fn decode(value: Json) -> Result<Self, String> {
+        let mut fields = Fields::new(value)?;
+        let selected = Self {
+            queries: usize::try_from(fields.number("queries")?).map_err(debug)?,
+            checker_edge_budget: usize::try_from(fields.number("checker_edge_budget")?)
+                .map_err(debug)?,
+            disclosure: fields.text("disclosure")?,
+        };
+        fields.end()?;
+        selected.validate()?;
+        Ok(selected)
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        if self.queries == 0
+            || self.queries > MAX_MEDIATION_VERIFICATION_QUERIES
+            || self.checker_edge_budget == 0
+            || self.checker_edge_budget > MAX_MEDIATION_VERIFICATION_EDGE_VISITS
+            || self.disclosure != "declared_graph_cut"
+        {
+            return Err(
+                "mediation_verification requires explicit declared-graph disclosure, bounded queries and a positive bounded checker ceiling"
                     .into(),
             );
         }
@@ -904,6 +945,10 @@ impl Settings {
                 None | Some(Json::Null) => None,
                 Some(value) => Some(CostSettings::decode(value)?),
             },
+            mediation_verification: match fields.optional("mediation_verification") {
+                None | Some(Json::Null) => None,
+                Some(value) => Some(MediationVerificationSettings::decode(value)?),
+            },
             request_history: match fields.optional("request_history") {
                 None | Some(Json::Null) => None,
                 Some(value) => Some(RequestHistorySettings::decode(value)?),
@@ -1017,6 +1062,7 @@ impl Settings {
                 && self.journal_tail.is_none()
                 && self.governance_ledger.is_none()
                 && self.cost.is_none()
+                && self.mediation_verification.is_none()
                 && self.request_history.is_none()
                 && self.hold_diagnosis.is_none()
                 && self.resolution.is_none()
@@ -1079,6 +1125,9 @@ impl Settings {
             selected.validate()?;
         }
         if let Some(selected) = &self.cost {
+            selected.validate()?;
+        }
+        if let Some(selected) = &self.mediation_verification {
             selected.validate()?;
         }
         if let Some(selected) = &self.request_history {

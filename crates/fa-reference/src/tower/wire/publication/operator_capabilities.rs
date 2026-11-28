@@ -110,6 +110,7 @@ fn observation(
                 if !matches!(
                     name,
                     "remaining_queries"
+                        | "checker_edge_budget"
                         | "remaining_operations"
                         | "replay_event_limit"
                         | "remaining_numerical_replay_events"

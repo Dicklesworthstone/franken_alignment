@@ -411,6 +411,16 @@ and separates learned active counters from cumulative abandoned work. Missing
 sources remain Unknown; measured logical work grants no effect authority and
 does not invent latency, currency or a complete control-overhead ratio.
 
+The authenticated operator can now [verify an explicitly selected mediation
+cut on the original owner](docs/MEDIATION_VERIFICATION.md#submit-an-exact-verify-request)
+through the existing `verify` verb. A finite query grant and checker ceiling
+preserve exact graph, inventory and authority coordinates across reconnects.
+Verified coverage, concrete bypasses, unreachable sinks and unqualified sources
+retain distinct meanings; the strict client binds each result to its request and
+configured scope before output. This read grants no live certification or effect
+authority. Source/regression work is present; required RCH compilation and
+runtime qualification remain pending.
+
 The [native journal-tail capability](docs/TOWER_JOURNAL_TAIL.md) now connects
 the original live journal to privileged Tower reads. Separately retained finite
 grants expose redacted event metadata through coherent pages pinned to one

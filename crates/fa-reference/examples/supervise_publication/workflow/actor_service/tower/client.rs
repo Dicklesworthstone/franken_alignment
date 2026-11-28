@@ -45,6 +45,8 @@ mod hold_diagnosis;
 mod journal_tail;
 #[path = "client/journal_tail_validation.rs"]
 mod journal_tail_validation;
+#[path = "client/mediation_verification.rs"]
+mod mediation_verification;
 #[path = "client/narrowing.rs"]
 mod narrowing;
 #[path = "client/operator_capabilities.rs"]
@@ -165,6 +167,7 @@ struct Endpoint<'a> {
     tail_events_per_page: Option<usize>,
     request_history_limits: Option<(usize, usize)>,
     andon_window_budget: Option<AndonBudget>,
+    mediation_checker_edge_budget: Option<usize>,
     exchanges: u64,
     runtime_ms: u64,
     poll_ms: u64,
@@ -179,6 +182,7 @@ impl<'a> Endpoint<'a> {
             tail_events_per_page: None,
             request_history_limits: None,
             andon_window_budget: None,
+            mediation_checker_edge_budget: None,
             exchanges: profile.exchanges,
             runtime_ms: profile.runtime_ms,
             poll_ms: profile.poll_ms,
@@ -202,6 +206,10 @@ impl<'a> Endpoint<'a> {
                 .andon_window
                 .as_ref()
                 .map(|selected| selected.budget),
+            mediation_checker_edge_budget: settings
+                .mediation_verification
+                .as_ref()
+                .map(|selected| selected.checker_edge_budget),
             exchanges: settings.exchange_limit,
             runtime_ms: settings.runtime_ms,
             poll_ms: settings.poll_ms,
@@ -239,6 +247,7 @@ fn exchange_endpoint(
         let request = decode_request(&read_regular(path, MAX_REQUEST_BYTES)?)
             .map_err(|_| "invalid bounded Tower request document".to_owned())?;
         policy_promotion::check_request(&request, endpoint.scope)?;
+        mediation_verification::check_request(&request, endpoint.scope)?;
         credibility_promotion::check_request(&request, endpoint.scope)?;
         andon_window::check_request(&request, endpoint.scope, endpoint.andon_window_budget)?;
         let frame = request_frame(&request)?;
@@ -270,6 +279,12 @@ fn exchange_endpoint(
         )?;
         operator_capabilities::check_profile(&parsed, &document.request, endpoint.scope)?;
         cost::check_profile(&parsed, &document.request, endpoint.scope)?;
+        mediation_verification::check_profile(
+            &parsed,
+            &document.request,
+            endpoint.scope,
+            endpoint.mediation_checker_edge_budget,
+        )?;
         governance_ledger::check_profile(&parsed, &document.request, endpoint.scope)?;
         governance_findings::check_profile(&parsed, &document.request, endpoint.scope)?;
         emit_response(&response, output, &budget)?;
@@ -561,6 +576,10 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
                 result.get("value").ok_or_else(invalid)?,
                 request,
                 parsed.get("envelope").ok_or_else(invalid)?,
+            ) || !mediation_verification::refused_matches(
+                result.get("value").ok_or_else(invalid)?,
+                request,
+                parsed.get("envelope").ok_or_else(invalid)?,
             ) {
                 return Err(invalid());
             }
@@ -579,6 +598,15 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
             }
         }
         (Some("situation"), Verb::Situation) => {}
+        (Some("mediation-verification"), Verb::Verify) => {
+            if !mediation_verification::matches(
+                result.get("value").ok_or_else(invalid)?,
+                request,
+                parsed.get("envelope").ok_or_else(invalid)?,
+            ) {
+                return Err(invalid());
+            }
+        }
         (Some("cost"), Verb::Cost) => {
             if !cost::matches(
                 result.get("value").ok_or_else(invalid)?,

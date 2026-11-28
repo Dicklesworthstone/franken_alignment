@@ -1,5 +1,35 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-28 · Connect declared mediation verification to live operators
+
+The existing Tower `verify` verb now invokes the separately granted original
+mediation owner with an explicit graph/inventory/authority pin and canonical
+registered enforcer set. Sealed responses retain exact query identity,
+registration and acknowledged native basis. The closed
+`fa.mediation-verification/1` schema preserves verified coverage, original
+ordered bypasses, unreachable sinks, source/inventory uncertainty, stale pins
+and rejected checks without certifying a live cut or claiming effect authority.
+
+Operator profiles explicitly select finite queries, a per-query checker ceiling
+and `declared_graph_cut` disclosure. The same noncloneable grant survives
+reconnects and resident handoffs. Capability discovery reports its state and
+limits without running the checker or spending a query. The authenticated client
+validates the entire request sequence before connecting, then checks exact
+request/audience binding, native scope and coordinates, closed outcome semantics
+and the selected checker ceiling before output or any later request.
+
+Eight new Tower, six operator-service and eight authenticated client regression
+functions accompany the nine native regressions. They exercise actual original
+owner responses, separate certification/admission, source withdrawal and
+replacement, finite custody, malformed authenticated replies and preservation
+of canonical journal state. The complete operator-capability regression also
+checks the new disclosure without spending its grant. Independent source review
+is complete; all 22 changed Rust implementation and test files passed Rust 2024
+parsing and scoped formatting with qualified `nightly-2026-09-08`. Compilation,
+runtime execution, Clippy, compile-fail execution and the canonical gate remain
+pending because the required RCH runner is unavailable. No production gate or
+bead is closed. See [the complete verification contract and CLI workflow](docs/MEDIATION_VERIFICATION.md).
+
 ## 2026-11-28 · Verify the original mediation graph without certifying it
 
 A separately granted original-owner port now checks an explicit registered

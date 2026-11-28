@@ -224,6 +224,8 @@ fn complete_grant_selection_reports_original_finite_limits_without_spending_any(
     facade.set_governance_ledger(Some(p14)).unwrap();
     let (p15, g15) = supervisor.cost_port(3).unwrap();
     facade.set_cost(Some(p15)).unwrap();
+    let (p16, g16) = supervisor.mediation_verification_port(3, 512).unwrap();
+    facade.set_mediation_verification(Some(p16)).unwrap();
     let bytes = image(&root);
     let state = supervisor.host().unwrap().inspect();
     for _ in 0..3 {
@@ -262,6 +264,10 @@ fn complete_grant_selection_reports_original_finite_limits_without_spending_any(
             known(&response, Kind::PolicyReplay).0.limits()["case_limit"],
             16
         );
+        assert_eq!(
+            known(&response, Kind::MediationVerification).0.limits()["checker_edge_budget"],
+            512
+        );
         let encoded = response.to_json().unwrap();
         assert!(encoded.len() <= PublicationLimits::default().max_response_bytes);
         strict_json::parse(encoded.as_bytes(), KNOWLEDGE_JSON_LIMITS).unwrap();
@@ -281,9 +287,10 @@ fn complete_grant_selection_reports_original_finite_limits_without_spending_any(
             g11.remaining_queries(),
             g13.remaining_queries(),
             g14.remaining_queries(),
-            g15.remaining_queries()
+            g15.remaining_queries(),
+            g16.remaining_queries()
         ],
-        [3; 14]
+        [3; 15]
     );
     assert_eq!(g12.remaining_operations(), 1);
     assert_eq!(g13.remaining_pages(), 8);

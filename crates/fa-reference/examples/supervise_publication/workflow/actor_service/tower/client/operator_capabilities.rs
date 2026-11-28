@@ -290,6 +290,7 @@ fn limits(value: &Json, kind: OperatorCapabilityKind) -> Option<()> {
     use OperatorCapabilityKind::*;
     let (required, optional): (&[&str], Option<&str>) = match kind {
         Situation | HoldDiagnosis | GovernanceLedger | Cost => (&["remaining_queries"], None),
+        MediationVerification => (&["remaining_queries", "checker_edge_budget"], None),
         JournalTail => (&["remaining_queries", "events_per_page"], None),
         RequestHistory => (
             &["remaining_queries", "history_event_limit", "review_limit"],

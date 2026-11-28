@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-28 · Expose declared mediation verification through Tower operators
+
+- Connect `verify` to original-owner graph checks and sealed
+  `fa.mediation-verification/1` observations with exact request, registration,
+  scope and graph/inventory/authority binding.
+- Add finite operator profile selection, retained grant custody and capability
+  discovery without spending queries or installing a live cut.
+- Validate authenticated responses against the selected scope, checker ceiling
+  and conditional claim before output or any later explicit request.
+- Add eight Tower, six operator-service and eight client regression functions;
+  update complete capability coverage and document the executable workflow.
+  All 22 changed Rust files passed Rust 2024 parsing and scoped formatting;
+  required remote compilation, runtime and canonical qualification remain pending.
+
 ## 2026-11-28 · Verify original mediation cuts without installing authority
 
 - Add a finite, separately held original-owner verification port with exact

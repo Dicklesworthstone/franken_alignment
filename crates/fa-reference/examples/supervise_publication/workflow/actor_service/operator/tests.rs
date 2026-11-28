@@ -6,18 +6,20 @@ mod abandonment;
 mod andon_window;
 #[path = "tests/cancellation.rs"]
 mod cancellation;
+#[path = "tests/cost.rs"]
+mod cost;
 #[path = "tests/credibility_promotion.rs"]
 mod credibility_promotion;
 #[path = "tests/fence.rs"]
 mod fence;
-#[path = "tests/cost.rs"]
-mod cost;
 #[path = "tests/governance_ledger.rs"]
 mod governance_ledger;
 #[path = "tests/hold_diagnosis.rs"]
 mod hold_diagnosis;
 #[path = "tests/journal_tail.rs"]
 mod journal_tail;
+#[path = "tests/mediation_verification.rs"]
+mod mediation_verification;
 #[path = "tests/narrowing.rs"]
 mod narrowing;
 #[path = "tests/numerical_explanation.rs"]

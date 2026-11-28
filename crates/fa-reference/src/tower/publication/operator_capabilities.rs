@@ -10,8 +10,7 @@ use crate::address_resolver::Address;
 use crate::typestate_cx::PurposeTag;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OperatorCapabilityKind {
-    Situation,
+pub enum OperatorCapabilityKind {    Situation,
     JournalTail,
     RequestHistory,
     GovernanceLedger,
@@ -29,10 +28,11 @@ pub enum OperatorCapabilityKind {
     PolicyPromotion,
     CredibilityPromotion,
     AndonWindow,
+    MediationVerification,
 }
 
 impl OperatorCapabilityKind {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Situation,
         Self::JournalTail,
         Self::RequestHistory,
@@ -51,6 +51,7 @@ impl OperatorCapabilityKind {
         Self::PolicyPromotion,
         Self::CredibilityPromotion,
         Self::AndonWindow,
+        Self::MediationVerification,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -73,6 +74,7 @@ impl OperatorCapabilityKind {
             Self::PolicyPromotion => "policy_promotion",
             Self::CredibilityPromotion => "credibility_promotion",
             Self::AndonWindow => "andon_window",
+            Self::MediationVerification => "mediation_verification",
         }
     }
 
@@ -94,6 +96,7 @@ impl OperatorCapabilityKind {
             Self::PolicyReplay => &[Verb::PolicyReplay],
             Self::PolicyPromotion | Self::CredibilityPromotion => &[Verb::Next, Verb::Promote],
             Self::AndonWindow => &[Verb::Next, Verb::RegisterAndonWindow],
+            Self::MediationVerification => &[Verb::Verify],
         }
     }
 
@@ -133,6 +136,7 @@ impl OperatorCapabilityKind {
             Self::PolicyPromotion => "supervisor_policy_promotion",
             Self::CredibilityPromotion => "supervisor_credibility_promotion",
             Self::AndonWindow => "supervisor_andon_window",
+            Self::MediationVerification => "supervisor_mediation_verification",
         }
     }
 
@@ -190,7 +194,7 @@ pub struct LinkedOperatorCapabilities {
     query_address: Address,
     query_operation_id: String,
     query_idempotency_key: Option<String>,
-    entries: [OperatorCapabilityEntry; 18],
+    entries: [OperatorCapabilityEntry; 19],
 }
 
 impl LinkedOperatorCapabilities {
@@ -206,7 +210,7 @@ impl LinkedOperatorCapabilities {
     pub fn query_idempotency_key(&self) -> Option<&str> {
         self.query_idempotency_key.as_deref()
     }
-    pub fn entries(&self) -> &[OperatorCapabilityEntry; 18] {
+    pub fn entries(&self) -> &[OperatorCapabilityEntry; 19] {
         &self.entries
     }
 }
@@ -275,6 +279,9 @@ impl PublicationTower {
                 .as_ref()
                 .map(|port| port.capability_snapshot()),
             self.andon_window
+                .as_ref()
+                .map(|port| port.capability_snapshot()),
+            self.mediation_verification
                 .as_ref()
                 .map(|port| port.capability_snapshot()),
         ];

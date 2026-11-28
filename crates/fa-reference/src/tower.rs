@@ -156,8 +156,14 @@ impl TowerAccess {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ReadArguments {
-    None,
+pub enum ReadArguments {    None,
+    /// Independently check an explicit canonical enforcer set on the original
+    /// graph. The pinned tuple is data, never a topology certification or permit.
+    #[cfg(unix)]
+    MediationVerification {
+        expected: crate::action::consequence::delivery::persistent::requests::actor::FileMediationVerificationPin,
+        enforcers: Vec<u64>,
+    },
     Related {
         relation: Option<RelationKind>,
     },

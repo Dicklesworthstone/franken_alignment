@@ -14,13 +14,14 @@ use fa_reference::action::consequence::delivery::persistent::observed::governanc
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileActorSupervisor, FileGeneratedTextActorPort, FileLearnedTextStreamActorPort,
     FileRequestHistoryDisclosure, FileSupervisorAbandonmentGrant, FileSupervisorAndonWindowGrant,
-    FileSupervisorCancellationGrant, FileSupervisorConveneGrant,
-    FileSupervisorCostGrant, FileSupervisorCredibilityPromotionGrant, FileSupervisorExplanationGrant,
+    FileSupervisorCancellationGrant, FileSupervisorConveneGrant, FileSupervisorCostGrant,
+    FileSupervisorCredibilityPromotionGrant, FileSupervisorExplanationGrant,
     FileSupervisorFenceGrant, FileSupervisorGovernanceLedgerGrant,
     FileSupervisorHoldDiagnosisGrant, FileSupervisorInspectionGrant,
-    FileSupervisorJournalTailGrant, FileSupervisorNarrowGrant, FileSupervisorPolicyPromotionGrant,
-    FileSupervisorPolicyReplayGrant, FileSupervisorRequestHistoryGrant,
-    FileSupervisorResolutionGrant, FileSupervisorReviewExplanationGrant,
+    FileSupervisorJournalTailGrant, FileSupervisorMediationVerificationGrant,
+    FileSupervisorNarrowGrant, FileSupervisorPolicyPromotionGrant, FileSupervisorPolicyReplayGrant,
+    FileSupervisorRequestHistoryGrant, FileSupervisorResolutionGrant,
+    FileSupervisorReviewExplanationGrant,
 };
 use fa_reference::action::consequence::oversight::actor_peer::PeerRefusal;
 use fa_reference::action::consequence::oversight::actor_transport::DriveBudget;
@@ -42,6 +43,7 @@ struct Active {
     journal_tail: Option<FileSupervisorJournalTailGrant>,
     governance_ledger: Option<FileSupervisorGovernanceLedgerGrant>,
     cost: Option<FileSupervisorCostGrant>,
+    mediation_verification: Option<FileSupervisorMediationVerificationGrant>,
     request_history: Option<FileSupervisorRequestHistoryGrant>,
     explanation: Option<FileSupervisorExplanationGrant>,
     hold_diagnosis: Option<FileSupervisorHoldDiagnosisGrant>,
@@ -327,6 +329,18 @@ impl Service {
         } else {
             None
         };
+        let mediation_verification = if let Some(selected) = &settings.mediation_verification {
+            let (port, custodian) = driver
+                .supervisor()
+                .mediation_verification_port(selected.queries, selected.checker_edge_budget)
+                .map_err(debug)?;
+            tower
+                .set_mediation_verification(Some(port))
+                .map_err(debug)?;
+            Some(custodian)
+        } else {
+            None
+        };
         let governance_ledger = if let Some(selected) = &settings.governance_ledger {
             let (port, custodian) = driver
                 .supervisor()
@@ -598,6 +612,7 @@ impl Service {
                 journal_tail,
                 governance_ledger,
                 cost,
+                mediation_verification,
                 request_history,
                 explanation,
                 hold_diagnosis,
@@ -826,7 +841,7 @@ impl Service {
         active.session.revoke();
         self.retirement = Some(reason);
         eprintln!(
-            "Tower operator ingress retired: {reason:?}; candidates={}; frames={}; inspection_queries={:?}; journal_tail_queries={:?}; governance_ledger_queries={:?}; cost_queries={:?}; request_history_queries={:?}; explanation_queries={:?}; explanation_numerical_replay_events={:?}; hold_diagnosis_queries={:?}; resolution_work={:?}; cancellation_work={:?}; abandonment_work={:?}; narrowing_work={:?}; convening_work={:?}; fence_work={:?}; review_explanation_queries={:?}; numerical_replay_events={:?}; policy_replay_queries={:?}; credibility_promotion_work={:?}; andon_window_work={:?}",
+            "Tower operator ingress retired: {reason:?}; candidates={}; frames={}; inspection_queries={:?}; journal_tail_queries={:?}; governance_ledger_queries={:?}; cost_queries={:?}; mediation_verification_queries={:?}; request_history_queries={:?}; explanation_queries={:?}; explanation_numerical_replay_events={:?}; hold_diagnosis_queries={:?}; resolution_work={:?}; cancellation_work={:?}; abandonment_work={:?}; narrowing_work={:?}; convening_work={:?}; fence_work={:?}; review_explanation_queries={:?}; numerical_replay_events={:?}; policy_replay_queries={:?}; credibility_promotion_work={:?}; andon_window_work={:?}",
             self.candidates,
             self.frames,
             active
@@ -845,6 +860,10 @@ impl Service {
                 .cost
                 .as_ref()
                 .map(FileSupervisorCostGrant::remaining_queries),
+            active
+                .mediation_verification
+                .as_ref()
+                .map(FileSupervisorMediationVerificationGrant::remaining_queries),
             active
                 .request_history
                 .as_ref()

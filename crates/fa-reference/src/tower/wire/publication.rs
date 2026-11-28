@@ -17,6 +17,7 @@ mod governance_ledger;
 mod hold_diagnosis;
 mod inspection;
 mod journal_tail;
+mod mediation_verification;
 mod narrowing;
 mod operator_capabilities;
 mod policy_promotion;
@@ -170,6 +171,19 @@ impl PublicationResponse {
                 (
                     "cost",
                     cost::encode(
+                        linked,
+                        &self.envelope.address,
+                        &self.envelope.operation_id,
+                        self.envelope.idempotency_key.as_deref(),
+                        &encoder,
+                    )?,
+                )
+            }
+            PublicationResult::MediationVerification(linked) => {
+                mediation_verification::validate_envelope(linked, &self.envelope)?;
+                (
+                    "mediation-verification",
+                    mediation_verification::encode(
                         linked,
                         &self.envelope.address,
                         &self.envelope.operation_id,

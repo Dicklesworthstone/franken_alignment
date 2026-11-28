@@ -9,16 +9,18 @@ mod cancellation;
 mod capabilities;
 #[path = "operator/convening.rs"]
 mod convening;
+#[path = "operator/cost.rs"]
+mod cost;
 #[path = "operator/credibility_promotion.rs"]
 mod credibility_promotion;
 #[path = "operator/fence.rs"]
 mod fence;
-#[path = "operator/cost.rs"]
-mod cost;
 #[path = "operator/governance_ledger.rs"]
 mod governance_ledger;
 #[path = "operator/hold_diagnosis.rs"]
 mod hold_diagnosis;
+#[path = "operator/mediation_verification.rs"]
+mod mediation_verification;
 #[path = "operator/narrowing.rs"]
 mod narrowing;
 #[path = "operator/policy_promotion.rs"]
