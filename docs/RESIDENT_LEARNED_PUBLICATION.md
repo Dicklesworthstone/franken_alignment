@@ -97,8 +97,9 @@ are checked before numerical assets are loaded, including future entry paths;
 recursive assets and delayed witness, identity and credential inputs cannot
 overlap endpoints, authority storage or the retained output. An archive or
 socket name must also leave the directory tree for a future witness available.
-Governor, campaign, generation-checkpoint, predictor, held-out publication
-and offline credibility-activation selections remain outside this grammar.
+Predictor, held-out publication and offline credibility-activation selections
+remain outside this grammar. A live policy governor requires the explicit
+marginal-accounting composition below.
 
 Use the original [evaluator-case and evaluator-assess commands](LIVE_ANDON_EVALUATION.md)
 against that same endpoint. An independent label supplies no effect key and
@@ -153,6 +154,82 @@ store and clear of every entry's inputs and endpoints, including future
 actor, reviewer and precheck paths.
 
 See [topology profiles and recovery custody](MEDIATED_LEARNED_ANDON.md#use-the-live-learned-service).
+
+### Keep evaluation active during policy governance
+
+A nonpredictive resident sequence can keep its original independent evaluator
+and Andon accounting active while a separate governor approves campaigns and a
+separate operator promotes policy:
+
+```text
+supervise_publication serve-learned-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE \
+  --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE \
+  --campaign-profile CAMPAIGN_PROFILE --governor-profile GOVERNOR_PROFILE \
+  --operator-profile OPERATOR_PROFILE --tower-generation GENERATION \
+  --retain-history-anchor NEW_OUTPUT
+```
+
+Creation requires at least two Messages, with an optional final Finish. The
+operator must explicitly fund numerical `policy_promotion`; the campaign and
+governor profiles must select identical original campaign limits. The initial
+native constructor installs the learned stream, source/campaign guards,
+evaluation protocol, Andon windows and terminal reserve together. Its role
+bundle issues both independent custodians. No request handoff or policy change
+reopens the journal or issues a replacement role.
+
+This composition requires marginal `fa.native-andon-operator/1` accounting and
+nonpredictive recipes without a held-out joint publication guard. Joint `/2`
+accounting, credibility-promotion operator grants and offline activation require
+their separately supported workflows. These mode checks happen before model
+and helper assets are loaded. Standalone evaluated and governed sequences keep
+their existing joint-policy contracts.
+
+The evaluator's credentials must be disjoint from the governor as well as the
+actor, human/Stop and operator. All selected profiles, current and future recipe
+inputs, actor/precheck/reviewer endpoints, retained outputs and the authority
+store remain reserved against both independent sockets. Different socket names
+cannot establish independence between overlapping credential sets.
+
+The same evaluator can assess an old-policy case after promotion and a later
+case under the new policy. Both labels and their accounting remain in the
+original history. Current-policy credibility counts only cases from that policy;
+late old-policy labels cannot qualify its helpers. Promotion and labels supply
+no human key: every later Message and Finish still needs fresh source checks,
+helper review and independent human approval. Stop remains first, including
+against a partially received evaluator request. Candidate, I/O, byte, numerical
+replay and time allowances remain cumulative through the complete invocation.
+
+An independently anchored suffix keeps the same composition:
+
+```text
+supervise_publication serve-learned-generated CONFIG REMAINING_SEQUENCE REVIEWER_PROFILE \
+  --after-message PREVIOUS_REQUEST --history-anchor RETAINED_INPUT \
+  --andon CURRENT_ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE \
+  --governor-profile GOVERNOR_PROFILE \
+  --operator-profile OPERATOR_PROFILE --tower-generation GENERATION \
+  --retain-history-anchor NEW_OUTPUT
+```
+
+Use `--continue-generation` for an interrupted first generation. Recovery omits
+the creation-only campaign profile. Every remaining recipe explicitly selects
+the complete effective policy and original campaign limits using the existing
+`fa.learned-recovery-policy/2` envelope. Those contracts, the exact input anchor,
+numerical generation, accounting windows and evaluation floor are checked by
+the original cooperative cursor before its one recovery Fence returns fresh
+governor/evaluator custody. A suffix may contain one remaining release under the
+ordinary Message/Finish rules; budgets and prior uncertain effects are retained.
+
+Optional topology uses the original creation and recovery selections above.
+Recovery requires the exact paired v2 source checkpoint. The same source observer
+and cumulative source work survive promotion; initial certification, final fresh
+source checks and paired history/source retention remain required. A policy
+campaign does not create a source certificate or repair missing source evidence.
+
+See [the governor protocol](LIVE_POLICY_GOVERNOR.md#govern-a-new-resident-learned-sequence)
+for independent Request, Approve and paid Promote, and
+[the evaluator protocol](LIVE_ANDON_EVALUATION.md#assess-a-completed-review-while-service-continues)
+for original case assessment. Historical `--evaluate-only` remains a separate
+mode and never retains a live governor.
 
 ## Other resident governance selections
 
@@ -665,6 +742,18 @@ historical-capsule refusal, policy-promotion invalidation, complete original
 policy/campaign/joint guards and capsule/listener custody. Independent source
 review and Rust 2024 syntax parsing are complete; RCH compilation and runtime
 execution of this composition remain pending.
+
+Seven additional actual-command regression functions and two admission tests
+cover the composed governor/evaluator path: independent policy promotion,
+old/current-policy labels, anchored recovery, fresh human rejection, Stop during
+partial assessment, topology creation/recovery and source loss after promotion.
+Live evaluation uses the real Unix-millisecond clock with relative actor deadlines;
+the original synthetic historical fixture remains explicitly separate.
+Source review is complete. The original nine implementation/admission files
+passed Rust 2024 parsing while the host was available; the later expanded
+end-to-end module and final persisted formatting remain unverified after the
+workspace disconnected. RCH is unavailable, so these new regressions have not
+been compiled or executed and qualify no production gate.
 
 Implementation:
 [`learned/sequence.rs`](../crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/sequence.rs),

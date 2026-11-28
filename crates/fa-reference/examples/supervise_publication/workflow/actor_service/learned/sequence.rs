@@ -35,7 +35,7 @@ impl Recovery {
     }
 }
 
-const USAGE: &str = "serve-learned-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE [--continue-generation | --after-message PREVIOUS_REQUEST] [--campaign-profile PATH] [--checkpoint-before-generation PROFILE] [--credibility-activation CAPSULE] [--topology-profile PATH] [--history-anchor INPUT] [--retain-history-anchor NEW_OUTPUT] [--operator-profile OPERATOR_PROFILE --tower-generation GENERATION]; explicitly anchored recovery may select a single remaining Message or an explicit --after-message Finish; nonpredictive sequences accept --governor-profile PATH with explicit numerical operator promotion allowance; creation requires --campaign-profile and at least two Messages, recovery requires --history-anchor and complete independent policy/campaign expectations in every recipe, and governed topology recovery requires its exact paired v2 source checkpoint; governed recovery may independently activate one credibility capsule under the original held-out joint policy, while policy-bound forecasts and creation activation remain unsupported";
+const USAGE: &str = "serve-learned-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE [--continue-generation | --after-message PREVIOUS_REQUEST] [--campaign-profile PATH] [--checkpoint-before-generation PROFILE] [--credibility-activation CAPSULE] [--topology-profile PATH] [--history-anchor INPUT] [--retain-history-anchor NEW_OUTPUT] [--operator-profile OPERATOR_PROFILE --tower-generation GENERATION]; explicitly anchored recovery may select a single remaining Message or an explicit --after-message Finish; nonpredictive sequences accept --governor-profile PATH with explicit numerical operator promotion allowance; creation requires --campaign-profile and at least two Messages, recovery requires --history-anchor and complete independent policy/campaign expectations in every recipe, and governed topology recovery requires its exact paired v2 source checkpoint; governed recovery may independently activate one credibility capsule under the original held-out joint policy, while policy-bound forecasts and creation activation remain unsupported; nonpredictive sequences may retain independently selected --andon/--evaluator-profile accounting through original policy governance";
 
 pub(super) struct Entry {
     pub loaded: Loaded,
@@ -69,7 +69,7 @@ where
         .map(std::path::PathBuf::from).collect::<Vec<_>>();
     let evaluated_history = if evaluation_options.is_some() {
         for pair in args[4..].windows(2) {
-            if matches!(pair[0].as_str(), "--operator-profile" | "--history-anchor") {
+            if matches!(pair[0].as_str(), "--operator-profile" | "--history-anchor" | "--governor-profile" | "--campaign-profile") {
                 selected_inputs.push(std::path::PathBuf::from(&pair[1]));
             }
         }
@@ -138,9 +138,17 @@ where
         .map(|path| topology::Selection::read(&config, path, topology_mode))
         .transpose()?;
     let mut entries = if let Some(selected) = evaluation.as_ref() {
-        profile::load_evaluated(Path::new(&args[2]), &config, &peers,
-            operator.as_ref(), selected, recovery,
-            evaluated_history.as_deref().expect("explicit evaluation output"), &selected_inputs, selected_topology.as_ref())?
+        let history = evaluated_history.as_deref().expect("explicit evaluation output");
+        if let Some(governor) = governor.as_ref() {
+            profile::load_evaluated_governed(Path::new(&args[2]), &config, &peers,
+                operator.as_ref().expect("paired governor operator checked above"),
+                selected, recovery, history, &selected_inputs, selected_topology.as_ref(),
+                governor)?
+        } else {
+            profile::load_evaluated(Path::new(&args[2]), &config, &peers,
+                operator.as_ref(), selected, recovery,
+                history, &selected_inputs, selected_topology.as_ref())?
+        }
     } else if let Some(governor) = governor.as_ref() {
         profile::load_governed(
             Path::new(&args[2]),
@@ -538,10 +546,16 @@ where F: FnMut() -> ElapsedTick {
         validate(&config, &entries, peers)?;
     }
     if let Some(selected) = selected_evaluation {
-        if continuing != selected.history_input.is_some() || credibility.is_some() || selected_governor.is_some() {
+        if continuing != selected.history_input.is_some() || credibility.is_some() {
             return Err("resident learned recovery requires explicit anchored evaluator custody".into());
         }
-        selected.check_sequence(&config, &entries, peers, selected_operator)?;
+        if let Some(governor) = selected_governor {
+            selected.check_governed_sequence(&config, &entries, peers,
+                selected_operator.ok_or("governed evaluation requires its paired operator")?,
+                governor)?;
+        } else {
+            selected.check_sequence(&config, &entries, peers, selected_operator)?;
+        }
     }
     governor::check_selection(
         selected_governor,
@@ -621,10 +635,17 @@ where F: FnMut() -> ElapsedTick {
     let mut control = Control::new(&config, first.loaded.request, Some(peers))?;
     let mut initial_actor = Some(ingress::Bound::bind(&first.actor)?);
     let (started, governor_role, evaluator_role) = if let Some(selected) = selected_evaluation {
-        let (started, evaluator) = selected.start(
-            &config, &first.loaded, continuing, &mut control, &deadline, &mut time,
-        )?;
-        (started, None, Some(evaluator))
+        if selected_governor.is_some() {
+            let (started, governor, evaluator) = selected.start_governed(
+                &config, &first.loaded, continuing, &mut control, &deadline, &mut time,
+            )?;
+            (started, Some(governor), Some(evaluator))
+        } else {
+            let (started, evaluator) = selected.start(
+                &config, &first.loaded, continuing, &mut control, &deadline, &mut time,
+            )?;
+            (started, None, Some(evaluator))
+        }
     } else if selected_governor.is_some() {
         let (started, role) = topology::start_governed(
             &config, &first.loaded, continuing, &mut control, &deadline, &mut time,

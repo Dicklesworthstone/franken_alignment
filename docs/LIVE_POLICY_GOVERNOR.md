@@ -510,6 +510,23 @@ that acknowledged creation supplies custody to the live service. There is no
 late campaign enable, reopened role getter, replacement numerical owner or
 approval reconstructed from report bytes.
 
+### Retain independent evaluation during learned policy governance
+
+Add paired `--andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE` and a
+new `--retain-history-anchor OUTPUT` to the nonpredictive resident selection.
+This requires marginal `/1` accounting, no held-out joint publication guard and
+no credibility-promotion operator grant. The original accounted constructor
+returns both the governor and evaluator; the cooperative anchored recovery path
+retains both from its single finalizer. Original optional topology/source
+custody remains attached to that owner.
+
+The evaluator and governor require disjoint credential sets and endpoint/input
+custody. Their original finite allowances survive all handoffs and promotion.
+Delayed old-policy labels stay historical; current-policy credibility excludes
+them. Neither a label nor policy approval supplies a later effect's independent
+human key. See the [complete creation and recovery commands](RESIDENT_LEARNED_PUBLICATION.md#keep-evaluation-active-during-policy-governance).
+Historical `--evaluate-only` remains evaluation/Stop only.
+
 ### Retain the original joint baseline
 
 Each recipe may select the existing `fa.learned-joint-publication/1` envelope.

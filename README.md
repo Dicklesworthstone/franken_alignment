@@ -143,6 +143,14 @@ authority. Original Stop, complete future input/endpoint custody and separate
 human approvals remain mandatory. Source/regression work is present; required
 RCH compilation and runtime qualification remain pending.
 
+Resident learned sequences can also [keep independent evaluation and Andon
+accounting active across policy promotion](docs/RESIDENT_LEARNED_PUBLICATION.md#keep-evaluation-active-during-policy-governance).
+Explicit marginal accounting, a separate governor and a paid promotion operator
+share the original learned owner through creation or anchored recovery. Delayed
+old-policy cases remain assessable without qualifying the new policy, and every
+later publication still needs fresh helper and human approval. Optional topology
+retains its original source checks and recovery custody.
+
 Resident native creation and suffix recovery also accept an explicitly selected
 independent Tower operator. One original authenticated service retains its
 observation/control grants, finite counters and deadline through Message/Finish

@@ -13,6 +13,7 @@ use crate::workflow::continuation::{
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
     driver::topology::checkpoint::TopologyCheckpoint,
+    governance::campaigns::FilePolicyGovernor,
     guarded::evaluation::andon::learned::FileMediatedAndonLearnedRecovery,
     mediation::FileMediationObserver,
 };
@@ -83,14 +84,22 @@ impl Selection {
             }
             Some(topology::Selection::Create(selection)) => {
                 self.create_mediated(config, loaded, selection, control, deadline, time)
+                    .map(|(started, governor, evaluator)| {
+                        drop(governor);
+                        (started, evaluator)
+                    })
             }
             Some(topology::Selection::Recover { selection, history }) => {
                 self.open_mediated(config, loaded, selection, history, control, deadline, time)
+                    .map(|(started, governor, evaluator)| {
+                        drop(governor);
+                        (started, evaluator)
+                    })
             }
         }
     }
 
-    fn create_mediated<F>(
+    pub(super) fn create_mediated<F>(
         &self,
         config: &Config,
         loaded: &Loaded,
@@ -98,7 +107,10 @@ impl Selection {
         control: &mut Control,
         deadline: &Deadline,
         time: &mut F,
-    ) -> Result<(topology::Started, FileIndependentEvaluator), String>
+    ) -> Result<
+        (topology::Started, Option<FilePolicyGovernor>, FileIndependentEvaluator),
+        String,
+    >
     where
         F: FnMut() -> ElapsedTick,
     {
@@ -160,11 +172,12 @@ impl Selection {
                 source: Some(source),
                 output,
             },
+            roles.oversight.policy_governor,
             evaluator,
         ))
     }
 
-    fn open_mediated<F>(
+    pub(super) fn open_mediated<F>(
         &self,
         config: &Config,
         loaded: &Loaded,
@@ -173,7 +186,10 @@ impl Selection {
         control: &mut Control,
         deadline: &Deadline,
         time: &mut F,
-    ) -> Result<(topology::Started, FileIndependentEvaluator), String>
+    ) -> Result<
+        (topology::Started, Option<FilePolicyGovernor>, FileIndependentEvaluator),
+        String,
+    >
     where
         F: FnMut() -> ElapsedTick,
     {
@@ -216,6 +232,7 @@ impl Selection {
                 source: Some(source),
                 output,
             },
+            roles.oversight.policy_governor,
             evaluator,
         ))
     }

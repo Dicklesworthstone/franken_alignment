@@ -692,6 +692,18 @@ See the full [resident learned contract](RESIDENT_LEARNED_PUBLICATION.md#indepen
 for the closed supported grammar, complete future input/endpoint custody,
 Stop precedence and source-only verification boundary.
 
+Resident learned creation and anchored suffix recovery can also
+[retain evaluation through live policy governance](RESIDENT_LEARNED_PUBLICATION.md#keep-evaluation-active-during-policy-governance).
+Select a separate governor, an operator with explicit numerical policy-promotion
+allowance, and the creation campaign profile or complete recovered policy/campaign
+expectations. This explicit composition uses marginal `/1` accounting and
+nonpredictive, non-joint publication recipes, including their original optional
+topology custody. One native owner issues and retains both independent roles.
+Old-policy labels remain assessable after promotion and retain their historical
+charges; they do not count toward current-policy credibility. Each new effect
+still needs fresh native and human review. Historical-only evaluation continues
+to discard live governor authority.
+
 ## Discover the original case before labeling
 
 ### Discover pending cases without a round ID

@@ -7,6 +7,8 @@ pub(super) mod history;
 mod mediated;
 #[path = "evaluation/recovery.rs"]
 mod recovery;
+#[path = "evaluation/governed.rs"]
+mod governed;
 use super::super::{Profile, andon_settings, evaluator};
 use super::{
     Config, Control, Deadline, ElapsedTick, FileHumanReviewer, FileOversight, FileSupervisedDriver,
@@ -21,7 +23,7 @@ use std::{
 
 const USAGE: &str = "learned evaluation requires create-learned-generated CONFIG LEARNED_RECIPE REVIEWER_PROFILE with --actor-profile ACTOR_PROFILE, --andon ANDON_PROFILE, --evaluator-profile EVALUATOR_PROFILE and --retain-history-anchor NEW_OUTPUT; explicit --continue-generation, --after-message PREVIOUS_REQUEST or --finish-after-message PREVIOUS_REQUEST additionally requires --history-anchor INPUT; optional --topology-profile requires a new paired source checkpoint and exact v2 source custody on recovery; --evaluate-only requires --history-anchor INPUT and permits only an optional historical --finish-after-message PREVIOUS_REQUEST; live Messages may select --checkpoint-before-generation PROFILE at a functional restart boundary; historical topology uses the same exact v2 input and paired new checkpoint without opening next-source documents; optional precheck and paired operator/generation retain their original live contracts";
 
-const SEQUENCE_USAGE: &str = "resident learned evaluation requires serve-learned-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE with --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE and --retain-history-anchor NEW_OUTPUT; optional --topology-profile requires paired checkpoint output and exact v2 source custody on recovery; --continue-generation or --after-message PREVIOUS_REQUEST requires --history-anchor INPUT; the first remaining Message may select --checkpoint-before-generation PROFILE; operator/generation remains an optional pair";
+const SEQUENCE_USAGE: &str = "resident learned evaluation requires serve-learned-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE with --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE and --retain-history-anchor NEW_OUTPUT; optional --topology-profile requires paired checkpoint output and exact v2 source custody on recovery; --continue-generation or --after-message PREVIOUS_REQUEST requires --history-anchor INPUT; the first remaining Message may select --checkpoint-before-generation PROFILE; operator/generation remains an optional pair; nonpredictive governed evaluation additionally requires --governor-profile and paired operator/generation, with --campaign-profile only at creation and complete independent policy/campaign expectations on recovery";
 
 pub(super) struct Options {
     accounting: PathBuf,
@@ -130,6 +132,9 @@ fn parse_options(
                 remaining.extend_from_slice(&args[at..at + 2]);
             }
             "--actor-profile" | "--precheck-profile" if !resident => remaining.extend_from_slice(&args[at..at + 2]),
+            "--governor-profile" | "--campaign-profile" if resident => {
+                remaining.extend_from_slice(&args[at..at + 2]);
+            }
             "--retain-history-anchor"
             | "--operator-profile"
             | "--tower-generation" => remaining.extend_from_slice(&args[at..at + 2]),
@@ -141,6 +146,10 @@ fn parse_options(
         || !seen.contains("--retain-history-anchor")
         || seen.contains("--operator-profile") != seen.contains("--tower-generation")
         || (continuing || evaluate_only) != history_input.is_some()
+        || (resident && seen.contains("--campaign-profile") && !seen.contains("--governor-profile"))
+        || (resident && seen.contains("--governor-profile")
+            && (!seen.contains("--operator-profile")
+                || continuing == seen.contains("--campaign-profile")))
         || (checkpoint_input.is_some() && (evaluate_only || seen.contains("--finish-after-message")))
         || (evaluate_only
             && [

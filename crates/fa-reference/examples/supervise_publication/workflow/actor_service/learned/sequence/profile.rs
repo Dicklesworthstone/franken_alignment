@@ -124,9 +124,50 @@ pub(super) fn load_evaluated(
     selected_inputs: &[PathBuf],
     topology: Option<&super::topology::Selection>,
 ) -> Result<Vec<Entry>, String> {
+    load_evaluated_selected(path, config, peers, selected_operator, evaluation,
+        recovery, history, selected_inputs, topology, None)
+}
+
+/// Admit the original marginal evaluator, governor and numerical operator as
+/// separate custodians before any recipe assets are read. This retains the
+/// evaluated loader's complete fixed-schedule file and endpoint reservations;
+/// the caller alone installs the selected campaign guard in the first image.
+pub(super) fn load_evaluated_governed(
+    path: &Path,
+    config: &Config,
+    peers: &super::PeerProfile,
+    selected_operator: &super::super::operator::Selection,
+    evaluation: &super::super::evaluation::Selection,
+    recovery: Option<Recovery>,
+    history: &Path,
+    selected_inputs: &[PathBuf],
+    topology: Option<&super::topology::Selection>,
+    governor: &super::governor::Settings,
+) -> Result<Vec<Entry>, String> {
+    load_evaluated_selected(path, config, peers, Some(selected_operator), evaluation,
+        recovery, history, selected_inputs, topology, Some(governor))
+}
+
+fn load_evaluated_selected(
+    path: &Path,
+    config: &Config,
+    peers: &super::PeerProfile,
+    selected_operator: Option<&super::super::operator::Selection>,
+    evaluation: &super::super::evaluation::Selection,
+    recovery: Option<Recovery>,
+    history: &Path,
+    selected_inputs: &[PathBuf],
+    topology: Option<&super::topology::Selection>,
+    governor: Option<&super::governor::Settings>,
+) -> Result<Vec<Entry>, String> {
     evaluation.check_sequence_inputs(history, &[path, config.source.path()])?;
     let plan = decode_selected(&read_regular(path, MAX_PROFILE_BYTES)?, recovery,
         evaluation.checkpoint_before_generation)?;
+    if governor.is_some() && recovery.is_none()
+        && plan.iter().filter(|input| input.release == LearnedTextRelease::Message).count() < 2
+    {
+        return Err("live learned governor requires at least two selected Messages".into());
+    }
     let mut inputs = selected_inputs.to_vec();
     inputs.extend([path.to_path_buf(), config.source.path().to_path_buf()]);
     for input in &plan {
@@ -139,12 +180,29 @@ pub(super) fn load_evaluated(
         let actor = Profile::read(&input.actor)?;
         let precheck = input.precheck.as_deref()
             .map(super::super::precheck::Settings::read).transpose()?;
-        let recipe = recipe::EvaluatedRecipe::read(&input.recipe, config, recovery.is_some())?;
+        let recipe = match governor {
+            Some(governor) => recipe::EvaluatedRecipe::read_governed(
+                &input.recipe, config, governor.campaign_requirement(), recovery.is_some(),
+            )?,
+            None => recipe::EvaluatedRecipe::read(&input.recipe, config, recovery.is_some())?,
+        };
         evaluation.check_sequence_inputs(history, &recipe.input_paths())?;
         Ok((input.release, recipe, actor, precheck))
     }).collect::<Result<Vec<_>, String>>()?;
+    if governor.is_some() && recovery.is_some() && prepared.windows(2).any(|pair| {
+        pair[0].1.expected_policy() != pair[1].1.expected_policy()
+    }) {
+        return Err("every governed recovery recipe must select the same complete effective policy".into());
+    }
     let actors = prepared.iter().map(|(_, _, actor, _)| actor).collect::<Vec<_>>();
-    evaluation.check_sequence_actors(config, &actors, peers, selected_operator)?;
+    match governor {
+        Some(governor) => evaluation.check_governed_sequence_actors(
+            config, &actors, peers,
+            selected_operator.ok_or("learned evaluated governor requires its original numerical operator")?,
+            governor,
+        )?,
+        None => evaluation.check_sequence_actors(config, &actors, peers, selected_operator)?,
+    }
     super::super::precheck::Settings::check_schedule(
         prepared.iter().filter_map(|(_, _, _, precheck)| precheck.as_ref()))?;
     let mut endpoints = vec![evaluation.peer.socket_path().to_path_buf()];
@@ -157,6 +215,19 @@ pub(super) fn load_evaluated(
             evaluation.peer.check_custody_paths(&[precheck.socket_path()])?;
             endpoints.push(precheck.socket_path().to_path_buf());
         }
+    }
+    if let Some(governor) = governor {
+        // A later precheck or actor endpoint cannot acquire the governor's
+        // namespace even if neither path exists at preflight. The complete
+        // input/output reservation below also includes this original socket.
+        let governor_socket = super::super::fields::resolve_root(&governor.socket)?;
+        for endpoint in &endpoints {
+            let endpoint = super::super::fields::resolve_root(endpoint)?;
+            if governor_socket.starts_with(&endpoint) || endpoint.starts_with(&governor_socket) {
+                return Err("learned governor endpoint conflicts with another scheduled service endpoint".into());
+            }
+        }
+        endpoints.push(governor.socket.clone());
     }
     for (_, recipe, _, _) in &prepared {
         inputs.extend(recipe.input_paths().into_iter().map(Path::to_path_buf));

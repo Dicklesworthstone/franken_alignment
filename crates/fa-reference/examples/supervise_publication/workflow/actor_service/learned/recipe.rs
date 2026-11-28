@@ -161,6 +161,37 @@ impl EvaluatedRecipe {
         Ok(Self(recipe))
     }
 
+    /// Freeze a governed evaluated recipe before loading any numerical or
+    /// helper assets. Recovery names the complete independently selected
+    /// effective policy and original campaign inventory; creation can only
+    /// agree with the configured bootstrap policy and explicit first image.
+    pub(super) fn read_governed(
+        file: &Path,
+        config: &Config,
+        campaigns: FileCampaignRequirement,
+        recovering: bool,
+    ) -> Result<Self, String> {
+        let recipe = Recipe::decode(&read_regular(file, MAX_RECIPE_BYTES)?)?;
+        if !recipe.continuation || recipe.files.forecast.is_some() || recipe.joint.is_some() {
+            return Err("governed resident learned evaluation requires a nonpredictive, non-joint continuation recipe".into());
+        }
+        if recovering {
+            if recipe.expected_policy.is_none() || recipe.expected_campaigns != Some(campaigns) {
+                return Err("governed evaluated recovery requires a complete effective policy and exact original campaign limits in every recipe".into());
+            }
+        } else if recipe.expected_policy.as_ref()
+            .is_some_and(|policy| policy != &config.profile.delivery.policy)
+            || recipe.expected_campaigns.is_some_and(|expected| expected != campaigns)
+        {
+            return Err("governed evaluated creation disagrees with its independent bootstrap policy or campaign limits".into());
+        }
+        Ok(Self(recipe))
+    }
+
+    pub(super) fn expected_policy(&self) -> Option<&Policy> {
+        self.0.expected_policy.as_ref()
+    }
+
     /// The direct inventory includes delayed measurement and publication
     /// inputs. Nested model/helper sources retain the same guarded Assets
     /// admission at each actual read; neither archive nor endpoint custody can

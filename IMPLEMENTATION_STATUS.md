@@ -1,5 +1,36 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-28 · Retain learned evaluation through live policy governance
+
+Resident nonpredictive learned sequences now compose original independent
+evaluation/Andon accounting with the separately authenticated governor and
+numerical policy-promotion operator. Creation installs the campaign guard and
+accounting in one native first image and retains both issued roles. Anchored
+recovery requires complete independent effective-policy/campaign expectations
+and retains both roles from the same cooperative cursor and sole Fence. The
+original optional topology observer and exact source-checkpoint custody remain
+attached. Historical evaluation still discards live governor authority.
+
+The explicit composition uses marginal accounting and rejects joint evaluation,
+held-out joint publication, predictive recipes and credibility activation before
+assets. All future recipe inputs, profiles, endpoints and outputs are reserved
+against both independent service sockets. Original allowances survive handoffs
+and promotion. Late labels remain bound to their case's original policy; only
+current-policy cases contribute to its credibility, and later effects still
+require fresh helper and human approval.
+
+Seven actual-command regression functions and two admission tests cover real
+imported generation, independent governor/evaluator processes, numerical
+promotion, old/current-policy labels, anchored recovery, fresh human rejection,
+Stop during partial evaluation, topology custody and source loss after promotion.
+Source review corrected a live clock/deadline mismatch in the new fixture.
+The nine original implementation/admission files passed Rust 2024 parsing;
+the expanded final end-to-end module and persisted formatting remain unverified
+after the workspace disconnected. The required RCH launcher is unavailable,
+so compilation, runtime, Clippy and canonical qualification remain pending.
+No bead or production gate is closed. See the
+[resident composition contract](docs/RESIDENT_LEARNED_PUBLICATION.md#keep-evaluation-active-during-policy-governance).
+
 ## 2026-11-28 · Connect original Cost to Tower and authenticated operators
 
 The existing `cost` verb now reaches the original numerical owner through a

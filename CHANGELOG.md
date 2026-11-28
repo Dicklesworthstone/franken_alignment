@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-28 · Keep learned evaluation active across policy promotion
+
+- Compose resident learned publication with original marginal Andon accounting,
+  an independent evaluator, a separate governor and paid numerical promotion.
+- Retain both native roles through creation and exact anchored recovery,
+  including original optional topology/source custody, without renewing budgets.
+- Keep delayed old-policy labels historical and require fresh helper/human
+  approval after promotion; preserve historical evaluation-only role retirement.
+- Add seven actual-command and two admission regression functions covering
+  promotion, labels, recovery, human rejection, Stop, topology and source loss.
+  Required remote compilation and execution remain pending.
+
 ## 2026-11-28 · Connect logical Cost to live Tower operators
 
 - Connect `cost` to separately granted original-owner observations and sealed

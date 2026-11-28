@@ -4,8 +4,11 @@ use super::{
     Config, Control, Deadline, ElapsedTick, FileIndependentEvaluator, FileOversight, Loaded,
     RecoveryReserve, Selection, debug, learned_recovery,
 };
-use fa_reference::action::consequence::delivery::persistent::observed::guarded::evaluation::andon::{
-    FileAndonRecoveryRequirements, learned::FileAndonLearnedRecovery,
+use fa_reference::action::consequence::delivery::persistent::observed::{
+    governance::campaigns::FilePolicyGovernor,
+    guarded::evaluation::andon::{
+        FileAndonRecoveryRequirements, learned::FileAndonLearnedRecovery,
+    },
 };
 
 impl Selection {
@@ -77,6 +80,52 @@ impl Selection {
         time: &mut F,
         historical: Option<Option<u64>>,
     ) -> Result<(learned_recovery::Custody, FileIndependentEvaluator), String>
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let (custody, governor, evaluator) =
+            self.open_roles(config, loaded, control, deadline, time, historical)?;
+        // Historical assessment and ordinary evaluation retain exact campaign
+        // history without exposing a new live policy-governor capability.
+        drop(governor);
+        Ok((custody, evaluator))
+    }
+
+    /// The explicit live composition retains both separately issued roles from
+    /// the same original finalizer. Historical selection never calls this path.
+    pub(super) fn open_governed<F>(
+        &self,
+        config: &Config,
+        loaded: &Loaded,
+        control: &mut Control,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<
+        (learned_recovery::Custody, FilePolicyGovernor, FileIndependentEvaluator),
+        String,
+    >
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let (custody, governor, evaluator) =
+            self.open_roles(config, loaded, control, deadline, time, None)?;
+        let governor = governor
+            .ok_or("original accounted learned recovery did not provision the selected governor")?;
+        Ok((custody, governor, evaluator))
+    }
+
+    fn open_roles<F>(
+        &self,
+        config: &Config,
+        loaded: &Loaded,
+        control: &mut Control,
+        deadline: &Deadline,
+        time: &mut F,
+        historical: Option<Option<u64>>,
+    ) -> Result<
+        (learned_recovery::Custody, Option<FilePolicyGovernor>, FileIndependentEvaluator),
+        String,
+    >
     where
         F: FnMut() -> ElapsedTick,
     {
@@ -160,9 +209,8 @@ impl Selection {
         // the historical ledger, counters and native generation budget persist.
         // No old actor, approval, clock, source eligibility or evaluator revives.
         let (host, roles) = recovery.finish().map_err(debug)?;
-        // Exact retained campaign guards may be recovered for historical
-        // assessment, but their newly provisioned governor is never exposed.
-        drop(roles.oversight.policy_governor);
+        // Keep the finalizer's exact role bundle until the selected caller
+        // retains its governor or explicitly discards live policy authority.
         Ok((
             (
                 host,
@@ -170,6 +218,7 @@ impl Selection {
                 None,
                 roles.oversight.identity_observer,
             ),
+            roles.oversight.policy_governor,
             roles.evaluator,
         ))
     }

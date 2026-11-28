@@ -15,6 +15,10 @@ mod qualification_admission;
 #[path = "sequence_governor/joint_creation.rs"]
 mod joint_creation;
 
+#[path = "sequence/evaluated_governed.rs"]
+mod evaluated_governed;
+#[path = "sequence_governor/evaluation_profile.rs"]
+mod evaluation_profile;
 use super::super::super::operator as learned_operator;
 use super::*;
 use crate::workflow::actor_service::governor as live_governor;
