@@ -157,6 +157,8 @@ impl Selection {
             || self.settings.narrowing.is_some()
             || self.settings.convening.is_some()
             || self.settings.policy_promotion.is_some()
+            || self.settings.credibility_promotion.is_some()
+            || self.settings.andon_window.is_some()
         {
             return Err("recorded native receipt recovery accepts only observation operator grants".into());
         }

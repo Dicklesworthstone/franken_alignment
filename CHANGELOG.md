@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-28 · Keep recorded native receipt services read-only
+
+- Reject credibility-promotion and Andon-window mutation grants in recorded
+  native recovery before operator listener/grant creation, while preserving
+  explicitly authorized live generated and governed use.
+- Extend actual receipt recovery regressions with both mutations and paired
+  allowed observation/live selections; retain original publication and charges.
+- Repair two guarded recovery test compilation blockers through the existing
+  checked stream snapshot, preserving their publication equality checks.
+  Runtime and canonical qualification remain pending.
+
 ## 2026-11-28 · Evaluate governed learned cases after shutdown
 
 - Admit complete independently selected effective-policy and campaign

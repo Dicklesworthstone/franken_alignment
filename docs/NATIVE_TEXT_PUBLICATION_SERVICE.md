@@ -279,8 +279,10 @@ original helpers, fresh independent human approval and both publication keys
 remain required for an effect.
 
 An open that resolves to an already-recorded source-linked request accepts only
-observation operator grants. Selecting any mutation for that receipt workflow
-refuses explicitly after exact canonical recovery identifies it and before
+observation operator grants. This excludes credibility promotion and Andon-window
+registration as well as reconciliation, cancellation, abandonment, Fence,
+narrowing, convening and policy promotion. Selecting any mutation for that receipt
+workflow refuses explicitly after exact canonical recovery identifies it and before
 operator listener/grant creation. It is never silently downgraded. The historical
 path opens no Stop/reviewer listener, starts no new generation or helpers and never
 turns a failed receipt output into a new Stop. Its sidecar can only observe the

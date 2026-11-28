@@ -645,7 +645,13 @@ fn admission_stop_retains_original_unknown_stream_liability_and_exact_retries() 
         &stream.confirmed
     );
     assert_eq!(run.machine.broker.stream_pending(), stream.pending);
-    assert_eq!(run.machine.endpoint.stream_view(), Some(&stream.published));
+    assert_eq!(
+        run.machine
+            .stream_snapshot(run.progress().total_events)
+            .unwrap()
+            .published,
+        stream.published
+    );
     assert_eq!(run.stop_request(702), Err(Error::Duplicate.into()));
     assert_eq!(run.stop_request(701).unwrap(), request);
     let retried = run.finish_admission_stop(request).unwrap();

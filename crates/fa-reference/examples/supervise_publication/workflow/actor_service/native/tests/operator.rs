@@ -18,10 +18,10 @@ mod narrowing;
 
 const REGISTRATION: u64 = 41;
 const STOP_OPERATION: u64 = 1201;
+const CREDIBILITY_PROMOTION: &str = r#", "credibility_promotion":{"queries":2,"max_replay_events":1024,"numerical_replay_events":1024,"authority":"promote_qualified_credibility"}"#;
+const ANDON_WINDOW: &str = r#", "andon_window":{"budget":{"window":2,"start":0,"end":60000,"false_stops_allowed":1,"cost_per_stop":1},"queries":2,"max_replay_events":1024,"numerical_replay_events":1024,"authority":"register_original_andon_window"}"#;
 
 fn settings(root: &Root, actor: &Profile, queries: usize, fence: bool) -> Settings {
-    let scope = actor.scope;
-    let identity = actor.supervisor;
     let selected_fence = if fence {
         format!(
             r#", "fence":{{"max_replay_events":{MAX_FENCE_REPLAY_EVENTS},"numerical_replay_events":{MAX_FENCE_REPLAY_EVENTS},"authority":"stop_original_admission"}}"#
@@ -29,6 +29,12 @@ fn settings(root: &Root, actor: &Profile, queries: usize, fence: bool) -> Settin
     } else {
         String::new()
     };
+    settings_with(root, actor, queries, &selected_fence)
+}
+
+fn settings_with(root: &Root, actor: &Profile, queries: usize, grants: &str) -> Settings {
+    let scope = actor.scope;
+    let identity = actor.supervisor;
     Settings::decode(
         format!(
             r#"{{"schema":"fa.tower-operator-service/1",
@@ -39,7 +45,7 @@ fn settings(root: &Root, actor: &Profile, queries: usize, fence: bool) -> Settin
       "candidate_limit":8,"connection_limit":8,"exchange_limit":32,
       "runtime_ms":15000,"poll_ms":1,"inspection_queries":{queries},
       "explanation_queries":0,"explanation_replay_events":0,
-      "explanation_disclosure":"none"{selected_fence}}}"#,
+      "explanation_disclosure":"none"{grants}}}"#,
             scope.tenant,
             scope.principal,
             scope.run,
@@ -617,10 +623,46 @@ impl Write for BrokenOutput {
 }
 
 #[test]
+fn accounting_operator_mutations_require_live_recovery_and_preserve_live_admission() {
+    let root = Root::new();
+    let config = configured(&root);
+    let (actor, reviewer) = profiles(&root, &config);
+    let observer = selected(&root, &actor, 1, false);
+    observer.check(&config, &actor, &reviewer).unwrap();
+    observer.check_recorded().unwrap();
+    for grants in [CREDIBILITY_PROMOTION, ANDON_WINDOW] {
+        let settings = settings_with(&root, &actor, 0, grants);
+        let governed = settings_with(
+            &root,
+            &actor,
+            0,
+            &format!(
+                r#"{grants}, "policy_promotion":{{"queries":2,"max_replay_events":1024,"numerical_replay_events":1024,"authority":"promote_approved_policy"}}"#
+            ),
+        );
+        for selected in [
+            native_operator::Selection::new(settings, REGISTRATION),
+            native_operator::Selection::new_governed(governed, REGISTRATION),
+        ] {
+            let selected = selected.unwrap();
+            selected.check(&config, &actor, &reviewer).unwrap();
+            assert_eq!(
+                selected.check_recorded().unwrap_err(),
+                "recorded native receipt recovery accepts only observation operator grants"
+            );
+        }
+    }
+    assert!(!config.store.exists());
+    assert!(!observer.settings.socket.exists());
+    assert!(!actor.socket.exists());
+    assert!(!reviewer.socket(actor.request).exists());
+}
+
+#[test]
 fn recorded_native_operator_observes_receipts_without_source_helpers_or_implicit_stop() {
-    for mode in 0..3 {
+    for mode in 0..5 {
         let broken_output = mode == 1;
-        let mutation_selected = mode == 2;
+        let mutation_selected = mode >= 2;
         let root = Root::new();
         let config = configured(&root);
         let (actor, reviewer) = profiles(&root, &config);
@@ -670,7 +712,23 @@ fn recorded_native_operator_observes_receipts_without_source_helpers_or_implicit
         let native = inputs(&root, &config);
         config.programs.clear();
         std::fs::remove_file(config.source.path()).unwrap();
-        let selection = selected(&root, &actor, 1, mutation_selected);
+        let selection = match mode {
+            3 | 4 => native_operator::Selection::new(
+                settings_with(
+                    &root,
+                    &actor,
+                    1,
+                    if mode == 3 {
+                        CREDIBILITY_PROMOTION
+                    } else {
+                        ANDON_WINDOW
+                    },
+                ),
+                REGISTRATION,
+            )
+            .unwrap(),
+            _ => selected(&root, &actor, 1, mode == 2),
+        };
         if mutation_selected {
             let error = serve_lifecycle_selected(
                 config,

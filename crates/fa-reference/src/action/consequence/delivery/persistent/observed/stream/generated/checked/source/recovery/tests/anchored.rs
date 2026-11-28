@@ -336,7 +336,13 @@ fn anchored_native_stop_keeps_original_unknown_liability_and_exact_retry_receipt
         &stream.confirmed
     );
     assert_eq!(run.machine.broker.stream_pending(), stream.pending);
-    assert_eq!(run.machine.endpoint.stream_view(), Some(&stream.published));
+    assert_eq!(
+        run.machine
+            .stream_snapshot(run.progress().total_events)
+            .unwrap()
+            .published,
+        stream.published
+    );
     assert_eq!(run.stop_request(702), Err(Error::Duplicate.into()));
     assert_eq!(run.stop_request(701).unwrap(), request);
     let retried = run.finish_admission_stop(request).unwrap();

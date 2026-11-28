@@ -1,5 +1,27 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-28 · Preserve observation-only recorded native recovery
+
+Recorded source-linked native receipt recovery now rejects the separately
+selected credibility-promotion and Andon-window registration grants. These
+newer mutations had been omitted from the existing read-only mode check.
+Ordinary generated and governed live selections retain their explicit authority.
+Exact original recovery still identifies the historical request before refusal;
+no operator listener or mutation grant is created for that recorded workflow.
+
+Paired regression definitions retain legitimate observation-only receipt service,
+admit the two grants in live profiles, and reject them after actual completed
+publication while preserving numerical work, effect charges, original payload
+and absence of implicit Stop. Two guarded native recovery assertions also now
+use the existing checked stream snapshot instead of accessing a private endpoint;
+the exact publication-history equality assertions remain intact.
+
+A central check using the qualified nightly-2026-09-08 compiler identified those
+two E0616 test compilation failures in the starting revision. The original
+attempt then ended under host resource pressure. These changes received source
+review; subsequent runtime, Clippy and canonical RCH qualification remain pending.
+No production gate or bead is closed by this change.
+
 ## 2026-11-28 · Evaluate governed learned history after policy promotion
 
 Explicit learned `--evaluate-only` now admits the original campaign inventory
