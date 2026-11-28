@@ -145,8 +145,10 @@ RCH compilation and runtime qualification remain pending.
 
 Resident learned sequences can also [keep independent evaluation and Andon
 accounting active across policy promotion](docs/RESIDENT_LEARNED_PUBLICATION.md#keep-evaluation-active-during-policy-governance).
-Explicit marginal accounting, a separate governor and a paid promotion operator
-share the original learned owner through creation or anchored recovery. Delayed
+Explicit marginal or joint accounting, a separate governor and a paid promotion
+operator share the original learned owner through creation or anchored recovery.
+Joint creation installs its complete policy atomically; recovery refuses an
+omitted or changed independent joint policy before Fence. Delayed
 old-policy cases remain assessable without qualifying the new policy, and every
 later publication still needs fresh helper and human approval. Optional topology
 retains its original source checks and recovery custody.

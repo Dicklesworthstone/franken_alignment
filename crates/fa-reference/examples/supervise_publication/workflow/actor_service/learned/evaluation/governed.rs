@@ -10,7 +10,7 @@ use crate::workflow::actor_service::governor::Settings as GovernorSettings;
 use fa_reference::action::consequence::delivery::persistent::observed::governance::campaigns::FilePolicyGovernor;
 use std::path::{Path, PathBuf};
 
-const INVALID: &str = "governed learned evaluation requires an original marginal Andon owner, an independent evaluator and governor, and a numerical policy-promotion operator; predictive and held-out joint recipes and joint evaluation profiles require their own composition";
+const INVALID: &str = "governed learned evaluation requires original marginal or joint Andon accounting, an independent evaluator and governor, and a numerical policy-promotion operator; predictive recipes, held-out publication guards and concurrent helper-weight promotion require their own composition";
 
 impl Selection {
     /// Check every independent peer before numerical or helper assets. Distinct
@@ -23,8 +23,7 @@ impl Selection {
         selected_operator: &operator::Selection,
         governor: &GovernorSettings,
     ) -> Result<(), String> {
-        if self.settings.joint.is_some()
-            || config.profile.delivery.clock_domain != crate::config::CLOCK_DOMAIN
+        if config.profile.delivery.clock_domain != crate::config::CLOCK_DOMAIN
             || selected_operator.settings.policy_promotion.is_none()
             || selected_operator.settings.credibility_promotion.is_some()
         {
@@ -43,7 +42,8 @@ impl Selection {
                 "learned evaluator and policy governor require disjoint credential sets".into(),
             );
         }
-        self.peer.check_custody_paths(&[governor.socket.as_path()])?;
+        self.peer
+            .check_custody_paths(&[governor.socket.as_path()])?;
         governor.check_custody_paths(&[self.peer.socket_path()])?;
         self.check_sequence_endpoint_inputs(&[governor.socket.clone()], &[])?;
         let requests = actors.iter().map(|actor| actor.request).collect::<Vec<_>>();
@@ -104,7 +104,11 @@ impl Selection {
         mediated::check_selection(&first.loaded, continuing)?;
         let actors = entries.iter().map(|entry| &entry.actor).collect::<Vec<_>>();
         self.check_governed_sequence_actors(
-            config, &actors, reviewer, selected_operator, governor,
+            config,
+            &actors,
+            reviewer,
+            selected_operator,
+            governor,
         )?;
         let campaigns = Some(governor.campaign_requirement());
         if !continuing && first.loaded.creation_campaigns != campaigns {
@@ -127,7 +131,10 @@ impl Selection {
                 || (continuing && loaded.creation_campaigns.is_some())
                 || loaded.expected_campaigns != campaigns
                 || loaded.generation.required_pre_output_forecast().is_some()
-                || loaded.generation.required_owned_pre_output_forecast().is_some()
+                || loaded
+                    .generation
+                    .required_owned_pre_output_forecast()
+                    .is_some()
                 || loaded.generation.required_held_out_joint().is_some()
             {
                 return Err(INVALID.into());
@@ -155,7 +162,11 @@ impl Selection {
                 publication.simple_limits()?;
                 self.check_sequence_inputs(
                     history,
-                    &publication.input_paths().iter().map(PathBuf::as_path).collect::<Vec<_>>(),
+                    &publication
+                        .input_paths()
+                        .iter()
+                        .map(PathBuf::as_path)
+                        .collect::<Vec<_>>(),
                 )?;
                 inputs.extend(publication.input_paths().iter().cloned());
             }
@@ -179,7 +190,11 @@ impl Selection {
             }
         }
         self.check_resident_paths(
-            config, first.loaded.topology.as_ref(), history, &inputs, &endpoints,
+            config,
+            first.loaded.topology.as_ref(),
+            history,
+            &inputs,
+            &endpoints,
         )
     }
 
@@ -194,13 +209,22 @@ impl Selection {
         control: &mut Control,
         deadline: &Deadline,
         time: &mut F,
-    ) -> Result<(topology::Started, FilePolicyGovernor, FileIndependentEvaluator), String>
+    ) -> Result<
+        (
+            topology::Started,
+            FilePolicyGovernor,
+            FileIndependentEvaluator,
+        ),
+        String,
+    >
     where
         F: FnMut() -> ElapsedTick,
     {
-        if self.settings.joint.is_some()
-            || loaded.generation.required_pre_output_forecast().is_some()
-            || loaded.generation.required_owned_pre_output_forecast().is_some()
+        if loaded.generation.required_pre_output_forecast().is_some()
+            || loaded
+                .generation
+                .required_owned_pre_output_forecast()
+                .is_some()
             || loaded.generation.required_held_out_joint().is_some()
         {
             return Err(INVALID.into());
@@ -219,7 +243,11 @@ impl Selection {
                     self.create_governed_owner(config, loaded)?
                 };
                 return Ok((
-                    topology::Started { custody, source: None, output: None },
+                    topology::Started {
+                        custody,
+                        source: None,
+                        output: None,
+                    },
                     governor,
                     evaluator,
                 ));
@@ -241,14 +269,34 @@ impl Selection {
         config: &Config,
         loaded: &Loaded,
     ) -> Result<
-        (learned_recovery::Custody, FilePolicyGovernor, FileIndependentEvaluator),
+        (
+            learned_recovery::Custody,
+            FilePolicyGovernor,
+            FileIndependentEvaluator,
+        ),
         String,
     > {
         self.settings.creation()?;
         let guards = learned_recovery::requirements(config, loaded).guards;
         let registration = credential::registration(loaded)?;
-        let (host, roles) =
-            FileOversight::create_andon_guarded_with_learned_generation_reserved(
+        // The original joint policy, accounting and campaign guard belong to
+        // the SAME first image. Selecting /2 cannot degrade to marginal
+        // evaluation, retrofit a joint guard or issue a second governor.
+        let (host, roles) = match self.settings.joint {
+            Some(joint) => {
+                FileOversight::create_joint_andon_guarded_with_learned_generation_reserved(
+                    &config.store,
+                    config.profile.clone(),
+                    &guards,
+                    registration,
+                    self.settings.protocol.clone(),
+                    joint,
+                    &self.settings.config,
+                    loaded.generation.clone(),
+                    RecoveryReserve::terminal(),
+                )
+            }
+            None => FileOversight::create_andon_guarded_with_learned_generation_reserved(
                 &config.store,
                 config.profile.clone(),
                 &guards,
@@ -257,12 +305,20 @@ impl Selection {
                 &self.settings.config,
                 loaded.generation.clone(),
                 RecoveryReserve::terminal(),
-            )
-            .map_err(debug)?;
-        let governor = roles.oversight.policy_governor
+            ),
+        }
+        .map_err(debug)?;
+        let governor = roles
+            .oversight
+            .policy_governor
             .ok_or("original accounted learned startup did not provision the selected governor")?;
         Ok((
-            (host, roles.oversight.human, None, roles.oversight.identity_observer),
+            (
+                host,
+                roles.oversight.human,
+                None,
+                roles.oversight.identity_observer,
+            ),
             governor,
             roles.evaluator,
         ))

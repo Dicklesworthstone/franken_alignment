@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-28 · Compose joint learned accounting with live policy governance
+
+- Admit explicit joint Andon `/2` accounting with the original independent
+  evaluator, governor and numerical policy-promotion operator.
+- Install the complete joint policy atomically with the campaign and learned
+  contracts, preserving original mediated custody and exact anchored recovery.
+- Reject omitted or changed independent joint recovery requirements before
+  replay/Fence without replacing source/history output or renewing authority.
+- Add four actual-command joint regressions and expand both admission matrices;
+  preserve original promotion, late-label, fresh-human, Stop and source-loss
+  coverage. Independent review, Rust 2024 parsing and scoped formatting passed;
+  required RCH compilation and runtime qualification remain pending.
+
 ## 2026-11-28 · Expose declared mediation verification through Tower operators
 
 - Connect `verify` to original-owner graph checks and sealed

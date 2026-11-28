@@ -1,5 +1,34 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-28 · Retain joint accounting during learned policy governance
+
+Resident learned publication can now combine explicit joint Andon `/2`
+accounting with its independent evaluator, policy governor and numerical
+promotion operator. Plain creation selects the original atomic joint-accounted
+constructor; mediated creation and anchored recovery retain their existing
+original-owner paths. Joint policy, campaign guard, learned stream and finite
+accounting share one acknowledged first image, with no replacement role or
+allowance during handoff or promotion.
+
+Recovery requires the independently selected complete original joint policy,
+including its replay ceilings, before replay and the recovery Fence. Missing or
+changed selections cannot downgrade a joint history. Historical labels keep
+their original policy, current-policy credibility remains separate, and every
+later effect still requires fresh source/helper review and a human key.
+Predictive and held-out publication recipes, simultaneous helper-weight
+promotion and offline activation retain their separately scoped workflows.
+
+Four additional actual-command regression functions cover joint creation,
+anchored mediated recovery, fresh human rejection and Stop after Hold. The
+recovery case pairs three valid wrong-contract refusals with successful exact
+continuation, checking unchanged canonical/source/history custody. Both original
+admission tests now exercise marginal and joint profiles. Independent review
+preserved every committed deadline, topology and source-loss case. All four
+changed Rust files passed Rust 2024 parsing and scoped formatting with qualified
+`nightly-2026-09-08`; compilation and execution remain pending because RCH is
+unavailable. No bead or production gate is closed. See the
+[governed accounting contract](docs/RESIDENT_LEARNED_PUBLICATION.md#keep-evaluation-active-during-policy-governance).
+
 ## 2026-11-28 · Connect declared mediation verification to live operators
 
 The existing Tower `verify` verb now invokes the separately granted original

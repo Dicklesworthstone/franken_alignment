@@ -55,8 +55,32 @@ fn no_live_custody(root: &Root, config: &Config) {
     quiescent(root);
 }
 
+fn incomplete_joint_profile(original: &str) -> String {
+    let complete = with_joint_policy(original);
+    let parsed = json(complete.as_bytes());
+    let mut fields = parsed.as_object().unwrap().clone();
+    assert!(fields.remove("joint").is_some());
+    assert_eq!(
+        fields["schema_version"].as_str(),
+        Some("fa.native-andon-operator/2")
+    );
+    live_governor::protocol::json(&Json::Object(fields))
+}
+
+fn held_out_joint_recipe(original: &str) -> String {
+    format!(
+        r#"{{"schema":"fa.learned-joint-publication/1","joint":{{"id":1,"generation":1,"minimum_safe_roots":1,"minimum_violation_roots":1,"maximum_escape_ppm":1000000,"maximum_false_stop_ppm":1000000,"max_cases":4,"max_member_outcomes":16}},"recipe":{original}}}"#
+    )
+}
+
 #[test]
 fn governed_evaluated_creation_loads_original_assets_and_reserves_all_independent_roles() {
+    for joint in [false, true] {
+        creation_profile(joint);
+    }
+}
+
+fn creation_profile(joint: bool) {
     let root = Root::new();
     let (config, paths, entries) = selected(&root, None, None);
     let governor_pid = std::process::id().checked_add(10_000).unwrap();
@@ -65,6 +89,10 @@ fn governed_evaluated_creation_loads_original_assets_and_reserves_all_independen
     let governor = live_governor::Settings::read(&governor_path).unwrap();
     let mut args = inputs(&root, &config, &paths, &entries, None);
     let (accounting, peer) = add_evaluation(&root, &entries[0].actor, evaluator_pid, &mut args);
+    if joint {
+        let original = fs::read_to_string(&accounting).unwrap();
+        fs::write(&accounting, with_joint_policy(&original)).unwrap();
+    }
 
     // This is the same public command as the executable workflow. A valid
     // composed selection traverses every real recipe/model/helper intake and
@@ -84,7 +112,7 @@ fn governed_evaluated_creation_loads_original_assets_and_reserves_all_independen
     let original_last = fs::read_to_string(&paths[2]).unwrap();
     let original_plan = fs::read(&args[2]).unwrap();
 
-    for case in 0..5 {
+    for case in 0..6 {
         fs::write(&peer, &original_peer).unwrap();
         fs::write(&accounting, &original_accounting).unwrap();
         fs::write(&paths[2], &original_last).unwrap();
@@ -115,13 +143,21 @@ fn governed_evaluated_creation_loads_original_assets_and_reserves_all_independen
                 select_option(&mut chosen, "--retain-history-anchor", &governor.socket);
             }
             3 => {
-                fs::write(&accounting, with_joint_policy(&original_accounting)).unwrap();
+                // /2 is supported only with its complete independent joint
+                // contract. Its schema alone cannot silently select /1.
+                fs::write(&accounting, incomplete_joint_profile(&original_accounting)).unwrap();
             }
             4 => {
                 // Creation still requires two selected Messages; a final
                 // Finish cannot substitute for the second live message.
                 let reduced = inputs(&root, &config, &paths[1..], &entries[1..], None);
                 assert_eq!(reduced[2], args[2]);
+            }
+            5 => {
+                // Joint evaluation is separate from the recipe's held-out
+                // committee guard. A later recipe cannot retrofit that guard
+                // or claim it through the jointly evaluated owner.
+                fs::write(&paths[2], held_out_joint_recipe(&original_last)).unwrap();
             }
             _ => unreachable!(),
         }
@@ -148,7 +184,14 @@ fn wrapped(original: &str, maximum: usize, cases: usize) -> String {
 }
 
 #[test]
-fn governed_evaluated_recovery_requires_exact_independent_policy_and_campaign_expectations_before_assets() {
+fn governed_evaluated_recovery_requires_exact_independent_policy_and_campaign_expectations_before_assets()
+ {
+    for joint in [false, true] {
+        recovery_profile(joint);
+    }
+}
+
+fn recovery_profile(joint: bool) {
     let root = Root::new();
     let (config, paths, mut entries) = selected(&root, None, None);
     let (governor_path, _, _) = selections(&root, &entries[0].actor,
@@ -157,6 +200,11 @@ fn governed_evaluated_recovery_requires_exact_independent_policy_and_campaign_ex
     let mut creation = inputs(&root, &config, &paths, &entries, None);
     let (accounting, peer) = add_evaluation(&root, &entries[0].actor,
         std::process::id().checked_add(20_000).unwrap(), &mut creation);
+    if joint {
+        let original = fs::read_to_string(&accounting).unwrap();
+        fs::write(&accounting, with_joint_policy(&original)).unwrap();
+    }
+    let original_accounting = fs::read_to_string(&accounting).unwrap();
     let (_, selected) = evaluated::take_sequence_options(&creation, None).unwrap();
     let selected = selected.unwrap().read().unwrap();
     entries[0].loaded.expected_campaigns = Some(campaigns);
@@ -167,6 +215,7 @@ fn governed_evaluated_recovery_requires_exact_independent_policy_and_campaign_ex
     // requested predecessor Message: later replay owns that separate check.
     let ((host, _human, _prediction, _identity), _evaluator) =
         selected.create(&config, &entries[0].loaded).unwrap();
+    assert_eq!(host.joint_credibility_policy().unwrap().is_some(), joint);
     let anchor = root.0.join("evaluated-admission-input.anchor");
     anchors::export_acknowledged(&host.history_anchor().unwrap(), &anchor).unwrap();
     drop(host);
@@ -193,8 +242,9 @@ fn governed_evaluated_recovery_requires_exact_independent_policy_and_campaign_ex
     let admitted = block_first_asset(&root);
     assert_eq!(preflight_error(&args), admitted);
 
-    for case in 0..5 {
+    for case in 0..7 {
         let mut chosen = args.clone();
+        fs::write(&accounting, &original_accounting).unwrap();
         for (path, document) in paths[1..].iter().zip(&documents) {
             fs::write(path, document).unwrap();
         }
@@ -207,6 +257,8 @@ fn governed_evaluated_recovery_requires_exact_independent_policy_and_campaign_ex
             2 => fs::write(&paths[2], wrapped(&originals[1], 513, 16)).unwrap(),
             3 => fs::write(&paths[2], wrapped(&originals[1], 512, 17)).unwrap(),
             4 => remove_option(&mut chosen, "--history-anchor"),
+            5 => fs::write(&accounting, incomplete_joint_profile(&original_accounting)).unwrap(),
+            6 => fs::write(&paths[2], wrapped(&held_out_joint_recipe(&originals[1]), 512, 16)).unwrap(),
             _ => unreachable!(),
         }
         let refused = preflight_error(&chosen);
@@ -221,6 +273,7 @@ fn governed_evaluated_recovery_requires_exact_independent_policy_and_campaign_ex
     for (path, document) in paths[1..].iter().zip(&documents) {
         fs::write(path, document).unwrap();
     }
+    fs::write(&accounting, &original_accounting).unwrap();
     assert_eq!(preflight_error(&args), admitted);
     assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), canonical);
     assert_eq!(fs::read(&staged).unwrap(), b"preserve original pre-admission staging");

@@ -99,7 +99,7 @@ overlap endpoints, authority storage or the retained output. An archive or
 socket name must also leave the directory tree for a future witness available.
 Predictor, held-out publication and offline credibility-activation selections
 remain outside this grammar. A live policy governor requires the explicit
-marginal-accounting composition below.
+accounted composition below.
 
 Use the original [evaluator-case and evaluator-assess commands](LIVE_ANDON_EVALUATION.md)
 against that same endpoint. An independent label supplies no effect key and
@@ -177,12 +177,15 @@ evaluation protocol, Andon windows and terminal reserve together. Its role
 bundle issues both independent custodians. No request handoff or policy change
 reopens the journal or issues a replacement role.
 
-This composition requires marginal `fa.native-andon-operator/1` accounting and
-nonpredictive recipes without a held-out joint publication guard. Joint `/2`
-accounting, credibility-promotion operator grants and offline activation require
-their separately supported workflows. These mode checks happen before model
-and helper assets are loaded. Standalone evaluated and governed sequences keep
-their existing joint-policy contracts.
+This composition accepts marginal `fa.native-andon-operator/1` or explicitly
+selected joint `fa.native-andon-operator/2` accounting with nonpredictive recipes
+without a held-out joint publication guard. Joint creation installs the complete
+original `JointPromotionPolicy` in the same first image as the campaign,
+evaluation and numerical contracts, including when topology is selected. It
+does not create prior qualification or issue a helper-weight promotion grant.
+Concurrent credibility-promotion and offline activation retain their separate
+workflows. Unsupported mode checks happen before model and helper assets are
+loaded.
 
 The evaluator's credentials must be disjoint from the governor as well as the
 actor, human/Stop and operator. All selected profiles, current and future recipe
@@ -216,8 +219,12 @@ the complete effective policy and original campaign limits using the existing
 `fa.learned-recovery-policy/2` envelope. Those contracts, the exact input anchor,
 numerical generation, accounting windows and evaluation floor are checked by
 the original cooperative cursor before its one recovery Fence returns fresh
-governor/evaluator custody. A suffix may contain one remaining release under the
-ordinary Message/Finish rules; budgets and prior uncertain effects are retained.
+governor/evaluator custody. Joint recovery additionally requires every original
+joint-policy field, including both replay ceilings. Selecting marginal `/1` or
+changing a valid joint policy cannot downgrade an acknowledged joint history;
+the original recovery checker refuses before its Fence. A suffix may contain one
+remaining release under the ordinary Message/Finish rules; budgets and prior
+uncertain effects are retained.
 
 Optional topology uses the original creation and recovery selections above.
 Recovery requires the exact paired v2 source checkpoint. The same source observer
@@ -750,10 +757,19 @@ partial assessment, topology creation/recovery and source loss after promotion.
 Live evaluation uses the real Unix-millisecond clock with relative actor deadlines;
 the original synthetic historical fixture remains explicitly separate.
 Source review is complete. The original nine implementation/admission files
-passed Rust 2024 parsing while the host was available; the later expanded
-end-to-end module and final persisted formatting remain unverified after the
-workspace disconnected. RCH is unavailable, so these new regressions have not
+passed Rust 2024 parsing. The subsequent joint expansion and the complete
+actual-command module passed Rust 2024 parsing and scoped formatting with
+qualified `nightly-2026-09-08`. RCH is unavailable, so these regressions have not
 been compiled or executed and qualify no production gate.
+
+Four additional actual-command joint regressions cover creation, anchored
+mediated recovery, fresh human rejection and Stop after Hold. Recovery first
+refuses valid omitted, changed-identity and changed-budget joint selections
+without a Fence, canonical mutation or replacement source/history output, then
+continues with the matching contract. Both admission regressions exercise
+marginal and joint profiles and preserve explicit incomplete-contract and
+held-out-publication refusals. Joint observations assert that the original
+policy remains installed; benign-only labels do not invent qualification.
 
 Implementation:
 [`learned/sequence.rs`](../crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/sequence.rs),

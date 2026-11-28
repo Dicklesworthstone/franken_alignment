@@ -696,9 +696,12 @@ Resident learned creation and anchored suffix recovery can also
 [retain evaluation through live policy governance](RESIDENT_LEARNED_PUBLICATION.md#keep-evaluation-active-during-policy-governance).
 Select a separate governor, an operator with explicit numerical policy-promotion
 allowance, and the creation campaign profile or complete recovered policy/campaign
-expectations. This explicit composition uses marginal `/1` accounting and
-nonpredictive, non-joint publication recipes, including their original optional
-topology custody. One native owner issues and retains both independent roles.
+expectations. This explicit composition accepts marginal `/1` or joint `/2`
+accounting and nonpredictive recipes without a held-out publication guard,
+including their original optional topology custody. Joint creation installs its
+complete original policy atomically with the campaign guard; anchored recovery
+requires that same independently selected policy before Fence. One native owner
+issues and retains both independent roles.
 Old-policy labels remain assessable after promotion and retain their historical
 charges; they do not count toward current-policy credibility. Each new effect
 still needs fresh native and human review. Historical-only evaluation continues

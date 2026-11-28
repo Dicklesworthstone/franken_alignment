@@ -514,11 +514,14 @@ approval reconstructed from report bytes.
 
 Add paired `--andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE` and a
 new `--retain-history-anchor OUTPUT` to the nonpredictive resident selection.
-This requires marginal `/1` accounting, no held-out joint publication guard and
-no credibility-promotion operator grant. The original accounted constructor
+This accepts marginal `/1` or explicit joint `/2` accounting, with no held-out
+joint publication guard or concurrent credibility-promotion operator grant.
+Joint creation installs the original complete accounting policy alongside the
+campaign guard in one native first image. The original accounted constructor
 returns both the governor and evaluator; the cooperative anchored recovery path
-retains both from its single finalizer. Original optional topology/source
-custody remains attached to that owner.
+retains both from its single finalizer and requires the exact independent joint
+policy before Fence. Original optional topology/source custody remains attached
+to that owner.
 
 The evaluator and governor require disjoint credential sets and endpoint/input
 custody. Their original finite allowances survive all handoffs and promotion.

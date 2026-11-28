@@ -1,21 +1,30 @@
 //! Independent evaluation and policy governance on one resident learned owner.
 //! Real peers, numerical promotion, old-case labels and anchored recovery test
 //! composition; these imported fixtures do not establish model qualification.
-use super::*;
 use super::super::super::evaluation_tests::{
-    accounting_file, field as evaluation_field, number, peer_file, read_json,
+    accounting_file, field as evaluation_field, joint_accounting_file, number, peer_file, read_json,
 };
 use super::super::super::mediated_topology as topology_fixture;
+use super::*;
 use crate::workflow::actor_service::{
     andon_settings, evaluator,
-    learned::{anchors as archive, evaluation as accounting_selection, topology as topology_custody},
+    learned::{
+        anchors as archive, evaluation as accounting_selection, topology as topology_custody,
+    },
 };
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::evaluation::andon::FileAndonRecoveryRequirements;
-use fa_reference::action::consequence::delivery::{EndpointOutcome, persistent::observed::{
-    driver::topology::checkpoint::TopologyCheckpoint,
-    mediation::source::TOPOLOGY_REFRESH_READ_BYTES,
-}};
-use std::{os::unix::fs::MetadataExt, process::{Command as ProcessCommand, Stdio}, sync::atomic::AtomicU64};
+use fa_reference::action::consequence::delivery::{
+    EndpointOutcome,
+    persistent::observed::{
+        driver::topology::checkpoint::TopologyCheckpoint,
+        mediation::source::TOPOLOGY_REFRESH_READ_BYTES,
+    },
+};
+use std::{
+    os::unix::fs::MetadataExt,
+    process::{Command as ProcessCommand, Stdio},
+    sync::atomic::AtomicU64,
+};
 
 const GOVERNOR_ROOT: &str = "FA_EVALUATED_LEARNED_GOVERNOR_ROOT";
 const GOVERNOR_EPOCH: &str = "FA_EVALUATED_LEARNED_GOVERNOR_EPOCH";
@@ -154,8 +163,12 @@ fn poll_live(peers: &mut Peers, root: &Root, admitted: bool,
 /// Produce a genuinely accounted and campaign-guarded first Message. The old
 /// evaluator/governor are dropped; the live suffix must issue new original roles
 /// from this independently retained history, without installing another guard.
-fn first_message(root: &Root, config: &mut Config, entries: &mut [resident::Entry],
-    selected: &accounting_selection::Selection, governor: &live_governor::Settings,
+fn first_message(
+    root: &Root,
+    config: &mut Config,
+    entries: &mut [resident::Entry],
+    selected: &accounting_selection::Selection,
+    governor: &live_governor::Settings,
     topology: Option<&Path>,
 ) -> (PathBuf, FileDeliverySnapshot) {
     entries[0].loaded.creation_campaigns = Some(governor.campaign_requirement());
@@ -173,6 +186,9 @@ fn first_message(root: &Root, config: &mut Config, entries: &mut [resident::Entr
     let topology_custody::Started { custody: (host, reviewer, observer, identity),
         source, output } = started;
     assert!(observer.is_none() && identity.is_none());
+    let settings = andon_settings::Settings::read(&root.0.join("andon.json")).unwrap();
+    assert_eq!(host.joint_credibility_policy().unwrap(), settings.joint);
+    assert!(host.held_out_joint_policy().unwrap().is_none());
     drop(old_evaluator);
     let (port, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
     let mut driver = FileSupervisedDriver::new(supervisor);
@@ -261,6 +277,10 @@ fn run(recovered: bool, outcome: Outcome) {
 }
 
 fn run_selected(recovered: bool, outcome: Outcome, mediated: bool) {
+    run_profile(recovered, outcome, false, mediated);
+}
+
+fn run_profile(recovered: bool, outcome: Outcome, joint: bool, mediated: bool) {
     let root = Root::new();
     let (mut config, paths, mut entries) = selected(&root, None, None);
     assert!(outcome != Outcome::SourceLoss || mediated);
@@ -287,7 +307,11 @@ fn run_selected(recovered: bool, outcome: Outcome, mediated: bool) {
     let (governor_path, operator_path, _) = selections(&root, &entries[0].actor, governor_peer.0.id());
     let governor = live_governor::Settings::read(&governor_path).unwrap();
     let selected_operator = learned_operator::Selection::read_governed(&operator_path, GENERATION).unwrap();
-    let accounting = accounting_file(&root);
+    let accounting = if joint {
+        joint_accounting_file(&root)
+    } else {
+        accounting_file(&root)
+    };
     let peer = evaluation_profile(&root, &entries[0].actor, evaluator_peer.0.id(),
         if outcome == Outcome::Finish { 4 } else { 2 });
     let accounting_selection = selection(&root, &accounting, &peer);
@@ -325,6 +349,57 @@ fn run_selected(recovered: bool, outcome: Outcome, mediated: bool) {
         "--evaluator-profile".into(), peer.display().to_string()]);
     if let Some(profile) = &topology_profile {
         args.extend(["--topology-profile".into(), profile.display().to_string()]);
+    }
+    if joint && recovered {
+        // These are valid independent selections, not malformed documents.
+        // The original anchored cursor must reject any change or required
+        // absence of its joint contract before numerical replay or a Fence.
+        let original = fs::read_to_string(&accounting).unwrap();
+        let parsed = json(original.as_bytes());
+        let mut omitted = parsed.as_object().unwrap().clone();
+        assert!(omitted.remove("joint").is_some());
+        omitted.insert(
+            "schema_version".into(),
+            Json::String("fa.native-andon-operator/1".into()),
+        );
+        let omitted = live_governor::protocol::json(&Json::Object(omitted));
+        let changed_id = original.replace("\"id\": 71", "\"id\": 72");
+        let changed_budget = original.replace("\"cases\": 512", "\"cases\": 511");
+        let canonical = fs::read(config.store.join("delivery.bin")).unwrap();
+        let source = fs::read(config.source.path()).unwrap();
+        let before = reader.snapshot();
+        for changed in [omitted, changed_id, changed_budget] {
+            assert_ne!(changed, original);
+            assert!(andon_settings::Settings::decode(changed.as_bytes()).is_ok());
+            fs::write(&accounting, changed).unwrap();
+            assert!(resident::command_with_clock(&args, None, crate::workflow::clock).is_err());
+            assert_eq!(
+                reader.snapshot(),
+                before,
+                "joint mismatch acknowledged a recovery Fence"
+            );
+            assert_eq!(
+                fs::read(config.store.join("delivery.bin")).unwrap(),
+                canonical
+            );
+            assert_eq!(fs::read(config.source.path()).unwrap(), source);
+            assert_eq!(
+                fs::read(&previous.as_ref().unwrap().0).unwrap(),
+                *original_archive.as_ref().unwrap()
+            );
+            assert!(!root.0.join("final.anchor").exists());
+            if mediated {
+                assert!(!root.0.join("source-2.bin").exists());
+                assert_eq!(
+                    fs::read(root.0.join("source-1.bin")).unwrap(),
+                    *original_source.as_ref().unwrap()
+                );
+            }
+            assert!(!root.0.join("evaluator.sock").exists());
+            assert!(!governor.socket.exists());
+            quiescent(&root);
+        }
+        fs::write(&accounting, original).unwrap();
     }
     let promoted = Arc::new(AtomicBool::new(false));
     let human_ready = Arc::new(AtomicBool::new(false));
@@ -551,10 +626,14 @@ fn run_selected(recovered: bool, outcome: Outcome, mediated: bool) {
                 topology_custody::Mode::Historical).unwrap();
         }
         let settings = andon_settings::Settings::read(&accounting).unwrap();
-        let expected = FileAndonRecoveryRequirements::new(
+        let mut expected = FileAndonRecoveryRequirements::new(
             recovery::requirements(&reader.config, &reader.loaded), settings.config.clone(),
             settings.windows.clone(), minimum,
         ).unwrap();
+        assert_eq!(settings.joint.is_some(), joint);
+        if let Some(policy) = settings.joint {
+            expected = expected.require_joint(policy).unwrap();
+        }
         let host = if mediated {
             let history = topology_custody::history(&reader.loaded).unwrap().unwrap();
             let pending = FileOversight::begin_open_mediated_andon_guarded_anchored_with_learned_generation(
@@ -577,6 +656,8 @@ fn run_selected(recovered: bool, outcome: Outcome, mediated: bool) {
             drop(roles);
             host
         };
+        assert_eq!(host.joint_credibility_policy().unwrap(), settings.joint);
+        assert!(host.held_out_joint_policy().unwrap().is_none());
         assert_eq!(host.revision(), snapshot.revision + 1);
         assert_eq!(host.inspect().control.ledger.charged, charged);
         assert_eq!(host.inspect().executions, expected_executions);
@@ -590,6 +671,10 @@ fn run_selected(recovered: bool, outcome: Outcome, mediated: bool) {
         assert_eq!(report.benign_origins, 1, "old-policy labels qualified the new policy");
         assert_eq!(report.violation_origins, 0);
         assert!(!report.qualified());
+        if joint {
+            assert!(host.joint_credibility_report(minimum).is_err(),
+                "benign fixture labels cannot qualify a jointly evaluated committee");
+        }
         assert_eq!(report.retained_cases, if outcome == Outcome::Finish { 3 } else { 2 });
         assert_eq!(host.andon_ledger().unwrap().windows().len(), 1);
         let stream = host.stream_snapshot().unwrap();
@@ -646,4 +731,24 @@ fn post_promotion_source_loss_blocks_effects_without_discarding_independent_eval
     for recovered in [false, true] {
         run_selected(recovered, Outcome::SourceLoss, true);
     }
+}
+
+#[test]
+fn actual_joint_governed_creation_retains_old_labels_without_qualifying_the_promoted_policy() {
+    run_profile(false, Outcome::Finish, true, false);
+}
+
+#[test]
+fn anchored_joint_governed_mediated_suffix_requires_the_original_contract_before_fencing() {
+    run_profile(true, Outcome::Finish, true, true);
+}
+
+#[test]
+fn jointly_evaluated_policy_governance_still_requires_a_fresh_learned_human_key() {
+    run_profile(false, Outcome::HumanReject, true, false);
+}
+
+#[test]
+fn jointly_evaluated_governance_keeps_original_stop_after_learned_hold() {
+    run_profile(false, Outcome::Stop, true, false);
 }
