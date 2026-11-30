@@ -576,3 +576,6 @@ fn reserved_tail_fences_and_stops_with_unanswered_forecast_and_exhausted_ordinar
 }
 #[path = "forecast_reserve/stop_recovery.rs"]
 mod stop_recovery;
+
+#[path = "forecast_reserve/predictive_andon.rs"]
+mod predictive_andon;

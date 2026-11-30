@@ -114,6 +114,45 @@ Accounted recovery requires this complete independent contract. Required raw
 or owned predictors need their own complete observer-preserving composition and
 remain outside this role bundle.
 
+## Recover required prediction and accounting together
+
+A recipe that requires a raw or owned pre-output forecast uses
+`begin_open_predictive_andon_guarded_anchored_with_learned_generation`.
+Supply the same complete accounting requirements and evaluation protocol,
+followed by the independently retained `FileAndonPredictor`, original learned
+recipe and exact history anchor. The sealed
+`FilePredictiveAndonLearnedRecovery` lives in
+`guarded::evaluation::andon::learned::predictive`.
+
+It retains one original learned cursor, exclusive lock and numerical replay.
+Raw versus owned mode, the entire recipe and predictor, evaluation protocol,
+joint policy, original/current windows and anchor bind before event zero.
+The complete guard inventory, effective policy, credential epoch and all
+independent floors must pass before Ready and again before any finalizer.
+A mismatch cannot fall back to nonpredictive recovery or return partial roles.
+
+The same cooperative advance, historical Message/Finish selection, pending-reset
+finalizers and terminal Stop paths remain available. A successful ordinary
+finish performs one acknowledged Fence, then returns separate fresh human,
+consistency-observer and evaluator custody. A terminal finalizer returns no live
+roles. Original pending/censored cases, costs, incidents, prediction evidence,
+owned work, unresolved forecasts and numerical spend survive either path.
+An unanswered forecast retains the existing permanent coverage-loss behavior;
+a new observer cannot resolve it by repeating old work.
+
+Use `require_recovery_reserve` before the first event to match the original
+terminal tail. At zero ordinary capacity, native Stop/Fence/drain can still use
+that reserved tail. An exact already-drained retry adds neither an event nor a
+clock read. Dropping a cursor, including at Ready, leaves canonical and staging
+bytes unchanged.
+
+The predictor is always installed by the original learned recipe. Separate
+prediction enables, supplied captures, mixed source modes, topology and the
+separate held-out publication contract refuse this composition. Original
+nonpredictive recovery remains unchanged. The six predictive accounting
+regression definitions are source evidence only; required RCH compilation,
+runtime tests and Clippy remain pending.
+
 ## Continue through the live operator
 
 The paired `--andon` / `--evaluator-profile` learned command composes this cursor

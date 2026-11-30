@@ -169,6 +169,25 @@ impl FileAndonRecoveryRequirements {
             None,
             topology.map(|required| &required.initial),
         )?;
+        self.check_accounting(machine, events, recipe_publication)?;
+        if let Some(required) = topology {
+            let actual = machine.mediation_snapshot(events.len() as u64)?;
+            if actual.graph != required.current || actual.available != required.available {
+                return Err(Error::Binding);
+            }
+        }
+        Ok(())
+    }
+
+    // Shared by sealed ordinary, mediated and predictive learned recovery.
+    // Each wrapper must first apply its complete original guard/predictor law.
+    // This only checks accounting; it never imports a ledger or grants custody.
+    fn check_accounting(
+        &self,
+        machine: &Machine,
+        events: &[Event],
+        recipe_publication: Option<PublicationLimits>,
+    ) -> Result<(), Error> {
         if machine.andon_contract() != Some(&self.config)
             || machine.broker.joint_credibility_policy() != self.joint
         { return Err(Error::Binding); }
@@ -185,12 +204,6 @@ impl FileAndonRecoveryRequirements {
             .eq(self.windows.iter().copied())
         {
             return Err(Error::Binding);
-        }
-        if let Some(required) = topology {
-            let actual = machine.mediation_snapshot(events.len() as u64)?;
-            if actual.graph != required.current || actual.available != required.available {
-                return Err(Error::Binding);
-            }
         }
         Ok(())
     }

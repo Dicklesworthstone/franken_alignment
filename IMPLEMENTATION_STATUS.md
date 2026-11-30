@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Preserve required prediction with independent Andon evaluation
+
+A new native learned constructor installs an exact raw or owned pre-output
+predictor, independent marginal or joint evaluator, Andon accounting, original
+guards and terminal reserve in one acknowledged first image. It retains distinct
+consistency-observer, evaluator and human custody without a provisional owner.
+
+The sealed predictive accounted recovery cursor binds the independent original
+recipe/predictor, complete accounting windows and evaluation protocol, optional
+joint/publication policies, exact anchor and all guard/floor requirements. One
+original numerical cursor handles cooperative replay, historical Message/Finish
+selection, pending resets and terminal Stop. No second replay, fresh allowance,
+old approval or partial role escapes. Existing nonpredictive paths retain their
+exact contracts.
+
+Six public regression definitions cover raw/owned and marginal/joint combinations,
+actual numerical output, censored/benign labels and costs, exact anchored recovery,
+fresh role custody, mismatched contracts/floors, preserved work and exhausted
+ordinary capacity with the original terminal tail. Independent source review
+checked the original API bindings and event accounting. Required RCH compilation,
+tests, Clippy and canonical qualification remain pending: the runner is absent
+(exit 127), and the execution host is unavailable. No bead or gate is closed.
+
 ## 2026-11-29 · Compose learned policy and helper-weight promotion
 
 Explicitly jointly evaluated resident learned creation and anchored recovery

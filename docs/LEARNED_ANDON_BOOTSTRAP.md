@@ -44,6 +44,40 @@ replay-work bounds, must match. Omitting the policy requires its absence; it
 cannot recover a jointly evaluated history as a marginal one. A changed policy
 is not accepted by learning the on-disk value during recovery.
 
+## Retain required prediction and independent accounting
+
+Use
+`create_predictive_andon_guarded_with_learned_generation_reserved` for a recipe
+that requires a raw or owned pre-output forecast. The explicit
+`FileAndonPredictor::{Raw, Owned}` must equal the complete original prediction
+contract in that recipe. After the credential registration, supply the predictor,
+evaluation protocol, optional joint policy, Andon configuration, learned recipe
+and terminal reserve, in that order.
+
+This constructor installs prediction, marginal or joint evaluation and accounting
+in the same first acknowledged image. It returns `FilePredictiveRoles` with both
+the original consistency observer and a present independent evaluator, alongside
+the separately held human and configured oversight roles. Prediction cannot
+supply a label, and an evaluator cannot supply a forecast or publication key.
+The ordinary nonpredictive constructors keep their existing refusal of required
+predictors; they cannot silently discard the observer.
+
+All configuration, mode, guard and complete event-capacity checks precede storage.
+No prediction, model step, source observation or approval is performed by
+creation. The original predictor retains its full lifetime work and coverage
+requirements. Topology and separate held-out publication qualification remain
+outside this constructor. Recovery uses the
+[complete predictive accounted cursor](LEARNED_ANDON_RECOVERY.md#recover-required-prediction-and-accounting-together).
+
+Six regression definitions in
+`tests/learned_text_stream_durable/continuation/forecast_reserve/predictive_andon.rs`
+cover raw and owned predictors, marginal and joint evaluation, actual numerical
+output, independent censored/benign labels and original false-stop costs, exact
+anchored recovery, stale roles and tickets, contract/floor refusals, preserved
+work and exhausted-capacity terminal Stop. The source was reviewed; compilation
+and execution remain pending because the required RCH runner is unavailable.
+These synthetic forecast and review fixtures do not establish detector quality.
+
 ## Preserve the original bootstrap and accounting boundaries
 
 The [mediated accounting composition](MEDIATED_LEARNED_ANDON.md) installs the

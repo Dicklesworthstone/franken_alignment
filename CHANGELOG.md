@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-29 · Compose required prediction with native Andon evaluation
+
+- Create raw- or owned-predictive learned owners with independent marginal or
+  joint evaluation and Andon accounting in the same reserved first image.
+- Recover through one sealed original numerical cursor, with exact independent
+  predictor, accounting, anchor and guard requirements before roles or Fence.
+- Preserve original work, late-label costs, pending forecasts, resets and terminal
+  Stop; add six regression definitions including exhausted ordinary capacity.
+- Required RCH compilation and runtime qualification remain pending.
+
 ## 2026-11-29 · Retain both learned promotion capabilities
 
 - Admit a separate helper-weight promotion grant alongside live learned policy

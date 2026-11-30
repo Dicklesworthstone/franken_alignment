@@ -1,6 +1,7 @@
 //! Complete independent accounting requirements over the original learned replay.
 //! One lock, one numerical reconstruction and one acknowledged finalization.
 mod mediated;
+pub mod predictive;
 use super::super::super::{
     FileOversight, FileOversightProfile, FileOversightRoles, JournalError,
     anchored::FileHistoryAnchor, learned::check_profile, learned_recovery::check_recovery_reserve,
