@@ -1,15 +1,14 @@
 //! Exact accounted recovery over the original cooperative numerical cursor.
 //! Every replay event and Ready retain the original independent Stop admission.
 use super::{
-    Config, Control, Deadline, ElapsedTick, FileIndependentEvaluator, FileOversight, Loaded,
+    Config, Control, Deadline, ElapsedTick, FileIndependentEvaluator, Loaded,
     RecoveryReserve, Selection, debug, learned_recovery,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
     governance::campaigns::FilePolicyGovernor,
-    guarded::evaluation::andon::{
-        FileAndonRecoveryRequirements, learned::FileAndonLearnedRecovery,
-    },
+    guarded::evaluation::andon::FileAndonRecoveryRequirements,
 };
+use super::predictive::Recovery;
 
 impl Selection {
     pub(super) fn recovery_requirements(
@@ -147,22 +146,14 @@ impl Selection {
                 Ok(())
             };
             checkpoint(None)?;
-            let recovery =
-                FileOversight::begin_open_andon_guarded_anchored_with_learned_generation(
-                    &config.store,
-                    config.profile.clone(),
-                    &expected,
-                    &self.settings.protocol,
-                    &loaded.generation,
-                    anchor,
-                )
+            let recovery = Recovery::begin(self, config, loaded, &expected, anchor)
                 .map_err(debug)?
                 .require_recovery_reserve(RecoveryReserve::terminal())
                 .map_err(debug)?;
             learned_recovery::finish_replay(
                 recovery,
                 &mut checkpoint,
-                FileAndonLearnedRecovery::progress,
+                Recovery::progress,
                 |recovery, done| recovery.advance(done, 1),
                 Ok,
             )?
@@ -208,18 +199,8 @@ impl Selection {
         // An explicit restarted invocation gets a fresh finite transport lease;
         // the historical ledger, counters and native generation budget persist.
         // No old actor, approval, clock, source eligibility or evaluator revives.
-        let (host, roles) = recovery.finish().map_err(debug)?;
-        // Keep the finalizer's exact role bundle until the selected caller
-        // retains its governor or explicitly discards live policy authority.
-        Ok((
-            (
-                host,
-                roles.oversight.human,
-                None,
-                roles.oversight.identity_observer,
-            ),
-            roles.oversight.policy_governor,
-            roles.evaluator,
-        ))
+        // Keep every original role, including the separate prediction observer,
+        // until the selected caller retains it or discards live authority.
+        recovery.finish().map_err(debug)
     }
 }

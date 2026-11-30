@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-29 · Retain prediction through live accounted learned services
+
+- Wire required raw/owned forecasts into single-request and resident evaluation,
+  preserving original predictor-observer and independent evaluator custody.
+- Use exact anchored accounted recovery for continuation and historical labels,
+  retaining Stop, original work, complete accounting and one native Fence.
+- Admit resident forecast recipes and protect their selected input paths; refuse
+  unsupported predictive topology, campaigns and helper-weight promotion early.
+- Add substantive service regressions for late labels, original review keys,
+  recovery, exhausted allowances and causal input-custody refusals.
+  All 15 changed Rust sources passed grammar parsing; required RCH compilation
+  and runtime qualification remain pending.
+
 ## 2026-11-29 · Cover both promotion ports on the original learned service
 
 - Exercise policy and helper-weight promotion through one authenticated Unix

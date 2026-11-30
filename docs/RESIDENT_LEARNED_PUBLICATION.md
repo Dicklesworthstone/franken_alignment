@@ -97,14 +97,53 @@ are checked before numerical assets are loaded, including future entry paths;
 recursive assets and delayed witness, identity and credential inputs cannot
 overlap endpoints, authority storage or the retained output. An archive or
 socket name must also leave the directory tree for a future witness available.
-Predictor, held-out publication and offline credibility-activation selections
-remain outside this grammar. A live policy governor requires the explicit
+Required raw and owned predictors use the accounted composition below.
+Held-out publication and offline credibility-activation selections remain
+outside this grammar. A live policy governor requires the explicit
 accounted composition below.
 
 Use the original [evaluator-case and evaluator-assess commands](LIVE_ANDON_EVALUATION.md)
 against that same endpoint. An independent label supplies no effect key and
 cannot release a held message. Required RCH compilation and runtime qualification
 remain pending; source review and parser checks are separate evidence.
+
+### Retain prediction through a resident evaluated sequence
+
+The same `serve-learned-generated` command and paired accounting/evaluator
+profiles accept required raw or owned pre-output forecasts. Every selected
+recipe must retain the same complete original generator and predictor contract.
+The first image installs prediction, marginal or joint evaluation and accounting
+together. One original consistency observer, evaluator and finite set of
+allowances survive every Message/Finish handoff.
+
+Each release still needs its own original forecast binding where required,
+confirmed predecessor, source check, helper review and independent human key.
+A later request cannot adopt the previous request's sample, renew the prediction
+work budget or replenish the evaluator's candidate allowance. Independent
+labels can arrive during the existing bounded retirement windows or after the
+final request; they do not generate a new forecast or resume a held release.
+
+Anchored continuation uses the
+[complete predictive accounted cursor](LEARNED_ANDON_RECOVERY.md#recover-required-prediction-and-accounting-together)
+and retains the exact original predictor, numerical spend, evaluation history
+and all accounting windows. Its historical Message/Finish selectors and
+terminal Stop preserve the existing per-event and Ready checkpoints. An
+unanswered forecast retains permanent coverage loss under the native recovery
+contract.
+
+The forecast file is a selected input for the whole resident schedule, including
+later recipes. Preflight rejects aliases with history output, endpoints and
+required directory ancestors before numerical assets or live owner work.
+Missing forecast input also refuses before owner creation. Recursive forecast
+assets retain the existing protected asset reader.
+
+Predictive evaluated sequences currently require topology and campaign absence.
+Helper-weight promotion, even with a funded numerical grant, remains excluded
+before live setup. The nonpredictive governed and topology compositions below
+keep their own original custody. See
+[required prediction with learned evaluation](LIVE_ANDON_EVALUATION.md#keep-required-prediction-with-learned-evaluation)
+for single-request, continuation and historical modes and the qualification
+boundary.
 
 ### Retain topology through a resident evaluated sequence
 

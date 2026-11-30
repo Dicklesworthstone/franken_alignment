@@ -59,6 +59,16 @@ congress cut. Both transitions preserve the separate source/helper/human
 publication requirements. The source and regression definitions are present;
 required RCH compilation and execution remain pending.
 
+Learned services can now retain [required raw or owned prediction with
+independent evaluation and Andon accounting](docs/LIVE_ANDON_EVALUATION.md#keep-required-prediction-with-learned-evaluation).
+Atomic creation and anchored recovery preserve separate predictor, evaluator
+and human roles on one original owner. Single requests and resident
+Message/Finish sequences retain their numerical and prediction work, late-label
+costs and finite service allowances. Exact historical recovery adds no forecast
+or numerical resume. Predictive topology, campaigns and helper-weight promotion
+remain explicitly outside this composition. Source implementation and regression
+definitions are present; required RCH compilation and execution remain pending.
+
 Single-request learned services also compose
 [topology enforcement with live independent evaluation](docs/MEDIATED_LEARNED_ANDON.md#use-the-live-learned-service).
 Creation retains the original source observer and evaluator beside the same

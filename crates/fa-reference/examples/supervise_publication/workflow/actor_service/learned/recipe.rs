@@ -151,12 +151,12 @@ pub(super) struct EvaluatedRecipe(Recipe);
 impl EvaluatedRecipe {
     pub(super) fn read(file: &Path, config: &Config, recovering: bool) -> Result<Self, String> {
         let recipe = Recipe::decode(&read_regular(file, MAX_RECIPE_BYTES)?)?;
-        if !recipe.continuation || recipe.files.forecast.is_some() || recipe.joint.is_some()
+        if !recipe.continuation || recipe.joint.is_some()
             || recipe.expected_campaigns.is_some()
             || (!recovering && recipe.expected_policy.as_ref()
                 .is_some_and(|policy| policy != &config.profile.delivery.policy))
         {
-            return Err("resident learned evaluation requires an original nonpredictive, non-joint recipe without campaign recovery expectations".into());
+            return Err("resident learned evaluation requires an original non-joint recipe without campaign recovery expectations".into());
         }
         Ok(Self(recipe))
     }
@@ -206,6 +206,7 @@ impl EvaluatedRecipe {
             recipe.files.prompt.as_path(), recipe.files.fit_binding.as_path(),
             recipe.files.fit_archive.as_path(), recipe.files.monitor.as_path()];
         paths.extend(recipe.files.native.iter().map(PathBuf::as_path));
+        paths.extend(recipe.files.forecast.iter().map(PathBuf::as_path));
         paths.extend(recipe.checked_publication.iter().map(PathBuf::as_path));
         paths.extend(recipe.credential.iter().map(PathBuf::as_path));
         if let Some(identity) = &recipe.computed_identity { paths.extend(identity.input_paths()); }

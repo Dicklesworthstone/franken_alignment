@@ -9,6 +9,8 @@ mod mediated;
 mod recovery;
 #[path = "evaluation/governed.rs"]
 mod governed;
+#[path = "evaluation/predictive.rs"]
+mod predictive;
 use super::super::{Profile, andon_settings, evaluator};
 use super::{
     Config, Control, Deadline, ElapsedTick, FileHumanReviewer, FileOversight, FileSupervisedDriver,
@@ -246,14 +248,13 @@ impl Selection {
         inputs.extend(self.history_input.iter().cloned());
         for (index, entry) in entries.iter().enumerate() {
             let loaded = &entry.loaded;
+            predictive::check_operator(loaded, selected_operator)?;
             if (index != 0
                 && (loaded.recovery_anchor.is_some()
                     || loaded.topology.is_some()
                     || loaded.checkpoint_on_generation.is_some()))
                 || loaded.creation_campaigns.is_some()
                 || loaded.expected_campaigns.is_some()
-                || loaded.generation.required_pre_output_forecast().is_some()
-                || loaded.generation.required_owned_pre_output_forecast().is_some()
                 || loaded.generation.required_held_out_joint().is_some()
             {
                 return Err(SEQUENCE_USAGE.into());
@@ -460,6 +461,7 @@ impl Selection {
         let actor = actor.ok_or(USAGE)?;
         self.check_operator_joint(services.0)?;
         mediated::check_selection(loaded, continuing)?;
+        predictive::check_operator(loaded, services.0)?;
         if ((finishing.is_some() || after_message.is_some()) && !continuing)
             || continuing != loaded.recovery_anchor.is_some()
             || continuing != self.history_input.is_some()
@@ -467,11 +469,6 @@ impl Selection {
             || loaded.anchor_output.is_none()
             || loaded.creation_campaigns.is_some()
             || (usage == Use::Live && loaded.expected_campaigns.is_some())
-            || loaded.generation.required_pre_output_forecast().is_some()
-            || loaded
-                .generation
-                .required_owned_pre_output_forecast()
-                .is_some()
             || loaded.generation.required_held_out_joint().is_some()
             || config.profile.delivery.clock_domain != crate::config::CLOCK_DOMAIN
         {
@@ -572,6 +569,9 @@ impl Selection {
             );
         }
         self.settings.creation()?;
+        if predictive::required(loaded) {
+            return self.create_predictive(config, loaded);
+        }
         let guards = learned_recovery::requirements(config, loaded).guards;
         let registration = super::credential::registration(loaded)?;
         // The independently selected joint policy is part of the FIRST image.

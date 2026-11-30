@@ -478,7 +478,12 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/bootstrap/recovery.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/recovery_tests/cooperative.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/policy_recovery.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tests/tower_service/series/policy_governor/recovery/plain.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tests/tower_service/series/policy_governor/recovery/plain.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/learned/predictive.rs",
+        "crates/fa-reference/tests/learned_text_stream_durable/continuation/forecast_reserve/predictive_andon.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/evaluation/predictive.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/evaluation/predictive.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence/evaluation/predictive.rs"
       ]
     },
     {
@@ -2852,7 +2857,13 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/governor/andon.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/governor/andon/recovery.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/recovery_requirements.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/history/governed.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/history/governed.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/learned/predictive.rs",
+        "crates/fa-reference/tests/learned_text_stream_durable/continuation/forecast_reserve/predictive_andon.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/evaluation/predictive.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/evaluation/predictive.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence/evaluation/predictive.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence/evaluated_governed/promotions.rs"
       ],
       "founding_ideas": [
         "FI-A08",

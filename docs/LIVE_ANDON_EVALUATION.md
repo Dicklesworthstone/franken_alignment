@@ -407,9 +407,9 @@ acknowledged labels and accounting from the same owner.
 Optional `--precheck-profile` and paired `--operator-profile` /
 `--tower-generation` preserve their existing contracts. A separately installed
 operator Ledger grant can read accounting and calibration Findings. Required
-raw/owned predictors, held-out joint recipes, stronger witness compositions,
-campaigns, generation checkpoints and offline credibility activation remain
-excluded from this single-request opt-in. A separately selected topology
+raw/owned predictors use the complete composition below. Held-out joint recipes,
+stronger witness compositions, campaigns, generation checkpoints and offline
+credibility activation remain excluded from this single-request opt-in. A separately selected topology
 profile uses the complete mediated composition below. Explicit single-request continuation uses the complete
 anchored recovery composition below. Fresh resident learned sequences use their
 separate composition. An accounted learned journal cannot use the narrower
@@ -426,6 +426,55 @@ test-only accounting harness retains the original live owner for inspection;
 it does not recover or replace it. Qualified scoped parsing/format and whitespace
 checks passed; RCH compilation, runtime tests, Clippy and canonical qualification
 remain unexecuted because the runner is unavailable.
+
+## Keep required prediction with learned evaluation
+
+The same commands accept an original learned recipe requiring a raw or owned
+pre-output forecast, with either marginal Andon `/1` or joint `/2` accounting.
+No new command flag selects a weaker prediction mode. The exact required
+predictor remains part of `LEARNED_RECIPE`; all original model, representation,
+sampling, consistency and lifetime-work fields still bind.
+
+Creation uses the
+[predictive accounted constructor](LEARNED_ANDON_BOOTSTRAP.md#retain-required-prediction-and-independent-accounting)
+to install prediction, independent evaluation, accounting and terminal reserve
+in the same first image. The consistency observer remains with the existing
+prediction session throughout numerical generation and original review. A
+forecast supplies no evaluator label, and neither role supplies a human key.
+A final Hold or human rejection still permits only the remaining independent
+assessment opportunity.
+
+Anchored continuation and explicit `--evaluate-only` use the
+[sealed predictive accounted recovery cursor](LEARNED_ANDON_RECOVERY.md#recover-required-prediction-and-accounting-together).
+Recovery requires the exact raw/owned source mode and complete predictor in
+addition to the numerical recipe, original accounting windows, evaluation
+protocol, optional joint policy, guards, all floors and independent anchor.
+One original replay retains numerical draws, owned prediction work, likelihood
+evidence, pending/censored cases and costs. Stop and the original deadline are
+checked at every replay boundary and at Ready before the sole recovery Fence.
+
+Successful live recovery returns fresh, separate predictor-observer and
+evaluator roles. Existing unanswered-forecast coverage loss remains terminal;
+new custody does not refund work or regenerate old observations. Historical
+evaluation selects an already recorded original Message or Finish and holds its
+observer unused. It starts no forecast, numerical resume, actor intake, helper
+review or publication.
+
+This live composition requires topology and campaign absence. A selected
+helper-weight `credibility_promotion` operator also refuses during preflight,
+even when it has a numerical allowance and the accounting policy is joint;
+that mutation's predictive replay contract is separate. Other supported
+observation/control grants retain their original limits. Held-out publication
+qualification remains outside this evaluated composition.
+
+The accompanying single-request and resident regression definitions cover both
+predictor modes and both accounting modes, actual original numerical output,
+late independent labels, approval/rejection/Hold, partial evaluator Stop,
+anchored historical recovery and unrenewed finite allowances. Resident command
+cases cover missing and aliased forecast files before owner or clock acquisition.
+They are source-reviewed definitions, and all 15 changed Rust files passed
+Tree-sitter grammar parsing. Required RCH compilation and execution remain
+pending; synthetic forecasts make no calibration claim.
 
 ## Joint credibility in learned evaluation
 
@@ -522,9 +571,10 @@ only the remaining allowance and can label still-pending historical cases on the
 same recovered owner. It cannot rerun generation/review or supply an effect key.
 The new output anchor includes acknowledged late labels and Andon changes.
 
-Receipt-only/effect-retry modes, offline terminal modes,
-predictors, campaigns, generation checkpoints and offline credibility activation
-remain outside this paired live recovery grammar. Single-request and resident
+Receipt-only/effect-retry modes, offline terminal modes, campaigns, generation
+checkpoints and offline credibility activation remain outside this paired live
+recovery grammar. Required prediction uses the exact observer-preserving
+accounted cursor described above. Single-request and resident
 topology selections use the paired source/history contract below. A resident
 restart also selects the remaining sequence under the complete accounting and
 evaluation requirements.
@@ -606,8 +656,9 @@ The actor profile supplies original audience, request identity and finite servic
 limits; its socket is never bound. The reviewer profile supplies the existing
 Stop credentials; no approval session is opened. `--continue-generation`,
 `--after-message`, operator/precheck service options, live campaign/governor
-selection, predictors, stronger qualification and checkpoint compositions are
-excluded.
+selection, stronger qualification and checkpoint compositions are excluded.
+Required raw or owned prediction remains independently bound during historical
+recovery; its returned observer stays unused while only evaluation is served.
 
 ### Evaluate governed learned history after shutdown
 

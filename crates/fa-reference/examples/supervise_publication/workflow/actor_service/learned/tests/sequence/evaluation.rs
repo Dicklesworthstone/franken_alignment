@@ -23,6 +23,8 @@ mod joint_tests;
 mod recovered_sequence;
 #[path = "evaluation/transport.rs"]
 mod transport;
+#[path = "evaluation/predictive.rs"]
+mod predictive;
 
 const CHILD: &str =
     "workflow::actor_service::learned::tests::resident_sequence::evaluation::evaluator_process";

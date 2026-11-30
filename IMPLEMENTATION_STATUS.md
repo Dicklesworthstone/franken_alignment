@@ -1,5 +1,33 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Serve required forecasts with live independent evaluation
+
+Single-request learned creation, anchored continuation, evaluation-only history
+and resident Message/Finish sequences now retain required raw or owned forecasts
+with marginal or joint Andon evaluation. The service selects the original atomic
+predictive-accounted constructor and sealed exact recovery cursor. Both observer
+and evaluator stay attached to the same original numerical owner; existing
+generation, review, human approval and finite evaluator paths remain in force.
+
+Resident recipe metadata now admits the supported forecast contract and includes
+its file in the complete selected-input inventory. Missing and symlink-aliased
+future inputs refuse before owner/clock work. The original per-event/Ready
+deadline and Stop driver retains the native terminal path and one recovery Fence.
+Historical evaluation binds an already recorded request and never forecasts or
+resumes numerical generation. Required topology/campaign and helper-weight
+promotion combinations refuse before live setup instead of dropping custody.
+
+New service regressions cover raw/owned and marginal/joint combinations, actual
+publication and Finish, independent late labels, Hold/human rejection, partial
+evaluator Stop, exact anchored historical recovery and candidate exhaustion
+across message boundaries. The sources retain explicit synthetic-fixture limits.
+Independent source review found and fixed the remaining resident recipe gate
+and unsupported promotion selection. All 15 changed Rust files passed Tree-sitter grammar parsing (tree-sitter 0.27.0,
+tree-sitter-rust 0.24.2) when the execution host returned. This checks syntax only.
+The required canonical command was retried and again stopped before Cargo with
+`rch: command not found` (exit 127); type checking, tests, Clippy, formatting and
+runtime qualification remain pending. No production gate or bead is closed.
+
 ## 2026-11-29 · Exercise both promotion ports on one learned owner
 
 Three additional resident regression definitions cover the original numerical
