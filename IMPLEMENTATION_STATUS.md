@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Retain original prediction through live topology succession
+
+Required raw-hosted and owned-K/V learned publication can now select the original
+zero-draw topology opportunity. The scheduler retains the original predictor
+session, observer, numerical owner, evidence and finite allowances. It checks
+healthy original custody, no acquired or native pending forecast/attempt and no
+sampled history before opening the window. A nonzero predictive boundary remains
+refused before live authority startup.
+
+Original revocation and fresh successor verification precede the first forecast.
+Source loss or independent Stop between those stages cannot trigger forecasting,
+sampling or publication. Resident Message/Message/Finish retains the same source,
+observer and spent work; every release still needs fresh native review and an
+independent human decision.
+
+Five regression definitions exercise both predictor modes, successful and rejected
+publication, exact finite forecast use across resident releases, post-Rebound
+source loss, Stop with a partial operator frame and no-mutation custody failures.
+Independent source/API/custody review completed. The execution workspace became
+unavailable before new syntax, formatting, compilation, runtime or Clippy checks.
+Required RCH qualification remains pending; no bead or production gate is closed.
+See [predictive topology control](docs/LIVE_TOPOLOGY_CONTROL.md#retain-required-prediction-through-topology-succession).
+
 ## 2026-11-29 · Exercise predictive promotion through actual anchored commands
 
 Two additional command regression definitions exercise required raw and owned

@@ -18,6 +18,8 @@ mod stop;
 mod resident;
 #[path = "topology_control/source_loss.rs"]
 mod source_loss;
+#[path = "topology_control/predictive.rs"]
+mod predictive;
 
 const OPERATION: u64 = 1801;
 const SUCCESSOR: u64 = 7;
@@ -244,6 +246,10 @@ fn topology_control_requires_original_source_and_independent_frozen_inputs_befor
             }
             1 | 2 => {
                 super::super::forecast::install(&root, &case.recipe, failure == 2, 60_000);
+                let profile = fs::read_to_string(&case.operator).unwrap();
+                fs::write(&case.operator, profile.replace(
+                    "\"pause_after_sampled_draws\":0", "\"pause_after_sampled_draws\":1"
+                )).unwrap();
             }
             3 => {
                 let profile = fs::read_to_string(&case.operator).unwrap();

@@ -274,12 +274,15 @@ impl Selection {
                 }
             }
         }
-        if self.settings.topology_control.is_some() {
-            if governed
-                || loaded.generation.required_pre_output_forecast().is_some()
-                || loaded.generation.required_owned_pre_output_forecast().is_some()
+        if let Some(topology) = &self.settings.topology_control {
+            if governed {
+                return Err("live topology control requires a learned generation without a governor".into());
+            }
+            if (loaded.generation.required_pre_output_forecast().is_some()
+                || loaded.generation.required_owned_pre_output_forecast().is_some())
+                && topology.pause_after_sampled_draws != 0
             {
-                return Err("live topology control requires a nonpredictive learned generation without a governor".into());
+                return Err("predictive topology control must pause at the original unsampled prompt before acquiring its first forecast".into());
             }
             if !successor && loaded.topology.is_none() {
                 return Err("live topology control requires the original independently selected topology source".into());

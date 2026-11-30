@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-29 · Preserve required prediction through live topology succession
+
+- Admit raw/owned predictors at the original zero-draw topology boundary, retaining
+  the same observer, numerical owner, source and finite lifetime allowances.
+- Refuse acquired/pending forecasts, sampled history and lost coverage before
+  opening; obtain the first forecast only after fresh successor verification.
+- Add five raw/owned command and custody regression definitions, including
+  resident Message/Message/Finish, human rejection, source loss and Stop.
+- Independent source/API review completed. The execution workspace is unavailable;
+  syntax, formatting, compilation, runtime, Clippy and RCH qualification remain
+  pending. No bead or production gate is closed.
+
 ## 2026-11-29 · Exercise live predictive promotion and anchored successors
 
 - Add raw/owned actual-command regression definitions for independently labeled

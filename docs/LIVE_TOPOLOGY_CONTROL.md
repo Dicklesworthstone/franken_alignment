@@ -95,10 +95,10 @@ latency guarantee, new executor or real-host containment qualification.
 
 The live learned command can select one reachable quiet boundary of its first
 Message. The original topology source must already be selected through the
-existing topology profile. This initial service composition is nonpredictive
-and has no governor; a reset opportunity cannot be selected at the same time.
-The native library interface remains separate from these narrower service
-admission rules.
+existing topology profile. The service accepts nonpredictive generation or
+required raw/owned prediction at the original unsampled prompt. A governor
+and a simultaneous reset opportunity remain excluded. The native library
+interface remains separate from these narrower service admission rules.
 
 Add `topology_control` to the existing independent operator profile:
 
@@ -198,6 +198,39 @@ create-new output path. Successful rebind, post-rebind refusal and Stop thus
 retain the actual graph, source spending and acknowledged history anchor, even
 if declaration files were later changed or removed. No live file is reread for
 export, and no old graph is substituted for the acknowledged successor.
+
+### Retain required prediction through topology succession
+
+A required raw-hosted or owned-K/V predictor may use this same control profile
+only with `pause_after_sampled_draws: 0`. The first Message retains its original
+separately held prediction session and observer. Before opening the window,
+the scheduler checks the original prediction requirement, healthy lifetime
+coverage, no acquired message handle, no native pending forecast or attempt,
+and zero cumulative sampling attempts. A recovered session with no local handle
+is not evidence that native forecast history is empty. A nonzero predictive
+boundary is refused during admission.
+
+Only private ordinary numerical preparation is retired. Rebind and fresh source
+verification finish before the same observer acquires its first forecast under
+the current authority epoch. No predictor, calibration policy, numerical owner,
+prediction-job allowance or lifetime evidence is replaced. Source spending,
+original Stop, resident Message/Finish handoffs, helper review and fresh human
+publication decisions retain their existing contracts. A source failure or Stop
+between Rebound and verification cannot acquire a forecast or draw output.
+
+Five regression definitions exercise raw and owned authenticated commands with
+human approve/reject, an original three-forecast allowance across
+Message/Message/Finish, post-Rebound source loss, independent Stop with a partial
+operator frame, and no-mutation custody/forecast/coverage refusals. They inspect
+the exact retained successor/source/history pair through the original guarded
+recovery contract. Synthetic neutral forecasts test protocol and work custody;
+they establish no calibration or alignment result.
+
+This composition serves FI-A02, FI-A12 and FI-I03 within the existing FA-073,
+FA-111 and FA-138 contracts. Source/API/custody review completed. The execution
+workspace became unavailable before syntax, formatting, compilation, runtime
+tests or Clippy could run; required RCH qualification remains pending. No packet,
+bead or production gate is closed.
 
 ### Live validation status
 

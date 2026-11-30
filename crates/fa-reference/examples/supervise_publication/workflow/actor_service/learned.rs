@@ -955,7 +955,7 @@ where F: FnMut() -> ElapsedTick {
         if control.checkpoint(driver, reviewer, deadline, time)? { return Ok(GenerationOutcome::Stopped); }
         live_reset::prepare(operator, driver, &mut numerical, checkpoint.is_none(),
             prediction.as_deref())?;
-        live_topology::prepare(operator, driver, &mut numerical)?;
+        live_topology::prepare(operator, driver, &mut numerical, prediction.as_deref())?;
         operator::checkpoint_driver(operator, driver);
         if control.native_stop(driver, time)? { return Ok(GenerationOutcome::Stopped); }
         if let Some(service) = operator.as_mut().filter(|service| service.stream_reset_open()) {
