@@ -460,8 +460,13 @@ evaluation selects an already recorded original Message or Finish and holds its
 observer unused. It starts no forecast, numerical resume, actor intake, helper
 review or publication.
 
-This live composition requires topology and campaign absence. A selected
-helper-weight `credibility_promotion` operator also refuses during preflight,
+This live composition also accepts the
+[complete mediated predictor/evaluator path](MEDIATED_LEARNED_ANDON.md#use-the-live-learned-service).
+Its topology profile requires paired source/history outputs and exact v2
+checkpoint custody on recovery. The graph, predictor and accounting contracts
+share the original atomic creation or sealed recovery; no observer is replaced.
+Campaigns remain excluded. A selected helper-weight `credibility_promotion`
+operator also refuses during preflight,
 even when it has a numerical allowance and the accounting policy is joint;
 that mutation's predictive replay contract is separate. Other supported
 observation/control grants retain their original limits. Held-out publication
@@ -603,9 +608,9 @@ Legacy source minima or graph equality cannot replace this custody.
 The same original source is attached and certified before generation, then
 checked through native/process review and publication. Each effect still needs
 fresh identity, source, helper review and separate human approval. Independent
-labels run only after the original request workflow under its remaining
-deadline and evaluator allowance. Final retirement precedes capture of the
-paired source/history outputs.
+labels use the original finite evaluator during cooperative work boundaries and
+the remaining terminal assessment window. Final retirement precedes capture of
+the paired source/history outputs.
 
 The complete sealed recovery cursor verifies accounting, optional joint policy,
 recipe, graph, source and rights/work floors. Per-event and Ready checkpoints
@@ -620,8 +625,9 @@ commands support `--continue-generation` and `--after-message`. The
 single-request command accepts `--finish-after-message`. In a resident
 sequence, a final Finish is selected in the manifest. Historical `--evaluate-only`
 supports the same exact source/history pair through the unbound observer as
-described below. Predictors, campaigns and separate held-out publication
-qualification remain excluded.
+described below. Required raw/owned prediction uses the complete combined cursor.
+Predictive campaigns, predictive helper-weight promotion and separate held-out
+publication qualification remain excluded.
 
 ## Evaluate recorded learned history
 

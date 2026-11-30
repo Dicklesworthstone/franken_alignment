@@ -148,10 +148,13 @@ required directory ancestors before numerical assets or live owner work.
 Missing forecast input also refuses before owner creation. Recursive forecast
 assets retain the existing protected asset reader.
 
-Predictive evaluated sequences currently require topology and campaign absence.
-Helper-weight promotion, even with a funded numerical grant, remains excluded
-before live setup. The nonpredictive governed and topology compositions below
-keep their own original custody. See
+Predictive evaluated sequences also accept the topology composition below.
+Creation installs the original graph, predictor and accounting together;
+anchored continuation requires the complete combined recovery and paired v2
+source/history checkpoint. One source observer and the original prediction and
+evaluation allowances survive every handoff. Campaigns and helper-weight
+promotion, even with a funded numerical grant, remain excluded before live setup.
+See
 [required prediction with learned evaluation](LIVE_ANDON_EVALUATION.md#keep-required-prediction-with-learned-evaluation)
 for single-request, continuation and historical modes and the qualification
 boundary.

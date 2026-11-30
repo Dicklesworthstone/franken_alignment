@@ -83,9 +83,13 @@ Atomic creation and anchored recovery preserve separate predictor, evaluator
 and human roles on one original owner. Single requests and resident
 Message/Finish sequences retain their numerical and prediction work, late-label
 costs and finite service allowances. Exact historical recovery adds no forecast
-or numerical resume. Predictive topology, campaigns and helper-weight promotion
-remain explicitly outside this composition. Source implementation and regression
-definitions are present; required RCH compilation and execution remain pending.
+or numerical resume. These predictive services also retain
+[topology enforcement on the same accounted owner](docs/MEDIATED_LEARNED_ANDON.md#retain-required-prediction-with-topology-and-accounting):
+atomic startup and sealed recovery preserve all three separate observer/evaluator
+roles and exact paired source/history custody. Predictive campaigns and
+helper-weight promotion remain outside this composition. Source implementation
+and regression definitions are present; required RCH compilation and execution
+remain pending.
 
 Single-request learned services also compose
 [topology enforcement with live independent evaluation](docs/MEDIATED_LEARNED_ANDON.md#use-the-live-learned-service).

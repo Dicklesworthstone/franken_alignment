@@ -1,6 +1,10 @@
 //! Single-request evaluated startup retains the original topology source and
 //! independently selected history/source archives. No ordinary recovery fallback
 //! may discard accounting, joint policy, source work or topology custody.
+#[path = "mediated/recovery.rs"]
+mod recovery;
+use recovery::Recovery;
+
 use super::super::{startup_custody::FenceRetention, topology};
 use super::{
     Config, Control, Deadline, ElapsedTick, FileIndependentEvaluator, FileOversight, Loaded,
@@ -14,7 +18,6 @@ use crate::workflow::continuation::{
 use fa_reference::action::consequence::delivery::persistent::observed::{
     driver::topology::checkpoint::TopologyCheckpoint,
     governance::campaigns::FilePolicyGovernor,
-    guarded::evaluation::andon::learned::FileMediatedAndonLearnedRecovery,
     mediation::FileMediationObserver,
 };
 
@@ -129,32 +132,48 @@ impl Selection {
         let output = prepared.take_output();
         let graph = prepared.loaded().graph().clone();
         let guards = learned_recovery::requirements(config, loaded).guards;
-        let (host, roles) = match self.settings.joint {
-            Some(joint) => {
-                FileOversight::create_joint_mediated_andon_guarded_with_learned_generation_reserved(
+        let (host, roles) = if super::predictive::required(loaded) {
+            FileOversight::create_predictive_mediated_andon_guarded_with_learned_generation_reserved(
+                &config.store,
+                config.profile.clone(),
+                &guards,
+                registration,
+                graph,
+                super::predictive::prediction(loaded).map_err(debug)?,
+                self.settings.protocol.clone(),
+                self.settings.joint,
+                &self.settings.config,
+                loaded.generation.clone(),
+                RecoveryReserve::terminal(),
+            )
+        } else {
+            match self.settings.joint {
+                Some(joint) => {
+                    FileOversight::create_joint_mediated_andon_guarded_with_learned_generation_reserved(
+                        &config.store,
+                        config.profile.clone(),
+                        &guards,
+                        registration,
+                        graph,
+                        self.settings.protocol.clone(),
+                        joint,
+                        &self.settings.config,
+                        loaded.generation.clone(),
+                        RecoveryReserve::terminal(),
+                    )
+                }
+                None => FileOversight::create_mediated_andon_guarded_with_learned_generation_reserved(
                     &config.store,
                     config.profile.clone(),
                     &guards,
                     registration,
                     graph,
                     self.settings.protocol.clone(),
-                    joint,
                     &self.settings.config,
                     loaded.generation.clone(),
                     RecoveryReserve::terminal(),
-                )
+                ),
             }
-            None => FileOversight::create_mediated_andon_guarded_with_learned_generation_reserved(
-                &config.store,
-                config.profile.clone(),
-                &guards,
-                registration,
-                graph,
-                self.settings.protocol.clone(),
-                &self.settings.config,
-                loaded.generation.clone(),
-                RecoveryReserve::terminal(),
-            ),
         }
         .map_err(debug)?;
         let evaluator = roles.evaluator.ok_or(
@@ -246,7 +265,7 @@ impl Selection {
         deadline: &Deadline,
         time: &mut F,
         historical: Option<Option<u64>>,
-    ) -> Result<FileMediatedAndonLearnedRecovery, String>
+    ) -> Result<Recovery, String>
     where
         F: FnMut() -> ElapsedTick,
     {
@@ -264,9 +283,8 @@ impl Selection {
                 };
                 checkpoint(None)?;
                 let recovery =
-                FileOversight::begin_open_mediated_andon_guarded_anchored_with_learned_generation(
-                    &config.store, config.profile.clone(), &expected, &history.requirement,
-                    &self.settings.protocol, &loaded.generation, anchor,
+                Recovery::begin(
+                    self, config, loaded, &expected, &history.requirement, anchor,
                 )
                 .map_err(debug)?
                 .require_recovery_reserve(RecoveryReserve::terminal())
@@ -277,7 +295,7 @@ impl Selection {
                 learned_recovery::finish_replay(
                     recovery,
                     &mut checkpoint,
-                    FileMediatedAndonLearnedRecovery::progress,
+                    Recovery::progress,
                     |recovery, done| recovery.advance(done, 1),
                     Ok,
                 )?

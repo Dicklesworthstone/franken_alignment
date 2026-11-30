@@ -17,6 +17,8 @@ use std::io::Cursor;
 
 #[path = "mediated/history.rs"]
 mod historical_tests;
+#[path = "mediated/predictive.rs"]
+mod predictive_tests;
 
 const PEER_TEST: &str =
     "workflow::actor_service::learned::tests::evaluation_tests::mediated_tests::evaluator_process";
@@ -421,12 +423,15 @@ fn run_command(root: &Root, config: &Config, call: Invocation<'_>) -> Completed 
             ActorOutcome::Executed
         } else { ActorOutcome::CancelledBeforeDispatch }));
     assert_eq!(packet.views().len(), 2);
-    let snapshot = FileOversight::read_publication_with_learned_generation(
-        &config.store,
-        &config.profile,
-        &call.loaded.generation,
-    )
-    .unwrap();
+    let snapshot = if let Some(predictor) = call.loaded.generation.required_owned_pre_output_forecast() {
+        FileOversight::read_publication_with_owned_learned_consistency(
+            &config.store, &config.profile, &call.loaded.generation, predictor,
+        ).unwrap().publication
+    } else {
+        FileOversight::read_publication_with_learned_generation(
+            &config.store, &config.profile, &call.loaded.generation,
+        ).unwrap()
+    };
     let saved = call.output.read();
     assert_eq!(saved.minimum().journal_revision, snapshot.revision);
     assert_eq!(saved.minimum().control_sequence, snapshot.control.sequence);
@@ -978,6 +983,8 @@ fn missing_next_source_retains_the_acknowledged_accounted_fence_and_can_resume_f
     );
     assert!(!stale.history.exists() && !stale.source.exists());
 
+    // A corrected source pair still needs fresh publication evidence for version two.
+    evidence(&root, &original.config, 2, true, false);
     let corrected = Archives::named(&root, "corrected-message");
     let source = topology_profile(&root, &failed, Some(&corrected), 2, "corrected");
     let completed = run_command(

@@ -1,5 +1,33 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Serve predictive learned publication with topology and evaluation
+
+Single-request and resident learned services now retain required raw or owned
+prediction together with topology enforcement and independent marginal/joint
+Andon evaluation. The existing recipe and topology/accounting flags select the
+complete atomic native constructor. Anchored generation, Message/Finish
+continuation and historical assessment select the combined sealed recovery
+before event zero, preserving both prediction and evaluation custody.
+
+The existing source/history-pair validation, source-work extent check,
+cooperative deadline/Stop driver and recovery-Fence retention remain in force.
+A missing next source preserves the acknowledged successor pair for corrected
+restart. Historical assessment leaves prediction and topology observers unused
+for live work, performs no forecast or generation, and retains source counters.
+Every actual publication still needs fresh source/helper checks and a separate
+human key. Predictive campaigns, helper-weight promotion and held-out publication
+qualification retain their explicit independent-contract boundaries.
+
+Six substantive command regression definitions cover raw/owned creation,
+marginal/joint accounting, anchored Finish, resident Message/Message/Finish,
+changed predictor/joint/graph/source custody, human rejection, partial evaluator
+Stop, historical case reads without live inputs and corrected restart after
+post-Fence source loss. Owned-aware fixture inspection preserves the original
+prediction binding. Independent source review is complete; compilation, runtime
+tests, formatting, Clippy and the required RCH gate remain pending while the
+runner and execution workspace are unavailable. No bead or production gate is
+closed. See the [live combined workflow](docs/MEDIATED_LEARNED_ANDON.md#use-the-live-learned-service).
+
 ## 2026-11-29 · Retain prediction, topology and Andon on one learned owner
 
 The native learned bootstrap can now install the exact required raw or owned

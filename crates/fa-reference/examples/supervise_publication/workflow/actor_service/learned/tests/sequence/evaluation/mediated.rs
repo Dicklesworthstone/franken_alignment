@@ -5,6 +5,9 @@ use super::super::anchored_recovery::inputs;
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::observed::mediation::source::TOPOLOGY_REFRESH_READ_BYTES;
 
+#[path = "mediated/predictive.rs"]
+mod predictive_tests;
+
 fn select(args: &mut Vec<String>, accounting: &Path, peer: &Path, source: &Path) {
     args.extend([
         "--andon".into(),

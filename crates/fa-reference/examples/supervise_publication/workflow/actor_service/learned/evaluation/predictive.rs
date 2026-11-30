@@ -32,16 +32,14 @@ pub(super) fn required(loaded: &Loaded) -> bool {
         || loaded.generation.required_owned_pre_output_forecast().is_some()
 }
 
-/// These live combinations need their own complete role-preserving boundary.
-/// The new nonmediated path cannot silently lose topology or campaign custody.
+/// Campaign transitions still need their own complete predictor contract.
+/// Topology uses the combined original mediated/accounted recovery boundary.
 pub(super) fn check_selection(loaded: &Loaded) -> Result<(), String> {
     if required(loaded)
-        && (loaded.topology.is_some()
-            || loaded.creation_campaigns.is_some()
-            || loaded.expected_campaigns.is_some())
+        && (loaded.creation_campaigns.is_some() || loaded.expected_campaigns.is_some())
     {
         return Err(
-            "predictive learned evaluation requires a nonmediated owner without policy campaigns"
+            "predictive learned evaluation requires an owner without policy campaigns"
                 .into(),
         );
     }
@@ -64,7 +62,7 @@ pub(super) fn check_operator(
     Ok(())
 }
 
-fn prediction(loaded: &Loaded) -> Result<FileAndonPredictor, JournalError> {
+pub(super) fn prediction(loaded: &Loaded) -> Result<FileAndonPredictor, JournalError> {
     match (
         loaded.generation.required_pre_output_forecast(),
         loaded.generation.required_owned_pre_output_forecast(),

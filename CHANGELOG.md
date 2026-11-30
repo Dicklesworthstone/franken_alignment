@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 · Expose predictive mediated Andon in live learned commands
+
+- Route required raw/owned recipes through complete topology/predictor/evaluator
+  startup and anchored recovery in single and resident publication services.
+- Preserve paired source/history custody, source-work bounds, Stop checkpoints,
+  fresh human approval and historical assessment without new forecasts.
+- Add six substantive command regression definitions, including changed-contract
+  refusals followed by successful continuation and recovery after source loss.
+- Keep predictive campaign/promotion exclusions; independent source review is
+  complete, with required RCH compilation and runtime qualification pending.
+
 ## 2026-11-29 · Combine required prediction with mediated learned accounting
 
 - Install required raw/owned prediction, topology and marginal/joint Andon

@@ -164,7 +164,12 @@ selected new `retain_checkpoint` destination. Both that source checkpoint and
 the independent history output are mandatory for this evaluated composition.
 The Andon profile may be marginal `/1` or explicit joint `/2`; a joint policy
 is installed in the original first image, separately from the topology graph.
-A recipe-owned held-out publication policy still requires its own composition.
+Required raw or owned forecasts use the exact recipe-owned predictor and the
+combined native constructor described above. Recovery selects the corresponding
+sealed combined cursor before event zero. The same topology/evaluator flags
+apply to single requests, resident sequences and historical assessment; no weaker
+prediction mode is selected by the command. A recipe-owned held-out publication
+policy still requires its own composition.
 
 If a service listener fails after the first image was acknowledged and its
 topology source was bound, creation reports the error and attempts to retain
@@ -175,9 +180,10 @@ no recovery pair.
 
 The original source is attached to the same supervised driver and certified
 before generation or request work. The original cut checks remain required
-through review and publication. Independent evaluation runs only under the
-remaining invocation and accepted-request deadlines after the original workflow,
-without obtaining a new source, rerunning helpers or supplying an effect key.
+through review and publication. The original finite evaluator can assess completed
+cases at cooperative generation/review boundaries and during remaining terminal
+assessment time. It obtains no new source, reruns no helper and supplies no
+effect key.
 Evaluator retirement precedes capture of the final source/history pair, so late
 acknowledged labels are retained in that pair.
 
@@ -237,8 +243,9 @@ All selected source/history destinations are checked against the accounting,
 topology, recipe, actor/reviewer and other profile inputs, the authority store
 and every service endpoint before the first clock or storage creation.
 Optional prechecks and the existing operator pair retain their original
-contracts. Required predictors, campaign governance and a separate held-out
-publication policy remain outside this mediated evaluation grammar.
+contracts. Predictive campaign governance, predictive helper-weight promotion
+and a separate held-out publication policy still require their own complete
+mutation or qualification contracts and refuse during preflight.
 
 ## Evaluate retained topology-protected history
 
@@ -289,6 +296,12 @@ separate fallible operation; a partial export is not an acknowledged pair.
 This supplies late-label custody rather than new publication authority. The
 regressions are authored and source reviewed; required RCH compilation and
 runtime qualification remain pending.
+
+For required prediction, historical recovery additionally binds the exact
+raw/owned predictor and retains its separate observer unused. It issues no
+forecast, consumes no prediction job and performs no numerical resume. The
+unbound topology observer carries the unchanged original source work through
+late independent labels into the new paired history/source output.
 
 ## Serve a resident learned sequence
 
