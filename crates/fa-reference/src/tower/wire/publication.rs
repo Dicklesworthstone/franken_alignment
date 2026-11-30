@@ -19,6 +19,7 @@ mod inspection;
 mod journal_tail;
 mod mediation_verification;
 mod narrowing;
+mod stream_reset;
 mod operator_capabilities;
 mod policy_promotion;
 mod policy_replay;
@@ -340,6 +341,26 @@ impl PublicationResponse {
                     &encoder,
                 )?,
             ),
+            PublicationResult::StreamResetNext(linked) => {
+                stream_reset::validate_envelope(linked.native(), &self.envelope, true)?;
+                (
+                    "stream-reset-next",
+                    stream_reset::encode_next(
+                        linked, &self.envelope.address, &self.envelope.operation_id,
+                        self.envelope.idempotency_key.as_deref(), &encoder,
+                    )?,
+                )
+            }
+            PublicationResult::StreamReset(linked) => {
+                stream_reset::validate_envelope(linked.native(), &self.envelope, false)?;
+                (
+                    "stream-reset",
+                    stream_reset::encode_reset(
+                        linked, &self.envelope.address, &self.envelope.operation_id,
+                        self.envelope.idempotency_key.as_deref(), &encoder,
+                    )?,
+                )
+            }
             PublicationResult::NarrowingNext(linked) => (
                 "narrowing-next",
                 narrowing::encode_next(

@@ -21,6 +21,8 @@ mod fence;
 pub use fence::LinkedFence;
 mod narrowing;
 pub use narrowing::{LinkedNarrowing, LinkedNarrowingNext};
+mod stream_reset;
+pub use stream_reset::{LinkedStreamReset, LinkedStreamResetNext};
 mod hold_diagnosis;
 pub use hold_diagnosis::LinkedHoldDiagnosis;
 mod resolution;
@@ -70,7 +72,7 @@ use crate::action::consequence::delivery::persistent::requests::actor::{
     FileSupervisorMediationVerificationPort, FileSupervisorNarrowPort,
     FileSupervisorPolicyPromotionPort, FileSupervisorPolicyReplayPort,
     FileSupervisorRequestHistoryPort, FileSupervisorResolutionPort,
-    FileSupervisorReviewExplanationPort,
+    FileSupervisorReviewExplanationPort, FileSupervisorStreamResetPort,
     precheck_wire::{PrecheckWireResponse, discovery::PrecheckCapabilitiesResponse},
 };
 use crate::action::consequence::oversight::actor::{
@@ -85,7 +87,7 @@ use crate::observation_algebra::{AuthorityKind, Knowledge, UnknownReason};
 use crate::typestate_cx::PurposeTag;
 use std::collections::BTreeMap;
 
-pub const CONNECTED_PUBLICATION_VERBS: [Verb; 21] = [
+pub const CONNECTED_PUBLICATION_VERBS: [Verb; 22] = [
     Verb::Propose,
     Verb::Get,
     Verb::Related,
@@ -107,6 +109,7 @@ pub const CONNECTED_PUBLICATION_VERBS: [Verb; 21] = [
     Verb::Findings,
     Verb::Cost,
     Verb::Verify,
+    Verb::Reset,
 ];
 
 /// Smallest native response allowance; also the compatibility default.
@@ -165,6 +168,8 @@ pub enum PublicationResult {    Request(WireResponse),
     Abandonment(LinkedAbandonment),
     NarrowingNext(LinkedNarrowingNext),
     Narrowing(LinkedNarrowing),
+    StreamResetNext(LinkedStreamResetNext),
+    StreamReset(LinkedStreamReset),
     Fence(LinkedFence),
     ReviewExplanation(LinkedReviewExplanation),
     RefinementExplanation(LinkedRefinementExplanation),
@@ -225,6 +230,7 @@ pub struct PublicationTower {
     convening: Option<FileSupervisorConvenePort>,
     abandonment: Option<FileSupervisorAbandonmentPort>,
     narrowing: Option<FileSupervisorNarrowPort>,
+    stream_reset: Option<FileSupervisorStreamResetPort>,
     fence: Option<FileSupervisorFencePort>,
     review_explanation: Option<FileSupervisorReviewExplanationPort>,
     policy_replay: Option<FileSupervisorPolicyReplayPort>,
@@ -280,6 +286,7 @@ impl PublicationTower {
             convening: None,
             abandonment: None,
             narrowing: None,
+            stream_reset: None,
             fence: None,
             review_explanation: None,
             policy_replay: None,
@@ -544,6 +551,7 @@ impl PublicationTower {
                             | Verb::Convene
                             | Verb::Promote
                             | Verb::RegisterAndonWindow
+                            | Verb::Reset
                     ))
             {
                 return self.refusal(&request, ReasonCode::CapabilityUnsupported, false);
@@ -571,6 +579,7 @@ impl PublicationTower {
                     | Verb::Convene
                     | Verb::Promote
                     | Verb::RegisterAndonWindow
+                    | Verb::Reset
             ) && request.address.generation.is_none())
         {
             let mut response = self.refusal(&request, ReasonCode::StaleGeneration, false);
@@ -622,6 +631,16 @@ impl PublicationTower {
                 return self.refusal(&request, ReasonCode::CapabilityUnsupported, false);
             }
             return self.dispatch_convening(access, request);
+        }
+
+        if request.verb == Verb::Reset
+            || (request.verb == Verb::Next
+                && matches!(request.arguments, ReadArguments::StreamResetNext { .. }))
+        {
+            if !self.control_operator {
+                return self.refusal(&request, ReasonCode::CapabilityUnsupported, false);
+            }
+            return self.dispatch_stream_reset(access, request);
         }
 
         if request.verb == Verb::Narrow

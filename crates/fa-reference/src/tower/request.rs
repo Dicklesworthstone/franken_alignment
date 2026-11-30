@@ -22,6 +22,8 @@ pub(super) mod policy;
 pub(super) mod policy_promotion;
 #[cfg(unix)]
 pub(super) mod resolution;
+#[cfg(unix)]
+pub(super) mod stream_reset;
 
 use super::{ReadArguments, TowerRequest, Verb, replay, validate_address};
 use crate::action::consequence::experiment::{Intervention, MAX_INTERVENTION_BYTES};
@@ -279,6 +281,13 @@ fn decode_arguments(verb: Verb, value: &Json) -> DecodeResult<ReadArguments> {
                 };
             }
             if args.contains_key("action") {
+                if text(args, "action")? == "learned_stream_reset" {
+                    fields(args, &["action", "operation", "selection"])?;
+                    return Ok(ReadArguments::StreamResetNext {
+                        operation: decimal(args, "operation")?,
+                        selection: stream_reset::decode_selection(field(args, "selection")?)?,
+                    });
+                }
                 if text(args, "action")? == "promote_policy" {
                     fields(args, &["action", "campaign", "operation"])?;
                     return Ok(ReadArguments::PolicyPromotionNext {
@@ -382,6 +391,19 @@ fn decode_arguments(verb: Verb, value: &Json) -> DecodeResult<ReadArguments> {
                 operation: decimal(args, "operation")?,
                 expected: fence::decode_basis(field(args, "expected")?)?,
             })
+        }
+        #[cfg(unix)]
+        Verb::Reset => {
+            fields(args, &["kind", "operation", "expected", "selection"])?;
+            if text(args, "kind")? != "learned_stream" {
+                return Err(TowerDecodingError::MalformedRequest);
+            }
+            let request = crate::action::consequence::delivery::persistent::requests::actor::FileStreamResetRequest::new(
+                decimal(args, "operation")?,
+                stream_reset::decode_basis(field(args, "expected")?)?,
+                stream_reset::decode_selection(field(args, "selection")?)?,
+            ).map_err(|_| TowerDecodingError::MalformedRequest)?;
+            Ok(ReadArguments::StreamReset { request })
         }
         Verb::Replay => {
             fields(args, &["interventions"])?;
@@ -555,6 +577,29 @@ fn validate_request(request: &TowerRequest) -> DecodeResult<()> {
                     .address
                     .generation
                     .is_none_or(|generation| generation == 0)
+            {
+                return Err(TowerDecodingError::MalformedRequest);
+            }
+        }
+        #[cfg(unix)]
+        (Verb::Next, ReadArguments::StreamResetNext { operation, selection }) => {
+            stream_reset::validate_selection(selection)?;
+            if *operation == 0
+                || request.address.kind != crate::address_resolver::Noun::Run
+                || request.idempotency_key.as_ref().is_some_and(|key| key != &operation.to_string())
+            {
+                return Err(TowerDecodingError::MalformedRequest);
+            }
+        }
+        #[cfg(unix)]
+        (Verb::Reset, ReadArguments::StreamReset { request: native }) => {
+            stream_reset::validate_reset(native)?;
+            let expected = native.expected();
+            if request.idempotency_key.as_deref() != Some(native.operation().to_string().as_str())
+                || request.address.generation.is_none_or(|generation| generation == 0)
+                || request.address.kind != crate::address_resolver::Noun::Run
+                || request.address.tenant != expected.scope.tenant.to_string()
+                || request.address.id != expected.scope.run.to_string()
             {
                 return Err(TowerDecodingError::MalformedRequest);
             }
@@ -834,7 +879,8 @@ fn validate_request(request: &TowerRequest) -> DecodeResult<()> {
             | Verb::Narrow
             | Verb::Convene
             | Verb::Promote
-            | Verb::RegisterAndonWindow,
+            | Verb::RegisterAndonWindow
+            | Verb::Reset,
             ReadArguments::None,
         ) => {
             return Err(TowerDecodingError::MalformedRequest);
@@ -1235,6 +1281,19 @@ fn encode_arguments(arguments: &ReadArguments) -> String {
         } => object_json(&[
             ("operation", quote(&operation.to_string())),
             ("expected", fence::encode_basis(*expected)),
+        ]),
+        #[cfg(unix)]
+        ReadArguments::StreamResetNext { operation, selection } => object_json(&[
+            ("action", quote("learned_stream_reset")),
+            ("operation", quote(&operation.to_string())),
+            ("selection", stream_reset::encode_selection(selection)),
+        ]),
+        #[cfg(unix)]
+        ReadArguments::StreamReset { request } => object_json(&[
+            ("kind", quote("learned_stream")),
+            ("operation", quote(&request.operation().to_string())),
+            ("expected", stream_reset::encode_basis(request.expected())),
+            ("selection", stream_reset::encode_selection(request.selection())),
         ]),
         ReadArguments::Replay { interventions } => object_json(&[(
             "interventions",

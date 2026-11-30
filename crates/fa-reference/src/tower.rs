@@ -270,6 +270,19 @@ pub enum ReadArguments {    None,
         expected: crate::action::consequence::delivery::persistent::requests::actor::FileNarrowBasis,
         retained_targets: Vec<crate::action::ResolvedTarget>,
     },
+    /// Observe an exact original checkpoint reset plan. This does not pause the
+    /// host, reserve work or enqueue the independently granted operation.
+    #[cfg(unix)]
+    StreamResetNext {
+        operation: u64,
+        selection: crate::action::consequence::delivery::persistent::requests::actor::FileStreamResetSelection,
+    },
+    /// Enqueue one exact original stream reset. The trusted host advances it in
+    /// bounded replay quanta outside socket dispatch; Pending is not restoration.
+    #[cfg(unix)]
+    StreamReset {
+        request: crate::action::consequence::delivery::persistent::requests::actor::FileStreamResetRequest,
+    },
     /// Inspect one separately installed, independently approved policy campaign.
     /// This read neither approves a candidate nor spends the promotion permit.
     #[cfg(unix)]

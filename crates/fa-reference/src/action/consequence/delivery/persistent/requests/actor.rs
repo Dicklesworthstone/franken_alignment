@@ -50,6 +50,15 @@ pub use convening::{
     FileConveneTicket, FileSupervisorConveneGrant, FileSupervisorConvenePort,
     MAX_CONVENE_OPERATIONS, MAX_CONVENE_QUERIES,
 };
+mod stream_reset;
+pub use stream_reset::{
+    FileStreamResetBasis, FileStreamResetBlockReason, FileStreamResetCompletion, FileStreamResetError,
+    FileStreamResetObservation, FileStreamResetOutcome, FileStreamResetPlan, FileStreamResetPlanObservation,
+    FileStreamResetPlanResult, FileStreamResetReceipt, FileStreamResetRequest, FileStreamResetResult,
+    FileStreamResetSelection, FileSupervisorStreamResetGrant, FileSupervisorStreamResetPort,
+    MAX_STREAM_RESET_OPERATIONS, MAX_STREAM_RESET_QUERIES, MAX_STREAM_RESET_REPLAY_EVENTS,
+    MAX_STREAM_RESET_TARGETS,
+};
 mod narrowing;
 pub use abandonment::{
     FileAbandonmentBlockReason, FileAbandonmentError, FileAbandonmentObservation,
@@ -196,6 +205,8 @@ struct Owner<H> {
     // One original finite convening selection; a weak slot never keeps its
     // grant alive and cannot be replaced to renew a spent or revoked allowance.
     convening: Option<convening::Selection>,
+    // One independently selected weak reset custodian and private cooperative task.
+    stream_reset: Option<stream_reset::Selection>,
 }
 
 /// Observation/cancellation handle bound to this particular live gateway.
@@ -277,6 +288,7 @@ pub(in crate::action::consequence::delivery::persistent) fn gateway<H: FileReque
         host,
         snapshot: None,
         convening: None,
+        stream_reset: None,
     }));
     (
         FileActorPort {

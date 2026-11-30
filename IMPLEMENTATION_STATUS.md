@@ -1,5 +1,33 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Connect finite live Tower stream-reset custody
+
+A separately selected original-owner supervisor grant now connects Tower
+Next/Reset to cooperative learned-stream containment. Socket dispatch accepts
+only the complete exact predecessor and queues immutable work. The trusted
+supervisor advances bounded history, yielding at both Ready stages before
+Begin and the original audit. A host-selected quiet opportunity is independent
+of Next; reads cannot pause generation or create incident history.
+
+Each entered operation prepays two complete bounded history prefixes plus its
+independently bounded audit selection. Weak port clones share finite custody,
+the same gateway cannot replace a grant, and failed or interrupted work is
+never refunded. Sealed responses distinguish queued progress, acknowledged
+restoration/suspension/native refusal and failure without acknowledgment.
+Only completion carries a post-write basis; lost or poisoned ownership suppresses
+cached progress. Original pending-reset recovery, spent liabilities, revocation
+and fresh two-key publication requirements remain unchanged.
+
+Native custody and actual-owner Tower regression definitions cover phase and
+accounting semantics, Stop/fence, revocation, stale cuts, owner loss, storage
+faults, strict request/response identities and foreign mounts. Source review
+also restored the original cross-kind operation-ID guard in cooperative Begin
+and checked the final numerical actor revision after containment restoration.
+Compilation, formatting, runtime/compile-fail tests, Clippy and required RCH
+qualification remain pending because the execution workspace and runner were
+unavailable. No bead or production gate is closed. See
+[the finite live reset contract](docs/LIVE_LEARNED_STREAM_RESET.md).
+
 ## 2026-11-29 · Serve required forecasts with live independent evaluation
 
 Single-request learned creation, anchored continuation, evaluation-only history

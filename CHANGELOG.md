@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-29 · Connect original learned-stream reset to Tower
+
+- Add one independently retained finite supervisor grant, exact predecessor
+  plans, immutable queued requests and separate cooperative owner advancement.
+- Reserve both bounded history prefixes before entry; preserve shared spending,
+  weak custody, Stop checks, pending barriers and original completion semantics.
+- Add sealed Reset/Next wire results, strict nested budget decoding, original
+  mount binding and no-spend capability discovery.
+- Add native and actual-owner Tower regression definitions, including storage
+  poison, operation-kind collisions and the final numerical revision contract.
+- Independent source review completed; required compilation, runtime tests,
+  formatting and RCH qualification remain pending after workspace loss.
+
 ## 2026-11-29 · Retain prediction through live accounted learned services
 
 - Wire required raw/owned forecasts into single-request and resident evaluation,

@@ -29,10 +29,11 @@ pub enum OperatorCapabilityKind {    Situation,
     CredibilityPromotion,
     AndonWindow,
     MediationVerification,
+    StreamReset,
 }
 
 impl OperatorCapabilityKind {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Situation,
         Self::JournalTail,
         Self::RequestHistory,
@@ -52,6 +53,7 @@ impl OperatorCapabilityKind {
         Self::CredibilityPromotion,
         Self::AndonWindow,
         Self::MediationVerification,
+        Self::StreamReset,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -75,6 +77,7 @@ impl OperatorCapabilityKind {
             Self::CredibilityPromotion => "credibility_promotion",
             Self::AndonWindow => "andon_window",
             Self::MediationVerification => "mediation_verification",
+            Self::StreamReset => "stream_reset",
         }
     }
 
@@ -97,6 +100,7 @@ impl OperatorCapabilityKind {
             Self::PolicyPromotion | Self::CredibilityPromotion => &[Verb::Next, Verb::Promote],
             Self::AndonWindow => &[Verb::Next, Verb::RegisterAndonWindow],
             Self::MediationVerification => &[Verb::Verify],
+            Self::StreamReset => &[Verb::Next, Verb::Reset],
         }
     }
 
@@ -110,7 +114,8 @@ impl OperatorCapabilityKind {
             | Self::Fence
             | Self::PolicyPromotion
             | Self::CredibilityPromotion
-            | Self::AndonWindow => Some(PurposeTag::Permit),
+            | Self::AndonWindow
+            | Self::StreamReset => Some(PurposeTag::Permit),
             Self::PolicyReplay => Some(PurposeTag::Experiment),
             _ => None,
         }
@@ -137,6 +142,7 @@ impl OperatorCapabilityKind {
             Self::CredibilityPromotion => "supervisor_credibility_promotion",
             Self::AndonWindow => "supervisor_andon_window",
             Self::MediationVerification => "supervisor_mediation_verification",
+            Self::StreamReset => "supervisor_stream_reset",
         }
     }
 
@@ -147,7 +153,8 @@ impl OperatorCapabilityKind {
             | Self::Convening
             | Self::PolicyPromotion
             | Self::CredibilityPromotion
-            | Self::AndonWindow => tower.control_operator,
+            | Self::AndonWindow
+            | Self::StreamReset => tower.control_operator,
             Self::Cancellation | Self::Fence => {
                 !tower.source_observer && (!tower.reconciliation_operator || tower.control_operator)
             }
@@ -194,7 +201,7 @@ pub struct LinkedOperatorCapabilities {
     query_address: Address,
     query_operation_id: String,
     query_idempotency_key: Option<String>,
-    entries: [OperatorCapabilityEntry; 19],
+    entries: [OperatorCapabilityEntry; 20],
 }
 
 impl LinkedOperatorCapabilities {
@@ -210,7 +217,7 @@ impl LinkedOperatorCapabilities {
     pub fn query_idempotency_key(&self) -> Option<&str> {
         self.query_idempotency_key.as_deref()
     }
-    pub fn entries(&self) -> &[OperatorCapabilityEntry; 19] {
+    pub fn entries(&self) -> &[OperatorCapabilityEntry; 20] {
         &self.entries
     }
 }
@@ -282,6 +289,9 @@ impl PublicationTower {
                 .as_ref()
                 .map(|port| port.capability_snapshot()),
             self.mediation_verification
+                .as_ref()
+                .map(|port| port.capability_snapshot()),
+            self.stream_reset
                 .as_ref()
                 .map(|port| port.capability_snapshot()),
         ];

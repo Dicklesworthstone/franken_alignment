@@ -64,6 +64,10 @@ impl FileOversight {
         if numerical.actor_revision != predecessor.actor_revision || numerical.position != predecessor.position {
             return Err(Error::Stale.into());
         }
+        // Match synchronous Begin's retry/kind gate before admitting a fresh
+        // task. A completed checkpoint-narrow or legacy-reset operation cannot
+        // acquire a stream reset intent merely by reusing its numeric key.
+        self.machine.check_learned_reset_kind(intent.control().operation, true)?;
         self.machine.check_learned_stream_reset_intent(intent, first_incident_sequence)?;
         let event = Event::Decoder(DecoderEvent::Learned(
             intent_shape(Rc::new(intent.clone()), first_incident_sequence)));

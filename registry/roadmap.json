@@ -3002,7 +3002,17 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/stream_reset/topology/control.rs",
         "docs/COOPERATIVE_STREAM_RESET.md",
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/learned/preparation/stream_reset.rs",
-        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/learned/config/text/intake/tests/stream_checkpoint/cooperative.rs"
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/learned/config/text/intake/tests/stream_checkpoint/cooperative.rs",
+        "docs/LIVE_LEARNED_STREAM_RESET.md",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/stream_reset.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/stream_reset/port.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/stream_reset/drive.rs",
+        "crates/fa-reference/src/tower/request/stream_reset.rs",
+        "crates/fa-reference/src/tower/publication/stream_reset.rs",
+        "crates/fa-reference/src/tower/wire/publication/stream_reset.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/learned/config/text/intake/tests/stream_checkpoint/tower.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/learned/config/text/intake/tests/stream_checkpoint/operator.rs"
       ],
       "founding_ideas": [
         "FI-A09",
@@ -4125,7 +4135,12 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/sequence.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_operator/round_schedule.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/convening.rs",
-        "crates/fa-reference/tests/learned_file_convene.rs"
+        "crates/fa-reference/tests/learned_file_convene.rs",
+        "docs/LIVE_LEARNED_STREAM_RESET.md",
+        "crates/fa-reference/src/tower/request/stream_reset.rs",
+        "crates/fa-reference/src/tower/publication/stream_reset.rs",
+        "crates/fa-reference/src/tower/wire/publication/stream_reset.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/learned/config/text/intake/tests/stream_checkpoint/tower.rs"
       ],
       "founding_ideas": [
         "FI-A13",
