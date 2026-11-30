@@ -33,6 +33,9 @@ pub struct FileLearnedResetPreparationProgress {
 pub struct FileLearnedResetPreparation {
     replay: FileLearnedStepPreparation,
     expected: FileLearnedResetIntent,
+    // None is the legacy protocol; Some retains the exact stream incident
+    // frontier. An operation number alone never changes reset kind.
+    stream_incident: Option<u64>,
 }
 impl fmt::Debug for FileLearnedResetPreparation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -53,12 +56,38 @@ impl FileOversight {
         let numerical = self.learned_generation_inspection()?.numerical;
         Ok(FileLearnedResetPreparation {
             expected,
+            stream_incident: None,
             replay: FileLearnedStepPreparation {
                 issuer: Rc::clone(&self.issuer), revision,
                 intent: LearnedStepIntent { actor_revision: numerical.actor_revision, position: numerical.position },
                 total: self.events.len(), replayed: 0,
                 status: FileLearnedStepPreparationStatus::Replaying,
                 candidate: Machine::new(&self.profile)?, operation: Operation::ResetCompletion { operation },
+            },
+        })
+    }
+
+    /// Bounded reconstruction of the exact acknowledged STREAM reset. Legacy
+    /// intents do not qualify. The incident frontier is retained alongside the
+    /// complete immutable original instruction through catch-up and finish.
+    pub fn prepare_learned_stream_reset_completion(&self, revision: u64, operation: u64)
+        -> Result<FileLearnedResetPreparation, JournalError>
+    {
+        self.check_learned_stream_reset_completion(revision, operation)?;
+        let expected = self.machine.pending_learned_reset().ok_or(Error::Incomplete)?.intent.clone();
+        let first_incident_sequence = self.machine.pending_learned_stream_reset_sequence()
+            .ok_or(Error::Binding)?;
+        let numerical = self.learned_generation_inspection()?.numerical;
+        Ok(FileLearnedResetPreparation {
+            expected,
+            stream_incident: Some(first_incident_sequence),
+            replay: FileLearnedStepPreparation {
+                issuer: Rc::clone(&self.issuer), revision,
+                intent: LearnedStepIntent { actor_revision: numerical.actor_revision, position: numerical.position },
+                total: self.events.len(), replayed: 0,
+                status: FileLearnedStepPreparationStatus::Replaying,
+                candidate: Machine::new(&self.profile)?,
+                operation: Operation::StreamResetCompletion { operation },
             },
         })
     }
@@ -83,7 +112,16 @@ impl FileLearnedResetPreparation {
         if host.storage_failure().is_some() { return Err(JournalError::Unavailable); }
         let pending = host.machine.pending_learned_reset().ok_or(Error::Incomplete)?;
         if pending.intent != self.expected { return Err(Error::Binding.into()); }
-        host.machine.check_pending_learned_reset(self.expected.control().operation)?;
+        let operation = self.expected.control().operation;
+        match self.stream_incident {
+            Some(first_incident_sequence) => {
+                if host.machine.pending_learned_stream_reset_sequence() != Some(first_incident_sequence) {
+                    return Err(Error::Binding.into());
+                }
+                host.machine.check_pending_learned_stream_reset(operation)?;
+            }
+            None => host.machine.check_pending_learned_reset(operation)?,
+        }
         Ok(())
     }
 
@@ -121,10 +159,19 @@ impl FileLearnedResetPreparation {
         self.replay.check_owner_cut(host)?;
         if self.replay.status != FileLearnedStepPreparationStatus::Ready { return Err(Error::Incomplete.into()); }
         let operation = self.expected.control().operation;
-        if self.replay.operation != (Operation::ResetCompletion { operation }) {
-            return Err(Error::Binding.into());
-        }
+        let expected_operation = if self.stream_incident.is_some() {
+            Operation::StreamResetCompletion { operation }
+        } else {
+            Operation::ResetCompletion { operation }
+        };
+        if self.replay.operation != expected_operation { return Err(Error::Binding.into()); }
         let retain_replay = host.learned_replay.is_some();
-        host.persist_prepared_learned_reset(self.replay.revision, operation, self.replay.candidate, retain_replay)
+        if self.stream_incident.is_some() {
+            host.persist_prepared_learned_stream_reset(self.replay.revision, operation,
+                self.replay.candidate, retain_replay)
+        } else {
+            host.persist_prepared_learned_reset(self.replay.revision, operation,
+                self.replay.candidate, retain_replay)
+        }
     }
 }

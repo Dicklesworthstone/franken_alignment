@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 · Cooperatively prepare learned-stream reset
+
+- Prepare both original stream-reset stages through the existing bounded event
+  cursor, retaining exact checkpoint, numerical, authority and incident cuts.
+- Share the original Begin/completion persistence and restart audit; preserve
+  explicit catch-up, failure latches, pending barriers and historical retries.
+- Add six regression functions for byte/state/accounting parity, interruption,
+  stale custody, both-stage storage failures and acknowledged audit refusal.
+- Independent source review completed; compilation, execution, formatting and
+  required RCH qualification remain pending after workspace loss.
+
 ## 2026-11-29 · Compose required prediction with native Andon evaluation
 
 - Create raw- or owned-predictive learned owners with independent marginal or

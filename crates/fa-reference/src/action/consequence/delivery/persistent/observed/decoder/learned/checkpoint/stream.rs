@@ -140,12 +140,30 @@ impl FileOversight {
         if self.fault.is_some() { return Err(JournalError::Unavailable); }
         self.machine.check_learned_reset_kind(operation, true)?;
         if let Some(result) = self.machine.learned_reset_result_optional(operation)? { return Ok(result); }
+        self.check_learned_stream_reset_completion(revision, operation)?;
+        self.events.try_reserve(1).map_err(|_| Error::Limit)?;
+        let (candidate, retain_replay) = self.replay_control_candidate()?;
+        self.persist_prepared_learned_stream_reset(revision, operation, candidate, retain_replay)
+    }
+
+    // Shared with the sealed cooperative stream-kind task. This must never
+    // admit a legacy reset just because its operation number is equal.
+    pub(in super::super) fn check_learned_stream_reset_completion(&self, revision: u64,
+        operation: u64) -> Result<(), JournalError>
+    {
+        if self.fault.is_some() { return Err(JournalError::Unavailable); }
         if revision != self.revision() { return Err(Error::Stale.into()); }
         self.machine.check_pending_learned_stream_reset(operation)?;
         self.check_source_admission(&event(CheckpointEvent::StreamReset { operation, witness: Rc::from(&b""[..]) }))?;
-        self.check_learned_event_capacity(revision, 1)?;
+        self.check_learned_event_capacity(revision, 1)
+    }
+
+    pub(in super::super) fn persist_prepared_learned_stream_reset(&mut self, revision: u64,
+        operation: u64, mut candidate: Machine, retain_replay: bool)
+        -> Result<Result<HostedLearnedResetReceipt, Error>, JournalError>
+    {
+        self.check_learned_stream_reset_completion(revision, operation)?;
         self.events.try_reserve(1).map_err(|_| Error::Limit)?;
-        let (mut candidate, retain_replay) = self.replay_control_candidate()?;
         // Poison BEFORE fallible new audit/restoration/encoding/I/O, exactly as
         // the original completion path. No old ready machine can escape a loss.
         self.fault = Some(JournalFailure { operation: JournalIo::Stage,

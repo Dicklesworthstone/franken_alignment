@@ -112,3 +112,11 @@ compiler or formatter is available here. The shared reset audit and every
 individual replay, encoding or filesystem operation remain synchronous. This
 is not a hard interruption-latency guarantee, stream-frontier reset support,
 production qualification or closure of FA-108.
+
+## Learned-stream preparation
+
+The paired nonstream API above retains its original scope. The separately
+implemented stream-frontier contract now has [cooperative intent and completion
+preparation](COOPERATIVE_STREAM_RESET.md) using the same bounded event cursor
+and original stream reset finalizer. Its source and regression definitions are
+present; required compilation and execution remain pending.

@@ -84,8 +84,8 @@ pub(super) fn shape(checkpoint: u64, actor_revision: u64, authority_epoch: u64) 
 
 impl FileLearnedCheckpointPreparation {
     fn selection(&self) -> (u64, u64) {
-        match self.replay.operation {
-            Operation::Checkpoint { checkpoint, authority_epoch } => (checkpoint, authority_epoch),
+        match &self.replay.operation {
+            Operation::Checkpoint { checkpoint, authority_epoch } => (*checkpoint, *authority_epoch),
             _ => unreachable!("private checkpoint preparation"),
         }
     }

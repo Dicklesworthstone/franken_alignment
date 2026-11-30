@@ -2988,7 +2988,10 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/checkpoint_prepare/guarded/nonpredictive/mediated.rs",
         "crates/fa-reference/tests/mediated_learned_receipts/ordinary_stream_control.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/checkpoint_prepare/guarded/nonpredictive/mediated/control.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/stream_reset/topology/control.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/stream_reset/topology/control.rs",
+        "docs/COOPERATIVE_STREAM_RESET.md",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/learned/preparation/stream_reset.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/learned/config/text/intake/tests/stream_checkpoint/cooperative.rs"
       ],
       "founding_ideas": [
         "FI-A09",

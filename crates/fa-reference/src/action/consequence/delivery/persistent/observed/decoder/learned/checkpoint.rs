@@ -17,7 +17,7 @@ pub(in super::super::super) use narrow::write_narrow_request;
 pub(in super::super::super) use narrow::check_retry_event as check_stream_narrow_retry_event;
 pub use stream::FileLearnedStreamCheckpoint;
 pub use super::preparation::{FileLearnedCheckpointPreparation, FileLearnedCheckpointPreparationProgress,
-    FileLearnedResetPreparation, FileLearnedResetPreparationProgress};
+    FileLearnedResetPreparation, FileLearnedResetPreparationProgress, FileLearnedStreamResetIntentPreparation};
 #[cfg(test)]
 #[path = "checkpoint/cooperative_tests.rs"]
 mod cooperative_tests;

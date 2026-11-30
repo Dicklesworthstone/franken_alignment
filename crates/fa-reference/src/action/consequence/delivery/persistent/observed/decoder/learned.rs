@@ -24,7 +24,7 @@ mod tests;
 pub use config::{FileLearnedConfig, FileLearnedPublicationProfile};
 pub use preparation::{
     FileLearnedIntentPreparation, FileLearnedReplayContinuation, FileLearnedStepPreparation,
-    FileLearnedStepPreparationProgress, FileLearnedStepPreparationStatus,
+    FileLearnedStepPreparationProgress, FileLearnedStepPreparationStatus, FileLearnedStreamResetIntentPreparation,
 };
 pub use recovery::{FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus};
 pub use recovery::{FileReconciledLearnedReceipt, FileLearnedStreamCheckpointRequest,

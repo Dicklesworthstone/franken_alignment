@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Prepare both learned-stream reset stages cooperatively
+
+The existing original-owner stream reset can now prepare its intent and
+completion through bounded historical replay. Both stages retain exact
+checkpoint, authority, numerical and incident cuts; appended history requires
+explicit admissible catch-up. Finalization shares the original audit, witness
+and poison-before-audit persistence rules without a second historical replay.
+Stop, fencing or changed policy/control state cannot silently rebase a task.
+
+Six new native regression functions cover cold/cooperative byte and numerical
+parity, finite quanta, foreign/stale tasks, time-tail adoption, interrupted
+predecessors, both stages at every original storage barrier, acknowledged audit
+refusal and exact retries. The task remains noncloneable; existing synchronous
+reset, recovery and authority boundaries are preserved. Dispatched liabilities
+and spent work do not rewind, and later effects still need fresh evidence and
+both publication keys.
+
+Independent source review is complete. Compilation, formatting, test execution,
+Clippy and required RCH qualification remain pending because the execution
+workspace and remote runner were unavailable. The final audit and each event
+remain synchronous; this is no hard latency guarantee. No bead or production
+gate is closed. See [the cooperative stream-reset contract](docs/COOPERATIVE_STREAM_RESET.md).
+
 ## 2026-11-29 · Preserve required prediction with independent Andon evaluation
 
 A new native learned constructor installs an exact raw or owned pre-output
