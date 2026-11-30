@@ -23,6 +23,8 @@ use std::cell::Cell;
 
 #[path = "predictive_andon/mediated.rs"]
 mod mediated;
+#[path = "predictive_andon/source_custody.rs"]
+mod source_custody;
 
 fn protocol() -> EvaluationProtocol {
     EvaluationProtocol {

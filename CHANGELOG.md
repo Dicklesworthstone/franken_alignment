@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 · Exercise original source custody with predictive accounting
+
+- Add three native regression definitions using the real retained topology
+  source and checkpoint through predictive Andon recovery.
+- Cover late labels with live source files removed, fresh source/forecast
+  continuation without replenishing either lifetime budget, and terminal Stop
+  with an unanswered forecast plus exact no-clock/no-write retry.
+- Preserve the concurrent native/service implementations and their regressions.
+  Both changed Rust files passed grammar parsing and diff whitespace checks;
+  required RCH qualification stopped before Cargo because `rch` is unavailable.
+
 ## 2026-11-29 · Preserve required owned forecasts across live prompt reset
 
 - Admit the existing explicit owned prompt-audit forecast recipe at an original

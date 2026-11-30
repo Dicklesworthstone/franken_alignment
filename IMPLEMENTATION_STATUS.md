@@ -1,5 +1,27 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Preserve file-source custody in predictive accounted recovery
+
+Three additive native regression definitions exercise the combined predictive,
+topology-protected Andon owner through the original `FileTopologySource` and
+independently retained checkpoint. They complement the existing graph/cursor
+regressions with offline anchored late-label recovery, fresh source and forecast
+continuation without replenished lifetime work, and terminal Stop with an
+unanswered forecast followed by an exact no-clock/no-write retry.
+
+The assertions retain the exact source-history pair, original numerical and
+prediction spending, source-operation counts, withdrawn old roles and independent
+evaluation custody. They use the concurrent native implementation without adding
+a duplicate recovery wrapper or changing its contracts. Source:
+`crates/fa-reference/tests/learned_text_stream_durable/continuation/forecast_reserve/predictive_andon/source_custody.rs`.
+
+Independent source review and Tree-sitter grammar parsing of both changed Rust
+files completed; `git diff --check` passed. The required command
+`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` was
+retried and stopped before Cargo with `rch: command not found` (exit 127).
+Compilation, formatting, runtime tests, Clippy and canonical qualification remain
+pending. No bead or production gate is closed.
+
 ## 2026-11-29 · Retain owned prediction through live prompt containment
 
 The live learned operator can select the existing explicit owned prompt-audit
