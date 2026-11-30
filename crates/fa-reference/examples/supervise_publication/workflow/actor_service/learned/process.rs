@@ -150,10 +150,20 @@ where F: FnMut() -> ElapsedTick {
         deadline, time, intake, publication, credential, &mut None)
 }
 
-pub(super) fn run_serviced_checked_with_operator<F>(mut driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
+pub(super) fn run_serviced_checked_with_operator<F>(driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
     reviewer: &FileHumanReviewer, control: &mut Control, deadline: &Deadline, time: &mut F,
     intake: &mut Option<Intake>, publication: Option<&PreparedPublication<'_>>,
     credential: Option<&FileCredentialPermit>, operator: &mut Option<super::operator::Service>) -> Reviewed
+where F: FnMut() -> ElapsedTick {
+    run_serviced_checked_with_services(driver, config, loaded, reviewer, control, deadline,
+        time, intake, publication, credential, operator, None)
+}
+
+pub(super) fn run_serviced_checked_with_services<F>(mut driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
+    reviewer: &FileHumanReviewer, control: &mut Control, deadline: &Deadline, time: &mut F,
+    intake: &mut Option<Intake>, publication: Option<&PreparedPublication<'_>>,
+    credential: Option<&FileCredentialPermit>, operator: &mut Option<super::operator::Service>,
+    mut evaluator: Option<&mut super::super::evaluator::Service>) -> Reviewed
 where F: FnMut() -> ElapsedTick {
     if loaded.publication.is_some() != publication.is_some() {
         return Reviewed { driver, history: None, process: None, stop_requested: false,
@@ -170,6 +180,9 @@ where F: FnMut() -> ElapsedTick {
         result => return Reviewed { driver, history: None, process: None,
             stop_requested: matches!(result, Ok(true)), failure: result.err() },
     }
+    if let Some(service) = evaluator.as_deref_mut() {
+        service.checkpoint_driver(&mut driver);
+    }
     match ingress::observe(intake, driver.supervisor_mut()) {
         Ok(false) => {},
         result => return Reviewed { driver, history: None, process: None,
@@ -180,17 +193,28 @@ where F: FnMut() -> ElapsedTick {
         Err((driver, error, process)) => return Reviewed {
             driver, history: None, process, stop_requested: false, failure: Some(error) },
     };
-    run_started(run, config, loaded, reviewer, control, deadline, time,
-        intake, publication, credential, operator)
+    run_started_with_services(run, config, loaded, reviewer, control, deadline, time,
+        intake, publication, credential, operator, evaluator)
 }
 
 /// Retain the same admitted subprocess sequence through every explicitly
 /// requested fixed successor, without renewing starts, polls or its lifetime.
-pub(super) fn run_started<F>(mut run: FileProcessSupervisedDriver, config: &mut Config,
+pub(super) fn run_started<F>(run: FileProcessSupervisedDriver, config: &mut Config,
     loaded: &Loaded, reviewer: &FileHumanReviewer, control: &mut Control,
     deadline: &Deadline, time: &mut F, intake: &mut Option<Intake>,
     publication: Option<&PreparedPublication<'_>>, credential: Option<&FileCredentialPermit>,
     operator: &mut Option<super::operator::Service>) -> Reviewed
+where F: FnMut() -> ElapsedTick {
+    run_started_with_services(run, config, loaded, reviewer, control, deadline, time,
+        intake, publication, credential, operator, None)
+}
+
+pub(super) fn run_started_with_services<F>(mut run: FileProcessSupervisedDriver, config: &mut Config,
+    loaded: &Loaded, reviewer: &FileHumanReviewer, control: &mut Control,
+    deadline: &Deadline, time: &mut F, intake: &mut Option<Intake>,
+    publication: Option<&PreparedPublication<'_>>, credential: Option<&FileCredentialPermit>,
+    operator: &mut Option<super::operator::Service>,
+    mut evaluator: Option<&mut super::super::evaluator::Service>) -> Reviewed
 where F: FnMut() -> ElapsedTick {
     let mut stop_requested = false;
     let result = (|| {
@@ -210,13 +234,16 @@ where F: FnMut() -> ElapsedTick {
                 run.cancel(run.review().revision()).map_err(debug)?;
                 break;
             }
+            if let Some(service) = evaluator.as_deref_mut() {
+                service.checkpoint_supervisor(run.supervisor_mut());
+            }
             if ingress::observe(intake, run.supervisor_mut())? {
                 run.cancel(run.review().revision()).map_err(debug)?;
                 break;
             }
             if !active(run.review().status()) {
                 if continue_held(&mut run, config, control, deadline, time, intake,
-                    operator, &mut stop_requested)? {
+                    operator, evaluator.as_deref_mut(), &mut stop_requested)? {
                     continue;
                 }
                 break;
@@ -278,6 +305,7 @@ where F: FnMut() -> ElapsedTick {
 fn continue_held<F>(run: &mut FileProcessSupervisedDriver, config: &mut Config,
     control: &mut Control, deadline: &Deadline, time: &mut F,
     intake: &mut Option<Intake>, operator: &mut Option<super::operator::Service>,
+    mut evaluator: Option<&mut super::super::evaluator::Service>,
     stop_requested: &mut bool) -> Result<bool, String>
 where F: FnMut() -> ElapsedTick {
     let Some(selected) = run.held_successor_round() else { return Ok(false); };
@@ -295,6 +323,9 @@ where F: FnMut() -> ElapsedTick {
             *stop_requested = true;
             run.cancel(run.review().revision()).map_err(debug)?;
             return Ok(false);
+        }
+        if let Some(service) = evaluator.as_deref_mut() {
+            service.checkpoint_supervisor(run.supervisor_mut());
         }
         if ingress::observe(intake, run.supervisor_mut())? {
             run.cancel(run.review().revision()).map_err(debug)?;

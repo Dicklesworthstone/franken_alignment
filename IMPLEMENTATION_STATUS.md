@@ -28,6 +28,34 @@ qualification remain pending because the execution workspace and runner were
 unavailable. No bead or production gate is closed. See
 [the finite live reset contract](docs/LIVE_LEARNED_STREAM_RESET.md).
 
+## 2026-11-29 · Service retained evaluation during learned work
+
+The original independent evaluator now receives bounded turns between learned
+generation quanta, throughout native/process helper review and declared
+successor waits, and while a human decision is pending. A completed earlier
+case can be assessed before a later approval arrives, closing the prior
+dependency stall between retained evaluation and human review.
+
+Every turn borrows the same service and supervisor. Stop precedes peer work;
+the original listener, evaluator role, candidate/I/O/byte allowances and finite
+lifetime remain unchanged. Numerical preparation catches up the original
+journal before its next quantum. Labels cannot supply publication keys or
+renew numerical work; native/process review and fresh human approval remain
+required. Existing non-evaluated wrappers and terminal accounting are retained.
+
+Three regression definitions cover a fully queued authenticated query during
+generation and both helper modes, a label that must finish before the next
+human peer is permitted to approve, and independent Stop during an incomplete
+evaluator frame in that wait. The positive resident path retains separate
+approvals for Message/Message/Finish in nonpredictive, raw predictive and owned
+predictive modes. Independent source review checked owner borrowing, journal
+catch-up, private review revisions, predictive custody and human offer binding.
+The required gate was retried after workspace access returned and stopped
+before Cargo with `rch: command not found` (exit 127). Compilation, execution,
+formatting, Clippy and canonical RCH qualification remain pending.
+No production gate or bead is closed. See the
+[resident evaluation contract](docs/RESIDENT_LEARNED_PUBLICATION.md#independent-evaluation-and-andon-accounting).
+
 ## 2026-11-29 · Serve required forecasts with live independent evaluation
 
 Single-request learned creation, anchored continuation, evaluation-only history
@@ -143,6 +171,12 @@ selections with missing-joint and missing-budget refusals, preserving canonical,
 staged and independent-anchor bytes. Two native original-owner regressions cover
 policy promotion, fresh qualifying outcomes, actual helper-weight promotion,
 fresh two-key publication, stale campaign rejection and historical exact retries.
+An additional actual-command scenario runs two learned Messages and a held
+Finish with independent governor/evaluator processes, promotes the policy,
+rejects historical-only and incomplete current-policy evidence, and then
+promotes qualified helper weights. It checks stale-predecessor refusal, both
+exact retry caches, cumulative query/numerical budgets across reconnect, fresh
+human decisions and Stop drainage without publishing the held Finish.
 Independent source review is complete. Compilation, test execution, formatting
 and the canonical gate are pending: the required RCH runner was unavailable,
 and the workspace disconnected during source preparation. The changes were

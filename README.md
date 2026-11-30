@@ -59,6 +59,15 @@ congress cut. Both transitions preserve the separate source/helper/human
 publication requirements. The source and regression definitions are present;
 required RCH compilation and execution remain pending.
 
+The retained evaluator also receives bounded turns during learned generation,
+native or process helper review, declared successor waits and independent human
+review. Earlier completed cases can progress while a later release is pending.
+The [same original evaluator](docs/RESIDENT_LEARNED_PUBLICATION.md#independent-evaluation-and-andon-accounting)
+keeps its listener, deadline and finite candidate/I/O/byte allowances, with Stop
+checked first. Regression definitions cover queued queries, a human decision
+waiting for a prior label, and Stop during an incomplete frame; execution
+qualification remains pending.
+
 Learned services can now retain [required raw or owned prediction with
 independent evaluation and Andon accounting](docs/LIVE_ANDON_EVALUATION.md#keep-required-prediction-with-learned-evaluation).
 Atomic creation and anchored recovery preserve separate predictor, evaluator

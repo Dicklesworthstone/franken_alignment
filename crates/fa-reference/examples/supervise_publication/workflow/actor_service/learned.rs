@@ -632,8 +632,9 @@ where F: FnMut() -> ElapsedTick {
             }
             if !identity::prepare(&mut driver, config, loaded, identity,
                 (&mut *control, reviewer, deadline), time)? { return Ok(false); }
-            if !generate_with_checkpoint_serviced(&mut driver, reviewer, config, control,
-                deadline, time, (prediction.as_mut(), loaded.checkpoint_on_generation), operator)? {
+            if !generate_with_checkpoint_services(&mut driver, reviewer, config, control,
+                deadline, time, (prediction.as_mut(), loaded.checkpoint_on_generation), operator,
+                evaluator.as_deref_mut())? {
                 return Ok(false);
             }
             LearnedTextRelease::Message
@@ -675,8 +676,9 @@ where F: FnMut() -> ElapsedTick {
         Err(error) => failure = Some(error),
         Ok(false) => {}
         Ok(true) => {
-            let reviewed = review::run_serviced_checked_with_operator(driver, config, loaded, reviewer,
-                control, deadline, time, intake, publication.as_ref(), credential.permit(), operator);
+            let reviewed = review::run_serviced_checked_with_services(driver, config, loaded, reviewer,
+                control, deadline, time, intake, publication.as_ref(), credential.permit(), operator,
+                evaluator.as_deref_mut());
             driver = reviewed.driver;
             history = reviewed.history;
             process = reviewed.process;
@@ -689,8 +691,12 @@ where F: FnMut() -> ElapsedTick {
                     }
                     let mut actor_ingress = |driver: &mut FileSupervisedDriver| {
                         // LiveControl checks the independent Stop owner before
-                        // it invokes either observational transport.
+                        // it invokes any independent peer transport. The evaluator
+                        // retains its original listener and finite allowances.
                         operator::checkpoint_driver(operator, driver);
+                        if let Some(service) = evaluator.as_deref_mut() {
+                            service.checkpoint_driver(driver);
+                        }
                         let terminal = ingress::observe(intake, driver.supervisor_mut())?;
                         // Direct/resident custody need not have a peer intake.
                         // A separately narrowed-away request still retires from
@@ -858,13 +864,24 @@ where F: FnMut() -> ElapsedTick {
     generate_with_checkpoint_serviced(driver, reviewer, config, control, deadline, time, selection, &mut None)
 }
 
+#[cfg(test)]
 fn generate_with_checkpoint_serviced<F>(driver: &mut FileSupervisedDriver, reviewer: &FileHumanReviewer,
     config: &mut Config, control: &mut Control, deadline: &Deadline, time: &mut F,
     selection: (Option<&mut prediction::Session>, Option<checkpoint_on_generation::Selection>),
     operator: &mut Option<operator::Service>) -> Result<bool, String>
 where F: FnMut() -> ElapsedTick {
-    match drive_generation_serviced(driver, reviewer, config, control, deadline, time,
-        (selection.0, selection.1, GenerationGoal::Message), operator)? {
+    generate_with_checkpoint_services(driver, reviewer, config, control, deadline, time,
+        selection, operator, None)
+}
+
+fn generate_with_checkpoint_services<F>(driver: &mut FileSupervisedDriver, reviewer: &FileHumanReviewer,
+    config: &mut Config, control: &mut Control, deadline: &Deadline, time: &mut F,
+    selection: (Option<&mut prediction::Session>, Option<checkpoint_on_generation::Selection>),
+    operator: &mut Option<operator::Service>, evaluator: Option<&mut super::evaluator::Service>)
+    -> Result<bool, String>
+where F: FnMut() -> ElapsedTick {
+    match drive_generation_services(driver, reviewer, config, control, deadline, time,
+        (selection.0, selection.1, GenerationGoal::Message), operator, evaluator)? {
         GenerationOutcome::Message => Ok(true),
         GenerationOutcome::Stopped => Ok(false),
         GenerationOutcome::CheckpointCaptured => Err("message generation ended at a maintenance checkpoint".into()),
@@ -888,6 +905,15 @@ fn drive_generation_serviced<F>(driver: &mut FileSupervisedDriver, reviewer: &Fi
     selection: (Option<&mut prediction::Session>, Option<checkpoint_on_generation::Selection>, GenerationGoal),
     operator: &mut Option<operator::Service>) -> Result<GenerationOutcome, String>
 where F: FnMut() -> ElapsedTick {
+    drive_generation_services(driver, reviewer, config, control, deadline, time, selection, operator, None)
+}
+
+fn drive_generation_services<F>(driver: &mut FileSupervisedDriver, reviewer: &FileHumanReviewer,
+    config: &mut Config, control: &mut Control, deadline: &Deadline, time: &mut F,
+    selection: (Option<&mut prediction::Session>, Option<checkpoint_on_generation::Selection>, GenerationGoal),
+    operator: &mut Option<operator::Service>, mut evaluator: Option<&mut super::evaluator::Service>)
+    -> Result<GenerationOutcome, String>
+where F: FnMut() -> ElapsedTick {
     let (mut prediction, mut checkpoint, goal) = selection;
     if matches!(goal, GenerationGoal::Checkpoint) && checkpoint.is_none() {
         return Err("checkpoint preparation requires an explicit original boundary".into());
@@ -899,6 +925,9 @@ where F: FnMut() -> ElapsedTick {
     if control.checkpoint(driver, reviewer, deadline, time)? { return Ok(GenerationOutcome::Stopped); }
     operator::checkpoint_driver(operator, driver);
     if control.native_stop(driver, time)? { return Ok(GenerationOutcome::Stopped); }
+    if let Some(service) = evaluator.as_deref_mut() {
+        service.checkpoint_driver(driver);
+    }
     refresh(driver, config, deadline, time)?;
     {
         let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
@@ -921,6 +950,11 @@ where F: FnMut() -> ElapsedTick {
         if control.checkpoint(driver, reviewer, deadline, time)? { return Ok(GenerationOutcome::Stopped); }
         operator::checkpoint_driver(operator, driver);
         if control.native_stop(driver, time)? { return Ok(GenerationOutcome::Stopped); }
+        // The numerical session catches up this same journal at its next
+        // bounded quantum; no host borrow or expected revision spans this turn.
+        if let Some(service) = evaluator.as_deref_mut() {
+            service.checkpoint_driver(driver);
+        }
         let current = driver.supervisor().host().map_err(debug)?
             .learned_generation_inspection().map_err(debug)?;
         if !current.numerical.status.is_active() {

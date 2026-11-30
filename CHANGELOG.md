@@ -13,6 +13,17 @@
 - Independent source review completed; required compilation, runtime tests,
   formatting and RCH qualification remain pending after workspace loss.
 
+## 2026-11-29 · Keep evaluation responsive during learned generation and review
+
+- Service the original independent evaluator between generation quanta, during
+  native/process helper review and successor waits, and while human review waits.
+- Preserve Stop priority, original owner custody, journal catch-up and finite
+  listener/candidate/I/O/byte/lifetime limits without renewing any grant.
+- Add queued-query, delayed-label/human-decision and partial-frame Stop
+  regressions; retain original publication and terminal-accounting boundaries.
+- Independent source review completed. Required compilation, execution,
+  formatting, Clippy and canonical RCH qualification remain pending.
+
 ## 2026-11-29 · Retain prediction through live accounted learned services
 
 - Wire required raw/owned forecasts into single-request and resident evaluation,
@@ -65,6 +76,9 @@
   qualification, complete campaign stamps and independent publication keys.
 - Add two actual-command admission regressions and two native composition
   regressions, including useful post-promotion publication and causal refusals.
+- Exercise the complete learned command with independent governor/evaluator
+  processes, both real promotions, current-policy qualification, retained grant
+  budgets, historical retries and Stop after a held Finish.
 - Independent source review completed; required compilation, execution,
   formatting and canonical RCH qualification remain pending after workspace loss.
 

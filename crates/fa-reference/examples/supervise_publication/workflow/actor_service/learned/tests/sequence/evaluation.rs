@@ -25,6 +25,8 @@ mod recovered_sequence;
 mod transport;
 #[path = "evaluation/predictive.rs"]
 mod predictive;
+#[path = "evaluation/live.rs"]
+mod live;
 
 const CHILD: &str =
     "workflow::actor_service::learned::tests::resident_sequence::evaluation::evaluator_process";

@@ -16,6 +16,7 @@ pub(super) fn continue_held<F>(
     time: &mut F,
     intake: &mut Option<Intake>,
     operator: &mut Option<super::super::operator::Service>,
+    mut evaluator: Option<&mut super::super::super::evaluator::Service>,
     stop_requested: &mut bool,
 ) -> Result<bool, String>
 where
@@ -45,6 +46,9 @@ where
             *stop_requested = true;
             run.cancel(run.review().revision()).map_err(debug)?;
             return Ok(false);
+        }
+        if let Some(service) = evaluator.as_deref_mut() {
+            service.checkpoint_supervisor(run.supervisor_mut());
         }
         if ingress::observe(intake, run.supervisor_mut())? {
             run.cancel(run.review().revision()).map_err(debug)?;

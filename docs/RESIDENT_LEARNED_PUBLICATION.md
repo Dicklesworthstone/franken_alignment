@@ -54,11 +54,21 @@ for the paid grant and complete receipt allowance. Independent labels still
 supply no publication key.
 
 One evaluator role, listener and original finite time/candidate/I/O/byte allowance
-remain attached to that owner through Message and Finish handoffs. Successful
-intermediate requests service the evaluator during their bounded actor-reply and
-helper-retirement windows. The original invocation lifetime includes generation
-and review; no message boundary renews it. Each release still requires its exact
-source, original native or process helper review and separate human approval.
+remain attached to that owner through Message and Finish handoffs. Bounded
+evaluator turns run between numerical generation quanta, during native or process
+helper review and declared successor waits, and while independent human review is
+pending. An evaluator can therefore finish labeling an earlier completed case
+while the next release is still being prepared. Stop is checked first; a partial
+evaluator frame cannot hold up Stop. The service does not add a background owner,
+reopen the journal or renew its original deadline and counters.
+
+Successful intermediate requests also service the evaluator during their bounded
+actor-reply and helper-retirement windows. The numerical session catches up the
+same journal after an evaluator turn. Assessment supplies no publication key
+and cannot change the admitted model or renew token/output budgets. The original
+invocation lifetime includes generation and review; no message boundary renews it.
+Each release still requires its exact source, original native or process helper
+review and separate human approval.
 
 After the final request, an early Hold or human rejection, remaining evaluation
 time can discover and assess the already completed cases. This phase performs
@@ -120,8 +130,9 @@ Each release still needs its own original forecast binding where required,
 confirmed predecessor, source check, helper review and independent human key.
 A later request cannot adopt the previous request's sample, renew the prediction
 work budget or replenish the evaluator's candidate allowance. Independent
-labels can arrive during the existing bounded retirement windows or after the
-final request; they do not generate a new forecast or resume a held release.
+labels can arrive during generation, helper/human waits, bounded retirement
+windows or after the final request; they do not generate a new forecast or resume
+a held release.
 
 Anchored continuation uses the
 [complete predictive accounted cursor](LEARNED_ANDON_RECOVERY.md#recover-required-prediction-and-accounting-together)
@@ -769,6 +780,16 @@ that no effect occurred. Inspect the original request through the existing
 a replacement effect merely because an acknowledgement is missing.
 
 ## Verification scope
+
+The live evaluator regressions in `learned/tests/sequence/evaluation/live.rs`
+queue an authenticated query before generation/native/process work, require an
+earlier label before a later human peer may approve, and exercise independent
+Stop against an incomplete evaluator frame during that human wait. The actual
+command scenario in `learned/tests/sequence/evaluated_governed/credibility.rs`
+runs independent governor/evaluator processes through two Messages, both paid
+promotions, current-policy qualification, reconnect and a held Finish followed
+by Stop. These are source-reviewed regression definitions; required compilation
+and execution remain pending.
 
 Three additional same-owner regression definitions in
 `learned/tests/sequence/evaluated_governed/promotions.rs` exercise both paid
