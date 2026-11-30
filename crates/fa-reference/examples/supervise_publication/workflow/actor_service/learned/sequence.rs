@@ -128,6 +128,10 @@ where
         .map(|path| campaigns::read(&config, path))
         .transpose()?;
     governor::check_selection(governor.as_ref(), operator.as_ref(), campaign, continuing)?;
+    if governor.is_some() {
+        operator.as_ref().expect("paired governor operator checked above")
+            .check_governed_mode(continuing)?;
+    }
     let recovery = if anchors.has_input() {
         Recovery::selected(continuing, after)
     } else {
@@ -564,6 +568,8 @@ where F: FnMut() -> ElapsedTick {
         continuing,
     )?;
     if let Some(governor) = selected_governor {
+        selected_operator.expect("paired selection checked above")
+            .check_governed_mode(continuing)?;
         governor::check(
             governor,
             selected_operator.expect("paired selection checked above"),
@@ -579,8 +585,16 @@ where F: FnMut() -> ElapsedTick {
         // independently selected actor, human-review and Stop socket names.
         // Admit all of them before sampling time or creating any owner/listener.
         for (index, entry) in entries.iter().enumerate() {
-            if selected_governor.is_some() {
+            if selected_governor.is_some() && index == 0 {
                 selected.check_governed(
+                    &config,
+                    &entry.loaded,
+                    &entry.actor,
+                    peers,
+                    entry.precheck.as_ref(),
+                )?;
+            } else if selected_governor.is_some() {
+                selected.check_governed_resident_successor(
                     &config,
                     &entry.loaded,
                     &entry.actor,

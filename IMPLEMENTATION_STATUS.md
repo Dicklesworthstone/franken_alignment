@@ -1,5 +1,33 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Preserve the original governor through live stream containment
+
+Newly created nonpredictive resident learned sequences can combine their original
+campaign guard, separate authenticated governor, explicitly paid policy-promotion
+operator and one first-Message reset opportunity. Admission distinguishes the
+first checkpoint from later resident entries; successor Messages and Finish
+retain the original consumed-or-armed reset grant. Governed recovery with this
+live reset selection remains refused before authority startup.
+
+The operator service defers governor callbacks only while the quiet reset window
+is open. The original governor object, role, historical campaign/report cache,
+spent replay/transport allowances and wall deadline survive. Stop remains live
+between native reset stages. Reset retains effective policy and campaign history,
+but an old campaign approval's exact history stamp cannot match the restored
+owner; historical Approved status supplies no fresh promotion authority.
+Separate Request/Approve/Promote and fresh human publication decisions remain
+necessary after restoration.
+
+The new regression definitions cover actual authenticated reset followed by
+governance and resident publication, independent human rejection, Stop during
+the quiet window, unsupported admission and stale pre-reset report/approval
+rejection with a fresh governed successor control. They are authored controls,
+not execution evidence. All nine changed Rust files passed genuine cached
+older-rustfmt syntax parsing with unchanged source fingerprints and a clean
+scoped whitespace check. Compilation, runtime tests, Clippy, qualified formatting
+and the required RCH gate remain pending; no bead or production gate is closed.
+See [governed live reset](docs/LIVE_LEARNED_STREAM_RESET.md#keep-the-original-governor-through-containment).
+
 ## 2026-11-29 · Service live topology succession with exact retained recovery custody
 
 The learned service can now select one quiet first-Message opportunity over its

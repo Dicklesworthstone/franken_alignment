@@ -1238,8 +1238,8 @@ impl Settings {
         if self.topology_control.is_some() && (profile != "learned" || governed) {
             return Err("live topology control requires an explicitly selected learned owner without a governor".into());
         }
-        if self.stream_reset.is_some() && (profile != "learned" || governed) {
-            return Err("live stream reset requires an ordinary learned owner without a governor".into());
+        if self.stream_reset.is_some() && profile != "learned" {
+            return Err("live stream reset requires an explicitly selected original learned owner".into());
         }
         if self.policy_promotion.is_some() && !governed {
             return Err(

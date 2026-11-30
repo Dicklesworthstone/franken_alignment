@@ -37,7 +37,10 @@ restoration. Fresh source evidence, helper review and human approval are still
 required for publication. Nonpredictive generation and explicitly selected owned
 prompt-audit prediction are supported; the predictive opportunity is restricted
 to the original unsampled prompt and retains the same forecast observer.
-Governed live reset remains unsupported. Native, Tower, service and client regression definitions
+New nonpredictive resident sequences can also retain their original independent
+governor through this reset; its callbacks wait during the quiet window, while
+its policy, campaign history, custody and finite lifetime remain intact. Governed
+recovery with a live reset selection remains unsupported. Native, Tower, service and client regression definitions
 are present; required remote compilation and execution remain pending.
 
 A separately configured [live topology control](docs/LIVE_TOPOLOGY_CONTROL.md)

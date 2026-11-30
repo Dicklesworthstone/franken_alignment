@@ -510,6 +510,24 @@ that acknowledged creation supplies custody to the live service. There is no
 late campaign enable, reopened role getter, replacement numerical owner or
 approval reconstructed from report bytes.
 
+### Retain the governor through an original live reset
+
+New nonpredictive resident creation can also select the original first-Message
+`--checkpoint-before-generation` and one finite `stream_reset` opportunity in
+its existing operator profile. This requires the same explicit campaign and
+numerical promotion allowances as ordinary governed creation. It does not
+enable governed live reset on recovery or a required predictive recipe.
+
+The live scheduler defers governor callbacks while the quiet reset window is
+open, retaining the original service object, role, prepared reports, historical
+cache, expenditure and wall deadline. Stop remains available between reset
+stages. Neither restored actor state nor a later resident handoff can renew
+governor custody, erase a campaign, restore an old approval's history stamp or
+roll the effective policy back. A fresh complete campaign and independent
+operator Promote remain necessary for later policy changes; every publication
+still requires a new human key. See the [complete governed reset selection and
+limits](LIVE_LEARNED_STREAM_RESET.md#keep-the-original-governor-through-containment).
+
 ### Retain independent evaluation during learned policy governance
 
 Add paired `--andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE` and a

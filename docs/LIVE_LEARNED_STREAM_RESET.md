@@ -142,9 +142,10 @@ Those coordinates describe that fixture, not an arbitrary model or history.
 Select the actual original quiet boundary for the chosen recipe. Existing
 source, actor, reviewer, optional topology and independent archive requirements
 still apply. Required owned prediction is supported only by the explicit fresh
-prompt-audit mode described below. Required raw prediction, legacy or disabled
-owned reset, governed publication and receipt-only historical service remain
-unsupported. Loaded-dependent
+prompt-audit mode described below. Newly created nonpredictive governed resident
+sequences can retain the original governor as described below. Required raw
+prediction, legacy or disabled owned reset, governed recovery with this live
+selection and receipt-only historical service remain unsupported. Loaded-dependent
 admission rejects incompatible selections before clock, source, listener or
 store startup. Recipe and asset loading may precede those checks.
 
@@ -215,7 +216,48 @@ run the same audience, mode and service admission checks while retaining the
 original consumed-or-armed window. They do not require a new checkpoint profile
 or receive a new reset grant. Supported owned predictive successors retain the
 same original consistency observer and its remaining forecast allowance.
-Governed successors remain incompatible with this live selection.
+Governed successors retain the same original governor and promotion allowance;
+they cannot select another capture or reset grant.
+
+### Keep the original governor through containment
+
+A newly created nonpredictive resident sequence can combine this original
+first-Message checkpoint and one reset opportunity with the existing
+`--campaign-profile`, `--governor-profile`, and independently budgeted operator
+`policy_promotion` selection. All original campaign, credential, endpoint and
+output custody checks still apply. Required predictors and governed recovery
+with `stream_reset` remain refused before live owner startup; this composition
+does not import a recovered campaign approval into a reset window.
+
+```text
+supervise_publication serve-learned-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE \
+  --campaign-profile CAMPAIGN_PROFILE --governor-profile GOVERNOR_PROFILE \
+  --operator-profile OPERATOR_PROFILE --tower-generation 41 \
+  --checkpoint-before-generation CHECKPOINT_PROFILE
+```
+
+The scheduler defers governor callbacks only while the original reset window is
+open. It retains the same governor service, native role, prepared reports,
+historical response cache and spent allowances. Wall time continues to elapse;
+deferral supplies no extra campaign, query, numerical replay, connection or
+service lifetime. Independent Stop and the original operator deadline remain
+live between every bounded replay stage. The governor resumes through its
+existing lifetime and quota checks after the window closes.
+
+The actor checkpoint does not contain the effective policy or campaign history.
+Reset keeps both outside the restored actor state, clears publication approval
+and advances the original revocation frontier. A pre-reset campaign approval
+can remain historically Approved, but its exact history stamp no longer matches
+the restored owner and cannot authorize a new promotion. An already effective
+policy is not rolled back. Historical cached responses neither reissue an
+approval nor repeat its original mutation.
+
+Fresh governance still requires the separately authenticated governor's complete
+campaign review and explicit approval, followed by the independent operator's
+paid Promote action at the exact current cut. That policy approval supplies no
+human publication key. Later Messages and Finish keep the original governor,
+campaign expenditure and consumed reset window, and every publication requires
+fresh native review and its own independent human decision.
 
 ### Required owned forecasts at the original prompt
 
@@ -313,9 +355,10 @@ capability discovery, closed opportunities, queued-to-completed progress,
 strict wire identities, malformed data, authorization and foreign custody.
 Existing reset/recovery and operator-capability tests remain intact.
 
-Independent source review is complete. Compilation, formatting, runtime tests,
-compile-fail execution, Clippy and required RCH qualification remain pending
-because the execution workspace and required runner were unavailable. No
+Independent source review is complete. Compilation, qualified formatting,
+runtime tests, compile-fail execution, Clippy and required RCH qualification
+remain pending because the genuine remote runner is unavailable. Syntax-only
+parsing with the cached older formatter does not qualify these new sources. No
 production gate, behavioral claim or bead is closed.
 
 See [cooperative native reset stages](COOPERATIVE_STREAM_RESET.md),

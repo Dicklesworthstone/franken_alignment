@@ -782,9 +782,16 @@ impl Service {
             self.checkpoint();
             return;
         }
-        if let Some(mut governor) = self.governor.take() {
-            governor.checkpoint_supervisor(supervisor, self);
-            self.governor = Some(governor);
+        // The original reset opportunity holds one exact native predecessor
+        // across its separate intent/replay/completion turns. Keep the same
+        // governor and its original wall/allowances, but defer its journal work
+        // until that opportunity closes. Operator and independent Stop remain
+        // live; no governor role, review, approval or budget is reconstructed.
+        if !self.stream_reset_open() {
+            if let Some(mut governor) = self.governor.take() {
+                governor.checkpoint_supervisor(supervisor, self);
+                self.governor = Some(governor);
+            }
         }
         self.checkpoint();
     }

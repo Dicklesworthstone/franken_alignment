@@ -14,7 +14,8 @@ pub(super) type Service = operator::Service;
 enum Admission {
     FirstMessage,
     ResidentSuccessor,
-    Governed,
+    GovernedFirstMessage,
+    GovernedResidentSuccessor,
 }
 
 const USAGE: &str = "learned operator service requires paired --operator-profile PATH --tower-generation NONZERO in a live learned actor or resident sequence command";
@@ -176,7 +177,32 @@ impl Selection {
                 "learned governor requires an explicit numerical promotion allowance".into(),
             );
         }
-        self.check_selected(config, loaded, actor, peers, precheck, Admission::Governed)
+        self.check_selected(config, loaded, actor, peers, precheck, Admission::GovernedFirstMessage)
+    }
+
+    /// The first Message of a new owner has no completed campaign corpus or
+    /// delegated policy approval before its one reset opportunity. Recovered
+    /// histories need a separate composition for already entered governance.
+    pub(super) fn check_governed_mode(&self, continuing: bool) -> Result<(), String> {
+        if continuing && self.settings.stream_reset.is_some() {
+            return Err("governed live stream reset requires a newly created resident sequence".into());
+        }
+        Ok(())
+    }
+
+    /// Later governed entries retain the first Message's selected opportunity
+    /// and the same original governor/promotion grants. They still validate all
+    /// governed work admission and independent endpoint custody.
+    pub(super) fn check_governed_resident_successor(
+        &self,
+        config: &Config,
+        loaded: &Loaded,
+        actor: &Profile,
+        peers: &PeerProfile,
+        precheck: Option<&precheck::Settings>,
+    ) -> Result<(), String> {
+        self.check_selected(config, loaded, actor, peers, precheck,
+            Admission::GovernedResidentSuccessor)
     }
 
     /// A later entry uses the original first Message's already selected reset
@@ -202,7 +228,10 @@ impl Selection {
         precheck: Option<&precheck::Settings>,
         admission: Admission,
     ) -> Result<(), String> {
-        let governed = matches!(admission, Admission::Governed);
+        let governed = matches!(admission,
+            Admission::GovernedFirstMessage | Admission::GovernedResidentSuccessor);
+        let successor = matches!(admission,
+            Admission::ResidentSuccessor | Admission::GovernedResidentSuccessor);
         if self.generation == 0 {
             return Err(USAGE.into());
         }
@@ -219,19 +248,18 @@ impl Selection {
             );
         }
         if let Some(reset) = &self.settings.stream_reset {
-            if governed
-                || loaded.generation.required_pre_output_forecast().is_some()
+            if loaded.generation.required_pre_output_forecast().is_some()
                 || (loaded.generation.required_owned_pre_output_forecast().is_some()
-                    && !loaded.generation.requires_owned_forecast_stream_restart_audit())
+                    && (governed || !loaded.generation.requires_owned_forecast_stream_restart_audit()))
             {
-                return Err("live stream reset requires no predictor or the original owned prompt-audit recipe, without a governor".into());
+                return Err("live stream reset requires no predictor, or the original owned prompt-audit recipe without a governor".into());
             }
             if loaded.generation.requires_owned_forecast_stream_restart_audit()
                 && reset.pause_after_sampled_draws != 0
             {
                 return Err("predictive live reset must pause at the original unsampled prompt before acquiring its first forecast".into());
             }
-            if matches!(admission, Admission::ResidentSuccessor) {
+            if successor {
                 if loaded.checkpoint_on_generation.is_some() {
                     return Err("a resident successor cannot select another live reset opportunity".into());
                 }
@@ -253,7 +281,7 @@ impl Selection {
             {
                 return Err("live topology control requires a nonpredictive learned generation without a governor".into());
             }
-            if !matches!(admission, Admission::ResidentSuccessor) && loaded.topology.is_none() {
+            if !successor && loaded.topology.is_none() {
                 return Err("live topology control requires the original independently selected topology source".into());
             }
         }

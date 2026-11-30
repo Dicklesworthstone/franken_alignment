@@ -19,6 +19,8 @@ mod joint_creation;
 mod evaluated_governed;
 #[path = "sequence_governor/evaluation_profile.rs"]
 mod evaluation_profile;
+#[path = "sequence_governor/live_reset.rs"]
+mod live_reset;
 use super::super::super::operator as learned_operator;
 use super::*;
 use crate::workflow::actor_service::governor as live_governor;

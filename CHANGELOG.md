@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-29 · Retain independent governance through live learned reset
+
+- Admit one original first-Message reset in newly created nonpredictive governed
+  resident sequences, retaining the same governor and finite promotion custody.
+- Defer governor callbacks only during the exact reset window; keep original
+  wall time, campaigns, prepared reports, cached responses and spent allowances.
+- Distinguish governed first admission from resident successors so later entries
+  cannot select another checkpoint or replenish the reset grant.
+- Preserve effective policy and historical campaigns while stale approvals fail
+  native stamp checks; publication still requires fresh independent human keys.
+- Add actual-command continuation, human rejection, Stop and stale-approval
+  regression definitions. Compilation and required RCH qualification remain
+  pending; no production gate or bead is closed.
+
 ## 2026-11-29 · Service authenticated topology succession and retain its recovery cut
 
 - Select one quiet learned boundary and freeze independent successor declarations
