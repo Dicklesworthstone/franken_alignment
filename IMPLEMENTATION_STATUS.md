@@ -1,5 +1,42 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Retain required forecasts through paid helper-weight promotion
+
+The original finite helper-weight promotion port now supports a learned recipe's
+exact required raw-hosted or owned-K/V predictor. Before spending the native
+operation or complete-history replay allowance, it checks recipe/source equality,
+ready numerical custody, settled forecasts, complete uncrossed lifetime evidence,
+the frozen publication policy and remaining original acquisition work. No
+standalone predictor, supplied capture, source-mode switch or replacement budget
+can satisfy this boundary.
+
+The existing native replay and credibility transition remain authoritative.
+Promotion preserves the predictor, historical observations, likelihood process,
+numerical state, monitoring work and charged effect liabilities. It advances
+congress/control/authority coordinates while retaining policy generation, then
+withdraws old keys through the original native law. Successor Messages and
+Finish still require fresh forecasts and independent helper/human approval.
+Pending and unavailable forecast states have distinct closed native/Tower block
+reasons; the authenticated client accepts those refusals while preserving its
+action, audience and effect-authority checks.
+
+Six native regression definitions exercise raw/owned real publication before
+and after promotion, exact retries, unpaid/short replay, stale and unanswered
+forecasts, source-mode/coverage/policy refusals, crossed evidence, spent jobs and
+exact owned-work exhaustion. A separate client regression covers the two wire
+reasons and malformed positive/action/authority alternatives. Sources:
+`crates/fa-reference/tests/learned_text_stream_durable/continuation/forecast/promotions.rs`
+and
+`crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/tests/operator/credibility_promotion.rs`.
+Live learned command admission remains a separate integration step.
+
+Independent production and regression source reviews completed. The attempted
+new syntax pass could not start because the execution transport disconnected.
+Compilation, formatting, runtime tests, Clippy and canonical RCH qualification
+remain pending; the required runner was also absent in the last gate attempt.
+No packet, bead or production gate is closed. See the
+[native forecast-promotion contract](docs/LIVE_CREDIBILITY_PROMOTION.md#numerical-owners-require-explicit-reconstruction-funding).
+
 ## 2026-11-29 · Preserve file-source custody in predictive accounted recovery
 
 Three additive native regression definitions exercise the combined predictive,

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-29 · Promote qualified helper weights with settled required forecasts
+
+- Admit paid helper-weight replay for exact recipe-owned raw/owned predictors
+  once original forecasts are settled, healthy and policy-compatible.
+- Preserve original likelihood evidence, source inventory, prediction/numerical
+  work and fresh publication keys; refuse pending, lost, crossed or exhausted
+  forecast histories before operation and replay debit.
+- Add explicit forecast refusal reasons to native/Tower plans and the strict
+  authenticated client, retaining complete closed-result validation.
+- Add six native regression definitions with actual learned publication and one
+  client protocol regression. Independent source review completed; compilation,
+  formatting, runtime and RCH qualification remain pending.
+
 ## 2026-11-29 · Exercise original source custody with predictive accounting
 
 - Add three native regression definitions using the real retained topology

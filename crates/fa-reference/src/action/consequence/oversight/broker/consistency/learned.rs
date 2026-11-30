@@ -52,6 +52,24 @@ pub(super) struct LearnedLane {
     unreported_work: bool,
     reports: BTreeMap<u64, LearnedForecastReport>,
 }
+impl LearnedLane {
+    pub(super) fn check_weight_promotion(&self) -> Result<(), Error> {
+        if self.unreported_work {
+            return Err(Error::Incomplete);
+        }
+        let remaining = allowance(self.lifetime, self.work, self.model.budget())?;
+        // Every future owned acquisition consumes encoded source and probe
+        // coordinates. Refinement/materialization may legitimately cost zero.
+        if self.retained_source_bytes >= self.retained_limit
+            || remaining.encoded_bytes == 0
+            || remaining.probe_coordinates == 0
+        {
+            return Err(Error::Limit);
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(super) enum ForecastEvidence {
     Raw(Prediction),

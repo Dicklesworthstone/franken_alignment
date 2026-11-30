@@ -656,3 +656,6 @@ fn recovery_preserves_pending_message_obligation_and_refuses_a_different_recipe_
         }
     }
 }
+
+#[path = "forecast/promotions.rs"]
+mod promotions;

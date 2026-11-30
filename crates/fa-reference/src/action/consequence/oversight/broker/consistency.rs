@@ -169,6 +169,35 @@ impl OversightBroker {
         self.consistency.is_some()
     }
 
+    /// A helper-weight change retains this original lifetime predictor and its
+    /// policy generation. It may advance authority only between settled
+    /// forecasts, with complete evidence and remaining original work.
+    ///
+    /// Historical observations keep their old epochs. They do not become
+    /// publication approvals in the successor epoch; its requests still need
+    /// their own forecasts and original review.
+    pub(crate) fn check_consistency_weight_promotion(&self) -> Result<(), Error> {
+        let state = self.consistency.as_ref().ok_or(Error::Incomplete)?;
+        if state.pending.is_some() {
+            return Err(Error::WrongState);
+        }
+        if state.coverage_lost || state.evidence.crossed() {
+            return Err(Error::Incomplete);
+        }
+        if self.delivery.controller().policy().generation()
+            != state.config.model.policy_generation()
+        {
+            return Err(Error::Stale);
+        }
+        if state.jobs >= state.config.max_predictions {
+            return Err(Error::Limit);
+        }
+        if let Some(lane) = &state.learned {
+            lane.check_weight_promotion()?;
+        }
+        Ok(())
+    }
+
     /// Capture the forecast before accepting any bytes of its action. At most
     /// one forecast is outstanding: callers cannot reorder outcomes, discard a
     /// low-likelihood result, or choose the best of multiple predictor samples.

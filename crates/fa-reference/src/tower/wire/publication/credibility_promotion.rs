@@ -304,6 +304,8 @@ fn block_reason(reason: FileCredibilityPromotionBlockReason) -> &'static str {
             "numerical_replay_unsupported"
         }
         FileCredibilityPromotionBlockReason::NumericalReplayLimit => "numerical_replay_limit",
+        FileCredibilityPromotionBlockReason::ForecastPending => "forecast_pending",
+        FileCredibilityPromotionBlockReason::ForecastUnavailable => "forecast_unavailable",
         FileCredibilityPromotionBlockReason::ReplayLimit => "replay_limit",
         FileCredibilityPromotionBlockReason::OperationLimit => "operation_limit",
         FileCredibilityPromotionBlockReason::OperationAlreadyUsed => "operation_already_used",

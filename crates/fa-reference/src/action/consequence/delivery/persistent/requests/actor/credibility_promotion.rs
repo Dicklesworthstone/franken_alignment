@@ -50,6 +50,10 @@ pub enum FileCredibilityPromotionBlockReason {
     EvaluationWorkLimit,
     NumericalReplayUnsupported,
     NumericalReplayLimit,
+    /// An original unanswered forecast cannot be carried into a new epoch.
+    ForecastPending,
+    /// Original coverage, policy binding, source or work cannot support a successor.
+    ForecastUnavailable,
     ReplayLimit,
     OperationLimit,
     OperationAlreadyUsed,

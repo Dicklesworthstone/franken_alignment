@@ -237,3 +237,41 @@ fn an_invalid_receipt_stops_output_and_later_documents_without_undoing_promotion
     assert!(output.is_empty());
     server.join().unwrap();
 }
+
+#[test]
+fn forecast_refusal_documents_stay_closed_non_executable_plans() {
+    let mut native = NativePromotion::new();
+    {
+        let mut host = native.supervisor.host_mut().unwrap();
+        let revision = host.revision();
+        host.fence(revision).unwrap();
+    }
+    let query = next(905);
+    let before = native.storage.bytes();
+    let blocked = native.dispatch(&query);
+    validate_response(blocked.as_bytes(), &query).unwrap();
+    assert!(blocked.contains("\"block_reason\":\"clock_unavailable\""));
+    let action = encode_request(&native.command(905)).unwrap();
+    // These are client protocol controls made from a real native closed plan.
+    // They do not assert the remote owner's forecast status. Original predictor
+    // causes and unchanged grants are exercised by the native forecasting tests.
+    for reason in ["forecast_pending", "forecast_unavailable"] {
+        let response = blocked.replace(
+            "\"block_reason\":\"clock_unavailable\"",
+            &format!("\"block_reason\":\"{reason}\""),
+        );
+        assert_ne!(response, blocked);
+        validate_response(response.as_bytes(), &query).unwrap();
+        for forged in [
+            response.replace("\"can_promote\":false", "\"can_promote\":true"),
+            response.replace("\"action\":null", &format!("\"action\":{action}")),
+            response.replace(reason, "forecast_ready"),
+            response.replace("\"effect_authority\":false", "\"effect_authority\":true"),
+        ] {
+            assert_ne!(forged, response);
+            assert!(validate_response(forged.as_bytes(), &query).is_err());
+        }
+    }
+    assert_eq!(native.storage.bytes(), before);
+    assert_eq!(native.grant.remaining_operations(), 1);
+}

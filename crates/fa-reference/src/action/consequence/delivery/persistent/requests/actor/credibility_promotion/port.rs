@@ -31,8 +31,11 @@ impl FileActorSupervisor<FileOversight> {
     /// event. The original immutable numerical recipe still owns numerical
     /// ceilings; event units do not claim a CPU-time limit.
     ///
-    /// Next and exact cached retries perform no numerical replay. Required
-    /// action forecasts are excluded even when this allowance is selected.
+    /// Next and exact cached retries perform no numerical replay. Required raw
+    /// and owned forecasts are supported only when pinned by the original learned
+    /// recipe and fully settled, healthy and compatible with the current policy.
+    /// The transition preserves their lifetime evidence and work; it never
+    /// supplies a replacement forecast or changes the predictor's policy.
     pub fn credibility_promotion_port_with_numerical_budget(
         &self,
         queries: usize,
@@ -219,7 +222,7 @@ impl FileSupervisorCredibilityPromotionPort {
                 _ => FileCredibilityPromotionError::Unsupported,
             });
         }
-        if owner.host.decoder_required() {
+        if owner.host.decoder_required() || owner.host.action_consistency_required() {
             let events = replay_events(&before).ok_or(FileCredibilityPromotionError::Capacity)?;
             let allowance = grant
                 .remaining_numerical_replay_events
@@ -376,10 +379,24 @@ fn blocked(
     {
         return Ok(Some(SourceUnavailable));
     }
-    if host.action_consistency_required()
-        || (host.decoder_required() && grant.remaining_numerical_replay_events.is_none())
-    {
+    let numerical = host.decoder_required() || host.action_consistency_required();
+    if numerical && grant.remaining_numerical_replay_events.is_none() {
         return Ok(Some(NumericalReplayUnsupported));
+    }
+    if host.action_consistency_required() {
+        match host.check_credibility_forecast_replay() {
+            Ok(()) => {}
+            Err(JournalError::Contract(Error::Binding)) => {
+                return Ok(Some(NumericalReplayUnsupported));
+            }
+            Err(JournalError::Contract(Error::WrongState)) => {
+                return Ok(Some(ForecastPending));
+            }
+            Err(JournalError::Contract(
+                Error::Incomplete | Error::Stale | Error::Limit | Error::Overflow,
+            )) => return Ok(Some(ForecastUnavailable)),
+            Err(error) => return Err(native_error(error)),
+        }
     }
     let Some(events) = replay_events(state) else {
         return Ok(Some(ReplayLimit));
@@ -390,7 +407,7 @@ fn blocked(
     if grant.operations.get() == 0 {
         return Ok(Some(OperationLimit));
     }
-    if host.decoder_required()
+    if numerical
         && grant
             .remaining_numerical_replay_events
             .as_ref()

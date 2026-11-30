@@ -6,6 +6,7 @@ mod deadline;
 mod hosted;
 pub mod learned;
 pub mod pre_output;
+mod promotion;
 mod requests;
 pub(super) use codec::{read, write};
 pub use config::{FileConsistencyConfig, FileConsistencyParameters};

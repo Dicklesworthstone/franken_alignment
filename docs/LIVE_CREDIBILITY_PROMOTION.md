@@ -133,9 +133,34 @@ uncertain or refused entered result. Next and exact cached retries perform no
 numerical reconstruction. The original immutable numerical recipe still owns
 its numerical ceilings; event units do not establish CPU-time bounds.
 
-Owners requiring action-consistency forecasts remain unsupported even with this
-allowance. A replay grant does not install missing independent predictors or
-reconstruct missing role custody.
+Required raw or owned pre-output forecasts can use this native allowance when
+their exact source mode and configuration are pinned by the original learned
+recipe. The original numerical source must be ready, and the predictor must
+retain complete settled evidence compatible with the current publication policy.
+Standalone predictors, caller-supplied captures and replacement source modes
+remain unsupported. The grant installs no predictor and reconstructs no missing
+observer custody.
+
+An unanswered forecast produces `forecast_pending`. Lost coverage, crossed
+lifetime evidence, incompatible policy, unavailable numerical source, unreported
+owned acquisition work or exhausted original prediction work produces
+`forecast_unavailable`. These checks run before spending the operation or
+numerical replay allowance. Next still spends its independently bounded query.
+Both reasons are closed native/Tower results and are accepted by the strict
+authenticated client without supplying an executable action.
+
+An eligible helper-weight change preserves the publication policy generation,
+original predictor, accumulated likelihood evidence, job count, owned source
+inventory and monitoring work. It advances the authority epoch and withdraws old
+keys through the original native transition. Retained old forecast observations
+keep their historical epoch; subsequent Messages and Finish need their own
+fresh forecasts, helper review and separate human approval. Promotion cannot
+clear lost coverage or refill either forecast or numerical work.
+
+This native eligibility does not relax a command's independent admission rules.
+The regression fixture publishes actual learned Messages before and after
+promotion and then Finish, in both recipe-owned source modes. Its controlled
+probabilities and labels test protocol semantics, not predictor quality.
 
 ## Combine with independent policy governance
 

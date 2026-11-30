@@ -416,6 +416,8 @@ fn plan(
                 | "evaluation_work_limit"
                 | "numerical_replay_unsupported"
                 | "numerical_replay_limit"
+                | "forecast_pending"
+                | "forecast_unavailable"
                 | "replay_limit"
                 | "operation_limit"
                 | "operation_already_used"
