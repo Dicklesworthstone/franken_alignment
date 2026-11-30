@@ -782,12 +782,13 @@ impl Service {
             self.checkpoint();
             return;
         }
-        // The original reset opportunity holds one exact native predecessor
-        // across its separate intent/replay/completion turns. Keep the same
+        // Each original quiet opportunity holds one exact native predecessor
+        // across its separate turns: reset intent/replay/completion, or topology
+        // withdrawal followed by fresh source certification. Keep the same
         // governor and its original wall/allowances, but defer its journal work
         // until that opportunity closes. Operator and independent Stop remain
         // live; no governor role, review, approval or budget is reconstructed.
-        if !self.stream_reset_open() {
+        if !self.stream_reset_open() && !self.topology_control_open() {
             if let Some(mut governor) = self.governor.take() {
                 governor.checkpoint_supervisor(supervisor, self);
                 self.governor = Some(governor);

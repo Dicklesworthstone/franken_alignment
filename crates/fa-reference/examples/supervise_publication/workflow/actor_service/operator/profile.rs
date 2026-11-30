@@ -1235,8 +1235,8 @@ impl Settings {
 
     fn check_numerical_operator(&self, profile: &str, governed: bool) -> Result<(), String> {
         self.validate()?;
-        if self.topology_control.is_some() && (profile != "learned" || governed) {
-            return Err("live topology control requires an explicitly selected learned owner without a governor".into());
+        if self.topology_control.is_some() && profile != "learned" {
+            return Err("live topology control requires an explicitly selected learned owner".into());
         }
         if self.stream_reset.is_some() && profile != "learned" {
             return Err("live stream reset requires an explicitly selected original learned owner".into());

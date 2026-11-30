@@ -21,6 +21,8 @@ mod evaluated_governed;
 mod evaluation_profile;
 #[path = "sequence_governor/live_reset.rs"]
 mod live_reset;
+#[path = "sequence_governor/live_topology.rs"]
+mod live_topology;
 use super::super::super::operator as learned_operator;
 use super::*;
 use crate::workflow::actor_service::governor as live_governor;

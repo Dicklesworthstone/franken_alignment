@@ -180,12 +180,15 @@ impl Selection {
         self.check_selected(config, loaded, actor, peers, precheck, Admission::GovernedFirstMessage)
     }
 
-    /// The first Message of a new owner has no completed campaign corpus or
-    /// delegated policy approval before its one reset opportunity. Recovered
-    /// histories need a separate composition for already entered governance.
+    /// A new owner retains its original governor through one explicitly
+    /// selected quiet control opportunity. Recovered histories need a separate
+    /// composition for already entered governance and source/forecast custody.
     pub(super) fn check_governed_mode(&self, continuing: bool) -> Result<(), String> {
         if continuing && self.settings.stream_reset.is_some() {
             return Err("governed live stream reset requires a newly created resident sequence".into());
+        }
+        if continuing && self.settings.topology_control.is_some() {
+            return Err("governed live topology control requires a newly created resident sequence".into());
         }
         Ok(())
     }
@@ -205,7 +208,7 @@ impl Selection {
             Admission::GovernedResidentSuccessor)
     }
 
-    /// A later entry uses the original first Message's already selected reset
+    /// A later entry uses the original first Message's already selected control
     /// opportunity and grant. It still contributes all endpoint/custody checks
     /// and may neither change the original predictor nor select a new checkpoint.
     pub(super) fn check_resident_successor(
@@ -275,13 +278,12 @@ impl Selection {
             }
         }
         if let Some(topology) = &self.settings.topology_control {
-            if governed {
-                return Err("live topology control requires a learned generation without a governor".into());
+            let predictive = loaded.generation.required_pre_output_forecast().is_some()
+                || loaded.generation.required_owned_pre_output_forecast().is_some();
+            if governed && predictive {
+                return Err("governed live topology control requires a nonpredictive learned generation".into());
             }
-            if (loaded.generation.required_pre_output_forecast().is_some()
-                || loaded.generation.required_owned_pre_output_forecast().is_some())
-                && topology.pause_after_sampled_draws != 0
-            {
+            if predictive && topology.pause_after_sampled_draws != 0 {
                 return Err("predictive topology control must pause at the original unsampled prompt before acquiring its first forecast".into());
             }
             if !successor && loaded.topology.is_none() {

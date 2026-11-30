@@ -96,9 +96,11 @@ latency guarantee, new executor or real-host containment qualification.
 The live learned command can select one reachable quiet boundary of its first
 Message. The original topology source must already be selected through the
 existing topology profile. The service accepts nonpredictive generation or
-required raw/owned prediction at the original unsampled prompt. A governor
-and a simultaneous reset opportunity remain excluded. The native library
-interface remains separate from these narrower service admission rules.
+required raw/owned prediction at the original unsampled prompt. Newly created
+nonpredictive resident sequences may retain their original independent governor;
+predictive governance and governed recovery with topology control remain
+unsupported. A simultaneous reset opportunity remains excluded. The native
+library interface remains separate from these narrower service admission rules.
 
 Add `topology_control` to the existing independent operator profile:
 
@@ -232,7 +234,48 @@ workspace became unavailable before syntax, formatting, compilation, runtime
 tests or Clippy could run; required RCH qualification remains pending. No packet,
 bead or production gate is closed.
 
-### Live validation status
+### Keep the original governor through topology succession
+
+A newly created nonpredictive `serve-learned-generated` sequence may combine
+`topology_control` with its original campaign guard, independent governor and
+explicitly funded numerical policy-promotion allowance. The first Message
+selects the quiet topology opportunity. Later Messages and Finish retain the
+same source, consumed opportunity and finite operator/governor allowances.
+
+Governor callbacks wait only while the topology window is open, including the
+separate Rebound and fresh-certification turns. This keeps the exact predecessor
+stable without replacing or reauthenticating the governor. Its original role,
+wall deadline, campaign history, prepared reports, cached responses and spent
+work remain intact. Independent Stop and the original invocation deadline stay
+live. Verified completion closes the window, after which the same governor can
+service requests again.
+
+Both governed sequence loaders check independently frozen successor inputs
+against the original governor socket by normalized/canonical path and inode
+before loading numerical or helper assets. Per-entry checks repeat the custody
+validation without replacing the frozen selections. A governed recovery selection
+is refused both by the command and by the direct resident runner before owner
+startup. Required raw/owned prediction and simultaneous live reset remain outside
+this governed composition.
+
+Topology succession does not erase historical campaign reports or dispositions.
+An old Approved campaign cannot authorize promotion after the source/control cut
+changes, even if its request is rewritten with the current predecessor. A fresh
+Request, separate governor Approve and paid operator Promote remain necessary.
+Policy promotion still supplies no human publication key; every later Message
+and Finish retain their native/source checks and independent human decision.
+
+Seven regression definitions, plus one child-process peer harness, cover actual
+authenticated topology/governor deferral and resumption, fresh policy promotion,
+human rejection, Stop between the source stages, finite source/history custody,
+before-asset admission and pathname/inode aliases, direct-runner recovery
+refusal, and stale campaign refusal paired with successful fresh promotion.
+They retain the actual successor bytes even after declaration inputs are removed.
+This is source-reviewed composition of the existing FA-073, FA-130 and FA-138
+contracts, not a new policy or authority format. Syntax, formatting, compilation,
+runtime, Clippy and required RCH qualification remain pending; no gate closes.
+
+### Initial live service validation
 
 Five service regression functions exercise actual authenticated commands,
 fresh native review and human approve/reject outcomes, source loss or bypass

@@ -49,12 +49,15 @@ without replacing its paths, observer or spent source allowance. Rebind withdraw
 the old cut before a separate fresh verification turn; independent Stop remains
 live between them. Required raw or owned prediction can remain attached at the
 original unsampled prompt; its first forecast follows fresh successor
-certification without renewing the observer or any allowance. A governor remains
-excluded from this composition. Successful continuation still requires native
-review, a new human key and the final source check, while checkpoint export
-retains the actual successor and acknowledged history. Source and regression
-definitions are present; required remote compilation and runtime qualification
-remain pending.
+certification without renewing the observer or any allowance. Newly created
+nonpredictive resident sequences can retain their independent policy governor
+through the same topology window. Its callbacks wait until the window closes;
+old campaigns retain their history but cannot supply fresh promotion authority.
+Predictive governance and governed topology recovery remain unsupported.
+Successful continuation still requires native review, a new human key and the
+final source check, while checkpoint export retains the actual successor and
+acknowledged history. Source and regression definitions are present; required
+remote compilation and runtime qualification remain pending.
 
 A separate [live helper-weight promotion capability](docs/LIVE_CREDIBILITY_PROMOTION.md)
 connects original independent labels to an explicit weight transition on the same

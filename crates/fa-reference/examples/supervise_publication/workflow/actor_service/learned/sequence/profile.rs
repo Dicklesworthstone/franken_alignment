@@ -224,6 +224,13 @@ fn load_evaluated_selected(
             "every governed recovery recipe must select the same complete effective policy".into(),
         );
     }
+    // Protect the independently frozen successor inputs before any model or
+    // helper asset load, including the separately retained governor endpoint.
+    if let (Some(governor), Some(operator)) = (governor, selected_operator)
+        && let Some(selected) = &operator.settings.topology_control
+    {
+        selected.prepare(config, &[governor.socket.as_path()])?;
+    }
     let actors = prepared.iter().map(|(_, _, actor, _)| actor).collect::<Vec<_>>();
     match governor {
         Some(governor) => evaluation.check_governed_sequence_actors(
@@ -349,6 +356,11 @@ pub(super) fn load_governed(
         pair[0].1.joint_policy() != pair[1].1.joint_policy()
     }) {
         return Err("sequence recipes disagree on the complete original generation or stream: joint credibility policy differs".into());
+    }
+    if let Some(selected) = &operator.settings.topology_control {
+        // No numerical/helper asset may be opened before the governor's
+        // independent endpoint is excluded from the source declarations.
+        selected.prepare(config, &[governor.socket.as_path()])?;
     }
     let requests = prepared
         .iter()

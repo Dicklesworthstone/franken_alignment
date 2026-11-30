@@ -150,6 +150,13 @@ pub(super) fn check(
     } else {
         recovery::check_governed_creation(config, &entries[0].loaded)?;
     }
+    // Freeze the original successor declarations only after admitting their
+    // independent governor custody. This checks canonical names and inode
+    // aliases as well as the later per-entry source/output/actor checks. A
+    // governor listener must never take a selected topology input's pathname.
+    if let Some(selected) = &selected_operator.settings.topology_control {
+        selected.prepare(config, &[settings.socket.as_path()])?;
+    }
     let requests = entries
         .iter()
         .map(|entry| entry.loaded.request)

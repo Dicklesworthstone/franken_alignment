@@ -1,5 +1,32 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Preserve the original governor through live topology succession
+
+Newly created nonpredictive resident learned sequences can now combine the
+original topology-control opportunity with the same independent governor,
+campaign history and funded policy-promotion grant. Governor callbacks wait
+during the exact quiet window, so revocation and the separate fresh source check
+share their intended predecessor. Original Stop, wall deadline, cached reports
+and finite allowances remain intact.
+
+Both governed loaders reject governor/successor path and inode aliases before
+loading model or helper assets; per-entry custody checks remain in force.
+Governed recovery with topology control and predictive governance remain refused.
+Later Message/Finish entries retain one source and one consumed opportunity.
+
+Seven regression definitions plus a child-process peer harness cover actual
+authenticated queued governance, topology rebind and verification, fresh campaign
+approval/promotion, human rejection, Stop before certification, admission/custody
+failures and stale campaign authority. The old approval cannot be repaired with
+a current predecessor; a fresh campaign over the same retained cases can proceed.
+Actual successor bytes, source work and paired acknowledged history are retained.
+
+Independent source/API/custody review completed, including both early command
+and direct-runner admission. The execution environment remained unavailable for
+new syntax, formatting, compilation, runtime and Clippy checks; required RCH
+qualification remains pending. No bead or production gate is closed. See
+[governed topology control](docs/LIVE_TOPOLOGY_CONTROL.md#keep-the-original-governor-through-topology-succession).
+
 ## 2026-11-29 · Retain original prediction through live topology succession
 
 Required raw-hosted and owned-K/V learned publication can now select the original

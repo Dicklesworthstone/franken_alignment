@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-29 · Retain independent governance through live topology succession
+
+- Compose topology control with new nonpredictive governed learned sequences,
+  retaining the original governor, campaign history and finite promotion custody.
+- Defer governor callbacks during the exact source-control window; preserve
+  independent Stop and the original wall lifetime across both source stages.
+- Check governor/successor pathname and inode aliases before model/helper assets
+  and retain later per-entry custody, recovery and predictive-mode refusals.
+- Add seven regression definitions and one child peer harness for actual
+  authenticated continuation, human rejection, Stop, admission and stale campaigns
+  paired with a fresh successful policy promotion.
+- Independent source/API review completed; syntax, formatting, compilation,
+  runtime, Clippy and required RCH qualification remain pending. No gate closes.
+
 ## 2026-11-29 · Preserve required prediction through live topology succession
 
 - Admit raw/owned predictors at the original zero-draw topology boundary, retaining
