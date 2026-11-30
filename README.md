@@ -34,8 +34,10 @@ now connects an explicit generation checkpoint to authenticated Tower Next/Reset
 The same original owner pauses at one configured quiet boundary, prepays finite
 replay, checks Stop between reset stages and resumes only after acknowledged
 restoration. Fresh source evidence, helper review and human approval are still
-required for publication. The initial live composition is nonpredictive and
-without a governor. Native, Tower, service and client regression definitions
+required for publication. Nonpredictive generation and explicitly selected owned
+prompt-audit prediction are supported; the predictive opportunity is restricted
+to the original unsampled prompt and retains the same forecast observer.
+Governed live reset remains unsupported. Native, Tower, service and client regression definitions
 are present; required remote compilation and execution remain pending.
 
 A separate [live helper-weight promotion capability](docs/LIVE_CREDIBILITY_PROMOTION.md)

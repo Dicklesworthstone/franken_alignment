@@ -112,7 +112,7 @@ congress review and the separate human publication key.
 
 ## Select the live publication service
 
-An ordinary nonpredictive learned publication service can opt in through its
+An ordinary learned publication service can opt in through its
 existing independently authenticated operator profile. Select
 `functional_restart` in the original bootstrap configuration, an explicit
 healthy generation checkpoint, and exactly one reset opportunity. The
@@ -126,14 +126,14 @@ supervise_publication create-learned-generated CONFIG LEARNED_RECIPE REVIEWER_PR
   --checkpoint-before-generation CHECKPOINT_PROFILE
 ```
 
-For the one-token fixture prompt before its first sample, the checkpoint file
+For the two-token `xy` fixture prompt before its first sample, the checkpoint file
 is:
 
 ```json
 {
   "schema": "fa.learned-generation-checkpoint/1",
   "checkpoint": "1",
-  "expected_position": "1",
+  "expected_position": "2",
   "expected_sampled_draws": "0"
 }
 ```
@@ -141,8 +141,10 @@ is:
 Those coordinates describe that fixture, not an arbitrary model or history.
 Select the actual original quiet boundary for the chosen recipe. Existing
 source, actor, reviewer, optional topology and independent archive requirements
-still apply. This live composition excludes required raw/owned predictors,
-governed publication and receipt-only historical service. Loaded-dependent
+still apply. Required owned prediction is supported only by the explicit fresh
+prompt-audit mode described below. Required raw prediction, legacy or disabled
+owned reset, governed publication and receipt-only historical service remain
+unsupported. Loaded-dependent
 admission rejects incompatible selections before clock, source, listener or
 store startup. Recipe and asset loading may precede those checks.
 
@@ -211,8 +213,39 @@ its original custody and allowances.
 A resident sequence selects capture only on its first Message. Later entries
 run the same audience, mode and service admission checks while retaining the
 original consumed-or-armed window. They do not require a new checkpoint profile
-or receive a new reset grant. Predictive and governed successors remain
-incompatible with this live selection.
+or receive a new reset grant. Supported owned predictive successors retain the
+same original consistency observer and its remaining forecast allowance.
+Governed successors remain incompatible with this live selection.
+
+### Required owned forecasts at the original prompt
+
+The existing `fa.learned-forecast/2` recipe must explicitly select
+`reset: "owned_prompt_audit"` with `source.kind: "owned_learned_kv"`.
+Both checkpoint `expected_sampled_draws` and operator
+`pause_after_sampled_draws` must be zero. The checkpoint must describe the
+complete original prompt. A legacy forecast, a disabled reset profile, a raw
+residual predictor or a pause after sampling cannot enter this composition.
+
+The scheduler captures the prompt, checks Stop, and opens the quiet opportunity
+before acquiring a forecast Message handle. It verifies that the original
+prediction session and observer are still present, no Message has started and
+no lifetime sample attempt has occurred. It retains that same session across
+the reset. Missing custody or an already acquired handle fails before the
+opportunity opens; dropping or recreating a forecast cannot repair it.
+
+Native completion reserves and performs the original fresh cache audits. Its
+allowance must cover the full prompt and every selected K/V tap; the two-token
+fixture with both key and value taps needs four audit rows. Acknowledged
+restoration still advances the actor revision and preserves spent work. Only
+after the next Stop/source turn can the retained observer acquire the required
+forecast against that restored revision. A complete forecast, fresh helper
+review and a separate human key remain necessary for the later effect. Reset
+does not replenish prediction counts, audit work or numerical lifetime limits.
+
+The regression definitions include post-reset human approve/reject twins and
+resident Message/Message/Finish with one original observer. They are synthetic
+functional controls, not calibration or restart-quality evidence. Compilation,
+execution and the qualified RCH gate remain pending.
 
 ### Select and observe the operation
 

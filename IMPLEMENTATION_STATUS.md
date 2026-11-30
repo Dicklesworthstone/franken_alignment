@@ -1,5 +1,30 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Retain owned prediction through live prompt containment
+
+The live learned operator can select the existing explicit owned prompt-audit
+forecast contract at a complete original prompt checkpoint with zero sampled
+draws. It opens the reset opportunity before acquiring a forecast Message
+handle, verifies the original session/observer and unsampled lifetime state,
+and retains that same custody across the original cooperative reset.
+
+After acknowledged fresh-audit restoration, a new Stop/source turn precedes the
+required forecast at the restored actor revision. Ordinary helper review and a
+separate human decision still determine publication. Resident successors keep
+the original observer and remaining prediction allowance; reset never renews
+those allowances. Raw or legacy prediction, disabled prompt audit, sampled
+history, missing custody and governed live reset remain unsupported.
+
+Authenticated command regression definitions cover approve/reject continuation,
+resident observer retention and causal admission/custody refusals. Existing live
+reset fixtures now select their actual two-token prompt and independently fund
+its complete K/V audit and cumulative continuation work. Source review is
+complete; new compilation, runtime tests, formatting and qualified RCH execution
+remain pending. The required remote runner and qualified toolchain are absent;
+the workspace also disconnected during preparation. The earlier revision's
+syntax-only inspection does not qualify these new changes. No gate or bead is
+closed. See [the live owned-forecast reset contract](docs/LIVE_LEARNED_STREAM_RESET.md#required-owned-forecasts-at-the-original-prompt).
+
 ## 2026-11-29 · Serve predictive learned publication with topology and evaluation
 
 Single-request and resident learned services now retain required raw or owned

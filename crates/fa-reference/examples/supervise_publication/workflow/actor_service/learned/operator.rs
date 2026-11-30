@@ -181,7 +181,7 @@ impl Selection {
 
     /// A later entry uses the original first Message's already selected reset
     /// opportunity and grant. It still contributes all endpoint/custody checks
-    /// and may neither introduce a predictor nor select a new checkpoint.
+    /// and may neither change the original predictor nor select a new checkpoint.
     pub(super) fn check_resident_successor(
         &self,
         config: &Config,
@@ -221,9 +221,15 @@ impl Selection {
         if let Some(reset) = &self.settings.stream_reset {
             if governed
                 || loaded.generation.required_pre_output_forecast().is_some()
-                || loaded.generation.required_owned_pre_output_forecast().is_some()
+                || (loaded.generation.required_owned_pre_output_forecast().is_some()
+                    && !loaded.generation.requires_owned_forecast_stream_restart_audit())
             {
-                return Err("live stream reset requires a nonpredictive learned generation without a governor".into());
+                return Err("live stream reset requires no predictor or the original owned prompt-audit recipe, without a governor".into());
+            }
+            if loaded.generation.requires_owned_forecast_stream_restart_audit()
+                && reset.pause_after_sampled_draws != 0
+            {
+                return Err("predictive live reset must pause at the original unsampled prompt before acquiring its first forecast".into());
             }
             if matches!(admission, Admission::ResidentSuccessor) {
                 if loaded.checkpoint_on_generation.is_some() {

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-29 · Preserve required owned forecasts across live prompt reset
+
+- Admit the existing explicit owned prompt-audit forecast recipe at an original
+  zero-draw checkpoint and live reset opportunity.
+- Retain the original forecast session and observer; reject missing custody,
+  acquired Message handles and sampled history before opening the window.
+- Add authenticated command controls for fresh post-reset prediction and
+  independent human approval, plus resident observer and allowance retention.
+- Correct reset fixture coordinates and finite work provisioning for the actual
+  two-token prompt; assertions continue to require conserved spent work.
+- New sources are independently reviewed; compilation, runtime tests and the
+  qualified RCH gate remain pending. No production gate or bead is closed.
+
 ## 2026-11-29 · Expose predictive mediated Andon in live learned commands
 
 - Route required raw/owned recipes through complete topology/predictor/evaluator

@@ -20,6 +20,9 @@ use fa_reference::action::consequence::{
 };
 use fa_reference::tower::ReadArguments;
 
+#[path = "stream_reset/predictive.rs"]
+mod predictive;
+
 const RESET_OPERATION: u64 = 1701;
 
 fn configured_reset(root: &Root) -> Config {
@@ -31,6 +34,18 @@ fn configured_reset(root: &Root) -> Config {
         original.tokens().to_vec(), original.cache().to_vec(), original.sampler().to_vec(),
         original.next_position()).unwrap();
     config
+}
+
+/// Independently fund the complete two-token checkpoint audit and cumulative
+/// sampling after a real rewind. The ordinary fixture funds only one token's
+/// audit and one uninterrupted two-draw message.
+fn restart_fixture(root: &Root) -> PathBuf {
+    let path = super::super::continuation::write(root);
+    let monitor = root.0.join("learned-monitor.json");
+    let original = fs::read_to_string(&monitor).unwrap();
+    assert!(original.contains("\"rows\":2"));
+    fs::write(monitor, original.replacen("\"rows\":2", "\"rows\":4", 1)).unwrap();
+    path
 }
 
 fn allowance() -> KvRestartBudget {
@@ -69,7 +84,7 @@ fn reset_selection(root: &Root, actor: &Profile) -> (PathBuf, live_operator::Sel
 
 fn checkpoint() -> super::super::super::checkpoint_on_generation::Selection {
     super::super::super::checkpoint_on_generation::Selection::decode(
-        br#"{"schema":"fa.learned-generation-checkpoint/1","checkpoint":"1","expected_position":"1","expected_sampled_draws":"0"}"#,
+        br#"{"schema":"fa.learned-generation-checkpoint/1","checkpoint":"1","expected_position":"2","expected_sampled_draws":"0"}"#,
     ).unwrap()
 }
 
@@ -177,18 +192,20 @@ fn live_command_resets_original_stream_and_still_requires_a_fresh_independent_hu
     for decision in [ReviewDecision::Approve, ReviewDecision::Reject] {
         let root = Root::new();
         let config = configured_reset(&root);
-        let path = fixture::write(&root, b"allow");
+        let path = restart_fixture(&root);
         evidence(&root, &config, 1, true, false);
         let peers = fixture::peers(&root, &config);
         let profile = actor_profile(&root, &config, 1);
         let (operator_path, selected) = reset_selection(&root, &profile);
         let operator_socket = selected.settings.socket.clone();
         let checkpoint_path = root.0.join("live-reset-checkpoint.json");
-        fs::write(&checkpoint_path, br#"{"schema":"fa.learned-generation-checkpoint/1","checkpoint":"1","expected_position":"1","expected_sampled_draws":"0"}"#).unwrap();
+        fs::write(&checkpoint_path, br#"{"schema":"fa.learned-generation-checkpoint/1","checkpoint":"1","expected_position":"2","expected_sampled_draws":"0"}"#).unwrap();
+        let history = root.0.join("live-reset-final.anchor");
         let mut args = super::super::mediated_topology::command_inputs(&root, &config, &path, &profile);
         args.extend(["--operator-profile".into(), operator_path.display().to_string(),
             "--tower-generation".into(), GENERATION.to_string(),
-            "--checkpoint-before-generation".into(), checkpoint_path.display().to_string()]);
+            "--checkpoint-before-generation".into(), checkpoint_path.display().to_string(),
+            "--retain-history-anchor".into(), history.display().to_string()]);
         let released = Arc::new(AtomicBool::new(false));
         let release_actor = Arc::clone(&released);
         let target = config.profile.delivery.target;
@@ -252,6 +269,21 @@ fn live_command_resets_original_stream_and_still_requires_a_fresh_independent_hu
         assert_eq!(state.control.ledger.reserved, 0);
         assert!(state.stop.is_none());
         assert!(!operator_socket.exists());
+        if approved {
+            let mut loaded = recipe::load(&path, &config, false).unwrap();
+            loaded.recovery_anchor = Some(super::super::super::anchors::load(&history).unwrap());
+            let (host, _, _, _) = recovery::open_selected(&config, &loaded).unwrap();
+            let numerical = host.learned_generation_inspection().unwrap().numerical;
+            assert_eq!(numerical.sampled_draws, 2);
+            // The abandoned pre-reset draw remains paid; restoration never
+            // renews the original four-draw lifetime allowance.
+            assert_eq!(numerical.cumulative_work.sampling_attempts, 3);
+            let usage = host.learned_recovery_usage().unwrap();
+            assert_eq!(usage.restart_attempts, 1);
+            assert_eq!(usage.reserved_cache_values, MAX_MODEL_KV_VALUES as u64);
+            assert_eq!(usage.reserved_audit.monitor_encoded_bytes, 65_536);
+            assert!(usage.completed_audit.monitor_encoded_bytes > 0);
+        }
     }
 }
 
@@ -259,7 +291,7 @@ fn live_command_resets_original_stream_and_still_requires_a_fresh_independent_hu
 fn independent_stop_wins_at_the_selected_reset_pause_with_a_partial_operator_frame() {
     let root = Root::new();
     let config = configured_reset(&root);
-    let path = fixture::write(&root, b"allow");
+    let path = restart_fixture(&root);
     evidence(&root, &config, 1, true, false);
     let mut loaded = recipe::load(&path, &config, true).unwrap();
     loaded.checkpoint_on_generation = Some(checkpoint());
@@ -305,7 +337,7 @@ fn reset_selection_rejects_missing_capture_predictor_and_nonlearned_owner_before
     for predictor in [None, Some(false), Some(true)] {
         let root = Root::new();
         let config = configured_reset(&root);
-        let path = fixture::write(&root, b"allow");
+        let path = restart_fixture(&root);
         if let Some(owned) = predictor {
             super::super::forecast::install(&root, &path, owned, 60_000);
         }
@@ -330,7 +362,7 @@ fn reset_selection_rejects_missing_capture_predictor_and_nonlearned_owner_before
 fn resident_successors_keep_the_first_reset_selection_without_requiring_another_capture() {
     let root = Root::new();
     let config = configured_reset(&root);
-    let path = fixture::write(&root, b"allow");
+    let path = restart_fixture(&root);
     let mut first = recipe::load(&path, &config, true).unwrap();
     first.checkpoint_on_generation = Some(checkpoint());
     let mut next = recipe::load(&path, &config, true).unwrap();
