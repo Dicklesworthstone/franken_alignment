@@ -10,6 +10,13 @@ use std::path::{Path, PathBuf};
 
 pub(super) type Service = operator::Service;
 
+#[derive(Clone, Copy)]
+enum Admission {
+    FirstMessage,
+    ResidentSuccessor,
+    Governed,
+}
+
 const USAGE: &str = "learned operator service requires paired --operator-profile PATH --tower-generation NONZERO in a live learned actor or resident sequence command";
 
 /// Own the complete live grammar before any other option can erase an
@@ -153,7 +160,7 @@ impl Selection {
                 "learned promotion requires an explicitly governed resident sequence".into(),
             );
         }
-        self.check_selected(config, loaded, actor, peers, precheck, false)
+        self.check_selected(config, loaded, actor, peers, precheck, Admission::FirstMessage)
     }
 
     pub(super) fn check_governed(
@@ -169,7 +176,21 @@ impl Selection {
                 "learned governor requires an explicit numerical promotion allowance".into(),
             );
         }
-        self.check_selected(config, loaded, actor, peers, precheck, true)
+        self.check_selected(config, loaded, actor, peers, precheck, Admission::Governed)
+    }
+
+    /// A later entry uses the original first Message's already selected reset
+    /// opportunity and grant. It still contributes all endpoint/custody checks
+    /// and may neither introduce a predictor nor select a new checkpoint.
+    pub(super) fn check_resident_successor(
+        &self,
+        config: &Config,
+        loaded: &Loaded,
+        actor: &Profile,
+        peers: &PeerProfile,
+        precheck: Option<&precheck::Settings>,
+    ) -> Result<(), String> {
+        self.check_selected(config, loaded, actor, peers, precheck, Admission::ResidentSuccessor)
     }
 
     fn check_selected(
@@ -179,8 +200,9 @@ impl Selection {
         actor: &Profile,
         peers: &PeerProfile,
         precheck: Option<&precheck::Settings>,
-        governed: bool,
+        admission: Admission,
     ) -> Result<(), String> {
+        let governed = matches!(admission, Admission::Governed);
         if self.generation == 0 {
             return Err(USAGE.into());
         }
@@ -196,6 +218,28 @@ impl Selection {
                 "learned held-review convening requires one original native or process sequence".into(),
             );
         }
+        if let Some(reset) = &self.settings.stream_reset {
+            if governed
+                || loaded.generation.required_pre_output_forecast().is_some()
+                || loaded.generation.required_owned_pre_output_forecast().is_some()
+            {
+                return Err("live stream reset requires a nonpredictive learned generation without a governor".into());
+            }
+            if matches!(admission, Admission::ResidentSuccessor) {
+                if loaded.checkpoint_on_generation.is_some() {
+                    return Err("a resident successor cannot select another live reset opportunity".into());
+                }
+            } else {
+                let checkpoint = loaded.checkpoint_on_generation.as_ref()
+                    .ok_or("live stream reset requires --checkpoint-before-generation on the original first Message")?;
+                checkpoint.check(config, loaded)?;
+                if checkpoint.checkpoint_id() != reset.checkpoint
+                    || checkpoint.expected_sampled_draws() > reset.pause_after_sampled_draws
+                {
+                    return Err("live reset opportunity must follow its explicitly selected original checkpoint".into());
+                }
+            }
+        }
         // Recipe-required raw/owned prediction stays bound to the original
         // generator. The retained learned owner checks its settled observation
         // again at offer, ticket and Begin; operator admission supplies no
@@ -204,7 +248,7 @@ impl Selection {
             .map(|settings| settings.socket_path())
             .into_iter()
             .collect::<Vec<_>>();
-        self.settings.check_host(config, actor, peers, &extra)?;
+        self.settings.check_learned_host(config, actor, peers, &extra)?;
         let socket = fields::resolve_root(&self.settings.socket)?;
         if socket.starts_with(fields::resolve_root(&config.store)?) {
             return Err(

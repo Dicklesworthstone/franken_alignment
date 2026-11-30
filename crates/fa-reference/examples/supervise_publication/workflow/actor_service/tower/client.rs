@@ -65,6 +65,8 @@ mod resolution;
 mod review_explanation;
 #[path = "client/situation.rs"]
 mod situation;
+#[path = "client/stream_reset.rs"]
+mod stream_reset;
 
 const MAX_DOCUMENTS: usize = 64;
 const MAX_REPLY_BYTES: usize = MAX_PUBLICATION_RESPONSE_BYTES;
@@ -247,6 +249,7 @@ fn exchange_endpoint(
         let request = decode_request(&read_regular(path, MAX_REQUEST_BYTES)?)
             .map_err(|_| "invalid bounded Tower request document".to_owned())?;
         policy_promotion::check_request(&request, endpoint.scope)?;
+        stream_reset::check_request(&request, endpoint.scope)?;
         mediation_verification::check_request(&request, endpoint.scope)?;
         credibility_promotion::check_request(&request, endpoint.scope)?;
         andon_window::check_request(&request, endpoint.scope, endpoint.andon_window_budget)?;
@@ -268,6 +271,7 @@ fn exchange_endpoint(
             endpoint.request_history_limits,
         )?;
         narrowing::check_profile(&parsed, &document.request, endpoint.scope)?;
+        stream_reset::check_profile(&parsed, &document.request, endpoint.scope)?;
         convening::check_profile(&parsed, &document.request, endpoint.scope)?;
         policy_promotion::check_profile(&parsed, &document.request, endpoint.scope)?;
         credibility_promotion::check_profile(&parsed, &document.request, endpoint.scope)?;
@@ -495,6 +499,7 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
             } else if matches!(
                 &request.arguments,
                 ReadArguments::NarrowingNext { .. } | ReadArguments::Narrow { .. }
+                    | ReadArguments::StreamResetNext { .. } | ReadArguments::StreamReset { .. }
             ) {
                 MAX_NARROWING_REPLY_ITEMS
             } else if matches!(
@@ -556,7 +561,11 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
     }
     match (result.get("kind").and_then(Json::as_str), request.verb) {
         (Some("refused"), _) => {
-            if !policy_promotion::refused_matches(
+            if !stream_reset::refused_matches(
+                result.get("value").ok_or_else(invalid)?,
+                request,
+                parsed.get("envelope").ok_or_else(invalid)?,
+            ) || !policy_promotion::refused_matches(
                 result.get("value").ok_or_else(invalid)?,
                 request,
                 parsed.get("envelope").ok_or_else(invalid)?,
@@ -687,6 +696,15 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
         }
         (Some("narrowing-next"), Verb::Next) | (Some("narrowing"), Verb::Narrow) => {
             if !narrowing::matches(
+                result.get("value").ok_or_else(invalid)?,
+                request,
+                parsed.get("envelope").ok_or_else(invalid)?,
+            ) {
+                return Err(invalid());
+            }
+        }
+        (Some("stream-reset-next"), Verb::Next) | (Some("stream-reset"), Verb::Reset) => {
+            if !stream_reset::matches(
                 result.get("value").ok_or_else(invalid)?,
                 request,
                 parsed.get("envelope").ok_or_else(invalid)?,

@@ -35,6 +35,8 @@ mod request_history;
 mod resolution;
 #[path = "operator/review_explanation.rs"]
 mod review_explanation;
+#[path = "operator/stream_reset.rs"]
+mod stream_reset;
 
 use super::*;
 use fa_reference::action::ElapsedTick;

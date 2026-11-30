@@ -578,7 +578,7 @@ where F: FnMut() -> ElapsedTick {
         // The first entry owns retained outputs; every entry contributes its
         // independently selected actor, human-review and Stop socket names.
         // Admit all of them before sampling time or creating any owner/listener.
-        for entry in &entries {
+        for (index, entry) in entries.iter().enumerate() {
             if selected_governor.is_some() {
                 selected.check_governed(
                     &config,
@@ -587,8 +587,16 @@ where F: FnMut() -> ElapsedTick {
                     peers,
                     entry.precheck.as_ref(),
                 )?;
-            } else {
+            } else if index == 0 {
                 selected.check(
+                    &config,
+                    &entry.loaded,
+                    &entry.actor,
+                    peers,
+                    entry.precheck.as_ref(),
+                )?;
+            } else {
+                selected.check_resident_successor(
                     &config,
                     &entry.loaded,
                     &entry.actor,

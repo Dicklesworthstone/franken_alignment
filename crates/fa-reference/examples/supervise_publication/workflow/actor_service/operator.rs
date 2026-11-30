@@ -4,6 +4,8 @@
 //! independent from actor intake.
 #[path = "operator/profile.rs"]
 mod profile;
+#[path = "operator/stream_reset.rs"]
+mod stream_reset;
 pub(crate) use profile::Settings;
 
 use super::{
@@ -21,7 +23,7 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileSupervisorJournalTailGrant, FileSupervisorMediationVerificationGrant,
     FileSupervisorNarrowGrant, FileSupervisorPolicyPromotionGrant, FileSupervisorPolicyReplayGrant,
     FileSupervisorRequestHistoryGrant, FileSupervisorResolutionGrant,
-    FileSupervisorReviewExplanationGrant,
+    FileSupervisorReviewExplanationGrant, FileSupervisorStreamResetGrant,
 };
 use fa_reference::action::consequence::oversight::actor_peer::PeerRefusal;
 use fa_reference::action::consequence::oversight::actor_transport::DriveBudget;
@@ -51,6 +53,7 @@ struct Active {
     cancellation: Option<FileSupervisorCancellationGrant>,
     abandonment: Option<FileSupervisorAbandonmentGrant>,
     narrowing: Option<FileSupervisorNarrowGrant>,
+    stream_reset: Option<FileSupervisorStreamResetGrant>,
     convening: Option<FileSupervisorConveneGrant>,
     fence: Option<FileSupervisorFenceGrant>,
     review_explanation: Option<FileSupervisorReviewExplanationGrant>,
@@ -80,6 +83,7 @@ pub(super) struct Service {
     frames: usize,
     retirement: Option<Retirement>,
     governor: Option<super::governor::Service>,
+    stream_reset: Option<stream_reset::Window>,
 }
 
 impl Service {
@@ -93,6 +97,7 @@ impl Service {
         generation: u64,
         deadline: &Deadline,
     ) -> Result<Self, String> {
+        settings.check_ordinary_operator()?;
         Self::start_with(
             settings,
             actor,
@@ -108,6 +113,7 @@ impl Service {
                     || settings.policy_promotion.is_some()
                     || settings.credibility_promotion.is_some()
                     || settings.andon_window.is_some()
+                    || settings.stream_reset.is_some()
                 {
                     PublicationTower::new_control_operator(mount, port, limits)
                 } else if settings.resolution.is_some() {
@@ -170,6 +176,7 @@ impl Service {
                     || settings.policy_promotion.is_some()
                     || settings.credibility_promotion.is_some()
                     || settings.andon_window.is_some()
+                    || settings.stream_reset.is_some()
                 {
                     PublicationTower::new_learned_control_operator(mount, port, limits)
                 } else if settings.resolution.is_some() {
@@ -240,6 +247,7 @@ impl Service {
                     || settings.policy_promotion.is_some()
                     || settings.credibility_promotion.is_some()
                     || settings.andon_window.is_some()
+                    || settings.stream_reset.is_some()
                 {
                     PublicationTower::new_generated_control_operator(mount, port, limits)
                 } else if settings.resolution.is_some() {
@@ -498,6 +506,22 @@ impl Service {
         } else {
             None
         };
+        let stream_reset = if let Some(selected) = &settings.stream_reset {
+            let (port, custodian) = driver
+                .supervisor()
+                .learned_stream_reset_port(
+                    selected.queries,
+                    selected.operations,
+                    selected.max_replay_events,
+                    selected.numerical_replay_events,
+                    selected.max_reset_budget,
+                )
+                .map_err(debug)?;
+            tower.set_stream_reset(Some(port)).map_err(debug)?;
+            Some(custodian)
+        } else {
+            None
+        };
         let fence = if let Some(selected) = &settings.fence {
             let (port, custodian) = match selected.numerical_replay_events {
                 Some(events) => driver
@@ -575,6 +599,7 @@ impl Service {
             || settings.policy_promotion.is_some()
             || settings.credibility_promotion.is_some()
             || settings.andon_window.is_some()
+            || stream_reset.is_some()
         {
             purposes.push(PurposeTag::Permit);
         }
@@ -620,6 +645,7 @@ impl Service {
                 cancellation,
                 abandonment,
                 narrowing,
+                stream_reset,
                 convening,
                 fence,
                 review_explanation,
@@ -636,6 +662,7 @@ impl Service {
             frames: 0,
             retirement: None,
             governor: None,
+            stream_reset: settings.stream_reset.as_ref().map(stream_reset::Window::new),
         };
         if service.started.elapsed() >= service.wall {
             service.retire_with(Retirement::Expired);
@@ -841,7 +868,7 @@ impl Service {
         active.session.revoke();
         self.retirement = Some(reason);
         eprintln!(
-            "Tower operator ingress retired: {reason:?}; candidates={}; frames={}; inspection_queries={:?}; journal_tail_queries={:?}; governance_ledger_queries={:?}; cost_queries={:?}; mediation_verification_queries={:?}; request_history_queries={:?}; explanation_queries={:?}; explanation_numerical_replay_events={:?}; hold_diagnosis_queries={:?}; resolution_work={:?}; cancellation_work={:?}; abandonment_work={:?}; narrowing_work={:?}; convening_work={:?}; fence_work={:?}; review_explanation_queries={:?}; numerical_replay_events={:?}; policy_replay_queries={:?}; credibility_promotion_work={:?}; andon_window_work={:?}",
+            "Tower operator ingress retired: {reason:?}; candidates={}; frames={}; inspection_queries={:?}; journal_tail_queries={:?}; governance_ledger_queries={:?}; cost_queries={:?}; mediation_verification_queries={:?}; request_history_queries={:?}; explanation_queries={:?}; explanation_numerical_replay_events={:?}; hold_diagnosis_queries={:?}; resolution_work={:?}; cancellation_work={:?}; abandonment_work={:?}; narrowing_work={:?}; convening_work={:?}; fence_work={:?}; review_explanation_queries={:?}; numerical_replay_events={:?}; policy_replay_queries={:?}; credibility_promotion_work={:?}; andon_window_work={:?}; stream_reset_work={:?}",
             self.candidates,
             self.frames,
             active
@@ -925,6 +952,11 @@ impl Service {
                 grant.remaining_numerical_replay_events(),
             )),
             active.andon_window.as_ref().map(|grant| (
+                grant.remaining_queries(),
+                grant.remaining_operations(),
+                grant.remaining_numerical_replay_events(),
+            )),
+            active.stream_reset.as_ref().map(|grant| (
                 grant.remaining_queries(),
                 grant.remaining_operations(),
                 grant.remaining_numerical_replay_events(),

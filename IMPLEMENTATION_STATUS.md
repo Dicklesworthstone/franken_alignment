@@ -1,5 +1,37 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Service authenticated learned-stream reset in live publication
+
+The learned publication command can now select one explicit checkpoint and
+quiet sampled-draw opportunity through its independent operator profile. The
+original service holds the finite reset grant across reconnects and handoffs.
+At the selected boundary it drops only transient numerical preparation, keeps
+the native owner and exact cut, and checks independent Stop before every
+cooperative replay quantum and finalizer.
+
+Only acknowledged restoration resumes generation. A new Stop check precedes
+fresh source/time acquisition and a new transient session at the restored
+revision; ordinary helper review and the separate human key still control
+publication. Native refusal, suspension, custody loss and unacknowledged
+failure cannot trigger automatic retries or output. Unsupported predictor,
+governor and historical-only selections refuse before live authority startup.
+Resident successors retain the original one-shot selection without recapturing
+the first Message's checkpoint or renewing any allowance.
+
+The authenticated client validates full request audiences before connection and
+checks exact selections, basis, phase, original completion relationships and
+unknown global observations before output or later documents. Real-command
+regression definitions exercise explicit Next/Narrow/Next/Reset, postrestore
+generated output with human approve/reject twins, Stop during a partial operator
+frame and early admission. Client regressions cover malformed authenticated
+replies, premature restoration and changed audience/authority/metadata claims.
+Concurrent evaluator servicing remains intact outside the quiet reset window.
+
+Independent source review is complete. Compilation, formatting, runtime and
+compile-fail tests, Clippy and required RCH qualification remain pending because
+the execution workspace and remote runner were unavailable. No bead or
+production gate is closed. See the [live service profile and CLI workflow](docs/LIVE_LEARNED_STREAM_RESET.md#select-the-live-publication-service).
+
 ## 2026-11-29 · Connect finite live Tower stream-reset custody
 
 A separately selected original-owner supervisor grant now connects Tower

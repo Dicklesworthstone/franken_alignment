@@ -309,6 +309,10 @@ fn limits(value: &Json, kind: OperatorCapabilityKind) -> Option<()> {
             ],
             Some("remaining_numerical_replay_events"),
         ),
+        StreamReset => (
+            &["remaining_queries", "remaining_operations", "replay_event_limit",
+                "remaining_numerical_replay_events"], None,
+        ),
         Convening => (&["remaining_queries", "remaining_operations"], None),
         Fence => (
             &["remaining_operations", "replay_event_limit"],

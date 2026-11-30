@@ -20,6 +20,8 @@ mod reserved_convening;
 mod resolution;
 #[path = "operator/review_explanation.rs"]
 mod review_explanation;
+#[path = "operator/stream_reset.rs"]
+mod stream_reset;
 
 use super::super::operator as live_operator;
 use super::peer_intake::{Behavior, actor, actor_profile, human};

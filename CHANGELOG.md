@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-29 · Run explicit stream reset in the learned publication service
+
+- Admit one checkpoint-bound quiet reset opportunity with finite independent
+  queries, replay and audit work; retain custody across reconnects and handoffs.
+- Freeze normal numerical/source/time work during reset, check independent Stop
+  before each quantum/finalizer, and require fresh evidence and both publication
+  keys after acknowledged restoration.
+- Add strict authenticated client validation for plans, progress, completion,
+  refusals and exact global observations before output or later requests.
+- Add actual-command and malicious-response regression definitions; preserve
+  concurrent live evaluator integration and first-checkpoint resident semantics.
+- Independent source review completed; required compilation, runtime tests,
+  formatting and RCH qualification remain pending after workspace loss.
+
 ## 2026-11-29 · Connect original learned-stream reset to Tower
 
 - Add one independently retained finite supervisor grant, exact predecessor

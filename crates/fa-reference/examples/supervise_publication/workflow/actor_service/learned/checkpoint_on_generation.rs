@@ -62,6 +62,7 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<&Path>
 
 impl Selection {
     pub(super) fn checkpoint_id(&self) -> u64 { self.checkpoint }
+    pub(super) fn expected_sampled_draws(&self) -> u64 { self.sampled_draws }
 
     pub(super) fn read(path: &Path) -> Result<Self, String> {
         Self::decode(&read_regular(path, MAX_BYTES)?)

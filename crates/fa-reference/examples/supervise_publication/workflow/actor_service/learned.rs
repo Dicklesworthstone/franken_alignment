@@ -17,6 +17,7 @@
 #[path = "learned/ingress.rs"] mod ingress;
 #[path = "learned/precheck.rs"] mod precheck;
 #[path = "learned/operator.rs"] mod operator;
+#[path = "learned/live_reset.rs"] mod live_reset;
 #[path = "learned/evaluation.rs"] mod evaluation;
 #[path = "learned/finish.rs"] mod finish;
 #[path = "learned/continuation.rs"] mod continuation;
@@ -945,11 +946,37 @@ where F: FnMut() -> ElapsedTick {
         }
     }
     let mut numerical: Option<generation::Session> = None;
+    let mut reset_restored = false;
     loop {
         deadline.check(time())?;
         if control.checkpoint(driver, reviewer, deadline, time)? { return Ok(GenerationOutcome::Stopped); }
+        live_reset::prepare(operator, driver, &mut numerical, checkpoint.is_none())?;
         operator::checkpoint_driver(operator, driver);
         if control.native_stop(driver, time)? { return Ok(GenerationOutcome::Stopped); }
+        if let Some(service) = operator.as_mut().filter(|service| service.stream_reset_open()) {
+            reset_restored = service.advance_stream_reset(driver.supervisor_mut())?;
+            // Keep the full native cut frozen across explicit Next/Reset frames
+            // and every cooperative replay quantum. Evaluator journal work,
+            // native clock/source reads and generation wait for completion;
+            // deadline and independent Stop remain live on every turn.
+            std::thread::yield_now();
+            continue;
+        }
+        if reset_restored {
+            // Acknowledgment cleared current source evidence. Reacquire it only
+            // after a NEW independent Stop checkpoint, on this same owner.
+            refresh(driver, config, deadline, time)?;
+            let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
+            let current = host.learned_generation_inspection().map_err(debug)?;
+            if current.paused {
+                let revision = host.revision();
+                host.resume_learned_generation(revision,
+                    current.numerical.actor_revision, current.numerical.position)
+                    .map_err(debug)?;
+            }
+            reset_restored = false;
+            continue;
+        }
         // The numerical session catches up this same journal at its next
         // bounded quantum; no host borrow or expected revision spans this turn.
         if let Some(service) = evaluator.as_deref_mut() {

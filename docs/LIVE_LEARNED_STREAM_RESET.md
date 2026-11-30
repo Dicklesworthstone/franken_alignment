@@ -110,6 +110,166 @@ incident escalation and cumulative numerical/audit work. Restored live evidence
 starts empty. The next effect still requires current source evidence, fresh
 congress review and the separate human publication key.
 
+## Select the live publication service
+
+An ordinary nonpredictive learned publication service can opt in through its
+existing independently authenticated operator profile. Select
+`functional_restart` in the original bootstrap configuration, an explicit
+healthy generation checkpoint, and exactly one reset opportunity. The
+checkpoint ID must match in both profiles. The pause draw count must be at or
+after capture; it is a cumulative original sampled-draw count.
+
+```text
+supervise_publication create-learned-generated CONFIG LEARNED_RECIPE REVIEWER_PROFILE \
+  --actor-profile ACTOR_PROFILE \
+  --operator-profile OPERATOR_PROFILE --tower-generation 41 \
+  --checkpoint-before-generation CHECKPOINT_PROFILE
+```
+
+For the one-token fixture prompt before its first sample, the checkpoint file
+is:
+
+```json
+{
+  "schema": "fa.learned-generation-checkpoint/1",
+  "checkpoint": "1",
+  "expected_position": "1",
+  "expected_sampled_draws": "0"
+}
+```
+
+Those coordinates describe that fixture, not an arbitrary model or history.
+Select the actual original quiet boundary for the chosen recipe. Existing
+source, actor, reviewer, optional topology and independent archive requirements
+still apply. This live composition excludes required raw/owned predictors,
+governed publication and receipt-only historical service. Loaded-dependent
+admission rejects incompatible selections before clock, source, listener or
+store startup. Recipe and asset loading may precede those checks.
+
+Add the following `stream_reset` member to the existing operator profile.
+The enclosing profile still requires its original scope, peer identities,
+socket, transport limits and finite service lifetime. Profile counters are
+JSON numbers; Tower request coordinates and budgets are decimal strings.
+
+```json
+{
+  "stream_reset": {
+    "checkpoint": 1,
+    "pause_after_sampled_draws": 1,
+    "queries": 128,
+    "operations": 1,
+    "max_replay_events": 4096,
+    "numerical_replay_events": 8192,
+    "authority": "reset_original_learned_stream",
+    "max_reset_budget": {
+      "cache_values": 1024,
+      "audit": {
+        "preparation": {
+          "compression": {
+            "source_values": 1000,
+            "encoded_bytes": 65536,
+            "work_units": 1000000
+          },
+          "source_check": {
+            "source_values": 1000,
+            "encoded_bytes": 65536,
+            "reconstruction_products": 1000000
+          }
+        },
+        "monitoring": {
+          "encoded_bytes": 65536,
+          "probe_coordinates": 10000,
+          "reconstruction_products": 1000000,
+          "materialized_values": 256,
+          "refinements": 64
+        }
+      }
+    }
+  }
+}
+```
+
+These are illustrative finite bounds, not production defaults or a restart
+qualification. Select sufficient original recipe limits independently.
+The live service permits exactly one operation and requires
+`numerical_replay_events == 2 * max_replay_events`. This pays both bounded
+prefixes before queue acceptance. A request can select a lower audit/cache
+budget but cannot exceed any granted component.
+
+The scheduler opens the opportunity only after the selected checkpoint was
+acknowledged and generation reaches the exact quiet draw boundary with no
+pending step. It drops private transient preparation/carry, retains the
+original native owner, and services operator frames and independent Stop
+without normal source/time/generation appends. A clean client disconnect
+allows an explicit authenticated reconnect under the same retained limits;
+it does not renew or revoke the grant. Transport failure, truncated input,
+expiry or exhausted service custody retires the grant and prevents further
+reset work. The finite wall deadline still applies while awaiting selection. Retained
+evaluator work is deferred during the quiet window and resumes afterward with
+its original custody and allowances.
+
+A resident sequence selects capture only on its first Message. Later entries
+run the same audience, mode and service admission checks while retaining the
+original consumed-or-armed window. They do not require a new checkpoint profile
+or receive a new reset grant. Predictive and governed successors remain
+incompatible with this live selection.
+
+### Select and observe the operation
+
+Prepare an explicit Next document using the closed contract above:
+`action: "learned_stream_reset"`, a fresh nonzero operation and complete
+`selection`. Use the actual captured checkpoint, independently selected
+review binding and retained targets, all restart-budget fields, and a genuine
+postcheckpoint incident/control frontier. The authenticated client sends only
+documents explicitly supplied by the operator:
+
+```text
+supervise_publication tower-operator-exchange OPERATOR_PROFILE NEXT_REQUEST
+supervise_publication tower-operator-exchange OPERATOR_PROFILE RESET_ACTION
+supervise_publication tower-operator-exchange OPERATOR_PROFILE RESET_ACTION RESET_ACTION
+```
+
+Inspect the Next response. While the configured window has not opened,
+`outside_opportunity` offers no action and performs no pause. Other blocked
+plans remain explicit observations. When eligible, copy the complete returned
+action into `RESET_ACTION`, preserving every coordinate and idempotency key.
+Select that action explicitly; a Next plan never authorizes the client to send
+it automatically. Later explicitly supplied same-key documents observe the
+retained queued/progress/completed result without another operation.
+
+If a separate target restriction is the real postcheckpoint intervention,
+provision the existing independent `narrowing` grant and perform its own
+Next/Narrow workflow first. Use the resulting native control sequence as the
+declared first incident frontier. This is the actual transition exercised by
+the fixture. A synthetic counter increment or an inference from sampled tokens
+does not establish the required incident order.
+
+The client validates all selected request audiences before connecting. For
+each authenticated response it checks the exact envelope identity, original
+registration, complete selection, predecessor, phase, bounded progress and
+completion relationships before printing it or sending a later document.
+Unknown global observations remain Unknown; a queued receipt cannot be
+relabeled as restoration, current eligibility or effect authority. An invalid
+reply emits nothing for that document and ends the sequence.
+
+Every terminal reset outcome consumes the selected window. The service
+resumes normal work only after acknowledged completion with
+`control.restored: true`. Before reacquiring source/time or resuming
+the original generation, the host performs a new independent Stop check.
+It creates a fresh transient generation session at the restored native
+revision. An acknowledged audit refusal, suspension or failed operation ends
+this continuation; it does not create an automatic reset retry or publication.
+
+The command regressions exercise the original numerical fixture through the
+public CLI and real authenticated sockets: explicit Next/Narrow/Next/Reset,
+bounded same-key progress requests, generated output after restore, and separate
+human approve/reject outcomes. Additional cases cover Stop during a partial
+operator frame and incompatible selections before live authority starts.
+Client protocol cases reject premature completion, altered audiences,
+misbound revisions, invented authority/eligibility/global observations and
+malformed authenticated replies before any later request. All remain authored
+source regressions pending the required remote execution gate.
+
 ## Regression and qualification boundary
 
 Native original-owner tests cover grant lifetime, shared finite spending,

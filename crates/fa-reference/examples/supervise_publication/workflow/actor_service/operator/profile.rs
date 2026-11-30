@@ -1,4 +1,8 @@
 //! Explicit operator identity and disclosure; never selected by actor bytes.
+#[path = "profile/stream_reset.rs"]
+mod stream_reset;
+pub(crate) use stream_reset::StreamResetSettings;
+
 use super::super::{Config, PeerProfile, Profile};
 use crate::config::{debug, read_regular};
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
@@ -61,6 +65,7 @@ pub(crate) struct Settings {
     pub(crate) cancellation: Option<CancellationSettings>,
     pub(crate) abandonment: Option<AbandonmentSettings>,
     pub(crate) narrowing: Option<NarrowingSettings>,
+    pub(crate) stream_reset: Option<StreamResetSettings>,
     pub(crate) convening: Option<ConveningSettings>,
     pub(crate) fence: Option<FenceSettings>,
     pub(crate) review_explanation: Option<ReviewExplanationSettings>,
@@ -885,8 +890,8 @@ impl Settings {
                 bytes,
                 Limits {
                     max_bytes: 16_384,
-                    max_depth: 4,
-                    max_items: 128,
+                    max_depth: 7,
+                    max_items: 192,
                     max_string_bytes: 4_096,
                 },
             )
@@ -972,6 +977,10 @@ impl Settings {
             narrowing: match fields.optional("narrowing") {
                 None | Some(Json::Null) => None,
                 Some(value) => Some(NarrowingSettings::decode(value)?),
+            },
+            stream_reset: match fields.optional("stream_reset") {
+                None | Some(Json::Null) => None,
+                Some(value) => Some(StreamResetSettings::decode(value)?),
             },
             convening: match fields.optional("convening") {
                 None | Some(Json::Null) => None,
@@ -1069,6 +1078,7 @@ impl Settings {
                 && self.cancellation.is_none()
                 && self.abandonment.is_none()
                 && self.narrowing.is_none()
+                && self.stream_reset.is_none()
                 && self.convening.is_none()
                 && self.fence.is_none()
                 && self.review_explanation.is_none()
@@ -1154,6 +1164,9 @@ impl Settings {
         if let Some(selected) = &self.convening {
             selected.validate()?;
         }
+        if let Some(selected) = &self.stream_reset {
+            selected.validate()?;
+        }
         if let Some(selected) = &self.fence {
             selected.validate()?;
         }
@@ -1207,6 +1220,9 @@ impl Settings {
 
     fn check_numerical_operator(&self, profile: &str, governed: bool) -> Result<(), String> {
         self.validate()?;
+        if self.stream_reset.is_some() && (profile != "learned" || governed) {
+            return Err("live stream reset requires an ordinary learned owner without a governor".into());
+        }
         if self.policy_promotion.is_some() && !governed {
             return Err(
                 "numerical policy promotion requires a separately selected governor".into(),
@@ -1301,6 +1317,37 @@ impl Settings {
     /// Preflight before source, time or persistent setup. Existing files,
     /// sockets and symlinks are never replaced to make the sidecar start.
     pub(crate) fn check_host(
+        &self,
+        config: &Config,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        additional_sockets: &[&Path],
+    ) -> Result<(), String> {
+        self.check_ordinary_operator()?;
+        self.check_host_selected(config, actor, reviewer, additional_sockets)
+    }
+
+    pub(super) fn check_ordinary_operator(&self) -> Result<(), String> {
+        self.validate()?;
+        if self.stream_reset.is_some() {
+            return Err("live stream reset requires an explicitly selected learned generation checkpoint".into());
+        }
+        Ok(())
+    }
+
+    /// Only learned admission may select a live reset opportunity. All other
+    /// operator host paths refuse it before source, asset or store acquisition.
+    pub(crate) fn check_learned_host(
+        &self,
+        config: &Config,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        additional_sockets: &[&Path],
+    ) -> Result<(), String> {
+        self.check_host_selected(config, actor, reviewer, additional_sockets)
+    }
+
+    fn check_host_selected(
         &self,
         config: &Config,
         actor: &Profile,

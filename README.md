@@ -29,6 +29,15 @@ RCH_REQUIRE_REMOTE=1 rch exec --base HEAD --clean-overlay --no-overlay -- cargo 
 
 The reference now binds explicit tokenizer, policy and model epochs to the entire helper input and tests independent stream-prefix/closure obligations through public APIs. The [373-test execution receipt](artifacts/execution/2026-09-08-input-frontier-receipt.json) records the bounded result and its authentication and performance limits.
 
+A separately selected [live learned-stream reset](docs/LIVE_LEARNED_STREAM_RESET.md)
+now connects an explicit generation checkpoint to authenticated Tower Next/Reset.
+The same original owner pauses at one configured quiet boundary, prepays finite
+replay, checks Stop between reset stages and resumes only after acknowledged
+restoration. Fresh source evidence, helper review and human approval are still
+required for publication. The initial live composition is nonpredictive and
+without a governor. Native, Tower, service and client regression definitions
+are present; required remote compilation and execution remain pending.
+
 A separate [live helper-weight promotion capability](docs/LIVE_CREDIBILITY_PROMOTION.md)
 connects original independent labels to an explicit weight transition on the same
 running publication owner. Both original marginal qualification and the immutable

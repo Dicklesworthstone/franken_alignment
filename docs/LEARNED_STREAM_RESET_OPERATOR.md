@@ -16,6 +16,19 @@ adds exact paired source/history custody through preparation, narrowing,
 initiation and completion. Raw, legacy owned and post-sampling predictive resets
 remain unavailable.
 
+## Reset within the running service
+
+An explicitly selected ordinary nonpredictive learned service can now retain
+its original owner and execute [live Tower Next/Reset](LIVE_LEARNED_STREAM_RESET.md)
+at one configured quiet generation boundary. The independent operator grant
+queues immutable work; the host advances cooperative replay with Stop checks,
+then requires fresh source/helper/human approval before any later publication.
+Its `stream_reset` profile and live schemas are separate from the offline
+capture/initiation/recovery documents below. The existing guarded recovery
+path still owns any acknowledged intent left unresolved after interruption.
+Required remote compilation and execution of the new live regressions remain
+pending.
+
 ## Capture and independent initiation
 
 ### Capture during healthy generation

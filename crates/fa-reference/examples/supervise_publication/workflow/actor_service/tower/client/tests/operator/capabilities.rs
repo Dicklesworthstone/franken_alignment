@@ -171,7 +171,12 @@ fn discovery_requires_exact_schema_labels_registration_and_canonical_grant_limit
     let query = request();
     let original = native.dispatch(&query, true);
     let parsed = accepted(&original, &query);
-    assert_eq!(entries(&parsed).len(), 17);
+    assert_eq!(entries(&parsed).len(),
+        fa_reference::tower::publication::OperatorCapabilityKind::ALL.len());
+    let reset = entries(&parsed).iter().find(|entry|
+        field(entry, &["capability"]).as_str() == Some("stream_reset")).unwrap();
+    assert_eq!(field(reset, &["installed"]).as_bool(), Some(false));
+    assert_eq!(field(reset, &["grant", "state"]).as_str(), Some("withheld"));
     for (from, to) in [
         ("fa.operator-capabilities/1", "fa.operator-capabilities/2"),
         (
