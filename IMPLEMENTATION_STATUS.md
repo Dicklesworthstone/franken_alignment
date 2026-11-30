@@ -1,5 +1,26 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Exercise both promotion ports on one learned owner
+
+Three additional resident regression definitions cover the original numerical
+owner and authenticated Unix operator connection with both separately funded
+promotion ports. A real native-reviewed, human-approved Message establishes
+nonempty execution history before subsequent synthetic committed qualification
+cases and independently held evaluator labels.
+
+The positive case promotes policy, refuses the old helper-weight action and
+old keys, requires fresh current-policy qualification, promotes actual member
+weights and then publishes Finish only through fresh review and a new human
+key. The reverse-order case retains the withdrawn campaign and spent delegation;
+neither promotion changes existing effects or numerical draws. A marginal-only
+selection refuses before command clock, source mutation, owner or listeners.
+
+These complement the existing actual-command admission and native port cases.
+Independent source review checked original stream, source, role, generation,
+qualification and finite-grant behavior. They are authored regressions only:
+required RCH compilation, runtime tests and Clippy remain pending while the
+runner and execution host are unavailable.
+
 ## 2026-11-29 · Prepare both learned-stream reset stages cooperatively
 
 The existing original-owner stream reset can now prepare its intent and

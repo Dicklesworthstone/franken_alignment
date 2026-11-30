@@ -731,6 +731,16 @@ a replacement effect merely because an acknowledgement is missing.
 
 ## Verification scope
 
+Three additional same-owner regression definitions in
+`learned/tests/sequence/evaluated_governed/promotions.rs` exercise both paid
+promotion ports over one authenticated Unix connection after a real learned
+Message. They cover policy-first current-policy qualification and actual weight
+promotion, the reverse order's withdrawn campaign, stale keys and exact retries,
+finite grants, and a fresh reviewed/human-approved Finish. Their committed
+qualification ballots are synthetic protocol fixtures, not detector-quality
+evidence. These sources were independently reviewed but not compiled or run;
+the required RCH runner and execution host are unavailable.
+
 Regression source drives original imported numerical generation, authenticated
 actor and human peers, native congress and separately launched process fixtures.
 It covers all three forecast modes, A/A/Finish continuity, native/process/native

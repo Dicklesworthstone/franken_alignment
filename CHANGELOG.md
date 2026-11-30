@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-29 · Cover both promotion ports on the original learned service
+
+- Exercise policy and helper-weight promotion through one authenticated Unix
+  operator connection after actual learned publication.
+- Cover fresh current-policy qualification, stale saved actions and human keys,
+  exact retries, finite grants, withdrawn campaigns and fresh approved Finish.
+- Add pre-clock marginal-profile refusal; retain concurrent main implementation.
+  Independent source review completed; RCH execution remains pending.
+
 ## 2026-11-29 · Cooperatively prepare learned-stream reset
 
 - Prepare both original stream-reset stages through the existing bounded event
