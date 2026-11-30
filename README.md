@@ -88,8 +88,11 @@ costs and finite service allowances. Exact historical recovery adds no forecast
 or numerical resume. These predictive services also retain
 [topology enforcement on the same accounted owner](docs/MEDIATED_LEARNED_ANDON.md#retain-required-prediction-with-topology-and-accounting):
 atomic startup and sealed recovery preserve all three separate observer/evaluator
-roles and exact paired source/history custody. Predictive campaigns and
-helper-weight promotion remain outside this composition. Source implementation
+roles and exact paired source/history custody. With the original joint policy
+and a paid operator grant, these services also support
+[qualified helper-weight promotion](docs/LIVE_CREDIBILITY_PROMOTION.md#retain-required-forecasts-in-the-live-service)
+without replacing the predictor or renewing its work. Predictive campaigns
+remain outside this composition. Source implementation
 and regression definitions are present; required RCH compilation and execution
 remain pending.
 

@@ -3,7 +3,6 @@
 //! nor recovery may reconstruct its observer or renew its lifetime allowance.
 use super::{
     Config, FileIndependentEvaluator, FileOversight, Loaded, Selection, debug, learned_recovery,
-    operator,
 };
 use fa_reference::Error;
 use fa_reference::action::consequence::delivery::persistent::{
@@ -34,6 +33,9 @@ pub(super) fn required(loaded: &Loaded) -> bool {
 
 /// Campaign transitions still need their own complete predictor contract.
 /// Topology uses the combined original mediated/accounted recovery boundary.
+/// Helper-weight promotion uses the separately funded original native port:
+/// it checks recipe-bound, settled forecast custody at Next and again before
+/// mutation. Admission neither supplies a forecast nor renews its allowance.
 pub(super) fn check_selection(loaded: &Loaded) -> Result<(), String> {
     if required(loaded)
         && (loaded.creation_campaigns.is_some() || loaded.expected_campaigns.is_some())
@@ -42,22 +44,6 @@ pub(super) fn check_selection(loaded: &Loaded) -> Result<(), String> {
             "predictive learned evaluation requires an owner without policy campaigns"
                 .into(),
         );
-    }
-    Ok(())
-}
-
-/// The existing helper-weight replay port rejects required prediction. Refuse
-/// that selected capability before an accounted owner or listener can escape;
-/// successful evaluation cannot manufacture its missing mutation contract.
-pub(super) fn check_operator(
-    loaded: &Loaded,
-    selected: Option<&operator::Selection>,
-) -> Result<(), String> {
-    check_selection(loaded)?;
-    if required(loaded)
-        && selected.is_some_and(|selected| selected.settings.credibility_promotion.is_some())
-    {
-        return Err("predictive learned evaluation does not support credibility promotion".into());
     }
     Ok(())
 }

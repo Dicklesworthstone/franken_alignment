@@ -243,9 +243,13 @@ All selected source/history destinations are checked against the accounting,
 topology, recipe, actor/reviewer and other profile inputs, the authority store
 and every service endpoint before the first clock or storage creation.
 Optional prechecks and the existing operator pair retain their original
-contracts. Predictive campaign governance, predictive helper-weight promotion
-and a separate held-out publication policy still require their own complete
-mutation or qualification contracts and refuse during preflight.
+contracts. The original joint accounting policy and explicitly funded
+helper-weight promotion grant also support required raw/owned prediction.
+The [native settled-forecast boundary](LIVE_CREDIBILITY_PROMOTION.md#retain-required-forecasts-in-the-live-service)
+preserves the original source/history pair and numerical owner. A later release
+must obtain fresh source certification and publication keys after promotion.
+Predictive campaign governance and a separate held-out publication policy
+still require their own complete contracts and refuse during preflight.
 
 ## Evaluate retained topology-protected history
 

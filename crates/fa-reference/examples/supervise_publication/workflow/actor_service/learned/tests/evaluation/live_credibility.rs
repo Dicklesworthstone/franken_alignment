@@ -79,10 +79,24 @@ fn next(selected: &operator::Selection) -> Json {
 
 #[test]
 fn original_joint_learned_service_publishes_only_with_human_key_and_accepts_independent_truth() {
+    run_joint_service(None);
+}
+
+#[test]
+fn raw_and_owned_forecast_services_keep_paid_credibility_separate_from_human_and_truth() {
+    for owned in [false, true] {
+        run_joint_service(Some(owned));
+    }
+}
+
+fn run_joint_service(predictor: Option<bool>) {
     for approve in [false, true] {
         let root = Root::new();
         let config = configured(&root);
         let path = fixture::write(&root, b"allow");
+        if let Some(owned) = predictor {
+            super::super::forecast::install(&root, &path, owned, 60_000);
+        }
         evidence(&root, &config, 1, true, false);
         let mut loaded = recipe::load(&path, &config, true).unwrap();
         let reviewer = fixture::peers(&root, &config);
@@ -122,6 +136,17 @@ fn original_joint_learned_service_publishes_only_with_human_key_and_accepts_inde
                 )
                 .as_bool(),
                 Some(false)
+            );
+            // The original forecast has settled by the independent human
+            // boundary. It neither blocks paid replay nor supplies missing
+            // independently owned attack-conditioned labels.
+            assert_eq!(
+                field(
+                    &plan,
+                    &["result", "value", "knowledge", "value", "block_reason"]
+                )
+                .as_str(),
+                Some("marginal_unqualified")
             );
             assert_eq!(
                 number(
@@ -218,6 +243,20 @@ fn original_joint_learned_service_publishes_only_with_human_key_and_accepts_inde
                 saved.payload,
                 if approve { b"A".to_vec() } else { Vec::new() }
             );
+            assert_eq!(host.action_consistency_required(), predictor.is_some());
+            if let Some(owned) = predictor {
+                assert_eq!(host.owned_learned_action_consistency_required(), owned);
+                let forecast = host.action_consistency_snapshot().unwrap();
+                assert_eq!(forecast.evidence.samples(), 1);
+                assert_eq!(forecast.pending_attempt, None);
+                assert!(!forecast.coverage_lost && !forecast.evidence.crossed());
+                if owned {
+                    let learned = host.learned_action_consistency_snapshot().unwrap();
+                    assert!(learned.work.probe_coordinates > 0);
+                    assert!(learned.retained_source_bytes > 0);
+                    assert!(!learned.has_unreported_work);
+                }
+            }
             assert!(host.credibility_promotion(401).is_err());
             let receipt = read_json(&root.0.join("receipt.json"));
             assert_eq!(
@@ -259,10 +298,26 @@ fn original_joint_learned_service_publishes_only_with_human_key_and_accepts_inde
 
 #[test]
 fn missing_joint_or_numerical_grant_refuses_before_live_learned_owner_work() {
+    check_incomplete_grant(None);
+}
+
+#[test]
+fn predictive_credibility_grants_require_original_joint_and_numerical_funding() {
+    for owned in [false, true] {
+        check_incomplete_grant(Some(owned));
+    }
+}
+
+fn check_incomplete_grant(predictor: Option<bool>) {
     for joint in [false, true] {
         let root = Root::new();
         let config = configured(&root);
         let path = fixture::write(&root, b"allow");
+        let forecast = predictor.map(|owned| {
+            let path = super::super::forecast::install(&root, &path, owned, 60_000);
+            let bytes = fs::read(&path).unwrap();
+            (path, bytes)
+        });
         evidence(&root, &config, 1, true, false);
         let mut loaded = recipe::load(&path, &config, true).unwrap();
         let actor = peers::actor_profile(&root, &config, 1);
@@ -342,5 +397,8 @@ fn missing_joint_or_numerical_grant_refuses_before_live_learned_owner_work() {
         assert!(!selected.peer.socket_path().exists());
         assert!(!root.0.join("never.anchor").exists());
         assert_eq!(fs::read(config.source.path()).unwrap(), source);
+        if let Some((path, bytes)) = forecast {
+            assert_eq!(fs::read(path).unwrap(), bytes);
+        }
     }
 }

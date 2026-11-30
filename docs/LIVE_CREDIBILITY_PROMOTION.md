@@ -335,7 +335,8 @@ publication policy. The complete
 [single-request topology composition](MEDIATED_LEARNED_ANDON.md#use-the-live-learned-service)
 can retain the original source observer alongside this evaluator and operator.
 Its paired source/history custody, fresh certification and original source work
-remain mandatory. Resident evaluated topology, forecasts, campaigns and
+remain mandatory. Resident evaluated topology and required raw/owned forecasts
+use the same complete original composition. Predictive campaigns and separate
 held-out publication qualification remain excluded.
 
 The original independent evaluator must still discover and label actual
@@ -352,6 +353,45 @@ rewritten or retried. See the
 [learned evaluation workflow](LIVE_ANDON_EVALUATION.md#create-an-evaluated-learned-service)
 and [resident contract](RESIDENT_LEARNED_PUBLICATION.md#independent-evaluation-and-andon-accounting)
 for the original scheduling and custody boundaries.
+
+## Retain required forecasts in the live service
+
+Single-request and resident learned commands admit the same paid helper-weight
+grant when their original recipe requires raw or owned pre-output prediction.
+Select joint Andon `/2`, the independent evaluator and the numerically funded
+operator profile above. The predictor stays in the recipe; there is no second
+predictor selection or replacement observer at promotion.
+
+The original native port checks settled, complete, uncrossed forecast evidence
+against the exact recipe and publication policy before spending mutation or
+replay work. `forecast_pending` and `forecast_unavailable` remain explicit
+non-executable Next results. Independent marginal and joint qualification are
+still required, so a healthy forecast alone cannot authorize a weight change.
+
+Between confirmed Messages, an eligible authenticated Promote advances the
+authority/congress cut while retaining the same prediction observer, numerical
+state, accumulated evidence and spent work. The next Message or Finish obtains
+its own new-epoch forecast, fresh source/helper checks and a separate human key.
+Promotion during an already admitted action can invalidate that action; the
+service does not automatically resubmit it or reuse its old approval. Reconnects
+and resident handoffs do not replenish the original operator grant.
+
+The terminal evaluator-retention phase after confirmed publication provides a
+settled command boundary for explicit promotion. Retain the resulting history
+before a later anchored continuation. A precheck during generation is not a
+settled boundary: its request may still have an unanswered forecast, and Next
+must report that pending state without cancelling or replacing it.
+
+Topology-protected services retain their original source observer and paired
+checkpoint contract. Anchored continuation requires the promoted history and
+current independent recovery floors as usual. A predictor-bound policy campaign
+or separate held-out publication activation remains unsupported.
+
+The single-service regression definitions cover raw/owned forecasts, an actual
+authenticated Next during human review, separate approve/reject outcomes and
+independent late truth. Missing joint/numerical funding and incompatible campaign
+selections retain their causal pre-start refusals. These are source-reviewed
+definitions; required remote compilation and execution remain pending.
 
 ## Select a jointly evaluated resident native service
 

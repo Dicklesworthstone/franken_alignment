@@ -466,9 +466,11 @@ Its topology profile requires paired source/history outputs and exact v2
 checkpoint custody on recovery. The graph, predictor and accounting contracts
 share the original atomic creation or sealed recovery; no observer is replaced.
 Campaigns remain excluded. A selected helper-weight `credibility_promotion`
-operator also refuses during preflight,
-even when it has a numerical allowance and the accounting policy is joint;
-that mutation's predictive replay contract is separate. Other supported
+operator requires the original joint policy and explicit numerical replay
+funding. Its native port checks the original settled forecast and lifetime
+evidence before any mutation; see
+[predictive live promotion](LIVE_CREDIBILITY_PROMOTION.md#retain-required-forecasts-in-the-live-service).
+Other supported
 observation/control grants retain their original limits. Held-out publication
 qualification remains outside this evaluated composition.
 
@@ -626,7 +628,8 @@ single-request command accepts `--finish-after-message`. In a resident
 sequence, a final Finish is selected in the manifest. Historical `--evaluate-only`
 supports the same exact source/history pair through the unbound observer as
 described below. Required raw/owned prediction uses the complete combined cursor.
-Predictive campaigns, predictive helper-weight promotion and separate held-out
+Qualified helper-weight promotion retains the same predictor and source custody
+under its separate paid grant. Predictive campaigns and separate held-out
 publication qualification remain excluded.
 
 ## Evaluate recorded learned history

@@ -152,8 +152,12 @@ Predictive evaluated sequences also accept the topology composition below.
 Creation installs the original graph, predictor and accounting together;
 anchored continuation requires the complete combined recovery and paired v2
 source/history checkpoint. One source observer and the original prediction and
-evaluation allowances survive every handoff. Campaigns and helper-weight
-promotion, even with a funded numerical grant, remain excluded before live setup.
+evaluation allowances survive every handoff. With the original joint policy and
+explicit numerical replay funding, the same operator can
+[promote qualified helper weights](LIVE_CREDIBILITY_PROMOTION.md#retain-required-forecasts-in-the-live-service)
+at a settled forecast boundary. The original observer and finite grant survive
+the handoff; later Message/Finish requests need fresh forecasts and publication
+keys at the new authority epoch. Predictive campaigns remain excluded.
 See
 [required prediction with learned evaluation](LIVE_ANDON_EVALUATION.md#keep-required-prediction-with-learned-evaluation)
 for single-request, continuation and historical modes and the qualification

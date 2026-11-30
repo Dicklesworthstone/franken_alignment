@@ -248,7 +248,7 @@ impl Selection {
         inputs.extend(self.history_input.iter().cloned());
         for (index, entry) in entries.iter().enumerate() {
             let loaded = &entry.loaded;
-            predictive::check_operator(loaded, selected_operator)?;
+            predictive::check_selection(loaded)?;
             if (index != 0
                 && (loaded.recovery_anchor.is_some()
                     || loaded.topology.is_some()
@@ -461,7 +461,7 @@ impl Selection {
         let actor = actor.ok_or(USAGE)?;
         self.check_operator_joint(services.0)?;
         mediated::check_selection(loaded, continuing)?;
-        predictive::check_operator(loaded, services.0)?;
+        predictive::check_selection(loaded)?;
         if ((finishing.is_some() || after_message.is_some()) && !continuing)
             || continuing != loaded.recovery_anchor.is_some()
             || continuing != self.history_input.is_some()

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 · Connect predictive publication to live helper-weight promotion
+
+- Admit original raw/owned forecast recipes with the joint Andon policy and
+  explicitly funded live credibility grant in single and resident services.
+- Preserve the native settled-forecast, independent qualification and finite
+  replay/mutation checks, original observer custody and fresh publication keys.
+- Add predictive live Next/independent-evaluation/human-decision controls and
+  causal missing-funding, missing-joint and campaign admission regressions.
+- Independent source review and scoped Rust syntax parsing completed; required
+  RCH execution stopped before Cargo because `rch` is unavailable. No gate closes.
+
 ## 2026-11-29 · Promote qualified helper weights with settled required forecasts
 
 - Admit paid helper-weight replay for exact recipe-owned raw/owned predictors

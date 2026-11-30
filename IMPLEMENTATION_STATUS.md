@@ -1,5 +1,31 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Connect required forecasts to live helper-weight promotion
+
+Single-request and resident learned admission now accepts the original paid
+helper-weight promotion grant with recipe-required raw or owned prediction.
+The original joint Andon policy and explicit numerical replay funding remain
+mandatory. Native Next/Promote checks the exact recipe, settled forecast and
+independent marginal/joint qualification before mutation; service admission
+does not create a predictor, replenish work or change the campaign boundary.
+
+The same prediction observer and numerical owner remain attached across a
+qualified weight change. Later publication still requires a fresh new-epoch
+forecast, source/helper checks and independent human approval. A promotion
+that invalidates an admitted action does not trigger automatic resubmission.
+The original mediated source/history recovery and finite operator grants are
+unchanged. Predictive policy campaigns and held-out activation remain separate.
+
+Single-service regression definitions exercise raw/owned authenticated Next
+during human review, independent late labels and approve/reject outcomes.
+Paired admission cases require original joint policy and numerical funding,
+and preserve campaign refusals before clock/store/listener work. Independent
+source review completed; the four changed Rust files passed syntax parsing
+with the installed nightly rustfmt. The required RCH gate stopped before
+Cargo with `rch: command not found` (exit 127). Compilation, qualified formatting,
+runtime tests and Clippy remain pending; no bead or production gate is closed.
+See [the live predictive grant](docs/LIVE_CREDIBILITY_PROMOTION.md#retain-required-forecasts-in-the-live-service).
+
 ## 2026-11-29 · Retain required forecasts through paid helper-weight promotion
 
 The original finite helper-weight promotion port now supports a learned recipe's

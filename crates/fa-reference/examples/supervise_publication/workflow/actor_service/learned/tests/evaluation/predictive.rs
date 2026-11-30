@@ -313,77 +313,70 @@ fn paid_credibility_operator(root: &Root, actor: &Profile) -> PathBuf {
 }
 
 #[test]
-fn predictive_credibility_grants_refuse_before_owner_or_clock_even_with_joint_funding() {
+fn funded_predictive_credibility_admission_preserves_the_original_campaign_boundary() {
     const GENERATION: u64 = 41;
-    const REFUSAL: &str = "predictive learned evaluation does not support credibility promotion";
     for owned in [false, true] {
-        let root = Root::new();
-        let config = configured(&root);
-        let path = fixture::write(&root, b"allow");
-        let forecast = super::super::forecast::install(&root, &path, owned, 60_000);
-        evidence(&root, &config, 1, true, false);
-        let mut loaded = recipe::load(&path, &config, true).unwrap();
-        let actor = peers::actor_profile(&root, &config, 1);
-        let reviewer = fixture::peers(&root, &config);
-        let (evaluation, accounting) = selected_profile(
-            &root,
-            &config,
-            &mut loaded,
-            &actor,
-            std::process::id().checked_add(100_000).unwrap(),
-            true,
-        );
-        assert!(andon_settings::Settings::read(&accounting).unwrap().joint.is_some());
-        // Required prediction with independent joint evaluation is supported.
-        // The unsupported mutation grant must not disable this ordinary lane.
-        evaluation
-            .check(
-                &config, &loaded, Some(&actor), &reviewer, (None, None),
-                false, None, None, None,
+        for creating in [false, true] {
+            let root = Root::new();
+            let config = configured(&root);
+            let path = fixture::write(&root, b"allow");
+            let forecast = super::super::forecast::install(&root, &path, owned, 60_000);
+            evidence(&root, &config, 1, true, false);
+            let mut loaded = recipe::load(&path, &config, true).unwrap();
+            let actor = peers::actor_profile(&root, &config, 1);
+            let reviewer = fixture::peers(&root, &config);
+            let (evaluation, accounting) = selected_profile(
+                &root,
+                &config,
+                &mut loaded,
+                &actor,
+                std::process::id().checked_add(100_000).unwrap(),
+                true,
+            );
+            assert!(andon_settings::Settings::read(&accounting).unwrap().joint.is_some());
+            let operator_path = paid_credibility_operator(&root, &actor);
+            let operator = operator::Selection::read(&operator_path, GENERATION).unwrap();
+            operator.settings.check_learned_operator().unwrap();
+            assert!(operator.settings.credibility_promotion.is_some());
+            operator.check(&config, &loaded, &actor, &reviewer, None).unwrap();
+            // Paid helper-weight replay is admitted on the complete original
+            // predictor and joint owner. Its grant cannot install a policy-
+            // campaign contract or relabel a recovery expectation as creation.
+            evaluation
+                .check(
+                    &config, &loaded, Some(&actor), &reviewer, (Some(&operator), None),
+                    false, None, None, None,
+                )
+                .unwrap();
+            evaluation
+                .check_sequence_actors(&config, &[&actor], &reviewer, Some(&operator))
+                .unwrap();
+            let requirement = super::super::super::campaigns::decode(
+                br#"{"schema":"fa.policy-campaign-profile/1","cases":16,"input_bytes":1048576,"max_campaigns":8}"#,
             )
             .unwrap();
-        let operator_path = paid_credibility_operator(&root, &actor);
-        let operator = operator::Selection::read(&operator_path, GENERATION).unwrap();
-        operator.settings.check_learned_operator().unwrap();
-        assert!(operator.settings.credibility_promotion.is_some());
-        operator.check(&config, &loaded, &actor, &reviewer, None).unwrap();
-        let error = evaluation
-            .check(
-                &config, &loaded, Some(&actor), &reviewer, (Some(&operator), None),
-                false, None, None, None,
+            loaded.expected_campaigns = Some(requirement);
+            loaded.creation_campaigns = creating.then_some(requirement);
+            let source = fs::read(config.source.path()).unwrap();
+            let source_path = config.source.path().to_path_buf();
+            let store = config.store.clone();
+            let original_forecast = fs::read(&forecast).unwrap();
+            let error = run_retained_with_operator(
+                config, &loaded, &reviewer, &actor, &evaluation, Some(&operator),
+                || panic!("unsupported predictive policy campaign acquired a clock"),
             )
-            .unwrap_err();
-        assert_eq!(error, REFUSAL);
-
-        let mut args =
-            super::super::mediated_topology::command_inputs(&root, &config, &path, &actor);
-        args.extend([
-            "--andon".into(),
-            accounting.display().to_string(),
-            "--evaluator-profile".into(),
-            root.0.join("evaluator.json").display().to_string(),
-            "--retain-history-anchor".into(),
-            root.0.join("never.anchor").display().to_string(),
-            "--operator-profile".into(),
-            operator_path.display().to_string(),
-            "--tower-generation".into(),
-            GENERATION.to_string(),
-        ]);
-        let source = fs::read(config.source.path()).unwrap();
-        let original_forecast = fs::read(&forecast).unwrap();
-        let error = command_with_clock(&args, None, || {
-            panic!("unsupported predictive credibility grant acquired a clock")
-        })
-        .unwrap_err();
-        assert!(error.contains(REFUSAL), "{error}");
-        assert!(!config.store.exists());
-        assert!(!actor.socket.exists());
-        assert!(!reviewer.socket(1).exists());
-        assert!(!crate::workflow::control::socket_path(&reviewer, 1).exists());
-        assert!(!operator.settings.socket.exists());
-        assert!(!evaluation.peer.socket_path().exists());
-        assert!(!root.0.join("never.anchor").exists());
-        assert_eq!(fs::read(config.source.path()).unwrap(), source);
-        assert_eq!(fs::read(forecast).unwrap(), original_forecast);
+            .err()
+            .expect("policy campaigns still require their own complete predictor contract");
+            assert!(error.contains("without policy campaigns"), "{error}");
+            assert!(!store.exists());
+            assert!(!actor.socket.exists());
+            assert!(!reviewer.socket(1).exists());
+            assert!(!crate::workflow::control::socket_path(&reviewer, 1).exists());
+            assert!(!operator.settings.socket.exists());
+            assert!(!evaluation.peer.socket_path().exists());
+            assert!(!root.0.join("retained.anchor").exists());
+            assert_eq!(fs::read(source_path).unwrap(), source);
+            assert_eq!(fs::read(forecast).unwrap(), original_forecast);
+        }
     }
 }
