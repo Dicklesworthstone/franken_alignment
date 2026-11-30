@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 · Exercise live predictive promotion and anchored successors
+
+- Add raw/owned actual-command regression definitions for independently labeled
+  original cases, authenticated qualified promotion and subsequent Message/Finish.
+- Check stale predecessor refusal, exact retry after reconnect, fixed mutation
+  and replay allowances, and promotion while live evidence is absent.
+- Retain the original six sampled draws/four forecasts and fresh human decisions;
+  pair successful promotion with insufficient-replay and rejected-Finish cases.
+- Independent source/custody review completed; compilation, runtime execution,
+  formatting and required RCH qualification remain pending.
+
 ## 2026-11-29 · Keep required forecasts through live Andon window registration
 
 - Admit paid original-recipe raw/owned predictor replay for immutable accounting

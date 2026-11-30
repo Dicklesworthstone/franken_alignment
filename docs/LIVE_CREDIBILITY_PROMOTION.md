@@ -390,8 +390,21 @@ or separate held-out publication activation remains unsupported.
 The single-service regression definitions cover raw/owned forecasts, an actual
 authenticated Next during human review, separate approve/reject outcomes and
 independent late truth. Missing joint/numerical funding and incompatible campaign
-selections retain their causal pre-start refusals. These are source-reviewed
-definitions; required remote compilation and execution remain pending.
+selections retain their causal pre-start refusals.
+
+Additional recovered-command definitions use explicitly prepared original
+history with controlled public-reducer ballots, then obtain independent labels
+through the actual service. An authenticated operator rejects a stale predecessor,
+promotes at terminal evaluator retention, and retries exactly after reconnect
+without another mutation or replay debit. A subsequent actual anchored
+Message/Finish sequence requires fresh forecasts and human decisions. A rejected
+Finish still withholds its effect; an insufficient replay grant leaves promotion
+unentered while ordinary continuation remains usable.
+
+The complete fixture retains three Messages, six sampled draws and four
+forecasts across these commands. These are independently source-reviewed
+definitions, not executed qualification or evidence of predictor/helper quality.
+Required remote compilation and execution remain pending.
 
 ## Select a jointly evaluated resident native service
 

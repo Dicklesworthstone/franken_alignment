@@ -1,5 +1,34 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Exercise predictive promotion through actual anchored commands
+
+Two additional command regression definitions exercise required raw and owned
+prediction through independently evaluated helper-weight promotion and useful
+anchored continuation. Their explicitly prepared original Message contains real
+numerical/forecast/publication history and two controlled public-reducer cases;
+independent labels remain absent until the actual recovered service starts.
+These fixture ballots and truth labels make no calibration or quality claim.
+
+The recovered singleton Message uses native helper inference and a separate
+human decision. Its retained evaluator supplies the original benign/violation
+strata, while a separate authenticated operator rejects a stale predecessor,
+promotes at the settled terminal boundary, and retains the same finite grant
+across reconnect and exact retry. Removing live evidence before promotion
+cannot make that accounting/weight transition reopen it.
+
+A later actual anchored Message/Finish sequence retains the original three
+Messages, six sampled draws and four forecasts. New-epoch source/helper checks
+and separate human approvals remain required; the rejected-Finish twin records
+no Finish effect. A one-event replay allowance refuses promotion without spending
+the operation or preventing ordinary anchored continuation.
+
+Independent source/API/custody reviews completed against the concurrent topology
+and governed-reset changes. The execution workspace remained unavailable, so
+these new definitions have not been parsed, compiled or executed. Required RCH
+qualification, formatting and Clippy remain pending. No bead or production gate
+is closed. Sources: `learned/tests/sequence/evaluation/predictive_promotion.rs`
+and its original-history/operator fixtures.
+
 ## 2026-11-29 · Register Andon windows without replacing required prediction
 
 The original paid accounting-window port now admits raw and owned predictors

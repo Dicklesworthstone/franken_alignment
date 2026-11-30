@@ -27,6 +27,8 @@ mod transport;
 mod predictive;
 #[path = "evaluation/live.rs"]
 mod live;
+#[path = "evaluation/predictive_promotion.rs"]
+mod predictive_promotion;
 
 const CHILD: &str =
     "workflow::actor_service::learned::tests::resident_sequence::evaluation::evaluator_process";
