@@ -1,6 +1,8 @@
 //! Independent evaluation and policy governance on one resident learned owner.
 //! Real peers, numerical promotion, old-case labels and anchored recovery test
 //! composition; these imported fixtures do not establish model qualification.
+#[path = "evaluated_governed/credibility.rs"]
+mod credibility;
 #[path = "evaluated_governed/promotions.rs"]
 mod promotions;
 
