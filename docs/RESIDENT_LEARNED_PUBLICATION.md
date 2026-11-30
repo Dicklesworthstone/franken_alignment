@@ -182,10 +182,11 @@ selected joint `fa.native-andon-operator/2` accounting with nonpredictive recipe
 without a held-out joint publication guard. Joint creation installs the complete
 original `JointPromotionPolicy` in the same first image as the campaign,
 evaluation and numerical contracts, including when topology is selected. It
-does not create prior qualification or issue a helper-weight promotion grant.
-Concurrent credibility-promotion and offline activation retain their separate
-workflows. Unsupported mode checks happen before model and helper assets are
-loaded.
+does not create prior qualification. A separately selected, numerically funded
+`credibility_promotion` operator grant can now remain beside the policy-promotion
+grant on that same joint-accounted owner. Marginal accounting cannot provision
+that capability. Offline activation retains its separate workflow; unsupported
+mode checks happen before model and helper assets are loaded.
 
 The evaluator's credentials must be disjoint from the governor as well as the
 actor, human/Stop and operator. All selected profiles, current and future recipe
@@ -237,6 +238,38 @@ for independent Request, Approve and paid Promote, and
 [the evaluator protocol](LIVE_ANDON_EVALUATION.md#assess-a-completed-review-while-service-continues)
 for original case assessment. Historical `--evaluate-only` remains a separate
 mode and never retains a live governor.
+
+#### Promote current-policy helper weights in the same invocation
+
+Select the complete original joint `fa.native-andon-operator/2` accounting
+profile and opt in to both `policy_promotion` and `credibility_promotion` in the
+existing operator profile. Each grant requires its own
+`numerical_replay_events` allowance in addition to its query and replay limits;
+funding one cannot pay for the other. The original operator retains each
+noncloneable custodian through Message/Finish handoffs. Reconnects, independent
+labels and policy promotion do not issue replacement grants.
+
+The helper-weight `next` and `promote` operations use the current policy's
+original marginal qualification and full joint replay. A policy change makes a
+previous weight plan stale. Cases from the old policy remain available for
+independent assessment and historical accounting, but cannot qualify the new
+policy's helpers. Fresh outcomes must satisfy the same original joint contract
+before the sole entered helper-weight transition can proceed.
+
+The converse also holds: reweighting changes the congress and authority cut, so
+a policy campaign approved against the earlier cut becomes stale. Request and
+approve a campaign against the intended current cut; neither a fresh query nor
+a manually changed predecessor repairs an old approval. A stale refusal leaves
+the unentered operation available without restoring spent queries. An entered
+promotion spends its own finite operation and numerical allowance even if it
+fails; exact retries only return its retained historical result.
+
+Both successful changes withdraw old review keys according to their original
+native transitions. Neither authorizes another release. A later publication
+still requires fresh source checks, congress review and a separate human key.
+See [live helper-weight promotion](LIVE_CREDIBILITY_PROMOTION.md#combine-with-independent-policy-governance)
+for the two-grant contract. Source and regression coverage are present;
+compilation and runtime qualification remain pending the required RCH runner.
 
 ## Other resident governance selections
 

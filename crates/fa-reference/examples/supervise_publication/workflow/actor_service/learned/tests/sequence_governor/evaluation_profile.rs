@@ -3,6 +3,9 @@
 //! and contract check, then deliberately overflows its deadline before creating
 //! an owner. The recovery checks below stop at a named asset and make no claim
 //! that a selected historical receipt or effective policy has been replayed.
+#[path = "evaluation_profile/credibility.rs"]
+mod credibility;
+
 use super::*;
 use super::super::super::evaluation_tests::{
     accounting_file, peer_file, with_joint_policy,

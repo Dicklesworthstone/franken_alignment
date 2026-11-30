@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-29 · Retain both learned promotion capabilities
+
+- Admit a separate helper-weight promotion grant alongside live learned policy
+  governance when original joint Andon accounting and both numerical budgets
+  are explicitly selected.
+- Reuse original owner/grant custody, current-policy marginal and joint
+  qualification, complete campaign stamps and independent publication keys.
+- Add two actual-command admission regressions and two native composition
+  regressions, including useful post-promotion publication and causal refusals.
+- Independent source review completed; required compilation, execution,
+  formatting and canonical RCH qualification remain pending after workspace loss.
+
 ## 2026-11-28 · Compose joint learned accounting with live policy governance
 
 - Admit explicit joint Andon `/2` accounting with the original independent

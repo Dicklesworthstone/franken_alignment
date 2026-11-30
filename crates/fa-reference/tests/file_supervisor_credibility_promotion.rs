@@ -26,6 +26,9 @@ use fa_reference::round::Verdict;
 mod fixture;
 use fixture::*;
 
+#[path = "file_supervisor_credibility_promotion/governed.rs"]
+mod governed;
+
 fn plan(result: FileCredibilityPromotionPlanResult) -> FileCredibilityPromotionPlan {
     let Ok(Knowledge::Known { value, basis }) = result else {
         panic!("expected original promotion plan: {result:?}");

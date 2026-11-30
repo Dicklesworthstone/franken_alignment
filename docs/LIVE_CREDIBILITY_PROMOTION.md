@@ -137,6 +137,36 @@ Owners requiring action-consistency forecasts remain unsupported even with this
 allowance. A replay grant does not install missing independent predictors or
 reconstruct missing role custody.
 
+## Combine with independent policy governance
+
+A nonpredictive resident learned service can retain this capability while a
+separate governor approves policy campaigns and a separate policy-promotion
+grant applies them. Creation and explicitly anchored recovery require the
+original joint Andon `/2` contract and independent evaluator, with separately
+funded numerical replay in both operator grants. The command checks these
+requirements before model/helper intake or live role creation. Existing
+marginal-only services remain supported when helper-weight promotion is omitted.
+
+The same original owner and evaluator survive both kinds of change. Policy
+promotion does not reset the helper-weight query or operation counters, and
+helper-weight promotion does not reset the policy grant. Native qualification
+uses only independently labeled cases from the current publication policy.
+Historical labels remain historical, even when they arrive after the change.
+The complete original joint policy and replay ceilings still apply.
+
+A policy promotion invalidates an earlier helper-weight predecessor. A
+helper-weight promotion invalidates an earlier policy campaign's complete
+history stamp, including its congress generation. Re-querying can expose that
+staleness but cannot manufacture fresh approval. Exact retries of acknowledged
+operations retain their original receipt and perform no new transition.
+
+The [resident learned command](RESIDENT_LEARNED_PUBLICATION.md#promote-current-policy-helper-weights-in-the-same-invocation)
+uses the existing profile fields and Tower verbs. This composition adds no new
+authority type, journal format, source bypass or effect key. Required remote
+compilation and execution remain pending; the paired source regressions cover
+current-policy qualification, stale campaigns, finite grants and fresh
+two-key publication.
+
 ## Select the live Tower operator capability
 
 The existing Linux operator endpoint can retain this grant on the same live

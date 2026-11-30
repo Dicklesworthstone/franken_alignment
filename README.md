@@ -50,6 +50,15 @@ publication after promotion requires fresh identity, source, helper review and
 human approval. New service and numerical regression definitions remain pending
 required remote compilation and execution.
 
+Joint resident learned services can also retain [independent policy governance
+and qualified helper-weight promotion together](docs/RESIDENT_LEARNED_PUBLICATION.md#promote-current-policy-helper-weights-in-the-same-invocation).
+Each original operator grant has its own finite queries, entered operation and
+numerical replay budget. Policy changes require fresh current-policy evidence
+for reweighting; reweighting invalidates campaigns approved at the earlier
+congress cut. Both transitions preserve the separate source/helper/human
+publication requirements. The source and regression definitions are present;
+required RCH compilation and execution remain pending.
+
 Single-request learned services also compose
 [topology enforcement with live independent evaluation](docs/MEDIATED_LEARNED_ANDON.md#use-the-live-learned-service).
 Creation retains the original source observer and evaluator beside the same

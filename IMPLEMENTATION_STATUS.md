@@ -1,5 +1,31 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Compose learned policy and helper-weight promotion
+
+Explicitly jointly evaluated resident learned creation and anchored recovery
+can retain both the independently governed policy-promotion grant and a separate
+helper-weight promotion grant on the same original numerical owner. Admission
+requires the complete original joint Andon /2 contract and independently funded
+numerical replay for each selected grant before model/helper assets or roles.
+Marginal accounting remains supported when helper-weight promotion is omitted.
+
+Both native ports keep their original finite custody. Policy changes stale an
+old weight plan and require independent current-policy qualification; changing
+helper weights stales a campaign approved at the earlier congress/authority cut.
+Neither transition renews the other grant or supplies the next effect's keys.
+No journal format, dependency, native authority rule or claim boundary changes.
+
+Two new command admission regression definitions pair valid creation/recovery
+selections with missing-joint and missing-budget refusals, preserving canonical,
+staged and independent-anchor bytes. Two native original-owner regressions cover
+policy promotion, fresh qualifying outcomes, actual helper-weight promotion,
+fresh two-key publication, stale campaign rejection and historical exact retries.
+Independent source review is complete. Compilation, test execution, formatting
+and the canonical gate are pending: the required RCH runner was unavailable,
+and the workspace disconnected during source preparation. The changes were
+reviewed and committed through GitHub. No bead or production gate is closed.
+See [the resident contract](docs/RESIDENT_LEARNED_PUBLICATION.md#promote-current-policy-helper-weights-in-the-same-invocation).
+
 ## 2026-11-28 · Retain joint accounting during learned policy governance
 
 Resident learned publication can now combine explicit joint Andon `/2`

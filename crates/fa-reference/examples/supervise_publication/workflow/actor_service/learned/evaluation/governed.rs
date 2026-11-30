@@ -10,7 +10,7 @@ use crate::workflow::actor_service::governor::Settings as GovernorSettings;
 use fa_reference::action::consequence::delivery::persistent::observed::governance::campaigns::FilePolicyGovernor;
 use std::path::{Path, PathBuf};
 
-const INVALID: &str = "governed learned evaluation requires original marginal or joint Andon accounting, an independent evaluator and governor, and a numerical policy-promotion operator; predictive recipes, held-out publication guards and concurrent helper-weight promotion require their own composition";
+const INVALID: &str = "governed learned evaluation requires original marginal or joint Andon accounting, an independent evaluator and governor, and a numerical policy-promotion operator; predictive recipes and held-out publication guards require their own composition";
 
 impl Selection {
     /// Check every independent peer before numerical or helper assets. Distinct
@@ -25,10 +25,16 @@ impl Selection {
     ) -> Result<(), String> {
         if config.profile.delivery.clock_domain != crate::config::CLOCK_DOMAIN
             || selected_operator.settings.policy_promotion.is_none()
-            || selected_operator.settings.credibility_promotion.is_some()
         {
             return Err(INVALID.into());
         }
+        // Both grants stay with the original numerical owner. A separately
+        // funded helper-weight grant requires the immutable joint evaluation
+        // policy at bootstrap/recovery, not qualification supplied by the
+        // governor. Its native Next/Promote paths recheck the current policy's
+        // independent evidence after every policy or congress transition.
+        self.check_operator_joint(Some(selected_operator))?;
+        selected_operator.settings.check_governed_learned_operator()?;
         if self.history_input.is_none() {
             self.settings.creation()?;
         }
