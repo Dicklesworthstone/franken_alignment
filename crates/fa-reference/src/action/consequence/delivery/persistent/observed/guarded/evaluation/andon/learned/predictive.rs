@@ -155,7 +155,7 @@ impl FileOversight {
     }
 }
 
-fn check_configuration(
+pub(super) fn check_configuration(
     guards: &FileGuardSet,
     prediction: &FileAndonPredictor,
     config: &FileLearnedConfig,
@@ -169,7 +169,7 @@ fn check_configuration(
     Ok(())
 }
 
-fn check_history(events: &[Event], prediction: &FileAndonPredictor) -> Result<(), Error> {
+pub(super) fn check_history(events: &[Event], prediction: &FileAndonPredictor) -> Result<(), Error> {
     for event in events {
         match event {
             Event::Credibility(CredibilityEvent::EnableHeldOutJoint(_)) => {

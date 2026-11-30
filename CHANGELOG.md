@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 · Combine required prediction with mediated learned accounting
+
+- Install required raw/owned prediction, topology and marginal/joint Andon
+  evaluation in one original reserved learned bootstrap.
+- Recover through one sealed cursor with exact predictor, graph, accounting,
+  anchor and guard requirements before fresh roles, historical reads or Stop.
+- Preserve original source-checkpoint continuity, numerical and prediction
+  spending, costs, unresolved effects and independent publication keys.
+- Add native positive/causal-negative regression definitions and sealed-cursor
+  compile-fail examples; required RCH compilation and execution remain pending.
+
 ## 2026-11-29 · Run explicit stream reset in the learned publication service
 
 - Admit one checkpoint-bound quiet reset opportunity with finite independent

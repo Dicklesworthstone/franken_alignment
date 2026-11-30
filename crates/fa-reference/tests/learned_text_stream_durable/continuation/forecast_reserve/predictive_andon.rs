@@ -21,6 +21,9 @@ use fa_reference::action::consequence::oversight::{
 use fa_reference::round::review::andon::{AndonBudget, LedgerIdentity};
 use std::cell::Cell;
 
+#[path = "predictive_andon/mediated.rs"]
+mod mediated;
+
 fn protocol() -> EvaluationProtocol {
     EvaluationProtocol {
         domain: 31,

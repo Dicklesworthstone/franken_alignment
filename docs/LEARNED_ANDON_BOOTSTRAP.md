@@ -78,6 +78,12 @@ work and exhausted-capacity terminal Stop. The source was reviewed; compilation
 and execution remain pending because the required RCH runner is unavailable.
 These synthetic forecast and review fixtures do not establish detector quality.
 
+Required forecasts can also retain topology enforcement through the
+[complete predictive mediated constructor](MEDIATED_LEARNED_ANDON.md#retain-required-prediction-with-topology-and-accounting).
+It installs the graph, predictor and independent accounting in one first image
+and returns all separate roles together. The narrower constructors keep their
+existing mode checks; no observer is dropped to admit a recipe.
+
 ## Preserve the original bootstrap and accounting boundaries
 
 The [mediated accounting composition](MEDIATED_LEARNED_ANDON.md) installs the

@@ -153,6 +153,13 @@ nonpredictive recovery remains unchanged. The six predictive accounting
 regression definitions are source evidence only; required RCH compilation,
 runtime tests and Clippy remain pending.
 
+For a topology-protected predictive history, use the
+[sealed predictive mediated accounted cursor](MEDIATED_LEARNED_ANDON.md#retain-required-prediction-with-topology-and-accounting).
+It binds both original/current topology and the exact predictor in addition to
+the complete accounting contract. All three observer/evaluator roles are returned
+only after the same original Fence; independent source-checkpoint continuity is
+still required before fresh publication.
+
 ## Continue through the live operator
 
 The paired `--andon` / `--evaluator-profile` learned command composes this cursor

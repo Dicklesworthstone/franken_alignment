@@ -43,10 +43,44 @@ helper judgment or human approval. The graph starts uncertified. Each actual
 publication still follows the original topology/source checks and both review
 keys. Configuring a joint policy does not qualify a candidate helper weight set.
 
-Required raw or owned predictors and recipe-owned held-out joint publication
-policies remain outside this composition. Their separate observer or evaluation
-contracts cannot be dropped to make bootstrap succeed. Existing plain and
-marginal mediated APIs retain their original behavior.
+The nonpredictive constructors retain their original mode checks. Required raw
+or owned forecasts use the complete predictive constructor below; their separate
+observer cannot be discarded. Recipe-owned held-out joint publication policies
+remain outside this composition.
+
+## Retain required prediction with topology and accounting
+
+A learned recipe requiring a raw or owned pre-output forecast can install all
+three contracts through
+`create_predictive_mediated_andon_guarded_with_learned_generation_reserved`.
+In addition to the original graph, evaluation protocol, accounting configuration,
+learned recipe and reserve, select the exact `FileAndonPredictor` and optional
+original joint policy. `None` requires marginal accounting; it cannot downgrade
+an already selected joint history.
+
+The original prepared bootstrap checks the complete recipe and event capacity
+before creating storage. Its first canonical replacement contains the predictor,
+uncertified graph, independent evaluation and Andon configuration together.
+`FileMediatedRoles` returns separate topology, consistency, evaluator and human
+custody. A forecast is not an independent label, a declared graph is not a fresh
+source certificate, and none of these roles supplies the other publication key.
+
+Recovery uses
+`begin_open_predictive_mediated_andon_guarded_anchored_with_learned_generation`
+and the sealed `FilePredictiveMediatedAndonLearnedRecovery`. Supply the complete
+independent accounting and topology requirements, exact raw/owned predictor,
+evaluation protocol, learned recipe and retained anchor. The single original
+cursor binds the predictor, original/current graph, availability, guard inventory,
+accounting windows, joint policy and all independent floors. It rechecks them at
+Ready and before every historical selector, Stop conversion or finalizer.
+Missing or changed custody cannot select a weaker recovery path.
+
+Successful finalization preserves numerical and prediction spending, original
+labels and costs, and unresolved effects. It acknowledges the original Fence
+before issuing fresh separate roles. The caller must still bind the independently
+retained v2 topology-source checkpoint to that same history, preserve source
+work and obtain a fresh cut. Recovery does not revive old forecasts or approvals.
+The native nonpredictive APIs and journal format remain unchanged.
 
 ## Recover one original history under complete independent expectations
 

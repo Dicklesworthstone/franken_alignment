@@ -1,5 +1,31 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Retain prediction, topology and Andon on one learned owner
+
+The native learned bootstrap can now install the exact required raw or owned
+predictor, original uncertified topology, independent marginal or joint
+evaluation, Andon accounting, complete guards and terminal reserve in one
+acknowledged first image. It returns separate topology, consistency, evaluator
+and human custody; no role supplies another role's evidence or effect authority.
+
+A sealed combined recovery wrapper retains one original numerical cursor.
+The independent recipe/predictor, initial and current graphs, availability,
+accounting windows, optional joint policy, original anchor and all guard/floor
+requirements must agree before Ready and every historical selector or finalizer.
+The original Fence precedes fresh roles; Stop-only finalization returns none.
+Spent numerical/prediction work, labels, costs and unresolved effects survive.
+The separately retained source checkpoint still controls source continuity and
+fresh cut certification. Existing narrower APIs retain their mode checks.
+
+Native regression definitions pair useful forecast-bound learned publication
+and independent labels with exact recovery, delayed original-window accounting
+and changed-contract refusals. Compile-fail examples preserve the sealed cursor.
+Independent source review checked the combined original-owner boundary; required
+RCH compilation, runtime tests, formatting and Clippy remain pending because
+the runner is unavailable and the execution workspace disconnected. No bead or
+production gate is closed. See the
+[combined native contract](docs/MEDIATED_LEARNED_ANDON.md#retain-required-prediction-with-topology-and-accounting).
+
 ## 2026-11-29 · Service authenticated learned-stream reset in live publication
 
 The learned publication command can now select one explicit checkpoint and

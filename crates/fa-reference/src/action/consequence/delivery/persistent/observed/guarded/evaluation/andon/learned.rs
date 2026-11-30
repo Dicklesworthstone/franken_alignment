@@ -2,6 +2,7 @@
 //! One lock, one numerical reconstruction and one acknowledged finalization.
 mod mediated;
 pub mod predictive;
+mod predictive_mediated;
 use super::super::super::{
     FileOversight, FileOversightProfile, FileOversightRoles, JournalError,
     anchored::FileHistoryAnchor, learned::check_profile, learned_recovery::check_recovery_reserve,
@@ -29,6 +30,7 @@ use crate::action::consequence::delivery::{
 };
 use crate::action::consequence::oversight::credibility::EvaluationProtocol;
 pub use mediated::FileMediatedAndonLearnedRecovery;
+pub use predictive_mediated::FilePredictiveMediatedAndonLearnedRecovery;
 use std::{fmt, path::Path};
 
 /// A sealed original learned recovery with independently retained evaluation,
