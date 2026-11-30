@@ -107,8 +107,39 @@ The preview uses the original source, consistency and decoder admission checks.
 An interrupted source or paused native decoder therefore cannot spend mutation
 or numerical allowance merely by attempting registration. Correcting the original
 admission condition permits a fresh plan under the same remaining grant.
-Action-predictor custody is not supplied by a numerical replay allowance; new
-registrations on owners that require it remain explicitly unsupported.
+Action-predictor custody is not supplied by a numerical replay allowance.
+Required raw/owned predictors already pinned by the original learned recipe can
+use the complete retained replay path below; standalone or substituted predictor
+sources remain unsupported.
+
+## Retain required prediction during window registration
+
+The paid native port and existing live `andon_window` operator grant accept an
+original learned recipe's required raw or owned pre-output predictor. The exact
+recipe, predictor configuration and source mode must match the retained owner.
+The existing source and decoder admission checks still run before operation or
+replay spending. A paused decoder, unresolved numerical intent or interrupted
+source cannot use the accounting grant to resume work.
+
+Registration preserves the original forecast, including its request, deadline,
+pending status, accumulated likelihood evidence, consumed jobs, owned source
+inventory and numerical work. It changes only the journal revision. The same
+observer and generation handle continue under their original limits; no new
+forecast, evaluator label, helper weight, authority epoch or publication key is
+created.
+
+This accounting operation remains useful after prediction jobs are exhausted or
+forecast coverage has been lost. Such states remain exhausted or unusable after
+registration. A delayed independent label can be charged to its original newly
+registered occurrence window without creating permission for another forecast
+or publication. The original period's price, allowance and accumulated charges
+remain immutable, and registration cannot clear its calibration incident.
+
+The live profile still requires explicit `numerical_replay_events` covering the
+complete acknowledged journal plus the proposed registration. Exact retries and
+already-present windows retain their original no-replay behavior. Select the
+usual learned evaluation/operator command and put prediction in its original
+recipe; no additional command flag or new journal schema is required.
 
 ## Recover the exact extended inventory
 
@@ -122,6 +153,21 @@ independent assessments. An incomplete or altered current-window inventory
 refuses; a new empty ledger or the registration receipt cannot replace that
 source history. Recovery issues its own fresh evaluator custody and does not
 resurrect a live registration grant.
+
+## Predictive regression boundary
+
+Five additional native/Tower regression definitions cover original partial
+forecast continuation through registration and Message/Finish, missing-window
+late labels, finite replay and native-admission refusals, lost coverage, and
+exhausted forecast jobs. Two live-service definitions use the actual authenticated
+Tower client with raw/owned prediction, explicit registration/retry/reconnect,
+separate human approve/reject outcomes and independent late evaluation.
+
+These new sources were independently reviewed, including compatibility with
+the concurrent topology-control integration. The execution workspace became
+unavailable before the new syntax/format pass could start. Compilation, runtime
+tests, Clippy and qualified RCH execution remain pending. The older execution
+results below do not qualify this new predictive composition.
 
 ## Verification boundary
 

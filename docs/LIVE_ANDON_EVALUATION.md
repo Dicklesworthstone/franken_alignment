@@ -474,6 +474,11 @@ Other supported
 observation/control grants retain their original limits. Held-out publication
 qualification remains outside this evaluated composition.
 
+The explicitly funded `andon_window` grant also supports these same raw/owned
+recipes. It can register a missing original accounting window while preserving
+even a pending or exhausted forecast. It supplies no observation or publication
+authority; see the [predictive window contract](LIVE_ANDON_WINDOW_REGISTRATION.md#retain-required-prediction-during-window-registration).
+
 The accompanying single-request and resident regression definitions cover both
 predictor modes and both accounting modes, actual original numerical output,
 late independent labels, approval/rejection/Hold, partial evaluator Stop,

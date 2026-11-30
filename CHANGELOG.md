@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 · Keep required forecasts through live Andon window registration
+
+- Admit paid original-recipe raw/owned predictor replay for immutable accounting
+  windows through the existing native port and live Tower operator.
+- Preserve pending forecasts, exhausted/lost prediction state, numerical work,
+  original-window costs and all authority/evaluation coordinates.
+- Add five native/Tower and two authenticated live-service regression definitions
+  for useful continuation, late accounting, finite custody and human-key refusal.
+- Independent source review completed; the execution workspace disconnected
+  before new syntax/format checks, and required RCH qualification remains pending.
+
 ## 2026-11-29 · Retain independent governance through live learned reset
 
 - Admit one original first-Message reset in newly created nonpredictive governed

@@ -25,7 +25,9 @@ impl FileActorSupervisor<FileOversight> {
 
     /// Explicitly fund full native/learned history reconstruction for the sole
     /// new registration. Exact existing-window observations and cached retries
-    /// perform no replay. This grants no action-predictor custody.
+    /// perform no replay. Required raw/owned prediction must already belong to
+    /// the original learned recipe. Registration preserves its pending forecast,
+    /// evidence and spent work; it supplies no predictor custody or effect right.
     pub fn andon_window_port_with_numerical_budget(
         &self,
         budget: AndonBudget,
@@ -225,7 +227,9 @@ impl FileSupervisorAndonWindowPort {
                 _ => FileAndonWindowError::Unsupported,
             });
         }
-        if !already_registered && owner.host.decoder_required() {
+        if !already_registered
+            && (owner.host.decoder_required() || owner.host.action_consistency_required())
+        {
             let events = replay_events(&before).ok_or(FileAndonWindowError::Capacity)?;
             let allowance = grant
                 .remaining_numerical_replay_events
@@ -358,10 +362,24 @@ fn blocked(
     }
     // These gates apply only to a NEW event. The native exact-window fast path
     // is read-only even after a Fence or pause, and needs no numerical replay.
-    if host.action_consistency_required()
-        || (host.decoder_required() && grant.remaining_numerical_replay_events.is_none())
-    {
+    let numerical = host.decoder_required() || host.action_consistency_required();
+    if numerical && grant.remaining_numerical_replay_events.is_none() {
         return Ok(Some(NumericalReplayUnsupported));
+    }
+    if host.action_consistency_required() {
+        // A window changes accounting configuration, not authority or forecast
+        // eligibility. Preserve even pending/exhausted/lost prediction exactly;
+        // late original labels must not require a new usable prediction job.
+        // The native source/decoder gate below still refuses interrupted source,
+        // paused generation or an unresolved numerical intent before any debit.
+        match host.check_recipe_forecast_replay() {
+            Ok(()) => {}
+            Err(JournalError::Contract(Error::Binding)) => {
+                return Ok(Some(NumericalReplayUnsupported));
+            }
+            Err(JournalError::Contract(_)) => return Ok(Some(NativeAdmissionUnavailable)),
+            Err(error) => return Err(native_error(error)),
+        }
     }
     let Some(events) = replay_events(state) else {
         return Ok(Some(ReplayLimit));
@@ -369,7 +387,7 @@ fn blocked(
     if events > grant.max_replay_events {
         return Ok(Some(ReplayLimit));
     }
-    if host.decoder_required()
+    if numerical
         && grant
             .remaining_numerical_replay_events
             .as_ref()

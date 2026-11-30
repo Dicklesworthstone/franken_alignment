@@ -109,6 +109,11 @@ remain outside this composition. Source implementation
 and regression definitions are present; required RCH compilation and execution
 remain pending.
 
+Those predicted learned owners can also retain the paid
+[Andon window-registration grant](docs/LIVE_ANDON_WINDOW_REGISTRATION.md#retain-required-prediction-during-window-registration).
+It can add a missing original accounting period for delayed labels while
+preserving pending forecasts, spent work, old charges and all publication keys.
+
 Single-request learned services also compose
 [topology enforcement with live independent evaluation](docs/MEDIATED_LEARNED_ANDON.md#use-the-live-learned-service).
 Creation retains the original source observer and evaluator beside the same

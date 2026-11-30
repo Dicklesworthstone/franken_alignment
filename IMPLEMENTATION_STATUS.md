@@ -1,5 +1,38 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Register Andon windows without replacing required prediction
+
+The original paid accounting-window port now admits raw and owned predictors
+bound by the exact original learned recipe. It preserves the native source and
+decoder admission checks, complete-history replay debit, immutable budget and
+single-operation custody. The extracted recipe-binding check leaves every
+helper-weight promotion eligibility check unchanged.
+
+Window registration advances only journal revision. Pending forecast identity
+and deadlines, lifetime likelihood evidence, consumed jobs, owned source work,
+numerical state, evaluation/congress/policy coordinates and publication keys
+remain unchanged. Accounting can therefore cover a missing historical period
+after prediction is exhausted or coverage is lost without reviving that lane.
+Late independent truth is charged at its original occurrence; old prices, costs
+and incidents remain intact. Exact existing windows and retries retain their
+original no-replay path.
+
+Five native/Tower regression definitions cover the same partial forecast
+stepper through registration and actual Message/Finish publication, old-window
+late-label attribution, unpaid/short replay and native-admission refusals, lost
+coverage and exhausted jobs. Two live-service definitions use the authenticated
+Tower client for raw/owned Next/Register, exact retry and reconnect, followed by
+separate human approve/reject and independent late evaluation. Existing source
+and transport contracts remain authoritative.
+
+Independent source/API and cross-component reviews completed, including the
+concurrent topology-control integration. The new formatting/syntax attempt could
+not start because the execution transport disconnected. Required RCH compilation,
+qualified formatting, runtime tests and Clippy remain pending; the latest gate
+attempt stopped before Cargo with `rch: command not found` (exit 127). No packet,
+bead or production gate is closed. See the
+[predictive accounting contract](docs/LIVE_ANDON_WINDOW_REGISTRATION.md#retain-required-prediction-during-window-registration).
+
 ## 2026-11-29 · Preserve the original governor through live stream containment
 
 Newly created nonpredictive resident learned sequences can combine their original
