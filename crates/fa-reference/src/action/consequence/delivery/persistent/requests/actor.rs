@@ -11,6 +11,14 @@ pub use cost::{
     FileLearnedCost, FileNumericalCost, FileSupervisorCostGrant, FileSupervisorCostPort,
     MAX_COST_QUERIES,
 };
+pub(in crate::action::consequence::delivery::persistent) mod topology_control;
+pub use topology_control::{
+    FileTopologyAction, FileTopologyBasis, FileTopologyBlockReason, FileTopologyError,
+    FileTopologyFailure, FileTopologyObservation, FileTopologyOutcome, FileTopologyPlan,
+    FileTopologyPlanObservation, FileTopologyPlanResult, FileTopologyReceipt, FileTopologyRequest,
+    FileTopologyResult, FileSupervisorTopologyGrant, FileSupervisorTopologyPort,
+    MAX_TOPOLOGY_CONTROL_QUERIES, MAX_TOPOLOGY_CONTROL_OPERATIONS, MAX_TOPOLOGY_CONTROL_SELECTIONS,
+};
 mod mediation_verification;
 pub use mediation_verification::{
     FileMediationVerificationBasis, FileMediationVerificationObservation,

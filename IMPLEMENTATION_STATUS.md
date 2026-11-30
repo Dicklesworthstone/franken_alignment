@@ -1,5 +1,30 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Queue independently selected topology control on the original source
+
+The original driver now issues one finite topology-control grant over its
+already selected source. Immutable successor IDs bind complete independently
+loaded declarations with unchanged scope, target, family, source paths and work
+limits. Next observes an exact cut; operator-only Propose queues work. Neither
+request opens the trusted host's quiet opportunity or performs source I/O.
+
+Original revoking Rebind and fresh independent certification run on separate
+turns, so Stop can intervene after the old cut is withdrawn. Refresh never
+adopts changed files. Acknowledged refusal, failure without acknowledgment,
+historical retries, source spending and unresolved effects remain distinct.
+Weak grant/source custody and the one-time source slot survive driver handoffs
+without renewal. Direct source work invalidates queued opportunities and keeps
+current source counters accurate; unacknowledged work is unavailable.
+
+Twelve native and four Tower regression functions plus compile-fail boundaries
+cover actual two-key publication, revocation/check ordering, bypass, Stop,
+finite custody, stale cuts and original storage barriers. Existing capability
+clients recognize the added exact limit shape. Independent source review and
+syntax-only parsing precede commit; required compilation, tests, formatting,
+Clippy and RCH qualification remain pending because the genuine remote runner
+and qualified toolchain are unavailable. No bead or production gate is closed.
+See [the original-source topology contract](docs/LIVE_TOPOLOGY_CONTROL.md).
+
 ## 2026-11-29 · Connect required forecasts to live helper-weight promotion
 
 Single-request and resident learned admission now accepts the original paid

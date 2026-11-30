@@ -314,6 +314,7 @@ fn limits(value: &Json, kind: OperatorCapabilityKind) -> Option<()> {
                 "remaining_numerical_replay_events"], None,
         ),
         Convening => (&["remaining_queries", "remaining_operations"], None),
+        TopologyControl => (&["remaining_queries", "remaining_operations", "selections"], None),
         Fence => (
             &["remaining_operations", "replay_event_limit"],
             Some("remaining_numerical_replay_events"),

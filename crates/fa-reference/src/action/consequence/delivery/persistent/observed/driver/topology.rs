@@ -10,6 +10,9 @@ use crate::Error;
 use crate::action::consequence::mediation::CutCheck;
 
 pub mod checkpoint;
+mod control;
+use std::cell::RefCell;
+use crate::action::consequence::delivery::persistent::requests::actor::topology_control::DriverTopologyControl;
 
 /// An interrupted source operation is not a completed native refusal. The
 /// original custodian additionally retains its last source/checker diagnostics.
@@ -44,9 +47,10 @@ pub struct DriverTopologyObservation {
 pub struct FileDriverTopology {
     source: FileTopologySource,
     last: Option<DriverTopologyObservation>,
+    control: RefCell<Option<DriverTopologyControl>>,
 }
 impl FileDriverTopology {
-    pub fn new(source: FileTopologySource) -> Self { Self { source, last: None } }
+    pub fn new(source: FileTopologySource) -> Self { Self { source, last: None, control: RefCell::new(None) } }
     pub fn source(&self) -> &FileTopologySource { &self.source }
     pub fn last_observation(&self) -> Option<&DriverTopologyObservation> { self.last.as_ref() }
 
@@ -78,12 +82,15 @@ impl FileDriverTopology {
     {
         // Caller/owner mistakes spend no work and leave the previous report.
         self.source.check_driver_binding(host, revision)?;
+        if let Some(control) = self.control.get_mut().as_ref() { control.external_change(); }
         self.last = Some(DriverTopologyObservation {
             request: target.map(|(request, _)| request),
             attempt: target.map(|(_, attempt)| attempt),
             started_at_revision: revision, outcome: DriverTopologyOutcome::Interrupted,
         });
         let result = self.source.refresh_next(host, revision);
+        if result.is_ok()
+            && let Some(control) = self.control.get_mut().as_ref() { control.source_observed(host, &self.source); }
         self.last.as_mut().expect("installed before original source work").outcome =
             DriverTopologyOutcome::Finished(result.clone());
         result
@@ -177,7 +184,11 @@ impl FileSupervisedDriver {
     {
         let topology = self.topology.as_mut().ok_or(Error::Missing)?;
         let mut host = self.supervisor.host_mut()?;
-        topology.source.rebind(&mut host, revision, operation, expected)
+        if let Some(control) = topology.control.get_mut().as_ref() { control.external_change(); }
+        let result = topology.source.rebind(&mut host, revision, operation, expected);
+        if result.is_ok()
+            && let Some(control) = topology.control.get_mut().as_ref() { control.source_observed(&host, &topology.source); }
+        result
     }
 }
 

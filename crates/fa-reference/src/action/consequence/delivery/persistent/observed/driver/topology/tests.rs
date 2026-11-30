@@ -1,5 +1,6 @@
 //! Actual gateway, socket protocol, original reviews, both keys and sink.
 //! Fixed manual helper responses are controls, not learned detection evidence.
+mod control;
 use super::*;
 use super::super::{FileDriverEvent, FileDriverLaunch, FileDriverPhase};
 use crate::action::{ActionState, ElapsedTick, Purpose, ResolvedTarget, Scope};

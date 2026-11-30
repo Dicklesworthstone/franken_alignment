@@ -20,6 +20,7 @@ mod journal_tail;
 mod mediation_verification;
 mod narrowing;
 mod stream_reset;
+mod topology_control;
 mod operator_capabilities;
 mod policy_promotion;
 mod policy_replay;
@@ -341,6 +342,16 @@ impl PublicationResponse {
                     &encoder,
                 )?,
             ),
+            PublicationResult::TopologyNext(linked) => {
+                topology_control::validate_envelope(linked.native(), &self.envelope, true)?;
+                ("topology-next", topology_control::encode_next(linked, &self.envelope.address,
+                    &self.envelope.operation_id, self.envelope.idempotency_key.as_deref(), &encoder)?)
+            }
+            PublicationResult::TopologyControl(linked) => {
+                topology_control::validate_envelope(linked.native(), &self.envelope, false)?;
+                ("topology-control", topology_control::encode_control(linked, &self.envelope.address,
+                    &self.envelope.operation_id, self.envelope.idempotency_key.as_deref(), &encoder)?)
+            }
             PublicationResult::StreamResetNext(linked) => {
                 stream_reset::validate_envelope(linked.native(), &self.envelope, true)?;
                 (

@@ -24,6 +24,8 @@ pub(super) mod policy_promotion;
 pub(super) mod resolution;
 #[cfg(unix)]
 pub(super) mod stream_reset;
+#[cfg(unix)]
+pub(super) mod topology_control;
 
 use super::{ReadArguments, TowerRequest, Verb, replay, validate_address};
 use crate::action::consequence::experiment::{Intervention, MAX_INTERVENTION_BYTES};
@@ -281,6 +283,13 @@ fn decode_arguments(verb: Verb, value: &Json) -> DecodeResult<ReadArguments> {
                 };
             }
             if args.contains_key("action") {
+                if matches!(text(args, "action")?, "topology_refresh" | "topology_rebind") {
+                    let action = topology_control::decode_action(args, "action")?;
+                    if matches!(action, crate::action::consequence::delivery::persistent::requests::actor::FileTopologyAction::Refresh) {
+                        fields(args, &["action", "operation"])?;
+                    } else { fields(args, &["action", "operation", "selection"])?; }
+                    return Ok(ReadArguments::TopologyNext { operation: decimal(args, "operation")?, action });
+                }
                 if text(args, "action")? == "learned_stream_reset" {
                     fields(args, &["action", "operation", "selection"])?;
                     return Ok(ReadArguments::StreamResetNext {
@@ -419,6 +428,17 @@ fn decode_arguments(verb: Verb, value: &Json) -> DecodeResult<ReadArguments> {
                 interventions.push(decode_intervention(edit, &mut remaining_bytes)?);
             }
             Ok(ReadArguments::Replay { interventions })
+        }
+        #[cfg(unix)]
+        Verb::Propose if args.contains_key("kind") => {
+            let action = topology_control::decode_action(args, "kind")?;
+            if matches!(action, crate::action::consequence::delivery::persistent::requests::actor::FileTopologyAction::Refresh) {
+                fields(args, &["kind", "operation", "expected"])?;
+            } else { fields(args, &["kind", "operation", "expected", "selection"])?; }
+            let request = crate::action::consequence::delivery::persistent::requests::actor::FileTopologyRequest::new(
+                decimal(args, "operation")?, topology_control::decode_basis(field(args, "expected")?)?, action,
+            ).map_err(|_| TowerDecodingError::MalformedRequest)?;
+            Ok(ReadArguments::TopologyControl { request })
         }
         Verb::Propose => {
             fields(args, &["request", "proposal"])?;
@@ -578,6 +598,27 @@ fn validate_request(request: &TowerRequest) -> DecodeResult<()> {
                     .generation
                     .is_none_or(|generation| generation == 0)
             {
+                return Err(TowerDecodingError::MalformedRequest);
+            }
+        }
+        #[cfg(unix)]
+        (Verb::Next, ReadArguments::TopologyNext { operation, action }) => {
+            if *operation == 0
+                || matches!(action, crate::action::consequence::delivery::persistent::requests::actor::FileTopologyAction::Rebind { selection: 0 })
+                || request.address.kind != crate::address_resolver::Noun::Run
+                || request.idempotency_key.as_ref().is_some_and(|key| key != &operation.to_string()) {
+                return Err(TowerDecodingError::MalformedRequest);
+            }
+        }
+        #[cfg(unix)]
+        (Verb::Propose, ReadArguments::TopologyControl { request: native }) => {
+            topology_control::validate_request(native)?;
+            let expected = native.expected();
+            if request.idempotency_key.as_deref() != Some(native.operation().to_string().as_str())
+                || request.address.generation.is_none_or(|generation| generation == 0)
+                || request.address.kind != crate::address_resolver::Noun::Run
+                || request.address.tenant != expected.scope.tenant.to_string()
+                || request.address.id != expected.scope.run.to_string() {
                 return Err(TowerDecodingError::MalformedRequest);
             }
         }
@@ -1282,6 +1323,11 @@ fn encode_arguments(arguments: &ReadArguments) -> String {
             ("operation", quote(&operation.to_string())),
             ("expected", fence::encode_basis(*expected)),
         ]),
+        #[cfg(unix)]
+        ReadArguments::TopologyNext { operation, action } => topology_control::encode_arguments(*operation, *action, None),
+        #[cfg(unix)]
+        ReadArguments::TopologyControl { request } => topology_control::encode_arguments(
+            request.operation(), request.action(), Some(request.expected())),
         #[cfg(unix)]
         ReadArguments::StreamResetNext { operation, selection } => object_json(&[
             ("action", quote("learned_stream_reset")),

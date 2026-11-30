@@ -283,6 +283,16 @@ pub enum ReadArguments {    None,
     StreamReset {
         request: crate::action::consequence::delivery::persistent::requests::actor::FileStreamResetRequest,
     },
+    /// Original source operation under a separately retained supervisor grant.
+    #[cfg(unix)]
+    TopologyNext {
+        operation: u64,
+        action: crate::action::consequence::delivery::persistent::requests::actor::FileTopologyAction,
+    },
+    #[cfg(unix)]
+    TopologyControl {
+        request: crate::action::consequence::delivery::persistent::requests::actor::FileTopologyRequest,
+    },
     /// Inspect one separately installed, independently approved policy campaign.
     /// This read neither approves a candidate nor spends the promotion permit.
     #[cfg(unix)]
@@ -757,7 +767,9 @@ impl ReferenceTower {
         #[cfg(unix)]
         if matches!(
             (&request.verb, &request.arguments),
-            (Verb::Next, ReadArguments::AbandonmentNext { .. })
+            (Verb::Next, ReadArguments::TopologyNext { .. })
+                | (Verb::Propose, ReadArguments::TopologyControl { .. })
+                | (Verb::Next, ReadArguments::AbandonmentNext { .. })
                 | (Verb::Resolve, ReadArguments::AbandonUnknown { .. })
                 | (Verb::Next, ReadArguments::NarrowingNext { .. })
                 | (Verb::Next, ReadArguments::ConveneNext { .. })

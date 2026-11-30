@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 · Control the original topology source through finite Tower custody
+
+- Add a one-time original-source grant with frozen successor selections, exact
+  predecessor plans and immutable queued Refresh/Rebind operations.
+- Acknowledge original topology revocation before a separate fresh-file check;
+  preserve source limits, spending, dispatched liability and both effect keys.
+- Connect operator-only Next/Propose subtypes and strict native receipts without
+  widening actor intake or adding a verb.
+- Add native/Tower regressions and capability-client compatibility; compilation,
+  runtime tests and qualified RCH execution remain pending.
+
 ## 2026-11-29 · Connect predictive publication to live helper-weight promotion
 
 - Admit original raw/owned forecast recipes with the joint Andon policy and

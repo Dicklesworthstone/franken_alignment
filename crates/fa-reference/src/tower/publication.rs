@@ -21,6 +21,8 @@ mod fence;
 pub use fence::LinkedFence;
 mod narrowing;
 pub use narrowing::{LinkedNarrowing, LinkedNarrowingNext};
+mod topology_control;
+pub use topology_control::{LinkedTopologyControl, LinkedTopologyNext};
 mod stream_reset;
 pub use stream_reset::{LinkedStreamReset, LinkedStreamResetNext};
 mod hold_diagnosis;
@@ -72,7 +74,7 @@ use crate::action::consequence::delivery::persistent::requests::actor::{
     FileSupervisorMediationVerificationPort, FileSupervisorNarrowPort,
     FileSupervisorPolicyPromotionPort, FileSupervisorPolicyReplayPort,
     FileSupervisorRequestHistoryPort, FileSupervisorResolutionPort,
-    FileSupervisorReviewExplanationPort, FileSupervisorStreamResetPort,
+    FileSupervisorReviewExplanationPort, FileSupervisorStreamResetPort, FileSupervisorTopologyPort,
     precheck_wire::{PrecheckWireResponse, discovery::PrecheckCapabilitiesResponse},
 };
 use crate::action::consequence::oversight::actor::{
@@ -168,6 +170,8 @@ pub enum PublicationResult {    Request(WireResponse),
     Abandonment(LinkedAbandonment),
     NarrowingNext(LinkedNarrowingNext),
     Narrowing(LinkedNarrowing),
+    TopologyNext(LinkedTopologyNext),
+    TopologyControl(LinkedTopologyControl),
     StreamResetNext(LinkedStreamResetNext),
     StreamReset(LinkedStreamReset),
     Fence(LinkedFence),
@@ -231,6 +235,7 @@ pub struct PublicationTower {
     abandonment: Option<FileSupervisorAbandonmentPort>,
     narrowing: Option<FileSupervisorNarrowPort>,
     stream_reset: Option<FileSupervisorStreamResetPort>,
+    topology_control: Option<FileSupervisorTopologyPort>,
     fence: Option<FileSupervisorFencePort>,
     review_explanation: Option<FileSupervisorReviewExplanationPort>,
     policy_replay: Option<FileSupervisorPolicyReplayPort>,
@@ -287,6 +292,7 @@ impl PublicationTower {
             abandonment: None,
             narrowing: None,
             stream_reset: None,
+            topology_control: None,
             fence: None,
             review_explanation: None,
             policy_replay: None,
@@ -553,6 +559,8 @@ impl PublicationTower {
                             | Verb::RegisterAndonWindow
                             | Verb::Reset
                     ))
+                && !(self.control_operator && request.verb == Verb::Propose
+                    && matches!(request.arguments, ReadArguments::TopologyControl { .. }))
             {
                 return self.refusal(&request, ReasonCode::CapabilityUnsupported, false);
             }
@@ -621,6 +629,15 @@ impl PublicationTower {
 
         if request.verb == Verb::WhyHeld {
             return self.dispatch_hold_diagnosis(access, request);
+        }
+
+        if matches!((&request.verb, &request.arguments),
+            (Verb::Next, ReadArguments::TopologyNext { .. })
+                | (Verb::Propose, ReadArguments::TopologyControl { .. })) {
+            if !self.control_operator {
+                return self.refusal(&request, ReasonCode::CapabilityUnsupported, false);
+            }
+            return self.dispatch_topology_control(access, request);
         }
 
         if request.verb == Verb::Convene

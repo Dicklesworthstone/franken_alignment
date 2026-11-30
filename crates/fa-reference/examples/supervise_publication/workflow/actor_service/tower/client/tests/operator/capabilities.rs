@@ -177,6 +177,10 @@ fn discovery_requires_exact_schema_labels_registration_and_canonical_grant_limit
         field(entry, &["capability"]).as_str() == Some("stream_reset")).unwrap();
     assert_eq!(field(reset, &["installed"]).as_bool(), Some(false));
     assert_eq!(field(reset, &["grant", "state"]).as_str(), Some("withheld"));
+    let topology = entries(&parsed).iter().find(|entry|
+        field(entry, &["capability"]).as_str() == Some("topology_control")).unwrap();
+    assert_eq!(field(topology, &["installed"]).as_bool(), Some(false));
+    assert_eq!(field(topology, &["grant", "authority_required"]).as_str(), Some("supervisor_topology"));
     for (from, to) in [
         ("fa.operator-capabilities/1", "fa.operator-capabilities/2"),
         (
@@ -304,6 +308,46 @@ fn discovery_requires_exact_schema_labels_registration_and_canonical_grant_limit
     unqualified.address.generation = None;
     accepted(&native.dispatch(&unqualified, true), &unqualified);
     assert_eq!(native.remaining(), 1);
+}
+
+#[test]
+fn topology_capability_discovery_requires_its_original_finite_limit_shape() {
+    let mut native = NativeCapabilities::new();
+    let query = request();
+    let original = native.dispatch(&query, true);
+    let mut constructed = accepted(&original, &query);
+    // Constructed parser data, not a claim that this fixture installed a
+    // topology source. Native grant discovery has separate original-owner tests.
+    let mut grant = field(&entries(&constructed)[0], &["grant"]).clone();
+    let Json::Object(grant_fields) = &mut grant else { unreachable!() };
+    grant_fields.insert("value".into(), Json::Object([
+        ("remaining_queries".into(), Json::String("8".into())),
+        ("remaining_operations".into(), Json::String("1".into())),
+        ("selections".into(), Json::String("2".into())),
+    ].into_iter().collect()));
+    let entry = entries_mut(&mut constructed).iter_mut().find(|entry|
+        field(entry, &["capability"]).as_str() == Some("topology_control")).unwrap();
+    let Json::Object(fields) = entry else { unreachable!() };
+    fields.insert("installed".into(), Json::Bool(true));
+    fields.insert("grant".into(), grant);
+    operator_capabilities::check_profile(&constructed, &query, native::profile().delivery.scope).unwrap();
+    for invalid in [Json::Bool(true), Json::String("02".into()), Json::String("-1".into())] {
+        let mut changed = constructed.clone();
+        let entry = entries_mut(&mut changed).iter_mut().find(|entry|
+            field(entry, &["capability"]).as_str() == Some("topology_control")).unwrap();
+        let Json::Object(entry) = entry else { unreachable!() };
+        let Json::Object(grant) = entry.get_mut("grant").unwrap() else { unreachable!() };
+        let Json::Object(limits) = grant.get_mut("value").unwrap() else { unreachable!() };
+        limits.insert("selections".into(), invalid);
+        assert!(operator_capabilities::check_profile(&changed, &query, native::profile().delivery.scope).is_err());
+    }
+    let entry = entries_mut(&mut constructed).iter_mut().find(|entry|
+        field(entry, &["capability"]).as_str() == Some("topology_control")).unwrap();
+    let Json::Object(entry) = entry else { unreachable!() };
+    let Json::Object(grant) = entry.get_mut("grant").unwrap() else { unreachable!() };
+    let Json::Object(limits) = grant.get_mut("value").unwrap() else { unreachable!() };
+    limits.insert("source_budget".into(), Json::String("999".into()));
+    assert!(operator_capabilities::check_profile(&constructed, &query, native::profile().delivery.scope).is_err());
 }
 
 #[test]
