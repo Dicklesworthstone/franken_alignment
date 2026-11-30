@@ -18,6 +18,7 @@
 #[path = "learned/precheck.rs"] mod precheck;
 #[path = "learned/operator.rs"] mod operator;
 #[path = "learned/live_reset.rs"] mod live_reset;
+#[path = "learned/live_topology.rs"] mod live_topology;
 #[path = "learned/evaluation.rs"] mod evaluation;
 #[path = "learned/finish.rs"] mod finish;
 #[path = "learned/continuation.rs"] mod continuation;
@@ -476,7 +477,8 @@ where
     if let Some(service) = &mut operator { service.retire(); }
     // The anchor exporter preserves incoming errors while still trying its own
     // output; retain source custody first so either output can survive the other.
-    let failure = topology::retain(topology_output.as_ref(), &driver, failure);
+    let failure = topology::retain_selected(topology_output.as_ref(), &driver,
+        selected_operator.map(|selection| &selection.settings), failure);
     let failure = anchors::retain(&loaded, &driver, failure);
     let cleanup_started = Instant::now();
     let cleanup_pending = cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms);
@@ -947,11 +949,13 @@ where F: FnMut() -> ElapsedTick {
     }
     let mut numerical: Option<generation::Session> = None;
     let mut reset_restored = false;
+    let mut topology_checked = false;
     loop {
         deadline.check(time())?;
         if control.checkpoint(driver, reviewer, deadline, time)? { return Ok(GenerationOutcome::Stopped); }
         live_reset::prepare(operator, driver, &mut numerical, checkpoint.is_none(),
             prediction.as_deref())?;
+        live_topology::prepare(operator, driver, &mut numerical)?;
         operator::checkpoint_driver(operator, driver);
         if control.native_stop(driver, time)? { return Ok(GenerationOutcome::Stopped); }
         if let Some(service) = operator.as_mut().filter(|service| service.stream_reset_open()) {
@@ -963,9 +967,17 @@ where F: FnMut() -> ElapsedTick {
             std::thread::yield_now();
             continue;
         }
-        if reset_restored {
-            // Acknowledgment cleared current source evidence. Reacquire it only
-            // after a NEW independent Stop checkpoint, on this same owner.
+        if let Some(service) = operator.as_mut().filter(|service| service.topology_control_open()) {
+            topology_checked = service.advance_topology_control(driver)?;
+            // Rebind and fresh certification have separate turns. Preserve
+            // their exact predecessor between explicit authenticated frames;
+            // Stop/deadline remain live while source/time/evaluator work waits.
+            std::thread::yield_now();
+            continue;
+        }
+        if reset_restored || topology_checked {
+            // Reacquire current policy evidence only after a NEW independent
+            // Stop checkpoint, on this same original numerical owner.
             refresh(driver, config, deadline, time)?;
             let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
             let current = host.learned_generation_inspection().map_err(debug)?;
@@ -976,6 +988,7 @@ where F: FnMut() -> ElapsedTick {
                     .map_err(debug)?;
             }
             reset_restored = false;
+            topology_checked = false;
             continue;
         }
         // The numerical session catches up this same journal at its next

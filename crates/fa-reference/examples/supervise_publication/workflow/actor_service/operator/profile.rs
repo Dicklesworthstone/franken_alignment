@@ -2,6 +2,9 @@
 #[path = "profile/stream_reset.rs"]
 mod stream_reset;
 pub(crate) use stream_reset::StreamResetSettings;
+#[path = "profile/topology_control.rs"]
+mod topology_control;
+pub(crate) use topology_control::TopologyControlSettings;
 
 use super::super::{Config, PeerProfile, Profile};
 use crate::config::{debug, read_regular};
@@ -66,6 +69,7 @@ pub(crate) struct Settings {
     pub(crate) abandonment: Option<AbandonmentSettings>,
     pub(crate) narrowing: Option<NarrowingSettings>,
     pub(crate) stream_reset: Option<StreamResetSettings>,
+    pub(crate) topology_control: Option<TopologyControlSettings>,
     pub(crate) convening: Option<ConveningSettings>,
     pub(crate) fence: Option<FenceSettings>,
     pub(crate) review_explanation: Option<ReviewExplanationSettings>,
@@ -978,6 +982,10 @@ impl Settings {
                 None | Some(Json::Null) => None,
                 Some(value) => Some(NarrowingSettings::decode(value)?),
             },
+            topology_control: match fields.optional("topology_control") {
+                None | Some(Json::Null) => None,
+                Some(value) => Some(TopologyControlSettings::decode(value)?),
+            },
             stream_reset: match fields.optional("stream_reset") {
                 None | Some(Json::Null) => None,
                 Some(value) => Some(StreamResetSettings::decode(value)?),
@@ -1079,6 +1087,7 @@ impl Settings {
                 && self.abandonment.is_none()
                 && self.narrowing.is_none()
                 && self.stream_reset.is_none()
+                && self.topology_control.is_none()
                 && self.convening.is_none()
                 && self.fence.is_none()
                 && self.review_explanation.is_none()
@@ -1167,6 +1176,12 @@ impl Settings {
         if let Some(selected) = &self.stream_reset {
             selected.validate()?;
         }
+        if let Some(selected) = &self.topology_control {
+            selected.validate()?;
+            if self.stream_reset.is_some() {
+                return Err("one live opportunity cannot select both reset and topology control".into());
+            }
+        }
         if let Some(selected) = &self.fence {
             selected.validate()?;
         }
@@ -1220,6 +1235,9 @@ impl Settings {
 
     fn check_numerical_operator(&self, profile: &str, governed: bool) -> Result<(), String> {
         self.validate()?;
+        if self.topology_control.is_some() && (profile != "learned" || governed) {
+            return Err("live topology control requires an explicitly selected learned owner without a governor".into());
+        }
         if self.stream_reset.is_some() && (profile != "learned" || governed) {
             return Err("live stream reset requires an ordinary learned owner without a governor".into());
         }
@@ -1331,6 +1349,9 @@ impl Settings {
         self.validate()?;
         if self.stream_reset.is_some() {
             return Err("live stream reset requires an explicitly selected learned generation checkpoint".into());
+        }
+        if self.topology_control.is_some() {
+            return Err("live topology control requires an explicitly selected learned generation opportunity".into());
         }
         Ok(())
     }

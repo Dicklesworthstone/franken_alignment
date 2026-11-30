@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-29 · Service authenticated topology succession and retain its recovery cut
+
+- Select one quiet learned boundary and freeze independent successor declarations
+  before authority startup; keep the original source and finite operator custody.
+- Service explicit Next/Propose, original revoking rebind and fresh verification
+  on separate Stop-aware turns; require original review and a new human key later.
+- Retain exact frozen successor bytes through the original source/history
+  checkpoint validator after success, source refusal or Stop.
+- Add strict authenticated client validation and actual-command/resident controls.
+  Syntax-only parsing and source review passed; required RCH execution is blocked
+  before Cargo by the absent runner. Runtime qualification remains pending.
+
 ## 2026-11-29 · Control the original topology source through finite Tower custody
 
 - Add a one-time original-source grant with frozen successor selections, exact

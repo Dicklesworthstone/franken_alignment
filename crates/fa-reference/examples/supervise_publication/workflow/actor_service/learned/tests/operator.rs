@@ -22,6 +22,8 @@ mod resolution;
 mod review_explanation;
 #[path = "operator/stream_reset.rs"]
 mod stream_reset;
+#[path = "operator/topology_control.rs"]
+mod topology_control;
 
 use super::super::operator as live_operator;
 use super::peer_intake::{Behavior, actor, actor_profile, human};

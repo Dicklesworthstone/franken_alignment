@@ -246,6 +246,17 @@ impl Selection {
                 }
             }
         }
+        if self.settings.topology_control.is_some() {
+            if governed
+                || loaded.generation.required_pre_output_forecast().is_some()
+                || loaded.generation.required_owned_pre_output_forecast().is_some()
+            {
+                return Err("live topology control requires a nonpredictive learned generation without a governor".into());
+            }
+            if !matches!(admission, Admission::ResidentSuccessor) && loaded.topology.is_none() {
+                return Err("live topology control requires the original independently selected topology source".into());
+            }
+        }
         // Recipe-required raw/owned prediction stays bound to the original
         // generator. The retained learned owner checks its settled observation
         // again at offer, ticket and Begin; operator admission supplies no
@@ -280,6 +291,14 @@ impl Selection {
         };
         if let Some(path) = topology_output {
             reserved.push(path);
+        }
+        if let Some(selected) = &self.settings.topology_control {
+            let mut protected = reserved.clone();
+            protected.push(self.settings.socket.as_path());
+            if let Some(topology) = &loaded.topology {
+                protected.extend(topology.input_paths());
+            }
+            selected.prepare(config, &protected)?;
         }
         for path in reserved {
             if socket == fields::resolve_root(path)? {

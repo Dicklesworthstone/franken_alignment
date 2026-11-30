@@ -67,6 +67,8 @@ mod review_explanation;
 mod situation;
 #[path = "client/stream_reset.rs"]
 mod stream_reset;
+#[path = "client/topology_control.rs"]
+mod topology_control;
 
 const MAX_DOCUMENTS: usize = 64;
 const MAX_REPLY_BYTES: usize = MAX_PUBLICATION_RESPONSE_BYTES;
@@ -166,6 +168,7 @@ struct Endpoint<'a> {
     socket: &'a Path,
     supervisor: PeerPolicy,
     scope: Scope,
+    operator: bool,
     tail_events_per_page: Option<usize>,
     request_history_limits: Option<(usize, usize)>,
     andon_window_budget: Option<AndonBudget>,
@@ -181,6 +184,7 @@ impl<'a> Endpoint<'a> {
             socket: &profile.socket,
             supervisor: profile.supervisor,
             scope: profile.scope,
+            operator: false,
             tail_events_per_page: None,
             request_history_limits: None,
             andon_window_budget: None,
@@ -196,6 +200,7 @@ impl<'a> Endpoint<'a> {
             socket: &settings.socket,
             supervisor: settings.supervisor,
             scope: settings.scope,
+            operator: true,
             tail_events_per_page: settings
                 .journal_tail
                 .as_ref()
@@ -250,6 +255,7 @@ fn exchange_endpoint(
             .map_err(|_| "invalid bounded Tower request document".to_owned())?;
         policy_promotion::check_request(&request, endpoint.scope)?;
         stream_reset::check_request(&request, endpoint.scope)?;
+        topology_control::check_request(&request, endpoint.scope, endpoint.operator)?;
         mediation_verification::check_request(&request, endpoint.scope)?;
         credibility_promotion::check_request(&request, endpoint.scope)?;
         andon_window::check_request(&request, endpoint.scope, endpoint.andon_window_budget)?;
@@ -272,6 +278,7 @@ fn exchange_endpoint(
         )?;
         narrowing::check_profile(&parsed, &document.request, endpoint.scope)?;
         stream_reset::check_profile(&parsed, &document.request, endpoint.scope)?;
+        topology_control::check_profile(&parsed, &document.request, endpoint.scope)?;
         convening::check_profile(&parsed, &document.request, endpoint.scope)?;
         policy_promotion::check_profile(&parsed, &document.request, endpoint.scope)?;
         credibility_promotion::check_profile(&parsed, &document.request, endpoint.scope)?;
@@ -500,6 +507,7 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
                 &request.arguments,
                 ReadArguments::NarrowingNext { .. } | ReadArguments::Narrow { .. }
                     | ReadArguments::StreamResetNext { .. } | ReadArguments::StreamReset { .. }
+                    | ReadArguments::TopologyNext { .. } | ReadArguments::TopologyControl { .. }
             ) {
                 MAX_NARROWING_REPLY_ITEMS
             } else if matches!(
@@ -561,7 +569,11 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
     }
     match (result.get("kind").and_then(Json::as_str), request.verb) {
         (Some("refused"), _) => {
-            if !stream_reset::refused_matches(
+            if !topology_control::refused_matches(
+                result.get("value").ok_or_else(invalid)?,
+                request,
+                parsed.get("envelope").ok_or_else(invalid)?,
+            ) || !stream_reset::refused_matches(
                 result.get("value").ok_or_else(invalid)?,
                 request,
                 parsed.get("envelope").ok_or_else(invalid)?,
@@ -593,7 +605,8 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
                 return Err(invalid());
             }
         }
-        (Some("publication-request"), Verb::Propose | Verb::Get) => {}
+        (Some("publication-request"), Verb::Propose | Verb::Get)
+            if !topology_control::selected(request) => {}
         (Some("precheck"), Verb::Precheck) => {}
         (Some("capabilities"), Verb::Capabilities)
             if matches!(&request.arguments, ReadArguments::Capabilities { .. }) => {}
@@ -705,6 +718,15 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
         }
         (Some("stream-reset-next"), Verb::Next) | (Some("stream-reset"), Verb::Reset) => {
             if !stream_reset::matches(
+                result.get("value").ok_or_else(invalid)?,
+                request,
+                parsed.get("envelope").ok_or_else(invalid)?,
+            ) {
+                return Err(invalid());
+            }
+        }
+        (Some("topology-next"), Verb::Next) | (Some("topology-control"), Verb::Propose) => {
+            if !topology_control::matches(
                 result.get("value").ok_or_else(invalid)?,
                 request,
                 parsed.get("envelope").ok_or_else(invalid)?,

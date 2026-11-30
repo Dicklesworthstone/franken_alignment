@@ -25,6 +25,18 @@ impl Output {
         self.retain_acknowledged(&checkpoint)
     }
 
+    /// A live source may have acknowledged an independently selected successor.
+    /// Retain its frozen declarations through the same native exact-source
+    /// checker and original create-new destination, without reading live files.
+    pub(crate) fn retain_with_inputs(&self, host: &FileOversight,
+        source: &FileDriverTopology, topology: &[u8], inventory: &[u8])
+        -> Result<(), String>
+    {
+        let checkpoint = source.checkpoint(host, topology, inventory)
+            .map_err(debug).map_err(retention_error)?;
+        self.retain_acknowledged(&checkpoint)
+    }
+
     /// Capture this unchanged acknowledged owner and its retained source work
     /// before releasing live custody. No document read or refresh occurs.
     pub(crate) fn capture(&self, host: &FileOversight, topology: Option<&FileDriverTopology>)

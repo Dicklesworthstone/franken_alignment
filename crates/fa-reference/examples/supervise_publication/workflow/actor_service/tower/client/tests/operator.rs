@@ -37,6 +37,8 @@ mod resolution;
 mod review_explanation;
 #[path = "operator/stream_reset.rs"]
 mod stream_reset;
+#[path = "operator/topology_control.rs"]
+mod topology_control;
 
 use super::*;
 use fa_reference::action::ElapsedTick;

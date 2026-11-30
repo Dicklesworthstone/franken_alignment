@@ -924,7 +924,8 @@ where F: FnMut() -> ElapsedTick {
     }
     // A request-local refusal may leave a healthy retained source. Preserve its
     // checkpoint before reporting the incomplete sequence; no new work follows.
-    let failure = topology::retain(output.as_ref(), &driver, failure);
+    let failure = topology::retain_selected(output.as_ref(), &driver,
+        selected_operator.map(|selection| &selection.settings), failure);
     let failure = anchors::retain(&first.loaded, &driver, failure);
     let failure = match (failure, terminal) {
         (Some(error), Some(terminal)) => Some(format!("{error}; {terminal}")),

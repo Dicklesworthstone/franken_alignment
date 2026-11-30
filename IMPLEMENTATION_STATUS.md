@@ -1,5 +1,37 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-29 · Service live topology succession with exact retained recovery custody
+
+The learned service can now select one quiet first-Message opportunity over its
+original topology source. Host admission freezes complete independent successor
+declarations and their bytes, with original scope/target/family, unchanged source
+limits and separate path/inode custody. The first service composition is
+nonpredictive, without a governor or concurrent reset opportunity.
+
+Authenticated Next/Propose queues an exact predecessor. The original driver
+acknowledges revocation before a separate fresh source/checker turn, while
+independent Stop and the original deadline remain live. Only acknowledged
+Verified completion resumes source/numerical work, and later effects still
+require fresh native review, human approval and final source verification.
+Resident handoffs retain the same source, grant and spent allowances.
+
+Checkpoint export now uses the independently frozen successor bytes matching
+the actual source expectation, passed through the original native checkpoint
+validator. Success, refusal and Stop after rebind preserve the actual graph,
+source spending and paired acknowledged history without rereading live files,
+overwriting earlier custody or substituting the initial graph.
+
+Five actual-command/resident regression functions and six strict authenticated
+client regressions cover useful continuation, human rejection, source loss,
+Stop between stages, alias/mode refusal, complete response binding and no
+implicit actions or retries. Independent source review found and corrected the
+source-counter and successor-retention gaps. All 19 service/client Rust files
+passed genuine cached older-rustfmt syntax parsing with no source drift and a
+clean scoped whitespace check. The exact qualified gate availability attempt
+exited 127 before Cargo because `rch` is absent. Compilation, runtime tests,
+Clippy and qualified formatting remain pending; no bead or production gate is
+closed. See [the live topology service](docs/LIVE_TOPOLOGY_CONTROL.md#select-the-live-learned-service).
+
 ## 2026-11-29 · Queue independently selected topology control on the original source
 
 The original driver now issues one finite topology-control grant over its

@@ -444,11 +444,28 @@ pub(super) fn retain(
     driver: &FileSupervisedDriver,
     failure: Option<String>,
 ) -> Option<String> {
+    retain_selected(output, driver, None, failure)
+}
+
+/// Preserve a live rebind's exact independently frozen successor declarations,
+/// including a revoked/uncertified source after Stop or a failed fresh check.
+pub(super) fn retain_selected(
+    output: Option<&Output>,
+    driver: &FileSupervisedDriver,
+    selected: Option<&super::super::operator::Settings>,
+    failure: Option<String>,
+) -> Option<String> {
     let Some(output) = output else {
         return failure;
     };
     let result = (|| {
         let host = driver.supervisor().host().map_err(debug)?;
+        if let Some(source) = driver.topology()
+            && let Some(inputs) = selected.and_then(|settings| settings.topology_control.as_ref())
+                .and_then(|selection| selection.retained_inputs(source.source().expected()))
+        {
+            return output.retain_with_inputs(&host, source, inputs.0, inputs.1);
+        }
         output.retain(&host, driver.topology())
     })();
     match result {

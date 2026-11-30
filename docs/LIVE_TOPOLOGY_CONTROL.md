@@ -22,7 +22,7 @@ source, grant, full predecessor and remaining source work again before entry.
 Two actions share the same original source and its native operation allocator:
 
 - **Refresh** reads both original source files and compares their complete
-  contents against the current independently selected expectation. Changed
+  loaded declarations against the current independently selected expectation. Changed
   files are not automatically adopted. The existing independent checker and
   native withdrawal law determine the outcome.
 - **Rebind** selects a frozen successor by ID. The original revoking topology
@@ -90,3 +90,129 @@ runtime and compile-fail tests, Clippy and the qualified RCH gate remain pending
 The available older rustfmt parser can establish syntax only. Source reads and
 the native checker remain bounded synchronous operations; this adds no hard
 latency guarantee, new executor or real-host containment qualification.
+
+## Select the live learned service
+
+The live learned command can select one reachable quiet boundary of its first
+Message. The original topology source must already be selected through the
+existing topology profile. This initial service composition is nonpredictive
+and has no governor; a reset opportunity cannot be selected at the same time.
+The native library interface remains separate from these narrower service
+admission rules.
+
+Add `topology_control` to the existing independent operator profile:
+
+```json
+{
+  "topology_control": {
+    "queries": 96,
+    "operations": 1,
+    "pause_after_sampled_draws": 0,
+    "successors": [
+      {
+        "id": 7,
+        "topology_path": "/independent/selected-topology-2.json",
+        "inventory_path": "/independent/selected-inventory-2.json"
+      }
+    ],
+    "authority": "control_original_topology"
+  }
+}
+```
+
+The enclosing profile still specifies its original scope, independently
+authenticated peers, socket, transport limits and service lifetime. Profile
+counters are JSON numbers. The operation allowance is exactly one; an empty
+successor list permits Refresh only. Existing original source limits must fund
+initial certification, the explicit check and subsequent final publication
+checks. The control grant adds no source-read budget.
+
+The successor files are independent declarations, separate from the original
+watched topology/inventory paths, store, sockets and retained outputs. Host
+admission checks normalized paths, canonical aliases and inode aliases, then
+freezes their complete parsed contracts and bounded bytes before opening a live
+owner or listener. Later resident entries recheck custody without replacing
+the frozen selection. The operator client only decodes this profile; it never
+opens host-only successor files.
+
+```text
+supervise_publication create-learned-generated CONFIG LEARNED_RECIPE REVIEWER_PROFILE \
+  --actor-profile ACTOR_PROFILE \
+  --topology-profile ORIGINAL_TOPOLOGY_PROFILE \
+  --operator-profile OPERATOR_PROFILE --tower-generation 41 \
+  --retain-history-anchor NEW_HISTORY_OUTPUT
+```
+
+Use the existing topology profile's independently admitted checkpoint output
+when paired source/history custody must be retained. The command continues to
+support its original topology creation and guarded recovery contracts; selecting
+the control profile does not replace those inputs or reopen historical authority.
+
+The scheduler waits for the exact configured cumulative sampled-draw count,
+`Generating` state and no pending numerical intent. It discards only private
+transient numerical preparation, retaining the live owner, cache, sampler,
+original source and spent work. Source/time/generation and evaluator journal
+work pause while the window is open. The original wall deadline, independent
+Stop and finite operator transport remain live.
+
+### Submit explicit operator documents
+
+Use a closed Tower `next` envelope addressed to the configured original mount,
+for example `fa://1/run/3@41`, with these arguments:
+
+```json
+{
+  "action": "topology_rebind",
+  "operation": "1801",
+  "selection": "7"
+}
+```
+
+```text
+supervise_publication tower-operator-exchange OPERATOR_PROFILE NEXT_REQUEST
+supervise_publication tower-operator-exchange OPERATOR_PROFILE ACTION_REQUEST
+```
+
+The Next response carries the complete action document. The operator explicitly
+selects it and supplies any later polling documents. The client does not infer
+an action, retry, reconnect or derive a new predecessor. A trusted deployment
+operator must arrange that the original watched files contain the independently
+selected successor before the fresh verification stage. The command never
+copies declaration files into watched paths or silently adopts whichever graph
+appears there.
+
+Only `completed` with a fresh `verified` check and no source refusal releases
+the quiet window. A new Stop checkpoint precedes renewed policy evidence and
+numerical preparation. Later native review, separate human approval and final
+publication-time topology checking remain required. Source failure, refusal,
+interruption or loss of original custody cannot automatically reopen the window
+or resume publication. Clean reconnects retain the same allowances; transport
+failure or service expiry revokes the original grant.
+
+Resident Message/Finish sequences retain the same source, operator grant and
+consumed window. They do not create another opportunity or refill source work.
+The final checkpoint exporter selects the frozen successor bytes only when
+their complete parsed contract equals the actual original source expectation.
+It passes those bytes through the original native checkpoint validator and
+create-new output path. Successful rebind, post-rebind refusal and Stop thus
+retain the actual graph, source spending and acknowledged history anchor, even
+if declaration files were later changed or removed. No live file is reread for
+export, and no old graph is substituted for the acknowledged successor.
+
+### Live validation status
+
+Five service regression functions exercise actual authenticated commands,
+fresh native review and human approve/reject outcomes, source loss or bypass
+between Rebound and verification, Stop with an incomplete operator frame,
+resident Message/Message/Finish and before-clock custody/mode refusals. They
+check retained successor bytes and exact paired source/history custody. Six
+client regressions check all phases and original accounting, malformed
+authenticated replies, changed audiences and invented authority observations,
+actor-role refusal before connection and the explicit-document-only protocol.
+
+All 19 service/client Rust files passed syntax parsing with the genuine cached
+older rustfmt, with unchanged source hashes and a clean scoped whitespace check.
+The canonical qualified gate availability attempt stopped before Cargo with
+`rch: command not found` (exit 127). These definitions are unexecuted: there is
+no type-check, runtime, Clippy or qualified-formatting pass, and no deployment
+gate or bead is closed.

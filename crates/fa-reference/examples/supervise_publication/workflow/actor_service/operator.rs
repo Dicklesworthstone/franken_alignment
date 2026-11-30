@@ -6,6 +6,8 @@
 mod profile;
 #[path = "operator/stream_reset.rs"]
 mod stream_reset;
+#[path = "operator/topology_control.rs"]
+mod topology_control;
 pub(crate) use profile::Settings;
 
 use super::{
@@ -24,6 +26,7 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileSupervisorNarrowGrant, FileSupervisorPolicyPromotionGrant, FileSupervisorPolicyReplayGrant,
     FileSupervisorRequestHistoryGrant, FileSupervisorResolutionGrant,
     FileSupervisorReviewExplanationGrant, FileSupervisorStreamResetGrant,
+    FileSupervisorTopologyGrant,
 };
 use fa_reference::action::consequence::oversight::actor_peer::PeerRefusal;
 use fa_reference::action::consequence::oversight::actor_transport::DriveBudget;
@@ -54,6 +57,7 @@ struct Active {
     abandonment: Option<FileSupervisorAbandonmentGrant>,
     narrowing: Option<FileSupervisorNarrowGrant>,
     stream_reset: Option<FileSupervisorStreamResetGrant>,
+    topology_control: Option<FileSupervisorTopologyGrant>,
     convening: Option<FileSupervisorConveneGrant>,
     fence: Option<FileSupervisorFenceGrant>,
     review_explanation: Option<FileSupervisorReviewExplanationGrant>,
@@ -84,6 +88,7 @@ pub(super) struct Service {
     retirement: Option<Retirement>,
     governor: Option<super::governor::Service>,
     stream_reset: Option<stream_reset::Window>,
+    topology_control: Option<topology_control::Window>,
 }
 
 impl Service {
@@ -114,6 +119,7 @@ impl Service {
                     || settings.credibility_promotion.is_some()
                     || settings.andon_window.is_some()
                     || settings.stream_reset.is_some()
+                    || settings.topology_control.is_some()
                 {
                     PublicationTower::new_control_operator(mount, port, limits)
                 } else if settings.resolution.is_some() {
@@ -177,6 +183,7 @@ impl Service {
                     || settings.credibility_promotion.is_some()
                     || settings.andon_window.is_some()
                     || settings.stream_reset.is_some()
+                    || settings.topology_control.is_some()
                 {
                     PublicationTower::new_learned_control_operator(mount, port, limits)
                 } else if settings.resolution.is_some() {
@@ -248,6 +255,7 @@ impl Service {
                     || settings.credibility_promotion.is_some()
                     || settings.andon_window.is_some()
                     || settings.stream_reset.is_some()
+                    || settings.topology_control.is_some()
                 {
                     PublicationTower::new_generated_control_operator(mount, port, limits)
                 } else if settings.resolution.is_some() {
@@ -506,6 +514,15 @@ impl Service {
         } else {
             None
         };
+        let topology_control = if let Some(selected) = &settings.topology_control {
+            let (port, custodian) = driver.topology_control_port(
+                selected.queries, selected.operations, selected.selections()?,
+            ).map_err(debug)?;
+            tower.set_topology_control(Some(port)).map_err(debug)?;
+            Some(custodian)
+        } else {
+            None
+        };
         let stream_reset = if let Some(selected) = &settings.stream_reset {
             let (port, custodian) = driver
                 .supervisor()
@@ -600,6 +617,7 @@ impl Service {
             || settings.credibility_promotion.is_some()
             || settings.andon_window.is_some()
             || stream_reset.is_some()
+            || topology_control.is_some()
         {
             purposes.push(PurposeTag::Permit);
         }
@@ -646,6 +664,7 @@ impl Service {
                 abandonment,
                 narrowing,
                 stream_reset,
+                topology_control,
                 convening,
                 fence,
                 review_explanation,
@@ -663,6 +682,7 @@ impl Service {
             retirement: None,
             governor: None,
             stream_reset: settings.stream_reset.as_ref().map(stream_reset::Window::new),
+            topology_control: settings.topology_control.as_ref().map(topology_control::Window::new),
         };
         if service.started.elapsed() >= service.wall {
             service.retire_with(Retirement::Expired);

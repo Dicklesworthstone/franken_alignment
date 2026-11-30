@@ -2034,7 +2034,26 @@
         "crates/fa-reference/src/tower/wire/publication/operator_capabilities.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/operator_capabilities.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/tests/operator/capabilities.rs",
-        "docs/LIVE_TOPOLOGY_CONTROL.md"
+        "docs/LIVE_TOPOLOGY_CONTROL.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/live_topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/sequence.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control/resident.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control/source_loss.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control/stop.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/profile.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/profile/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/tests/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/tests/operator/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/continuation/checkpoint.rs"
       ]
     },
     {
@@ -2111,7 +2130,24 @@
         "crates/fa-reference/src/tower/wire/publication/operator_capabilities.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/operator_capabilities.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/tests/operator/capabilities.rs",
-        "docs/LIVE_TOPOLOGY_CONTROL.md"
+        "docs/LIVE_TOPOLOGY_CONTROL.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/live_topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/sequence.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control/resident.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control/source_loss.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control/stop.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/profile.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/profile/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/tests/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/tests/operator/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/continuation/checkpoint.rs"
       ]
     },
     {
@@ -4236,7 +4272,18 @@
         "crates/fa-reference/src/tower/wire/publication.rs",
         "crates/fa-reference/src/tower/wire/publication/topology_control.rs",
         "crates/fa-reference/src/tower/wire/publication/operator_capabilities.rs",
-        "docs/LIVE_TOPOLOGY_CONTROL.md"
+        "docs/LIVE_TOPOLOGY_CONTROL.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/live_topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control/resident.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control/source_loss.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/topology_control/stop.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/profile/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/tests/operator/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/continuation/checkpoint.rs"
       ],
       "founding_ideas": [
         "FI-A13",
