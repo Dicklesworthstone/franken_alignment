@@ -23,6 +23,8 @@ use std::collections::BTreeMap;
 
 #[path = "governed_tests.rs"]
 mod governed;
+#[path = "mediated_tests.rs"]
+mod mediated;
 
 #[allow(dead_code)]
 mod fixtures {

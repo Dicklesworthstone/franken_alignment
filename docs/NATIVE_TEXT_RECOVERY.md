@@ -1,5 +1,11 @@
 # Native-text bootstrap recovery
 
+Source-bound native generation also has an explicit
+[topology-preserving bootstrap and anchored cursor](NATIVE_GENERATED_TOPOLOGY.md).
+It retains complete independently selected graph and guard requirements through
+the same numerical reconstruction and sole recovery Fence. The ordinary
+openers below keep their existing contracts.
+
 ## Contract and use
 
 `FileOversight::open_generated_text_stream` and

@@ -1,0 +1,317 @@
+//! Native source-bound generation with the original independently held topology.
+//! One first image, one anchored numerical replay and one original recovery fence.
+use super::{
+    AuthorityGraph, FileMediatedRequirements, FileMediatedRoles, FileOversight,
+    FileOversightProfile, FileOversightRoles, JournalError,
+};
+use super::super::anchored::FileHistoryAnchor;
+use crate::Error;
+use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
+    text::TextGenerationRequest, tokenizer::ByteBpe,
+};
+use crate::action::consequence::delivery::StopRequest;
+use crate::action::consequence::delivery::persistent::{MAX_JOURNAL_EVENTS, RecoveryReserve};
+use crate::action::consequence::delivery::persistent::observed::{
+    BaseEvent, Event, consistency::ConsistencyEvent, credibility::CredibilityEvent,
+    decoder::FileDecoderConfig,
+    shutdown::recovery::FileAdmissionStoppedHistory,
+    stream::generated::checked::source::{
+        self, FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
+        FileGeneratedSourceRecoveryStatus, GeneratedSourceProfile, GeneratedSourcePublication,
+    },
+};
+use std::{fmt, path::Path};
+
+/// Seals the ORIGINAL source/native reconstruction with the independently
+/// selected complete guard and topology contract. No second decoder, replay,
+/// source capture or writer is created. An exact retained prefix is mandatory.
+///
+/// Ready means every selected contract passed; it supplies no owner, observer,
+/// permit or source freshness. All roles remain private until the original
+/// final canonical replacement is acknowledged. A failed check stays failed.
+///
+/// ```compile_fail,E0599
+/// use fa_reference::action::consequence::delivery::persistent::observed::guarded::mediated::generated::FileMediatedGeneratedSourceRecovery;
+/// fn bypass(run: FileMediatedGeneratedSourceRecovery) { run.into_inner().finish(); }
+/// ```
+/// ```compile_fail,E0599
+/// use fa_reference::action::consequence::delivery::persistent::observed::guarded::mediated::generated::FileMediatedGeneratedSourceRecovery;
+/// fn premature(run: &FileMediatedGeneratedSourceRecovery) { run.roles(); }
+/// ```
+#[must_use = "finish the exact mediated recovery or drop it without changing storage"]
+pub struct FileMediatedGeneratedSourceRecovery {
+    inner: FileGeneratedSourceRecovery,
+    expected: FileMediatedRequirements,
+    failure: Option<Error>,
+}
+
+impl fmt::Debug for FileMediatedGeneratedSourceRecovery {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FileMediatedGeneratedSourceRecovery")
+            .field("progress", &self.progress())
+            .finish_non_exhaustive()
+    }
+}
+
+impl FileOversight {
+    /// Atomically publish the original native provenance, exact decoder and
+    /// tokenizer, required source, selected stream/witnesses, optional reserve
+    /// and an UNCERTIFIED topology in one first image. Every native validation
+    /// and the complete path-bound capacity check precede storage creation.
+    ///
+    /// Neither role is issued before acknowledgment. Creation performs no
+    /// inference or live capture and obtains no cut or human approval. Actual
+    /// generated Messages and Finish still traverse the original publication
+    /// law, including its dispatch-time topology revalidation.
+    ///
+    /// This profile supports ordinary streams and plain publication witnesses.
+    /// Prediction, evaluation/Andon, identity, credential, policy-campaign and
+    /// change-feed contracts require their own complete composed bootstrap;
+    /// this entry point cannot silently drop any of those guards.
+    pub fn create_mediated_generated_text_stream_from_source(
+        directory: impl AsRef<Path>,
+        profile: FileOversightProfile,
+        decoder: FileDecoderConfig,
+        tokenizer: ByteBpe,
+        selected: GeneratedSourceProfile,
+        topology: AuthorityGraph,
+    ) -> Result<(Self, FileMediatedRoles), JournalError> {
+        check_publication(selected)?;
+        let (host, human) = source::create_mediated_source(
+            directory.as_ref(), profile, decoder, &tokenizer, selected, topology,
+        )?;
+        let oversight = FileOversightRoles::provision(&host, human);
+        let roles = FileMediatedRoles::provision(&host, oversight, false, false);
+        Ok((host, roles))
+    }
+
+    /// Freeze the original source/model/tokenizer/publication selection, every
+    /// guard, current policy, credential epoch, exact initial/current topology
+    /// and independent floors against the SAME anchored canonical image before
+    /// numerical replay. A missing optional contract means required absence.
+    ///
+    /// The cursor preserves native numerical/RNG work and pending generations.
+    /// Its sole finalizer withdraws old source/time eligibility, graph coverage
+    /// and approvals without refunding charged or unknown external effects.
+    pub fn begin_open_mediated_generated_text_stream_from_source_anchored(
+        directory: impl AsRef<Path>,
+        profile: FileOversightProfile,
+        expected: &FileMediatedRequirements,
+        decoder: &FileDecoderConfig,
+        tokenizer: &ByteBpe,
+        selected: GeneratedSourceProfile,
+        anchor: &FileHistoryAnchor,
+    ) -> Result<FileMediatedGeneratedSourceRecovery, JournalError> {
+        expected.oversight.guards.validate()?;
+        check_publication(selected)?;
+        let stream = match selected.publication {
+            GeneratedSourcePublication::Stream { stream, .. } => stream,
+            GeneratedSourcePublication::Checked(publication) => publication.stream,
+            GeneratedSourcePublication::Joint { .. } => return Err(Error::Binding.into()),
+        };
+        let guards = &expected.oversight.guards;
+        if guards.decoder.as_ref() != Some(decoder)
+            || guards.stream != Some(stream)
+            || guards.source != Some(selected.source)
+            || expected.prediction.is_some()
+            || expected.evaluation.is_some()
+            || guards.decoder_stop.is_some()
+            || guards.identity.is_some()
+            || guards.campaigns.is_some()
+            || guards.credential.is_some()
+            || expected.oversight.credential_epoch.is_some()
+        {
+            return Err(Error::Binding.into());
+        }
+        let inner = Self::begin_open_generated_text_stream_from_source_anchored(
+            directory, profile, decoder, tokenizer, selected, anchor,
+        )?;
+        let (_, events, _) = inner.guarded_history();
+        // Refuse unsupported credibility lanes before any historical inference;
+        // an ordinary None must never swallow an unselected Andon/joint gate.
+        if events.iter().any(|event| matches!(event,
+            Event::Credibility(CredibilityEvent::Enable(_)
+                | CredibilityEvent::EnableJoint(..)
+                | CredibilityEvent::EnableHeldOutJoint(_)
+                | CredibilityEvent::EnableAndon(_))
+                | Event::Consistency(ConsistencyEvent::EnableLearned(_))
+                | Event::Identity(_)
+                | Event::Campaign(_)
+                | Event::CredentialGuard(_)
+        )) {
+            return Err(Error::Binding.into());
+        }
+        super::check_history(events, expected)?;
+        Ok(FileMediatedGeneratedSourceRecovery {
+            inner, expected: expected.clone(), failure: None,
+        })
+    }
+
+    /// Synchronous convenience over the same cooperative cursor and finalizer.
+    /// Fresh source/time, explicit native resume, a newer observed topology and
+    /// an independently verified original cut remain necessary for new publication.
+    pub fn open_mediated_generated_text_stream_from_source_anchored(
+        directory: impl AsRef<Path>,
+        profile: FileOversightProfile,
+        expected: &FileMediatedRequirements,
+        decoder: &FileDecoderConfig,
+        tokenizer: &ByteBpe,
+        selected: GeneratedSourceProfile,
+        anchor: &FileHistoryAnchor,
+    ) -> Result<(Self, FileMediatedRoles), JournalError> {
+        let mut run = Self::begin_open_mediated_generated_text_stream_from_source_anchored(
+            directory, profile, expected, decoder, tokenizer, selected, anchor,
+        )?;
+        while run.progress().status == FileGeneratedSourceRecoveryStatus::Replaying {
+            run.advance(run.progress().replayed_events, MAX_JOURNAL_EVENTS)?;
+        }
+        run.finish()
+    }
+}
+
+fn check_publication(selected: GeneratedSourceProfile) -> Result<(), Error> {
+    if matches!(selected.publication, GeneratedSourcePublication::Joint { .. })
+        || matches!(selected.publication, GeneratedSourcePublication::Checked(publication)
+            if publication.feed.is_some())
+    {
+        return Err(Error::Binding);
+    }
+    Ok(())
+}
+
+impl FileMediatedGeneratedSourceRecovery {
+    /// Check the independently selected original reserve before any replay.
+    /// This never installs capacity or replenishes a consumed terminal tail.
+    pub fn require_recovery_reserve(self, expected: RecoveryReserve) -> Result<Self, JournalError> {
+        let progress = self.progress();
+        if progress.replayed_events != 0
+            || progress.status != FileGeneratedSourceRecoveryStatus::Replaying
+        {
+            return Err(Error::WrongState.into());
+        }
+        let mut reserves = self.inner.guarded_history().1.iter().filter_map(|event| match event {
+            Event::Core(BaseEvent::ReserveRecovery(actual)) => Some(*actual),
+            _ => None,
+        });
+        if reserves.next() != Some(expected) || reserves.next().is_some() {
+            return Err(Error::Binding.into());
+        }
+        Ok(self)
+    }
+
+    pub fn progress(&self) -> FileGeneratedSourceRecoveryProgress {
+        let mut progress = self.inner.progress();
+        if let Some(error) = self.failure {
+            progress.status = FileGeneratedSourceRecoveryStatus::Failed(error);
+        }
+        progress
+    }
+
+    /// At most max_events original reducer calls from the exact predecessor.
+    /// Complete native and independent requirements must pass before Ready;
+    /// a mismatch latches and cannot be cleared by another poll.
+    pub fn advance(
+        &mut self,
+        expected_events: usize,
+        max_events: usize,
+    ) -> Result<FileGeneratedSourceRecoveryProgress, JournalError> {
+        if let Some(error) = self.failure {
+            return Err(error.into());
+        }
+        self.inner.advance(expected_events, max_events)?;
+        if self.inner.progress().status == FileGeneratedSourceRecoveryStatus::Ready {
+            let (profile, events, _) = self.inner.guarded_history();
+            if let Err(error) = super::check_machine(
+                profile, self.inner.verified_guarded_machine()?, events, &self.expected,
+            ) {
+                self.failure = Some(error);
+                return Err(error.into());
+            }
+        }
+        Ok(self.progress())
+    }
+
+    /// Preserve canonical and staging bytes while discarding only private replay.
+    pub fn cancel(self) -> FileGeneratedSourceRecoveryProgress {
+        let mut progress = self.progress();
+        if matches!(progress.status, FileGeneratedSourceRecoveryStatus::Replaying
+            | FileGeneratedSourceRecoveryStatus::Ready)
+        {
+            progress.status = FileGeneratedSourceRecoveryStatus::Cancelled;
+        }
+        progress
+    }
+
+    fn check_ready(&self) -> Result<(), JournalError> {
+        if let Some(error) = self.failure {
+            return Err(error.into());
+        }
+        let (profile, events, _) = self.inner.guarded_history();
+        super::check_machine(
+            profile, self.inner.verified_guarded_machine()?, events, &self.expected,
+        )?;
+        Ok(())
+    }
+
+    /// Bind an original Message's raw recipe without exposing text or authority.
+    pub fn recorded_message(
+        &self, request: u64, generation: u64, expected: &TextGenerationRequest,
+    ) -> Result<(), JournalError> {
+        self.check_ready()?;
+        self.inner.recorded_message(request, generation, expected)
+    }
+
+    /// Bind Finish to the explicitly selected original Message and its receipt.
+    pub fn recorded_finish(
+        &self, after_request: u64, request: u64, generation: u64,
+        expected: &TextGenerationRequest,
+    ) -> Result<(), JournalError> {
+        self.check_ready()?;
+        self.inner.recorded_finish(after_request, request, generation, expected)
+    }
+
+    /// Acknowledge the ONE original Fence before issuing separate human and
+    /// topology roles. Historical numerical work
+    /// is never rerun by finalization, and old cuts and keys stay withdrawn.
+    pub fn finish(self) -> Result<(FileOversight, FileMediatedRoles), JournalError> {
+        self.check_ready()?;
+        let (host, human) = self.inner.finish()?;
+        let oversight = FileOversightRoles::provision(&host, human);
+        let roles = FileMediatedRoles::provision(&host, oversight, false, false);
+        Ok((host, roles))
+    }
+
+    pub fn stop_request(&self, operation: u64) -> Result<StopRequest, JournalError> {
+        self.check_ready()?;
+        self.inner.stop_request(operation)
+    }
+
+    /// Consume the same reconstruction into the original no-clock Stop/Fence
+    /// transaction, without an ordinary Fence or live owner first.
+    pub fn finish_admission_stop(
+        self, request: StopRequest,
+    ) -> Result<FileAdmissionStoppedHistory, JournalError> {
+        self.check_ready()?;
+        self.inner.finish_admission_stop(request)
+    }
+
+    /// Preserve the complete contract through authenticated recovery Stop.
+    #[cfg(target_os = "linux")]
+    pub fn into_recovery_stop(
+        self, operation: u64,
+    ) -> Result<
+        crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop,
+        JournalError,
+    > {
+        self.check_ready()?;
+        self.inner.into_recovery_stop(operation)
+    }
+
+    #[cfg(test)]
+    fn fail_storage_once(&self, barrier: crate::action::consequence::delivery::persistent::JournalIo) {
+        self.inner.fail_storage_once(barrier);
+    }
+}
+
+#[cfg(test)]
+mod tests;

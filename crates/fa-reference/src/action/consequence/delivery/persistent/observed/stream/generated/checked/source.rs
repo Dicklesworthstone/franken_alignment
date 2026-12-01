@@ -236,6 +236,30 @@ impl Prepared {
             machine,
         })
     }
+
+    fn mediated(
+        mut self,
+        topology: crate::action::consequence::mediation::AuthorityGraph,
+    ) -> Result<Self, JournalError> {
+        use crate::action::consequence::delivery::persistent::observed::mediation::MediationEvent;
+        let count = self.events.len().checked_add(1).ok_or(Error::Limit)?;
+        if count > self.profile.delivery.limits.events {
+            return Err(Error::Limit.into());
+        }
+        if let Some(reserve) = self.events.iter().find_map(|event| match event {
+            Event::Core(BaseEvent::ReserveRecovery(reserve)) => Some(*reserve),
+            _ => None,
+        }) {
+            Admission::new(self.profile.delivery.limits).record(Class::Install(reserve), count, 0)?;
+        }
+        // Keep the ORIGINAL generated bootstrap, decoder, tokenizer, source and
+        // publication contract. The original mediation reducer validates the
+        // graph and installs its gate before the first canonical image exists.
+        let event = Event::Mediation(MediationEvent::Enable(topology));
+        self.machine.apply(&event)?;
+        self.events.push(event);
+        Ok(self)
+    }
     fn publish(
         self,
         destination: InitialStore<'_>,
@@ -272,6 +296,23 @@ impl Prepared {
         };
         Ok((host, reviewer, governor))
     }
+}
+
+// Only the guarded mediation wrapper can turn the acknowledged human role into
+// its complete, separately held role bundle. This hook exposes no prepared
+// machine, event importer or intermediate owner to public callers.
+pub(in crate::action::consequence::delivery::persistent::observed)
+fn create_mediated_source(
+    directory: &Path,
+    profile: FileOversightProfile,
+    decoder: FileDecoderConfig,
+    tokenizer: &ByteBpe,
+    selected: GeneratedSourceProfile,
+    topology: crate::action::consequence::mediation::AuthorityGraph,
+) -> Result<(FileOversight, FileHumanReviewer), JournalError> {
+    Prepared::new(profile, decoder, tokenizer, selected)?
+        .mediated(topology)?
+        .publish(InitialStore::Create(directory))
 }
 
 impl FileOversight {

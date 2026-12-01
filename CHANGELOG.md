@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-01 · Compose native generated text with original topology custody
+
+- Install original native provenance, numerical/source/publication contracts and
+  an uncertified topology atomically in the first acknowledged image.
+- Add sealed exact anchored recovery over the original numerical cursor, with
+  complete contract checks, sole Fence and original terminal Stop consumers.
+- Preserve pending generation, numerical spending and unknown-effect charges;
+  retain independent source custody and final post-human topology revalidation.
+- Add thirteen native regression definitions and two sealed-custody compile-fail
+  examples. Required RCH compilation and
+  runtime qualification remain pending; no bead or gate closes.
+
 ## 2026-12-01 · Complete offline window and credibility administration
 
 - Connect mediated native Andon window registration and original joint-qualified

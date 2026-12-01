@@ -4,6 +4,7 @@ mod inspection;
 mod reserved_bootstrap;
 pub use reserved_bootstrap::FileMediatedBootstrap;
 pub mod learned;
+pub mod generated;
 pub mod predictive;
 pub mod terminal;
 pub mod credential;

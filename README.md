@@ -215,6 +215,16 @@ Acknowledged labels are retained in a new independent archive. Source and
 regression coverage are present; required RCH compilation/runtime qualification
 remains pending.
 
+The native library now composes [source-bound generated text with original
+topology custody](docs/NATIVE_GENERATED_TOPOLOGY.md). Atomic creation and sealed
+anchored recovery retain the same decoder, tokenizer, source, publication
+witnesses and numerical spending. The original driver still performs its final
+topology refresh after independent human approval; recovery withdraws old cuts
+and keys while retaining unresolved effect charges. Plain and simple checked
+profiles are supported; stronger guard combinations remain explicit refusals.
+Source and regression definitions are present; required RCH compilation and
+runtime qualification remain pending.
+
 The [resident native publication service](docs/RESIDENT_NATIVE_PUBLICATION.md)
 now connects multiple generated Messages and an optional explicit Finish through
 one original decoder, stream, source custodian and journal. Each release needs

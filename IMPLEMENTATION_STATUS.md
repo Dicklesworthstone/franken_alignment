@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Retain topology custody through native generation and recovery
+
+Source-bound native generation now has a complete plain/simple-witness topology
+bootstrap and sealed anchored recovery API. The original native prepared image
+installs an uncertified graph before its first canonical replacement. Recovery
+pins the exact decoder/tokenizer, source/publication/reserve, every supported
+guard, original/current topology, availability, policy and independent floors
+before returning roles through its original sole Fence. Unsupported optional
+gates refuse explicitly rather than disappearing from recovery.
+
+The same original numerical cursor retains pending generation, RNG and spent
+work; terminal Stop consumes the verified reconstruction without issuing a live
+owner. A fresh topology cut and the driver's final post-human refresh remain
+necessary for publication. Source expenditure remains separately retained
+checkpoint custody, and unresolved external effects remain charged.
+
+Thirteen native regression definitions cover real fixture computation and causal
+boundary failures; two compile-fail examples protect sealed custody. Source
+review and grammar/whitespace checks do not establish execution.
+The required RCH launcher is unavailable; compilation, runtime tests, rustfmt,
+Clippy and the full gate remain pending. No bead or gate closes. See the
+[native topology contract](docs/NATIVE_GENERATED_TOPOLOGY.md).
+
 ## 2026-12-01 · Full-input replay in every offline policy comparison
 
 All four policy_counterfactual modes now consume the complete original observed
