@@ -202,4 +202,26 @@ impl Control {
             .map(|history| history.history_anchor().clone());
         Ok(outcome.terminal_message())
     }
+
+    /// Give paired source/history retention the ORIGINAL acknowledged terminal
+    /// result, including when its transport reply or later deadline failed.
+    pub(super) fn stop_recovery_retaining<F>(
+        &mut self,
+        target: FileRecoveryStop,
+        deadline: &Deadline,
+        time: &mut F,
+        retain: impl FnOnce(&fa_reference::action::consequence::delivery::persistent::observed::shutdown::recovery::FileAdmissionStoppedHistory)
+            -> Result<(), String>,
+    ) -> Result<String, String>
+    where F: FnMut() -> ElapsedTick {
+        let outcome = self.stop.stop_recovery(target, deadline, time)?;
+        let mut message = outcome.terminal_message();
+        if let Ok(stopped) = &outcome.application.result
+            && let Err(error) = retain(stopped)
+        {
+            message.push_str("; ");
+            message.push_str(&error);
+        }
+        Ok(message)
+    }
 }

@@ -32,6 +32,8 @@ mod recovery_tests;
 mod sharded_tests;
 #[path = "tests/tokenizer_tests.rs"]
 mod tokenizer_tests;
+#[path = "tests/topology.rs"]
+mod topology_tests;
 use fixture::*;
 
 struct ReferenceOutput {

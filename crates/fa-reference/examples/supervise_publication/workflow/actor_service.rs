@@ -187,6 +187,7 @@ pub(crate) fn command(args: &[String], credibility: Option<&Path>) -> Result<(),
                     | "--precheck-profile"
                     | "--andon"
                     | "--evaluator-profile"
+                    | "--topology-profile"
             )
         })
     {

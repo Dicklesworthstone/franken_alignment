@@ -43,6 +43,21 @@ Each event, new-work transaction and final persistence remains synchronous;
 physical numerical replay may repeat across separate recovery attempts. This is
 not a hard-real-time stop bound or an exactly-once CPU claim.
 
+## Enforce topology through native generation and recovery
+
+Single-request plain and simple checked services accept explicit
+`--topology-profile PROFILE` with paired independent source/history retention.
+Creation installs the original graph in the same native bootstrap. Anchored
+recovery retains the exact numerical owner and cumulative topology work through
+pending generation, an explicit next Message or Finish; the final topology
+refresh remains after human approval. The original Stop path and healthy
+post-Fence startup refusals retain matching successor archives.
+
+See [the complete native topology workflow](NATIVE_GENERATED_TOPOLOGY.md#use-the-single-request-native-service)
+for the existing `/2` profiles, commands, original declaration custody, recorded
+receipt behavior and exact supported combinations. This selection does not
+compose with the evaluator, governor, operator, precheck or resident profiles.
+
 ## Keep a native stream resident across releases
 
 The explicit [`serve-native-generated` sequence](RESIDENT_NATIVE_PUBLICATION.md)

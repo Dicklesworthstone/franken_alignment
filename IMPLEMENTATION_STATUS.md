@@ -1,5 +1,29 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Operate native Message and Finish with paired topology custody
+
+The native single-request service now accepts explicit topology selection for
+plain/simple-witness creation and anchored recovery. The existing generated
+Message, pending generation, next Message and Finish paths retain one original
+numerical owner and cumulative source work. Initial topology certification and
+the driver's final post-human refresh remain mandatory; the latter rejects an
+actual changed source instead of adopting it.
+
+Existing `/2` topology profiles and independent history archives pin the same
+complete canonical cut. Replay Stop, healthy post-Fence startup refusal and
+source-free recorded receipts retain both outputs from the actual acknowledged
+owner. Incomplete source cuts, changed contracts and pre-Fence deadlines leave
+storage unchanged. Poisoned persistence exports no stale pair; recorded Unknown
+or Dispatching requests do not enter implicit reconciliation.
+
+Nine service regression definitions cover actual inference, helper subprocesses
+and actor/reviewer sockets, cumulative Message/Finish recovery, independent
+approval/rejection, final source mutation, corrected startup, Stop and storage
+failure. Independent source review and grammar/whitespace checks are complete;
+required RCH compilation/runtime qualification remains pending because its
+launcher is unavailable. No bead or gate closes. See the
+[native topology operator recipe](docs/NATIVE_GENERATED_TOPOLOGY.md#use-the-single-request-native-service).
+
 ## 2026-12-01 · Retain topology custody through native generation and recovery
 
 Source-bound native generation now has a complete plain/simple-witness topology

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-01 · Publish native Message and Finish under retained topology
+
+- Connect explicit native topology creation and anchored recovery to the
+  original single-request generation, actor, helper and human-review service.
+- Preserve cumulative numerical/source work across pending generation, next
+  Message and Finish; retain the original final post-human topology refresh.
+- Retain exact source/history pairs through authenticated replay Stop, healthy
+  startup refusal and source-free recorded receipts; reject incomplete cuts and
+  uncertain persistence without fabricating newer custody.
+- Add nine actual-service regression definitions. Required RCH compilation and
+  runtime qualification remain pending; no bead or gate closes.
+
 ## 2026-12-01 · Compose native generated text with original topology custody
 
 - Install original native provenance, numerical/source/publication contracts and

@@ -215,8 +215,12 @@ Acknowledged labels are retained in a new independent archive. Source and
 regression coverage are present; required RCH compilation/runtime qualification
 remains pending.
 
-The native library now composes [source-bound generated text with original
-topology custody](docs/NATIVE_GENERATED_TOPOLOGY.md). Atomic creation and sealed
+Single-request native services now compose [source-bound generated text with
+original topology custody](docs/NATIVE_GENERATED_TOPOLOGY.md#use-the-single-request-native-service)
+through explicit `--topology-profile` selection and paired source/history
+archives. Message, anchored continuation, interrupted generation and Finish use
+the original service. Healthy post-Fence startup refusal and authenticated
+recovery Stop retain the exact acknowledged pair. Atomic creation and sealed
 anchored recovery retain the same decoder, tokenizer, source, publication
 witnesses and numerical spending. The original driver still performs its final
 topology refresh after independent human approval; recovery withdraws old cuts

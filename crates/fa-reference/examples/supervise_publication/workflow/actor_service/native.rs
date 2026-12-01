@@ -29,6 +29,8 @@ mod recovery;
 mod recovery_requirements;
 #[path = "native/sequence.rs"]
 mod sequence;
+#[path = "native/topology.rs"]
+mod topology;
 #[cfg(test)]
 #[path = "native/tests.rs"]
 mod tests;
@@ -48,7 +50,7 @@ use fa_reference::action::consequence::oversight::actor_wire::{Command, encode_c
 use std::io::Write;
 use recipe::Inputs;
 
-const USAGE: &str = "serve-create|serve-open CONFIG ACTOR_PROFILE REVIEWER_PROFILE --native-text RECIPE; serve-create-checked|serve-open-checked CONFIG ACTOR_PROFILE REVIEWER_PROFILE WITNESS_PROFILE --native-text RECIPE; native open also accepts a final --after-message PREVIOUS_REQUEST OR --finish-after-message PREVIOUS_REQUEST; native services optionally accept paired --operator-profile PATH --tower-generation NONZERO, --history-anchor INPUT on open, and --retain-history-anchor NEW_OUTPUT; single native plain or witness-checked services (including change feeds and exact snapshots) additionally accept paired --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE with required --retain-history-anchor NEW_OUTPUT; evaluated open also requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS; explicit --evaluate-only reopens a recorded native Message or Finish only for independent assessment";
+const USAGE: &str = "serve-create|serve-open CONFIG ACTOR_PROFILE REVIEWER_PROFILE --native-text RECIPE; serve-create-checked|serve-open-checked CONFIG ACTOR_PROFILE REVIEWER_PROFILE WITNESS_PROFILE --native-text RECIPE; native open also accepts a final --after-message PREVIOUS_REQUEST OR --finish-after-message PREVIOUS_REQUEST; native services optionally accept paired --operator-profile PATH --tower-generation NONZERO, --history-anchor INPUT on open, and --retain-history-anchor NEW_OUTPUT; single native plain or witness-checked services (including change feeds and exact snapshots) additionally accept paired --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE with required --retain-history-anchor NEW_OUTPUT; evaluated open also requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS; explicit --evaluate-only reopens a recorded native Message or Finish only for independent assessment; plain and simple-witness native services also accept --topology-profile PROFILE with required --retain-history-anchor NEW_OUTPUT; topology create requires fa.mediated-create/2 with retain_checkpoint, and topology open requires fa.mediated-submit/2 with retain_checkpoint plus its exactly paired --history-anchor INPUT";
 
 pub(super) fn sequence_command(args: &[String], credibility: Option<&Path>) -> Result<(), String> {
     sequence::command(args, credibility)
@@ -67,7 +69,11 @@ fn command_with_clock<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
-    let (args, evaluation_options) = evaluation::take_options(args)?;
+    let (args, topology_path) = topology::take_option(args)?;
+    if topology_path.is_some() && credibility.is_some() {
+        return Err("native topology currently requires plain or simple-witness publication without held-out qualification".into());
+    }
+    let (args, evaluation_options) = evaluation::take_options(&args)?;
     if evaluation_options.is_some() && credibility.is_some() {
         return Err("native live evaluation cannot silently replace held-out qualification".into());
     }
@@ -117,6 +123,15 @@ where
     } else {
         None
     };
+    let topology = topology_path.as_deref().map(|path| {
+        topology::Selection::read(&config, path, open, history.as_ref(), publication.as_ref())
+    }).transpose()?;
+    if let Some(selected) = &topology {
+        selected.check(&config, &actor, &reviewer, history.as_ref())?;
+        let mut files: Vec<_> = args[1..option].iter().map(Path::new).collect();
+        files.extend([Path::new(&args[option + 1]), topology_path.as_deref().expect("selected path")]);
+        selected.check_files(&files)?;
+    }
     let evaluation = evaluation_options.map(|options| options.read(
         (&config, &actor, &reviewer),
         (operator.as_ref(), precheck.as_ref(), history.as_ref()),
@@ -142,6 +157,9 @@ where
             if let Some(evaluation) = &evaluation {
                 evaluation.check_inputs(&[path])?;
             }
+            if let Some(topology) = &topology {
+                topology.check_files(&[path])?;
+            }
             Ok(())
         },
     )?;
@@ -158,7 +176,7 @@ where
             (None, Some(previous)) => finish::Intent::Continue(previous),
             (None, None) => finish::Intent::Existing,
         };
-        return serve_lifecycle_with_evaluation(
+        return serve_lifecycle_with_topology(
             config,
             (&actor, &reviewer),
             inputs,
@@ -167,6 +185,7 @@ where
                 operator: operator.as_ref(), precheck: precheck.as_ref(),
                 history: history.as_ref(), evaluation: evaluation.as_ref(),
             },
+            topology.as_ref(),
             time,
             output,
         );
@@ -473,6 +492,19 @@ where
 }
 
 fn serve_lifecycle_with_evaluation<F>(
+    config: Config,
+    peers: (&Profile, &PeerProfile),
+    inputs: Inputs,
+    deployment: (bool, Option<&PublicationProfile>, Option<&Path>, finish::Intent),
+    services: Services<'_>,
+    time: F,
+    output: &mut impl Write,
+) -> Result<(), String>
+where F: FnMut() -> ElapsedTick {
+    serve_lifecycle_with_topology(config, peers, inputs, deployment, services, None, time, output)
+}
+
+fn serve_lifecycle_with_topology<F>(
     mut config: Config,
     peers: (&Profile, &PeerProfile),
     inputs: Inputs,
@@ -483,6 +515,7 @@ fn serve_lifecycle_with_evaluation<F>(
         finish::Intent,
     ),
     services: Services<'_>,
+    topology_selection: Option<&topology::Selection>,
     mut time: F,
     output: &mut impl Write,
 ) -> Result<(), String>
@@ -497,6 +530,16 @@ where
     let (open, publication, credibility, mode) = deployment;
     mode.check(open, actor.request)?;
     check_profiles(&config, actor, reviewer_profile)?;
+    if let Some(selected) = topology_selection {
+        if operator_selection.is_some() || precheck_selection.is_some()
+            || evaluation_selection.is_some() || credibility.is_some()
+        {
+            return Err("native topology cannot omit an independently selected unsupported guard or service".into());
+        }
+        publication.map(PublicationProfile::simple_limits).transpose()?;
+        selected.check_mode(open)?;
+        selected.check(&config, actor, reviewer_profile, history_selection)?;
+    }
     if let Some(selected) = operator_selection {
         selected.check(&config, actor, reviewer_profile)?;
     }
@@ -523,6 +566,9 @@ where
     if inputs.decoder.profile().identity().tenant != config.profile.delivery.scope.tenant {
         return Err("native model tenant mismatch".into());
     }
+    let mut topology_custody = topology_selection
+        .map(|selected| topology::Custody::admit(&config, selected, history_selection))
+        .transpose()?;
     let runtime = actor.runtime_ms.min(config.timing.runtime_ms);
     let start = time();
     let deadline = Deadline {
@@ -536,8 +582,8 @@ where
     // Explicit continuation and evaluated recovery request live work. Their
     // original Stop transport exists throughout replay, including Ready, and is
     // transferred into the same service without renewing its candidate quota.
-    let mut recovery_control = if open
-        && (matches!(mode, finish::Intent::Continue(_)) || evaluation_selection.is_some())
+    let mut recovery_control = if topology_selection.is_some() || (open
+        && (matches!(mode, finish::Intent::Continue(_)) || evaluation_selection.is_some()))
     {
         Some(Control::new(
             &config,
@@ -547,7 +593,14 @@ where
     } else {
         None
     };
-    let (host, reviewer, evaluator_role) = if let Some(evaluation) = evaluation_selection {
+    let (mut host, reviewer, evaluator_role) = if let Some(custody) = &mut topology_custody {
+        let (host, reviewer) = custody.start(
+            &config, &inputs, selected,
+            recovery_control.as_mut().expect("selected native topology owns Stop"),
+            &deadline, &mut time,
+        )?;
+        (host, reviewer, None)
+    } else if let Some(evaluation) = evaluation_selection {
         let (host, reviewer, role) = if open {
             evaluation.open(
                 &config, &inputs, selected,
@@ -616,6 +669,9 @@ where
             super::precheck::check_owner_epoch(&selected.settings, &host)?;
         }
         if recorded {
+            if topology_selection.is_some() {
+                topology::check_recorded(&host, actor.request)?;
+            }
             if let Some(selected) = operator_selection {
                 selected.check_recorded()?;
             }
@@ -627,24 +683,44 @@ where
     })();
     let (next, recovered, recorded) = match prepared {
         Ok(prepared) => prepared,
-        Err(error) => return match history_selection {
+        Err(error) => return if let Some(custody) = &topology_custody {
+            custody.retain(&host, Err(error))
+        } else { match history_selection {
             Some(selected) => selected.retain(&host, Err(error)),
             None => Err(error),
-        },
+        } },
     };
+    if !recorded && let Some(custody) = &mut topology_custody {
+        if let Err(error) = custody.bind_live(
+            &config, &mut host,
+            recovery_control.as_mut().expect("selected native topology owns Stop"),
+            &deadline, &mut time,
+        ) {
+            return custody.retain(&host, Err(error));
+        }
+    }
     // This transfer itself performs no journal transition. Its failure may
     // therefore retain this exact capture, never a later stale fallback.
-    let transfer = history_selection.map(|selected| selected.capture(&host)).transpose()?;
+    let transfer = if topology_custody.is_none() {
+        history_selection.map(|selected| selected.capture(&host)).transpose()?
+    } else { None };
+    let topology_transfer = topology_custody.as_ref().map(|selected| selected.capture(&host, None));
     let (port, supervisor) = match host.into_generated_text_actor_gateway() {
         Ok(gateway) => gateway,
-        Err(error) => return match history_selection {
+        Err(error) => return if let Some(custody) = &topology_custody {
+            custody.finish_capture(topology_transfer.expect("selected paired custody"), Err(debug(error)))
+        } else { match history_selection {
             Some(selected) => selected.finish_capture(Ok(transfer.flatten()), Err(debug(error))),
             None => Err(debug(error)),
-        },
+        } },
     };
     drop(transfer);
+    drop(topology_transfer);
     let mut driver = FileSupervisedDriver::new(supervisor);
     let outcome: Result<(), String> = (|| {
+        if let Some(custody) = &mut topology_custody {
+            custody.attach(&mut driver)?;
+        }
         let operator_port = operator_selection.map(|_| port.clone());
         let inbox = FileActorInbox::new(
             actor.actor,
@@ -707,6 +783,12 @@ where
         let mut operator_stop = None;
         let mut precheck = None;
         let work = (|| {
+            if !recorded && !topology::certify(
+                &mut driver, control.as_mut().expect("live native Stop owner"),
+                &reviewer, &deadline, &mut time,
+            )? {
+                return Ok(());
+            }
             let proposal = if let Some(proposal) = recovered {
                 // Even a supplied credibility path is not opened for receipt-only
                 // recovery. The historical effect cannot be retried into new work.
@@ -1058,10 +1140,12 @@ where
     })();
     // All original Stop/drain and reply work has ended. The cleanup below only
     // releases direct helper children; it cannot append a journal transition.
-    let outcome = match history_selection {
+    let outcome = if let Some(custody) = &topology_custody {
+        custody.retain_driver(&driver, outcome)
+    } else { match history_selection {
         Some(selected) => selected.retain_driver(&driver, outcome),
         None => outcome,
-    };
+    } };
     let pending = cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms);
     if let Err(error) = outcome {
         return Err(format!("{error}; helper cleanup pending={pending}"));

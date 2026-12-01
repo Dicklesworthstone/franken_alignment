@@ -76,6 +76,117 @@ does not infer that expenditure from graph history or create a replacement
 source allowance. A caller reconnecting a source must retain the matching source
 checkpoint and use the existing topology continuation/terminal contracts.
 
+## Use the single-request native service
+
+The original Linux `supervise_publication` service accepts
+`--topology-profile PROFILE` alongside `--native-text RECIPE` on `serve-create`,
+`serve-open` and their `-checked` forms. Every invocation requires a new
+`--retain-history-anchor` output and a new topology `retain_checkpoint` output.
+Recovery additionally requires the independent input history anchor. The two
+archives must describe exactly the same complete canonical cut; an older prefix
+cannot stand in for unrecorded topology source work.
+
+Create with the existing closed `fa.mediated-create/2` profile:
+
+```json
+{
+  "schema_version": "fa.mediated-create/2",
+  "topology_path": "/deployment/topology-live-1.json",
+  "inventory_path": "/deployment/inventory-live-1.json",
+  "retain_checkpoint": "/custody/source-1.bin"
+}
+```
+
+```sh
+supervise_publication serve-create CONFIG ACTOR_91 REVIEWER_PROFILE \
+  --native-text RECIPE_1 --topology-profile CREATE_TOPOLOGY \
+  --retain-history-anchor /custody/history-1.bin > message-91.json
+
+# Submit the emitted original reference and independently review the request.
+supervise_publication actor-submit ACTOR_91 message-91.json
+supervise_publication review-peer REVIEWER_PROFILE 91
+```
+
+The actor and reviewer commands run while the service is active. The service
+first certifies the selected topology through its original source/checker, then
+uses its existing native generation, actor intake, helper processes and human
+review. The driver performs another fresh check at first publication. Initial
+certification cannot authorize a changed source after human approval. Creation
+rejects an allowance that cannot cover both checks before creating storage.
+
+Retain the original topology and inventory declarations independently from the
+editable live paths. To continue an executed Message, use the existing
+`fa.mediated-submit/2` profile with its original declarations, retained source
+checkpoint, explicitly newer live graph/inventory and a new output:
+
+```json
+{
+  "schema_version": "fa.mediated-submit/2",
+  "initial": {
+    "topology_path": "/custody/original-topology.json",
+    "inventory_path": "/custody/original-inventory.json"
+  },
+  "source_checkpoint": "/custody/source-1.bin",
+  "next": {
+    "topology_path": "/deployment/topology-live-2.json",
+    "inventory_path": "/deployment/inventory-live-2.json"
+  },
+  "operation": 10,
+  "retain_checkpoint": "/custody/source-2.bin"
+}
+```
+
+The operation must exceed the retained source operation floor and leave room for
+the original initial and final checks; `10` is only an example. Both graph and
+inventory generations must advance, while source/checker limits remain exact.
+Original source expenditure is cumulative. Configure helpers for the actual
+recovered authority epoch; an earlier review or key cannot cross the Fence.
+
+```sh
+supervise_publication serve-open CONFIG ACTOR_92 REVIEWER_PROFILE \
+  --native-text RECIPE_2 --after-message 91 \
+  --topology-profile CONTINUE_TOPOLOGY \
+  --history-anchor /custody/history-1.bin \
+  --retain-history-anchor /custody/history-2.bin > message-92.json
+```
+
+An interrupted original generation instead uses `serve-open` without
+`--after-message`; it keeps the original recipe, generation ID, numerical
+predecessor and spent work. Finish uses `--finish-after-message PREVIOUS_REQUEST`
+with the preceding Message's exact recipe, a fresh request ID and another
+explicit successor topology/source pair. Finish performs no new sampling. The
+checked forms also require the original `WITNESS_PROFILE` positional argument;
+only simple witness publication is admitted by this composition.
+
+### Recovery outcomes and retained custody
+
+The original authenticated Stop transport covers each replay boundary and Ready
+before any live roles escape. An acknowledged admission Stop retains both
+archives from its actual Stop/Fence result even if a later response or deadline
+fails. It does not read next-source files or run inference. A deadline or
+contract refusal before finalization leaves the original canonical image and
+staging untouched.
+
+A healthy startup refusal after the recovery Fence retains that exact successor
+pair. For example, missing next-source documents leave source expenditure and
+operation floors intact; a corrected invocation must use the newly retained
+pair. Failed or uncertain persistence cannot export an older healthy checkpoint
+as the current result. Both output destinations are attempted independently;
+one successful file does not count as a complete pair or trigger a retry.
+
+An already recorded, settled or held request is observation-only. Its original
+reference and receipt are retained without reading live evidence or next-source
+files, resampling, refreshing time or starting helper/human review. Recorded
+Dispatching or Unknown requests refuse this receipt path and retain the exact
+Fence pair for explicit recovery; the service does not silently reconcile them.
+
+This single-request composition excludes evaluator/Andon, governor, operator,
+precheck and resident-sequence selections, held-out joint publication, change
+feeds and snapshot fallback. The complete grammar rejects unsupported selections
+before opening configuration, sockets or a durable owner. The original native
+services retain their independently supported combinations when topology is not
+selected.
+
 ## Verification status
 
 Thirteen regression definitions use the original native numerical and mediation
@@ -85,6 +196,12 @@ complete contract/floor mismatches, equal-counter forks, cancellation, terminal
 Unknown liabilities and every original initial/recovery storage barrier. Two
 compile-fail examples guard early roles and inner-cursor escape. Source review
 and Rust grammar checks are distinct from execution.
+Nine service regression definitions additionally exercise actual numerical
+generation, helper subprocesses and actor/reviewer sockets across Message,
+anchored continuation and Finish; pending resumption with approval/rejection;
+post-human source mutation; source-free receipt recovery; exact-cut and deadline
+refusals; corrected startup; terminal retention and poisoned persistence. These
+fixtures establish no deployment isolation or detector effectiveness claim.
 Required compilation, runtime tests, formatting, Clippy and the complete gate
 remain pending until the repository's RCH launcher is available. No production
 qualification or Beads gate is closed by this increment.

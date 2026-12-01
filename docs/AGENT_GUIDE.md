@@ -79,6 +79,14 @@ does not settle outstanding endpoint liabilities. The existing separately grante
 with `/3` pages or `/4` when `--request-links` is selected. It rejects changes to
 that captured forecast during pagination and retains the original finite grant.
 
+For source-bound native generation, select `--native-text` and
+`--topology-profile` together on a single create/open service, with the exact
+[paired native topology custody](NATIVE_GENERATED_TOPOLOGY.md#use-the-single-request-native-service).
+Retain both source and history outputs after each invocation, including a
+healthy post-Fence startup refusal. Continue from that actual successor pair;
+old source work or a prior human approval cannot be reused as fresh authority.
+An explicit Finish still requires its own actor submission and human review.
+
 Ordinary live publication can explicitly combine `--andon` and `--topology-profile`
 using the [complete mediated evaluation contract](MEDIATED_TOWER_ANDON.md).
 Retain both source and history archives independently. Recovery must supply the
