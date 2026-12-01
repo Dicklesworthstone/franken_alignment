@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-30 · Compare archived decisions and retain complete oversight totals
+
+- Replay a candidate set of congress thresholds on the original ballots, scoped policy, and separately supplied pre-vote anchor. The full-input archive also checks the original helper views and timing. Durable replay retains the recorded application outcome.
+- Report lower and upper treated-minus-baseline pattern counts across every declared prompt trial, including censored arms, failed admissions and unstarted seeds.
+- Verify wide standing-oversight joins in conservative mode while keeping exact total weight and a bounded, deterministic support prefix. Overflow still rejects a frontier atomically.
+- Expose scoped topology and inventory inspection in the observatory. Standalone publication situations now reject store-local history anchors, including paths that resolve through a directory symlink.
+- Exercise native continuation parsers and correct the source-guard, time-record, credential and reservation fixtures. All 54 mediated receipt tests passed on the repaired target.
+
 ## 2026-11-30 · Expose bounded progressive forecasts in learned services
 
 - Add explicit forecast /4 selection of the original source-certified raw

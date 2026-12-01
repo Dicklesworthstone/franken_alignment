@@ -301,7 +301,7 @@ fn each_original_floor_and_guard_still_qualifies_the_report() {
                     }
                     5 => wrong.oversight.guards.campaigns = None,
                     6 => wrong.oversight.guards.identity = None,
-                    7 => wrong.oversight.guards.source = None,
+                    7 => wrong.oversight.guards.source = Some(unregistered_source(&history)),
                     8 => wrong.oversight.guards.stream = None,
                     _ => {
                         wrong.oversight.effective_policy = candidate(2, 1);
@@ -353,10 +353,10 @@ fn foreign_anchors_failed_suffix_and_changed_canonical_bytes_never_release_a_rep
             );
             let path = history.root.store().join("delivery.bin");
             let canonical = history.root.bytes();
-            assert_eq!(&canonical[canonical.len() - 8..], &2_u64.to_le_bytes());
+            assert_eq!(&canonical[canonical.len() - 8..], &2_u64.to_be_bytes());
             let mut invalid = canonical.clone();
             let end = invalid.len();
-            invalid[end - 8..].copy_from_slice(&0_u64.to_le_bytes());
+            invalid[end - 8..].copy_from_slice(&0_u64.to_be_bytes());
             std::fs::write(&path, &invalid).unwrap();
             let mut failed = history.begin().unwrap();
             while failed.progress().status == FileLearnedRecoveryStatus::Replaying {

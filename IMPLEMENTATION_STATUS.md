@@ -1,5 +1,44 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-30 · Standing oversight, archived congress comparisons and historical inspection
+
+Conservative standing queries now retain a bounded ordered support prefix while
+the independent full join checks its membership, total weight and positive atom
+coverage. The public regression exercises 16,384 matches from 256 facts. Exact
+spill still has its own finite limit. Prompt experiments now expose the
+compatible range of treated-minus-baseline pattern counts over the entire
+declared seed schedule. These bounds describe those trials, without a
+population-level confidence claim.
+
+The policy counterfactual command verifies separately supplied pre-vote anchors
+and historical decisions before changing thresholds on the original ballots.
+Observed archives additionally bind actual helper inputs and commit/reveal
+times. The durable inspection keeps the historical application result even if
+the candidate would have reached a different decision. The observatory accepts
+paired topology/inventory declarations and checks the full graph before
+limiting what it renders. Standalone publication situations enforce the
+external history-anchor path requirement also used by fleet inspection.
+
+On nightly-2026-09-08, Cargo executed the original archive, observed archive,
+file review, prompt campaign, prompt comparison, standing boundary/incremental,
+Tower ledger, policy counterfactual and observatory targets against the full
+reference library. Those ten targets passed 85 tests. The broader mediated
+receipt target initially passed 48 of 54. In the six failures, the tests either
+selected the actual absence of a guard as their alleged mismatch, used the
+wrong byte order for the time record, or omitted the credentials or reserved
+rights that their scenarios required. With those fixtures repaired, all six
+passed in a focused LLVM run. The complete 54-case target then passed with zero failures against the
+full reference library using a Cranelift test harness. Local Cargo builds used
+the compiler's mostly-unused-code hint.
+In a separate scoped supervisor harness, all 18 distinct situation tests have
+passing executions across the initial run and the corrected pagination case.
+This includes an independently stored anchor and a writer advancing the journal
+between pages. The `compare-learned-prompt` command harness did not finish
+compiling here. Its underlying prompt campaign and comparison targets passed.
+The repository gate independently refused its source inventory (491 unlisted
+files and 276 digest mismatches at the gate run). The remote RCH gate and
+production qualification remain outstanding.
+
 ## 2026-11-30 · Select bounded source-certified forecast precision
 
 The explicit `fa.learned-forecast/4` artifact connects the original scalar

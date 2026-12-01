@@ -72,7 +72,8 @@ impl Write for AdvanceOwner<'_> {
 #[test]
 fn pages_do_not_reopen_a_new_journal_when_the_real_writer_advances_during_output() {
     let mut fixture = Fixture::new(); fixture.clock();
-    let action = fixture.propose(1, true).spec().clone(); fixture.propose(2, true);
+    fixture.propose(1, true); fixture.propose(2, true);
+    let action = fixture.proposal();
     let revision = fixture.host.revision(); let args = fixture.args(1);
     let mut out = AdvanceOwner { host: &mut fixture.host, action: Some(action), bytes: vec![] };
     command(&args, &mut out).unwrap(); let pages = lines(&out.bytes); drop(out);

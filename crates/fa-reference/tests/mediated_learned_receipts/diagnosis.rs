@@ -10,6 +10,7 @@ use fa_reference::action::consequence::delivery::persistent::{
     governance::PolicyUpdate,
     observed::{
         credential::{FILE_OVERSIGHT_CREDENTIAL_PROFILE, FileCredentialPolicy},
+        source::FileSourcePolicy,
         guarded::{
             FileCredentialEpoch, FileCredentialRegistration,
             investigation::FileProposalInvestigation,
@@ -730,6 +731,18 @@ fn registration_is_before_replay_once_only_and_partial_drop_has_no_storage_effec
     }
 }
 
+// This stream recipe reads the supplied snapshot and has no registered file
+// source. Claiming a valid but absent file-source policy must refuse recovery.
+fn unregistered_source(history: &DeniedHistory) -> FileSourcePolicy {
+    use fa_reference::action::consequence::oversight::policy_state::{StateFreshness, StateLimits, StateSource};
+    assert!(history.expected.oversight.guards.source.is_none());
+    FileSourcePolicy {
+        source: StateSource { scope: history.profile.delivery.scope, source: 901, generation: 1 },
+        freshness: StateFreshness::new(20).unwrap(),
+        limits: StateLimits::default(),
+    }
+}
+
 fn refuses(history: &DeniedHistory, expected: &Contract) {
     let before = history.files();
     let result = history
@@ -778,7 +791,7 @@ fn every_independent_guard_floor_and_current_credential_epoch_is_enforced() {
                     6 => wrong.oversight.guards.credential = None,
                     7 => wrong.oversight.guards.identity = None,
                     8 => wrong.oversight.guards.campaigns = None,
-                    9 => wrong.oversight.guards.source = None,
+                    9 => wrong.oversight.guards.source = Some(unregistered_source(&history)),
                     10 => wrong.oversight.guards.stream = None,
                     _ => {
                         wrong.oversight.effective_policy =
@@ -881,10 +894,10 @@ fn recipe_prefix_and_entire_suffix_qualify_before_any_diagnosis_can_escape() {
             // The independently retained admission prefix still matches. This
             // is a decodable ORIGINAL Time event after that cut whose rollback
             // must fail semantic replay before any captured admission escapes.
-            assert_eq!(&canonical[canonical.len() - 8..], &2_u64.to_le_bytes());
+            assert_eq!(&canonical[canonical.len() - 8..], &2_u64.to_be_bytes());
             let mut invalid_suffix = canonical.clone();
             let end = invalid_suffix.len();
-            invalid_suffix[end - 8..].copy_from_slice(&0_u64.to_le_bytes());
+            invalid_suffix[end - 8..].copy_from_slice(&0_u64.to_be_bytes());
             std::fs::write(&path, &invalid_suffix).unwrap();
             let mut failed = history.begin().unwrap().select(REQUEST).unwrap();
             while failed.progress().status == FileLearnedRecoveryStatus::Replaying {

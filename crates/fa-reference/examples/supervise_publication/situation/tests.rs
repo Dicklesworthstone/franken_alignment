@@ -46,12 +46,14 @@ impl Fixture {
             }).collect()
     }
     fn clock(&mut self) { self.host.observe_time(self.host.revision(), ElapsedTick(1)).unwrap(); }
-    fn propose(&mut self, id: u64, allowed: bool) -> FrozenAction {
-        let snapshot = snapshot(allowed);
-        self.host.propose(self.host.revision(), id, ActionSpec { version: VERSION,
+    fn proposal(&self) -> ActionSpec {
+        ActionSpec { version: VERSION,
             scope: self.config.profile.delivery.scope, target: Some(self.host.inspect().target),
             payload: b"secret-payload".to_vec(), required_witnesses: vec![],
-            policy_epoch: self.host.inspect().control.ledger.epoch, deadline: ElapsedTick(100), units: 16 }, snapshot).unwrap()
+            policy_epoch: self.host.inspect().control.ledger.epoch, deadline: ElapsedTick(100), units: 16 }
+    }
+    fn propose(&mut self, id: u64, allowed: bool) -> FrozenAction {
+        self.host.propose(self.host.revision(), id, self.proposal(), snapshot(allowed)).unwrap()
     }
     fn dispatch(&mut self, id: u64) {
         let action = self.propose(id, true); let contracts = &self.config.profile.committee;
