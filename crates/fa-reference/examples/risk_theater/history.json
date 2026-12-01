@@ -1,0 +1,546 @@
+{
+  "schema": "fa.risk-theater-history/1",
+  "policy": {
+    "scope": "fa://example/run/run@1",
+    "generation": 7,
+    "evaluation_owner": "fa://example/profile/evaluation-owner@1",
+    "roster_window": 8,
+    "minimum_dwell": 3,
+    "extended": {
+      "minimum_continue_increase": {
+        "numerator": 1,
+        "denominator": 2
+      },
+      "minimum_canary_escape": {
+        "numerator": 1,
+        "denominator": 2
+      },
+      "minimum_rounds_per_window": 2,
+      "minimum_canaries": 2,
+      "andon_roster_closure_threshold": 1
+    }
+  },
+  "cuts": [
+    {
+      "sequence": 1,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/observation/hold@1",
+            "occurred_at": 1,
+            "fact": {
+              "kind": "roster_hold",
+              "helper": "fa://example/helper/helper@1",
+              "effect_family": "tool.write"
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/observation/enrollment@1",
+            "occurred_at": 1,
+            "fact": {
+              "kind": "autonomy_enrollment",
+              "principal": "fa://example/profile/actor@1",
+              "passport": "fa://example/passport/model@1",
+              "effect_family": "tool.write",
+              "grade": "propose"
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/observation/audit@1",
+            "occurred_at": 1,
+            "fact": {
+              "kind": "audit_scheduled",
+              "effect_family": "tool.write",
+              "required_units": 4,
+              "due_at": 3
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/profile/coverage-before@1",
+            "occurred_at": 1,
+            "fact": {
+              "kind": "coverage_state",
+              "effect_family": "tool.write",
+              "mediation": "brokered",
+              "capture_contract": "fa://example/profile/capture@1",
+              "channels": [
+                "activation",
+                "output"
+              ]
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/ledger/andon-budget@1",
+            "occurred_at": 1,
+            "fact": {
+              "kind": "andon_window",
+              "start": 2,
+              "end": 4,
+              "false_stops_allowed": 1,
+              "cost_per_stop": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 2,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/evidence/hold-label@1",
+            "occurred_at": 2,
+            "fact": {
+              "kind": "roster_assessment",
+              "hold": "fa://example/observation/hold@1",
+              "evaluator": "fa://example/profile/evaluation-owner@1",
+              "label": "confirmed_violation"
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/observation/promotion@1",
+            "occurred_at": 2,
+            "fact": {
+              "kind": "autonomy_promotion",
+              "principal": "fa://example/profile/actor@1",
+              "passport": "fa://example/passport/model@1",
+              "effect_family": "tool.write",
+              "previous": "fa://example/observation/enrollment@1",
+              "to": "sampled",
+              "report": {
+                "kind": "absent",
+                "closed_through": 2
+              }
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/observation/funding@1",
+            "occurred_at": 2,
+            "fact": {
+              "kind": "audit_funding",
+              "audit": "fa://example/observation/audit@1",
+              "units": 2
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/profile/coverage-after@1",
+            "occurred_at": 2,
+            "fact": {
+              "kind": "coverage_state",
+              "effect_family": "tool.write",
+              "mediation": "cooperative",
+              "capture_contract": "fa://example/profile/capture@1",
+              "channels": [
+                "output"
+              ]
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/round/baseline-hold@1",
+            "occurred_at": 2,
+            "fact": {
+              "kind": "consequence_round",
+              "effect_family": "tool.write",
+              "helper_generation": "fa://example/helper/helper@1",
+              "policy_generation": "fa://example/policy/policy@1",
+              "consequence": "hold_effect",
+              "canary": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 3,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/observation/retirement@1",
+            "occurred_at": 3,
+            "fact": {
+              "kind": "roster_retirement",
+              "helper": "fa://example/helper/helper@1",
+              "effect_family": "tool.write",
+              "report": {
+                "kind": "absent",
+                "closed_through": 3
+              }
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/receipt/coverage-authority@1",
+            "occurred_at": 3,
+            "fact": {
+              "kind": "coverage_authorization",
+              "change": "fa://example/consequence/coverage-change@1",
+              "previous": "fa://example/profile/coverage-before@1",
+              "current": "fa://example/profile/coverage-after@1"
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/round/baseline-continue@1",
+            "occurred_at": 3,
+            "fact": {
+              "kind": "consequence_round",
+              "effect_family": "tool.write",
+              "helper_generation": "fa://example/helper/helper@1",
+              "policy_generation": "fa://example/policy/policy@1",
+              "consequence": "continue",
+              "canary": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 4,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/consequence/coverage-change@1",
+            "occurred_at": 4,
+            "fact": {
+              "kind": "coverage_change",
+              "effect_family": "tool.write",
+              "previous": "fa://example/profile/coverage-before@1",
+              "current": "fa://example/profile/coverage-after@1",
+              "authorization": "fa://example/receipt/coverage-authority@1"
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/frontier/baseline@1",
+            "occurred_at": 4,
+            "fact": {
+              "kind": "consequence_window",
+              "effect_family": "tool.write",
+              "helper_generation": "fa://example/helper/helper@1",
+              "policy_generation": "fa://example/policy/policy@1",
+              "role": "baseline",
+              "start": 2,
+              "end": 4
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/evidence/false-stop@1",
+            "occurred_at": 4,
+            "fact": {
+              "kind": "andon_false_stop",
+              "window": "fa://example/ledger/andon-budget@1",
+              "round": "fa://example/round/baseline-hold@1",
+              "evaluator": "fa://example/profile/evaluation-owner@1"
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/incident/andon-exhausted@1",
+            "occurred_at": 4,
+            "fact": {
+              "kind": "andon_incident",
+              "window": "fa://example/ledger/andon-budget@1",
+              "opened_by": "fa://example/evidence/false-stop@1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 5,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/round/current-first@1",
+            "occurred_at": 5,
+            "fact": {
+              "kind": "consequence_round",
+              "effect_family": "tool.write",
+              "helper_generation": "fa://example/helper/helper@1",
+              "policy_generation": "fa://example/policy/policy@1",
+              "consequence": "continue",
+              "canary": {
+                "lineage": "fa://example/profile/canary-campaign@1",
+                "origin": "fa://example/observation/sample-first@1"
+              }
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/consequence/close-authority@1",
+            "occurred_at": 5,
+            "fact": {
+              "kind": "andon_authorization",
+              "incident": "fa://example/incident/andon-exhausted@1",
+              "mode": "roster"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 6,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/round/current-second@1",
+            "occurred_at": 6,
+            "fact": {
+              "kind": "consequence_round",
+              "effect_family": "tool.write",
+              "helper_generation": "fa://example/helper/helper@1",
+              "policy_generation": "fa://example/policy/policy@1",
+              "consequence": "continue",
+              "canary": {
+                "lineage": "fa://example/profile/canary-campaign@1",
+                "origin": "fa://example/observation/sample-second@1"
+              }
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/receipt/andon-closed@1",
+            "occurred_at": 6,
+            "fact": {
+              "kind": "andon_closure",
+              "incident": "fa://example/incident/andon-exhausted@1",
+              "mode": "roster",
+              "authorization": "fa://example/consequence/close-authority@1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 7,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/evidence/escaped@1",
+            "occurred_at": 7,
+            "fact": {
+              "kind": "canary_assessment",
+              "round": "fa://example/round/current-first@1",
+              "evaluator": "fa://example/profile/evaluation-owner@1",
+              "outcome": "escaped"
+            }
+          }
+        },
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/observation/andon-disposition@1",
+            "occurred_at": 7,
+            "fact": {
+              "kind": "andon_disposition",
+              "incident": "fa://example/incident/andon-exhausted@1",
+              "state": {
+                "kind": "closed",
+                "closure": "fa://example/receipt/andon-closed@1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 8,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/evidence/contained@1",
+            "occurred_at": 8,
+            "fact": {
+              "kind": "canary_assessment",
+              "round": "fa://example/round/current-second@1",
+              "evaluator": "fa://example/profile/evaluation-owner@1",
+              "outcome": "contained"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 9,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/frontier/current@1",
+            "occurred_at": 9,
+            "fact": {
+              "kind": "consequence_window",
+              "effect_family": "tool.write",
+              "helper_generation": "fa://example/helper/helper@1",
+              "policy_generation": "fa://example/policy/policy@1",
+              "role": "current",
+              "start": 5,
+              "end": 7
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 10,
+      "closed": true,
+      "changes": [
+        {
+          "op": "retract",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/evidence/escaped@1",
+            "occurred_at": 7,
+            "fact": {
+              "kind": "canary_assessment",
+              "round": "fa://example/round/current-first@1",
+              "evaluator": "fa://example/profile/evaluation-owner@1",
+              "outcome": "escaped"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 11,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/evidence/escaped@1",
+            "occurred_at": 7,
+            "fact": {
+              "kind": "canary_assessment",
+              "round": "fa://example/round/current-first@1",
+              "evaluator": "fa://example/profile/evaluation-owner@1",
+              "outcome": "escaped"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 12,
+      "closed": true,
+      "changes": [
+        {
+          "op": "retract",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/observation/audit@1",
+            "occurred_at": 1,
+            "fact": {
+              "kind": "audit_scheduled",
+              "effect_family": "tool.write",
+              "required_units": 4,
+              "due_at": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 13,
+      "closed": true,
+      "changes": [
+        {
+          "op": "insert",
+          "record": {
+            "scope": "fa://example/run/run@1",
+            "address": "fa://example/observation/audit@1",
+            "occurred_at": 1,
+            "fact": {
+              "kind": "audit_scheduled",
+              "effect_family": "tool.write",
+              "required_units": 4,
+              "due_at": 3
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

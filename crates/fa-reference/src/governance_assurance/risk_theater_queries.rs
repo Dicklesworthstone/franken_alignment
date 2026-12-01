@@ -33,6 +33,7 @@ use super::{
 
 mod basic;
 mod extended;
+pub mod incidents;
 pub use basic::{AuditFact, AutonomyFact, HoldLabel, ReportReference, RosterFact};
 pub use extended::{
     AndonFact, CanaryOutcome, CanarySource, ComparisonWindow, ConsequenceFact, CoverageFact,

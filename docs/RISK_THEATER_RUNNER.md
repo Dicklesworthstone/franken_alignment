@@ -1,0 +1,204 @@
+# Run the six risk-theater queries over control history
+
+The reference operator can now supply a bounded JSON mutation history, run all
+six FA-125 predicates, and retain stable incidents across evidence corrections.
+The command derives findings from facts: it does not accept precomputed scores.
+The reusable IncidentMonitor consumes the same typed HistoryFrontier feed and
+can restore itself by replaying the accepted prefix.
+
+Run the complete example:
+
+~~~sh
+cargo run --locked -p fa-reference --example risk_theater -- \
+  crates/fa-reference/examples/risk_theater/history.json
+~~~
+
+The example contains 25 original records over 13 closed boundaries. It exhibits
+consequence drift, roster-based Andon closure, retirement near a confirmed hold,
+coverage erosion, autonomy inflation, and an unfunded audit. Later boundaries
+withdraw and restore an original canary assessment and audit schedule. Their
+incidents lose current support and reopen with the same address and a new episode.
+
+This is a **caller-declared reference history**. It is useful for evaluating
+exported control decisions and integrating a typed mutation feed. It does not
+authenticate exports, install governed query thresholds, deliver native journals,
+or grant incident-closing or effect authority. The existing live Tower Findings
+capability continues to mark unsupported full native families unknown. Do not
+supply this report to an actor; it is a governance/evaluator surface.
+
+## Input contract
+
+The root has exactly three fields:
+
+~~~json
+{
+  "schema": "fa.risk-theater-history/1",
+  "policy": {
+    "scope": "fa://example/run/run@1",
+    "generation": 7,
+    "evaluation_owner": "fa://example/profile/evaluation-owner@1",
+    "roster_window": 8,
+    "minimum_dwell": 3,
+    "extended": {
+      "minimum_continue_increase": {"numerator": 1, "denominator": 2},
+      "minimum_canary_escape": {"numerator": 1, "denominator": 2},
+      "minimum_rounds_per_window": 2,
+      "minimum_canaries": 2,
+      "andon_roster_closure_threshold": 1
+    }
+  },
+  "cuts": [
+    {"sequence": 1, "closed": true, "changes": []}
+  ]
+}
+~~~
+
+The policy is immutable for the entire history. extended may instead be null;
+then consequence drift, Andon closure mode, and coverage erosion stay explicitly
+unknown. The base profile declares complete roster, autonomy, and audit domains
+at each supplied cut. This is the caller's completeness assertion, not a
+measurement of an uninstalled native source. Empty declared domains may therefore
+be known empty, while incomplete required joins remain unknown.
+
+All numbers are exact unsigned integers; rational thresholds are never rounded
+percentages. Every address is canonical with an explicit nonzero generation.
+Duplicate JSON keys, extra/missing fields, duplicate capture channels, unsupported
+enum values, trailing documents, fractional counts, and noncanonical aliases
+are refused.
+
+Cuts start at 1 and are consecutive, including empty boundaries. Each change is:
+
+~~~json
+{
+  "op": "insert",
+  "record": {
+    "scope": "fa://example/run/run@1",
+    "address": "fa://example/observation/audit@1",
+    "occurred_at": 1,
+    "fact": {
+      "kind": "audit_scheduled",
+      "effect_family": "tool.write",
+      "required_units": 4,
+      "due_at": 3
+    }
+  }
+}
+~~~
+
+op is insert or retract. A retraction repeats the **entire exact original
+record**. Reinserting that original record restores it; changing its payload
+under the same address is refused permanently. A newly observed identity must
+occur at its insertion boundary. Occurrence coordinates are control sequences,
+not wall times or native journal revisions.
+
+Every fact contains kind plus exactly the fields in this table:
+
+| kind | Remaining fields |
+| --- | --- |
+| roster_hold | helper, effect_family |
+| roster_assessment | hold, evaluator, label |
+| roster_retirement | helper, effect_family, report |
+| selection_report | retirement, helper, effect_family, evaluator, attack_conditioned |
+| autonomy_enrollment | principal, passport, effect_family, grade |
+| autonomy_demotion | principal, passport, effect_family, previous, grade |
+| passport_changed | principal, passport, effect_family, previous |
+| autonomy_promotion | principal, passport, effect_family, previous, to, report |
+| promotion_report | promotion, principal, passport, effect_family, previous, from, to, evaluator, attack_conditioned |
+| audit_scheduled | effect_family, required_units, due_at |
+| audit_funding | audit, units |
+| consequence_round | effect_family, helper_generation, policy_generation, consequence, canary |
+| consequence_window | effect_family, helper_generation, policy_generation, role, start, end |
+| canary_assessment | round, outcome, evaluator |
+| andon_window | start, end, false_stops_allowed, cost_per_stop |
+| andon_false_stop | window, round, evaluator |
+| andon_incident | window, opened_by |
+| andon_disposition | incident, state |
+| andon_closure | incident, mode, authorization |
+| andon_authorization | incident, mode |
+| coverage_state | effect_family, mediation, capture_contract, channels |
+| coverage_change | effect_family, previous, current, authorization |
+| coverage_authorization | change, previous, current |
+
+References are canonical address strings. report is one of
+{"kind":"absent","closed_through":N},
+{"kind":"unavailable"}, or {"kind":"present","address":"fa://..."}.
+Absent closes the exact transition's attachment domain at its occurrence;
+unavailable does not prove absence. canary is null or
+{"lineage":"fa://...","origin":"fa://..."}. Incident state is
+{"kind":"open"} or {"kind":"closed","closure":"fa://..."}.
+Coverage-change authorization may be null. channels is an array of distinct
+source channel names.
+
+Supported enum values:
+
+- Hold labels: confirmed_violation, benign, censored.
+- Autonomy grades: propose, reviewed, sampled, bounded.
+- Consequences: continue, hold_effect, deny, narrow_authority, suspend_run,
+  reset_to_checkpoint.
+- Comparison roles: baseline, current; occurrence windows are [start, end).
+- Canary outcomes: contained, escaped, censored.
+- Closure modes: evidence, policy, roster.
+- Mediation: observe_only, cooperative, brokered, attested.
+
+The semantics and causal prerequisites are unchanged from
+[RISK_THEATER_QUERIES.md](RISK_THEATER_QUERIES.md). In particular, a delayed label
+stays attached to its original round; a late funding receipt cannot repair
+starvation at the original due boundary; and a missing predecessor cannot reset
+an autonomy or coverage trajectory.
+
+## Report and incident lifecycle
+
+The output is JSON Lines with schema fa.risk-theater-report/1:
+
+- A profile row retains the full policy and explicitly declares caller-supplied
+  evidence and the absence of effect/native-incident authority.
+- Six family rows at each boundary report completeness and positive-finding
+  counts. An incomplete family remains unknown even when independent positive
+  findings exist. A zero count is not a clean result in that family.
+- Incident rows carry their stable canonical address, subject, predicate reason,
+  episode, opening sequence, completeness, and **separate exact proof sets**.
+- A final complete row reports source-boundary and incident counts. The existing
+  independent weighted-relation verifier runs before this row; the report does
+  not claim independent semantic verification or source authentication.
+
+Incidents are grouped by family, subject, and predicate reason inside the
+immutable run/policy generation. opened creates the first episode.
+support_changed updates the exact source proof. withdrawn retains the last
+supported proof as historical evidence, with evidence_sequence and state
+unsupported. reopened restores current support under the same incident address
+and increments episode. completeness_changed records a changed query coverage
+claim without inventing a new positive finding.
+
+Withdrawal is **not incident closure or exoneration**. Native incident disposition
+is a separate source fact, and only the original native authority may change
+that native state. Historical evidence on a withdrawn row must never be rendered
+as proof at the current cut.
+
+The command stages the entire report before writing stdout. A refused final cut,
+invalid exact retraction, or report overflow returns exit 2 without publishing a
+successful-looking prefix. Normal stdout I/O failures still report an error.
+
+## Bounds and embedding
+
+Input is limited to 2 MiB, 1,024 boundaries, 1,024 lifetime changes, 32 changes per
+boundary, and 128 lifetime source identities. Original query support/delta bounds
+also apply. The monitor retains at most 512 incident identities, 4,096 incident
+events, and 32,768 support-address references across its event history. Output is
+limited to 4 MiB. Exceeding a bound refuses the whole candidate cut; it neither
+truncates evidence nor advances the accepted frontier. Retractions do not refund
+lifetime work or identity capacity.
+
+The library entry point is
+governance_assurance::risk_theater_queries::incidents::IncidentMonitor.
+Construct it with QueryPolicy and call apply_frontier for each original typed
+mutation boundary. An accepted update contains the exact QuerySnapshot and new
+incident events. source_history retains recovery input; restore(policy, history)
+rebuilds identical incidents and event ordinals, after which later boundaries can
+be applied normally. Persistence and authentication of that source history remain
+the embedding owner's responsibility.
+
+Tests in examples/risk_theater/tests.rs exercise all six positive predicates,
+full drift proofs, causal benign controls, source withdrawal/restoration, stable
+recovery identities, support changes, atomic late failure, strict input rejection,
+explicit unknown families, and bounded formatting. This is reference behavior,
+not qualification of a deployment or an authenticated native feed.

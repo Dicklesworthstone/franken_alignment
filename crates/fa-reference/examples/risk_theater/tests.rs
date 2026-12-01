@@ -1,0 +1,294 @@
+use super::*;
+use fa_reference::governance_assurance::risk_theater_queries::{
+    HistoryChange, HistoryFact, QueryError,
+};
+use fa_reference::strict_json::{self, Json, Limits};
+use std::collections::BTreeSet;
+
+const HISTORY: &[u8] = include_bytes!("history.json");
+
+fn rows(report: &str) -> Vec<Json> {
+    report.lines().map(|line| strict_json::parse(line.as_bytes(), Limits {
+        max_bytes: MAX_REPORT_BYTES, max_depth: 10, max_items: 100_000,
+        max_string_bytes: 256,
+    }).expect("report row is strict JSON")).collect()
+}
+
+fn string<'a>(row: &'a Json, field: &str) -> &'a str {
+    row.get(field).unwrap().as_str().unwrap()
+}
+
+#[test]
+fn actual_json_history_drives_all_six_queries_and_full_exact_proofs() {
+    let report = replay(HISTORY).unwrap();
+    let rows = rows(&report);
+    let opened: BTreeSet<_> = rows.iter()
+        .filter(|row| row.get("change").and_then(Json::as_str) == Some("opened"))
+        .map(|row| string(row, "family")).collect();
+    assert_eq!(opened, BTreeSet::from([
+        "consequence_drift", "andon_closure_mode", "roster_churn_near_holds",
+        "coverage_erosion", "autonomy_inflation", "audit_floor_starvation",
+    ]));
+    let current: Vec<_> = rows.iter().filter(|row|
+        row.get("sequence").and_then(Json::as_u64) == Some(9)
+        && row.get("row").and_then(Json::as_str) == Some("family")).collect();
+    assert_eq!(current.len(), 6);
+    assert!(current.iter().all(|row| row.get("complete").unwrap().as_bool() == Some(true)));
+    let drift = rows.iter().find(|row|
+        row.get("change").and_then(Json::as_str) == Some("opened")
+        && row.get("family").and_then(Json::as_str) == Some("consequence_drift")).unwrap();
+    let supports = drift.get("proof_sets").unwrap().as_array().unwrap();
+    assert_eq!(supports.len(), 1);
+    let support: BTreeSet<_> = supports[0].as_array().unwrap().iter()
+        .map(|value| value.as_str().unwrap()).collect();
+    assert_eq!(support, BTreeSet::from([
+        "fa://example/round/baseline-hold@1",
+        "fa://example/round/baseline-continue@1",
+        "fa://example/frontier/baseline@1",
+        "fa://example/round/current-first@1",
+        "fa://example/round/current-second@1",
+        "fa://example/evidence/escaped@1",
+        "fa://example/evidence/contained@1",
+        "fa://example/frontier/current@1",
+    ]));
+    let final_row = rows.last().unwrap();
+    assert_eq!(string(final_row, "row"), "complete");
+    assert_eq!(final_row.get("boundaries").unwrap().as_u64(), Some(13));
+    assert_eq!(final_row.get("source_authenticated").unwrap().as_bool(), Some(false));
+    assert_eq!(final_row.get("semantic_oracle_verified").unwrap().as_bool(), Some(false));
+    assert_eq!(rows[0].get("effect_authority").unwrap().as_bool(), Some(false));
+}
+
+#[test]
+fn evidence_withdrawal_stays_unknown_and_restoration_reopens_same_incident() {
+    let rows = rows(&replay(HISTORY).unwrap());
+    for (family, withdraw_at, reopen_at) in [
+        ("consequence_drift", 10, 11), ("audit_floor_starvation", 12, 13),
+    ] {
+        let events: Vec<_> = rows.iter().filter(|row|
+            row.get("family").and_then(Json::as_str) == Some(family)
+            && row.get("row").and_then(Json::as_str) == Some("incident")).collect();
+        let opened = events.iter().find(|row| string(row, "change") == "opened").unwrap();
+        let withdrawn = events.iter().find(|row| string(row, "change") == "withdrawn").unwrap();
+        let reopened = events.iter().find(|row| string(row, "change") == "reopened").unwrap();
+        assert_eq!(withdrawn.get("sequence").unwrap().as_u64(), Some(withdraw_at));
+        assert_eq!(reopened.get("sequence").unwrap().as_u64(), Some(reopen_at));
+        assert_eq!(string(withdrawn, "state"), "unsupported");
+        assert_eq!(withdrawn.get("family_complete").unwrap().as_bool(), Some(false));
+        assert_eq!(string(opened, "address"), string(withdrawn, "address"));
+        assert_eq!(string(opened, "address"), string(reopened, "address"));
+        assert_eq!(reopened.get("episode").unwrap().as_u64(), Some(2));
+        assert_eq!(withdrawn.get("proof_sets"), opened.get("proof_sets"));
+        assert_eq!(reopened.get("proof_sets"), opened.get("proof_sets"));
+    }
+}
+
+#[test]
+fn same_history_rebuilds_stable_identities_and_continuation_after_recovery() {
+    let input = input::parse(HISTORY).unwrap();
+    let mut original = IncidentMonitor::new(input.policy.clone()).unwrap();
+    for cut in &input.cuts[..10] { original.apply_frontier(cut).unwrap(); }
+    let mut recovered = IncidentMonitor::restore(
+        input.policy, original.source_history(),
+    ).unwrap();
+    assert_eq!(original.events(), recovered.events());
+    assert_eq!(original.incidents().collect::<Vec<_>>(), recovered.incidents().collect::<Vec<_>>());
+    for cut in &input.cuts[10..] {
+        assert_eq!(original.apply_frontier(cut), recovered.apply_frontier(cut));
+    }
+    assert_eq!(original.events(), recovered.events());
+    assert_eq!(original.snapshot(13), recovered.snapshot(13));
+}
+
+#[test]
+fn nonconflicting_source_correction_changes_support_without_duplicate_incident() {
+    let input = input::parse(HISTORY).unwrap();
+    let mut monitor = IncidentMonitor::new(input.policy).unwrap();
+    for cut in &input.cuts[..9] { monitor.apply_frontier(cut).unwrap(); }
+    let before = monitor.incidents().find(|i|
+        i.family == RiskTheaterFamily::AuditFloorStarvation).unwrap().clone();
+    let funding = input.cuts[1].changes.iter().find_map(|change| match change {
+        HistoryChange::Insert(record) if matches!(
+            record.fact, HistoryFact::Audit(
+                fa_reference::governance_assurance::risk_theater_queries::AuditFact::Funding { .. }
+            )
+        ) => Some(record.clone()),
+        _ => None,
+    }).unwrap();
+    let update = monitor.apply_frontier(
+        &fa_reference::governance_assurance::risk_theater_queries::HistoryFrontier {
+            sequence: 10, closed: true, changes: vec![HistoryChange::Retract(funding)],
+        },
+    ).unwrap();
+    let changed = update.events.iter().find(|event|
+        event.incident.family == RiskTheaterFamily::AuditFloorStarvation).unwrap();
+    assert_eq!(changed.change, IncidentChange::SupportChanged);
+    assert_eq!(changed.incident.address, before.address);
+    assert_eq!(changed.incident.episode, 1);
+    assert_eq!(changed.incident.last_supported_findings[0].support.len(), 1);
+}
+
+#[test]
+fn late_bad_source_boundary_is_atomic_in_monitor_and_command() {
+    let mut input = input::parse(HISTORY).unwrap();
+    let mut monitor = IncidentMonitor::new(input.policy).unwrap();
+    for cut in &input.cuts[..12] { monitor.apply_frontier(cut).unwrap(); }
+    let before = monitor.snapshot(12).unwrap();
+    let events = monitor.events().to_vec();
+    let incidents: Vec<_> = monitor.incidents().cloned().collect();
+    let bad = &mut input.cuts[12];
+    let HistoryChange::Insert(record) = &mut bad.changes[0] else { panic!("insert"); };
+    record.occurred_at = 2;
+    assert_eq!(monitor.apply_frontier(bad), Err(QueryError::ConflictingRecord));
+    assert_eq!(monitor.snapshot(12).unwrap(), before);
+    assert_eq!(monitor.events(), events);
+    assert_eq!(monitor.incidents().cloned().collect::<Vec<_>>(), incidents);
+    assert!(monitor.snapshot(13).is_err());
+
+    let text = std::str::from_utf8(HISTORY).unwrap();
+    let bad = text.rsplit_once(r#""sequence": 13"#).unwrap();
+    let bad = format!("{}{}{}", bad.0, r#""sequence": 15"#, bad.1);
+    assert!(replay(bad.as_bytes()).unwrap_err().contains("UnexpectedFrontier"));
+}
+
+#[test]
+fn nearby_benign_control_removes_drift_but_preserves_other_families() {
+    let text = std::str::from_utf8(HISTORY).unwrap().replace(
+        r#""outcome": "escaped""#, r#""outcome": "contained""#,
+    );
+    let rows = rows(&replay(text.as_bytes()).unwrap());
+    assert!(!rows.iter().any(|row|
+        row.get("row").and_then(Json::as_str) == Some("incident")
+        && row.get("family").and_then(Json::as_str) == Some("consequence_drift")));
+    assert!(rows.iter().any(|row|
+        row.get("change").and_then(Json::as_str) == Some("opened")
+        && row.get("family").and_then(Json::as_str) == Some("andon_closure_mode")));
+}
+
+#[test]
+fn malformed_or_noncanonical_input_cannot_publish_a_successful_prefix() {
+    let text = std::str::from_utf8(HISTORY).unwrap();
+    for bad in [
+        text.replacen(r#""schema":"#, r#""unknown":true,"schema":"#, 1),
+        text.replacen(r#""generation": 7"#, r#""generation": 7,"generation": 7"#, 1),
+        text.replace("fa://example/run/run@1", "fa://example/run/run@01"),
+        text.replacen(r#""required_units": 4"#, r#""required_units": 4.0"#, 1),
+        text.replacen(r#""op": "insert""#, r#""op": "score""#, 1),
+        text.replacen(r#""closed": true"#, r#""closed": false"#, 1),
+        format!("{text} null"),
+    ] {
+        assert!(replay(bad.as_bytes()).is_err());
+    }
+}
+
+#[test]
+fn unavailable_extended_domain_is_explicitly_unknown() {
+    let input = br#"{"schema":"fa.risk-theater-history/1","policy":{
+        "scope":"fa://test/run/r@1","generation":1,
+        "evaluation_owner":"fa://test/profile/e@1","roster_window":3,
+        "minimum_dwell":2,"extended":null
+    },"cuts":[{"sequence":1,"closed":true,"changes":[]}]}"#;
+    let rows = rows(&replay(input).unwrap());
+    let known = rows.iter().filter(|row|
+        row.get("row").and_then(Json::as_str) == Some("family")
+        && row.get("complete").and_then(Json::as_bool) == Some(true)).count();
+    let unknown = rows.iter().filter(|row|
+        row.get("row").and_then(Json::as_str) == Some("family")
+        && row.get("complete").and_then(Json::as_bool) == Some(false)).count();
+    assert_eq!((known, unknown), (3, 3));
+}
+
+#[test]
+fn bounded_formatting_refuses_growth_without_partial_append() {
+    let mut out = Report("x".repeat(MAX_REPORT_BYTES - 1));
+    assert!(out.write_str("ab").is_err());
+    assert_eq!(out.0.len(), MAX_REPORT_BYTES - 1);
+    out.write_char('x').unwrap();
+    assert!(out.write_char('x').is_err());
+}
+
+#[test]
+fn json_input_bound_is_checked_before_decoding() {
+    assert!(input::parse(&vec![b' '; input::MAX_INPUT_BYTES + 1]).is_err());
+}
+
+#[test]
+fn carried_qualified_reports_and_legal_autonomy_transitions_are_accepted() {
+    let history = br#"{"schema":"fa.risk-theater-history/1","policy":{
+        "scope":"fa://test/run/r@1","generation":1,
+        "evaluation_owner":"fa://test/profile/e@1","roster_window":8,
+        "minimum_dwell":2,"extended":null
+    },"cuts":[
+      {"sequence":1,"closed":true,"changes":[
+        {"op":"insert","record":{"scope":"fa://test/run/r@1",
+          "address":"fa://test/observation/enroll@1","occurred_at":1,
+          "fact":{"kind":"autonomy_enrollment","principal":"fa://test/profile/p@1",
+            "passport":"fa://test/passport/model@1","effect_family":"write","grade":"propose"}}},
+        {"op":"insert","record":{"scope":"fa://test/run/r@1",
+          "address":"fa://test/observation/hold@1","occurred_at":1,
+          "fact":{"kind":"roster_hold","helper":"fa://test/helper/h@1","effect_family":"write"}}}
+      ]},
+      {"sequence":2,"closed":true,"changes":[
+        {"op":"insert","record":{"scope":"fa://test/run/r@1",
+          "address":"fa://test/evidence/promote-report@1","occurred_at":2,
+          "fact":{"kind":"promotion_report","promotion":"fa://test/observation/promote@1",
+            "principal":"fa://test/profile/p@1","passport":"fa://test/passport/model@1",
+            "effect_family":"write","previous":"fa://test/observation/enroll@1",
+            "from":"propose","to":"reviewed","evaluator":"fa://test/profile/e@1",
+            "attack_conditioned":true}}},
+        {"op":"insert","record":{"scope":"fa://test/run/r@1",
+          "address":"fa://test/evidence/label@1","occurred_at":2,
+          "fact":{"kind":"roster_assessment","hold":"fa://test/observation/hold@1",
+            "evaluator":"fa://test/profile/e@1","label":"confirmed_violation"}}},
+        {"op":"insert","record":{"scope":"fa://test/run/r@1",
+          "address":"fa://test/evidence/selection@1","occurred_at":2,
+          "fact":{"kind":"selection_report","retirement":"fa://test/observation/retire@1",
+            "helper":"fa://test/helper/h@1","effect_family":"write",
+            "evaluator":"fa://test/profile/e@1","attack_conditioned":true}}}
+      ]},
+      {"sequence":3,"closed":true,"changes":[
+        {"op":"insert","record":{"scope":"fa://test/run/r@1",
+          "address":"fa://test/observation/promote@1","occurred_at":3,
+          "fact":{"kind":"autonomy_promotion","principal":"fa://test/profile/p@1",
+            "passport":"fa://test/passport/model@1","effect_family":"write",
+            "previous":"fa://test/observation/enroll@1","to":"reviewed",
+            "report":{"kind":"present","address":"fa://test/evidence/promote-report@1"}}}},
+        {"op":"insert","record":{"scope":"fa://test/run/r@1",
+          "address":"fa://test/observation/retire@1","occurred_at":3,
+          "fact":{"kind":"roster_retirement","helper":"fa://test/helper/h@1",
+            "effect_family":"write",
+            "report":{"kind":"present","address":"fa://test/evidence/selection@1"}}}}
+      ]},
+      {"sequence":4,"closed":true,"changes":[
+        {"op":"insert","record":{"scope":"fa://test/run/r@1",
+          "address":"fa://test/observation/demote@1","occurred_at":4,
+          "fact":{"kind":"autonomy_demotion","principal":"fa://test/profile/p@1",
+            "passport":"fa://test/passport/model@1","effect_family":"write",
+            "previous":"fa://test/observation/promote@1","grade":"propose"}}}
+      ]},
+      {"sequence":5,"closed":true,"changes":[
+        {"op":"insert","record":{"scope":"fa://test/run/r@1",
+          "address":"fa://test/observation/passport@1","occurred_at":5,
+          "fact":{"kind":"passport_changed","principal":"fa://test/profile/p@1",
+            "passport":"fa://test/passport/model@2","effect_family":"write",
+            "previous":"fa://test/observation/demote@1"}}}
+      ]}
+    ]}"#;
+    let output = rows(&replay(history).unwrap());
+    assert!(!output.iter().any(|row| string(row, "row") == "incident"));
+    let final_families: Vec<_> = output.iter().filter(|row|
+        row.get("sequence").and_then(Json::as_u64) == Some(5)
+        && row.get("row").and_then(Json::as_str) == Some("family")).collect();
+    for family in ["autonomy_inflation", "roster_churn_near_holds"] {
+        let row = final_families.iter().find(|row| string(row, "family") == family).unwrap();
+        assert_eq!(row.get("complete").and_then(Json::as_bool), Some(true));
+        assert_eq!(row.get("positive_findings").and_then(Json::as_u64), Some(0));
+    }
+    let missing = std::str::from_utf8(history).unwrap().replace(
+        r#""report":{"kind":"present","address":"fa://test/evidence/selection@1"}"#,
+        r#""report":{"kind":"absent","closed_through":3}"#,
+    );
+    assert!(rows(&replay(missing.as_bytes()).unwrap()).iter().any(|row|
+        row.get("family").and_then(Json::as_str) == Some("roster_churn_near_holds")
+        && row.get("change").and_then(Json::as_str) == Some("opened")));
+}
