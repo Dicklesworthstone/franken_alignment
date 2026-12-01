@@ -13,7 +13,7 @@ use fa_reference::standing_oversight::{
     AntichainOverflowMode, BaseFact, BaseFactKind, FindingKey, IncrementalOversightEngine,
     MAX_SNAPSHOT_FACTS, MAX_SUPPORT_ATOMS_PER_PATH, OversightSnapshot, SemanticGenerationVector,
     SignedFactDelta, StandingOversightError, StandingQueryFamily, SupportAntichain, SupportPath,
-    ViewReceipt, batch_oracle,
+    SupportPrecision, ViewReceipt, batch_oracle,
 };
 
 fn generations() -> SemanticGenerationVector {
@@ -472,7 +472,7 @@ fn late_batch_oracle_refusal_cannot_install_rejected_edges_or_advance_the_fronti
     let mut state = engine(
         StandingQueryFamily::UngatedSinkReachability,
         1,
-        AntichainOverflowMode::ConservativeCoarsen,
+        AntichainOverflowMode::SpillToBatchRecompute,
     );
     let original = [
         delta(1, BaseFactKind::AuthorityEdge { from: 10, to: 20 }, 1),
@@ -482,7 +482,7 @@ fn late_batch_oracle_refusal_cannot_install_rejected_edges_or_advance_the_fronti
         known(state.apply_delta_and_close_frontier(generations(), &original, 1, true, true));
     let mut fanout = Vec::new();
     // Forty-six facts create 23 * 23 independent supports. The bounded oracle
-    // refuses after the incremental engine has successfully coarsened them.
+    // must still refuse an exact spill that exceeds its exact-path allowance.
     for index in 0..23 {
         fanout.push(delta(
             100 + index,
@@ -644,4 +644,85 @@ fn generation_rebuilds_preserve_independent_support_and_cannot_accept_old_deltas
     };
     assert_eq!(remaining.findings[&key].total_support_weight, 1);
     assert_eq!(remaining.findings[&key].minimal_supports, vec![path(&[2])]);
+}
+
+#[test]
+fn conservative_join_verifies_all_paths_after_the_exact_spill_limit() {
+    let query = StandingQueryFamily::InvalidatedHeldProposal;
+    let key = FindingKey {
+        query,
+        subject: 1,
+        target: 5,
+    };
+    let mut state = engine(query, 2, AntichainOverflowMode::ConservativeCoarsen);
+    // Reverse insertion and interleave the two roles' IDs. The independently
+    // sorted prefix differs from taking the first two indexed contributions.
+    let n = 128;
+    let mut facts = Vec::new();
+    for i in (0..n).rev() {
+        facts.push(delta(
+            2 * i + 2,
+            BaseFactKind::HeldProposalDependency {
+                proposal: 1,
+                key: 5,
+            },
+            2,
+        ));
+        facts.push(delta(
+            2 * i + 1,
+            BaseFactKind::InvalidatedKey {
+                key: 5,
+                revision: i,
+            },
+            3,
+        ));
+    }
+    let closed = known(state.apply_delta_and_close_frontier(generations(), &facts, 1, true, true));
+    let finding = &closed.findings[&key];
+    assert_eq!(closed.coarsened_findings, 1);
+    assert!(!closed.spilled_to_batch_recompute);
+    assert_eq!(closed.batch_work_units, 128 * 256);
+    assert_eq!(finding.total_support_weight, 128 * 128 * 6);
+    assert_eq!(
+        finding.precision,
+        SupportPrecision::CoarsenedConservative {
+            retained_union_atoms: 256
+        }
+    );
+    assert_eq!(finding.minimal_supports, [path(&[1, 2]), path(&[1, 4])]);
+    assert_eq!(
+        closed.require_exact_universal_support(),
+        Err(StandingOversightError::CoarseSupportUniversalClaimForbidden)
+    );
+
+    // Overflow at a non-rendered contribution must still reject atomically.
+    let increase = SignedFactDelta {
+        weight: i64::MAX / 3 - 2,
+        ..facts[0]
+    };
+    assert_eq!(
+        state.apply_delta_and_close_frontier(generations(), &[increase], 2, true, true),
+        Err(StandingOversightError::WeightOverflow)
+    );
+    let idle = known(state.apply_delta_and_close_frontier(generations(), &[], 2, true, true));
+    assert_eq!(idle.findings, closed.findings);
+
+    // Only two held facts and one invalidation survive. The former hidden paths
+    // must now be the complete exact answer with their original weights.
+    let remove: Vec<_> = facts
+        .into_iter()
+        .filter(|f| ![252, 254, 255].contains(&f.fact.fact_id))
+        .map(|f| SignedFactDelta {
+            weight: -f.weight,
+            ..f
+        })
+        .collect();
+    let exact = known(state.apply_delta_and_close_frontier(generations(), &remove, 3, true, true));
+    assert_eq!(
+        exact.findings[&key].minimal_supports,
+        [path(&[252, 255]), path(&[254, 255])]
+    );
+    assert_eq!(exact.findings[&key].total_support_weight, 12);
+    assert_eq!(exact.coarsened_findings, 0);
+    assert_eq!(exact.require_exact_universal_support(), Ok(()));
 }

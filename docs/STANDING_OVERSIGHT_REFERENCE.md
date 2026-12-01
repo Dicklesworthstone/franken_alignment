@@ -73,12 +73,37 @@ total update cost. `retained_state_bytes` estimates current fact, index and find
 payloads; it excludes allocator overhead, frontier storage and temporary copies,
 and is not an RSS measurement. Empty index buckets are removed after withdrawal.
 
+## Wide joins under conservative coarsening
+
+The 512-fact input limit can produce more than 512 independent paths for one
+finding. For example, 128 held-dependency facts joined with 128 invalidations
+of the same key produce 16,384 paths. In conservative mode, the receipt keeps
+the first configured number of paths in canonical order, the checked weight of
+all matching paths and the number of distinct positive atoms across the join.
+Each registered query produces a unique singleton or pair of fact IDs per path
+within a finding. This lets the engine maintain the ordered prefix as it visits
+the join without storing each pair or recomputing a general support antichain.
+
+The independent batch scan checks every contribution against the reported
+prefix. It verifies canonical membership, the weight sum and the distinct atom
+count, including contributions omitted from display. Temporary audit state for
+a finding scales with the configured width and at most 512 distinct input
+atoms. Full join enumeration can still take quadratic time in the fact count.
+Retractions recompute affected findings from the final relation and can restore
+exact support. Exact-mode and spill limits still apply to complete path lists.
+
 ## Verification boundary
 
-The 11 public tests in `standing_oversight_boundaries.rs` cover exact identity,
+The public tests in `standing_oversight_boundaries.rs` cover exact identity,
 canonical replacement, replay/gap refusal, malformed public snapshots, atomic
 support-width failure and late-oracle rollback. The 46-fact fanout case reaches
-529 support paths and refuses after the incremental candidate has been computed.
+529 support paths and checks that an exact spill still refuses at its 512-path limit.
+
+A separate 256-fact case checks conservative rendering of 16,384 weighted
+supports, overflow on an omitted contribution, atomic retry, and recovery of
+the exact two remaining paths after retractions. The unit test injects
+incorrect weights, prefix order, membership, width, precision and atom counts
+into the independent verifier.
 
 Nine tests in `standing_oversight_incremental.rs` add weighted joins, independent
 blocker multiplicities, same-ID replacement, final-batch width, idle coarsening
@@ -87,7 +112,7 @@ directions and bounded index retention. Mixed histories compare all four queries
 with the independent batch evaluator after 96 mutation cuts each and a semantic
 generation rebuild.
 
-All 20 tests passed with the complete `fa-reference` crate and the standard LLVM
+The earlier 20 tests passed with the complete `fa-reference` crate and the standard LLVM
 backend on `nightly-2026-09-08`, using frozen base `d3703cfb` plus the roster
 resolution and standing-maintenance patches. The local canonical gate stopped at
 `source_snapshot`: current files and digests differ from the checked-in inventory,

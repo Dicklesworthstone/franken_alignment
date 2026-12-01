@@ -425,12 +425,55 @@ pub mod batch_oracle {
         query: StandingQueryFamily,
         max_antichain_width: usize,
     ) -> Result<BatchOracleArtifact, StandingOversightError> {
-        // The snapshot is publicly constructible. Validate its canonical map
-        // and resource bound before allocating or evaluating a quadratic join.
-        snapshot.validate_facts()?;
         if max_antichain_width == 0 || max_antichain_width > MAX_SNAPSHOT_FACTS {
             return Err(StandingOversightError::InvalidAntichainLimit);
         }
+        let mut findings = BTreeMap::new();
+        let tuples_examined = visit_supports(snapshot, query, |key, path, weight| {
+            let finding = findings.entry(key).or_insert_with(|| FindingEvaluation {
+                key,
+                minimal_supports: Vec::new(),
+                total_support_weight: 0,
+                precision: SupportPrecision::ExactMinimalAntichain,
+            });
+            if finding.minimal_supports.len() == max_antichain_width {
+                return Err(StandingOversightError::AntichainWidthExceeded {
+                    width: max_antichain_width + 1,
+                    max_width: max_antichain_width,
+                });
+            }
+            finding.minimal_supports.push(path);
+            finding.total_support_weight = finding
+                .total_support_weight
+                .checked_add(weight)
+                .ok_or(StandingOversightError::WeightOverflow)?;
+            Ok(())
+        })?;
+        for finding in findings.values_mut() {
+            finding.minimal_supports.sort_unstable();
+        }
+        let estimated_memory_bytes =
+            snapshot.facts.len() * 32 + findings.len() * 96 + tuples_examined * 8;
+        Ok(BatchOracleArtifact {
+            generations: snapshot.generations,
+            frontier_seq: snapshot.required_frontier.through,
+            findings,
+            tuples_examined,
+            estimated_memory_bytes,
+        })
+    }
+
+    // Each registered query emits either a unique single fact or a unique pair of
+    // distinct facts per finding. The pair roles are determined by kind or by the
+    // ordered endpoints of a non-returning two-hop walk. Thus all positive atom
+    // sets within a finding have equal size, and none dominates another. Weights
+    // carry multiplicity; they never cause the enumerator to repeat a path.
+    fn visit_supports(
+        snapshot: &OversightSnapshot,
+        query: StandingQueryFamily,
+        mut visit: impl FnMut(FindingKey, SupportPath, i64) -> Result<(), StandingOversightError>,
+    ) -> Result<usize, StandingOversightError> {
+        snapshot.validate_facts()?;
         if !snapshot
             .frontiers
             .satisfies(snapshot.required_frontier)
@@ -456,7 +499,6 @@ pub mod batch_oracle {
             .copied()
             .collect();
 
-        let mut antichains: BTreeMap<FindingKey, SupportAntichain> = BTreeMap::new();
         let mut tuples_examined = 0_usize;
 
         match query {
@@ -510,13 +552,7 @@ pub mod batch_oracle {
                             subject: actor,
                             target: sink,
                         };
-                        let entry = match antichains.entry(key) {
-                            std::collections::btree_map::Entry::Occupied(o) => o.into_mut(),
-                            std::collections::btree_map::Entry::Vacant(v) => {
-                                v.insert(SupportAntichain::new(max_antichain_width)?)
-                            }
-                        };
-                        entry.apply_delta(path, weight, AntichainOverflowMode::FailClosed)?;
+                        visit(key, path, weight)?;
                     }
                 }
             }
@@ -554,13 +590,7 @@ pub mod batch_oracle {
                         subject: artifact,
                         target: dependency,
                     };
-                    let entry = match antichains.entry(key) {
-                        std::collections::btree_map::Entry::Occupied(o) => o.into_mut(),
-                        std::collections::btree_map::Entry::Vacant(v) => {
-                            v.insert(SupportAntichain::new(max_antichain_width)?)
-                        }
-                    };
-                    entry.apply_delta(path, w, AntichainOverflowMode::FailClosed)?;
+                    visit(key, path, w)?;
                 }
             }
             StandingQueryFamily::InvalidatedHeldProposal => {
@@ -588,13 +618,7 @@ pub mod batch_oracle {
                             subject: proposal,
                             target: key,
                         };
-                        let entry = match antichains.entry(finding_key) {
-                            std::collections::btree_map::Entry::Occupied(o) => o.into_mut(),
-                            std::collections::btree_map::Entry::Vacant(v) => {
-                                v.insert(SupportAntichain::new(max_antichain_width)?)
-                            }
-                        };
-                        entry.apply_delta(path, weight, AntichainOverflowMode::FailClosed)?;
+                        visit(finding_key, path, weight)?;
                     }
                 }
             }
@@ -612,42 +636,84 @@ pub mod batch_oracle {
                         subject: cohort,
                         target: failure_id,
                     };
-                    let entry = match antichains.entry(key) {
-                        std::collections::btree_map::Entry::Occupied(o) => o.into_mut(),
-                        std::collections::btree_map::Entry::Vacant(v) => {
-                            v.insert(SupportAntichain::new(max_antichain_width)?)
-                        }
-                    };
-                    entry.apply_delta(path, w, AntichainOverflowMode::FailClosed)?;
+                    visit(key, path, w)?;
                 }
             }
         }
 
-        let mut findings = BTreeMap::new();
-        for (key, antichain) in antichains {
-            if antichain.is_supported() {
-                findings.insert(
-                    key,
-                    FindingEvaluation {
-                        key,
-                        minimal_supports: antichain.paths().to_vec(),
-                        total_support_weight: antichain.total_weight()?,
-                        precision: antichain.precision(),
-                    },
-                );
+        Ok(tuples_examined)
+    }
+
+    /// Verify a bounded rendering against every contribution of the independent
+    /// full join. Membership checks against its proposed prefix avoid storing the
+    /// Cartesian product. Even paths beyond that prefix contribute weight and
+    /// atom coverage. The retained paths must be exactly the first ones in order.
+    pub(super) fn verify_coarsened(
+        snapshot: &OversightSnapshot,
+        query: StandingQueryFamily,
+        width: usize,
+        candidates: &BTreeMap<FindingKey, FindingEvaluation>,
+    ) -> Result<usize, StandingOversightError> {
+        #[derive(Default)]
+        struct Audit {
+            weight: i64,
+            paths: usize,
+            matched: BTreeSet<usize>,
+            atoms: BTreeSet<u64>,
+        }
+        let mismatch = StandingOversightError::OracleDivergenceDetected;
+        let mut audits = BTreeMap::<FindingKey, Audit>::new();
+        for (key, finding) in candidates {
+            if *key != finding.key
+                || finding.minimal_supports.is_empty()
+                || finding.minimal_supports.len() > width
+                || !finding.minimal_supports.windows(2).all(|p| p[0] < p[1])
+            {
+                return Err(mismatch);
             }
         }
-
-        let estimated_memory_bytes =
-            active_facts.len() * 32 + findings.len() * 96 + tuples_examined * 8;
-
-        Ok(BatchOracleArtifact {
-            generations: snapshot.generations,
-            frontier_seq: snapshot.required_frontier.through,
-            findings,
-            tuples_examined,
-            estimated_memory_bytes,
-        })
+        let visits = visit_supports(snapshot, query, |key, path, weight| {
+            let finding = candidates.get(&key).ok_or(mismatch)?;
+            let audit = audits.entry(key).or_default();
+            audit.weight = audit
+                .weight
+                .checked_add(weight)
+                .ok_or(StandingOversightError::WeightOverflow)?;
+            audit.paths += 1;
+            match finding.minimal_supports.binary_search(&path) {
+                Ok(position) if audit.matched.insert(position) => {}
+                Err(position) if position == finding.minimal_supports.len() => {}
+                _ => return Err(mismatch),
+            }
+            if matches!(
+                finding.precision,
+                SupportPrecision::CoarsenedConservative { .. }
+            ) {
+                audit.atoms.extend(&path.positive_atoms);
+            }
+            Ok(())
+        })?;
+        for (key, finding) in candidates {
+            let audit = audits.get(key).ok_or(mismatch)?;
+            let retained = finding.minimal_supports.len();
+            let precision_agrees = match finding.precision {
+                SupportPrecision::ExactMinimalAntichain => audit.paths == retained,
+                SupportPrecision::CoarsenedConservative {
+                    retained_union_atoms,
+                } => {
+                    retained == width
+                        && audit.paths > width
+                        && audit.atoms.len() == retained_union_atoms
+                }
+            };
+            if audit.weight != finding.total_support_weight
+                || audit.matched.len() != retained
+                || !precision_agrees
+            {
+                return Err(mismatch);
+            }
+        }
+        Ok(visits)
     }
 }
 
@@ -988,14 +1054,26 @@ impl IncrementalOversightEngine {
 
         // The complete oracle remains independent of every maintained index and
         // cache. Its cost is explicit, separate from indexed derivative work.
-        let oracle_width = if spilled_to_batch_recompute || coarsened_findings > 0 {
-            MAX_SNAPSHOT_FACTS
+        let oracle_work = if coarsened_findings > 0 {
+            batch_oracle::verify_coarsened(
+                &self.snapshot,
+                self.query,
+                self.max_antichain_width,
+                &self.maintained_findings,
+            )?
         } else {
-            self.max_antichain_width
+            let exact_width = if spilled_to_batch_recompute {
+                MAX_SNAPSHOT_FACTS
+            } else {
+                self.max_antichain_width
+            };
+            let batch =
+                batch_oracle::evaluate_batch_query(&self.snapshot, self.query, exact_width)?;
+            if batch.findings != self.maintained_findings {
+                return Err(StandingOversightError::OracleDivergenceDetected);
+            }
+            batch.tuples_examined
         };
-        let oracle_artifact =
-            batch_oracle::evaluate_batch_query(&self.snapshot, self.query, oracle_width)?;
-        self.verify_findings(&oracle_artifact.findings)?;
 
         let from_seq = self.last_closed_seq;
         self.last_closed_seq = next_frontier_seq;
@@ -1016,7 +1094,7 @@ impl IncrementalOversightEngine {
             generation_rebuilds: self.generation_rebuilds,
             affected_findings: affected.len(),
             incremental_work_units: work_units,
-            batch_work_units: spill_work + oracle_artifact.tuples_examined,
+            batch_work_units: spill_work + oracle_work,
             retained_state_bytes: self.retained_payload_bytes(),
         };
 
@@ -1136,8 +1214,8 @@ impl IncrementalOversightEngine {
         for &key in affected {
             *work += 1;
             let built = self.build_finding(key, work);
-            let chain = match built {
-                Ok(chain) => chain,
+            let finding = match built {
+                Ok(finding) => finding,
                 Err(StandingOversightError::AntichainWidthExceeded { .. })
                     if self.overflow_mode == AntichainOverflowMode::SpillToBatchRecompute =>
                 {
@@ -1151,16 +1229,8 @@ impl IncrementalOversightEngine {
                 }
                 Err(error) => return Err(error),
             };
-            if chain.is_supported() {
-                self.maintained_findings.insert(
-                    key,
-                    FindingEvaluation {
-                        key,
-                        minimal_supports: chain.paths().to_vec(),
-                        total_support_weight: chain.total_weight()?,
-                        precision: chain.precision(),
-                    },
-                );
+            if let Some(finding) = finding {
+                self.maintained_findings.insert(key, finding);
             } else {
                 self.maintained_findings.remove(&key);
             }
@@ -1172,9 +1242,38 @@ impl IncrementalOversightEngine {
         &self,
         key: FindingKey,
         work: &mut usize,
-    ) -> Result<SupportAntichain, StandingOversightError> {
+    ) -> Result<Option<FindingEvaluation>, StandingOversightError> {
         use FactIndexKey as Index;
-        let mut chain = SupportAntichain::new(self.max_antichain_width)?;
+        // As in the independent full join, every registered query produces one
+        // distinct non-dominated support per contribution at the final cut.
+        let mut prefix = BTreeSet::new();
+        let mut atoms = BTreeSet::<u64>::new();
+        let mut total_weight = 0_i64;
+        let mut count = 0;
+        let mut record = |path: SupportPath, weight: i64| -> Result<(), StandingOversightError> {
+            count += 1;
+            if count > self.max_antichain_width
+                && self.overflow_mode != AntichainOverflowMode::ConservativeCoarsen
+            {
+                return Err(StandingOversightError::AntichainWidthExceeded {
+                    width: count,
+                    max_width: self.max_antichain_width,
+                });
+            }
+            total_weight = total_weight
+                .checked_add(weight)
+                .ok_or(StandingOversightError::WeightOverflow)?;
+            if self.overflow_mode == AntichainOverflowMode::ConservativeCoarsen {
+                atoms.extend(&path.positive_atoms);
+            }
+            if prefix.len() < self.max_antichain_width {
+                prefix.insert(path);
+            } else if prefix.last().is_some_and(|last| path < *last) {
+                prefix.pop_last();
+                prefix.insert(path);
+            }
+            Ok(())
+        };
         let subject = key.subject;
         let target = key.target;
         match self.query {
@@ -1217,11 +1316,7 @@ impl IncrementalOversightEngine {
                             subject.wrapping_mul(1_000_003).wrapping_add(middle),
                             middle.wrapping_mul(1_000_003).wrapping_add(target),
                         ]);
-                        chain.apply_delta(
-                            SupportPath::new(positive, negative)?,
-                            weight,
-                            self.overflow_mode,
-                        )?;
+                        record(SupportPath::new(positive, negative)?, weight)?;
                     }
                 }
             }
@@ -1231,10 +1326,9 @@ impl IncrementalOversightEngine {
                         BTreeSet::from([subject.wrapping_mul(1_000_003).wrapping_add(target)]);
                     for id in self.indexes.ids(Index::Dependency(subject, target)) {
                         *work += 1;
-                        chain.apply_delta(
+                        record(
                             SupportPath::new(BTreeSet::from([id]), negative.clone())?,
                             self.snapshot.facts[&id].1,
-                            self.overflow_mode,
                         )?;
                     }
                 }
@@ -1248,10 +1342,9 @@ impl IncrementalOversightEngine {
                             .1
                             .checked_mul(self.snapshot.facts[&second].1)
                             .ok_or(StandingOversightError::WeightOverflow)?;
-                        chain.apply_delta(
+                        record(
                             SupportPath::new(BTreeSet::from([first, second]), BTreeSet::new())?,
                             weight,
-                            self.overflow_mode,
                         )?;
                     }
                 }
@@ -1259,15 +1352,29 @@ impl IncrementalOversightEngine {
             StandingQueryFamily::SharedHelperFailureCohort => {
                 for id in self.indexes.ids(Index::Cohort(subject, target)) {
                     *work += 1;
-                    chain.apply_delta(
+                    record(
                         SupportPath::new(BTreeSet::from([id]), BTreeSet::new())?,
                         self.snapshot.facts[&id].1,
-                        self.overflow_mode,
                     )?;
                 }
             }
         }
-        Ok(chain)
+        if count == 0 {
+            return Ok(None);
+        }
+        let precision = if count > self.max_antichain_width {
+            SupportPrecision::CoarsenedConservative {
+                retained_union_atoms: atoms.len(),
+            }
+        } else {
+            SupportPrecision::ExactMinimalAntichain
+        };
+        Ok(Some(FindingEvaluation {
+            key,
+            minimal_supports: prefix.into_iter().collect(),
+            total_support_weight: total_weight,
+            precision,
+        }))
     }
 
     fn precision_state(&self) -> (usize, bool) {
@@ -1289,42 +1396,6 @@ impl IncrementalOversightEngine {
                 .values()
                 .any(|finding| finding.minimal_supports.len() > self.max_antichain_width);
         (coarsened, spilled)
-    }
-
-    fn verify_findings(
-        &self,
-        oracle: &BTreeMap<FindingKey, FindingEvaluation>,
-    ) -> Result<(), StandingOversightError> {
-        if self.maintained_findings.len() != oracle.len() {
-            return Err(StandingOversightError::OracleDivergenceDetected);
-        }
-        for (key, actual) in &self.maintained_findings {
-            let expected = oracle
-                .get(key)
-                .ok_or(StandingOversightError::OracleDivergenceDetected)?;
-            let agrees = match actual.precision {
-                SupportPrecision::ExactMinimalAntichain => actual == expected,
-                SupportPrecision::CoarsenedConservative {
-                    retained_union_atoms,
-                } => {
-                    let union: BTreeSet<_> = expected
-                        .minimal_supports
-                        .iter()
-                        .flat_map(|path| path.positive_atoms.iter().copied())
-                        .collect();
-                    expected.minimal_supports.len() > self.max_antichain_width
-                        && actual.key == expected.key
-                        && actual.total_support_weight == expected.total_support_weight
-                        && retained_union_atoms == union.len()
-                        && actual.minimal_supports
-                            == expected.minimal_supports[..self.max_antichain_width]
-                }
-            };
-            if !agrees {
-                return Err(StandingOversightError::OracleDivergenceDetected);
-            }
-        }
-        Ok(())
     }
 
     fn retained_payload_bytes(&self) -> usize {
@@ -1397,6 +1468,95 @@ mod tests {
             monitor_generation: 1,
             policy_generation: 1,
             calibration_generation: 1,
+        }
+    }
+
+    #[test]
+    fn independent_join_rejects_tampered_conservative_receipts() {
+        let query = StandingQueryFamily::SharedHelperFailureCohort;
+        let key = FindingKey {
+            query,
+            subject: 4,
+            target: 9,
+        };
+        let mut engine = IncrementalOversightEngine::new(
+            sample_basis(),
+            query,
+            sample_generations(),
+            ProjectionKey {
+                source: 1,
+                branch: 1,
+                projection: 1,
+                source_epoch: 1,
+            },
+            2,
+            AntichainOverflowMode::ConservativeCoarsen,
+        )
+        .unwrap();
+        let facts = [1, 2, 3, 4].map(|fact_id| SignedFactDelta {
+            fact: BaseFact {
+                fact_id,
+                kind: BaseFactKind::CohortFailure {
+                    cohort: 4,
+                    failure_id: 9,
+                },
+            },
+            weight: 1,
+        });
+        engine
+            .apply_delta_and_close_frontier(sample_generations(), &facts, 1, true, true)
+            .unwrap();
+        let valid = &engine.maintained_findings[&key];
+        let path = |id| SupportPath::new(BTreeSet::from([id]), BTreeSet::new()).unwrap();
+        let verify = |finding: FindingEvaluation| {
+            batch_oracle::verify_coarsened(
+                &engine.snapshot,
+                query,
+                2,
+                &BTreeMap::from([(key, finding)]),
+            )
+        };
+        assert_eq!(verify(valid.clone()), Ok(4));
+        for altered in [
+            FindingEvaluation {
+                total_support_weight: 2,
+                ..valid.clone()
+            },
+            FindingEvaluation {
+                minimal_supports: vec![path(1), path(3)],
+                ..valid.clone()
+            },
+            FindingEvaluation {
+                minimal_supports: vec![path(0), path(1)],
+                ..valid.clone()
+            },
+            FindingEvaluation {
+                minimal_supports: vec![path(2), path(1)],
+                ..valid.clone()
+            },
+            FindingEvaluation {
+                minimal_supports: vec![path(1), path(1)],
+                ..valid.clone()
+            },
+            FindingEvaluation {
+                minimal_supports: vec![path(1)],
+                ..valid.clone()
+            },
+            FindingEvaluation {
+                precision: SupportPrecision::ExactMinimalAntichain,
+                ..valid.clone()
+            },
+            FindingEvaluation {
+                precision: SupportPrecision::CoarsenedConservative {
+                    retained_union_atoms: 2,
+                },
+                ..valid.clone()
+            },
+        ] {
+            assert_eq!(
+                verify(altered),
+                Err(StandingOversightError::OracleDivergenceDetected)
+            );
         }
     }
 
