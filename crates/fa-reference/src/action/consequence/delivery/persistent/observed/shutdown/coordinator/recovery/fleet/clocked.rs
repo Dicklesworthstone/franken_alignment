@@ -103,6 +103,33 @@ impl FileShutdownCoordinator {
         self.run_registered_pass_with_clocks(revision, bindings, max_events, (true, RegisteredPhase::Combined), Some(clock), checkpoint)
     }
 
+    /// Reinspect the latest eligible recorded visit of each registered domain.
+    /// Missing or ineligible intents remain unvisited even when capacity for new
+    /// work exists. A proven pending visit can acknowledge coordinator completion.
+    /// Member journals are read passively; this entry point accepts no clock and
+    /// issues no Stop or Drain. Every registered member remains in the result.
+    pub fn reconcile_registered_visits<P>(
+        &mut self,
+        revision: u64,
+        bindings: &[FileShutdownClockBinding],
+        provisions: &[FileShutdownLearnedMember],
+        max_events: usize,
+        checkpoint: P,
+    ) -> Result<FileShutdownClockedRecoveryPass, JournalError>
+    where
+        P: FnMut(FileShutdownRecoveryCheckpoint) -> bool,
+    {
+        self.run_selected_pass_with_inputs(
+            revision,
+            bindings,
+            max_events,
+            (VisitSelection::RetainedOnly, RegisteredPhase::Combined),
+            Some(provisions),
+            None::<fn(FileShutdownClockBinding) -> Result<ElapsedTick, JournalError>>,
+            checkpoint,
+        )
+    }
+
     fn run_registered_pass_with_clocks<C, P>(&mut self, revision: u64,
         bindings: &[FileShutdownClockBinding], max_events: usize, (resume, phase): (bool, RegisteredPhase),
         clock: Option<C>, checkpoint: P) -> Result<FileShutdownClockedRecoveryPass, JournalError>
@@ -201,7 +228,7 @@ impl FileShutdownCoordinator {
                         break;
                     }
                 }
-            } else {
+            } else if !matches!(selection, VisitSelection::RetainedOnly) {
                 let acquire = |actual| {
                     let read = clock.as_mut().ok_or(JournalError::Unavailable)?;
                     let at = read(actual)?;

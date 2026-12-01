@@ -5,7 +5,7 @@ mod checkpoint;
 mod clocked;
 
 #[derive(Clone, Copy)]
-enum VisitSelection<'a> { All, Resume, Explicit(&'a [u64]) }
+enum VisitSelection<'a> { All, Resume, RetainedOnly, Explicit(&'a [u64]) }
 pub use clocked::{FileShutdownClockedPassMember, FileShutdownClockedRecoveryPass};
 pub use checkpoint::FileShutdownRecoveryCheckpoint;
 
@@ -281,7 +281,7 @@ impl FileShutdownCoordinator {
                 .find(|(_, visit)| visit.domain == identity(clock).0);
             let passive = match &selected {
                 Some(ids) => ids.binary_search(&identity(clock).0).is_err(),
-                None => matches!(selection, VisitSelection::Resume),
+                None => matches!(selection, VisitSelection::Resume | VisitSelection::RetainedOnly),
             };
             let resolution = latest.filter(|(_, visit)| passive
                 && matches!(visit.kind, ShutdownVisitKind::Advance { .. }
@@ -294,6 +294,7 @@ impl FileShutdownCoordinator {
             }
             let cost = match resolution {
                 Some((_, visit)) => u64::from(matches!(visit.result, ShutdownVisitResult::Entered)),
+                None if matches!(selection, VisitSelection::RetainedOnly) => 0,
                 None => {
                     new_visits = new_visits.checked_add(1).ok_or(Error::Limit)?;
                     2
@@ -302,6 +303,11 @@ impl FileShutdownCoordinator {
             growth = growth.checked_add(cost).ok_or(Error::Overflow)?;
             resolutions.push(resolution.map(|(index, _)| index));
         }
+        let reads = if matches!(selection, VisitSelection::RetainedOnly) {
+            resolutions.iter().flatten().count()
+        } else {
+            count
+        };
         if self
             .visits
             .len()
@@ -312,7 +318,7 @@ impl FileShutdownCoordinator {
                 .campaign
                 .attempts
                 .len()
-                .checked_add(count)
+                .checked_add(reads)
                 .ok_or(Error::Limit)?
                 > self.campaign.plan.max_attempts
         {

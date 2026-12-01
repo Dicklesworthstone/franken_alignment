@@ -4,6 +4,7 @@
 #[path = "terminal.rs"] mod terminal;
 #[path = "phases.rs"] mod phases;
 #[path = "selected.rs"] mod selected;
+#[path = "reconcile.rs"] mod reconcile;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
@@ -29,7 +30,7 @@ fn unavailable_learned(_: &Config, _: &Path, _: Option<&LearnedTopologyPaths>,
     Err("learned fleet members require supervise_publication shutdown-fleet with independent recipes".into())
 }
 
-const USAGE: &str = "usage: shutdown_fleet prepare-plan FLEET_PROFILE NEW_ARCHIVE | shutdown_fleet create|recover|resume FLEET_PROFILE [--terminal-clocks | --admission-only | --drain-only] [--coordinator-anchor FILE] [--retain-coordinator-anchor NEW_FILE] [--recover-domain ID ... (recover only)]";
+const USAGE: &str = "usage: shutdown_fleet prepare-plan FLEET_PROFILE NEW_ARCHIVE | shutdown_fleet reconcile FLEET_PROFILE [--coordinator-anchor FILE] [--retain-coordinator-anchor NEW_FILE] | shutdown_fleet create|recover|resume FLEET_PROFILE [--terminal-clocks | --admission-only | --drain-only] [--coordinator-anchor FILE] [--retain-coordinator-anchor NEW_FILE] [--recover-domain ID ... (recover only)]";
 const DEADLINE: &str = "fleet recovery deadline reached; not all registered domains are confirmed drained";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
@@ -71,6 +72,9 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     if args.first().is_some_and(|mode| mode == "prepare-plan") {
         return profile::export_plan(args, &mut || started.elapsed(), &mut unavailable_learned, out);
     }
+    if args.first().is_some_and(|mode| mode == "reconcile") {
+        return reconcile::command(args, &mut || started.elapsed(), None, out);
+    }
     if selected::requested(args) {
         return selected::command_with(args, clock, &mut || started.elapsed(), out);
     }
@@ -93,6 +97,9 @@ pub(crate) fn command_with_learned(args: &[String],
 {
     if args.first().is_some_and(|mode| mode == "prepare-plan") {
         return profile::export_plan(args, elapsed, loader, out);
+    }
+    if args.first().is_some_and(|mode| mode == "reconcile") {
+        return reconcile::command(args, elapsed, Some(loader), out);
     }
     validate_learned_argv(args)?;
     if selected::requested(args) {

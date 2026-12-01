@@ -168,3 +168,29 @@ members, and one shared allowance for numerical and historical topology input. T
 above retains its existing behavior and rejects learned recipe selection.
 See [the learned fleet contract](LEARNED_FLEET_RECOVERY.md#runnable-learned-fleet-operator)
 for the exact profile, phases, limitations and unexecuted verification scope.
+
+## Reconcile an interrupted fleet without issuing new shutdown commands
+
+Run `shutdown_fleet reconcile FLEET_PROFILE` to verify what the fixed roster's
+recorded shutdown visits actually accomplished. The learned entry point is
+`supervise_publication shutdown-fleet reconcile FLEET_PROFILE`. Both accept
+`--coordinator-anchor FILE` and `--retain-coordinator-anchor NEW_FILE` and
+require an existing coordinator. They use the normal complete configuration,
+registration, numerical input, revision-floor and custody checks. No separate
+phase selection or domain list applies.
+
+For each member the coordinator considers its latest saved visit. A pending
+or acknowledged shutdown visit receives the original bounded canonical replay.
+An eligible learned member uses its original guarded numerical reader. A proven
+pending visit can advance the coordinator's revision by acknowledging the
+original completion. Member journals remain unchanged. A domain without an
+eligible saved visit receives no command, even with spare visit capacity.
+The operation has no clock callback and cannot initiate a Stop, fence or drain.
+
+The version-five JSON preserves every registered domain. Each member carries
+its `latest_saved_visit` before reconciliation (null, or the zero-based index,
+kind and recorded state) and its `current` observation. A missing member intent
+and an entered intent whose evidence refused are distinct. Prior successful
+bookkeeping never implies a fresh observation. The command returns a nonzero
+status with the report when any member lacks a confirmed drain, including a
+valid admission-only Stop. Use explicit recovery only when new work is intended.

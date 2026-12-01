@@ -509,3 +509,6 @@ fn a_callback_unwind_retains_entered_intent_and_resume_does_not_execute_it() {
 
 #[path = "prepare_plan_tests.rs"]
 mod prepare_plan;
+
+#[path = "reconcile_tests.rs"]
+mod reconciliation;

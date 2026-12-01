@@ -2,6 +2,7 @@
 use fa_reference::Error;
 use fa_reference::action::consequence::delivery::persistent::observed::shutdown::coordinator::{
     FileShutdownClockedRecoveryPass, FileShutdownPassResult, FileShutdownRecoveryPass,
+    ShutdownVisit, ShutdownVisitKind, ShutdownVisitResult,
 };
 use fa_reference::action::consequence::delivery::persistent::{JournalError, JournalIo};
 use std::fmt::Write;
@@ -74,6 +75,51 @@ pub(super) fn encode_selected(mode: &str, phase: Option<super::phases::Phase>,
         if index != 0 { out.push(','); }
         record(&mut out, member.binding.domain, member.binding.clock_domain, &member.result,
             Some(member.acquired_tick), true);
+    }
+    out.push_str("]}\n");
+    out
+}
+
+pub(super) fn encode_reconciliation(
+    timed_out: bool,
+    before: &[ShutdownVisit],
+    pass: &FileShutdownClockedRecoveryPass,
+) -> String {
+    let mut out = String::new();
+    write!(out, concat!("{{\"schema_version\":\"fa.shutdown-fleet-result/5\",\"mode\":\"reconcile\",",
+        "\"operation\":\"{}\",\"initial_revision\":\"{}\",\"final_revision\":\"{}\",",
+        "\"deadline_reached\":{},\"all_observed_stopped\":{},\"all_observed_drained\":{},\"members\":["),
+        pass.operation(), pass.initial_revision(), pass.final_revision(), timed_out,
+        pass.all_observed_stopped(), pass.all_observed_drained()).expect("String write");
+    for (index, member) in pass.members().iter().enumerate() {
+        if index != 0 { out.push(','); }
+        let prior = before.iter().rposition(|visit| visit.domain == member.binding.domain);
+        out.push_str("{\"latest_saved_visit\":");
+        if let Some(index) = prior {
+            let visit = &before[index];
+            let state = match &visit.result {
+                ShutdownVisitResult::Entered => "entered",
+                ShutdownVisitResult::Observed { .. } => "observed",
+                ShutdownVisitResult::Refused { .. } => "refused",
+            };
+            let kind = match visit.kind {
+                ShutdownVisitKind::Advance { .. } => "advance",
+                ShutdownVisitKind::RecoverStopped { .. } => "recover_stopped",
+                ShutdownVisitKind::RecoverStoppedAtCompletion => "recover_at_completion",
+                ShutdownVisitKind::StopAdmission => "stop_admission",
+                ShutdownVisitKind::DrainStoppedAtCompletion => "drain_at_completion",
+                ShutdownVisitKind::InspectCanonical => "inspect_canonical",
+                ShutdownVisitKind::Unavailable => "unavailable",
+            };
+            write!(out, "{{\"index\":{index},\"kind\":\"{kind}\",\"state\":\"{state}\"}}")
+                .expect("String write");
+        } else {
+            out.push_str("null");
+        }
+        out.push_str(",\"current\":");
+        record(&mut out, member.binding.domain, member.binding.clock_domain, &member.result,
+            Some(member.acquired_tick), true);
+        out.push('}');
     }
     out.push_str("]}\n");
     out
