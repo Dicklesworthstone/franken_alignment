@@ -163,7 +163,7 @@ fn ordinary_mediated_capture_keeps_every_guard_and_canonical_boundary() {
             3 => wrong.evaluation = None,
             4 => wrong.topology.available = !wrong.topology.available,
             5 => wrong.oversight.minimum.authority_epoch += 1,
-            _ => wrong.oversight.effective_policy = Policy::new(2, vec![]).unwrap(),
+            _ => wrong.oversight.effective_policy = Policy::new(2, vec![Predicate::PayloadAtMost(4096)]).unwrap(),
         }
         assert!(apply(&root, &p, &config, &wrong, &original, selection.clone()).is_err(), "field {field}");
         assert_eq!(root.bytes(), bytes);
