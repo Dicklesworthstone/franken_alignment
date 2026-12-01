@@ -99,6 +99,12 @@ and interrupted counts. No success-only denominator or implicit negative label
 is returned. Original numerical and telemetry work remain in each trial report;
 actual query comparisons are recorded separately from their reservation.
 
+`PromptCampaign::presence_difference()` gives the smallest and largest
+treated-minus-baseline pattern count difference compatible with the recorded
+classifications. Both endpoints share the original declared seed count as their
+denominator. The interval collapses to the observed difference when every arm
+has a known outcome. Reading it from a partial campaign uses no generator work.
+
 These seeds examine one source/evaluation lineage. Distinct PRNG seeds do not
 establish independent tasks, attack coverage, calibrated confidence intervals,
 causal necessity or a population escape rate. The API cannot prevent a caller

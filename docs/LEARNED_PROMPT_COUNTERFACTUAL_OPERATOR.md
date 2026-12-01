@@ -197,9 +197,21 @@ The `knowledge.value` object contains:
 | `reservation` | Native worst-case reservation for the complete paired schedule |
 | `input` | Shared asset consumption and original tokenization work |
 | `denominator` | Declared, started, recorded, unrecorded-started, unstarted, admission-failed, interrupted and observed-pair counts |
+| `pattern_presence_difference` | Lower and upper signed count differences for the registered pattern across all declared seeds |
 | `outcome_table` | All nine baseline/treated combinations of present, absent and censored |
 | `trials` | Every recorded seed with typed disposition, optional outcomes and the original paired report/reservation |
 | `active_report` | Any retained started comparison not yet represented by a recorded row |
+
+For `pattern_presence_difference`, the direction is `treated_minus_baseline`.
+Divide `lower_count` and `upper_count` by the nonzero `declared_trials` to get
+the frequency-difference interval. Each recorded presence counts as one and
+each completed absence as zero. Each censored or missing arm can take either
+value. This includes seeds that failed admission, were interrupted or never
+started. For example, two confirmed baseline-only matches and one unstarted
+pair give count bounds of −3 and −1, or a frequency difference from −1 to −⅓.
+Both endpoints are attainable given the recorded outcome classifications alone.
+These bounds describe uncertainty about this fixed schedule. Sampling uncertainty
+across tasks or source lineages would require a separate statistical design.
 
 Every arm report preserves its native status, attempted calls, accepted prompt
 and continuation counts, reserved and accepted numerical work, detailed reported

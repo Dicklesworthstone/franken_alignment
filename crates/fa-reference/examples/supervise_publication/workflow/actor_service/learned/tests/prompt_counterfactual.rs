@@ -13,6 +13,13 @@ use std::{fs, io::{self, Write}, time::Duration};
 
 fn text<'a>(value: &'a Json, keys: &[&str]) -> &'a str { at(value, keys).as_str().unwrap() }
 fn number(value: &Json, keys: &[&str]) -> u64 { text(value, keys).parse().unwrap() }
+fn assert_difference(value: &Json, lower: i64, upper: i64) {
+    let difference = at(value, &["pattern_presence_difference"]);
+    assert_eq!(text(difference, &["direction"]), "treated_minus_baseline");
+    assert_eq!(text(difference, &["lower_count"]).parse::<i64>().unwrap(), lower);
+    assert_eq!(text(difference, &["upper_count"]).parse::<i64>().unwrap(), upper);
+    assert_eq!(number(difference, &["declared_trials"]), number(value, &["denominator", "declared_trials"]));
+}
 fn value(bytes: &[u8]) -> Json {
     let output = parse(bytes);
     assert_eq!(text(&output, &["schema"]), "fa.learned-prompt-counterfactual-result/1");
@@ -47,6 +54,8 @@ fn public_command_runs_real_paired_prompt_effect_and_sham_without_touching_a_liv
         assert_eq!(number(&result, &["denominator", "observed_pairs"]), 3);
         assert_eq!(number(&result, &["denominator", "unstarted_trials"]), 0);
         assert_eq!(at(&result, &["seeds"]).as_array().unwrap()[2].as_str(), Some("18446744073709551615"));
+        let exact = if sham { 0 } else { -3 };
+        assert_difference(&result, exact, exact);
         let plan = original_plan(&root, sham);
         let model = fixture::model(&root);
         for (row, seed) in at(&result, &["trials"]).as_array().unwrap().iter().zip([0, 7, u64::MAX]) {
@@ -197,6 +206,7 @@ fn held_failed_and_admission_failed_trials_preserve_denominators_without_false_a
         assert_eq!(text(&result, &["status", "kind"]), "finished");
         assert_eq!(number(&result, &["denominator", "declared_trials"]), 3);
         assert_eq!(number(&result, &["denominator", "recorded_trials"]), 3);
+        assert_difference(&result, -3, 3);
         for row in at(&result, &["trials"]).as_array().unwrap() {
             if mode == 2 {
                 assert_eq!(text(row, &["disposition", "kind"]), "admission_failed");
@@ -240,6 +250,10 @@ fn every_deadline_boundary_preserves_partial_work_and_unstarted_seeds_without_la
             let recorded = number(&result, &["denominator", "recorded_trials"]);
             assert_eq!(declared, started + number(&result, &["denominator", "unstarted_trials"]));
             assert_eq!(started, recorded + number(&result, &["denominator", "unrecorded_started_trials"]));
+            // Each recorded outcome pair is a baseline match and a treated nonmatch.
+            // All other declared pairs may contribute either direction.
+            let known = number(&result, &["denominator", "observed_pairs"]) as i64;
+            assert_difference(&result, -(declared as i64), declared as i64 - 2 * known);
             match text(&result, &["status", "kind"]) {
                 "cancelled" => {
                     assert_eq!(number(&result, &["cancelled_at_ms"]), 60_000);

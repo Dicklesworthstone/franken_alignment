@@ -20,6 +20,7 @@ pub(super) struct Output {
 pub(super) fn encode(plan: &Plan, loaded: &Loaded, output: Output) -> Result<Vec<u8>, String> {
     let campaign = &loaded.campaign;
     let progress = campaign.progress();
+    let difference = campaign.presence_difference();
     let experiment = campaign.plan();
     let original = &experiment.config().original;
     let sampling = original.sampling();
@@ -84,6 +85,8 @@ pub(super) fn encode(plan: &Plan, loaded: &Loaded, output: Output) -> Result<Vec
         "\"denominator\":{{\"declared_trials\":\"{}\",\"started_trials\":\"{}\",\"recorded_trials\":\"{}\",",
         "\"unrecorded_started_trials\":\"{}\",\"unstarted_trials\":\"{}\",\"admission_failures\":\"{}\",",
         "\"interrupted_trials\":\"{}\",\"observed_pairs\":\"{}\"}},",
+        "\"pattern_presence_difference\":{{\"direction\":\"treated_minus_baseline\",",
+        "\"lower_count\":\"{}\",\"upper_count\":\"{}\",\"declared_trials\":\"{}\"}},",
         "\"outcome_comparisons\":\"{}\",\"outcome_table\":[{}],\"trials\":[{}],\"active_report\":{}}}}}}}\n"),
         progress.status == PromptCampaignStatus::Finished,
         progress.campaign, experiment.id(), progress.revision, status,
@@ -102,7 +105,8 @@ pub(super) fn encode(plan: &Plan, loaded: &Loaded, output: Output) -> Result<Vec
         tokenization.heap_pops, tokenization.merges,
         progress.declared_trials, progress.started_trials, progress.recorded_trials,
         progress.unrecorded_started_trials, progress.unstarted_trials, progress.admission_failures,
-        progress.interrupted_trials, progress.outcomes.observed_pairs(), progress.outcome_comparisons,
+        progress.interrupted_trials, progress.outcomes.observed_pairs(),
+        difference.lower_count, difference.upper_count, difference.declared_trials, progress.outcome_comparisons,
         table.join(","), trials.join(","), optional_comparison(campaign.active_report())).into_bytes();
     if bytes.len() > MAX_REPORT_BYTES { return Err("bounded prompt experiment report exceeds byte limit".into()); }
     Ok(bytes)

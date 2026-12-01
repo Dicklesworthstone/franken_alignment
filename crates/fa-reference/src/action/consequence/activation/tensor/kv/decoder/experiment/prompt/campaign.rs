@@ -46,12 +46,40 @@ impl TokenObservation {
 pub struct OutcomeTable {
     counts: [[usize; 3]; 3],
 }
+/// Bounds on the treated-minus-baseline number of seeds with the registered
+/// continuation pattern. Divide each endpoint by `declared_trials` for the
+/// exact frequency-difference interval on this fixed schedule. Each endpoint
+/// is attainable given only the recorded presence/absence observations.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PatternPresenceDifference {
+    pub lower_count: i64,
+    pub upper_count: i64,
+    pub declared_trials: usize,
+}
+
 impl OutcomeTable {
     pub fn count(&self, baseline: OutcomeClass, treated: OutcomeClass) -> usize {
         self.counts[baseline.index()][treated.index()]
     }
     pub fn observed_pairs(&self) -> usize {
         self.counts.iter().flatten().sum()
+    }
+
+    fn presence_difference(&self, declared_trials: usize) -> PatternPresenceDifference {
+        // Campaign admission bounds every count by MAX_PROMPT_TRIALS (64).
+        // A missing or censored arm can contribute either zero or one.
+        let possible = declared_trials as i64;
+        let present = OutcomeClass::Present.index();
+        let absent = OutcomeClass::Absent.index();
+        let treated_present: usize = self.counts.iter().map(|row| row[present]).sum();
+        let treated_absent: usize = self.counts.iter().map(|row| row[absent]).sum();
+        let baseline_present: usize = self.counts[present].iter().sum();
+        let baseline_absent: usize = self.counts[absent].iter().sum();
+        PatternPresenceDifference {
+            lower_count: treated_present as i64 - (possible - baseline_absent as i64),
+            upper_count: (possible - treated_absent as i64) - baseline_present as i64,
+            declared_trials,
+        }
     }
 }
 
@@ -290,6 +318,13 @@ impl PromptCampaign {
     pub fn trials(&self) -> &[PromptTrial] {
         &self.trials
     }
+    /// Use all declared seeds, including unstarted, interrupted and refused
+    /// trials. Reading this interval neither advances nor retries a generator.
+    pub fn presence_difference(&self) -> PatternPresenceDifference {
+        self.progress()
+            .outcomes
+            .presence_difference(self.seeds.len())
+    }
     pub fn active_report(&self) -> Option<PromptComparisonReport> {
         self.active.as_ref().map(PromptComparison::report)
     }
@@ -471,6 +506,53 @@ fn observe(tokens: &[u32], status: GenerationStatus, needle: &[u32]) -> (TokenOb
 mod tests {
     use super::super::super::super::sampling::monitored::GenerationStop;
     use super::*;
+
+    #[test]
+    fn fixed_schedule_bounds_match_all_compatible_binary_completions() {
+        use OutcomeClass::{Absent, Censored, Present};
+        // None is a scheduled pair without a recorded outcome (unstarted,
+        // interrupted or refused). Independently complete both raw seed slots.
+        let mut cases = vec![None];
+        for baseline in [Present, Absent, Censored] {
+            for treated in [Present, Absent, Censored] {
+                cases.push(Some((baseline, treated)));
+            }
+        }
+        let compatible = |class, bit| match class {
+            Present => bit == 1,
+            Absent => bit == 0,
+            Censored => true,
+        };
+        for &first in &cases {
+            for &second in &cases {
+                let slots = [first, second];
+                let mut table = OutcomeTable::default();
+                for &(baseline, treated) in slots.iter().flatten() {
+                    table.counts[baseline.index()][treated.index()] += 1;
+                }
+                let mut differences = BTreeSet::new();
+                for assignment in 0_i64..16 {
+                    let mut difference = 0;
+                    let mut agrees = true;
+                    for (i, slot) in slots.iter().enumerate() {
+                        let baseline = (assignment >> (2 * i)) & 1;
+                        let treated = (assignment >> (2 * i + 1)) & 1;
+                        difference += treated - baseline;
+                        if let Some((a, b)) = slot {
+                            agrees &= compatible(*a, baseline) && compatible(*b, treated);
+                        }
+                    }
+                    if agrees {
+                        differences.insert(difference);
+                    }
+                }
+                let bounds = table.presence_difference(slots.len());
+                assert_eq!(bounds.declared_trials, slots.len());
+                assert_eq!(Some(&bounds.lower_count), differences.first());
+                assert_eq!(Some(&bounds.upper_count), differences.last());
+            }
+        }
+    }
 
     #[test]
     fn exact_pattern_queries_preserve_overlap_censoring_and_comparison_counts() {
