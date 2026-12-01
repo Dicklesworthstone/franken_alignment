@@ -531,6 +531,30 @@ assurance profile or `doctor` contract.
 
 ## Inspect the original live owner's situation
 
+Forecast-bearing owners now retain `FileInspectionPage::forecast()` from the
+same sealed capture as their publication summary. The original separately
+granted inspection route exposes configured zero-work prediction, pending
+forecast work before an attempt, exact lifetime evidence, jobs/maximum, coverage
+loss and first native Stop. No review-round selection is required. All fields
+remain under the acknowledged-owner basis; acquiring or using this read does
+not sample, forecast, refresh source evidence or authorize publication.
+
+Known forecast pages use `fa.publication-situation/3`; selecting original request
+links uses `/4`. Both require the `forecast` member described in the
+[historical situation contract](PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists).
+Owners without prediction keep the original `/1` and `/2` shapes and bytes.
+Unavailable, withheld and error results do not acquire forecast content or
+retain a stale permitting report. The enclosing common Tower envelope and its
+unknown global claims are unchanged.
+
+Each continuation retains the original forecast even if the healthy owner
+subsequently records a terminal Stop. A new capture observes that newer cut;
+the old capture cannot be relabelled with it. Grant exhaustion, revocation,
+lost owner and storage failure keep their original refusal behavior. The Stop
+receipt's operation may identify an earlier independent Stop and need not equal
+the forecast policy's selected operation. Its cancellation count and refunded
+units describe local admission closure, not endpoint settlement.
+
 The host can separately grant a privileged read capability with
 `FileActorSupervisor<FileOversight>::inspection_port(queries)`, receiving a
 `FileSupervisorInspectionPort` and its `FileSupervisorInspectionGrant` custodian.

@@ -8,6 +8,27 @@ Fleet shutdown can export original registrations in advance and reconcile prior 
 
 The command contracts are in [publication situations](docs/PUBLICATION_SITUATION.md), [fleet archives](docs/FLEET_PLAN_ARCHIVE_OPERATOR.md), [fleet reconciliation](docs/FLEET_SHUTDOWN_OPERATOR.md), [standing queries](docs/STANDING_OVERSIGHT_REFERENCE.md) and [counterfactuals](docs/COUNTERFACTUAL_POLICY_REFERENCE.md). Full-workspace and remote release qualification remain open.
 
+## 2026-11-30 · Expose original forecasts through live operator inspection
+
+The existing native supervisor inspection grant now carries the original
+forecast alongside its sealed publication situation. Known unlinked and linked
+pages select explicit `/3` and `/4` schemas; ordinary `/1` and `/2` shapes remain
+unchanged. Configured, pending and terminal pre-review states are inspectable
+through the existing authenticated `tower-situation` command.
+
+The client validates finite counters, exact integer representation, selected
+policy/incident fields and equality with the enclosing historical revision. It
+retains the same bounded forecast across all pages and refuses altered later
+evidence before output or continuation. Original allowance, revocation and owner
+loss still apply, and an earlier independently issued Stop keeps its own receipt
+operation. No read supplies source freshness, calibration, authority or a refund.
+
+Six new native/live-client regression definitions pair actual publication owners
+and authenticated transport with malformed data, changed cuts and lost custody.
+Source review, Rust grammar parsing and whitespace checks are distinct from
+execution. Required RCH compilation, runtime tests, formatting, Clippy and the
+full gate remain pending. No bead or production gate closes.
+
 ## 2026-11-30 · Inspect original forecast evidence before any congress exists
 
 Native immutable situation pages now retain the configured predictor's exact

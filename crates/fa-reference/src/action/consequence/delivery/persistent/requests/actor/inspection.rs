@@ -10,7 +10,7 @@ use crate::action::Scope;
 use crate::action::consequence::delivery::persistent::observed::{
     FileOversight,
     replay::situation::{
-        FileSituation, FileSituationAttempt, FileSituationBasis, FileSituationPageToken,
+        FileSituation, FileSituationAttempt, FileSituationBasis, FileSituationForecast, FileSituationPageToken,
         FileSituationSummary,
     },
 };
@@ -86,6 +86,7 @@ impl Eq for FileInspectionCursor {}
 pub struct FileInspectionPage {
     basis: FileSituationBasis,
     summary: FileSituationSummary,
+    forecast: Option<FileSituationForecast>,
     attempts: Vec<FileSituationAttempt>,
     offset: usize,
     enumeration_complete: bool,
@@ -98,6 +99,11 @@ impl FileInspectionPage {
     }
     pub fn summary(&self) -> FileSituationSummary {
         self.summary
+    }
+    /// Original forecast evidence from this same immutable situation capture.
+    /// Absence means the owner did not require action consistency at this cut.
+    pub fn forecast(&self) -> Option<&FileSituationForecast> {
+        self.forecast.as_ref()
     }
     pub fn attempts(&self) -> &[FileSituationAttempt] {
         &self.attempts
@@ -375,6 +381,7 @@ impl FileSupervisorInspectionPort {
             value: FileInspectionPage {
                 basis,
                 summary: value.summary,
+                forecast: value.forecast,
                 attempts: value.attempts,
                 offset: value.offset,
                 enumeration_complete,

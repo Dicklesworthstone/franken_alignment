@@ -74,7 +74,10 @@ Use this historical report when a required forecast stops before any congress
 round exists. Its exact job/sample counts, coverage state and local Stop receipt
 share the publication accounting's journal basis. Preserve its output schema,
 anchor/origin and exit status; quiet evidence is not approval and a local Stop
-does not settle outstanding endpoint liabilities.
+does not settle outstanding endpoint liabilities. The existing separately granted
+`tower-situation` client exposes the same original forecast from a live owner,
+with `/3` pages or `/4` when `--request-links` is selected. It rejects changes to
+that captured forecast during pagination and retains the original finite grant.
 
 For the ordinary running Tower service, select an explicit
 `--operator-profile OPERATOR_PROFILE` alongside `--tower-generation` and use

@@ -29,6 +29,8 @@ mod continuation;
 mod links;
 #[path = "tests/validation.rs"]
 mod validation;
+#[path = "tests/forecast.rs"]
+mod forecast;
 
 static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 const GENERATION: u64 = 11;

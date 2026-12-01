@@ -131,6 +131,12 @@ increment under plan §§12.7, 13.2 and 17.8, not a calibration or qualification
 
 ### Publication accounting
 
+The same captured forecast is available through separately granted live
+inspection; see [the live owner contract](TOWER_PUBLICATION.md#inspect-the-original-live-owners-situation).
+Live unlinked and request-linked forecast pages use `/3` and `/4` respectively.
+The existing `tower-situation` client checks their complete bounded shape and
+requires the exact same forecast, basis and summary throughout pagination.
+
 Whole-cut accounting is repeated on every page: available, reserved and charged
 units, policy/dispatcher epochs, suspension and recorded stop status, execution
 count, total attempts, retained actor-request count, and pending/unresolved/

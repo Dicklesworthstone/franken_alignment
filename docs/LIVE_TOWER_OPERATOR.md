@@ -977,6 +977,21 @@ reconfigures the service or retries automatically.
 
 ## Enumerate one original situation capture
 
+The same command now accepts native forecast-bearing `/3` pages, or `/4` with
+`--request-links`, from the original configured owner. No new grant or selector
+is needed beyond the existing explicit inspection capability. It reports
+pending forecasts and coverage incidents before a review round exists, with
+the original exact lifetime evidence and paid work.
+
+The client checks the closed forecast shape, matching journal revision, finite
+job/sample counts, lifetime alpha, all 129 exact integer words, original incident
+and local receipt fields. It retains one bounded forecast with the first basis
+and summary, and rejects a changed forecast or schema downgrade on later pages.
+An invalid page is neither printed nor followed, and no reconnect or replacement
+capture is attempted. These wire checks establish consistency of the authenticated
+reply stream; they do not independently replay history or establish calibration.
+The original response, exchange, page and elapsed-time bounds remain unchanged.
+
 ```sh
 supervise_publication tower-situation OPERATOR_PROFILE fa://1/run/3@41 --max-pages 64
 supervise_publication tower-situation OPERATOR_PROFILE fa://1/run/3@41 --max-pages 64 --request-links

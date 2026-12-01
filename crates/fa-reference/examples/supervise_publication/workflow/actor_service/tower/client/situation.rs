@@ -2,6 +2,8 @@
 //! ephemeral continuation data, never a native capability or a persisted resume
 //! point. Incomplete output stays incomplete; this client cannot recapture it.
 
+mod forecast;
+
 use super::{
     Budget, Endpoint, Instant, Json, OperatorSettings, Path, TowerRequest, Verb, Write,
     connect_endpoint, emit_response, parse_response, request_frame,
@@ -120,6 +122,7 @@ struct Capture {
     link_registration: Option<Address>,
     basis: Option<Json>,
     summary: Option<Json>,
+    forecast: Option<Json>,
     next_offset: u64,
     attempts: BTreeSet<u64>,
     requests: BTreeSet<u64>,
@@ -134,6 +137,7 @@ impl Capture {
             link_registration: None,
             basis: None,
             summary: None,
+            forecast: None,
             next_offset: 0,
             attempts: BTreeSet::new(),
             requests: BTreeSet::new(),
@@ -179,19 +183,21 @@ impl Capture {
             ]
         };
         let wrapper = object(value, &fields)?;
-        let schema = if self.link_registration.is_some() {
-            "fa.publication-situation/2"
-        } else {
-            "fa.publication-situation/1"
+        let has_forecast = match (self.link_registration.is_some(), wrapper["schema"].as_str()) {
+            (false, Some("fa.publication-situation/1"))
+            | (true, Some("fa.publication-situation/2")) => false,
+            (false, Some("fa.publication-situation/3"))
+            | (true, Some("fa.publication-situation/4")) => true,
+            _ => return Err(INVALID.into()),
         };
-        if wrapper["schema"].as_str() != Some(schema)
-            || wrapper["operation"].as_str() != Some("situation")
+        if wrapper["operation"].as_str() != Some("situation")
             || wrapper["historical"].as_bool() != Some(true)
             || wrapper["current_eligibility"].as_str() != Some("not_observed")
         {
             return Err(INVALID.into());
         }
         if has_error {
+            if has_forecast { return Err(INVALID.into()); }
             let error = object(&wrapper["error"], &["code"])?;
             if envelope.get("status").and_then(Json::as_str) != Some("error")
                 || !matches!(
@@ -206,6 +212,9 @@ impl Capture {
             ));
         }
         let knowledge = &wrapper["knowledge"];
+        if has_forecast && knowledge.get("state").and_then(Json::as_str) != Some("known") {
+            return Err(INVALID.into());
+        }
         match knowledge.get("state").and_then(Json::as_str) {
             Some("known") => {
                 if envelope.get("status").and_then(Json::as_str) != Some("ok")
@@ -213,7 +222,7 @@ impl Capture {
                 {
                     return Err(INVALID.into());
                 }
-                self.known(knowledge)
+                self.known(knowledge, has_forecast)
             }
             Some("unknown") => {
                 let knowledge = object(knowledge, &["state", "reason"])?;
@@ -241,20 +250,26 @@ impl Capture {
         }
     }
 
-    fn known(&mut self, knowledge: &Json) -> Result<Progress, String> {
+    fn known(&mut self, knowledge: &Json, has_forecast: bool) -> Result<Progress, String> {
         let knowledge = object(knowledge, &["state", "basis", "value"])?;
         let basis = &knowledge["basis"];
         self.check_basis(basis)?;
+        let fields = [
+            "summary",
+            "offset",
+            "continuation",
+            "enumeration_complete",
+            "attempts",
+            "forecast",
+        ];
         let page = object(
             &knowledge["value"],
-            &[
-                "summary",
-                "offset",
-                "continuation",
-                "enumeration_complete",
-                "attempts",
-            ],
+            &fields[..if has_forecast { 6 } else { 5 }],
         )?;
+        let forecast = page.get("forecast");
+        if let Some(forecast) = forecast {
+            forecast::check(forecast, number(basis.get("journal_revision").ok_or(INVALID)?)?)?;
+        }
         let summary = &page["summary"];
         let total = check_summary(summary)?;
         if self
@@ -265,6 +280,7 @@ impl Capture {
                 .summary
                 .as_ref()
                 .is_some_and(|original| original != summary)
+            || (self.basis.is_some() && self.forecast.as_ref() != forecast)
         {
             return Err(INVALID.into());
         }
@@ -301,12 +317,13 @@ impl Capture {
         if self.requests.len().saturating_add(new_requests.len()) > MAX_ACTOR_REQUESTS {
             return Err(INVALID.into());
         }
-        // Retain only one small basis/summary and bounded IDs, never the whole
+        // Retain one basis/summary, bounded forecast and IDs, never the whole
         // ledger or accumulated response bytes. Large totals do not enlarge the
         // caller's work allowance and are not rejected merely for being large.
         if self.basis.is_none() {
             self.basis = Some(basis.clone());
             self.summary = Some(summary.clone());
+            self.forecast = forecast.cloned();
         }
         self.attempts.extend(new_attempts);
         self.requests.extend(new_requests);

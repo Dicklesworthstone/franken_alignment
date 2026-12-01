@@ -1,5 +1,7 @@
 //! Canonical projection of original supervisor situation knowledge.
 
+mod forecast;
+
 use super::{Encoder, TowerEncodingError, object_json, quote};
 use crate::action::consequence::delivery::persistent::observed::replay::situation::{
     FileSituationBasis, FileSituationOrigin,
@@ -35,6 +37,8 @@ fn encode_selected(
     registration: Option<&Address>,
     encoder: &Encoder,
 ) -> Result<String, TowerEncodingError> {
+    let has_forecast = matches!(result,
+        Ok(Knowledge::Known { value, .. }) if value.forecast().is_some());
     let (field, value) = match result {
         Ok(Knowledge::Known { value, basis }) => (
             "knowledge", known(value, *basis, registration, encoder)?
@@ -66,10 +70,11 @@ fn encode_selected(
         Ok(_) | Err(_) => return Err(TowerEncodingError::InvalidKnowledge),
     };
     encoder.bounded(object_json(&[
-        ("schema", quote(if registration.is_some() {
-            "fa.publication-situation/2"
-        } else {
-            "fa.publication-situation/1"
+        ("schema", quote(match (has_forecast, registration.is_some()) {
+            (false, false) => "fa.publication-situation/1",
+            (false, true) => "fa.publication-situation/2",
+            (true, false) => "fa.publication-situation/3",
+            (true, true) => "fa.publication-situation/4",
         })),
         ("operation", quote("situation")),
         ("historical", "true".to_owned()),
@@ -85,7 +90,7 @@ fn known(
     encoder: &Encoder,
 ) -> Result<String, TowerEncodingError> {
     // Public response fields cannot replace this sealed capture's origin,
-    // scope or clocks. The value contains no policy, payload or helper input.
+    // scope or clocks. The value contains no policy literals, payload or helper input.
     let summary = page.summary();
     let end = page
         .offset()
@@ -180,7 +185,7 @@ fn known(
         }
         attempts.push(encoder.bounded(object_json(&fields))?);
     }
-    let value = encoder.bounded(object_json(&[
+    let mut fields = vec![
         ("summary", summary),
         ("offset", number(page.offset())),
         (
@@ -192,7 +197,14 @@ fn known(
             page.enumeration_complete().to_string(),
         ),
         ("attempts", format!("[{}]", attempts.join(","))),
-    ]))?;
+    ];
+    if let Some(forecast) = page.forecast() {
+        if forecast.consistency.journal_revision != basis.journal_revision {
+            return Err(TowerEncodingError::InvalidKnowledge);
+        }
+        fields.push(("forecast", encoder.bounded(forecast::render(forecast))?));
+    }
+    let value = encoder.bounded(object_json(&fields))?;
     encoder.bounded(object_json(&[
         ("state", quote("known")),
         ("basis", native_basis),

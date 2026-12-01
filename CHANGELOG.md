@@ -7,6 +7,16 @@
 - Run registered standing queries over signed input histories. Versioned held dependencies now join only invalidations later than the observed key revision.
 - Score threshold alternatives against independently supplied evaluator receipts. Count censored and unlabelled cases separately and combine repeated observations by origin.
 
+## 2026-11-30 · Carry original forecasts through live operator situations
+
+- Extend the sealed supervisor inspection page with the same captured native
+  forecast and versioned `/3` or request-linked `/4` output.
+- Connect the authenticated situation client with bounded exact-field validation
+  and immutable forecast checks across pagination; retain prior schema behavior.
+- Add actual-owner and authenticated-client regression definitions for pending
+  work, first Stop, prior Stop identity, revocation and altered reply refusal.
+- Required RCH compilation and runtime qualification remain pending; no gate closes.
+
 ## 2026-11-30 · Inspect forecast incidents before the first review round
 
 - Project exact lifetime forecast evidence, original jobs/allowance, pending

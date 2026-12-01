@@ -35,7 +35,9 @@ including stops before the first review round. Exact lifetime evidence, spent
 prediction jobs, pending work and first local Stop remain tied to the same
 captured journal as publication liabilities. Raw-residual and owned K/V histories
 require the original independent recipe; inspection neither recovers an owner
-nor renews work or approval. Source and regression definitions are present;
+nor renews work or approval. The separately granted live `tower-situation`
+client now carries the same evidence, including optional request links, and
+rejects mixed forecast data across captured pages. Source and regression definitions are present;
 required remote compilation and execution remain pending.
 
 Learned publication can now explicitly select [durable containment for forecast
