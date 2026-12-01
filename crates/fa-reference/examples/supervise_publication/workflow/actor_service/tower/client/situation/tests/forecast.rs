@@ -311,3 +311,27 @@ fn changed_second_forecast_is_never_printed_or_followed_over_the_authenticated_c
         assert_eq!(emitted(&output).len(), 1);
     }
 }
+
+#[test]
+fn coverage_incident_preserves_its_own_observed_jobs_and_loss_at_the_trigger() {
+    for links in [false, true] {
+        let (mut fixture, observer) = fixture(1, 1);
+        phase(&mut fixture, &observer, Phase::CoverageLost);
+        let (_, original) = checked(&mut fixture, &selected_request(1, None, links));
+        let incident = at(&original, &["result", "value", "knowledge", "value",
+            "forecast", "terminal_stop_incident"]);
+        assert_eq!(at(incident, &["cause", "kind"]).as_str(), Some("coverage_lost"));
+        assert_eq!(at(incident, &["observed_samples"]).as_str(), Some("1"));
+        assert_eq!(at(incident, &["prediction_jobs"]).as_str(), Some("1"));
+        for (field, replacement) in [
+            ("coverage_lost", Json::Bool(false)),
+            ("prediction_jobs", Json::String("0".into())),
+        ] {
+            let mut changed = original.clone();
+            *at_mut(forecast_mut(&mut changed), &["terminal_stop_incident", field]) = replacement;
+            let mut reader = capture(1, links);
+            assert!(reader.accept(&changed).is_err(), "accepted changed {field}");
+            assert!(matches!(reader.accept(&original), Ok(Progress::Complete)));
+        }
+    }
+}

@@ -49,27 +49,30 @@ pub(super) fn check(value: &Json, revision: u64) -> Result<(), String> {
             "policy", "cause", "event_domain", "actor_revision", "observed_samples",
             "prediction_jobs", "pending_attempt", "coverage_lost", "receipt", "last_stop_error",
         ])?;
+        let incident_samples = number(&incident["observed_samples"])?;
+        let incident_jobs = number(&incident["prediction_jobs"])?;
         if policy_value.is_null()
             || &incident["policy"] != policy_value
             || incident["event_domain"] != forecast["event_domain"]
-            || number(&incident["observed_samples"])? > samples
-            || number(&incident["prediction_jobs"])? > jobs
+            || incident_samples > samples
+            || incident_jobs > jobs
+            || incident_samples > incident_jobs
         {
             return Err(INVALID.into());
         }
         number(&incident["actor_revision"])?;
         optional_positive(&incident["pending_attempt"])?;
-        incident["coverage_lost"].as_bool().ok_or(INVALID)?;
+        let incident_lost_coverage = incident["coverage_lost"].as_bool().ok_or(INVALID)?;
         let cause = &incident["cause"];
         match cause.get("kind").and_then(Json::as_str) {
             Some("threshold_crossed") => {
                 let cause = object(cause, &["kind", "first_sample"])?;
                 let first = nonzero(&cause["first_sample"])?;
-                if Some(first) != crossing || first > number(&incident["observed_samples"])? {
+                if Some(first) != crossing || first > incident_samples {
                     return Err(INVALID.into());
                 }
             }
-            Some("coverage_lost") => { object(cause, &["kind"])?; }
+            Some("coverage_lost") if incident_lost_coverage => { object(cause, &["kind"])?; }
             _ => return Err(INVALID.into()),
         }
         let receipt_value = &incident["receipt"];
