@@ -463,7 +463,7 @@ fn operator_scope_registration_and_argument_checks_precede_native_spending() {
             ReasonCode::MissingRequiredObservation,
         ),
         (
-            Address::new("1", Noun::Request, "3", Some(41)).unwrap(),
+            Address::new("1", Noun::Attempt, "3", Some(41)).unwrap(),
             ReasonCode::MissingRequiredObservation,
         ),
     ] {
@@ -584,7 +584,7 @@ fn the_serializer_rejects_relabelled_queries_for_known_and_exhausted_results() {
                 0 => forged.envelope.address.tenant = "2".to_owned(),
                 1 => forged.envelope.address.id = "9".to_owned(),
                 2 => forged.envelope.address.generation = Some(42),
-                3 => forged.envelope.address.kind = Noun::Request,
+                3 => forged.envelope.address.kind = Noun::Attempt,
                 4 => forged.envelope.operation_id = "another-operation".to_owned(),
                 _ => forged.envelope.idempotency_key = Some("another-label".to_owned()),
             }

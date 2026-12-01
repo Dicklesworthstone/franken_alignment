@@ -10,6 +10,7 @@ use fa_reference::action::consequence::delivery::persistent::{
             FileLearnedStreamNarrowControl, FileLearnedStreamNarrowRequest,
             checkpoint::FileLearnedCheckpointInfo,
         },
+        guarded::FileOversightRoles,
         guarded::mediated::predictive::{
             FileMediatedStreamControlHistory, FileMediatedStreamControlRecovery,
             FileMediatedStreamControlRequest,
@@ -20,7 +21,7 @@ use fa_reference::action::consequence::delivery::persistent::{
 
 fn setup(reserved: bool) -> (
     Directory, FileOversightProfile, FileLearnedConfig, FileOversight,
-    FileMediatedRoles, FileDriverTopology,
+    FileOversightRoles, FileDriverTopology,
 ) {
     let root = Directory::new();
     let p = receipt_profile();
@@ -32,7 +33,8 @@ fn setup(reserved: bool) -> (
         .with_required_sidecar().unwrap();
     let (mut host, roles) = start(Lane::Plain, &root, p.clone(), &config, false, reserved);
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
-    let directory = root.store().parent().unwrap();
+    let store = root.store();
+    let directory = store.parent().unwrap();
     let inventory = source_inventory();
     let loaded = LoadedAuthorityTopology::from_json_bytes(
         source_document().as_bytes(), inventory.as_bytes()).unwrap();
@@ -48,7 +50,7 @@ fn setup(reserved: bool) -> (
     assert!(step(&mut host).sample().is_none());
     assert!(!host.action_consistency_required());
     assert!(roles.consistency_observer.is_none());
-    (root, p, config, host, roles, FileDriverTopology::new(source))
+    (root, p, config, host, roles.oversight, FileDriverTopology::new(source))
 }
 
 fn saved(host: &FileOversight, source: &FileDriverTopology) -> TopologyCheckpoint {
@@ -231,7 +233,7 @@ fn ordinary_offline_reset_intent_reaches_original_completion_fresh_source_and_tw
         original.actor_revision, host.inspect().control.ledger.epoch).unwrap();
     let (samples, _) = finish_generation(&mut host);
     assert_eq!(samples.len(), 3);
-    fresh_identity(&mut host, &old_roles.oversight, 1, 1);
+    fresh_identity(&mut host, &old_roles, 1, 1);
     host.propose_learned_text_stream_message(host.revision(), 71, ElapsedTick(100),
         Vec::new(), snapshot()).unwrap();
     let state = host.inspect();
@@ -240,7 +242,7 @@ fn ordinary_offline_reset_intent_reaches_original_completion_fresh_source_and_tw
     let campaign = host.request_policy_campaign(host.revision(), &update).unwrap();
     assert!(!campaign.report().cases().is_empty() && !campaign.report().requires_shadow());
     let revision = host.revision();
-    let approved = old_roles.oversight.policy_governor.as_ref().unwrap()
+    let approved = old_roles.policy_governor.as_ref().unwrap()
         .approve(&mut host, revision, &campaign, false).unwrap();
     host.promote_policy_campaign(host.revision(), &approved).unwrap();
     let first = host.inspect().control.sequence;

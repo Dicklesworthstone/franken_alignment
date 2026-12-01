@@ -100,7 +100,7 @@ fn tower_queue_requires_explicit_window_and_original_owner_advancement() {
         .find(|entry| entry.kind() == OperatorCapabilityKind::StreamReset).unwrap();
     assert!(entry.configured() && entry.route_connected() && entry.purpose_allowed());
     let Some(NativeKnowledge::Known { value, .. }) = entry.native() else { panic!("original grant"); };
-    assert_eq!(value.limits()["remaining_numerical_replay_events"], 2 * maximum as u64);
+    assert_eq!(value.limits()["remaining_numerical_replay_events"], 2 * maximum);
     assert_eq!(grant.remaining_queries(), 16);
 
     let closed = exchange(&mut facade, &query);
