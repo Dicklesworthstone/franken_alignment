@@ -52,14 +52,15 @@ fn flag(value: &Json, key: &str) -> Result<bool, String> {
 }
 
 fn delta(value: &Json) -> Result<SignedFactDelta, String> {
-    fields(value, 5)?;
+    let tag = field(value, "kind")?.as_str();
+    fields(value, if tag == Some("held_revision") { 6 } else { 5 })?;
     let fact_id = number(value, "id")?;
     let Json::Number(weight) = field(value, "weight")? else {
         return Err("weight must be a signed integer".into());
     };
     let weight = weight.lexeme().parse::<i64>().map_err(|_| "invalid i64 weight")?;
     use BaseFactKind as F;
-    let kind = match field(value, "kind")?.as_str() {
+    let kind = match tag {
         Some("edge") => F::AuthorityEdge {
             from: number(value, "from")?,
             to: number(value, "to")?,
@@ -79,6 +80,11 @@ fn delta(value: &Json) -> Result<SignedFactDelta, String> {
         Some("held") => F::HeldProposalDependency {
             proposal: number(value, "proposal")?,
             key: number(value, "key")?,
+        },
+        Some("held_revision") => F::HeldRevisionDependency {
+            proposal: number(value, "proposal")?,
+            key: number(value, "key")?,
+            observed_revision: number(value, "observed_revision")?,
         },
         Some("invalidated") => F::InvalidatedKey {
             key: number(value, "key")?,

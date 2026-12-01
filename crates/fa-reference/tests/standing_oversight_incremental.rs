@@ -642,3 +642,51 @@ fn graph_endpoint_selection_preserves_backward_and_forward_joins() {
         forward.findings[&finding(query, 100, 190)]
     );
 }
+
+#[test]
+fn revision_witnesses_ignore_history_before_the_read_and_retract_at_the_actual_cut() {
+    let query = StandingQueryFamily::InvalidatedHeldProposal;
+    let key = finding(query, 10, 7);
+    let unversioned = finding(query, 20, 7);
+    let mut h = Harness::new(query, 1, AntichainOverflowMode::ConservativeCoarsen);
+    let read = |revision, weight| delta(1, BaseFactKind::HeldRevisionDependency {
+        proposal: 10, key: 7, observed_revision: revision,
+    }, weight);
+    let change = |id, revision, weight| delta(id, BaseFactKind::InvalidatedKey { key: 7, revision }, weight);
+    let old = h.close(&[change(11, 4, 2), read(5, 3), change(12, 5, 4),
+        delta(2, BaseFactKind::HeldProposalDependency { proposal: 20, key: 7 }, 1)]);
+    assert!(!old.findings.contains_key(&key));
+    assert_eq!(old.findings[&unversioned].total_support_weight, 6);
+    let equal = h.close(&[change(12, 5, 1)]);
+    assert_eq!(equal.affected_findings, 1);
+    assert!(!equal.findings.contains_key(&key));
+
+    let newer = h.close(&[change(13, 6, 5), change(14, u64::MAX, 2)]);
+    assert_eq!(newer.findings[&key].total_support_weight, 21);
+    assert_eq!(newer.findings[&key].precision,
+        SupportPrecision::CoarsenedConservative { retained_union_atoms: 3 });
+    // Reading at revision six makes exactly one of the two changes obsolete.
+    let caught_up = h.close(&[read(5, -3), read(6, 3)]);
+    assert_eq!(caught_up.findings[&key].precision, SupportPrecision::ExactMinimalAntichain);
+    assert_eq!(caught_up.findings[&key].total_support_weight, 6);
+    assert_eq!(caught_up.findings[&key].minimal_supports[0].positive_atoms, BTreeSet::from([1, 14]));
+    h.reject(&[read(5, -3)], StandingOversightError::FactIdentityMismatch);
+    let latest = h.close(&[read(6, -3), read(u64::MAX, 3)]);
+    assert!(!latest.findings.contains_key(&key));
+    let undo = h.close(&[change(14, u64::MAX, -2), read(u64::MAX, -3), read(0, 1)]);
+    assert_eq!(undo.findings[&key].total_support_weight, 12);
+}
+
+#[test]
+fn only_joinable_revisions_can_overflow_weight_or_support_limits() {
+    let query = StandingQueryFamily::InvalidatedHeldProposal;
+    let mut h = Harness::new(query, 1, AntichainOverflowMode::FailClosed);
+    let change = |id, revision, weight| delta(id, BaseFactKind::InvalidatedKey { key: 7, revision }, weight);
+    let read = delta(1, BaseFactKind::HeldRevisionDependency { proposal: 4, key: 7, observed_revision: 5 }, 2);
+    assert!(h.close(&[read, change(2, 4, i64::MAX), change(3, 5, i64::MAX)]).findings.is_empty());
+    h.reject(&[change(4, 6, i64::MAX)], StandingOversightError::WeightOverflow);
+    let accepted = h.close(&[change(4, 6, 1)]);
+    assert_eq!(accepted.findings[&finding(query, 4, 7)].total_support_weight, 2);
+    h.reject(&[change(5, 7, 1)], StandingOversightError::AntichainWidthExceeded { width: 2, max_width: 1 });
+    assert!(h.close(&[change(4, 6, -1)]).findings.is_empty());
+}

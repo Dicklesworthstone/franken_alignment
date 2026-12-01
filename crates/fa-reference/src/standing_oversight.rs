@@ -62,6 +62,13 @@ pub enum BaseFactKind {
     ReviewedDependency { artifact: u64, dependency: u64 },
     /// Proposal `proposal` depends on observed object/policy key `key`.
     HeldProposalDependency { proposal: u64, key: u64 },
+    /// Proposal read this key at a specific revision. Only a strictly later
+    /// revision in the same key's revision domain invalidates this witness.
+    HeldRevisionDependency {
+        proposal: u64,
+        key: u64,
+        observed_revision: u64,
+    },
     /// Object or policy key `key` changed at `revision`.
     InvalidatedKey { key: u64, revision: u64 },
     /// Helper `helper` belongs to cohort `cohort` and exhibited failure `failure_id`.
@@ -595,15 +602,19 @@ pub mod batch_oracle {
             }
             StandingQueryFamily::InvalidatedHeldProposal => {
                 for &(f1, w1) in &active_facts {
-                    let BaseFactKind::HeldProposalDependency { proposal, key } = f1.kind else {
-                        continue;
+                    let (proposal, key, observed) = match f1.kind {
+                        BaseFactKind::HeldProposalDependency { proposal, key } => (proposal, key, None),
+                        BaseFactKind::HeldRevisionDependency { proposal, key, observed_revision } => {
+                            (proposal, key, Some(observed_revision))
+                        }
+                        _ => continue,
                     };
                     for &(f2, w2) in &active_facts {
                         tuples_examined += 1;
-                        let BaseFactKind::InvalidatedKey { key: k2, .. } = f2.kind else {
+                        let BaseFactKind::InvalidatedKey { key: k2, revision } = f2.kind else {
                             continue;
                         };
-                        if key != k2 {
+                        if key != k2 || observed.is_some_and(|r| r >= revision) {
                             continue;
                         }
                         let mut pos = BTreeSet::new();
@@ -816,7 +827,11 @@ impl FactIndexes {
                     dependency,
                 },
             ) => [Some(Index::Reviewed(artifact, dependency)), None, None],
-            (Query::InvalidatedHeldProposal, Fact::HeldProposalDependency { proposal, key }) => [
+            (
+                Query::InvalidatedHeldProposal,
+                Fact::HeldProposalDependency { proposal, key }
+                | Fact::HeldRevisionDependency { proposal, key, .. },
+            ) => [
                 Some(Index::HeldKey(key)),
                 Some(Index::Held(proposal, key)),
                 None,
@@ -1147,21 +1162,23 @@ impl IncrementalOversightEngine {
             }
             (
                 StandingQueryFamily::InvalidatedHeldProposal,
-                BaseFactKind::HeldProposalDependency { proposal, key },
+                BaseFactKind::HeldProposalDependency { proposal, key }
+                | BaseFactKind::HeldRevisionDependency { proposal, key, .. },
             ) => {
                 *work += 1;
                 insert(proposal, key);
             }
             (
                 StandingQueryFamily::InvalidatedHeldProposal,
-                BaseFactKind::InvalidatedKey { key, .. },
+                BaseFactKind::InvalidatedKey { key, revision },
             ) => {
                 for id in self.indexes.ids(FactIndexKey::HeldKey(key)) {
                     *work += 1;
-                    if let BaseFactKind::HeldProposalDependency { proposal, .. } =
-                        self.snapshot.facts[&id].0.kind
-                    {
-                        insert(proposal, key);
+                    match self.snapshot.facts[&id].0.kind {
+                        BaseFactKind::HeldProposalDependency { proposal, .. } => insert(proposal, key),
+                        BaseFactKind::HeldRevisionDependency { proposal, observed_revision, .. }
+                            if revision > observed_revision => insert(proposal, key),
+                        _ => {}
                     }
                 }
             }
@@ -1336,11 +1353,23 @@ impl IncrementalOversightEngine {
             StandingQueryFamily::InvalidatedHeldProposal => {
                 for first in self.indexes.ids(Index::Held(subject, target)) {
                     *work += 1;
+                    let (read, read_weight) = self.snapshot.facts[&first];
+                    let observed = match read.kind {
+                        BaseFactKind::HeldProposalDependency { .. } => None,
+                        BaseFactKind::HeldRevisionDependency { observed_revision, .. } => Some(observed_revision),
+                        _ => return Err(StandingOversightError::OracleDivergenceDetected),
+                    };
                     for second in self.indexes.ids(Index::Invalidated(target)) {
                         *work += 1;
-                        let weight = self.snapshot.facts[&first]
-                            .1
-                            .checked_mul(self.snapshot.facts[&second].1)
+                        let (change, change_weight) = self.snapshot.facts[&second];
+                        let BaseFactKind::InvalidatedKey { revision, .. } = change.kind else {
+                            return Err(StandingOversightError::OracleDivergenceDetected);
+                        };
+                        if observed.is_some_and(|read_at| revision <= read_at) {
+                            continue;
+                        }
+                        let weight = read_weight
+                            .checked_mul(change_weight)
                             .ok_or(StandingOversightError::WeightOverflow)?;
                         record(
                             SupportPath::new(BTreeSet::from([first, second]), BTreeSet::new())?,

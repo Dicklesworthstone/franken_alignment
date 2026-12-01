@@ -113,14 +113,22 @@ mode (`refuse`, `spill` or `coarsen`) and a nonempty `cuts` array. Every cut
 has its own contiguous `sequence`, `closed`, `negative_domain_closed`, five
 semantic `generations` and ordered signed `deltas`. The example supplies every
 field. Each delta includes a stable unsigned `id`, signed integer `weight`
-and exactly the two fields for its `kind`.
+and exactly the semantic fields for its `kind`.
 
 | Query | Facts and their semantic fields |
 | --- | --- |
 | `ungated_sink` | `edge` and `gate` each carry `from`, `to` |
 | `unreviewed_dependency` | `dependency` and `review` each carry `artifact`, `dependency` |
-| `invalidated_proposal` | `held` carries `proposal`, `key`; `invalidated` carries `key`, `revision` |
+| `invalidated_proposal` | `held` carries `proposal`, `key`. `held_revision` also carries `observed_revision`. `invalidated` carries `key`, `revision` |
 | `cohort_failure` | `cohort_failure` carries `cohort`, `failure` |
+
+For a revision-bearing read, a change supports the invalidation finding only
+when it names the same key and has a strictly greater revision. Comparison is
+by the key's declared monotonically ordered revision domain, independently of
+fact arrival order. Earlier changes and a change already included in the read
+contribute neither support nor weight. Replacing the exact witness can retire a
+finding while older change records remain in history. An unversioned `held`
+fact preserves the original conservative join against every change to that key.
 
 A profile row identifies the declared source and query. A cut row records the
 generation vector, precision counts, work counters, estimated state bytes and

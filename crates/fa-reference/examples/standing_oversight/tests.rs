@@ -85,3 +85,19 @@ fn oversized_inputs_and_reports_do_not_return_partial_results() {
     assert!(out.write_str("y").is_ok());
     assert!(out.write_str("z").is_err());
 }
+
+#[test]
+fn held_revision_excludes_earlier_and_equal_changes_at_the_command_boundary() {
+    let deltas = r#"{"kind":"held_revision","id":1,"proposal":4,"key":7,"observed_revision":5,"weight":2},{"kind":"invalidated","id":2,"key":7,"revision":4,"weight":9223372036854775807},{"kind":"invalidated","id":3,"key":7,"revision":5,"weight":3},{"kind":"invalidated","id":4,"key":7,"revision":6,"weight":5}"#;
+    let request = one_cut("invalidated_proposal", deltas);
+    let rows = rows(request.as_bytes());
+    let events = changes(&rows);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].get("total_weight").unwrap().as_u64(), Some(10));
+    let supports = events[0].get("supports").unwrap().as_array().unwrap();
+    assert_eq!(supports.len(), 1);
+    let ids: Vec<_> = supports[0].get("positive_ids").unwrap().as_array().unwrap()
+        .iter().map(|item| item.as_u64().unwrap()).collect();
+    assert_eq!(ids, [1, 4]);
+    assert!(replay(request.replace(",\"observed_revision\":5", "").as_bytes()).is_err());
+}
