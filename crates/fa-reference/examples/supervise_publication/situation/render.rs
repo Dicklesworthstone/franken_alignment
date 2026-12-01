@@ -1,4 +1,5 @@
 //! Bounded rendering of historical observations. No policy or outcome reducer.
+#[path = "render/forecast.rs"]
 mod forecast;
 use fa_reference::action::{ActionState, Purpose};
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::{

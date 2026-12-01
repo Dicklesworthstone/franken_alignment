@@ -8,6 +8,8 @@ Fleet shutdown can export original registrations in advance and reconcile prior 
 
 The command contracts are in [publication situations](docs/PUBLICATION_SITUATION.md), [fleet archives](docs/FLEET_PLAN_ARCHIVE_OPERATOR.md), [fleet reconciliation](docs/FLEET_SHUTDOWN_OPERATOR.md), [standing queries](docs/STANDING_OVERSIGHT_REFERENCE.md) and [counterfactuals](docs/COUNTERFACTUAL_POLICY_REFERENCE.md). Full-workspace and remote release qualification remain open.
 
+On nightly-2026-09-08, three Cargo targets passed all 21 tests against the full reference library: ten numerical situation cases, six policy-counterfactual example cases and five standing-oversight command cases. Separate native harnesses passed all 28 standing kernel and public incremental/boundary cases, all 21 selected situation command cases, and all five new fleet archive/reconciliation cases. The fleet crash fixture uses Rust unwinding after the second durably recorded intent. Its LLVM run passed the complete five-case selection. All three original Unix entry points (supervise_publication, shutdown_fleet and native_andon) passed a production type-check with the dated compiler.
+
 ## 2026-11-30 · Expose original forecasts through live operator inspection
 
 The existing native supervisor inspection grant now carries the original
