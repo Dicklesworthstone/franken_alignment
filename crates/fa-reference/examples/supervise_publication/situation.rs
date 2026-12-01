@@ -9,7 +9,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::{FileOver
     replay::situation::{FileSituation, FileSituationReplay, FileSituationReplayStatus,
         MAX_SITUATION_PAGE_ATTEMPTS}};
 use fa_reference::action::consequence::oversight::actor::Knowledge;
-use std::{io::Write, path::Path, time::{Duration, Instant}};
+use std::{fs, io::Write, path::{Path, PathBuf}, time::{Duration, Instant}};
 
 const USAGE: &str = "situation CONFIG [--history-anchor INPUT] [--page-size 1..64] [--learned-recipe RECIPE] | situation --fleet FLEET_PROFILE";
 const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
@@ -56,6 +56,8 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     let mut checkpoint = || check_elapsed(started.elapsed(), wall);
     checkpoint()?;
     let anchor = selected.anchor.map(|path| {
+        let store = fs::canonicalize(&config.store).map_err(debug)?;
+        require_external_input(path, std::slice::from_ref(&store))?;
         let bytes = read_regular(path, MAX_HISTORY_ANCHOR_BYTES)?;
         checkpoint()?;
         FileHistoryAnchor::read_trusted(&mut bytes.as_slice(), MAX_HISTORY_ANCHOR_BYTES).map_err(debug)
@@ -72,6 +74,16 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     };
     let situation = finish_replay(replay, &mut checkpoint)?;
     emit(&situation, selected.page_size, out, MAX_OUTPUT_BYTES, &mut checkpoint)
+}
+
+// All stores passed here are canonical. Check both the selected spelling and
+// the resolved location so a link in a parent directory cannot disguise custody.
+fn require_external_input(path: &Path, stores: &[PathBuf]) -> Result<(), String> {
+    let canonical = fs::canonicalize(path).map_err(debug)?;
+    if stores.iter().any(|root| path.starts_with(root) || canonical.starts_with(root)) {
+        return Err("independent inputs must be outside every authority store".into());
+    }
+    Ok(())
 }
 
 fn read_config(selected: &Arguments<'_>) -> Result<Config, String> {

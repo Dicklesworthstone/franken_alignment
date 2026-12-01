@@ -5,7 +5,7 @@ mod profile;
 mod render;
 use profile::{Member, Profile, MAX_PROFILE_BYTES};
 use super::{Config, FileHistoryAnchor, FileOversight, FileSituationReplay,
-    MAX_HISTORY_ANCHOR_BYTES, check_elapsed, debug, read_regular};
+    MAX_HISTORY_ANCHOR_BYTES, check_elapsed, debug, read_regular, require_external_input};
 use crate::config::CONFIG_BYTES;
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::fleet::{
     FileSituationFleet, FileSituationFleetLimits, FileSituationFleetReplay, FileSituationFleetReplayStatus,
@@ -81,7 +81,7 @@ fn run(spec: &Profile, mut remaining: usize, elapsed: &mut impl FnMut() -> Durat
     }
     let forbidden: Vec<_> = roots.into_iter().collect();
     for (member, config) in spec.members.iter().zip(&configured) {
-        if config.is_some() { external(&member.config, &forbidden)?; }
+        if config.is_some() { require_external_input(&member.config, &forbidden)?; }
     }
     let mut checkpoint = || check_elapsed(elapsed(), wall);
     let mut inputs = Vec::with_capacity(configured.len());
@@ -113,7 +113,7 @@ fn read_member(config: &Config, member: &Member, remaining: &mut usize,
 {
     checkpoint()?;
     let anchor = member.anchor.as_ref().map(|path| {
-        external(path, forbidden)?;
+        require_external_input(path, forbidden)?;
         let bytes = budgeted_read(path, MAX_HISTORY_ANCHOR_BYTES, remaining)?;
         FileHistoryAnchor::read_trusted(&mut bytes.as_slice(), MAX_HISTORY_ANCHOR_BYTES).map_err(debug)
     }).transpose();
@@ -140,14 +140,6 @@ fn read_member(config: &Config, member: &Member, remaining: &mut usize,
     // A coarse unavailable observation is intentional. No path, model input or
     // arbitrary parser error reaches stdout, and no alternate reader is tried.
     Ok(result.ok())
-}
-
-fn external(path: &Path, forbidden: &[PathBuf]) -> Result<(), String> {
-    let canonical = fs::canonicalize(path).map_err(debug)?;
-    if forbidden.iter().any(|root| path.starts_with(root) || canonical.starts_with(root)) {
-        return Err("fleet independent inputs must be outside every authority store".into());
-    }
-    Ok(())
 }
 
 // Reserve the maximum attempted read (including growth sentinel) before I/O.

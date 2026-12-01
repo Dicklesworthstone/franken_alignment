@@ -90,6 +90,37 @@ fn exact_custody_accepts_successors_but_refuses_rollback_without_output_or_repai
 }
 
 #[test]
+fn anchored_situation_refuses_store_local_copies_even_through_a_directory_alias() {
+    let mut fixture = Fixture::new();
+    fixture.clock();
+    let anchor = fixture.anchor();
+    let internal = fixture.config.store.join("history.anchor");
+    fs::copy(&anchor, &internal).unwrap();
+    let alias = fixture.root.0.join("alias-to-store");
+    std::os::unix::fs::symlink(&fixture.config.store, &alias).unwrap();
+    let original = fixture.host.inspect();
+
+    for path in [internal.clone(), alias.join("history.anchor")] {
+        let mut args = fixture.args(64);
+        args.extend(["--history-anchor".into(), path.to_str().unwrap().into()]);
+        let mut out = Vec::new();
+        let error = crate::command_with_output(args, &mut out).unwrap_err();
+        assert!(error.contains("outside every authority store"));
+        assert!(out.is_empty());
+    }
+
+    let mut args = fixture.args(64);
+    args.extend(["--history-anchor".into(), anchor.to_str().unwrap().into()]);
+    let mut out = Vec::new();
+    crate::command_with_output(args, &mut out).unwrap();
+    let pages = lines(&out);
+    let basis = knowledge(&pages[0]).get("basis").unwrap();
+    assert_eq!(text(basis, "anchored_through"), original.revision.to_string());
+    assert_eq!(fixture.host.inspect(), original);
+    assert_eq!(fs::read(&internal).unwrap(), fs::read(&anchor).unwrap());
+}
+
+#[test]
 fn complete_empty_history_is_distinct_from_missing_or_corrupt_history() {
     let fixture = Fixture::new(); let mut out = Vec::new(); command(&fixture.args(64), &mut out).unwrap();
     let pages = lines(&out); assert_eq!(pages.len(), 1); assert!(complete(&pages[0]) && rows(&pages[0]).is_empty());

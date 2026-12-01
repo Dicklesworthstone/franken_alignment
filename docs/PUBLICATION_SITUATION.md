@@ -119,10 +119,12 @@ The command owns its full grammar before shared mutation/credential options can
 be stripped. Unknown, repeated or malformed options refuse before opening files.
 The default page size is 32; both optional arguments may appear in either order.
 CONFIG supplies the independent original bootstrap and finite runtime bound.
-The optional anchor must come from independent trusted custody; its transport is
-not an authentication mechanism. Existing regular-file/size checks apply to
-configuration and anchor reads. Filesystem and credential separation remain
-operator responsibilities.
+Supply the optional anchor from independent trusted custody outside the authority
+store. The command checks the selected and resolved paths before reading the
+anchor, including parent-directory symlinks. The same check applies to ordinary
+and learned situation reads. Regular-file and size limits still apply. The path
+check alone cannot establish provenance, exclusive file ownership or freshness.
+The operator supplies those guarantees.
 
 The command reads one original canonical image and verifies its entire history
 in one-event cooperative replay steps. It prints nothing until native finish
