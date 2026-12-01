@@ -140,8 +140,8 @@ fn missing_changed_and_cross_mode_recipes_never_downgrade_to_plain_replay() {
             if wrong_lane != lane { assert!(begin(&root, &recipe(wrong_lane, false), None).is_err()); }
         }
         if lane == Lane::Owned {
-            assert!(FileOversight::begin_read_situation_with_learned_generation(
-                root.store(), &profile(), &original, None).and_then(FileSituationReplay::complete).is_err());
+            assert_eq!(FileOversight::begin_read_situation_with_learned_generation(
+                root.store(), &profile(), &original, None).unwrap_err(), JournalError::Contract(Error::Binding));
             let wrong = recipe(Lane::Owned, true);
             assert!(FileOversight::begin_read_situation_with_owned_learned_consistency(
                 root.store(), &profile(), &wrong, original.required_owned_pre_output_forecast().unwrap(), None).is_err());

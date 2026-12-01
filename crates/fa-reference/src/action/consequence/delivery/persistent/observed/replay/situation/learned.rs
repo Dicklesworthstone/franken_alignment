@@ -21,6 +21,9 @@ impl FileOversight {
         directory: impl AsRef<Path>, profile: &FileOversightProfile,
         generation: &FileLearnedConfig, anchor: Option<&FileHistoryAnchor>,
     ) -> Result<FileSituationReplay, JournalError> {
+        if generation.required_owned_pre_output_forecast().is_some() {
+            return Err(crate::Error::Binding.into());
+        }
         let mut events = read_events(directory.as_ref(), profile, anchor)?;
         bind_history(&mut events, generation)?;
         FileSituationReplay::new(profile, events, anchor.map(FileHistoryAnchor::revision))
