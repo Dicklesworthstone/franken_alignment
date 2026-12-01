@@ -6,6 +6,12 @@ For evaluation alongside a running ordinary Tower publication service, use the
 profile while retaining the original live owner; the offline commands below
 continue to use independent guarded recovery and successor-anchor custody.
 
+Ordinary live Tower publication also supports the complete
+[topology/evaluation composition](MEDIATED_TOWER_ANDON.md). Its native bootstrap,
+sealed anchored recovery and historical accounting reader retain exact topology
+and independent evaluator custody. The offline commands on this page retain
+their existing ordinary guard inventory and do not infer this selection.
+
 The `native_andon` Unix reference example connects operator files to the existing
 `FileOversight` native evaluation/accounting journal. It shares the original
 `supervise_publication` configuration parser and exact-history custody code.

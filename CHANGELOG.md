@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-30 · Compose ordinary topology publication with independent Andon evaluation
+
+- Bootstrap original topology, terminal reserve and marginal/joint evaluation
+  atomically; add sealed exact anchored recovery and historical accounting reads.
+- Route ordinary Tower create/open through the same source/evaluator owner,
+  preserving paired custody, original cases/charges and cumulative source work.
+- Retain separate evaluator/governor/operator grants and fresh publication checks;
+  refuse recorded-only mediated recovery before a new Fence or source acquisition.
+- Add nine native, actual CLI and independent evaluator-process regression
+  definitions. Required RCH compilation and execution remain pending; no gate closes.
+
 ## 2026-11-30 · Compare anchored histories and reconcile interrupted fleet stops
 
 - Compare exact historical publication accounting, attempts, and forecast observations across a retained prefix and its fully replayed successor. Owned-predictor situations require their dedicated recipe binding.

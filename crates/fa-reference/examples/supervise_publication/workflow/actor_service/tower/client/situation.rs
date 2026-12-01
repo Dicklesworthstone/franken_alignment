@@ -2,6 +2,7 @@
 //! ephemeral continuation data, never a native capability or a persisted resume
 //! point. Incomplete output stays incomplete; this client cannot recapture it.
 
+#[path = "situation/forecast.rs"]
 mod forecast;
 
 use super::{

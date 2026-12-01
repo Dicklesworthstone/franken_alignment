@@ -4,6 +4,7 @@
 pub mod generated;
 pub mod joint;
 pub mod learned;
+pub mod mediated;
 
 use super::super::super::credibility::{CredibilityEvent, andon::FileAndonConfig};
 use super::super::super::{
@@ -12,7 +13,7 @@ use super::super::super::{
 use super::super::anchored::FileHistoryAnchor;
 use super::super::bootstrap::PreparedGuardedBootstrap;
 use super::super::mediated::FileTopologyRequirement;
-pub use super::super::recovery::FileAndonRecovery;
+pub use super::super::recovery::{FileAndonRecovery, FileMediatedAndonRecovery};
 use super::super::{FileCredentialRegistration, FileGuardSet, FileRecoveryRequirements};
 use super::{FileCredibilitySnapshot, FileEvaluatedOversightRoles};
 use crate::Error;
@@ -93,9 +94,9 @@ impl FileAndonRecoveryRequirements {
         self.preflight_evaluated_with_topology(events, protocol, recipe_publication, None)
     }
 
-    // Only the sealed mediated learned cursor supplies topology. The ordinary
-    // entry points continue to require its absence before numerical replay.
-    fn preflight_evaluated_with_topology(
+    // Only sealed mediated cursors supply topology. The ordinary entry points
+    // continue to require its absence before original semantic replay.
+    pub(in super::super) fn preflight_evaluated_with_topology(
         &self,
         events: &[Event],
         protocol: &EvaluationProtocol,
@@ -152,7 +153,7 @@ impl FileAndonRecoveryRequirements {
         )
     }
 
-    fn check_replayed_with_topology(
+    pub(in super::super) fn check_replayed_with_topology(
         &self,
         profile: &FileOversightProfile,
         machine: &Machine,

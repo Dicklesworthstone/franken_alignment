@@ -12,7 +12,7 @@ use std::fmt;
 use std::path::Path;
 
 mod andon;
-pub use andon::FileAndonRecovery;
+pub use andon::{FileAndonRecovery, mediated::FileMediatedAndonRecovery};
 
 pub mod mediated;
 

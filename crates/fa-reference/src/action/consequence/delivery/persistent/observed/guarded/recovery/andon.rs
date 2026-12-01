@@ -1,5 +1,6 @@
 //! Native evaluation/Andon recovery through the ORIGINAL cooperative engine.
 //! No alternative reducer, duplicate historical replay, or early evaluator role.
+pub(super) mod mediated;
 use super::super::evaluation::FileEvaluatedOversightRoles;
 use super::super::evaluation::andon::FileAndonRecoveryRequirements;
 use super::{

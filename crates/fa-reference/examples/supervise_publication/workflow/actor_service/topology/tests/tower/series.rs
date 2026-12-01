@@ -6,6 +6,8 @@ mod cancellation;
 mod convening;
 #[path = "series/narrowing.rs"]
 mod narrowing;
+#[path = "series/andon.rs"]
+mod andon;
 
 use super::*;
 use crate::workflow::actor_service::series::{self as service, Options};

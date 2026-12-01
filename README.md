@@ -29,6 +29,14 @@ RCH_REQUIRE_REMOTE=1 rch exec --base HEAD --clean-overlay --no-overlay -- cargo 
 
 The reference now binds explicit tokenizer, policy and model epochs to the entire helper input and tests independent stream-prefix/closure obligations through public APIs. The [373-test execution receipt](artifacts/execution/2026-09-08-input-frontier-receipt.json) records the bounded result and its authentication and performance limits.
 
+Ordinary Tower publication can now combine [topology enforcement with independent
+Andon evaluation](docs/MEDIATED_TOWER_ANDON.md) in the same original owner.
+Atomic creation and exact anchored recovery preserve separate source/evaluator
+roles, historical cases, original charges and cumulative source work. Paired
+source/history custody and fresh helper/human approval remain required, including
+the final topology check after human approval. Source and regression definitions
+are present; required remote compilation and execution remain pending.
+
 The existing learned `situation` command now exposes [original forecast evidence
 and terminal incidents](docs/PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists),
 including stops before the first review round. Exact lifetime evidence, spent

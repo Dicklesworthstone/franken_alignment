@@ -10,6 +10,8 @@ use std::{
     io,
     process::{Child, Command as Process, Stdio},
 };
+#[path = "final_evaluation/topology.rs"]
+mod topology;
 
 const PEER_ROOT: &str = "FA_ORDINARY_FINAL_EVALUATOR_ROOT";
 const PEER_MODE: &str = "FA_ORDINARY_FINAL_EVALUATOR_MODE";

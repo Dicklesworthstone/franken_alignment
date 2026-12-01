@@ -1,5 +1,30 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-30 · Retain independent Andon evaluation through ordinary topology publication
+
+Ordinary Tower creation and independently anchored recovery now compose original
+topology enforcement, native Andon accounting and marginal or joint evaluation.
+The native prepared bootstrap installs the complete selected contract in one
+canonical image; a sealed recovery cursor verifies complete accounting and
+topology requirements before the original Fence/Time/Sweep or authenticated Stop.
+A separate historical reader verifies the same contracts beside a locked owner.
+
+The actual service accepts paired `/2` topology and independent history custody
+with distinct new outputs. Recovered live schedules must contain a new request
+before reconciliation. Source checks, cases, labels, charges and operation floors
+remain cumulative. Existing separately granted evaluator, governor, operator and
+scheduled prechecks share the original service loop; every effect still needs
+fresh source/helper checks, human approval and final topology validation.
+
+Nine native/CLI/evaluator-process regression definitions pair useful publication
+and independent assessment with wrong contracts, source mutation, storage failure
+and incomplete custody. Independent source review, Rust grammar parsing and
+whitespace checks are complete; required RCH compilation and runtime qualification
+remain pending. No bead or gate closes. If an acknowledged Stop advances recovery
+before new source binding, the older source checkpoint is not relabelled to the
+newer cut; preserve the prior pair and the independently retained history.
+See [the full composition contract](docs/MEDIATED_TOWER_ANDON.md).
+
 ## 2026-11-30 · Anchored change reports, passive fleet recovery and labelled threshold comparison
 
 The publication situation command can compare an independently retained prefix with the end of a single canonical image. Both endpoints carry whole-cut accounting and, when configured, original forecast evidence, pending work and Stop incidents. A forecast job can change before an attempt exists. The comparison reports each cut separately and only emits results after the complete suffix passes replay.

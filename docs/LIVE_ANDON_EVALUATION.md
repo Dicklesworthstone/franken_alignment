@@ -49,6 +49,14 @@ variant is `serve-create-checked CONFIG ACTOR_PROFILE REVIEWER_PROFILE
 WITNESS_PROFILE` with the same flags; only the original simple witness composition
 is supported. An explicit `--precheck-schedule` can accompany `--requests`.
 
+Ordinary creation and anchored recovery can also retain
+[original topology mediation with Andon evaluation](MEDIATED_TOWER_ANDON.md).
+Add `--topology-profile` with `fa.mediated-create/2` or exact
+`fa.mediated-submit/2`, paired independent source/history inputs and new outputs.
+The original evaluator, operator, governor and scheduled prechecks compose under
+their existing grants. A recovered live topology schedule must include a new
+request before any recovery Fence or fresh source work is admitted.
+
 ## Create an evaluated native generated service
 
 ```sh
@@ -1200,8 +1208,9 @@ policy, changed campaign budget or omitted guard cannot be inferred from storage
 or silently dropped. Ungoverned recovery keeps its existing legacy profile.
 
 Historical `--evaluate-only` remains a separate, evaluation-only selection and
-rejects a governor. Topology, richer publication profiles and credibility
-activation retain their separate composition requirements. See
+rejects a governor. Ordinary topology uses the complete
+[mediated Andon composition](MEDIATED_TOWER_ANDON.md); richer publication profiles
+and credibility activation retain their separate requirements. See
 [the governor protocol](LIVE_POLICY_GOVERNOR.md) for Request, Approve and Promote.
 
 ## Recover the same accounted owner
@@ -1228,8 +1237,10 @@ an ordinary Fence or fresh evaluator role escapes.
 Historical-only schedules can serve exact receipts without source/helper work.
 New requests still require fresh source, helpers and human approval. The checked
 open variant accepts the corresponding simple witness profile. This ordinary
-recovery command does not select native/learned generated modes, topology,
-standalone `--precheck-profile` or credibility-activation capsules. Independent
+recovery command does not select native/learned generated modes,
+standalone `--precheck-profile` or credibility-activation capsules. Ordinary
+topology adds the exact paired source/history contract documented in
+[mediated Tower Andon](MEDIATED_TOWER_ANDON.md). Independent
 policy governance uses the explicit paired selection above; it cannot be
 inferred from the journal. Native generated creation uses its separate
 composition documented above.

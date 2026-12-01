@@ -3,6 +3,9 @@
 #[path = "andon/history.rs"]
 mod history;
 pub(super) use history::serve as serve_history;
+#[path = "andon/topology.rs"]
+mod topology;
+pub(super) use topology::Selection as TopologySelection;
 
 use super::{
     BoundSocket, Config, Deadline, Duration, ElapsedTick, FileOversight, Instant, OwnerStart,
@@ -69,6 +72,36 @@ pub(super) fn serve<F>(
     reviewer: &PeerProfile,
     publication: Option<&PublicationProfile>,
     selected: Selection<'_>,
+    time: F,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    serve_selected(config, actor, reviewer, publication, selected, None, time)
+}
+
+pub(super) fn serve_with_topology<F>(
+    config: Config,
+    actor: &Profile,
+    reviewer: &PeerProfile,
+    publication: Option<&PublicationProfile>,
+    selected: Selection<'_>,
+    topology: TopologySelection,
+    time: F,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    serve_selected(config, actor, reviewer, publication, selected, Some(topology), time)
+}
+
+fn serve_selected<F>(
+    config: Config,
+    actor: &Profile,
+    reviewer: &PeerProfile,
+    publication: Option<&PublicationProfile>,
+    selected: Selection<'_>,
+    topology: Option<TopologySelection>,
     mut time: F,
 ) -> Result<(), String>
 where
@@ -133,6 +166,10 @@ where
     };
     let mut custody_paths = inputs.to_vec();
     custody_paths.push(config.source.path());
+    if let Some(topology) = &topology {
+        topology.check_mode(&mode)?;
+        custody_paths.extend(topology.input_paths());
+    }
     if let Some(publication) = publication {
         custody_paths.extend(publication.input_paths().iter().map(PathBuf::as_path));
     }
@@ -159,6 +196,10 @@ where
         );
     }
     custody_paths.push(history_output);
+    let topology_output = topology.as_ref()
+        .map(|topology| topology.admit_output(&config, &custody_paths))
+        .transpose()?;
+    custody_paths.extend(topology_output.as_ref().map(|output| output.path()));
     let mut endpoints = check_paths(&config, actor, reviewer, operator, requests, &custody_paths)?;
     if let Some(governor) = governor {
         governor.check_host(
@@ -225,6 +266,15 @@ where
     let socket = BoundSocket::bind(&actor.socket, None)?;
     actor.secure_socket()?;
     let mut control = Control::new(&config, actor.request, Some(reviewer))?;
+    if let Some(topology) = topology {
+        return topology::serve(
+            config, actor, reviewer, publication,
+            Selection { settings, mode, requests, generation, operator, governor, evaluator,
+                prechecks, inputs },
+            topology, creation, recovery, topology_output.expect("selected source output admitted"),
+            socket, control, deadline, time,
+        );
+    }
     let (host, roles, retention, owner_start) = match mode {
         Mode::Create(_) => {
             deadline.check(time())?;
@@ -327,6 +377,7 @@ where
         port,
         driver,
         human,
+        None,
         owner_start,
         Some(control),
         live_governor,

@@ -79,6 +79,12 @@ does not settle outstanding endpoint liabilities. The existing separately grante
 with `/3` pages or `/4` when `--request-links` is selected. It rejects changes to
 that captured forecast during pagination and retains the original finite grant.
 
+Ordinary live publication can explicitly combine `--andon` and `--topology-profile`
+using the [complete mediated evaluation contract](MEDIATED_TOWER_ANDON.md).
+Retain both source and history archives independently. Recovery must supply the
+same original cut and at least one new scheduled request; labels and ledger
+reads do not replace fresh topology checks, helper review or human approval.
+
 For the ordinary running Tower service, select an explicit
 `--operator-profile OPERATOR_PROFILE` alongside `--tower-generation` and use
 `supervise_publication tower-operator-exchange OPERATOR_PROFILE REQUEST_JSON`.
