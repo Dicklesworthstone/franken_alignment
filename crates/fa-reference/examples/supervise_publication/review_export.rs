@@ -55,8 +55,16 @@ impl<'a> Arguments<'a> {
 }
 
 pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), String> {
-    let selected = Arguments::parse(args)?;
     let started = Instant::now();
+    command_with_elapsed(args, out, &mut || started.elapsed())
+}
+
+fn command_with_elapsed(
+    args: &[String],
+    out: &mut impl Write,
+    elapsed: &mut impl FnMut() -> Duration,
+) -> Result<(), String> {
+    let selected = Arguments::parse(args)?;
     #[cfg(not(target_os = "linux"))]
     if selected.recipe.is_some() {
         return Err("learned review export requires the Linux operator profile".into());
@@ -68,7 +76,7 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     };
     let wall = Duration::from_millis(config.timing.runtime_ms);
     let mut checkpoint = || {
-        if started.elapsed() >= wall {
+        if elapsed() >= wall {
             Err("review export elapsed allowance reached".into())
         } else {
             Ok(())
@@ -119,8 +127,14 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     // Every original event and every output byte is checked before filesystem
     // mutation. A partial directory after an I/O failure is never called complete.
     bundle.write_new(&destination, &mut checkpoint)?;
+    checkpoint().map_err(|error| {
+        format!("{error}; the completed archive remains at {destination:?}; no report was emitted")
+    })?;
     out.write_all(bundle.manifest.as_bytes()).and_then(|()| out.flush())
-        .map_err(|error| format!("review export report failed: {error}; the completed archive remains at {destination:?}"))
+        .map_err(|error| format!("review export report failed: {error}; the completed archive remains at {destination:?}"))?;
+    checkpoint().map_err(|error| {
+        format!("{error}; the completed archive remains at {destination:?}; the report was already emitted")
+    })
 }
 
 fn destination(path: &Path, store: &Path) -> Result<PathBuf, String> {

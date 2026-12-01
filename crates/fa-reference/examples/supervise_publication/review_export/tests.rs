@@ -465,3 +465,38 @@ fn complete_grammar_rejects_live_flags_and_noncanonical_rounds_before_reads() {
         assert!(out.is_empty());
     }
 }
+
+#[test]
+fn late_sync_or_flush_reports_elapsed_failure_without_erasing_a_completed_export() {
+    let mut f = Fixture::new();
+    let inputs = f.begin();
+    f.host.finish_review(f.host.revision(), 101, Some(&inputs), snapshot()).unwrap().unwrap();
+    let retained = f.anchor();
+    let state = f.host.inspect();
+    let directory = f.root.join("late-sync");
+    let mut out = Vec::new();
+    let error = command_with_elapsed(&f.args(&retained, &directory), &mut out, &mut || {
+        if directory.join("manifest.json").exists() { Duration::MAX } else { Duration::ZERO }
+    }).unwrap_err();
+    assert!(error.contains("completed archive remains"));
+    assert!(error.contains("no report was emitted"));
+    assert!(out.is_empty());
+    assert_eq!(manifest(&fs::read(directory.join("manifest.json")).unwrap()).get("status").and_then(Json::as_str), Some("complete"));
+
+    struct LateFlush<'a> { completed: &'a std::cell::Cell<bool>, bytes: Vec<u8> }
+    impl Write for LateFlush<'_> {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.bytes.extend_from_slice(bytes); Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> { self.completed.set(true); Ok(()) }
+    }
+    let completed = std::cell::Cell::new(false);
+    let mut sink = LateFlush { completed: &completed, bytes: Vec::new() };
+    let directory = f.root.join("late-flush");
+    let error = command_with_elapsed(&f.args(&retained, &directory), &mut sink, &mut || {
+        if completed.get() { Duration::MAX } else { Duration::ZERO }
+    }).unwrap_err();
+    assert!(error.contains("report was already emitted"));
+    assert_eq!(fs::read(directory.join("manifest.json")).unwrap(), sink.bytes);
+    assert_eq!(f.host.inspect(), state);
+}

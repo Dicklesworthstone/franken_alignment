@@ -202,19 +202,17 @@ they do not establish detector calibration or fleet inventory authenticity.
 
 ## Verification status
 
-The native feature adds eight regression functions using original canonical
-histories and two-key construction. The operator adds six functions for complete
-rosters and unknown members, lifecycle ordering and exact bases, closed grammar,
-alias/self-anchor rejection, every pre-output deadline checkpoint, aggregate
-limits and partial output. Two more loaded-operator functions exercise a mixed
-ordinary/plain/raw/owned fleet, unavailable live reviewer/evidence assets,
-changed-recipe failure isolation, shared intake charging and loader deadlines.
-These sixteen new runtime tests are authored, not executed. Synthetic fixture
-weights and ballots do not qualify detector accuracy or deployment safety.
+The full reference library built on nightly-2026-09-08. All 23 selected ordinary
+situation command tests passed against that library, including the four new
+fleet-comparison cases and the existing single-journal, roster, custody,
+deadline and output-boundary regressions. The scoped command harness preserves
+the original ordinary modules and excludes learned command arms. The complete
+supervisor production source also passed metadata type-checking.
 
-Targeted native and operator tests, Clippy and the canonical check could not
-start because `rch` is absent. Formatting could not start because `cargo` is
-absent; the attempts returned exit 127. No Actions run was present for the native
-feature commit when checked. Git blob hashes and narrowly scoped source changes
-were reviewed separately; those checks do not establish compilation or runtime
-correctness. No bead or full FA-136 acceptance condition is closed.
+The private native replay regressions and loaded numerical fleet extensions
+remain authored tests beyond this execution selection. Compilation of the loaded
+numerical command tests was killed by the shared execution environment before
+runtime. Full workspace/source admission, RCH qualification, Clippy and deployment
+gates remain open. No bead or full FA-136 acceptance condition is closed. Fixture
+ballots and exact history checks do not establish detector calibration or
+inventory authenticity.

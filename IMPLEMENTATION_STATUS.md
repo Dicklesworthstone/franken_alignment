@@ -1,5 +1,49 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Original review exports, finite policy calibration and anchored fleet comparisons
+
+The operator now exports the original policy anchor and decision archive from a
+completed, independently anchored journal review. Every original event, full
+helper input and accepted phase schedule verifies before any output directory
+is created. The portable files retain the existing policy format; the manifest
+explicitly distinguishes that format from full-input verification at export.
+Applied, refused and refinement-only completions remain distinct. Final sync
+and stdout deadlines preserve any completed private archive and report whether
+output already escaped. See [review export](docs/REVIEW_EXPORT.md).
+
+Finite congress calibration freezes up to 16 candidate threshold tables and 64
+original reviews. The native decision verifier and case-bound evaluator receipt
+decoder supply the comparison. Missing and censored outcomes remain shared
+alternatives across policies. Exact paired error-origin bounds and any newly
+failed replicate determine a conservative dominance frontier over the declared
+menu, without a population or promotion claim. See
+[policy counterfactuals](docs/COUNTERFACTUAL_POLICY_REFERENCE.md).
+
+All six risk-theater query families are available through a bounded strict JSON
+control-history runner and reusable atomic IncidentMonitor. Stable scoped
+incidents retain separate proof alternatives across support changes, withdrawal,
+restoration and coverage changes. The source history remains caller-declared;
+unsupported native source families remain unknown. See
+[the mutation-history runner](docs/RISK_THEATER_RUNNER.md).
+
+The fleet situation operator's explicit /2 changes_since_anchors mode compares
+each declared member with its own retained prefix using one original replay and
+shared cumulative allowances. Both original bases, ledgers and forecasts survive
+pagination, including forecast-only changes. Unavailable, invalid and unanchored
+members remain Unknown slots; no common fleet clock, balance or baseline is
+invented. See [fleet comparisons](docs/FLEET_SITUATION_OPERATOR.md).
+
+Local execution on nightly-2026-09-08 passed 53 distinct native tests: 12 in the
+original policy_counterfactual example, 11 in the original risk_theater example,
+seven review-export command cases, and 23 ordinary situation command cases. The
+last two selections used scoped harnesses over the original production modules
+and full reference library, with the learned command arms excluded. The full
+reference library built and the complete supervisor production source passed
+metadata type-checking. Loaded numerical fleet extensions are authored but their
+test compilation was killed by the shared execution environment before runtime.
+This is scoped reference validation; no full-workspace, source-admission, RCH,
+production qualification or Beads gate is closed.
+
 ## 2026-12-01 · Complete offline Andon administration with retained topology custody
 
 The explicit mediated `native_andon` selection now supports original immutable

@@ -75,7 +75,10 @@ and parent are synced before successful command output. An I/O failure or elapse
 allowance can leave an incomplete new directory. A missing or malformed manifest
 is not a completed export. Existing directories are never overwritten or
 automatically deleted. A stdout failure after completion leaves the completed
-archive available and reports that fact without retrying the operation.
+archive available and reports that fact without retrying the operation. Final
+sync and stdout flush are followed by elapsed checks too. A late completed write
+returns an elapsed error while preserving the completed archive and saying
+whether its report was already emitted.
 
 The local regressions exercise real original journals, exact portable round
 trips, stale application preservation, external anchor coverage, corrupt suffixes,
