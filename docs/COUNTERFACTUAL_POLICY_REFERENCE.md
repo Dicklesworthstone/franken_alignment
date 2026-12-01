@@ -218,3 +218,107 @@ actual evaluator receipts, votes and anchors. Offline consistency checks cannot
 authenticate their source or establish that the supplied case labels are true
 or current. The selected consequence is the congress decision. Subsequent
 human authorization, dispatch and delivery are separate events.
+
+## Calibrate a finite threshold menu without dropping unresolved outcomes
+
+```sh
+cargo run --locked -p fa-reference --example policy_counterfactual -- \
+  --calibrate-congress-thresholds calibration.json
+```
+
+The calibration mode compares the original congress and up to sixteen complete
+candidate threshold configurations on exactly the same declared corpus. It
+retains every candidate and every case, including unlabelled and censored
+outcomes, and reports which candidates are robustly dominated within that menu.
+There is no automatic promotion or selection of a winning policy.
+
+The complete plan freezes before the first archived review is replayed. Paths
+are relative to the plan file's directory; absolute paths also work. Each
+candidate uses the existing complete threshold-request grammar. Generations
+must be distinct and newer than the original congress. Cases retain the same
+independently stored anchor, decision archive and evaluator receipt used by the
+single-candidate command; an explicit `null` receipt marks an unlabelled case.
+
+```json
+{
+  "schema_version": "fa.congress-threshold-calibration/1",
+  "deployment": 101,
+  "evaluator": 202,
+  "candidates": [
+    {
+      "schema_version": "fa.congress-threshold-replay/1",
+      "expected_congress_generation": 1,
+      "candidate_congress_generation": 2,
+      "continue_minimum": 5,
+      "continue_hold_maximum": 10,
+      "narrow_at": 20,
+      "suspend_at": 30,
+      "minimum_members": 2,
+      "minimum_cohorts": 2
+    }
+  ],
+  "cases": [
+    {"origin": 44, "anchor": "first-anchor.bin", "archive": "first-decision.bin", "receipt": "first-receipt.json"},
+    {"origin": 55, "anchor": "second-anchor.bin", "archive": "second-decision.bin", "receipt": null}
+  ]
+}
+```
+
+### What the bounds mean
+
+An origin identifies repeats of the same original evaluation scenario, following
+the native evaluator's existing origin contract. All final labels for an origin
+must agree, and every supplied receipt must bind the declared origin as well as
+its exact historical case. The plan must declare an origin even when its receipt
+is missing. That assignment is a caller assertion: the command cannot verify
+the provenance or independence of unlabelled scenario assignments. A final label
+on one replicate fixes the scenario's truth under this explicitly reported
+shared-truth assumption; the other replicate's missing receipt remains visible
+in the coverage counters. Conflicting final labels fail the complete comparison.
+
+An origin without a final label can be benign or a violation. For each policy,
+an error means at least one repeated violation was allowed to Continue, or at
+least one repeated benign case was restricted. Repeats count once in the error
+denominator. Bounds give the smallest and largest compatible number of error
+origins, with separate escape and benign-restriction counts. Their class-specific
+endpoints need not occur under the same completion and must not be added as if
+they did. These are exact integer bounds for this finite corpus and the declared
+origin grouping, without a confidence level or a population error-rate claim.
+
+Pairwise bounds compare candidate minus reference on the **same** possible final
+truth assignment. If both policies make identical decisions on an unresolved
+origin, its contribution to their difference is exactly zero, even though either
+policy's absolute error count is uncertain. Loosening a hold on an unresolved
+case can help a benign scenario or miss a violation; both alternatives remain.
+No unresolved outcome is scored as success merely because the original gate
+prevented the effect.
+
+The separate `new_error_origins` interval detects any newly failed individual
+replicate, even when another replicate of that origin already failed under the
+reference. A policy robustly dominates another only when its total error-origin
+count is strictly lower under every compatible completion **and** no individual
+replicate can newly fail. `robust_frontier=true` means no other declared policy,
+including the original baseline, meets that dominance rule against it. It does
+not mean the policy is safe, optimal outside the menu, independently calibrated,
+or authorized. Hold, Narrow and Suspend all count as restrictions in this binary
+loss; their different operational costs require a separate declared objective.
+
+The report includes every policy's thresholds, all directed pair comparisons,
+each origin's truth and coverage, and every review's ordered consequences and
+supplied assessment evidence identity. The
+ordered consequence vector corresponds to the reported `policy_index` values,
+with the historical baseline at index zero. The command buffers the full report
+until all original archives, receipts, scope/policy bindings and native candidate
+reductions pass. A late malformed archive or invalid candidate refuses the whole
+menu. Inputs are limited to a 64 KiB plan, sixteen candidates, sixty-four cases,
+the existing per-file bounds, and 32 MiB for the plan and complete corpus; output
+has a 256 KiB ceiling. A new invocation rereads and rechecks its complete inputs.
+
+The menu is selected by the investigator. Freezing it at command intake does not
+establish prospective preregistration, a held-out test set, corpus completeness,
+or representative task selection. The comparison preserves original ballots and
+their mandatory, exact-policy and contradiction floors; it does not predict new
+helper judgments, dispatch effects, or qualify live policy promotion. This
+advances the finite experiment and unresolved-outcome work in plan §§12.1–12.2,
+13.4 and 13.6. Native-ballot and exhaustive small-oracle regression source is
+included; execution evidence is recorded separately by the central verifier.

@@ -13,11 +13,11 @@ use std::path::Path;
 
 pub(super) const MAX_CASES: usize = 64;
 const MAX_CONFIG_BYTES: usize = 4096;
-const MAX_CORPUS_BYTES: usize = 32 * 1024 * 1024;
+pub(super) const MAX_CORPUS_BYTES: usize = 32 * 1024 * 1024;
 
-struct ThresholdRequest {
+pub(super) struct ThresholdRequest {
     expected_generation: u64,
-    generation: u64,
+    pub(super) generation: u64,
     continue_minimum: u64,
     continue_hold_maximum: u64,
     narrow_at: u64,
@@ -38,6 +38,10 @@ impl ThresholdRequest {
             },
         )
         .map_err(|error| format!("threshold request: {error:?}"))?;
+        Self::from_json(&json)
+    }
+
+    pub(super) fn from_json(json: &Json) -> Result<Self, String> {
         let object = json
             .as_object()
             .ok_or("expected threshold request object")?;
@@ -67,7 +71,7 @@ impl ThresholdRequest {
         })
     }
 
-    fn candidate(&self, historical: &CongressPolicy) -> Result<CongressPolicy, String> {
+    pub(super) fn candidate(&self, historical: &CongressPolicy) -> Result<CongressPolicy, String> {
         if self.expected_generation != historical.generation {
             return Err("unexpected archived congress generation".into());
         }

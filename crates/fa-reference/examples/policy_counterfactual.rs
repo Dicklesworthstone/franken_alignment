@@ -15,6 +15,8 @@ mod outcomes;
 
 #[path = "policy_counterfactual/congress.rs"]
 mod congress;
+#[path = "policy_counterfactual/calibration.rs"]
+mod calibration;
 
 use fa_reference::action::MAX_PAYLOAD_BYTES;
 use fa_reference::action::consequence::experiment::{
@@ -62,6 +64,13 @@ fn run() -> Result<(), String> {
         .take(5 + 3 * congress::MAX_CASES)
         .collect();
     let mode = args.first().and_then(|arg| arg.to_str());
+    if mode == Some("--calibrate-congress-thresholds") {
+        let report = calibration::compare(&args[1..])?;
+        return io::stdout()
+            .lock()
+            .write_all(report.as_bytes())
+            .map_err(|error| error.to_string());
+    }
     if mode == Some("--score-congress-thresholds")
         || (mode == Some("--congress-thresholds") && args.len() != 3)
     {
@@ -76,7 +85,8 @@ fn run() -> Result<(), String> {
         return Err(
             concat!("usage: policy_counterfactual ANCHOR.bin ARCHIVE.bin REPLACEMENT_PAYLOAD",
                     " | --congress-thresholds CONFIG.json ANCHOR.bin ARCHIVE.bin [ANCHOR.bin ARCHIVE.bin ...]",
-                    " | --score-congress-thresholds CONFIG.json DEPLOYMENT EVALUATOR ANCHOR.bin ARCHIVE.bin RECEIPT_OR_DASH [...]").to_owned(),
+                    " | --score-congress-thresholds CONFIG.json DEPLOYMENT EVALUATOR ANCHOR.bin ARCHIVE.bin RECEIPT_OR_DASH [...]",
+                    " | --calibrate-congress-thresholds PLAN.json").to_owned(),
         );
     }
     let anchor_bytes = read_file(Path::new(&args[0]), MAX_ARCHIVE_BYTES)?;
