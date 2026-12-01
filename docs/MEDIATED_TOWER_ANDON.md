@@ -165,6 +165,13 @@ source checks. The historical selection rejects operator, governor, precheck and
 credibility-activation endpoints; it grants only the original evaluation
 opportunity and independent Stop handling.
 
+For a one-shot offline inspection or assessment, the
+[standalone native Andon operator](NATIVE_ANDON_OPERATOR.md#inspect-and-assess-retained-topology-history)
+accepts an explicit retained topology profile. It uses the same native cut and
+evaluator contracts, including paired successor retention and the existing
+authenticated evaluator socket. A versioned response reports incomplete export
+separately from the acknowledged label.
+
 ## Stop and retained custody
 
 An authenticated pending Stop can consume the completely verified recovery

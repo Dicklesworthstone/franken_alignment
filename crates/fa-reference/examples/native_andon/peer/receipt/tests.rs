@@ -23,6 +23,29 @@ fn exact_requests_round_trip_without_rewriting_assessment_bytes() {
 }
 
 #[test]
+fn mediated_receipts_require_both_exports_at_the_same_acknowledged_revision() {
+    let request = Request::prepare(&peer(), LABEL).unwrap();
+    let body = String::from_utf8(native("applied", true)).unwrap()
+        .replace("fa.native-andon-mutation-result/1", "fa.native-andon-mutation-result/2")
+        .replacen("\"state\":", "\"topology_checkpoint_retained\":true,\"topology_checkpoint_revision\":\"12\",\"state\":", 1);
+    let reply = capture(&request, body.as_bytes(), true).unwrap();
+    assert_eq!(validate(&request, &reply).unwrap(), Outcome::Applied);
+    let incomplete = body.replace("\"topology_checkpoint_retained\":true", "\"topology_checkpoint_retained\":false");
+    assert!(capture(&request, incomplete.as_bytes(), true).is_err());
+    let reply = capture(&request, incomplete.as_bytes(), false).unwrap();
+    assert_eq!(validate(&request, &reply).unwrap(), Outcome::Incomplete);
+    for malformed in [
+        body.replace("\"topology_checkpoint_retained\":true,", ""),
+        body.replace("\"topology_checkpoint_revision\":\"12\"", "\"topology_checkpoint_revision\":\"11\""),
+        body.replace("\"topology_checkpoint_revision\":\"12\"", "\"topology_checkpoint_revision\":null"),
+        body.replace("\"topology_checkpoint_retained\":true", "\"topology_checkpoint_retained\":\"true\""),
+        body.replace("fa.native-andon-mutation-result/2", "fa.native-andon-mutation-result/1"),
+    ] {
+        assert!(capture(&request, malformed.as_bytes(), false).is_err());
+    }
+}
+
+#[test]
 fn every_audience_component_is_checked_before_native_admission() {
     let peer = peer(); let original = Request::prepare(&peer, LABEL).unwrap();
     for field in ["tenant", "principal", "run", "branch", "authority", "deployment", "evaluator"] {

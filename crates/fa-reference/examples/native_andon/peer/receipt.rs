@@ -139,16 +139,23 @@ pub(super) fn validate(expected: &Request, wire: &[u8]) -> Result<Outcome, Strin
 }
 
 fn validate_native(native: &Json) -> Result<(&'static str, bool), String> {
-    let root = fields(
-        native,
+    let mediated = match native.get("schema_version").and_then(Json::as_str) {
+        Some("fa.native-andon-mutation-result/1") => false,
+        Some("fa.native-andon-mutation-result/2") => true,
+        _ => return Err("unsupported native assessment result".into()),
+    };
+    let keys: &[&str] = if mediated {
+        &["schema_version", "status", "recovery_fence_revision", "state",
+            "topology_checkpoint_retained", "topology_checkpoint_revision"]
+    } else {
         &[
             "schema_version",
             "status",
             "recovery_fence_revision",
             "state",
-        ],
-    )?;
-    text(root, "schema_version", "fa.native-andon-mutation-result/1")?;
+        ]
+    };
+    let root = fields(native, keys)?;
     let status = match root["status"].as_str() {
         Some("applied") => "applied",
         Some("already_applied") => "already_applied",
@@ -226,7 +233,18 @@ fn validate_native(native: &Json) -> Result<(&'static str, bool), String> {
             return Err("invalid incident provenance".into());
         }
     }
-    Ok((status, retained))
+    let source_retained = if mediated {
+        let retained = root["topology_checkpoint_retained"].as_bool()
+            .ok_or("invalid topology retention flag")?;
+        let source_revision = &root["topology_checkpoint_revision"];
+        if source_revision.is_null() {
+            if retained { return Err("retained topology lacks its acknowledged revision".into()); }
+        } else if decimal64(source_revision)? != revision {
+            return Err("topology and native acknowledgment revisions differ".into());
+        }
+        retained
+    } else { true };
+    Ok((status, retained && source_retained))
 }
 fn audience(peer: &EvaluatorPeerProfile) -> String {
     let scope = peer.scope;

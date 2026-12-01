@@ -41,6 +41,9 @@ The explicit historical `--evaluate-only` mode can assess those same mediated
 cases after shutdown, with no new source acquisition or publication. Exact
 paired source/history custody carries the original spending and labels into
 new retained archives, while uncertain effect liabilities remain charged.
+The [standalone Andon operator](docs/NATIVE_ANDON_OPERATOR.md#inspect-and-assess-retained-topology-history)
+also supports locked inspection and independent assessment of those histories,
+with explicit paired-retention status in its authenticated response.
 
 The existing learned `situation` command now exposes [original forecast evidence
 and terminal incidents](docs/PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists),

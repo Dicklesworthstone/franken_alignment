@@ -6,6 +6,8 @@ mod mutations;
 mod peer;
 #[path = "settings.rs"]
 mod settings;
+#[path = "topology.rs"]
+mod topology;
 use settings::Settings;
 use crate::config::{Config, debug};
 use crate::profile::{CreationOutput, ResumeProfile};
@@ -20,7 +22,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const USAGE: &str = "usage: native_andon create CONFIG ANDON_PROFILE NEW_ANCHOR\n       native_andon inspect CONFIG ANDON_PROFILE RECOVERY_PROFILE\n       native_andon assess CONFIG ANDON_PROFILE RECOVERY_PROFILE ASSESSMENT_JSON\n       native_andon register-window CONFIG ANDON_PROFILE RECOVERY_PROFILE WINDOW_JSON\n       native_andon promote CONFIG ANDON_PROFILE RECOVERY_PROFILE PROMOTION_JSON";
+const USAGE: &str = "usage: native_andon create CONFIG ANDON_PROFILE NEW_ANCHOR\n       native_andon inspect CONFIG ANDON_PROFILE RECOVERY_PROFILE [--topology-profile PROFILE]\n       native_andon assess CONFIG ANDON_PROFILE RECOVERY_PROFILE ASSESSMENT_JSON [--topology-profile PROFILE]\n       native_andon serve-assess CONFIG ANDON_PROFILE RECOVERY_PROFILE EVALUATOR_PEER_PROFILE [--topology-profile PROFILE]\n       native_andon register-window CONFIG ANDON_PROFILE RECOVERY_PROFILE WINDOW_JSON\n       native_andon promote CONFIG ANDON_PROFILE RECOVERY_PROFILE PROMOTION_JSON";
 
 pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), String> {
     let started = Instant::now();
@@ -39,7 +41,19 @@ fn command_with_elapsed(
         "assess" | "register-window" | "promote" | "serve-assess" => 5,
         _ => return Err(USAGE.into()),
     };
-    if args.len() != expected {
+    let topology = if args.len() == expected + 2
+        && matches!(mode, "inspect" | "assess" | "serve-assess")
+        && args[expected] == "--topology-profile"
+        && !args[expected + 1].is_empty()
+        && !args[expected + 1].starts_with("--")
+    {
+        Some(Path::new(&args[expected + 1]))
+    } else if args.len() == expected {
+        None
+    } else {
+        return Err(USAGE.into());
+    };
+    if args[1..expected].iter().any(|arg| arg.is_empty() || arg.starts_with("--")) {
         return Err(USAGE.into());
     }
     #[cfg(target_os = "linux")]
@@ -50,7 +64,10 @@ fn command_with_elapsed(
     if mode == "send-assess" { return Err("peer-verified evaluator client requires Linux".into()); }
     #[cfg(target_os = "linux")]
     if mode == "serve-assess" {
-        return peer::serve(Path::new(&args[1]), Path::new(&args[2]), Path::new(&args[3]), Path::new(&args[4]), out);
+        return match topology {
+            Some(path) => peer::serve_selected(Path::new(&args[1]), Path::new(&args[2]), Path::new(&args[3]), Path::new(&args[4]), Some(path), out),
+            None => peer::serve(Path::new(&args[1]), Path::new(&args[2]), Path::new(&args[3]), Path::new(&args[4]), out),
+        };
     }
     #[cfg(not(target_os = "linux"))]
     if mode == "serve-assess" { return Err("peer-verified evaluator intake requires Linux".into()); }
@@ -65,6 +82,18 @@ fn command_with_elapsed(
     checkpoint()?;
     let settings = Settings::read(Path::new(&args[2]))?;
     checkpoint()?;
+    if let Some(path) = topology {
+        let selected = topology::Selection::admit(
+            &config, &settings, Path::new(&args[3]), path, mode != "inspect",
+            &args[1..expected].iter().map(Path::new).collect::<Vec<_>>(), &mut checkpoint,
+        )?;
+        return if mode == "inspect" {
+            selected.inspect(&config, &settings, &mut checkpoint, out)
+        } else {
+            let mutation = mutations::Mutation::read("assess", Path::new(&args[4]))?;
+            selected.assess(&config, &settings, &mutation, &mut checkpoint, &mut mutations::clock, out)
+        };
+    }
     match args[0].as_str() {
         "create" => create(&config, &settings, Path::new(&args[3]), &mut checkpoint, out),
         "inspect" => inspect(&config, &settings, Path::new(&args[3]), &mut checkpoint, out),

@@ -90,6 +90,11 @@ exact `fa.mediated-submit/2` source/history pair. This historical mode keeps the
 source unbound and reads no next-source files. Retain both new archives after
 the evaluator retires; its labels do not reconcile uncertain effects or renew
 source work. See the [historical mediated recipe](MEDIATED_TOWER_ANDON.md#evaluate-a-retained-mediated-history).
+For one-shot inspection or a delayed label, use `native_andon inspect`, `assess`
+or `serve-assess` with the explicit
+[retained topology profile](NATIVE_ANDON_OPERATOR.md#inspect-and-assess-retained-topology-history).
+Treat an applied label with either archive missing as incomplete. Preserve the
+previous pair and original store; an output failure is not permission to resend.
 
 For the ordinary running Tower service, select an explicit
 `--operator-profile OPERATOR_PROFILE` alongside `--tower-generation` and use

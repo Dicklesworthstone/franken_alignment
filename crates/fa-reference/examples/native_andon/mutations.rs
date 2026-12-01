@@ -105,7 +105,7 @@ impl Mutation {
             Self::Promote(_) => "promote",
         }
     }
-    fn apply(
+    pub(super) fn apply(
         &self,
         host: &mut FileOversight,
         evaluator: &FileIndependentEvaluator,

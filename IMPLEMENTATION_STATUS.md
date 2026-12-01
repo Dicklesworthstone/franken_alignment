@@ -1,5 +1,26 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Inspect and assess mediated histories through the native Andon operator
+
+`native_andon inspect`, `assess` and authenticated `serve-assess` now accept an
+explicit retained topology profile. Locked historical inspection creates no
+owner. Assessment reuses the original sealed replay, one recovery Fence and
+case-bound evaluator engine, with complete independently selected accounting,
+simple publication and governed policy/campaign contracts. Live source files and
+helper programs are unnecessary; retained initial declarations remain required.
+
+The unbound topology observer carries only the existing permitted evaluation
+suffix. Matching history and source archives preserve original source spending
+and operation floors. Versioned `/2` mutation results report both exports and
+their acknowledged revision; the authenticated client cannot report completion
+when either archive failed. Uncertain persistence exports no stale successor,
+and a stopped owner accepts no new label. Nine native/operator/receipt regression
+definitions cover these positive paths and causal failures, including actual
+kernel-credential socket exchange in separate threads. Source review and grammar
+checks do not establish execution; the required RCH launcher remains unavailable.
+Compilation, runtime tests, formatting, Clippy and full-gate qualification remain
+pending. See [the operator contract](docs/NATIVE_ANDON_OPERATOR.md#inspect-and-assess-retained-topology-history).
+
 ## 2026-12-01 · Evaluate original mediated cases after publication shutdown
 
 The ordinary Tower `--evaluate-only` command now composes its sealed historical

@@ -94,6 +94,17 @@ pub(super) fn serve(
     peer_path: &Path,
     out: &mut impl Write,
 ) -> Result<(), String> {
+    serve_selected(config_path, settings_path, recovery_path, peer_path, None, out)
+}
+
+pub(super) fn serve_selected(
+    config_path: &Path,
+    settings_path: &Path,
+    recovery_path: &Path,
+    peer_path: &Path,
+    topology_path: Option<&Path>,
+    out: &mut impl Write,
+) -> Result<(), String> {
     let started = Instant::now();
     let config = Config::read(config_path)?;
     let settings = Settings::read(settings_path)?;
@@ -115,6 +126,13 @@ pub(super) fn serve(
             Duration::from_millis(peer.poll_ms).min(wall.saturating_sub(started.elapsed())),
         )
     };
+    let topology = topology_path.map(|path| super::topology::Selection::admit(
+        &config, &settings, recovery_path, path, true,
+        &[config_path, settings_path, recovery_path, peer_path], &mut checkpoint,
+    )).transpose()?;
+    if let Some(selected) = &topology {
+        selected.check_socket(&peer.socket, &config.store)?;
+    }
     let socket = BoundEvaluatorSocket::bind(&peer)?;
     let policy = peer.evaluator.policy()?;
     let mut attempted = 0_u32;
@@ -148,15 +166,16 @@ pub(super) fn serve(
                         // before socket output can stall or fail. A report failure
                         // cannot undo an acknowledged mutation or justify resending.
                         let mut response = transport::Output::default();
-                        let result = mutations::run(
-                            &config,
-                            &settings,
-                            recovery_path,
-                            request.mutation(),
-                            &mut checkpoint,
-                            &mut mutations::clock,
-                            &mut response,
-                        );
+                        let result = match &topology {
+                            Some(selected) => selected.assess(
+                                &config, &settings, request.mutation(), &mut checkpoint,
+                                &mut mutations::clock, &mut response,
+                            ),
+                            None => mutations::run(
+                                &config, &settings, recovery_path, request.mutation(),
+                                &mut checkpoint, &mut mutations::clock, &mut response,
+                            ),
+                        };
                         let delivered = receipt::capture(&request, &response.0, result.is_ok())
                             .and_then(|wire| {
                                 transport::write(&mut stream, &wire, &mut checkpoint, &mut wait)

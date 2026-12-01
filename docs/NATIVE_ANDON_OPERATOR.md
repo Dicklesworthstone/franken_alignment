@@ -9,8 +9,10 @@ continue to use independent guarded recovery and successor-anchor custody.
 Ordinary live Tower publication also supports the complete
 [topology/evaluation composition](MEDIATED_TOWER_ANDON.md). Its native bootstrap,
 sealed anchored recovery and historical accounting reader retain exact topology
-and independent evaluator custody. The offline commands on this page retain
-their existing ordinary guard inventory and do not infer this selection.
+and independent evaluator custody. The offline commands can select the
+[retained mediated inspection and assessment contract](#inspect-and-assess-retained-topology-history)
+explicitly. An invocation without that selection retains its original ordinary
+guard inventory.
 
 The `native_andon` Unix reference example connects operator files to the existing
 `FileOversight` native evaluation/accounting journal. It shares the original
@@ -30,9 +32,10 @@ cargo run --locked -p fa-reference --example native_andon -- \
 
 CONFIG is the original `fixtures/supervised_publication.json` format. It must
 name the exact original publication profile and source identity. Parsing helper
-program settings does not execute them or read current evidence. These commands
-support the ordinary source-publication guard set: source required, with no
-stream, numerical, identity, campaign, credential or joint-evaluation fallback.
+program settings does not execute them or read current evidence. Commands without
+a topology selection support the ordinary source-publication guard set: source
+required, with no stream, numerical, identity, campaign, credential or
+joint-evaluation fallback.
 
 ANDON_PROFILE uses `fa.native-andon-operator/1`; the complete example is
 `crates/fa-reference/fixtures/native_andon_operator.json`. Its evaluation protocol
@@ -86,6 +89,106 @@ substitute journal. No current helper or evaluator authentication is claimed.
 This environment has no RCH launcher; required example tests and the unchanged
 xtask gate exit 127 before Cargo. Compilation, Rust tests, rustfmt and Clippy are
 unexecuted. Source and Git-object checks do not qualify runtime semantics.
+
+## Inspect and assess retained topology history
+
+An ordinary accounted Tower owner with topology can be inspected or independently
+assessed after shutdown through the same native operator:
+
+```text
+native_andon inspect CONFIG ANDON_PROFILE RECOVERY_PROFILE
+  --topology-profile TOPOLOGY_PROFILE
+
+native_andon assess CONFIG ANDON_PROFILE RECOVERY_PROFILE ASSESSMENT_JSON
+  --topology-profile TOPOLOGY_PROFILE
+
+native_andon serve-assess CONFIG ANDON_PROFILE RECOVERY_PROFILE EVALUATOR_PEER_PROFILE
+  --topology-profile TOPOLOGY_PROFILE
+```
+
+The selector is a final flag/value pair. `serve-assess` retains the original
+Linux kernel credential check, bounded request envelope and exact response
+correlation. `send-assess` is unchanged. These commands open no actor or human
+review endpoint and invoke no helper, publication, source refresh or effect
+reconciliation. The initial retained declarations remain required; current live
+evidence and topology source files may be absent.
+
+TOPOLOGY_PROFILE is a closed, bounded `fa.native-andon-topology/1` document:
+
+```json
+{
+  "schema_version": "fa.native-andon-topology/1",
+  "initial_topology": "/operator/retained/initial-topology.json",
+  "initial_inventory": "/operator/retained/initial-inventory.json",
+  "source_checkpoint": "/operator/retained/original.source",
+  "retain_checkpoint": "/operator/retained/new.source",
+  "publication": null
+}
+```
+
+Every field is mandatory. `publication: null` selects required absence of a
+publication witness gate. A simple checked owner instead supplies its exact
+original limits as `{"bindings":8,"validation":{"steps":128,"value_bytes":4096}}`;
+these numbers illustrate the shape and must be replaced by the independently
+retained original contract. Richer publication and generated-owner guards are
+not silently converted to this ordinary profile.
+
+RECOVERY_PROFILE uses the existing `fa.guarded-resume/1` or
+`fa.guarded-submit/1` schema. A governed history uses `fa.guarded-submit/2`, with
+its complete independently supplied effective policy and campaign limits. The
+original parser and native replay enforce these contracts. ANDON_PROFILE still
+selects the exact evaluator protocol, marginal `/1` or joint `/2` accounting,
+initial/current immutable windows and minimum evaluation revision.
+
+Inspection requires `retain_checkpoint: null` and no history-output selection.
+It verifies one original canonical image beside a locked writer, checks the
+complete extent against the source checkpoint, and emits the existing historical
+accounting report. It creates no owner, Fence, clock observation or successor.
+
+Assessment requires distinct new history and source-checkpoint outputs outside
+the authority store. The original source checkpoint and separate history anchor
+must describe the same complete cut; any later uncheckpointed suffix refuses
+before the recovery Fence. Input/output aliases, including future listener and
+missing-source paths, are rejected before acquiring live authority. The selected
+original history must already contain its terminal recovery reserve; this
+command does not create or refill one.
+
+The native cursor checks all contracts and replays one event per deadline
+checkpoint. Its finish acknowledges one Fence without Time/Sweep. The original
+assessment engine then checks the case coordinates, expected evaluation revision,
+independent evaluator identity and label. Only a new benign label acquires its
+required native time. An exact retry appends no new Time or Assess, although
+the separate recovery Fence is still real. An already stopped owner refuses new
+assessment and attempts to retain that sole Fence as a matching successor pair.
+
+The original topology observer remains unbound until retention finishes. Its
+native interval check permits the original recovery Fence, Time/Assess and
+terminal suffix, preserving topology bytes, spent checks, reserved read bytes,
+last operation and withdrawn availability. A label cannot certify a topology
+cut, reduce a liability or restore a publication key.
+
+Selected assessment emits `fa.native-andon-mutation-result/2`, retaining the
+existing status, recovery-fence revision and nested accounting state. It adds
+`topology_checkpoint_retained` and `topology_checkpoint_revision`. The latter is
+the captured cut as a canonical decimal string, or null if no matching checkpoint
+could be captured; successful export is stated separately by the boolean.
+The authenticated client accepts completion only when both archives were retained
+and their reported revisions agree. Existing unselected `/1` results remain
+unchanged and strictly validated.
+
+Both independent exports are attempted after a healthy acknowledged operation.
+A collision, synchronization failure or lost stdout does not undo or retry a
+label. An applied label with incomplete retention remains applied but incomplete;
+preserve the original store and previous pair. Uncertain native persistence
+exports no stale successor and returns no falsely acknowledged accounting.
+
+Nine new regression definitions cover locked inspection, real source-free
+assessment and exact retry, joint/checked/governed contracts, mismatched cuts,
+deadlines and storage ambiguity, partial export, Stop, actual credential-checked
+socket exchange and strict versioned receipts. The socket fixture uses separate
+threads with actual kernel credentials, not separate process identities.
+Independent source review is distinct from execution: required RCH compilation,
+runtime tests, rustfmt, Clippy and full-gate qualification remain pending.
 
 ## Recovered assessments and new windows
 

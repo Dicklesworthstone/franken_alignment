@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-01 · Inspect and independently assess retained mediated owners
+
+- Add explicit topology selection to native Andon inspection, assessment and
+  authenticated evaluator intake, using the existing sealed native owner.
+- Retain exact source/history pairs across delayed labels without live source
+  reads, work renewal or effect reconciliation; preserve governed contracts.
+- Report both archive outcomes in strict versioned receipts and preserve applied
+  but incomplete labels through output failures without retrying them.
+- Add nine native/operator/receipt regression definitions. Required RCH compilation
+  and runtime qualification remain pending; no bead or gate closes.
+
 ## 2026-12-01 · Evaluate retained mediated publication cases after shutdown
 
 - Connect ordinary historical `--evaluate-only` to the original sealed Andon and
