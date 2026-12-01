@@ -59,24 +59,29 @@ impl Source {
             ("journal_event_limit", text(self.profile.delivery.limits.events)),
             ("attempts", Json::Array(attempts)), ("helpers", Json::Array(helpers)),
             ("topology", self.graph.as_ref().map_or(Json::Null, |(topology, inventory)|
-                match read_graph(topology, inventory) {
+                match read_graph(topology, inventory, &self.profile) {
                     Ok(graph) => graph,
                     Err(_) => object([("kind", text("unknown")),
-                        ("reason", text("Declared topology input is unavailable or invalid; no cached certification is substituted."))]),
+                        ("reason", text("The selected declarations are unavailable, invalid, or belong to another publication scope or target."))]),
                 })),
         ]))
     }
 }
 
-fn read_graph(topology: &Path, inventory: &Path) -> Result<Json, String> {
+fn read_graph(topology: &Path, inventory: &Path, profile: &FileOversightProfile) -> Result<Json, String> {
     let graph = crate::config::read_regular(topology, MAX_TOPOLOGY_BYTES)?;
     let inventory = crate::config::read_regular(inventory, MAX_INVENTORY_BYTES)?;
     let loaded = LoadedAuthorityTopology::from_json_bytes(&graph, &inventory).map_err(crate::config::debug)?;
+    if !loaded.graph().binds(profile.delivery.scope, profile.delivery.target) {
+        return Err("declared graph does not bind this publication".into());
+    }
     let spec = loaded.graph().spec();
-    let check = match loaded.check() {
-        Ok(CutCheck::Verified(_)) => "verified_offline",
-        Ok(_) => "not_certified",
-        Err(_) => "not_certified",
+    let (check, outcome) = match loaded.check() {
+        Ok(CutCheck::Verified(_)) => ("verified_offline", "verified"),
+        Ok(CutCheck::Bypass(_)) => ("not_certified", "bypass"),
+        Ok(CutCheck::Unreachable { .. }) => ("not_certified", "unreachable_sink"),
+        Err(fa_reference::Error::Limit) => ("not_certified", "check_budget_exhausted"),
+        Err(_) => ("not_certified", "check_failed"),
     };
     // The graph is separately read declaration data, NOT an installed native
     // certificate and NOT an atomic snapshot with the authority journal.
@@ -92,7 +97,7 @@ fn read_graph(topology: &Path, inventory: &Path) -> Result<Json, String> {
     let truncated = nodes.len() != spec.nodes.len() || edges.len() != spec.edges.len();
     Ok(object([
         ("kind", text("known")), ("basis", text("independent_declaration_not_live_authority")),
-        ("check", text(check)), ("generation", text(spec.generation)),
+        ("check", text(check)), ("cut_outcome", text(outcome)), ("generation", text(spec.generation)),
         ("inventory_generation", text(spec.inventory_generation)),
         ("nodes", Json::Array(nodes)), ("edges", Json::Array(edges)),
         ("total_nodes", text(spec.nodes.len())), ("total_edges", text(spec.edges.len())),
@@ -216,6 +221,93 @@ mod tests {
         assert!(result.get("value").unwrap().is_null());
         assert_eq!(fs::read(source.store.join("delivery.bin")).unwrap(), b"invalid");
         drop(host);
+    }
+
+    #[test]
+    fn snapshot_command_checks_declared_topology_against_a_locked_publication() {
+        const TOPOLOGY: &str = include_str!("../../tests/fixtures/authority_topology.json");
+        let root = Root::new();
+        let source = fixture(&root);
+        let (owner, _) = FileOversight::create(&source.store, source.profile.clone()).unwrap();
+        let journal = source.store.join("delivery.bin");
+        let before = fs::read(&journal).unwrap();
+        let config = root.0.join("supervisor.json");
+        let topology = root.0.join("topology.json");
+        let inventory = root.0.join("inventory.json");
+        fs::write(&config, include_str!("../../fixtures/supervised_publication.json")
+            .replace("/operator/publication-store", source.store.to_str().unwrap())).unwrap();
+        fs::write(&inventory, include_bytes!("../../tests/fixtures/authority_topology_inventory.json")).unwrap();
+
+        let args = vec!["--snapshot".to_owned(), config.display().to_string(),
+            "--inventory".into(), inventory.display().to_string(),
+            "--topology".into(), topology.display().to_string()];
+        let snapshot = |args: &[String]| {
+            let mut bytes = Vec::new();
+            let failed = crate::snapshot(args, &mut bytes).unwrap();
+            let document = strict_json::parse(&bytes, Limits::default()).unwrap();
+            assert_eq!(document.get("kind").unwrap().as_str(), Some("known"));
+            let state = document.get("value").unwrap();
+            assert_eq!(state.get("revision"), Some(&text(owner.revision())));
+            let body = String::from_utf8(bytes).unwrap();
+            assert!(!body.contains("file-owner") && !body.contains("residual_nonclaims"));
+            (failed, state.get("topology").unwrap().clone())
+        };
+        assert_eq!(snapshot(&args[..2]), (false, Json::Null));
+        for (value, expected) in [
+            (TOPOLOGY.to_owned(), "verified"),
+            (TOPOLOGY.replace(r#""from": 2, "to": 3"#, r#""from": 1, "to": 3"#), "bypass"),
+            (TOPOLOGY.replace(r#""from": 2, "to": 3"#, r#""from": 2, "to": 1"#), "unreachable_sink"),
+            (TOPOLOGY.replace(r#""check_edge_budget": 4096"#, r#""check_edge_budget": 1"#), "check_budget_exhausted"),
+        ] {
+            fs::write(&topology, value).unwrap();
+            let (failed, graph) = snapshot(&args);
+            assert!(!failed);
+            assert_eq!(graph.get("cut_outcome").unwrap().as_str(), Some(expected));
+            assert_eq!(graph.get("truncated").unwrap().as_bool(), Some(false));
+        }
+        // Nodes and edges beyond the display limits still participate in the
+        // checker. A final edge through a hidden node bypasses the selected cut.
+        let more_nodes = (4..=130).map(|id| format!(r#",{{"id":{id},"kind":"process"}}"#)).collect::<String>();
+        let more_edges = (3..=514).map(|id| format!(
+            r#",{{"id":{id},"from":1,"to":2,"channel":"dispatch","route":"publication","provenance":{id}}}"#
+        )).collect::<String>();
+        let hidden = r#",{"id":515,"from":1,"to":130,"channel":"dispatch","route":"publication","provenance":515},{"id":516,"from":130,"to":3,"channel":"dispatch","route":"publication","provenance":516}"#;
+        let large = TOPOLOGY.replace(r#""kind": "sink"}]"#, &format!(r#""kind": "sink"}}{more_nodes}]"#))
+            .replace(r#""provenance": 102}"#, &format!(r#""provenance": 102}}{more_edges}{hidden}"#));
+        fs::write(&topology, large).unwrap();
+        let (failed, graph) = snapshot(&args);
+        assert!(!failed);
+        assert_eq!(graph.get("cut_outcome").unwrap().as_str(), Some("bypass"));
+        assert_eq!(graph.get("nodes").unwrap().as_array().unwrap().len(), MAX_GRAPH_NODES);
+        assert_eq!(graph.get("edges").unwrap().as_array().unwrap().len(), MAX_GRAPH_EDGES);
+        assert_eq!(graph.get("total_nodes").unwrap().as_str(), Some("130"));
+        assert_eq!(graph.get("total_edges").unwrap().as_str(), Some("516"));
+        assert_eq!(graph.get("truncated").unwrap().as_bool(), Some(true));
+
+        for invalid in ["{}".to_owned(), TOPOLOGY.replace(r#""run": 3"#, r#""run": 6"#)] {
+            fs::write(&topology, invalid).unwrap();
+            let (failed, graph) = snapshot(&args);
+            assert!(failed);
+            assert_eq!(graph.get("kind").unwrap().as_str(), Some("unknown"));
+            assert!(graph.get("check").is_none());
+        }
+        fs::write(&topology, TOPOLOGY).unwrap();
+        fs::remove_file(inventory).unwrap();
+        assert!(snapshot(&args).0);
+        assert_eq!(fs::read(journal).unwrap(), before);
+    }
+
+    #[test]
+    fn incomplete_or_duplicate_graph_arguments_refuse_before_reading_config() {
+        for options in [vec!["--topology", "graph"], vec!["--inventory", "inventory"],
+            vec!["--topology", "g", "--topology", "h"],
+            vec!["--inventory", "i", "--topology", "--unknown"]] {
+            let args = ["--snapshot", "missing.json"].into_iter().chain(options)
+                .map(str::to_owned).collect::<Vec<_>>();
+            let mut output = Vec::new();
+            assert_eq!(crate::snapshot(&args, &mut output), Err(crate::USAGE.into()));
+            assert!(output.is_empty());
+        }
     }
 
     #[test]

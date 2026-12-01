@@ -28,6 +28,36 @@ store. Snapshot reads are bounded by the original journal limits but replay is
 synchronous and may be expensive. This is not a constant-time production metrics
 exporter, an authenticated remote service, or the full FA-134–FA-140 agent surface.
 
+## Inspect a declared mediation cut
+
+Supply the topology and its perimeter inventory together to include an offline
+cut check for the publication's scope and target. The original native graph
+and inventory readers validate both inputs. The snapshot command accepts the
+two options in either order.
+
+```sh
+cargo run --locked -p fa-reference --example alignment_observatory -- \
+  --snapshot /operator/supervisor.json \
+  --topology /operator/authority-topology.json \
+  --inventory /operator/perimeter-inventory.json
+```
+
+The `value.topology.cut_outcome` field reports `verified`, `bypass`,
+`unreachable_sink`, `check_budget_exhausted`, or `check_failed`. The checker
+uses the complete admitted graph. The displayed projection contains at most
+128 nodes and 512 edges joining displayed nodes. `total_nodes`, `total_edges`
+and `truncated` make omissions explicit. Displayed entries include identifiers,
+node kinds and channel types. Credential declarations and route descriptions
+stay out of the snapshot.
+
+A missing, malformed or mismatched declaration produces a topology of kind
+`unknown` alongside the validated journal and exit status 1. A successfully
+observed bypass, disconnected sink, or refused cut yields a known graph and
+exit status 0. Scripts assessing mediation must inspect `cut_outcome`.
+With both options omitted, `topology` is null. Supplying just one option
+produces a usage error before configuration or journal intake. The declaration
+and journal are read separately. An offline cut result confers no live authority.
+
 This serves the existing plan §17 operator projection and §6.7 separation of
 observation from authority. No journal, policy or authority semantics change.
 Three native regression tests cover inspection alongside a locked owner,
