@@ -692,6 +692,15 @@ returns the fresh governor and original observer together; the existing source
 rebind requires independently selected newer topology and inventory generations.
 No plain owner, second replay or replacement source allowance is introduced.
 
+A recovered nonpredictive Message can also select one
+[live topology-control opportunity](LIVE_TOPOLOGY_CONTROL.md#continue-governed-recovery-through-a-new-topology-opportunity)
+at its exact original cumulative sampled-draw frontier. The existing recovery
+inventory and paired source/history checks remain mandatory. Admission verifies
+quiet numerical custody and, for an after-Message suffix, the sealed original
+continuation before starting the operator/governor services. A Finish-only
+suffix does not select this window. Source work and numerical expenditure remain
+cumulative; the explicitly funded new invocation grants do not replenish them.
+
 The profile may request its normal `retain_checkpoint` output. This path and all
 initial, retained and next-source inputs must be distinct from the normalized
 governor socket. Existing paired startup retention applies before and after

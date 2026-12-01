@@ -4,7 +4,7 @@ use super::*;
 use super::super::super::super::forecast;
 
 #[test]
-fn governed_topology_rejects_prediction_unfunded_promotion_and_recovery_before_assets() {
+fn governed_topology_rejects_prediction_unfunded_promotion_and_incomplete_recovery_before_assets() {
     for case in 0..4 {
         let root = Root::new();
         let (config, paths, entries, _) = topology_selected(&root);
@@ -33,7 +33,7 @@ fn governed_topology_rejects_prediction_unfunded_promotion_and_recovery_before_a
                 args.drain(at..at + 2);
                 args.extend(["--continue-generation".into(), "--history-anchor".into(),
                     root.0.join("not-yet-read.anchor").display().to_string()]);
-                "newly created resident sequence"
+                "explicit full effective policy and exact original campaign limits"
             }
             _ => unreachable!(),
         };
@@ -106,7 +106,6 @@ fn later_governed_entries_retain_one_source_opportunity_and_check_each_endpoint(
         std::process::id().checked_add(10_000).unwrap());
     let selected = learned_operator::Selection::read_governed(&operator_path, GENERATION).unwrap();
     let peers = fixture::peers(&root, &config);
-    selected.check_governed_mode(false).unwrap();
     let missing = selected.check_governed(&config, &entries[0].loaded,
         &entries[0].actor, &peers, None).unwrap_err();
     assert!(missing.contains("original independently selected topology source"), "{missing}");
@@ -117,7 +116,8 @@ fn later_governed_entries_retain_one_source_opportunity_and_check_each_endpoint(
         selected.check_governed_resident_successor(&config, &entry.loaded,
             &entry.actor, &peers, None).unwrap();
     }
-    assert!(selected.check_governed_mode(true).unwrap_err().contains("newly created"));
+    assert!(recovery::check_governed_recovery(&entries[0].loaded).is_err(),
+        "a creation source without independent history cannot become recovered custody");
     entries[2].actor.socket = root.0.join("selected-inventory-2.json");
     let collision = selected.check_governed_resident_successor(&config, &entries[2].loaded,
         &entries[2].actor, &peers, None).unwrap_err();
@@ -127,7 +127,7 @@ fn later_governed_entries_retain_one_source_opportunity_and_check_each_endpoint(
 }
 
 #[test]
-fn direct_governed_runner_cannot_create_a_live_topology_window_during_recovery() {
+fn direct_governed_runner_requires_independent_history_before_recovered_topology_control() {
     let root = Root::new();
     let (config, _paths, mut entries, _) = topology_selected(&root);
     let (governor_path, operator_path, _) = topology_settings(&root, &entries[0].actor,
@@ -143,7 +143,7 @@ fn direct_governed_runner_cannot_create_a_live_topology_window_during_recovery()
         Some(&selected), Some(&governor),
         || panic!("direct recovered topology reached the original clock"));
     let Err(error) = result else { panic!("recovery acquired a new governed topology opportunity"); };
-    assert!(error.contains("newly created resident sequence"), "{error}");
+    assert!(error.contains("independent history anchor"), "{error}");
     assert!(!store.exists());
     quiescent(&root);
 }

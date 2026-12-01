@@ -53,7 +53,11 @@ certification without renewing the observer or any allowance. Newly created
 nonpredictive resident sequences can retain their independent policy governor
 through the same topology window. Its callbacks wait until the window closes;
 old campaigns retain their history but cannot supply fresh promotion authority.
-Predictive governance and governed topology recovery remain unsupported.
+Explicitly anchored governed recovery can select the exact original Message
+boundary with its complete current policy/campaign inventory and paired v2
+source checkpoint. It preserves cumulative source and numerical work and refuses
+a pending or crossed boundary and a Finish-only control window. Predictive
+governance remains unsupported.
 Successful continuation still requires native review, a new human key and the
 final source check, while checkpoint export retains the actual successor and
 acknowledged history. Source and regression definitions are present; required

@@ -15,6 +15,7 @@ use std::sync::atomic::AtomicU64;
 #[path = "live_topology/admission.rs"] mod admission;
 #[path = "live_topology/stop.rs"] mod stop;
 #[path = "live_topology/stale.rs"] mod stale;
+#[path = "live_topology/recovery.rs"] mod recovered;
 
 const TOPOLOGY_OPERATION: u64 = 1801;
 const SUCCESSOR: u64 = 7;

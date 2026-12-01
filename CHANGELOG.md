@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-30 · Continue governed topology control after anchored recovery
+
+- Admit one explicitly selected topology window on an anchored recovered
+  nonpredictive Message with exact paired source/history and policy/campaign custody.
+- Validate quiet numerical state, cumulative draw count and sealed continuation
+  coordinates before operator/governor startup; preserve acknowledged startup
+  recovery outputs on refusal.
+- Retain historical source work, numerical spending, independent Stop and fresh
+  helper/human review across rebind and later resident releases.
+- Add recovered lifecycle and causal boundary regression definitions.
+  Independent source review completed; Rust/RCH execution qualification remains
+  unavailable. No bead or production gate closes.
+
 ## 2026-11-29 · Retain independent governance through live topology succession
 
 - Compose topology control with new nonpredictive governed learned sequences,

@@ -1,6 +1,45 @@
 //! Keep one selected numerical boundary quiet while the original source changes.
 //! The existing driver retains source paths, work, original observer and owner.
-use super::{FileSupervisedDriver, GenerationStatus, debug, generation, operator, prediction};
+use super::{FileOversight, FileSupervisedDriver, GenerationStatus, GenerationStop,
+    LearnedTextRelease, MessageContinuation, debug, generation, operator, prediction};
+
+/// A governed recovery selects its first quiet Message boundary explicitly.
+/// The original anchored replay and source rebind have already acknowledged;
+/// failure is retained by the caller's paired startup-custody capture. This
+/// read-only check precedes operator/governor startup, source refresh and new
+/// numerical work. It neither grants authority nor resets a source allowance.
+///
+/// This service profile opens at the recovered cumulative draw count, rather
+/// than promising a future boundary that a retained stop token might preclude.
+/// After-message admission requires the SAME sealed continuation produced by
+/// original request preflight; the later native begin makes that exact finished
+/// state Generating without changing the frontier or minting another budget.
+pub(super) fn check_recovered_boundary(
+    selected: Option<&operator::Selection>,
+    host: &FileOversight,
+    release: LearnedTextRelease,
+    continuation: Option<&MessageContinuation>,
+) -> Result<(), String> {
+    let Some(settings) = selected.and_then(|selected| selected.settings.topology_control.as_ref())
+        else { return Ok(()); };
+    if release != LearnedTextRelease::Message {
+        return Err("governed recovered topology control requires a remaining Message, not a singleton Finish".into());
+    }
+    let current = host.learned_generation_inspection().map_err(debug)?;
+    if current.pending.is_some()
+        || current.numerical.sampled_draws != settings.pause_after_sampled_draws
+        || continuation.is_some_and(|command|
+            command.actor_revision() != current.numerical.actor_revision
+                || command.position() != current.numerical.position)
+    {
+        return Err("governed recovered topology control requires the exact original quiet sampled-draw frontier".into());
+    }
+    match (continuation, current.numerical.status) {
+        (None, GenerationStatus::Generating)
+        | (Some(_), GenerationStatus::Finished(GenerationStop::StopToken(_))) => Ok(()),
+        _ => Err("governed recovered topology control requires an interrupted original Message or its exact confirmed-message continuation".into()),
+    }
+}
 
 pub(super) fn prepare(
     operator: &mut Option<operator::Service>,

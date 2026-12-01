@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-30 · Continue governed topology control after anchored recovery
+
+Nonpredictive governed resident recovery can now select one topology opportunity
+at the original recovered Message boundary. Complete policy/campaign expectations
+and an exact paired v2 source checkpoint remain required. A new read-only check
+rejects pending numerical work, mismatched cumulative draws, unsupported terminal
+states and a Finish-only window. After-Message continuation additionally binds
+the original sealed command's actor revision and position.
+
+The check follows the sole guarded recovery Fence and source rebind, before
+operator/governor startup, fresh certification and numerical continuation.
+Failure retains the actual acknowledged pair through existing startup custody.
+New invocation grants are explicitly finite; historical source spending,
+numerical work, unknown liabilities and campaign history are not replenished.
+Original Stop, native review and separate human approval remain mandatory.
+
+Recovered lifecycle and causal boundary regression definitions accompany the
+implementation. Independent source/API review is distinct from execution.
+The required gate stopped before Cargo with `rch: command not found` (exit 127);
+the workspace subsequently disconnected before syntax, formatting, compilation,
+Clippy or runtime checks could execute. No bead or production gate is closed.
+See [governed topology recovery](docs/LIVE_TOPOLOGY_CONTROL.md#continue-governed-recovery-through-a-new-topology-opportunity).
+
 ## 2026-11-29 · Preserve the original governor through live topology succession
 
 Newly created nonpredictive resident learned sequences can now combine the

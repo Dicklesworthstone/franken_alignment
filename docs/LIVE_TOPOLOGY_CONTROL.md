@@ -97,9 +97,10 @@ The live learned command can select one reachable quiet boundary of its first
 Message. The original topology source must already be selected through the
 existing topology profile. The service accepts nonpredictive generation or
 required raw/owned prediction at the original unsampled prompt. Newly created
-nonpredictive resident sequences may retain their original independent governor;
-predictive governance and governed recovery with topology control remain
-unsupported. A simultaneous reset opportunity remains excluded. The native
+nonpredictive resident sequences may retain their original independent governor.
+Explicitly anchored governed recovery can select the exact recovered Message
+boundary described below. Predictive governance and a simultaneous reset
+opportunity remain excluded. The native
 library interface remains separate from these narrower service admission rules.
 
 Add `topology_control` to the existing independent operator profile:
@@ -253,9 +254,9 @@ service requests again.
 Both governed sequence loaders check independently frozen successor inputs
 against the original governor socket by normalized/canonical path and inode
 before loading numerical or helper assets. Per-entry checks repeat the custody
-validation without replacing the frozen selections. A governed recovery selection
-is refused both by the command and by the direct resident runner before owner
-startup. Required raw/owned prediction and simultaneous live reset remain outside
+validation without replacing the frozen selections. Governed recovery uses the
+same checks and the additional exact recovered-boundary admission below.
+Required raw/owned prediction and simultaneous live reset remain outside
 this governed composition.
 
 Topology succession does not erase historical campaign reports or dispositions.
@@ -268,12 +269,52 @@ and Finish retain their native/source checks and independent human decision.
 Seven regression definitions, plus one child-process peer harness, cover actual
 authenticated topology/governor deferral and resumption, fresh policy promotion,
 human rejection, Stop between the source stages, finite source/history custody,
-before-asset admission and pathname/inode aliases, direct-runner recovery
+before-asset admission and pathname/inode aliases, incomplete recovery-custody
 refusal, and stale campaign refusal paired with successful fresh promotion.
 They retain the actual successor bytes even after declaration inputs are removed.
 This is source-reviewed composition of the existing FA-073, FA-130 and FA-138
 contracts, not a new policy or authority format. Syntax, formatting, compilation,
 runtime, Clippy and required RCH qualification remain pending; no gate closes.
+
+### Continue governed recovery through a new topology opportunity
+
+A nonpredictive governed remaining sequence may select `topology_control`
+alongside `--history-anchor`, its complete current recovery policy/campaign
+inventory, and an exact paired `fa.mediated-submit/2` source checkpoint. Use
+`--continue-generation` for interrupted generation or `--after-message` for
+the original confirmed Message. The first remaining entry must be a Message;
+a Finish-only suffix retains its ordinary recovery path without this control
+selection.
+
+Set `pause_after_sampled_draws` to the original cumulative draw count at that
+recovered boundary. Admission rejects a crossed or future count, pending
+numerical work, and a finished-but-unsubmitted Message. An after-Message
+boundary additionally requires the sealed native continuation from original
+request preflight, with matching actor revision and numerical position.
+The later original continuation makes that exact stopped state Generating;
+it does not reset counters or create another numerical allowance.
+
+This check reads the same owner after its guarded recovery Fence and source
+rebind, before operator/governor listeners, fresh certification or numerical
+continuation. Stop and the first actor endpoint have already been admitted.
+A refusal uses the existing startup-custody capture to retain the actual
+acknowledged history/source pair when new output destinations were selected.
+It never relabels the pre-recovery source cut as current.
+
+The new invocation has explicitly selected finite operator/governor allowances.
+Its topology source retains all historical work, limits and operation floors,
+and its numerical owner retains all prior spending. One selected opportunity
+survives every later resident handoff and reconnect. A queued rebind still
+withdraws the old cut before separate fresh certification; Stop remains live
+between those stages. Fresh review and a separate human decision are required
+for every subsequent Message and Finish. Historical campaign approval cannot
+authorize a promotion at the recovered or rebound cut.
+
+Recovered command and boundary regression definitions accompany this source
+change. They are not execution evidence. Independent source review is separate
+from compilation, formatting, Clippy and runtime qualification, which remain
+pending because the required RCH runner is absent and the execution workspace
+became unavailable. No production gate or bead closes.
 
 ### Initial live service validation
 

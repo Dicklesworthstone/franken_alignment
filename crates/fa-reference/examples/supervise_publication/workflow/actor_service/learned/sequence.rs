@@ -722,6 +722,14 @@ where F: FnMut() -> ElapsedTick {
             if finishing.is_some() { None } else { after_message },
             credibility,
         )?;
+        if continuing && selected_governor.is_some() {
+            super::live_topology::check_recovered_boundary(
+                selected_operator,
+                &host,
+                first.release,
+                continuation.as_ref(),
+            )?;
+        }
         let (port, supervisor) = host
             .into_learned_text_stream_actor_gateway()
             .map_err(debug)?;

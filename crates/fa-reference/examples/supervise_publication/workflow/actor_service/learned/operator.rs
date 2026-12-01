@@ -180,15 +180,12 @@ impl Selection {
         self.check_selected(config, loaded, actor, peers, precheck, Admission::GovernedFirstMessage)
     }
 
-    /// A new owner retains its original governor through one explicitly
-    /// selected quiet control opportunity. Recovered histories need a separate
-    /// composition for already entered governance and source/forecast custody.
+    /// Reset recovery still needs its separate checkpoint composition. A
+    /// governed topology recovery uses the original anchored source and is
+    /// checked against the recovered numerical boundary before live service.
     pub(super) fn check_governed_mode(&self, continuing: bool) -> Result<(), String> {
         if continuing && self.settings.stream_reset.is_some() {
             return Err("governed live stream reset requires a newly created resident sequence".into());
-        }
-        if continuing && self.settings.topology_control.is_some() {
-            return Err("governed live topology control requires a newly created resident sequence".into());
         }
         Ok(())
     }
