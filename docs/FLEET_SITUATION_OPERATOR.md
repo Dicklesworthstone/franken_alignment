@@ -131,6 +131,75 @@ output-budget or write errors abort; prior lines or partial writes may remain
 visible, and consumers must check both framing and process exit. No failure
 replays the query, recovers a store, appends a fence or retries an effect.
 
+## Compare every member with an independent retained baseline
+
+The same `supervise_publication situation --fleet PROFILE` command accepts
+`fa.publication-situation-fleet/2`. This version requires the explicit field
+`"mode": "changes_since_anchors"` alongside every existing version-one field.
+Each member's existing `history_anchor` names its independently retained starting
+cut. No new configuration, recipe, journal or output allowance is inferred.
+Version one retains its original current-situation meaning and rejects `mode`.
+
+For example, change the example profile's header to:
+
+```json
+{
+  "schema": "fa.publication-situation-fleet/2",
+  "mode": "changes_since_anchors"
+}
+```
+
+This fragment replaces the schema and adds the selector; the full bounds and
+complete members array above remain required. Use the actual independent anchor
+for each member. Explicit null, unreadable, invalid, self-supplied or
+rolled-back custody leaves that member Unknown. It does not select an empty
+baseline, omit the member or fall back to an unanchored current report. A null
+anchor is detected before model or journal loading for that member. Unknown
+members still participate in roster admission, alias checks and coverage.
+
+Each known member reads one immutable canonical image and replays each original
+event once. The reader privately captures the anchor position, then validates
+the complete suffix before releasing either endpoint. Mixed ordinary, plain
+learned, raw-residual forecast and owned K/V forecast members retain the same
+independently supplied numerical bindings. The whole roster uses the same
+cumulative event, input, journal, output and elapsed allowances as version one.
+There is no second baseline replay and no renewed numerical allowance.
+
+Every JSONL page uses `fa.publication-situation-fleet-changes-page/1`. Its
+`changes` member is either null for an Unknown domain or the unchanged
+single-journal `fa.publication-situation-changes/1` or `/2` report. The nested
+report carries both exact bases, both complete accounting summaries, the total
+number of differing attempts and a bounded slice of their before/after states.
+When the original predictor exists, both forecast observations are included,
+including paid jobs, pending requests, evidence and terminal incidents. An
+unchanged or empty member still emits a page; a forecast incident or clock change
+can therefore remain visible with zero changed attempts.
+
+The inner `enumeration_complete` covers that member's differing attempts. The
+outer flag covers every member in the declared roster. Unknown members sort
+first; known members retain the existing current-cut unresolved/pending triage.
+Each member's differences sort by its original attempt ID. A fully enumerated
+roster containing Unknown comparisons emits its complete bounded report and
+returns nonzero. Output or deadline failure can leave an incomplete stream;
+consumers must check framing and process exit.
+
+The per-line ceiling permits both endpoint rows, up to twice the existing
+single-situation page ceiling plus 2,048 bytes of framing. The selected aggregate
+`output_bytes` limit remains unchanged. Independent member cuts are never added
+into one fleet balance, clock, revision or baseline. Endpoint differences do not
+claim to enumerate every intermediate event or establish current eligibility.
+Use the original journal tail for ordered event metadata.
+
+Eight new native/operator regression functions cover original receipt
+transitions, retained Unknown liabilities, unchanged/empty members, missing and
+invalid anchors, rollback, suffix corruption, immutable capture tokens,
+round-robin work, exact event budgets, closed profile selection, output limits
+and every pre-output deadline checkpoint. Existing loaded mixed-fleet and
+raw/owned forecast tests also exercise comparisons without live assets, recipe
+substitution failure, and a real pending forecast with zero differing attempts.
+These are source regressions until execution is recorded for their revision;
+they do not establish detector calibration or fleet inventory authenticity.
+
 ## Verification status
 
 The native feature adds eight regression functions using original canonical

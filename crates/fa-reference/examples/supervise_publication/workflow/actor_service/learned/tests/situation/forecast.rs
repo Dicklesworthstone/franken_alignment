@@ -133,6 +133,18 @@ fn original_raw_and_owned_pending_forecasts_are_visible_without_a_review_round_o
             assert_eq!(field(value, &["changed_attempts"]).as_str(), Some("0"));
             assert_eq!(field(value, &["forecasts", "before", "prediction_jobs"]).as_str(), Some("0"));
             assert_eq!(field(value, &["forecasts", "after"]), forecast);
+            let fleet_path = root.0.join("forecast-changes-fleet.json");
+            fs::write(&fleet_path, format!(r#"{{"schema":"fa.publication-situation-fleet/2","mode":"changes_since_anchors","runtime_ms":60000,"input_bytes":268435456,"journal_bytes":268435456,"output_bytes":4194304,"replay_events":65536,"page_size":1,"members":[{{"id":1,"config":"{}","learned_recipe":"{}","history_anchor":"{}"}}]}}"#,
+                config_file(&root, &config).display(), recipe_path.display(),
+                save_anchor(&root, &initial).display())).unwrap();
+            let fleet_command = vec!["situation".into(), "--fleet".into(),
+                fleet_path.to_str().unwrap().into()];
+            output.clear(); crate::situation::command(&fleet_command, &mut output).unwrap();
+            let fleet = parsed(&output);
+            assert_eq!(field(&fleet, &["schema"]).as_str(), Some("fa.publication-situation-fleet-changes-page/1"));
+            assert_eq!(field(&fleet, &["all_members_known"]).as_bool(), Some(true));
+            assert_eq!(field(&fleet, &["enumeration_complete"]).as_bool(), Some(true));
+            assert_eq!(field(&fleet, &["changes"]), &delta);
             assert_eq!(files(&config), original);
             assert!(host.learned_sidecar_outcome(loaded.rounds[0]).is_err());
         }

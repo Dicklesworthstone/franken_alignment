@@ -1,6 +1,7 @@
 //! Real canonical histories; the fleet must not invent a global ledger or cut.
 use super::*;
 use super::super::fleet::*;
+mod changes;
 
 fn reader(root: &Root) -> FileSituationReplay {
     FileOversight::begin_read_situation(root.store(), &profile(), None).unwrap()

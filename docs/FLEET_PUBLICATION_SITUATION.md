@@ -57,6 +57,36 @@ is caller-declared, not an authenticated inventory of every real worker/domain.
 An independent anchor checks its exact member prefix, not authenticity of an
 unanchored suffix. No report changes after a later live write or reconciliation.
 
+## Independently anchored fleet changes
+
+`FileSituationFleetChangesReplay::new` accepts the same complete declared
+roster and limits. Each present cursor must retain its independently verified
+anchor. An absent or unanchored input becomes an explicit unavailable member,
+never an empty starting history. Pristine cursor, whole-roster, aggregate-event
+and duplicate-ID admission remains shared with `FileSituationFleetReplay`.
+
+The common round-robin engine selects the original
+`FileSituationReplay::changes_since_anchor` cursor for each member. It privately
+captures the original machine at that member's anchor, then completes the same
+image's suffix. Every attempted original event spends the shared allowance once.
+A later replay refusal discards both endpoints for that member while other
+members continue; neither its valid prefix nor a stale success escapes.
+
+`finish` returns immutable `FileSituationFleetChanges`. Its capture-branded
+continuation pages include one member's `Knowledge<FileSituationChangesPage,
+FileSituationChangesBasis>` or a fixed Unknown reason. Known pages preserve both
+independent original bases, complete accounting and forecast state, plus at most
+64 differing attempt endpoints. Empty comparisons still emit both cuts. The
+outer continuation covers the complete roster; the inner
+`enumeration_complete` covers that member's differences. A token from another
+capture refuses even when the endpoints have equal revisions.
+
+`FileSituationChanges::page(offset, limit)` also exposes this bounded page view
+for a single verified comparison. Limits and offsets are checked before slicing.
+It supplies historical data only; no replay owner, mutable numerical state or
+authority is returned. The fleet operator's explicit version-two selection and
+schemas are described in [the operator contract](FLEET_SITUATION_OPERATOR.md).
+
 ## Verification status
 
 Eight new native regression functions use the existing real canonical-history

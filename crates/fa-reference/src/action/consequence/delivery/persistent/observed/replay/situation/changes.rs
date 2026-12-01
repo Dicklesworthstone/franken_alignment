@@ -2,7 +2,8 @@
 use super::{
     Error, FileSituation, FileSituationAttempt, FileSituationBasis, FileSituationForecast, FileSituationOrigin,
     FileSituationReplay, FileSituationReplayProgress, FileSituationReplayStatus,
-    FileSituationSummary, JournalError, MAX_SITUATION_REPLAY_EVENTS,
+    FileSituationSummary, JournalError, Knowledge, MAX_SITUATION_PAGE_ATTEMPTS,
+    MAX_SITUATION_REPLAY_EVENTS,
 };
 use std::collections::BTreeMap;
 
@@ -24,6 +25,52 @@ pub struct FileSituationChanges {
     pub after_forecast: Option<FileSituationForecast>,
     /// Only differing endpoints, ordered by original attempt ID.
     pub attempts: Vec<FileSituationAttemptChange>,
+}
+
+/// Independent historical endpoints, never a single live or fleet-wide cut.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileSituationChangesBasis {
+    pub before: FileSituationBasis,
+    pub after: FileSituationBasis,
+}
+
+/// A bounded slice of differences with both complete original accounting cuts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileSituationChangesPage {
+    pub before_summary: FileSituationSummary,
+    pub after_summary: FileSituationSummary,
+    pub before_forecast: Option<FileSituationForecast>,
+    pub after_forecast: Option<FileSituationForecast>,
+    pub changed_attempts: usize,
+    pub offset: usize,
+    pub enumeration_complete: bool,
+    pub changes: Vec<FileSituationAttemptChange>,
+}
+
+impl FileSituationChanges {
+    /// Empty comparisons still return both cuts, including forecast-only changes.
+    pub fn page(&self, offset: usize, limit: usize)
+        -> Result<Knowledge<FileSituationChangesPage, FileSituationChangesBasis>, JournalError>
+    {
+        if limit == 0 { return Err(Error::InvalidInput.into()); }
+        if limit > MAX_SITUATION_PAGE_ATTEMPTS { return Err(Error::Limit.into()); }
+        if offset > self.attempts.len() || (offset == self.attempts.len() && offset != 0) {
+            return Err(Error::Binding.into());
+        }
+        let end = offset.saturating_add(limit).min(self.attempts.len());
+        Ok(Knowledge::Known {
+            basis: FileSituationChangesBasis { before: self.before_basis, after: self.after_basis },
+            value: FileSituationChangesPage {
+                before_summary: self.before_summary,
+                after_summary: self.after_summary,
+                before_forecast: self.before_forecast.clone(),
+                after_forecast: self.after_forecast.clone(),
+                changed_attempts: self.attempts.len(), offset,
+                enumeration_complete: end == self.attempts.len(),
+                changes: self.attempts[offset..end].to_vec(),
+            },
+        })
+    }
 }
 
 /// Holds the baseline privately until every original suffix event passes replay.

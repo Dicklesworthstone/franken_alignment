@@ -9,6 +9,7 @@ use super::{Config, FileHistoryAnchor, FileOversight, FileSituationReplay,
 use crate::config::CONFIG_BYTES;
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::fleet::{
     FileSituationFleet, FileSituationFleetLimits, FileSituationFleetReplay, FileSituationFleetReplayStatus,
+    FileSituationFleetChanges, FileSituationFleetChangesReplay,
 };
 use std::{collections::BTreeSet, fs, io::Write, path::{Path, PathBuf}, time::{Duration, Instant}};
 
@@ -88,15 +89,31 @@ fn run(spec: &Profile, mut remaining: usize, elapsed: &mut impl FnMut() -> Durat
     for (member, config) in spec.members.iter().zip(configured) {
         checkpoint()?;
         let cursor = match config {
-            Some(config) => read_member(&config, member, &mut remaining, &forbidden, &mut checkpoint)?,
+            Some(config) if !spec.changes || member.anchor.is_some() =>
+                read_member(&config, member, &mut remaining, &forbidden, &mut checkpoint)?,
+            // No independent baseline means no comparison. Do not load a model
+            // or journal and quietly substitute an unanchored current report.
+            Some(_) => None,
             None => None,
         };
         inputs.push((member.id, cursor));
         checkpoint()?;
     }
-    let mut replay = FileSituationFleetReplay::new(inputs, FileSituationFleetLimits {
+    let limits = FileSituationFleetLimits {
         members: spec.members.len(), events: spec.events,
-    }).map_err(debug)?;
+    };
+    if spec.changes {
+        let mut replay = FileSituationFleetChangesReplay::new(inputs, limits).map_err(debug)?;
+        checkpoint()?;
+        while replay.progress().status == FileSituationFleetReplayStatus::Reading {
+            replay.advance(1).map_err(debug)?;
+            checkpoint()?;
+        }
+        let report = replay.finish().map_err(debug)?;
+        checkpoint()?;
+        return emit_changes(&report, spec.page_size, spec.output_bytes, out, &mut checkpoint);
+    }
+    let mut replay = FileSituationFleetReplay::new(inputs, limits).map_err(debug)?;
     checkpoint()?;
     while replay.progress().status == FileSituationFleetReplayStatus::Reading {
         replay.advance(1).map_err(debug)?;
@@ -174,6 +191,29 @@ fn emit(report: &FileSituationFleet, page_size: usize, mut remaining: usize,
     }
     if !report.coverage().all_members_known() {
         return Err("fleet enumeration completed with unknown members; no recovery or effect was performed".into());
+    }
+    Ok(())
+}
+
+fn emit_changes(report: &FileSituationFleetChanges, page_size: usize, mut remaining: usize,
+    out: &mut impl Write, checkpoint: &mut impl FnMut() -> Result<(), String>) -> Result<(), String>
+{
+    let mut continuation = None;
+    loop {
+        checkpoint()?;
+        let page = report.page(continuation.as_ref(), page_size).map_err(debug)?;
+        let bytes = render::changes_page(&page)?;
+        remaining = remaining.checked_sub(bytes.len())
+            .ok_or("fleet situation changes output allowance exhausted; earlier lines are an incomplete enumeration")?;
+        checkpoint()?;
+        out.write_all(&bytes).and_then(|()| out.flush())
+            .map_err(|error| format!("fleet situation changes output failed: {error}; no recovery or retry was performed"))?;
+        checkpoint()?;
+        continuation = page.next;
+        if continuation.is_none() { break; }
+    }
+    if !report.coverage().all_members_known() {
+        return Err("fleet comparison enumeration completed with unknown members; no recovery or effect was performed".into());
     }
     Ok(())
 }

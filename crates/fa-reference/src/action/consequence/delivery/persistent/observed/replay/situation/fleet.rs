@@ -1,7 +1,12 @@
 //! Declared-roster historical inspection, never a global atomic cut or authority.
 //! Each member retains its original reader, reducer, accounting and read basis.
+mod changes;
+pub use changes::{FileSituationFleetChanges, FileSituationFleetChangesPage,
+    FileSituationFleetChangesPageToken, FileSituationFleetChangesReplay};
+use super::changes::{FileSituationChanges, FileSituationChangesReplay};
 use super::{FileSituation, FileSituationObservation, FileSituationPageToken,
-    FileSituationReplay, FileSituationReplayStatus, JournalError, Knowledge,
+    FileSituationReplay, FileSituationReplayProgress, FileSituationReplayStatus,
+    FileSituationSummary, JournalError, Knowledge,
     MAX_SITUATION_PAGE_ATTEMPTS, MAX_SITUATION_REPLAY_EVENTS};
 use crate::action::consequence::oversight::actor::UnknownReason;
 use crate::Error;
@@ -58,9 +63,40 @@ pub struct FileSituationFleetProgress {
 }
 
 enum Member {
-    Reading(Box<FileSituationReplay>),
-    Known(Box<FileSituation>),
+    Reading(Box<MemberReplay>),
+    Known(Box<MemberCapture>),
     Unknown(FileSituationReadFailure),
+}
+
+// Both products spend the same original round-robin work allowance. Selecting
+// changes adds a private anchor capture; it never opens or replays a second image.
+enum MemberReplay {
+    Situation(FileSituationReplay),
+    Changes(FileSituationChangesReplay),
+}
+impl MemberReplay {
+    fn progress(&self) -> FileSituationReplayProgress {
+        match self { Self::Situation(cursor) => cursor.progress(), Self::Changes(cursor) => cursor.progress() }
+    }
+    fn advance(&mut self, events: usize) -> Result<FileSituationReplayProgress, JournalError> {
+        match self { Self::Situation(cursor) => cursor.advance(events), Self::Changes(cursor) => cursor.advance(events) }
+    }
+    fn finish(self) -> Result<MemberCapture, JournalError> {
+        match self {
+            Self::Situation(cursor) => cursor.finish().map(MemberCapture::Situation),
+            Self::Changes(cursor) => cursor.finish().map(MemberCapture::Changes),
+        }
+    }
+}
+enum MemberCapture {
+    Situation(FileSituation),
+    Changes(FileSituationChanges),
+}
+impl MemberCapture {
+    fn summary(&self) -> FileSituationSummary {
+        match self { Self::Situation(situation) => situation.summary,
+            Self::Changes(changes) => changes.after_summary }
+    }
 }
 
 /// Cooperatively visit original replay cursors in deterministic round-robin
@@ -92,6 +128,12 @@ impl FileSituationFleetReplay {
     pub fn new(inputs: Vec<(u64, Option<FileSituationReplay>)>, limits: FileSituationFleetLimits)
         -> Result<Self, JournalError>
     {
+        Self::admit(inputs, limits, false)
+    }
+
+    fn admit(inputs: Vec<(u64, Option<FileSituationReplay>)>, limits: FileSituationFleetLimits,
+        changes: bool) -> Result<Self, JournalError>
+    {
         if limits.members == 0 || inputs.is_empty() { return Err(Error::InvalidInput.into()); }
         if limits.members > MAX_FLEET_SITUATION_MEMBERS || inputs.len() > limits.members
             || limits.events > MAX_FLEET_SITUATION_EVENTS { return Err(Error::Limit.into()); }
@@ -110,6 +152,9 @@ impl FileSituationFleetReplay {
             }
         }
         let mut members: Vec<_> = inputs.into_iter().map(|(id, cursor)| {
+            let cursor = cursor.and_then(|cursor| if changes {
+                cursor.changes_since_anchor().ok().map(MemberReplay::Changes)
+            } else { Some(MemberReplay::Situation(cursor)) });
             let member = match cursor {
                 None => Member::Unknown(FileSituationReadFailure::InputUnavailable),
                 Some(cursor) if cursor.progress().status == FileSituationReplayStatus::Ready => capture(cursor),
@@ -167,6 +212,22 @@ impl FileSituationFleetReplay {
     }
 
     pub fn finish(self) -> Result<FileSituationFleet, JournalError> {
+        let (captures, coverage) = self.finish_members()?;
+        let mut members = Vec::with_capacity(captures.len());
+        for (id, result) in captures {
+            let result = match result {
+                Ok(MemberCapture::Situation(situation)) => Ok(situation),
+                Ok(MemberCapture::Changes(_)) => return Err(Error::Binding.into()),
+                Err(reason) => Err(reason),
+            };
+            members.push((id, result));
+        }
+        Ok(FileSituationFleet { capture: Rc::new(()), members, coverage })
+    }
+
+    fn finish_members(self) -> Result<(Vec<(u64, Result<MemberCapture, FileSituationReadFailure>)>,
+        FileSituationFleetCoverage), JournalError>
+    {
         if self.progress().pending_members != 0 { return Err(Error::Incomplete.into()); }
         let mut members = Vec::with_capacity(self.members.len());
         let mut known = 0;
@@ -182,13 +243,13 @@ impl FileSituationFleetReplay {
         // This is lifecycle triage, not planner relevance or a live action grant.
         members.sort_unstable_by_key(|(id, result)| (match result {
             Err(_) => 0,
-            Ok(situation) if situation.summary.unresolved_attempts != 0 => 1,
-            Ok(situation) if situation.summary.pending_attempts != 0 => 2,
+            Ok(situation) if situation.summary().unresolved_attempts != 0 => 1,
+            Ok(situation) if situation.summary().pending_attempts != 0 => 2,
             Ok(_) => 3,
         }, *id));
         let coverage = FileSituationFleetCoverage { declared_members: members.len(),
             known_members: known, unknown_members: members.len() - known };
-        Ok(FileSituationFleet { capture: Rc::new(()), members, coverage })
+        Ok((members, coverage))
     }
 
     pub fn complete(mut self) -> Result<FileSituationFleet, JournalError> {
@@ -198,7 +259,7 @@ impl FileSituationFleetReplay {
         self.finish()
     }
 }
-fn capture(cursor: FileSituationReplay) -> Member {
+fn capture(cursor: MemberReplay) -> Member {
     match cursor.finish() {
         Ok(situation) => Member::Known(Box::new(situation)),
         Err(_) => Member::Unknown(FileSituationReadFailure::CaptureRejected),

@@ -2,6 +2,8 @@
 use super::*;
 use super::super::fleet as operator;
 use std::{cell::Cell, rc::Rc};
+#[path = "fleet/changes.rs"]
+mod changes;
 
 fn member(id: u64, config: &Path, recipe: Option<&Path>, anchor: Option<&Path>) -> String {
     let optional = |path: Option<&Path>| path.map_or_else(|| "null".to_owned(),

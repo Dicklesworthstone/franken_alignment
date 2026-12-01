@@ -73,6 +73,35 @@ fn mixed_ordinary_plain_raw_and_owned_fleet_replays_without_live_assets_and_isol
         assert_eq!(field(&pages[&(lane + 1).to_string()], &["situation", "knowledge", "basis", "journal_revision"])
             .as_str().unwrap(), host.revision().to_string());
     }
+    // The new comparison selection retains all four exact original readers.
+    // Equal anchors still produce explicit comparisons, including each owned
+    // and raw predictor's evidence; no empty list can erase an entire member.
+    let ordinary_anchor = save_anchor(&ordinary_root, &host.history_anchor().unwrap());
+    let mut anchored_entries = entries.clone();
+    anchored_entries[3] = manifest_member(4, &ordinary_path, None, Some(&ordinary_anchor));
+    let comparison_args = fleet_args(&ordinary_root, &anchored_entries);
+    let comparison_path = Path::new(&comparison_args[2]);
+    let comparison_profile = fs::read_to_string(comparison_path).unwrap()
+        .replace("\"schema\":\"fa.publication-situation-fleet/1\"",
+            "\"schema\":\"fa.publication-situation-fleet/2\",\"mode\":\"changes_since_anchors\"");
+    fs::write(comparison_path, &comparison_profile).unwrap();
+    let mut comparisons = Vec::new(); crate::situation::command(&comparison_args, &mut comparisons).unwrap();
+    let comparisons = fleet_pages(&comparisons); assert_eq!(comparisons.len(), 4);
+    for (id, page) in &comparisons {
+        assert_eq!(field(page, &["schema"]).as_str(), Some("fa.publication-situation-fleet-changes-page/1"));
+        assert_eq!(field(page, &["member_state"]).as_str(), Some("known"));
+        let change = field(page, &["changes", "knowledge", "value"]);
+        assert_eq!(field(change, &["changed_attempts"]).as_str(), Some("0"));
+        assert_eq!(field(change, &["before_summary"]), field(change, &["after_summary"]));
+        if id == "2" || id == "3" {
+            assert_eq!(field(change, &["forecasts", "before"]), field(change, &["forecasts", "after"]));
+            assert_eq!(field(change, &["forecasts", "after"]),
+                field(&pages[id], &["situation", "knowledge", "value", "forecast"]));
+        }
+    }
+    // Restore the original current-situation invocation for the original
+    // changed-recipe control below; it must retain its established behavior.
+    let argv = fleet_args(&ordinary_root, &entries);
     let prompt = selected[1].0.0.join("prompt.txt"); let mut changed = fs::read(&prompt).unwrap();
     changed.push(b'x'); fs::write(&prompt, changed).unwrap(); out.clear();
     assert!(crate::situation::command(&argv, &mut out).unwrap_err().contains("unknown members"));
@@ -82,6 +111,15 @@ fn mixed_ordinary_plain_raw_and_owned_fleet_replays_without_live_assets_and_isol
     for id in ["1", "3", "4"] {
         assert_eq!(field(&pages[id], &["member_state"]).as_str(), Some("known"));
         assert_eq!(field(&pages[id], &["coverage", "unknown_members"]).as_str(), Some("1"));
+    }
+    fs::write(comparison_path, comparison_profile).unwrap();
+    out.clear(); assert!(crate::situation::command(&comparison_args, &mut out).unwrap_err().contains("unknown members"));
+    let comparisons = fleet_pages(&out);
+    assert_eq!(field(&comparisons["2"], &["member_state"]).as_str(), Some("unknown"));
+    assert!(matches!(field(&comparisons["2"], &["changes"]), Json::Null));
+    for id in ["1", "3", "4"] {
+        assert_eq!(field(&comparisons[id], &["member_state"]).as_str(), Some("known"));
+        assert_eq!(field(&comparisons[id], &["coverage", "unknown_members"]).as_str(), Some("1"));
     }
     for ((_, config, driver), (state, numerical, original)) in selected.iter().zip(saved) {
         let host = driver.supervisor().host().unwrap();

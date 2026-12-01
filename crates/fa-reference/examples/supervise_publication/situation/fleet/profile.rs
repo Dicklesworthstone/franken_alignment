@@ -18,6 +18,7 @@ pub(super) struct Member {
     pub anchor: Option<PathBuf>,
 }
 pub(super) struct Profile {
+    pub changes: bool,
     pub wall: Duration,
     pub input_bytes: usize,
     pub journal_bytes: usize,
@@ -31,9 +32,16 @@ impl Profile {
         let json = strict_json::parse(bytes, Limits { max_bytes: MAX_PROFILE_BYTES,
             max_depth: 4, max_items: 1024, max_string_bytes: 4096 }).map_err(debug)?;
         let mut root = object(json)?;
-        if take(&mut root, "schema")?.as_str() != Some("fa.publication-situation-fleet/1") {
-            return Err("unsupported situation fleet schema".into());
-        }
+        let changes = match take(&mut root, "schema")?.as_str() {
+            Some("fa.publication-situation-fleet/1") => false,
+            Some("fa.publication-situation-fleet/2") => {
+                if take(&mut root, "mode")?.as_str() != Some("changes_since_anchors") {
+                    return Err("unsupported situation fleet comparison mode".into());
+                }
+                true
+            }
+            _ => return Err("unsupported situation fleet schema".into()),
+        };
         let wall = Duration::from_millis(bounded(&mut root, "runtime_ms", 86_400_000)? as u64);
         let input_bytes = bounded(&mut root, "input_bytes", MAX_INPUT_BYTES)?;
         let journal_bytes = bounded(&mut root, "journal_bytes", MAX_JOURNAL_BYTES)?;
@@ -63,7 +71,7 @@ impl Profile {
             members.push(Member { id, config, recipe, anchor });
         }
         members.sort_unstable_by_key(|member| member.id);
-        Ok(Self { wall, input_bytes, journal_bytes, output_bytes, events, page_size, members })
+        Ok(Self { changes, wall, input_bytes, journal_bytes, output_bytes, events, page_size, members })
     }
 }
 fn object(value: Json) -> Result<BTreeMap<String, Json>, String> {
