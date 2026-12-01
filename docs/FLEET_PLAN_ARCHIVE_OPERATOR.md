@@ -8,6 +8,38 @@ that subsequently landed on main; it does not add a second fleet executable.
 The original `create`, `recover` and `resume` modes and their reducer, clock,
 checkpoint and acknowledgment semantics are unchanged.
 
+## Prepare the archive before an outage
+
+Use the original per-member profile to produce the file consumed by the
+version-two recovery profile. Operators can prepare it while owners hold their
+locks or while registered domain directories are offline.
+
+```sh
+cargo run --locked -p fa-reference --example shutdown_fleet -- prepare-plan /operator/fleet-members.json /custody/fleet-plan.bin
+```
+
+The input must select the individual independently retained history anchor and
+configuration for every member. For a version-three fleet with learned members,
+use `supervise_publication shutdown-fleet prepare-plan PROFILE NEW_ARCHIVE`
+with `plan_archive: null`. The command admits the original selected learned
+inputs under the same cumulative byte and elapsed-time budget. The resulting
+archive contains the native plan's operation, visit and head limits, fixed
+roster, and registration prefixes. Keep the separately selected member
+configurations, and any required recipes and topology inputs, for recovery.
+
+The destination must be a new absolute path with a canonical existing parent
+outside the coordinator and member stores. Preparation writes a private file,
+syncs the file and its parent, then reports its operation, member count and size.
+A report-output failure after retention leaves the archive available. A file
+write or sync error can leave an incomplete output, so preserve the original
+input anchors and select a fresh output path for another attempt.
+
+Preparation takes no coordinator or member lock, spends no visit, and reads no
+live authority clock. A subsequent `create`, `recover`, or `resume` performs
+the actual phase and reports current member outcomes. In the recovery profile,
+supply the new archive as `plan_archive`, omit per-member `history_anchor`,
+and retain the independently selected operation, roster and limits.
+
 ## Profile
 
 ```json

@@ -37,6 +37,50 @@ pub(super) fn load(
     Ok(plan)
 }
 
+/// Freeze the original registrations without acquiring the coordinator or a member.
+pub(in super::super) fn export_plan(
+    args: &[String],
+    elapsed: &mut impl FnMut() -> Duration,
+    loader: &mut LearnedLoader<'_>,
+    out: &mut impl std::io::Write,
+) -> Result<(), String> {
+    let [_, manifest, output] = args else {
+        return Err(super::super::USAGE.into());
+    };
+    let output = path(output.clone())?;
+    let manifest = Path::new(manifest);
+    let spec = Spec::read(manifest)?;
+    if spec.plan_archive.is_some() {
+        return Err("prepare-plan requires independent per-member history anchors".into());
+    }
+    let wall = spec.wall;
+    let mut check = || {
+        if elapsed() >= wall {
+            Err("fleet plan preparation exceeded its deadline".to_owned())
+        } else {
+            Ok(())
+        }
+    };
+    let prepared = spec.prepare_with_learned(manifest, &mut check, loader)?;
+    let mut excluded = vec![prepared.spec.coordinator];
+    excluded.extend(
+        prepared.plan.domains().iter().map(|domain| domain.directory().to_owned()),
+    );
+    check()?;
+    let bytes = prepared.plan.encode().map_err(err)?;
+    check()?;
+    custody::write_new(&output, &excluded, &bytes)?;
+    writeln!(
+        out,
+        "{{\"schema_version\":\"fa.shutdown-fleet-plan-prepared/1\",\"operation\":\"{}\",\"members\":{},\"archive_bytes\":{}}}",
+        prepared.plan.operation(),
+        prepared.plan.domains().len(),
+        bytes.len(),
+    )
+    .and_then(|()| out.flush())
+    .map_err(|error| format!("fleet plan retained but report output failed: {error}"))
+}
+
 #[cfg(test)]
 #[path = "archive/tests.rs"]
 mod tests;

@@ -29,7 +29,7 @@ fn unavailable_learned(_: &Config, _: &Path, _: Option<&LearnedTopologyPaths>,
     Err("learned fleet members require supervise_publication shutdown-fleet with independent recipes".into())
 }
 
-const USAGE: &str = "usage: shutdown_fleet create|recover|resume FLEET_PROFILE [--terminal-clocks | --admission-only | --drain-only] [--coordinator-anchor FILE] [--retain-coordinator-anchor NEW_FILE] [--recover-domain ID ... (recover only)]";
+const USAGE: &str = "usage: shutdown_fleet prepare-plan FLEET_PROFILE NEW_ARCHIVE | shutdown_fleet create|recover|resume FLEET_PROFILE [--terminal-clocks | --admission-only | --drain-only] [--coordinator-anchor FILE] [--retain-coordinator-anchor NEW_FILE] [--recover-domain ID ... (recover only)]";
 const DEADLINE: &str = "fleet recovery deadline reached; not all registered domains are confirmed drained";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
@@ -68,6 +68,9 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
             u64::try_from(duration.as_millis()).map_err(|_| "Unix clock overflow".to_owned())?;
         Ok(ElapsedTick(tick))
     };
+    if args.first().is_some_and(|mode| mode == "prepare-plan") {
+        return profile::export_plan(args, &mut || started.elapsed(), &mut unavailable_learned, out);
+    }
     if selected::requested(args) {
         return selected::command_with(args, clock, &mut || started.elapsed(), out);
     }
@@ -88,6 +91,9 @@ pub(crate) fn command_with_learned(args: &[String],
     clock: impl FnMut() -> Result<ElapsedTick, String>, elapsed: &mut impl FnMut() -> Duration,
     loader: &mut LearnedLoader<'_>, out: &mut impl Write) -> Result<(), String>
 {
+    if args.first().is_some_and(|mode| mode == "prepare-plan") {
+        return profile::export_plan(args, elapsed, loader, out);
+    }
     validate_learned_argv(args)?;
     if selected::requested(args) {
         return selected::command_with_learned(args, clock, elapsed, loader, out);

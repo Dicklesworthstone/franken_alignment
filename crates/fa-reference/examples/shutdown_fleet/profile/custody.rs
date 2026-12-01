@@ -110,21 +110,25 @@ impl Custody {
         .map_err(err)?;
         let bytes = anchor.to_bytes().map_err(err)?;
         check()?;
-        destination(output, &self.excluded)?;
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(output)
-            .map_err(err)?;
-        file.write_all(&bytes)
-            .and_then(|()| file.sync_all())
-            .map_err(err)?;
-        File::open(output.parent().ok_or("missing output parent")?)
-            .and_then(|parent| parent.sync_all())
-            .map_err(err)?;
-        Ok(())
+        write_new(output, &self.excluded, &bytes)
     }
+}
+
+pub(super) fn write_new(output: &Path, excluded: &[PathBuf], bytes: &[u8]) -> Result<(), String> {
+    destination(output, excluded)?;
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(output)
+        .map_err(err)?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(err)?;
+    File::open(output.parent().ok_or("missing output parent")?)
+        .and_then(|parent| parent.sync_all())
+        .map_err(err)?;
+    Ok(())
 }
 fn outside(path: &Path, excluded: &[PathBuf]) -> Result<(), String> {
     if excluded.iter().any(|store| path.starts_with(store)) {
@@ -139,6 +143,9 @@ fn destination(output: &Path, excluded: &[PathBuf]) -> Result<(), String> {
         return Err("coordinator anchor output parent must be canonical".into());
     }
     outside(output, excluded)?;
+    if excluded.iter().any(|store| store.starts_with(output)) {
+        return Err("output cannot occupy a parent of an authority store".into());
+    }
     match fs::symlink_metadata(output) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(err(error)),

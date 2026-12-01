@@ -506,3 +506,6 @@ fn a_callback_unwind_retains_entered_intent_and_resume_does_not_execute_it() {
     );
     assert_eq!(image(&root, 1), original);
 }
+
+#[path = "prepare_plan_tests.rs"]
+mod prepare_plan;
