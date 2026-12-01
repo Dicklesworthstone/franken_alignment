@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-30 · Expose durable forecast containment in learned services
+
+- Add explicit forecast /3 selection for the original immutable terminal Stop
+  policy on raw-residual and owned K/V learned predictors.
+- Preserve exact /1 and /2 bytes, explicit null behavior, original budgets,
+  native incident causes, outstanding liabilities and strict recovery binding.
+- Add artifact, live-publication and original-owner regression definitions for
+  permitted work, real threshold/coverage incidents and causal refusals.
+- Source review completed; required RCH compilation and runtime qualification
+  remain pending. No dependency, journal format, bead or gate is changed.
+
 ## 2026-11-30 · Retain live reset through governed learned recovery
 
 - Admit explicitly anchored nonpredictive governed recovery with a fresh

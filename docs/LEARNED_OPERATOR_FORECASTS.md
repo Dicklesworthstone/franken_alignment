@@ -29,8 +29,10 @@ it and never falls back to unforecast generation.
 
 ## Forecast artifact
 
-The artifact is a closed JSON object with schema `fa.learned-forecast/1`. The
-loader rejects duplicate, unknown and cross-mode fields. It reads at most 2 MiB
+The base artifact is a closed JSON object with schema `fa.learned-forecast/1`.
+Version 2 additionally selects the original owned prompt-reset contract. Version
+3 explicitly selects that reset contract and the terminal-stop policy described
+below. The loader rejects duplicate, unknown and cross-mode fields. It reads at most 2 MiB
 from a regular file, using the same aggregate `asset_bytes` allowance as the
 other primary and native assets. Artifact syntax and original predictor
 validation precede weight intake. Binding to the actual imported model completes
@@ -116,6 +118,64 @@ tap profile and adds `side`. It also supplies the `learned_budget` object above.
 The existing owned source-checker and predictor consume that budget, retaining
 their original reports, source bytes and failed work. Artifact metadata are
 comparison contracts, not model authentication, training or calibration.
+
+## Select durable containment for forecast incidents
+
+Set the forecast artifact's `schema` to `"fa.learned-forecast/3"` and add both
+of these required top-level fields to the complete base artifact:
+
+```json
+{
+  "reset": "disabled",
+  "terminal_stop": {
+    "id": 81,
+    "generation": 1,
+    "operation": 901
+  }
+}
+```
+
+This fragment is an addition to the complete artifact, not a standalone input.
+All three terminal policy fields are nonzero unsigned integers. They identify
+the independently provisioned policy and original Stop operation; they are not
+an incident assertion or permission to change the predictor. `reset` retains
+version 2's exact `disabled` or `owned_prompt_audit` choice, with the latter
+limited to the original owned K/V prompt-audit recipe. An explicit
+`"terminal_stop": null` retains the original hold behavior and exact predictor
+bytes. Omitting either field refuses. Versions 1 and 2 still reject the extra
+field and retain their original encodings.
+
+The selected policy is installed in the same first canonical image as the
+required raw-residual or owned K/V predictor. The native engine derives an
+incident when its original lifetime likelihood process first crosses the
+registered threshold or records lost prediction coverage. It then invokes
+durable terminal containment. The same acknowledged replacement pauses
+numerical generation, withdraws publication keys and retains the first incident
+and Stop identity. It cancels eligible undispatched reservations; executed and
+unresolved effects remain charged until original endpoint reconciliation.
+Neither a quiet forecast nor successful containment supplies a human approval
+or endpoint receipt.
+
+An invalid request refused before prediction admission is not a new
+coverage-loss incident. An admitted forecast failure, exhausted prediction
+work or an unanswered forecast encountered during recovery retains its actual
+native outcome. A stopped owner cannot resume by removing the JSON field,
+choosing `null`, changing the operation ID or reopening with a legacy artifact:
+recovery compares the complete original predictor and recipe before cleanup or
+live role issuance. Matching recovery preserves Stop, accumulated evidence,
+pending work and prior spending.
+
+The runtime and resident sequence use the same loaded recipe. No separate
+operator command, alarm Boolean, live policy switch, replacement observer or
+new prediction allowance is introduced. This is synchronous containment at
+native observation boundaries; it does not create an independent watchdog.
+The configured probabilities remain provisioning data, with calibration and
+detection quality subject to their separate empirical gates.
+
+Source and regression definitions cover both source modes, explicit legacy
+compatibility, malformed selection, actual publication and terminal incidents,
+and exact recovery. Required RCH compilation and execution remain pending.
+See the [native terminal contract](DURABLE_CONSISTENCY_STOP.md).
 
 ## Runtime and recovery
 

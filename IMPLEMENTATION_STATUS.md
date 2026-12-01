@@ -1,5 +1,34 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-30 · Select durable forecast containment in live learned publication
+
+The closed `fa.learned-forecast/3` artifact connects the existing native
+terminal consistency policy to learned publication, resident sequences and exact
+recovery. It requires an explicit reset selection and either a complete
+nonzero terminal policy or explicit null. Original /1 and /2 documents retain
+their bytes and reject new fields; null selects the original hold behavior.
+
+Actual native threshold crossings and recorded coverage loss use the existing
+durable Stop transition on the original raw or owned predictor. Numerical
+generation pauses and publication keys withdraw in that same replacement.
+Original evidence, prediction spending, first incident and Stop identity remain
+retained. Stopping refunds only eligible undispatched reservations; executed and
+Unknown effects remain charged for original endpoint reconciliation. Recovery
+cannot omit or replace the selected policy or replenish the likelihood process.
+
+This exposes an existing FA-111 containment capability under plan §§12.7 and
+13.2 and FI-A12. It adds no detector, probability interpretation, authority verb,
+journal event, dependency or live policy mutation. Quiet forecasts still require
+original source verification, helper review and independent human approval.
+The policy acts synchronously at native observation boundaries.
+
+New artifact and actual-owner regression definitions pair admitted publication
+with threshold/coverage containment, explicit legacy compatibility, strict
+selection and exact recovery. Source review is distinct from execution.
+The prescribed RCH launcher is unavailable; formatting, Rust compilation,
+Clippy, runtime tests and the full gate remain pending. No bead or production
+gate is closed. See [the operator contract](docs/LEARNED_OPERATOR_FORECASTS.md#select-durable-containment-for-forecast-incidents).
+
 ## 2026-11-30 · Retain live stream reset through governed learned recovery
 
 Independently anchored nonpredictive governed remaining sequences can now select

@@ -13,3 +13,13 @@ Stopping cancels only eligible undispatched work. Executed and unresolved dispat
 Thirteen regression functions plus one separately re-executed analytic actor fixture cover exact legacy bytes, all builder orders, malformed/truncated configuration, maximal coefficients, default-hold versus terminal-stop behavior, original sample/refusal/retry accounting, independent human and campaign key withdrawal, identity withdrawal, executed/unknown/unsent liabilities, clean and unanswered-forecast recovery, actual owned decoder forecasting and publication, and real direct-child termination through the existing supervisor without source reads. Three of the functions cover fifteen original Store replacement barriers across initial publication, recovery and threshold crossing, plus complete-history refusal without staging cleanup. One compile-fail doctest rejects report-to-permit conversion. These are source additions, not reported passing executions.
 
 Targeted RCH tests and the full xtask gate were attempted but could not enter compilation because rch is unavailable. Compilation, rustfmt, Clippy, unit/integration tests and doctests remain unverified. This is synchronous CPU/filesystem reference integration, not an independent watchdog, model-calibration result, authenticated capture boundary, OS sandbox, process-tree guarantee or hardware power-loss qualification. An operator-known gap absent from canonical storage cannot be reconstructed by reopening. No dependencies, existing assertion semantics, Beads statuses or production qualification gates are changed.
+
+## Select the policy in a learned service
+
+The closed [learned forecast artifact](LEARNED_OPERATOR_FORECASTS.md#select-durable-containment-for-forecast-incidents)
+version 3 now exposes this same policy to single-request and resident learned
+services. It requires an explicit reset choice and a complete terminal policy
+or explicit null. Parsing precedes model weight intake; the original recipe
+binds the selected bytes at bootstrap and recovery. This adds no separate Stop
+implementation or incident input. Its new service regression definitions remain
+pending required RCH compilation and execution.

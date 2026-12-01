@@ -22,6 +22,8 @@ use fa_reference::action::consequence::delivery::{
     },
     stream::StreamProfile,
 };
+use fa_reference::action::consequence::oversight::consistency::ConsistencyStopPolicy;
+use fa_reference::strict_json::Json;
 use std::path::Path;
 
 enum RequiredForecast {
@@ -48,14 +50,27 @@ impl ForecastInput {
 
     fn decode(bytes: &[u8]) -> Result<Self, String> {
         let mut root = Fields::parse(bytes, MAX_DATA_BYTES)?;
-        let owned_prompt_reset = match root.text("schema")?.as_str() {
-            "fa.learned-forecast/1" => false,
-            "fa.learned-forecast/2" => match root.text("reset")?.as_str() {
+        let version = match root.text("schema")?.as_str() {
+            "fa.learned-forecast/1" => 1,
+            "fa.learned-forecast/2" => 2,
+            "fa.learned-forecast/3" => 3,
+            _ => return Err("unsupported learned forecast artifact".into()),
+        };
+        let owned_prompt_reset = if version >= 2 {
+            match root.text("reset")?.as_str() {
                 "disabled" => false,
                 "owned_prompt_audit" => true,
                 _ => return Err("unsupported learned forecast reset selection".into()),
-            },
-            _ => return Err("unsupported learned forecast artifact".into()),
+            }
+        } else {
+            false
+        };
+        // Absence is not a default in the selected version. Explicit null
+        // retains the original hold behavior and exact legacy predictor bytes.
+        let stop = if version >= 3 {
+            terminal_stop(root.take("terminal_stop")?)?
+        } else {
+            None
         };
         let identity = identity(root.object("model_identity")?)?;
         let mut source = root.object("source")?;
@@ -149,6 +164,13 @@ impl ForecastInput {
         .map_err(debug)?
         .with_stream_messages(publication)
         .map_err(debug)?;
+        // The native policy is fixed before the original learned Enable.
+        // It derives a Stop only from the original lifetime evidence or actual
+        // coverage loss; neither this profile nor an actor supplies a trigger.
+        let consistency = match stop {
+            Some(policy) => consistency.with_terminal_stop(policy).map_err(debug)?,
+            None => consistency,
+        };
         let required = match (side, learned_budget) {
             (Some(side), Some((per_job, lifetime, retained))) => RequiredForecast::Owned(
                 FileLearnedConsistencyConfig::new(
@@ -235,6 +257,23 @@ impl BoundForecast {
         if self.owned_prompt_reset {
             generation.with_owned_forecast_stream_restart_audit().map_err(debug)
         } else { Ok(generation) }
+    }
+}
+
+fn terminal_stop(value: Json) -> Result<Option<ConsistencyStopPolicy>, String> {
+    match value {
+        Json::Null => Ok(None),
+        value => {
+            let mut fields = Fields::new(value)?;
+            let policy = ConsistencyStopPolicy::new(
+                fields.number("id")?,
+                fields.number("generation")?,
+                fields.number("operation")?,
+            )
+            .map_err(debug)?;
+            fields.end()?;
+            Ok(Some(policy))
+        }
     }
 }
 

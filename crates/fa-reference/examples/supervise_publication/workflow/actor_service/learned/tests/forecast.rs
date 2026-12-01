@@ -2,6 +2,10 @@
 //! Runtime publication/forecast ordering is exercised in the predictive tests.
 #[path = "forecast/restart.rs"]
 mod restart;
+#[path = "forecast/terminal_profile.rs"]
+mod terminal_profile;
+#[path = "forecast/terminal.rs"]
+mod terminal;
 use super::*;
 use super::super::{
     fields::{Assets, Fields, MAX_DATA_BYTES},

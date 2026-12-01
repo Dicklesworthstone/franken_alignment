@@ -29,6 +29,17 @@ RCH_REQUIRE_REMOTE=1 rch exec --base HEAD --clean-overlay --no-overlay -- cargo 
 
 The reference now binds explicit tokenizer, policy and model epochs to the entire helper input and tests independent stream-prefix/closure obligations through public APIs. The [373-test execution receipt](artifacts/execution/2026-09-08-input-frontier-receipt.json) records the bounded result and its authentication and performance limits.
 
+Learned publication can now explicitly select [durable containment for forecast
+incidents](docs/LEARNED_OPERATOR_FORECASTS.md#select-durable-containment-for-forecast-incidents)
+with a version-three forecast artifact. The original raw or owned predictor
+triggers native Stop on a lifetime evidence crossing or recorded coverage loss,
+pausing generation and withdrawing publication keys while preserving prior
+effects and spending. Recovery must retain the exact policy; an omitted field
+or changed operation cannot reopen a stopped owner. Legacy artifacts retain
+their original hold behavior, and quiet forecasts still require separate helper
+and human approval. Source and regression definitions are present; required
+remote compilation and execution remain pending.
+
 A separately selected [live learned-stream reset](docs/LIVE_LEARNED_STREAM_RESET.md)
 now connects an explicit generation checkpoint to authenticated Tower Next/Reset.
 The same original owner pauses at one configured quiet boundary, prepays finite
