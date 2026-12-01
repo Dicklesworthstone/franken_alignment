@@ -276,6 +276,14 @@ impl ForecastModel {
     pub fn policy_generation(&self) -> u64 {
         self.registration.policy_generation
     }
+    // The owning broker alone validates its immutable exact-policy domain and
+    // settled evidence before selecting a successor. All numerical coefficients,
+    // event semantics and probability bands remain unchanged.
+    pub(crate) fn for_policy_generation(&self, generation: u64) -> Self {
+        let mut model = self.clone();
+        model.registration.policy_generation = generation;
+        model
+    }
     pub fn event(&self, payload: &[u8]) -> bool {
         payload.starts_with(&self.registration.event_prefix)
     }

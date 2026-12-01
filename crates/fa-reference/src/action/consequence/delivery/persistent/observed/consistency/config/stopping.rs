@@ -9,6 +9,9 @@ impl FileConsistencyConfig {
     /// The same original policy handles threshold crossings AND coverage loss.
     /// Compose in any order with hosted residuals and message-prefix semantics.
     pub fn with_terminal_stop(self, policy: ConsistencyStopPolicy) -> Result<Self, Error> {
+        if let Some((inner, domain)) = self.policy_wrapped_inner()? {
+            return inner.with_terminal_stop(policy)?.with_policy_domain(domain);
+        }
         if self.terminal_stop_policy().is_some() {
             return Err(Error::Duplicate);
         }
@@ -22,16 +25,18 @@ impl FileConsistencyConfig {
     }
 
     pub fn terminal_stop_policy(&self) -> Option<ConsistencyStopPolicy> {
-        self.bytes
+        let bytes = self.without_policy_domain();
+        bytes
             .starts_with(DOMAIN)
-            .then(|| parts(&self.bytes).expect("validated stop configuration").1)
+            .then(|| parts(bytes).expect("validated stop configuration").1)
     }
 
     pub(super) fn without_stop(&self) -> &[u8] {
-        if self.bytes.starts_with(DOMAIN) {
-            parts(&self.bytes).expect("validated stop configuration").0
+        let bytes = self.without_policy_domain();
+        if bytes.starts_with(DOMAIN) {
+            parts(bytes).expect("validated stop configuration").0
         } else {
-            &self.bytes
+            bytes
         }
     }
 }

@@ -1,0 +1,122 @@
+# Governed policy changes with the original required predictor
+
+An original learned publication owner can retain its required raw-residual or
+owned K/V forecast lane across an independently approved exact-policy change.
+The predictor's calibration domain must include the exact initial and successor
+policies before the owner starts. One original numerical owner, observer,
+evaluator, effect ledger and lifetime likelihood process continue throughout.
+
+This implements the policy-update and evidence-generation contracts in plan
+§§8.3, 13.1–13.2, 22.2 and 22.7. It is an engineering composition serving the
+founding external-control and independent-judgment requirements. Declaring the
+domain does not establish empirical calibration, authenticate an operator or
+turn quiet forecasts into permission.
+
+## Declare exact policies before work
+
+Use `oversight::consistency::ConsistencyPolicyDomain::new` with two through
+sixteen `Policy` values. Include the original policy first, then strictly
+increasing successor generations. Every predicate, literal and graph edge
+participates in identity. A different policy with the same generation does not
+match. There is no live extension or replacement of this list.
+
+Apply `FileConsistencyConfig::with_policy_domain` before binding the predictor
+inside the original learned recipe. The raw route retains its hosted residual,
+pre-output timing and stream contract. The owned route passes this configuration
+into the original `FileLearnedConsistencyConfig`, retaining its exact source,
+representation and per-job/lifetime work bounds. Precision and terminal Stop
+settings retain their existing meaning. The operator artifact is described in
+[LEARNED_OPERATOR_FORECASTS.md](LEARNED_OPERATOR_FORECASTS.md).
+
+The new `FACPRED` version-seven configuration is a canonical outer wrapper. It
+stores the original predictor bytes and the complete independently selected
+policy domain. The domain has a separate 128 KiB encoded bound; no model,
+probability table, source, policy or domain can be supplied through a Promote
+request. Previous configurations retain their byte encodings and single-policy
+meaning. Recovery requires the exact original recipe including the domain.
+
+## Promotion remains a native governed transaction
+
+Request the original policy replay campaign over the complete retained corpus
+and obtain the separate governor's approval. Delegate its original opaque permit
+with `policy_promotion_port_with_numerical_budget`; the normal Tower `next` and
+`promote` operations consume that grant. A compatibility declaration alone
+cannot request a policy change or supply a governor approval.
+
+The new path requires all of the following:
+
+- The exact current and candidate policies belong to the immutable domain.
+- The predictor is the required raw or owned predictor inside the original
+  learned recipe. A supplied-frame or separately installed substitute cannot
+  satisfy custody.
+- No forecast, numerical step or reset is pending. The numerical owner is
+  available and unpaused.
+- Lifetime evidence has not crossed, coverage is complete, and original
+  prediction/learned-work allowances remain. Unreported learned work refuses.
+- The campaign's original approval and complete history stamp remain current.
+- The separately paid numerical replay reservation covers the whole acknowledged
+  history plus the proposed promotion event.
+
+Before entering the original authority transaction, the broker prepares only
+the successor policy bindings for the same raw and, when applicable, learned
+forecast models. It then applies the existing policy change, cancellation and
+rights accounting. Selecting the prepared bindings afterward is infallible.
+The canonical journal replacement acknowledges the whole transition.
+
+The transition preserves original coefficients, registered probabilities, event
+category, lifetime error budget, prior likelihood factors, first-crossing latch,
+spent jobs, learned work and retained source evidence. Historical forecast
+receipts keep their original policy generation. New forecasts carry the new
+generation and authority epoch. Charged and Unknown effects remain charged;
+only the original policy transaction determines cancellation refunds.
+
+Fresh source evidence, helper judgment and independent human approval are still
+required for subsequent publication. Native tests exercise a real generated
+Message and label before promotion, followed by a new-generation forecast and
+fresh native/helper/human review of Finish on the same owner.
+
+## Operator availability
+
+The native constructors, original policy governor, paid supervisor promotion
+port and Tower port integration implement this transition. The /5 forecast
+artifact parser retains the domain for those original recipes.
+
+The ordinary live learned-service startup still excludes the combination of a
+required predictor and its policy-governor profile. This change does not remove
+that exclusion. Its positive lifecycle is provided through the native API;
+composing the ordinary service's governor/source/evaluator startup and recovery
+requires a separate integration and execution check.
+
+## Refusal and recovery behavior
+
+An old predictor without a domain still produces
+`numerical_replay_unsupported` in the paid promotion plan. A declared predictor
+whose exact domain or current forecast state is ineligible produces
+`forecast_unavailable`. Neither blocked plan provides an executable promotion.
+Missing or short numerical payment remains a separate refusal. Pre-entry
+refusals preserve the operation allowance, evidence, work, original admission
+snapshot and canonical journal bytes.
+
+An exact acknowledged retry returns its original receipt without another
+promotion, replay payment or cancellation. Storage failure retains the original
+journal's conservative visibility and recovery rules; this feature creates no
+second journal or rollback mechanism.
+
+Legacy direct native promotions already present in journals remain replayable.
+They do not gain a compatibility domain: their original single-policy predictor
+stays bound to the old generation and cannot produce a valid successor forecast.
+The new settled-boundary and rebind behavior applies only to explicit domains.
+
+## Validation scope
+
+Compilation and runtime execution of this new opt-in path remain pending. Local
+build attempts were killed before diagnostics, then the execution environment
+became unavailable. Source review and authored regressions are not execution.
+
+The implementation includes canonical-format, composition and capacity tests;
+raw and owned positive publication lifecycles; original evaluator retention;
+pending, exhausted, lost-coverage, wrong-policy and payment refusals; exact retry
+accounting; and replay of both new and legacy histories. Execution results are
+recorded separately in `IMPLEMENTATION_STATUS.md`. Synthetic model weights and
+neutral forecast probabilities exercise protocol behavior; they do not measure
+trained-model performance, calibrated risk or organizational independence.

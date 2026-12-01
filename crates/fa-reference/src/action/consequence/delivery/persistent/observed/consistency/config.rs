@@ -12,10 +12,12 @@ use crate::action::consequence::oversight::consistency::ConsistencyConfig;
 use std::rc::Rc;
 
 mod progressive;
+mod policy;
 mod stopping;
 mod temporal;
 
-pub(super) const MAX_CONFIG_BYTES: usize = MAX_VALUES * 4 + MAX_EVENT_PREFIX_BYTES + 256;
+pub(super) const MAX_LEGACY_CONFIG_BYTES: usize = MAX_VALUES * 4 + MAX_EVENT_PREFIX_BYTES + 256;
+pub(super) const MAX_CONFIG_BYTES: usize = MAX_LEGACY_CONFIG_BYTES + 128 * 1024 + 16;
 const DOMAIN: &[u8; 8] = b"FACPRED\x01";
 const HOSTED_DOMAIN: &[u8; 8] = b"FACPRED\x02";
 const MESSAGE_DOMAIN: &[u8; 8] = b"FACPRED\x03";
@@ -93,6 +95,9 @@ impl FileConsistencyConfig {
     /// configuration data, not a live source switch; Enable binds it before work.
     /// Version one remains byte-identical for explicitly supplied-frame profiles.
     pub fn with_hosted_residual(self, layer: u64) -> Result<Self, Error> {
+        if let Some((inner, domain)) = self.policy_wrapped_inner()? {
+            return inner.with_hosted_residual(layer)?.with_policy_domain(domain);
+        }
         if layer == 0 {
             return Err(Error::InvalidInput);
         }
@@ -145,6 +150,9 @@ impl FileConsistencyConfig {
     /// exact original predictor bytes and stream limits are retained together.
     /// This config supports either supplied frames or the actual owned residual.
     pub fn with_stream_messages(self, profile: StreamProfile) -> Result<Self, Error> {
+        if let Some((inner, domain)) = self.policy_wrapped_inner()? {
+            return inner.with_stream_messages(profile)?.with_policy_domain(domain);
+        }
         if self.stream_message_profile().is_some() {
             return Err(Error::Duplicate);
         }
@@ -185,7 +193,9 @@ impl FileConsistencyConfig {
     }
 
     pub(in super::super) fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        if bytes.len() > MAX_CONFIG_BYTES {
+        if bytes.len() > MAX_CONFIG_BYTES
+            || (!bytes.starts_with(policy::DOMAIN) && bytes.len() > MAX_LEGACY_CONFIG_BYTES)
+        {
             return Err(Error::Limit);
         }
         // Validate before copying the candidate configuration into retained data.
@@ -199,6 +209,14 @@ impl FileConsistencyConfig {
     }
 }
 fn decode(bytes: &[u8]) -> Result<ConsistencyConfig, Error> {
+    if bytes.starts_with(policy::DOMAIN) {
+        let (inner, domain) = policy::parts(bytes)?;
+        let config = decode(inner)?;
+        if config.model.policy_generation() != domain.policies()[0].generation() {
+            return Err(Error::Binding);
+        }
+        return Ok(config);
+    }
     if bytes.starts_with(stopping::DOMAIN) {
         return decode(stopping::parts(bytes)?.0);
     }

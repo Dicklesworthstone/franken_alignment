@@ -8,12 +8,14 @@ mod deadline;
 mod event;
 mod hosted;
 mod learned;
+mod policy;
 mod reset;
 mod stopping;
 pub use deadline::ConsistencyDeadline;
 pub use event::ConsistencyEventDomain;
 use learned::{ForecastEvidence, ForecastRecord, LearnedLane};
 pub use learned::{LearnedConsistencyConfig, LearnedConsistencyObservation};
+pub use policy::{ConsistencyPolicyDomain, MAX_CONSISTENCY_POLICIES};
 pub use stopping::{ConsistencyStopCause, ConsistencyStopIncident, ConsistencyStopPolicy};
 
 use super::OversightBroker;
@@ -124,6 +126,7 @@ pub(super) struct ConsistencyState {
     last_sequence: u64,
     pub(super) coverage_lost: bool,
     automatic_stop: Option<stopping::ConsistencyStopState>,
+    policy_domain: Option<ConsistencyPolicyDomain>,
 }
 
 impl OversightBroker {
@@ -161,7 +164,7 @@ impl OversightBroker {
         let evidence = LikelihoodEvidence::new(config.alpha);
         let last_stream = config.stream;
         self.consistency = Some(ConsistencyState { config, learned: None, hosted_layer: None, event_domain: ConsistencyEventDomain::PayloadPrefix, evidence, pending: None,
-            observations: BTreeMap::new(), jobs: 0, follow_learned_resets: false, owned_restart_audit: false, last_stream, last_sequence: 0, coverage_lost: false, automatic_stop: None });
+            observations: BTreeMap::new(), jobs: 0, follow_learned_resets: false, owned_restart_audit: false, last_stream, last_sequence: 0, coverage_lost: false, automatic_stop: None, policy_domain: None });
         Ok(())
     }
 

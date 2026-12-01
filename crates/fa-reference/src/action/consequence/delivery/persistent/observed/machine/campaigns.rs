@@ -95,6 +95,7 @@ impl Machine {
             return Err(Error::WrongState);
         }
         let update = self.campaign_request(id).ok_or(Error::Missing)?.clone();
+        self.check_policy_forecast_replay(update.policy())?;
         self.policy_updates.preflight(&update)?;
         let state = self.campaigns.as_ref().ok_or(Error::Incomplete)?;
         // Native promotion checks the complete history stamp, exact candidate,

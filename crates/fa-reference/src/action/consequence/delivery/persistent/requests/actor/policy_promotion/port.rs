@@ -33,8 +33,9 @@ impl FileActorSupervisor<FileOversight> {
     /// Next and exact acknowledged retries use no numerical allowance. A short
     /// budget refuses before operation entry, admission snapshot loss or replay.
     /// These units are event reservations, not CPU time or scalar products.
-    /// Required action predictors remain unsupported: their policy-generation
-    /// binding cannot be replaced by permission to reconstruct their history.
+    /// Required original learned predictors additionally need their independently
+    /// frozen exact-policy domain and a settled forecast boundary. Payment never
+    /// replaces that declaration, calibration or fresh publication approval.
     pub fn policy_promotion_port_with_numerical_budget(
         &self,
         permit: FilePolicyPromotionPermit,
@@ -225,7 +226,7 @@ impl FileSupervisorPolicyPromotionPort {
                 _ => FilePolicyPromotionError::Unsupported,
             });
         }
-        if owner.host.decoder_required() {
+        if numerical(&owner.host) {
             let events = replay_events(&before).ok_or(FilePolicyPromotionError::Capacity)?;
             let allowance = grant
                 .remaining_numerical_replay_events
@@ -348,10 +349,19 @@ fn blocked(
     {
         return Ok(Some(SourceUnavailable));
     }
-    if host.action_consistency_required()
-        || (host.decoder_required() && grant.remaining_numerical_replay_events.is_none())
-    {
+    if numerical(host) && grant.remaining_numerical_replay_events.is_none() {
         return Ok(Some(NumericalReplayUnsupported));
+    }
+    if host.action_consistency_required() {
+        // Legacy predictors and detached supplied-frame lanes retain their
+        // original refusal. A replay allowance cannot supply source custody.
+        if !host.policy_forecast_domain_configured() || host.check_recipe_forecast_replay().is_err() {
+            return Ok(Some(NumericalReplayUnsupported));
+        }
+        let review = host.policy_promotion_review(&grant.permit).map_err(native_error)?;
+        if host.check_policy_forecast_replay(review.report().candidate_policy()).is_err() {
+            return Ok(Some(ForecastUnavailable));
+        }
     }
     if let Err(error) = host.policy_promotion_preflight(&grant.permit) {
         return match error {
@@ -371,7 +381,7 @@ fn blocked(
     if grant.operations.get() == 0 {
         return Ok(Some(OperationLimit));
     }
-    if host.decoder_required()
+    if numerical(host)
         && grant
             .remaining_numerical_replay_events
             .as_ref()
@@ -380,6 +390,10 @@ fn blocked(
         return Ok(Some(NumericalReplayLimit));
     }
     Ok(None)
+}
+
+fn numerical(host: &FileOversight) -> bool {
+    host.decoder_required() || host.action_consistency_required()
 }
 
 fn replay_events(state: &FileDeliverySnapshot) -> Option<usize> {

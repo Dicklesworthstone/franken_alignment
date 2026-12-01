@@ -25,7 +25,9 @@ use fa_reference::action::consequence::delivery::{
     },
     stream::StreamProfile,
 };
-use fa_reference::action::consequence::oversight::consistency::ConsistencyStopPolicy;
+use fa_reference::action::consequence::oversight::consistency::{
+    ConsistencyPolicyDomain, ConsistencyStopPolicy, MAX_CONSISTENCY_POLICIES,
+};
 use fa_reference::strict_json::Json;
 use std::path::Path;
 
@@ -58,6 +60,7 @@ impl ForecastInput {
             "fa.learned-forecast/2" => 2,
             "fa.learned-forecast/3" => 3,
             "fa.learned-forecast/4" => 4,
+            "fa.learned-forecast/5" => 5,
             _ => return Err("unsupported learned forecast artifact".into()),
         };
         let owned_prompt_reset = if version >= 2 {
@@ -78,6 +81,11 @@ impl ForecastInput {
         };
         let progressive = if version >= 4 {
             progressive_policy(root.take("progressive")?)?
+        } else {
+            None
+        };
+        let policy_domain = if version >= 5 {
+            policy_domain(root.take("policy_domain")?)?
         } else {
             None
         };
@@ -189,6 +197,13 @@ impl ForecastInput {
             Some(policy) => consistency.with_terminal_stop(policy).map_err(debug)?,
             None => consistency,
         };
+        // Freeze exact possible policy meanings before any owner exists. This
+        // declaration never selects or approves a successor; the original
+        // campaign/governor and settled forecast boundary still own activation.
+        let consistency = match policy_domain {
+            Some(domain) => consistency.with_policy_domain(domain).map_err(debug)?,
+            None => consistency,
+        };
         let required = match (side, learned_budget) {
             (Some(side), Some((per_job, lifetime, retained))) => RequiredForecast::Owned(
                 FileLearnedConsistencyConfig::new(
@@ -296,6 +311,22 @@ fn progressive_policy(value: Json) -> Result<Option<ProgressiveForecastPolicy>, 
     }
 }
 
+fn policy_domain(value: Json) -> Result<Option<ConsistencyPolicyDomain>, String> {
+    match value {
+        Json::Null => Ok(None),
+        Json::Array(policies) => {
+            if policies.len() > MAX_CONSISTENCY_POLICIES {
+                return Err("forecast policy domain exceeds the native policy limit".into());
+            }
+            let policies = policies.into_iter()
+                .map(crate::config::policy_from_json)
+                .collect::<Result<Vec<_>, _>>()?;
+            ConsistencyPolicyDomain::new(policies).map(Some).map_err(debug)
+        }
+        _ => Err("forecast policy_domain must be null or an array of complete policies".into()),
+    }
+}
+
 fn terminal_stop(value: Json) -> Result<Option<ConsistencyStopPolicy>, String> {
     match value {
         Json::Null => Ok(None),
@@ -383,3 +414,7 @@ fn budget(mut fields: Fields) -> Result<LearnedMonitorBudget, String> {
     fields.end()?;
     Ok(budget)
 }
+
+#[cfg(test)]
+#[path = "forecast/policy_domain_tests.rs"]
+mod policy_domain_tests;

@@ -4,6 +4,8 @@
 use super::{FileOversight, JournalError};
 use crate::Error;
 use crate::action::consequence::oversight::learned_source::LearnedAvailability;
+use crate::action::consequence::gate::containment::session::policy::Policy;
+use super::super::Machine;
 
 impl FileOversight {
     /// Check immutable replay custody without changing or judging the forecast's
@@ -13,27 +15,16 @@ impl FileOversight {
         if self.fault.is_some() {
             return Err(JournalError::Unavailable);
         }
-        let machine = &self.machine;
-        let recipe = machine.learned_contract().ok_or(Error::Binding)?;
-        match (
-            recipe.required_pre_output_forecast(),
-            recipe.required_owned_pre_output_forecast(),
-        ) {
-            (Some(raw), None)
-                if raw.requires_pre_output_forecast()
-                    && raw.hosted_residual_layer().is_some()
-                    && machine.consistency.as_deref() == Some(raw)
-                    && machine.learned_consistency.is_none()
-                    && !machine.broker.owned_learned_consistency_required() => {}
-            (None, Some(owned))
-                if owned.requires_pre_output_forecast()
-                    && owned.uses_owned_generation()
-                    && machine.consistency.as_deref() == Some(owned.consistency())
-                    && machine.learned_consistency.as_deref() == Some(owned)
-                    && machine.broker.owned_learned_consistency_required() => {}
-            _ => return Err(Error::Binding.into()),
-        }
-        Ok(())
+        Ok(self.machine.check_recipe_forecast_replay()?)
+    }
+
+    pub(crate) fn policy_forecast_domain_configured(&self) -> bool {
+        self.machine.broker.consistency_policy_domain().is_some()
+    }
+
+    pub(crate) fn check_policy_forecast_replay(&self, candidate: &Policy) -> Result<(), JournalError> {
+        if self.fault.is_some() { return Err(JournalError::Unavailable); }
+        Ok(self.machine.check_policy_forecast_replay(candidate)?)
     }
 
     pub(crate) fn check_credibility_forecast_replay(&self) -> Result<(), JournalError> {
@@ -48,5 +39,48 @@ impl FileOversight {
         }
         machine.broker.check_consistency_weight_promotion()?;
         Ok(())
+    }
+}
+
+impl Machine {
+    fn check_recipe_forecast_replay(&self) -> Result<(), Error> {
+        let recipe = self.learned_contract().ok_or(Error::Binding)?;
+        match (
+            recipe.required_pre_output_forecast(),
+            recipe.required_owned_pre_output_forecast(),
+        ) {
+            (Some(raw), None)
+                if raw.requires_pre_output_forecast()
+                    && raw.hosted_residual_layer().is_some()
+                    && self.consistency.as_deref() == Some(raw)
+                    && self.learned_consistency.is_none()
+                    && !self.broker.owned_learned_consistency_required() => {}
+            (None, Some(owned))
+                if owned.requires_pre_output_forecast()
+                    && owned.uses_owned_generation()
+                    && self.consistency.as_deref() == Some(owned.consistency())
+                    && self.learned_consistency.as_deref() == Some(owned)
+                    && self.broker.owned_learned_consistency_required() => {}
+            _ => return Err(Error::Binding),
+        }
+        Ok(())
+    }
+
+    pub(in super::super) fn check_policy_forecast_replay(&self, candidate: &Policy) -> Result<(), Error> {
+        // Legacy direct promotion records must keep their original semantics:
+        // the old predictor stays stale. Only an explicit domain opts into the
+        // stronger settled/custody law and active model rebinding.
+        if self.broker.consistency_policy_domain().is_none() { return Ok(()); }
+        self.check_recipe_forecast_replay()?;
+        if self.learned_paused() || self.pending_learned_step().is_some()
+            || self.pending_learned_reset().is_some()
+        {
+            return Err(Error::Incomplete);
+        }
+        let numerical = self.broker.hosted_learned_generation()?;
+        if numerical.host_failure.is_some() || numerical.availability != LearnedAvailability::Ready {
+            return Err(Error::Incomplete);
+        }
+        self.broker.check_consistency_policy_promotion(candidate)
     }
 }

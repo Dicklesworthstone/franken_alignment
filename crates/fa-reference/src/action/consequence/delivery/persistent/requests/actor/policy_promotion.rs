@@ -42,6 +42,7 @@ pub enum FilePolicyPromotionBlockReason {
     StaleCampaign,
     SourceUnavailable,
     NumericalReplayUnsupported,
+    ForecastUnavailable,
     NumericalReplayLimit,
     ReplayLimit,
     OperationLimit,

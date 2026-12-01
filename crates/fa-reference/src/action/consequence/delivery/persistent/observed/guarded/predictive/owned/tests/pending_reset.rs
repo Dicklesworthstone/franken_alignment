@@ -312,3 +312,56 @@ fn owned_reset_preserves_atomic_completion_through_every_storage_failure() {
         independent(&host, &generation, &required.prediction);
     }
 }
+
+#[test]
+fn exact_policy_domain_cannot_advance_while_an_original_reset_intent_is_pending() {
+    use crate::action::consequence::gate::containment::session::policy::Policy;
+    use crate::action::consequence::oversight::consistency::ConsistencyPolicyDomain;
+
+    let root = Directory::new();
+    let current = profile().delivery.policy;
+    let candidate = Policy::new(current.generation() + 1, current.nodes().to_vec()).unwrap();
+    let domain = ConsistencyPolicyDomain::new(vec![current, candidate.clone()]).unwrap();
+    let raw = predictor(true).consistency().clone().with_policy_domain(domain).unwrap();
+    let prediction = FileLearnedConsistencyConfig::new(
+        raw,
+        1,
+        KvSide::Value,
+        LearnedMonitorBudget::default(),
+        LearnedMonitorBudget::default(),
+        MAX_CHECKED_KV_BYTES,
+    )
+    .unwrap()
+    .with_owned_generation()
+    .unwrap()
+    .with_pre_output_forecast()
+    .unwrap();
+    let generation = config().with_required_owned_pre_output_forecast(prediction).unwrap();
+    let (mut host, _, _) =
+        FileOversight::create_with_pre_output_forecast(root.store(), profile(), generation)
+            .unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+    step(&mut host);
+    // The real source is ready and this exact declared policy has a settled
+    // forecast boundary. This check alone is not campaign approval.
+    assert_eq!(host.check_policy_forecast_replay(&candidate), Ok(()));
+    let intent = pending(&mut host);
+    assert_eq!(host.pending_learned_reset().unwrap().unwrap().intent, intent);
+    let before = host.inspect();
+    let numerical = host.learned_generation_inspection().unwrap();
+    let forecast = host.action_consistency_snapshot().unwrap();
+    let disk = bytes(&root);
+    // BeginReset does not pause the source or advance its control cut. Without
+    // the explicit pending-reset check, promotion could stale the original
+    // reset's retained sequence/epoch while permanently blocking new work.
+    assert!(!numerical.paused);
+    assert_eq!(
+        host.check_policy_forecast_replay(&candidate),
+        Err(JournalError::Contract(Error::Incomplete)),
+    );
+    assert_eq!(host.inspect(), before);
+    assert_eq!(host.learned_generation_inspection().unwrap(), numerical);
+    assert_eq!(host.action_consistency_snapshot().unwrap(), forecast);
+    assert_eq!(host.pending_learned_reset().unwrap().unwrap().intent, intent);
+    assert_eq!(bytes(&root), disk);
+}

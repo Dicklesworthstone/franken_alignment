@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-01 · Complete review portability and predeclared predictor policy domains
+
+- Export complete original helper inputs, evidence-view bindings and accepted
+  voting times in bounded canonical observed anchor/archive files; retain the
+  legacy policy pair and original refused/refinement outcomes.
+- Consume full or explicit legacy evidence in all four offline policy comparison
+  modes, including independently scored and finite calibration runs. Reject
+  malformed or substituted full evidence without a compact fallback.
+- Add exact predeclared policy domains to the native required raw/owned learned
+  predictor path, preserving one owner's evidence, numerical work, incident
+  state and source custody through independent governed promotion.
+- Add explicit /5 operator artifact admission. Ordinary live predictive-plus-
+  governor service composition remains excluded.
+- The portability/export/comparison work passed 32 scoped native tests. The
+  predictor transition has thirteen authored regression functions and source
+  review, but compilation/runtime remain pending after killed builds and an
+  unavailable execution environment. No qualification gate or bead closes.
+
 ## 2026-12-01 · Maintain learned accounting with numerical inference paused
 
 - Admit only original window registration and joint-qualified helper-weight

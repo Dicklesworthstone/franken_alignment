@@ -429,6 +429,7 @@ fn plan(
                 | "source_unavailable"
                 | "stale_campaign"
                 | "numerical_replay_unsupported"
+                | "forecast_unavailable"
                 | "numerical_replay_limit"
                 | "replay_limit"
                 | "operation_limit"

@@ -117,6 +117,11 @@ impl LearnedForecastModel {
     pub fn policy_generation(&self) -> u64 {
         self.model.policy_generation()
     }
+    pub(crate) fn for_policy_generation(&self, generation: u64) -> Self {
+        let mut model = self.clone();
+        model.model = self.model.for_policy_generation(generation);
+        model
+    }
     pub fn event(&self, payload: &[u8]) -> bool {
         self.model.event(payload)
     }

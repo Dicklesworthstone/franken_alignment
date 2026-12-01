@@ -335,6 +335,48 @@ fn promotion_receipt_binds_epoch_policy_cancellations_and_historical_retry() {
 }
 
 #[test]
+fn forecast_unavailable_is_only_a_closed_non_executable_policy_plan() {
+    let mut native = NativePromotion::new();
+    {
+        let mut host = native.supervisor.host_mut().unwrap();
+        let revision = host.revision();
+        host.fence(revision).unwrap();
+    }
+    let query = next(906);
+    let before = native.image();
+    let blocked = native.dispatch(&query);
+    let parsed = parse_response(blocked.as_bytes(), &query).unwrap();
+    let reason = field(
+        &parsed,
+        &["result", "value", "knowledge", "value", "block_reason"],
+    )
+    .as_str()
+    .unwrap();
+    assert!(matches!(reason, "stale_campaign" | "campaign_not_approved"));
+    // This is a client wire control derived from a genuine native closed plan.
+    // It does not assert a remote forecast failure. Native predictive promotion
+    // tests exercise the original cause and its unchanged numerical allowance.
+    let response = blocked.replace(
+        &format!("\"block_reason\":\"{reason}\""),
+        "\"block_reason\":\"forecast_unavailable\"",
+    );
+    assert_ne!(response, blocked);
+    validate_response(response.as_bytes(), &query).unwrap();
+    let action = encode_request(&native.command(906)).unwrap();
+    for forged in [
+        response.replace("\"can_promote\":false", "\"can_promote\":true"),
+        response.replace("\"action\":null", &format!("\"action\":{action}")),
+        response.replace("forecast_unavailable", "forecast_ready"),
+        response.replace("\"effect_authority\":false", "\"effect_authority\":true"),
+    ] {
+        assert_ne!(forged, response);
+        assert!(validate_response(forged.as_bytes(), &query).is_err());
+    }
+    assert_eq!(native.image(), before);
+    assert_eq!(native.grant.remaining_operations(), 1);
+}
+
+#[test]
 fn authenticated_plan_only_never_follows_its_action_and_checks_full_configured_scope() {
     for foreign_audience in [false, true] {
         let root = Directory::new();

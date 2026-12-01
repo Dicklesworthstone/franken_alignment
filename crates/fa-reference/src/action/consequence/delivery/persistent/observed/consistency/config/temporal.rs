@@ -13,6 +13,9 @@ impl FileConsistencyConfig {
     /// finish has its own later forecast after the original append receipt.
     /// Old configurations and the optional pre-output handle are unchanged.
     pub fn with_pre_output_forecast(self) -> Result<Self, Error> {
+        if let Some((inner, domain)) = self.policy_wrapped_inner()? {
+            return inner.with_pre_output_forecast()?.with_policy_domain(domain);
+        }
         if self.requires_pre_output_forecast() {
             return Err(Error::Duplicate);
         }

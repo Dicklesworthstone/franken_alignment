@@ -75,7 +75,16 @@ impl Machine {
                 {
                     return Err(Error::WrongState);
                 }
+                let domain = config.policy_domain();
+                if domain.is_some() && self.learned_contract()
+                    .and_then(|recipe| recipe.required_pre_output_forecast()) != Some(config.as_ref())
+                {
+                    return Err(Error::Binding);
+                }
                 self.broker.enable_action_consistency(config.build()?)?;
+                if let Some(domain) = domain {
+                    self.broker.enable_consistency_policy_domain(domain)?;
+                }
                 if let Some(layer) = config.hosted_residual_layer() {
                     self.broker.require_hosted_action_consistency(layer)?;
                 }
@@ -103,6 +112,12 @@ impl Machine {
                 {
                     return Err(Error::WrongState);
                 }
+                let domain = config.consistency().policy_domain();
+                if domain.is_some() && self.learned_contract()
+                    .and_then(|recipe| recipe.required_owned_pre_output_forecast()) != Some(config)
+                {
+                    return Err(Error::Binding);
+                }
                 if config.uses_owned_generation() {
                     self.broker
                         .enable_owned_learned_action_consistency_with_limits(
@@ -116,6 +131,9 @@ impl Machine {
                         config.lifetime_budget(),
                         config.max_retained_source_bytes(),
                     )?;
+                }
+                if let Some(domain) = domain {
+                    self.broker.enable_consistency_policy_domain(domain)?;
                 }
                 if let Some(profile) = config.consistency().stream_message_profile() {
                     self.broker.require_stream_message_consistency(profile)?;

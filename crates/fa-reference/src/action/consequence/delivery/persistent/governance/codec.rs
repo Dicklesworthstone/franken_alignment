@@ -16,12 +16,24 @@ pub(in super::super) fn encode(update: &PolicyUpdate) -> Result<Vec<u8>, Error> 
         update.operation(),
         update.expected_control_sequence(),
         update.expected_authority_epoch(),
-        update.policy().generation(),
     ] {
         w.u64(value)?;
     }
-    w.count(update.policy().nodes().len())?;
-    for node in update.policy().nodes() {
+    write_policy(&mut w, update.policy())?;
+    Ok(w.finish())
+}
+
+/// The same canonical policy syntax, without inventing an update operation.
+pub(in super::super) fn encode_policy(policy: &Policy) -> Result<Vec<u8>, Error> {
+    let mut w = Writer::new(MAX_UPDATE_BYTES);
+    write_policy(&mut w, policy)?;
+    Ok(w.finish())
+}
+
+fn write_policy(w: &mut Writer, policy: &Policy) -> Result<(), Error> {
+    w.u64(policy.generation())?;
+    w.count(policy.nodes().len())?;
+    for node in policy.nodes() {
         match node {
             Predicate::TargetIs(t) => {
                 w.u8(0)?;
@@ -78,7 +90,7 @@ pub(in super::super) fn encode(update: &PolicyUpdate) -> Result<Vec<u8>, Error> 
             }
         }
     }
-    Ok(w.finish())
+    Ok(())
 }
 
 fn index(r: &mut Reader<'_>) -> Result<usize, Error> {
@@ -98,6 +110,29 @@ pub(in super::super) fn decode(bytes: &[u8]) -> Result<PolicyUpdate, Error> {
     let operation = r.u64()?;
     let sequence = r.u64()?;
     let epoch = r.u64()?;
+    let policy = read_policy(&mut r)?;
+    r.end()?;
+    let update = PolicyUpdate::new(operation, sequence, epoch, policy)?;
+    if encode(&update)?.as_slice() != bytes {
+        return Err(Error::Binding);
+    }
+    Ok(update)
+}
+
+pub(in super::super) fn decode_policy(bytes: &[u8]) -> Result<Policy, Error> {
+    if bytes.len() > MAX_UPDATE_BYTES {
+        return Err(Error::Limit);
+    }
+    let mut r = Reader::new(bytes);
+    let policy = read_policy(&mut r)?;
+    r.end()?;
+    if encode_policy(&policy)?.as_slice() != bytes {
+        return Err(Error::Binding);
+    }
+    Ok(policy)
+}
+
+fn read_policy(r: &mut Reader<'_>) -> Result<Policy, Error> {
     let generation = r.u64()?;
     let count = r.count(MAX_POLICY_NODES)?;
     let mut nodes = Vec::new();
@@ -114,12 +149,12 @@ pub(in super::super) fn decode(bytes: &[u8]) -> Result<PolicyUpdate, Error> {
                 expected_version: r.u64()?,
                 generation: r.u64()?,
             }),
-            1 => Predicate::PayloadIs(literal(&mut r, &mut literals_left)?),
-            2 => Predicate::PayloadAtMost(index(&mut r)?),
+            1 => Predicate::PayloadIs(literal(r, &mut literals_left)?),
+            2 => Predicate::PayloadAtMost(index(r)?),
             3 => Predicate::UnitsAtMost(r.u64()?),
             4 => Predicate::ExactValue {
                 key: r.u64()?,
-                value: literal(&mut r, &mut literals_left)?,
+                value: literal(r, &mut literals_left)?,
             },
             5 => Predicate::Absent { key: r.u64()? },
             6 => Predicate::EmptyRange {
@@ -134,7 +169,7 @@ pub(in super::super) fn decode(bytes: &[u8]) -> Result<PolicyUpdate, Error> {
                     .try_reserve_exact(length)
                     .map_err(|_| Error::Limit)?;
                 for _ in 0..length {
-                    children.push(index(&mut r)?);
+                    children.push(index(r)?);
                 }
                 if tag == 7 {
                     Predicate::All(children)
@@ -144,19 +179,14 @@ pub(in super::super) fn decode(bytes: &[u8]) -> Result<PolicyUpdate, Error> {
             }
             9 => {
                 edges_left = edges_left.checked_sub(1).ok_or(Error::Limit)?;
-                Predicate::Not(index(&mut r)?)
+                Predicate::Not(index(r)?)
             }
             _ => return Err(Error::InvalidInput),
         });
     }
-    r.end()?;
     // The ORIGINAL constructor checks topological order, root reachability,
     // negative-range validity, source-read limits and all target fields.
-    let update = PolicyUpdate::new(operation, sequence, epoch, Policy::new(generation, nodes)?)?;
-    if encode(&update)?.as_slice() != bytes {
-        return Err(Error::Binding);
-    }
-    Ok(update)
+    Policy::new(generation, nodes)
 }
 
 #[cfg(test)]

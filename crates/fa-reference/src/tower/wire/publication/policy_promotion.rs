@@ -295,6 +295,7 @@ fn block_reason(reason: FilePolicyPromotionBlockReason) -> &'static str {
         FilePolicyPromotionBlockReason::NumericalReplayUnsupported => {
             "numerical_replay_unsupported"
         }
+        FilePolicyPromotionBlockReason::ForecastUnavailable => "forecast_unavailable",
         FilePolicyPromotionBlockReason::NumericalReplayLimit => "numerical_replay_limit",
         FilePolicyPromotionBlockReason::ReplayLimit => "replay_limit",
         FilePolicyPromotionBlockReason::OperationLimit => "operation_limit",

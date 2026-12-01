@@ -1,5 +1,40 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Predeclared policy domains for the original learned predictor
+
+The native required raw-residual and owned K/V predictor paths now accept an
+immutable domain of two to sixteen exact policies pinned in the original learned
+recipe before work. The original independent policy campaign and governor can
+select a declared successor through the paid supervisor promotion port at a
+settled forecast boundary. Only active model policy bindings change; historical
+predictions, evidence, spent jobs, learned numerical work, source custody,
+incident latches and charged effects survive. New publication still requires a
+fresh forecast, source evidence, native review and independent human key.
+
+The original recipe is the only installation path. Pending forecasts, numerical
+steps or resets, paused/unavailable owners, lost/crossed evidence, exhausted work,
+wrong exact policies and missing replay payment remain refusals. The canonical
+outer configuration preserves prior encodings and their byte bounds. Existing
+direct native promotion histories remain replayable without acquiring a new
+predictor binding. See [the native contract](docs/PREDICTIVE_POLICY_DOMAINS.md).
+
+The learned forecast artifact's explicit /5 policy_domain field uses the same
+exact bounded native type; null preserves earlier configuration bytes. This is
+artifact admission and a native API transition. The ordinary live learned
+service still excludes required-predictor plus policy-governor startup; that
+service composition is not supplied by this change.
+
+Thirteen regression definitions cover canonical wrapper compatibility, raw and
+owned publication/promotion/new-generation forecast lifecycles, independent
+evaluator retention, exact retries, anchored replay, legacy history, pending
+reset refusal, closed client plans and strict operator artifact admission.
+These new regressions have not executed. Two local library builds were killed
+before diagnostics; the execution environment became unavailable during the next
+attempt. The final source and tests were recovered from exact editing patches,
+independently reviewed and checkpointed through GitHub. No successful compiler,
+runtime, RCH, full-workspace, source-admission or production-qualification result
+is claimed for this transition, and no bead closes.
+
 ## 2026-12-01 · Maintain learned Andon accounting without resuming inference
 
 The original decoder admission predicate now permits immutable Andon window

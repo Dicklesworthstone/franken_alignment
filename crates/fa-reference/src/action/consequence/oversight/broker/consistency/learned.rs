@@ -53,6 +53,12 @@ pub(super) struct LearnedLane {
     reports: BTreeMap<u64, LearnedForecastReport>,
 }
 impl LearnedLane {
+    pub(super) fn model_for_policy(&self, generation: u64) -> LearnedForecastModel {
+        self.model.for_policy_generation(generation)
+    }
+    pub(super) fn select_policy_model(&mut self, model: LearnedForecastModel) {
+        self.model = model;
+    }
     pub(super) fn check_weight_promotion(&self) -> Result<(), Error> {
         if self.unreported_work {
             return Err(Error::Incomplete);

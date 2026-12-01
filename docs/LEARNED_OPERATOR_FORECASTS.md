@@ -250,6 +250,68 @@ definitions cover successful original publication, exact comparison, finite
 precision and byte failures, terminal containment and recovery substitution.
 Required RCH compilation and runtime execution remain pending.
 
+## Declare exact policy successors before startup
+
+`fa.learned-forecast/5` adds a required `policy_domain` field to the complete
+version-four artifact. It accepts either explicit `null` or an array of two to
+16 complete policies in strictly increasing generation order. For example, this
+fragment declares one original predicate and one possible tighter successor:
+
+```json
+{
+  "policy_domain": [
+    {
+      "generation": 1,
+      "nodes": [{ "op": "payload_at_most", "maximum": 64 }]
+    },
+    {
+      "generation": 2,
+      "nodes": [{ "op": "payload_at_most", "maximum": 32 }]
+    }
+  ]
+}
+```
+
+Each entry uses the existing supervisor policy grammar. The first must match
+the complete original policy, including all predicates and literals; matching
+its generation alone is insufficient. Subsequent entries fix the exact possible
+policy meanings under this predictor's declared calibration contract. This is
+operator provisioning data, not evidence that calibration was established.
+The native initial binding is checked before the original owner accepts work.
+No live request can add a policy or expand this domain later.
+
+A declared successor still needs the original complete policy replay campaign
+and independent governor approval. The paid promotion path also needs the
+original learned-recipe custody, sufficient numerical replay allowance and a
+settled predictor: no pending forecast, incomplete numerical step or reset,
+coverage loss, crossed likelihood evidence or exhausted work allowance. The
+policy transition updates the active raw or owned predictor's policy binding
+without replacing its source, probability table or evidence state. Original
+jobs, likelihood samples, incident history and spent numerical work survive.
+Fresh source evidence, forecast, committee review and human approval remain
+necessary for subsequent publication.
+
+Both `raw_residual` and `owned_learned_kv` preserve their original source and
+pre-output contract. Scalar precision, terminal Stop and the explicitly selected
+owned prompt reset retain their existing restrictions. Version five still
+requires `reset`, `terminal_stop` and `progressive`; `policy_domain: null` keeps
+the original single-policy predictor bytes. Versions one through four remain
+byte-compatible and cannot silently opt into this new domain. A recovery must
+supply the exact original domain and recipe, including after a successor has
+been selected; changing the domain is a different bootstrap contract.
+
+The current native API provides the governed transition described above. The
+ordinary live learned-service command still excludes required-predictor and
+policy-governor composition; version-five artifact admission does not remove
+that startup restriction. See [the native transition contract](PREDICTIVE_POLICY_DOMAINS.md).
+
+The operator admission regressions compare exact raw and owned native
+configuration bytes, preserve explicit-null compatibility and verify that wrong
+initial generations, incomplete or reordered inventories, excessive policies,
+duplicate fields and unknown predicates refuse before asset binding. These
+parser checks are distinct from native promotion, publication and recovery tests.
+Execution of this new transition and these parser cases remains pending.
+
 ## Runtime and recovery
 
 The supervisor keeps the consistency observer outside the source-only actor
