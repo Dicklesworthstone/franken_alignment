@@ -3,11 +3,29 @@
 use super::super::{Config, FileOversight, Loaded, Path, debug, fields, recipe};
 use fa_reference::action::consequence::delivery::persistent::observed::{
     guarded::anchored::FileHistoryAnchor,
-    replay::situation::FileSituationReplay,
+    replay::{FileReviewReplayCursor, situation::FileSituationReplay},
 };
 use std::path::PathBuf;
 
 impl Config {
+    /// Export uses the same independently loaded original numerical recipes as
+    /// the auditor. A recipe requiring an owned predictor has no generic fallback.
+    pub(crate) fn begin_learned_review_export(&self, path: &Path, round: u64,
+        anchor: &FileHistoryAnchor, checkpoint: &mut impl FnMut() -> Result<(), String>,
+    ) -> Result<FileReviewReplayCursor, String> {
+        checkpoint()?;
+        let loaded = recipe::load(path, self, false)?;
+        checkpoint()?;
+        let cursor = match loaded.generation.required_owned_pre_output_forecast() {
+            Some(predictor) => FileOversight::begin_read_review_replay_anchored_with_owned_learned_consistency(
+                &self.store, &self.profile, &loaded.generation, predictor, round, anchor),
+            None => FileOversight::begin_read_review_replay_anchored_with_learned_generation(
+                &self.store, &self.profile, &loaded.generation, round, anchor),
+        }.map_err(debug)?;
+        checkpoint()?;
+        Ok(cursor)
+    }
+
     /// Admit original assets without a live native roster, then bind them to one
     /// historical image. Caller checkpoints retain the invocation's ORIGINAL
     /// elapsed allowance; loading and one event remain cooperative boundaries.
