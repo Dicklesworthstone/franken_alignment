@@ -27,3 +27,22 @@ A selected native `Refined` completion returns `Incomplete`: its Congress comple
 without attempting policy application, which the current application result type
 cannot express. Earlier refinements remain part of full replay before a later
 applied review. No failed application is fabricated for an unattempted one.
+
+## Compare thresholds on a completed review
+
+A caller that retained an independent pre-vote `ObservedReviewAnchor` can use
+the existing read-only journal export to compare two threshold tables. The
+comparison includes the original full helper views and accepted phase times.
+
+```rust
+let replay = FileOversight::read_review_replay(directory, &profile, round)?;
+let (historical, candidate_decision) = replay.archive()
+    .replay_congress_thresholds(&retained_anchor, &candidate)?;
+let original_application = replay.application();
+```
+
+Use `historical.decision()` and `candidate_decision` for the paired comparison.
+Inspect `original_application` separately to determine what the controller
+actually applied. A review that reached Continue and then failed its application
+check still records that historical refusal under every candidate. The same
+comparison method accepts an observed archive from a live original review.

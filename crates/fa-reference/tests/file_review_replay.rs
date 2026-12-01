@@ -133,6 +133,16 @@ fn committed_stale_application_is_not_rewritten_as_an_applied_allow() {
     let replay = host.review_replay(101).unwrap();
     assert_eq!(replay.application(), &Err(Error::Stale));
     assert_eq!(replay.application_inputs(), Some(&changed));
+    let mut candidate = anchor.policy.congress.clone();
+    candidate.generation += 1;
+    candidate.continue_minimum = u64::MAX;
+    let (original, alternative) = replay
+        .archive()
+        .replay_congress_thresholds(&anchor, &candidate)
+        .unwrap();
+    assert_eq!(original.decision().consequence, Consequence::Continue);
+    assert_eq!(alternative.consequence, Consequence::HoldEffect);
+    assert_eq!(replay.application(), &Err(Error::Stale));
     assert_eq!(replay.archive().inputs.as_ref(), &input);
     assert_eq!(
         replay

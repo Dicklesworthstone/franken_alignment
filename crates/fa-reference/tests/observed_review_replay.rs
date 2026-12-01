@@ -320,3 +320,47 @@ fn archive_bounds_version_and_original_vote_verification_remain_mandatory() {
     changed.policy.transcript.reveals[0].verdict = Verdict::Deny;
     assert_eq!(changed.verify(&anchor), Err(Error::Binding));
 }
+
+#[test]
+fn threshold_comparison_checks_outer_view_identity_and_phase_times() {
+    let (anchor, archive) = archived();
+    let mut candidate = anchor.policy.congress.clone();
+    candidate.generation += 1;
+    candidate.continue_minimum = u64::MAX;
+    let (original, changed) = archive
+        .replay_congress_thresholds(&anchor, &candidate)
+        .unwrap();
+    assert_eq!(original, archive.verify(&anchor).unwrap());
+    assert_eq!(original.decision().consequence, Consequence::Continue);
+    assert_eq!(changed.consequence, Consequence::HoldEffect);
+
+    let mut foreign = anchor.clone();
+    foreign.inputs = Rc::new(fixture::inputs(
+        &anchor.policy.action,
+        b"changed helper input",
+    ));
+    // The inner policy archive is still identical. Its success cannot excuse
+    // the different actual packet expected by the independent custodian.
+    assert!(
+        archive
+            .policy
+            .replay_congress_thresholds(&foreign.policy, &candidate)
+            .is_ok()
+    );
+    assert_eq!(
+        archive.replay_congress_thresholds(&foreign, &candidate),
+        Err(Error::Binding)
+    );
+    let mut late = archive.clone();
+    late.reveal_times[0] = late.window.reveal_by;
+    assert_eq!(
+        late.replay_congress_thresholds(&anchor, &candidate),
+        Err(Error::Stale)
+    );
+    let mut unaccounted = archive;
+    unaccounted.commit_times.pop();
+    assert_eq!(
+        unaccounted.replay_congress_thresholds(&anchor, &candidate),
+        Err(Error::Binding)
+    );
+}

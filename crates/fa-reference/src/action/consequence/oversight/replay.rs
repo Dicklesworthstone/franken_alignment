@@ -8,6 +8,8 @@
 use super::{CommitteeInput, ObservedReceipt, ReviewWindow};
 use crate::Error;
 use crate::action::ElapsedTick;
+use crate::action::consequence::Decision;
+use crate::action::consequence::congress::CongressPolicy;
 use crate::action::consequence::gate::containment::session::policy::controller::{
     DecisionArchive, ReplayedDecision, ReviewAnchor,
 };
@@ -56,6 +58,28 @@ impl ObservedDecisionArchive {
     /// effect endpoint is read, and the result has no conversion to authority.
     /// Host clocks and the provenance of the expected anchor remain assumptions.
     pub fn verify(&self, expected: &ObservedReviewAnchor) -> Result<ReplayedDecision, Error> {
+        self.verify_with_policy(expected, || self.policy.verify(&expected.policy))
+    }
+
+    /// Compare thresholds on the original helper views and accepted voting
+    /// schedule. The candidate decision describes this review only. Durable
+    /// callers retain the separate historical application result.
+    pub fn replay_congress_thresholds(
+        &self,
+        expected: &ObservedReviewAnchor,
+        candidate: &CongressPolicy,
+    ) -> Result<(ReplayedDecision, Decision), Error> {
+        self.verify_with_policy(expected, || {
+            self.policy
+                .replay_congress_thresholds(&expected.policy, candidate)
+        })
+    }
+
+    fn verify_with_policy<T>(
+        &self,
+        expected: &ObservedReviewAnchor,
+        replay_policy: impl FnOnce() -> Result<T, Error>,
+    ) -> Result<T, Error> {
         if self.version != OBSERVED_ARCHIVE_VERSION {
             return Err(Error::InvalidInput);
         }
@@ -64,7 +88,7 @@ impl ObservedDecisionArchive {
         }
         // The original verifier bounds public policy/transcript collections and
         // reconstructs votes, observations, exact disqualifiers and the reducer.
-        let replayed = self.policy.verify(&expected.policy)?;
+        let replayed = replay_policy()?;
         if self.inputs != expected.inputs
             || self.input_revision != expected.input_revision
             || self.window != expected.window
