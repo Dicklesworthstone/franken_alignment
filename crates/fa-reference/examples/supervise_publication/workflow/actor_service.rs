@@ -101,6 +101,13 @@ pub(crate) fn shutdown_fleet(
     learned::fleet_command(args, output)
 }
 
+pub(crate) fn maintain_learned_andon_command(
+    args: &[String],
+    output: &mut impl std::io::Write,
+) -> Result<(), String> {
+    learned::maintenance_command(args, output)
+}
+
 /// The experiment owns its entire argv before any production option is removed.
 pub(crate) fn prompt_counterfactual_command(
     args: &[String],

@@ -287,6 +287,13 @@ pub(super) fn command_inputs(root: &Root, config: &Config, recipe: &Path,
         .replace("\"runtime_ms\": 120000", "\"runtime_ms\": 60000")
         .replace("\"poll_ms\": 10", "\"poll_ms\": 1")
         .replace("\"cleanup_ms\": 2000", "\"cleanup_ms\": 1000");
+    let source = ["alpha", "beta"].into_iter().fold(source, |source, member| {
+        source.replace(
+            &format!("\"cohort\": \"{member}\",\n      \"weight\": 5"),
+            &format!("\"cohort\": \"{member}\",\n      \"weight\": {}",
+                config.profile.delivery.congress.members[member].weight),
+        )
+    });
     let source = if config.profile.delivery.actor.profile().grade
         == fa_reference::action::consequence::gate::containment::RestartGrade::FunctionalRestart
     {

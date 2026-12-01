@@ -178,7 +178,10 @@ fn prepared(root: &Root, published: bool) -> Original {
 }
 
 fn prepared_profile(root: &Root, published: bool, joint: bool) -> Original {
-    let mut config = configured(root);
+    prepared_with_config(root, configured(root), published, joint)
+}
+
+fn prepared_with_config(root: &Root, mut config: Config, published: bool, joint: bool) -> Original {
     let path = native::write(root);
     evidence(root, &config, 1, true, false);
     let mut loaded = recipe::load(&path, &config, true).unwrap();

@@ -74,6 +74,121 @@ mutation boundary. A plan spends no mutation and cannot reserve its predecessor;
 entered original replay consumes the separately provisioned allowance. This
 change grants no new port or authority to an actor.
 
+## Run an explicit offline maintenance command
+
+The Linux `supervise_publication` executable provides a distinct offline command:
+
+```sh
+supervise_publication maintain-learned-andon CONFIG LEARNED_RECIPE ANDON_PROFILE \
+  register-window WINDOW_JSON \
+  --history-anchor /custody/before.bin \
+  --retain-history-anchor /custody/after-window.bin
+```
+
+The complete grammar is:
+
+```text
+maintain-learned-andon CONFIG LEARNED_RECIPE ANDON_PROFILE
+  register-window|promote REQUEST_JSON
+  --history-anchor INPUT --retain-history-anchor NEW_OUTPUT
+  [--topology-profile PROFILE]
+```
+
+It reopens an existing owner through the original historical recipe loader. The
+exact model/codec/recipe assets, original configuration, accounting contract,
+complete current window inventory and independent history remain required.
+Current policy, credential epoch, campaign and publication requirements are
+preserved. The command creates no actor, helper, human-review or evaluator
+listener, opens no live evidence, observed identity, live credential material or
+next-topology source, and never resumes generation.
+
+Window registration accepts the original marginal `/1` or joint `/2` Andon
+profile. The request uses the existing `fa.native-andon-window/1` schema:
+
+```json
+{
+  "schema_version": "fa.native-andon-window/1",
+  "window": 2,
+  "start": 100,
+  "end": 200,
+  "false_stops_allowed": 2,
+  "cost_per_stop": 9
+}
+```
+
+These numbers illustrate the shape. Supply the actual independently selected
+immutable budget in the original elapsed-clock domain. The command requires the
+configured Unix-millisecond clock domain; registration itself samples no clock
+and appends no Time. Existing overlaps and changed retries retain their original
+refusal behavior.
+
+After registration, add that exact budget to independently retained
+`current_windows` without changing `initial_windows`. Use the new history and
+selected source checkpoint for subsequent recovery. The existing
+[historical learned evaluator](LIVE_ANDON_EVALUATION.md) can then retry the
+original delayed label. Maintenance does not manufacture that label.
+
+When the original marginal and joint evidence qualifies, select the original
+joint `/2` profile and explicit promotion request:
+
+```sh
+supervise_publication maintain-learned-andon CONFIG LEARNED_RECIPE JOINT_ANDON_PROFILE \
+  promote PROMOTION_JSON \
+  --history-anchor /custody/after-labels.bin \
+  --retain-history-anchor /custody/after-promotion.bin
+```
+
+`PROMOTION_JSON` retains the `fa.native-andon-promotion/1` fields: `operation`,
+`expected_control_sequence`, `expected_authority_epoch` and
+`expected_evaluation_revision`. A new request names the actual predecessor after
+this invocation's original recovery Fence. Topology withdrawal can also advance
+authority; do not assume a uniform epoch delta. An exact acknowledged retry
+supplies its unchanged original request. The command does not rewrite expected
+counters or choose caller weights.
+
+Both operations use one-event original replay quanta and a deadline veto at
+Ready before the sole Fence. Promotion reuses the standalone native operator's
+transition: exact receipts require no new clock, while a new promotion performs
+original time and qualification checks. A final deadline check follows both
+retention attempts and output delivery. Late output cannot turn an expired
+invocation into success.
+
+### Retain topology and history together
+
+Append `--topology-profile PROFILE` for an already mediated owner. The profile
+must be the existing `fa.mediated-submit/2`, with a retained `source_checkpoint`
+matching `--history-anchor` and a distinct new `retain_checkpoint` output.
+Initial topology/inventory declarations remain required. Next-source paths are
+checked for custody conflicts but are neither opened nor certified.
+
+The pair must describe the complete canonical image. A genuine later journal
+event makes an older pair insufficient; the command refuses before numerical
+replay or Fence. The recovered observer remains unbound. Existing exact
+checkpoint methods carry only the allowed Fence/window or Fence/Time/promotion
+interval, with unchanged source documents, cumulative work and operation floor.
+Accounting maintenance cannot infer renewed source allowance or certification.
+
+### Interpret the acknowledged result
+
+The bounded result uses `fa.learned-andon-maintenance/1`:
+
+| Result fields | Meaning |
+| --- | --- |
+| `operation`, `outcome` | The selected operation and actual `applied`, `already_applied` or `refused` result. |
+| `journal_revision`, `control_sequence`, `authority_epoch`, `evaluation_revision` | Original acknowledged counters as decimal strings. |
+| `history_anchor_retained` | Whether the independent successor history export succeeded. |
+| `topology_checkpoint_retained`, `source_checkpoint_revision` | Separate source-export result and captured cut; `null` when topology is unselected. |
+| `paused`, `pending_numerical_step`, `sampled_draws`, `admitted_tokens` | Original numerical observations, including cumulative admitted work. These values grant no resume authority. |
+| `charged`, `reserved`, `executions` | Original effect accounting as decimal strings. |
+| `promotion` | Metadata from the original receipt, present only for applied or exact-retried promotion. |
+
+A healthy refusal after Fence still retains its acknowledged successor. An
+operation can apply while one export or final output fails; preserve the exit
+status, result, original store and every successful archive. A missing member
+of a selected pair remains incomplete custody. Both outputs are attempted and
+the mutation is never retried automatically. Poisoned persistence reports an
+unconfirmed outcome and exports no stale in-memory successor.
+
 ## Verification status
 
 Eight authored regression definitions exercise the original numerical owner and
@@ -83,6 +198,11 @@ exact retries and another anchored recovery. Other cases check window-port
 preflight/mutation agreement, pending numerical and reset states, Stop, current
 time and exact predecessor requirements, marginal-only accounting, both raw and
 owned predictors, and a quiescent source-native decoder.
+
+Seven operator regression definitions use original learned historical and mediated fixtures for
+maintenance, delayed independent labels, qualified promotion, complete-cut
+refusal and output/deadline failures. Authored tests and source inspection remain
+distinct from runtime qualification.
 
 Independent source review and Rust grammar/whitespace checks do not establish
 runtime execution. Required RCH compilation, tests, formatting, Clippy and the

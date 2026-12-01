@@ -1,5 +1,7 @@
 //! Actual historical evaluation keeps the original source work without opening
 //! next-source files or reissuing actor, helper or human publication services.
+#[path = "history/maintenance.rs"]
+mod maintenance_tests;
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::{
     observed::decoder::learned::FileLearnedInspection, requests::FileRequestStatus,

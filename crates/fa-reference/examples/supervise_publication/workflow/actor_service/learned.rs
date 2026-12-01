@@ -71,6 +71,11 @@ pub(super) fn fleet_command(args: &[String], output: &mut impl Write) -> Result<
     fleet::command(args, output)
 }
 
+/// Offline accounting uses the complete original numerical and guard recipe.
+pub(super) fn maintenance_command(args: &[String], output: &mut impl Write) -> Result<(), String> {
+    evaluation::maintenance::command(args, output)
+}
+
 /// Independent experiment assets never enter the live owner/recovery grammar.
 pub(super) fn prompt_counterfactual_command(args: &[String], output: &mut impl Write) -> Result<(), String> {
     prompt_counterfactual::command(args, output)

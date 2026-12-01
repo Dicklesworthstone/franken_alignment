@@ -1,5 +1,12 @@
 # Native Andon operator
 
+For an original learned numerical owner, use the separate
+[`supervise_publication maintain-learned-andon` command](LEARNED_OFFLINE_ANDON.md#run-an-explicit-offline-maintenance-command).
+It reuses the complete learned recipe and original accounted recovery for window
+registration or joint-qualified promotion while inference stays paused, including
+explicit paired topology custody. The event-only commands below keep their own
+recovery contracts.
+
 For evaluation alongside a running ordinary Tower publication service, use the
 [live Andon/evaluator composition](LIVE_ANDON_EVALUATION.md). Its separate
 `evaluator-assess` client reuses the exact native assessment contract and peer

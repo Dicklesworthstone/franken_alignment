@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-01 · Expose complete offline learned Andon maintenance
+
+- Add explicit window registration and joint-qualified promotion commands using
+  the original historical learned recipe and complete accounted recovery.
+- Preserve optional exact topology/history custody without opening next-source
+  files, renewing work, resuming inference or starting publication services.
+- Share the native promotion transaction and exact retry law; report actual
+  mutation outcomes and independent retention status, including late output.
+- Add seven original-owner command regressions. Required RCH compilation and runtime
+  qualification remain pending; no bead or gate closes.
+
 ## 2026-12-01 · Complete review portability and predeclared predictor policy domains
 
 - Export complete original helper inputs, evidence-view bindings and accepted

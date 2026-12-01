@@ -3,6 +3,8 @@
 //! and review. A late label never reruns either or supplies an effect key.
 #[path = "evaluation/history.rs"]
 pub(super) mod history;
+#[path = "evaluation/maintenance.rs"]
+pub(super) mod maintenance;
 #[path = "evaluation/mediated.rs"]
 mod mediated;
 #[path = "evaluation/recovery.rs"]

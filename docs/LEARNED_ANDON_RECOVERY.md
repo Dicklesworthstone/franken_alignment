@@ -96,6 +96,9 @@ promotion while remaining paused](LEARNED_OFFLINE_ANDON.md). Pending numerical
 steps/resets, stopped or suspended owners and predictive recipes cannot use
 that exception. Complete accounting and independent recovery custody remain
 required; maintenance never refunds an Unknown effect or resumes inference.
+The explicit `supervise_publication maintain-learned-andon` command exposes this
+workflow with the original recipe/accounting profile, independent history and
+optional exact paired source checkpoint. It does not start a publication service.
 
 Pending and censored cases, independent labels, lifetime false stops, complete
 windows, full-width costs and incident support survive recovery. A subsequent

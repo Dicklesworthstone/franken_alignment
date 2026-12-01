@@ -500,7 +500,10 @@ registration supplies no label or incident closure. See the
 
 After exact learned recovery, a numerically quiescent nonpredictive owner can
 also [maintain its original Andon windows and joint-qualified helper weights
-while inference remains paused](LEARNED_OFFLINE_ANDON.md). Retain the complete
+while inference remains paused](LEARNED_OFFLINE_ANDON.md). Use the explicit
+`supervise_publication maintain-learned-andon CONFIG RECIPE ANDON_PROFILE
+register-window|promote REQUEST_JSON` command with independent input/output
+history and an exact paired topology profile when required. Retain the complete
 successor window inventory and history; maintenance does not resume generation,
 settle an Unknown effect or provide a publication key.
 

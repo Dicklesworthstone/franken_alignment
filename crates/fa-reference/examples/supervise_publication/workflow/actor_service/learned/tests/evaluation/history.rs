@@ -2,6 +2,8 @@
 //! Fixture models test custody and publication causality, not detector quality.
 #[path = "history/governed.rs"]
 mod governed_tests;
+#[path = "history/maintenance.rs"]
+mod maintenance_tests;
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::{
     observed::decoder::learned::FileLearnedInspection,
@@ -24,15 +26,33 @@ fn prepared_history(root: &Root, hold: bool) -> Historical {
 }
 
 fn prepared_history_profile(root: &Root, hold: bool, joint: bool) -> Historical {
+    prepared_history_window(root, hold, joint, false)
+}
+
+fn prepared_history_window(root: &Root, hold: bool, joint: bool, missing_window: bool) -> Historical {
     let mut config = configured(root);
     let path = fixture::write(root, if hold { b"hold".as_slice() } else { b"allow".as_slice() });
     evidence(root, &config, 1, true, false);
     let mut loaded = recipe::load(&path, &config, true).unwrap();
     let actor = peers::actor_profile(root, &config, loaded.request);
-    let (selected, accounting) = super::super::selected_profile(
+    let (mut selected, accounting) = super::super::selected_profile(
         root, &config, &mut loaded, &actor,
         std::process::id().checked_add(100_000).unwrap(), joint,
     );
+    if missing_window {
+        // Keep the exact original configuration and parser, but end the first
+        // immutable window before the real review at tick 1000. Registering
+        // the missing window later must repair the original delayed label.
+        let settings = andon_settings::Settings::read(&accounting).unwrap();
+        let end = settings.windows[0].end;
+        let content = fs::read_to_string(&accounting).unwrap()
+            .replace(&format!("\"end\": {end}"), "\"end\": 900");
+        fs::write(&accounting, content).unwrap();
+        let (_, options) = evaluation::take_options(
+            &super::super::args(root, &accounting, &root.0.join("evaluator.json")), None,
+        ).unwrap();
+        selected = options.unwrap().read().unwrap();
+    }
     let ((mut host, reviewer, observer, identity), evaluator) =
         selected.create(&config, &loaded).unwrap();
     assert!(observer.is_none() && identity.is_none());

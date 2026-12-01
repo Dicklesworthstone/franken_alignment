@@ -1,5 +1,30 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Operate offline learned Andon maintenance with exact custody
+
+`supervise_publication maintain-learned-andon` now connects immutable window
+registration and original joint-qualified helper-weight promotion to the complete
+historical learned recipe and sealed accounted recovery. It preserves exact
+guards, current policy, credentials, campaigns, publication, accounting inventory
+and independent history. No actor/helper/evaluator service, live source acquisition
+or numerical resume is started.
+
+Optional topology requires the exact current `/2` source/history pair before any
+replay. Its original observer remains unbound and retains only the permitted
+maintenance suffix with unchanged source spending. Both successor exports are
+attempted independently after healthy success or refusal, while poisoned writes
+produce no stale pair. The bounded result preserves applied/retried/refused
+outcomes, actual accounting and separate archive statuses. Final delivery that
+exceeds the configured deadline returns failure without undoing completed custody
+or repeating the mutation.
+
+Seven original-owner command regressions exercise maintenance, delayed labels,
+qualified promotion and causal custody/output failures. Independent source review
+and grammar/whitespace checks do not establish execution; required RCH
+compilation, runtime tests, formatting, Clippy and the full gate remain pending
+because the launcher is unavailable. No bead or gate closes. See the
+[offline learned operator recipe](docs/LEARNED_OFFLINE_ANDON.md#run-an-explicit-offline-maintenance-command).
+
 ## 2026-12-01 · Predeclared policy domains for the original learned predictor
 
 The native required raw-residual and owned K/V predictor paths now accept an
