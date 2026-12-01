@@ -23,6 +23,7 @@ use crate::action::consequence::gate::{ControlReceipt, TargetCeiling};
 use crate::action::consequence::{Consequence, Decision};
 use crate::action::{FrozenAction, MAX_REQUIRED_WITNESSES, MAX_WITNESS_BYTES};
 use crate::reducer::{MAX_IDENTIFIER_BYTES, MAX_VOTES, Reduction};
+use crate::round::Round;
 use crate::{Error, Judgment, ReadWitness, Snapshot};
 use std::collections::BTreeMap;
 
@@ -90,6 +91,37 @@ impl ReplayedDecision {
 
 impl DecisionArchive {
     pub fn verify(&self, expected: &ReviewAnchor) -> Result<ReplayedDecision, Error> {
+        Ok(self.verify_round(expected)?.0)
+    }
+
+    /// Replay the archived ballots with a different set of decision thresholds.
+    /// Both decisions use the original evidence, weights, cohort caps, mandatory
+    /// member outcomes and exact disqualifiers. No helper or controller is invoked.
+    pub fn replay_congress_thresholds(
+        &self,
+        expected: &ReviewAnchor,
+        candidate: &CongressPolicy,
+    ) -> Result<(ReplayedDecision, Decision), Error> {
+        candidate.validate()?;
+        if candidate.generation <= expected.congress.generation {
+            return Err(Error::Stale);
+        }
+        if candidate.members != expected.congress.members
+            || candidate.caps != expected.congress.caps
+        {
+            return Err(Error::Binding);
+        }
+        let (baseline, round) = self.verify_round(expected)?;
+        let alternative = evaluate_round(
+            &round,
+            candidate,
+            baseline.evaluation().result() == Truth::Violated,
+            expected.contradiction,
+        )?;
+        Ok((baseline, alternative.decision()))
+    }
+
+    fn verify_round(&self, expected: &ReviewAnchor) -> Result<(ReplayedDecision, Round), Error> {
         if self.version != DECISION_ARCHIVE_VERSION {
             return Err(Error::InvalidInput);
         }
@@ -161,13 +193,14 @@ impl DecisionArchive {
         {
             return Err(Error::Binding);
         }
-        Ok(ReplayedDecision {
+        let replayed = ReplayedDecision {
             decision: reduced.decision(),
             evaluation,
             tally: reduced.tally().clone(),
             missing: reduced.missing().to_vec(),
             abstained: reduced.abstained().to_vec(),
-        })
+        };
+        Ok((replayed, round))
     }
 
     /// Bind a replayed judgment to the reported control transition. This checks

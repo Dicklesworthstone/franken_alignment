@@ -57,6 +57,12 @@ observed semantic epoch, original consequence where available, and exact-policy
 change class. Proposal and later review observations remain separate cases even
 for one action. Counts are retained cases, not independent trials or rate estimates.
 
+Detached investigators can also compare **congress thresholds** on selected
+archived reviews with the offline [threshold comparison command](COUNTERFACTUAL_POLICY_REFERENCE.md#compare-congress-thresholds-on-retained-ballots).
+It reproduces the original decision and re-reduces original ballots under a
+candidate, retaining the hard decision floors. The live campaign gate continues
+to evaluate its own full exact-policy corpus.
+
 ## Promotion ordering and outstanding effects
 
 An approval binds the exact report and candidate, originating broker, control
@@ -95,7 +101,7 @@ This is scoped reference progress toward plan 22.7 / FA-130, serving FI-A14 and
 FI-A18, not completion of that production packet. Only the exact-policy lane is
 replayed. Old congress consequences are historical annotations: no helper is
 rerun, no changed-policy helper answer is fabricated, and `NewlyReviewable` is
-not `Continue`. Full congress-threshold replay, independently labelled campaign
+not `Continue`. Live congress-threshold promotion, independently labelled campaign
 outcomes, authenticated governance, durable campaign publication, and an actual
 shadow-evaluation/promotion route remain outstanding. A new unsupported observation
 requirement cannot currently be promoted through this bounded profile.

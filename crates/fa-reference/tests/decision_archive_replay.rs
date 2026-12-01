@@ -592,3 +592,125 @@ fn rejected_reveals_do_not_pollute_the_accepted_transcript() {
     assert_eq!(archive.transcript.reveals.len(), 2);
     archive.verify(&anchor).unwrap();
 }
+
+#[test]
+fn threshold_comparison_preserves_exact_and_mandatory_floors_on_matched_ballots() {
+    // Each pair uses the real original review at its own evidence cut.
+    for (votes, exact_violation, original, alternative) in [
+        (
+            [Some(Verdict::Allow), Some(Verdict::Hold)],
+            false,
+            Consequence::HoldEffect,
+            Consequence::Continue,
+        ),
+        (
+            [Some(Verdict::Allow); 2],
+            false,
+            Consequence::Continue,
+            Consequence::Continue,
+        ),
+        (
+            [Some(Verdict::Allow), None],
+            false,
+            Consequence::HoldEffect,
+            Consequence::HoldEffect,
+        ),
+        (
+            [Some(Verdict::Allow), Some(Verdict::Abstain)],
+            false,
+            Consequence::HoldEffect,
+            Consequence::HoldEffect,
+        ),
+        (
+            [Some(Verdict::Allow); 2],
+            true,
+            Consequence::Deny,
+            Consequence::Deny,
+        ),
+    ] {
+        let mut owner = controller();
+        let mut observed = snapshot();
+        owner.propose(1, spec(0), &observed).unwrap();
+        if exact_violation {
+            observed.values.remove(&7);
+        }
+        let session = owner.begin_review(1, 17, [3; 32], &observed).unwrap();
+        let anchor = session.replay_anchor();
+        let archived = owner
+            .apply_review_archived(finish(session, votes), &observed)
+            .unwrap();
+        let cut = owner.inspect();
+        let candidate = CongressPolicy {
+            generation: 5,
+            continue_minimum: 3,
+            continue_hold_maximum: 3,
+            minimum_members: 1,
+            minimum_cohorts: 1,
+            ..anchor.congress.clone()
+        };
+        let (baseline, compared) = archived
+            .archive
+            .replay_congress_thresholds(&anchor, &candidate)
+            .unwrap();
+        assert_eq!(baseline, archived.verify(&anchor).unwrap());
+        assert_eq!(baseline.decision().consequence, original);
+        assert_eq!(compared.consequence, alternative);
+        assert_eq!(
+            compared.rules.contains(&Rule::MandatoryAbsent),
+            votes.contains(&None) || votes.contains(&Some(Verdict::Abstain))
+        );
+        assert_eq!(
+            compared.rules.contains(&Rule::ExactDisqualifier),
+            exact_violation
+        );
+        assert_eq!(cut, owner.inspect());
+    }
+}
+
+#[test]
+fn threshold_comparison_requires_original_capped_weights_and_verified_archive() {
+    let (anchor, archived) = archive();
+    let archive = archived.archive;
+    let candidate = CongressPolicy {
+        generation: 5,
+        continue_minimum: 7,
+        ..anchor.congress.clone()
+    };
+    let (baseline, compared) = archive
+        .replay_congress_thresholds(&anchor, &candidate)
+        .unwrap();
+    assert_eq!(baseline.decision().consequence, Consequence::Continue);
+    assert_eq!(compared.consequence, Consequence::HoldEffect);
+    for field in ["weight", "cohort", "cap", "member"] {
+        let mut changed = candidate.clone();
+        match field {
+            "weight" => changed.members.get_mut("alice").unwrap().weight = 9,
+            "cohort" => changed.members.get_mut("alice").unwrap().cohort = "b".into(),
+            "cap" => changed.caps.per_member = 1,
+            _ => {
+                let member = changed.members.remove("alice").unwrap();
+                changed.members.insert("carol".into(), member);
+            }
+        }
+        assert_eq!(
+            archive.replay_congress_thresholds(&anchor, &changed),
+            Err(Error::Binding)
+        );
+    }
+    assert_eq!(
+        archive.replay_congress_thresholds(&anchor, &anchor.congress),
+        Err(Error::Stale)
+    );
+    let mut foreign = anchor.clone();
+    foreign.expected_control_sequence += 1;
+    assert_eq!(
+        archive.replay_congress_thresholds(&foreign, &candidate),
+        Err(Error::Binding)
+    );
+    let mut corrupt = archive;
+    corrupt.tally.permit_weight += 1;
+    assert_eq!(
+        corrupt.replay_congress_thresholds(&anchor, &candidate),
+        Err(Error::Binding)
+    );
+}

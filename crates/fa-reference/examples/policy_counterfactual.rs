@@ -1,6 +1,9 @@
-//! Offline reference-only payload experiment. Explicit input files only; no
+//! Offline reference-only payload and congress threshold experiments. No
 //! controller construction, network, output-file mutation or effect dispatch.
 #![forbid(unsafe_code)]
+
+#[path = "policy_counterfactual/congress.rs"]
+mod congress;
 
 use fa_reference::action::MAX_PAYLOAD_BYTES;
 use fa_reference::action::consequence::experiment::{
@@ -43,10 +46,25 @@ fn read_file(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
 }
 
 fn run() -> Result<(), String> {
-    let args: Vec<_> = env::args_os().skip(1).take(4).collect();
+    let args: Vec<_> = env::args_os()
+        .skip(1)
+        .take(3 + 2 * congress::MAX_CASES)
+        .collect();
+    if args
+        .first()
+        .is_some_and(|arg| arg == "--congress-thresholds")
+        && args.len() != 3
+    {
+        let report = congress::compare(&args[1..])?;
+        return io::stdout()
+            .lock()
+            .write_all(report.as_bytes())
+            .map_err(|error| error.to_string());
+    }
     if args.len() != 3 {
         return Err(
-            "usage: policy_counterfactual ANCHOR.bin ARCHIVE.bin REPLACEMENT_PAYLOAD".to_owned(),
+            concat!("usage: policy_counterfactual ANCHOR.bin ARCHIVE.bin REPLACEMENT_PAYLOAD",
+                    " | --congress-thresholds CONFIG.json ANCHOR.bin ARCHIVE.bin [ANCHOR.bin ARCHIVE.bin ...]").to_owned(),
         );
     }
     let anchor_bytes = read_file(Path::new(&args[0]), MAX_ARCHIVE_BYTES)?;

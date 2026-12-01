@@ -126,3 +126,60 @@ judgments after changed inputs) and section 12 (paired interventions without a
 persuasion channel), grounded in FI-A16 and FI-I11. It does not establish H5,
 execute transformer counterfactuals, authenticate providers, supply durable
 experiment storage or satisfy the full production experiment/rehearsal packets.
+
+## Compare congress thresholds on retained ballots
+
+The same executable can compare a candidate set of thresholds across up to 64
+independently anchored reviews from one run scope, exact policy and original
+congress policy. Each reported pair uses the original commit/reveal round on
+both sides. This answers questions such as “which previously held reviews
+would now reach Continue?” before any live policy decision.
+
+Save the eight numeric parameters with the following schema tag. The expected
+generation must match the original congress. Select a newer generation for the
+candidate and supply the complete thresholds, including any you want to keep.
+
+```json
+{
+  "schema_version": "fa.congress-threshold-replay/1",
+  "expected_congress_generation": 4,
+  "candidate_congress_generation": 5,
+  "continue_minimum": 3,
+  "continue_hold_maximum": 3,
+  "narrow_at": 4,
+  "suspend_at": 6,
+  "minimum_members": 1,
+  "minimum_cohorts": 1
+}
+```
+
+```sh
+cargo run --locked -p fa-reference --example policy_counterfactual -- \
+  --congress-thresholds candidate.json \
+  first-anchor.bin first-decision.bin second-anchor.bin second-decision.bin
+```
+
+Retain each pre-vote `ReviewAnchor` independently of the corresponding
+`DecisionArchive`. The command decodes the binary pair, verifies the complete
+historical decision and tally, and runs the existing congress reducer again
+with the candidate thresholds. Membership, cohort assignments, weights and
+caps stay bound to the original anchor. Absent mandatory votes, abstentions,
+exact disqualifiers and contradictions still impose their original floors.
+
+The summary counts reviews, changed consequences, transitions to Continue and
+transitions away from Continue. The rows include round, attempt, control
+predecessor, both consequences and governing rules, capped vote weights, and
+missing and abstaining counts. A duplicate round, repeated predecessor, mixed
+baseline, failed verification or resource limit fails the entire comparison.
+Each binary file has a 2 MiB ceiling and the corpus has a 32 MiB ceiling.
+
+The investigator selects the corpus. These counts describe those reviews only.
+Archive consistency depends on the separately retained anchor. Measuring false
+alarms or detection rates requires independent outcome labels. Estimating how
+helpers would respond to different evidence requires fresh judgments. Live
+promotion continues to use its own corpus and approval requirements.
+
+Rust callers can use `DecisionArchive::replay_congress_thresholds` directly.
+It returns the verified historical replay and the candidate decision. The API
+checks the original member, cohort, weight and cap bindings even when the caller
+constructs the candidate congress policy directly.
