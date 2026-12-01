@@ -269,11 +269,56 @@ fn exports_original_portable_capsules_beside_live_owner_and_retains_application_
         archive.verify(&anchor).unwrap().decision().consequence,
         Consequence::Continue
     );
+    let observed_anchor =
+        portable::decode_anchor(&fs::read(directory.join("observed-anchor.bin")).unwrap()).unwrap();
+    let observed_bytes = fs::read(directory.join("observed-decision.bin")).unwrap();
+    let observed = portable::decode_archive(&observed_bytes).unwrap();
+    assert_eq!(observed_anchor, original_anchor);
+    assert_eq!(&observed, f.host.review_replay(101).unwrap().archive());
+    assert_eq!(observed.inputs.as_ref(), &inputs);
+    // Verify against the independently retained pre-vote anchor, not a new
+    // anchor reconstructed from the decoded archive itself.
+    assert_eq!(
+        portable::verify_archive_bytes(&observed_bytes, &original_anchor)
+            .unwrap()
+            .decision()
+            .consequence,
+        Consequence::Continue
+    );
+    assert_eq!(
+        record.get("schema_version").and_then(Json::as_str),
+        Some("fa.review-export/2")
+    );
+    assert_eq!(
+        record.get("full_input_archive_exported"),
+        Some(&Json::Bool(true))
+    );
+    for name in [
+        "anchor.bin",
+        "decision.bin",
+        "observed-anchor.bin",
+        "observed-decision.bin",
+    ] {
+        assert_eq!(
+            record
+                .get("files")
+                .unwrap()
+                .get(name)
+                .and_then(Json::as_u64),
+            Some(fs::metadata(directory.join(name)).unwrap().len())
+        );
+    }
     assert_eq!(
         fs::metadata(&directory).unwrap().permissions().mode() & 0o777,
         0o700
     );
-    for name in ["anchor.bin", "decision.bin", "manifest.json"] {
+    for name in [
+        "anchor.bin",
+        "decision.bin",
+        "observed-anchor.bin",
+        "observed-decision.bin",
+        "manifest.json",
+    ] {
         assert_eq!(
             fs::metadata(directory.join(name))
                 .unwrap()
@@ -329,6 +374,15 @@ fn continue_with_stale_application_is_exported_as_refused_without_changing_histo
         record.get("application_inputs").and_then(Json::as_str),
         Some("changed")
     );
+    let exported =
+        portable::decode_archive(&fs::read(directory.join("observed-decision.bin")).unwrap())
+            .unwrap();
+    assert_eq!(exported.inputs.as_ref(), &inputs);
+    assert_ne!(exported.inputs.as_ref(), &changed);
+    let mut wrong_anchor =
+        portable::decode_anchor(&fs::read(directory.join("observed-anchor.bin")).unwrap()).unwrap();
+    wrong_anchor.inputs = std::rc::Rc::new(changed);
+    assert_eq!(exported.verify(&wrong_anchor), Err(Error::Binding));
     assert_eq!(f.files(), files);
 }
 
@@ -440,6 +494,54 @@ fn cancelled_export_has_no_complete_marker_and_stdout_failure_does_not_retry_or_
 }
 
 #[test]
+fn every_capsule_must_finish_before_export_is_marked_complete() {
+    let mut f = Fixture::new();
+    let inputs = f.begin();
+    f.host
+        .finish_review(f.host.revision(), 101, Some(&inputs), snapshot())
+        .unwrap()
+        .unwrap();
+    let review = FileReviewCompletion::Applied(f.host.review_replay(101).unwrap());
+    let bundle = Bundle::encode(&review, f.host.revision()).unwrap();
+    let names = [
+        "anchor.bin",
+        "decision.bin",
+        "observed-anchor.bin",
+        "observed-decision.bin",
+    ];
+    for stop_after in 1..=names.len() {
+        let directory = f.root.join(format!("partial-{stop_after}"));
+        let mut checkpoints = 0;
+        let error = bundle
+            .write_new(&directory, &mut || {
+                checkpoints += 1;
+                if checkpoints == stop_after + 1 {
+                    Err("injected interruption between capsules".into())
+                } else {
+                    Ok(())
+                }
+            })
+            .unwrap_err();
+        assert!(error.contains("incomplete"));
+        assert!(!directory.join("manifest.json").exists());
+        for (index, name) in names.iter().enumerate() {
+            assert_eq!(directory.join(name).exists(), index < stop_after);
+        }
+    }
+    let directory = f.root.join("complete-capsules");
+    bundle.write_new(&directory, &mut || Ok(())).unwrap();
+    assert_eq!(
+        fs::read(directory.join("manifest.json")).unwrap(),
+        bundle.manifest.as_bytes()
+    );
+    let exported =
+        portable::decode_archive(&fs::read(directory.join("observed-decision.bin")).unwrap())
+            .unwrap();
+    assert_eq!(&exported, review.archive());
+    assert!(exported.verify(review.anchor()).is_ok());
+}
+
+#[test]
 fn complete_grammar_rejects_live_flags_and_noncanonical_rounds_before_reads() {
     for args in [
         vec![],
@@ -470,33 +572,64 @@ fn complete_grammar_rejects_live_flags_and_noncanonical_rounds_before_reads() {
 fn late_sync_or_flush_reports_elapsed_failure_without_erasing_a_completed_export() {
     let mut f = Fixture::new();
     let inputs = f.begin();
-    f.host.finish_review(f.host.revision(), 101, Some(&inputs), snapshot()).unwrap().unwrap();
+    f.host
+        .finish_review(f.host.revision(), 101, Some(&inputs), snapshot())
+        .unwrap()
+        .unwrap();
     let retained = f.anchor();
     let state = f.host.inspect();
     let directory = f.root.join("late-sync");
     let mut out = Vec::new();
     let error = command_with_elapsed(&f.args(&retained, &directory), &mut out, &mut || {
-        if directory.join("manifest.json").exists() { Duration::MAX } else { Duration::ZERO }
-    }).unwrap_err();
+        if directory.join("manifest.json").exists() {
+            Duration::MAX
+        } else {
+            Duration::ZERO
+        }
+    })
+    .unwrap_err();
     assert!(error.contains("completed archive remains"));
     assert!(error.contains("no report was emitted"));
     assert!(out.is_empty());
-    assert_eq!(manifest(&fs::read(directory.join("manifest.json")).unwrap()).get("status").and_then(Json::as_str), Some("complete"));
+    assert_eq!(
+        manifest(&fs::read(directory.join("manifest.json")).unwrap())
+            .get("status")
+            .and_then(Json::as_str),
+        Some("complete")
+    );
 
-    struct LateFlush<'a> { completed: &'a std::cell::Cell<bool>, bytes: Vec<u8> }
+    struct LateFlush<'a> {
+        completed: &'a std::cell::Cell<bool>,
+        bytes: Vec<u8>,
+    }
     impl Write for LateFlush<'_> {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.bytes.extend_from_slice(bytes); Ok(bytes.len())
+            self.bytes.extend_from_slice(bytes);
+            Ok(bytes.len())
         }
-        fn flush(&mut self) -> io::Result<()> { self.completed.set(true); Ok(()) }
+        fn flush(&mut self) -> io::Result<()> {
+            self.completed.set(true);
+            Ok(())
+        }
     }
     let completed = std::cell::Cell::new(false);
-    let mut sink = LateFlush { completed: &completed, bytes: Vec::new() };
+    let mut sink = LateFlush {
+        completed: &completed,
+        bytes: Vec::new(),
+    };
     let directory = f.root.join("late-flush");
     let error = command_with_elapsed(&f.args(&retained, &directory), &mut sink, &mut || {
-        if completed.get() { Duration::MAX } else { Duration::ZERO }
-    }).unwrap_err();
+        if completed.get() {
+            Duration::MAX
+        } else {
+            Duration::ZERO
+        }
+    })
+    .unwrap_err();
     assert!(error.contains("report was already emitted"));
-    assert_eq!(fs::read(directory.join("manifest.json")).unwrap(), sink.bytes);
+    assert_eq!(
+        fs::read(directory.join("manifest.json")).unwrap(),
+        sink.bytes
+    );
     assert_eq!(f.host.inspect(), state);
 }

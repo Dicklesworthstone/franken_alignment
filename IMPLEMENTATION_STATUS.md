@@ -1,5 +1,26 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Portable complete original reviews
+
+The original observed review now has a bounded canonical binary format. It
+retains every actual helper input, evidence-view binding and accepted phase time,
+reconstructs through the native capture constructor, and verifies against an
+independently supplied full pre-vote anchor. It cannot issue permission or
+establish source truth. Export-review now writes both this full pair and the
+unchanged legacy policy pair under a private `/2` export manifest; the complete
+marker follows all four synced capsules. Historical refused applications and
+refinement-only completions stay distinct. See the [format contract](docs/FULL_INPUT_REVIEW_ARCHIVE.md)
+and [operator export](docs/REVIEW_EXPORT.md).
+
+The full reference library built on nightly-2026-09-08. Eight original native
+portable-review integration tests and eight ordinary export-command tests passed.
+The command selection used the original production modules and full reference
+library in a scoped harness excluding the learned command arm. These checks
+cover exact native round trips, full-anchor mismatch, malformed wire bounds,
+missing/abstained members, original phase timing and all output interruption
+boundaries. This is scoped reference validation; no full-workspace, RCH, source
+admission or production qualification gate is closed.
+
 ## 2026-12-01 · Original review exports, finite policy calibration and anchored fleet comparisons
 
 The operator now exports the original policy anchor and decision archive from a

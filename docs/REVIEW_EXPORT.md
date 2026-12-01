@@ -1,6 +1,6 @@
 # Export an original review for offline policy comparison
 
-The supervisor can now supply the original binary inputs consumed by
+The supervisor can now supply the complete original binary inputs consumed by
 `policy_counterfactual` directly from a completed journal review:
 
 ```sh
@@ -24,14 +24,16 @@ evidence source, recovering an owner or changing the journal.
 ## Files and original outcomes
 
 The output directory must be new, its parent must already exist, and it must
-resolve outside the authority store. It is created with mode `0700`; the three
+resolve outside the authority store. It is created with mode `0700`; all five
 files use mode `0600`:
 
 | File | Contents |
 | --- | --- |
 | `anchor.bin` | Original policy `ReviewAnchor`, reconstructed from the independently retained history |
 | `decision.bin` | Original `DecisionArchive`, containing policy observations, committed helper ballots, tally and decision |
-| `manifest.json` | `fa.review-export/1` provenance, original application/refinement outcome, review and journal revisions, input/timing summary and file byte counts |
+| `observed-anchor.bin` | Complete original `ObservedReviewAnchor`: policy anchor, each helper's actual input bytes and evidence-view manifest, input revision and review window |
+| `observed-decision.bin` | Complete original `ObservedDecisionArchive`: policy archive, same complete inputs and every accepted commit/reveal timestamp |
+| `manifest.json` | `fa.review-export/2` provenance, original application/refinement outcome, review and journal revisions, input/timing summary and all four binary file byte counts |
 
 A historical `Continue` can have a refused application. The manifest retains
 that error and whether the attempted application had missing, identical or
@@ -39,7 +41,7 @@ changed inputs. A completed learned refinement records `completion=refinement`,
 `application.status=not_attempted` and its new input revision. Neither variant is
 relabeled as an executed effect, a permit or a newly applied policy.
 
-For example, compare a replacement payload using the original policy evidence:
+Existing policy-only consumers continue to compare a replacement payload with the legacy pair:
 
 ```sh
 cargo run -p fa-reference --example policy_counterfactual -- \
@@ -47,19 +49,30 @@ cargo run -p fa-reference --example policy_counterfactual -- \
   /independent/review-101/decision.bin /operator/replacement.txt
 ```
 
-The same pair can be supplied to `--congress-thresholds`,
-`--score-congress-thresholds` or the finite calibration plan. Keep the manifest
-with the pair so the historical application and export basis remain available.
+The legacy pair can also be supplied to `--congress-thresholds`,
+`--score-congress-thresholds` or the finite calibration plan. For a full-input
+consumer, decode `observed-anchor.bin` with `portable::decode_anchor` and pass it
+with `observed-decision.bin` to `portable::verify_archive_bytes`. Keep the
+manifest with either pair so the historical application and export basis remain
+available. A payload comparison retains the original helper judgments; it does
+not infer what helpers would say about the replacement.
 
 ## Evidence boundary and interruption
 
 Full helper input and accepted phase times are verified by the original native
-reader **during export**. The existing portable policy format carries policy
-observations and ballots; it does not serialize the full `CommitteeInput` or
-provide a portable full-input timestamp verifier. The manifest says
-`full_input_verified_at_export=true` and `full_input_archive_exported=false`.
-Retain the independent history, original configuration and numerical recipes
-for a later full-input audit.
+reader during export and remain independently replayable in the two observed
+capsules. They preserve every submitted byte, ordered input part, omission,
+transformation, redaction, authorization projection and original identity,
+alongside the original policy transcript and accepted phase schedule. The
+manifest says `full_input_verified_at_export=true` and
+`full_input_archive_exported=true`. See the [portable archive contract](FULL_INPUT_REVIEW_ARCHIVE.md).
+
+A reader decodes the separately retained full anchor, then checks the archive
+against it through the native `ObservedDecisionArchive` verifier. This needs no
+running owner, current evidence source, model assets or external effect. Keep
+the independent history and numerical recipe when an audit also needs to replay
+how those inputs were produced: the portable review verifies the retained
+inputs and decision, not the numerical computation or the truth of a source.
 
 The exported anchor is reconstructed from supplied independently retained
 history. It is not an independently signed pre-vote record. Replacing both the
@@ -70,7 +83,7 @@ not actor responses. Neither source truth nor external execution is established.
 All input, full replay and bounded native capsule encoding finish before any
 output directory is created. Replay advances one original event at a time and
 checks the invocation's existing runtime allowance between synchronous steps.
-Both binary files are synced before `manifest.json` is created; files, directory
+All four binary files are synced before `manifest.json` is created; files, directory
 and parent are synced before successful command output. An I/O failure or elapsed
 allowance can leave an incomplete new directory. A missing or malformed manifest
 is not a completed export. Existing directories are never overwritten or

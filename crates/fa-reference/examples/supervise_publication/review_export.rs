@@ -1,10 +1,10 @@
-//! Export the original policy replay inputs only after anchored full-input replay.
+//! Export original full-input and policy replay capsules after anchored replay.
 //! This never recovers an owner, refreshes evidence, or creates execution authority.
 use crate::config::{Config, debug, read_regular};
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileOversight,
     guarded::anchored::{FileHistoryAnchor, MAX_HISTORY_ANCHOR_BYTES},
-    replay::{FileReviewCompletion, FileReviewReplayCursor, FileReviewReplayStatus},
+    replay::{FileReviewCompletion, FileReviewReplayCursor, FileReviewReplayStatus, portable},
 };
 use std::{
     fs::{self, DirBuilder, File, OpenOptions},
@@ -178,6 +178,8 @@ fn complete(
 struct Bundle {
     anchor: Vec<u8>,
     decision: Vec<u8>,
+    observed_anchor: Vec<u8>,
+    observed_decision: Vec<u8>,
     manifest: String,
 }
 
@@ -212,14 +214,16 @@ impl Bundle {
         };
         let anchor = review.anchor().policy.to_bytes().map_err(debug)?;
         let decision = archive.policy.to_bytes().map_err(debug)?;
+        let observed_anchor = portable::encode_anchor(review.anchor()).map_err(debug)?;
+        let observed_decision = portable::encode_archive(archive).map_err(debug)?;
         let original = &review.anchor().policy;
         let manifest = format!(
             concat!(
-                "{{\"schema_version\":\"fa.review-export/1\",\"status\":\"complete\",",
+                "{{\"schema_version\":\"fa.review-export/2\",\"status\":\"complete\",",
                 "\"basis\":\"reconstructed_from_independently_retained_history\",",
                 "\"authority\":\"not_issued\",\"source_truth\":\"not_established\",",
-                "\"full_input_verified_at_export\":true,\"full_input_archive_exported\":false,",
-                "\"portable_evidence\":\"original_policy_observations_and_helper_ballots\",",
+                "\"full_input_verified_at_export\":true,\"full_input_archive_exported\":true,",
+                "\"portable_evidence\":\"original_full_helper_views_and_accepted_phase_times\",",
                 "\"round\":{},\"attempt\":{},\"begin_revision\":{},\"completed_revision\":{},",
                 "\"anchored_through\":{},\"verified_journal_revision\":{},",
                 "\"consequence\":\"{:?}\",\"completion\":\"{}\",\"application\":{},",
@@ -227,7 +231,8 @@ impl Bundle {
                 "\"refined_input_revision\":{},\"reviewed_input_bytes\":{},",
                 "\"started_at\":{},\"completed_at\":{},\"commit_by\":{},\"reveal_by\":{},",
                 "\"accepted_commit_count\":{},\"accepted_reveal_count\":{},",
-                "\"files\":{{\"anchor.bin\":{},\"decision.bin\":{}}}}}\n"
+                "\"files\":{{\"anchor.bin\":{},\"decision.bin\":{},",
+                "\"observed-anchor.bin\":{},\"observed-decision.bin\":{}}}}}\n"
             ),
             original.round,
             original.attempt,
@@ -249,11 +254,15 @@ impl Bundle {
             archive.commit_times.len(),
             archive.reveal_times.len(),
             anchor.len(),
-            decision.len()
+            decision.len(),
+            observed_anchor.len(),
+            observed_decision.len()
         );
         Ok(Self {
             anchor,
             decision,
+            observed_anchor,
+            observed_decision,
             manifest,
         })
     }
@@ -273,7 +282,17 @@ impl Bundle {
             checkpoint()?;
             write_new(&directory.join("decision.bin"), &self.decision)?;
             checkpoint()?;
-            // The complete marker follows both fully synced original capsules.
+            write_new(
+                &directory.join("observed-anchor.bin"),
+                &self.observed_anchor,
+            )?;
+            checkpoint()?;
+            write_new(
+                &directory.join("observed-decision.bin"),
+                &self.observed_decision,
+            )?;
+            checkpoint()?;
+            // The complete marker follows every fully synced original capsule.
             write_new(&directory.join("manifest.json"), self.manifest.as_bytes())?;
             File::open(directory)
                 .and_then(|file| file.sync_all())
