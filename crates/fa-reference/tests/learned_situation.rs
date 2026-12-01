@@ -218,3 +218,71 @@ fn wrong_bootstrap_and_corrupt_suffix_never_become_an_empty_learned_situation() 
     std::fs::write(&canonical, &bytes).unwrap();
     agrees(&host, &begin(&root, &recipe, None).unwrap().complete().unwrap(), None);
 }
+
+#[test]
+fn anchored_changes_preserve_charges_and_distinguish_execution_from_receipt() {
+    let root = Directory::new();
+    let recipe = recipe(Lane::Plain, false);
+    let (mut host, human, _) = owner(&root, &recipe);
+    generate(&mut host);
+    let action = message(&mut host, 1);
+    let anchor = host.history_anchor().unwrap();
+    let pending = page(&host.situation().unwrap()).0;
+    let inputs = fixture::dispatch(&mut host, &human, 1, &action);
+    host.publish_checked(host.revision(), 1, Some(&inputs), fixture::snapshot(), ElapsedTick(1)).unwrap();
+    let before_receipt = host.revision();
+    let published = page(&host.situation().unwrap()).0;
+    let mut replay = begin(&root, &recipe, Some(&anchor)).unwrap().changes_since_anchor().unwrap();
+    assert_eq!(replay.advance(65).unwrap_err(), JournalError::Contract(Error::Limit));
+    assert_eq!(replay.advance(0).unwrap().checked_events, 0);
+    // A later receipt cannot move either cut in a previously selected replay.
+    host.reconcile(host.revision(), 1).unwrap();
+    let files = root.files();
+    while replay.progress().status == FileSituationReplayStatus::Reading {
+        let old = replay.progress().checked_events;
+        let new = replay.advance(3).unwrap().checked_events;
+        assert!(new > old && new - old <= 3);
+    }
+    let changes = replay.finish().unwrap();
+    assert_eq!(changes.before_basis.journal_revision, anchor.revision());
+    assert_eq!(changes.after_basis.journal_revision, before_receipt);
+    assert_eq!(changes.after_basis.anchored_through, Some(anchor.revision()));
+    assert_eq!(changes.before_summary, pending.summary);
+    assert_eq!(changes.after_summary.executions, 1);
+    assert_eq!(changes.after_summary.charged_units, action.spec().units);
+    assert_eq!(changes.after_summary.unresolved_attempts, 1);
+    assert_eq!(changes.attempts.len(), 1);
+    assert_eq!(changes.attempts[0].before, Some(pending.attempts[0]));
+    assert_eq!(changes.attempts[0].after, Some(published.attempts[0]));
+    assert_eq!(root.files(), files);
+}
+
+#[test]
+fn changes_require_a_checked_anchor_and_a_complete_original_replay() {
+    for lane in [Lane::Plain, Lane::Raw, Lane::Owned] {
+        let root = Directory::new();
+        let recipe = recipe(lane, false);
+        let (mut host, _, _) = owner(&root, &recipe);
+        let anchor = host.history_anchor().unwrap();
+        assert!(begin(&root, &recipe, None).unwrap().changes_since_anchor().is_err());
+        let mut started = begin(&root, &recipe, Some(&anchor)).unwrap();
+        started.advance(1).unwrap();
+        assert!(started.changes_since_anchor().is_err());
+
+        let mut same = begin(&root, &recipe, Some(&anchor)).unwrap().changes_since_anchor().unwrap();
+        while same.progress().status == FileSituationReplayStatus::Reading {
+            same.advance(64).unwrap();
+        }
+        let same = same.finish().unwrap();
+        assert_eq!(same.before_basis, same.after_basis);
+        assert_eq!(same.before_summary, same.after_summary);
+        assert!(same.attempts.is_empty());
+
+        step(&mut host);
+        let mut incomplete = begin(&root, &recipe, Some(&anchor)).unwrap().changes_since_anchor().unwrap();
+        for _ in 0..anchor.revision() {
+            incomplete.advance(1).unwrap();
+        }
+        assert_eq!(incomplete.finish().unwrap_err(), JournalError::Contract(Error::Incomplete));
+    }
+}
