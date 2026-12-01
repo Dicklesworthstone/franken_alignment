@@ -98,7 +98,7 @@ impl Mutation {
             _ => Err("wrong native mutation schema or command".into()),
         }
     }
-    fn operation(&self) -> &'static str {
+    pub(super) fn operation(&self) -> &'static str {
         match self {
             Self::Assess { .. } => "assess",
             Self::Window(_) => "register-window",
@@ -141,6 +141,16 @@ impl Mutation {
             }
             .apply(host, evaluator, checkpoint, clock),
         }
+    }
+    /// Numerical metadata comes from the acknowledged ORIGINAL promotion.
+    /// Call only after apply reports success, including an exact native retry.
+    pub(super) fn report_promotion(&self, host: &FileOversight, out: &mut impl Write)
+        -> Result<(), String>
+    {
+        if let Self::Promote(request) = self {
+            promotion::report(host, request.operation, out)?;
+        }
+        Ok(())
     }
 }
 
@@ -231,10 +241,8 @@ pub(super) fn run(
         write!(out, "{{\"schema_version\":\"fa.native-andon-mutation-result/1\",\"status\":\"{status}\",\"recovery_fence_revision\":\"{fence_revision}\",\"state\":")
             .map_err(debug)?;
         out.write_all(&state).map_err(debug)?;
-        if let Mutation::Promote(request) = mutation
-            && outcome.is_ok()
-        {
-            promotion::report(&host, request.operation, out)?;
+        if outcome.is_ok() {
+            mutation.report_promotion(&host, out)?;
         }
         writeln!(out, "}}").map_err(debug)?;
         out.flush().map_err(debug)

@@ -95,6 +95,11 @@ or `serve-assess` with the explicit
 [retained topology profile](NATIVE_ANDON_OPERATOR.md#inspect-and-assess-retained-topology-history).
 Treat an applied label with either archive missing as incomplete. Preserve the
 previous pair and original store; an output failure is not permission to resend.
+If a delayed benign label lacks its original occurrence window, use explicit
+`native_andon register-window` with the same retained topology selection, then
+update the complete current window inventory and use the returned archive pair.
+`native_andon promote` can apply the original joint-qualified credibility update
+with exact expected counters. See the [offline administration recipe](NATIVE_ANDON_OPERATOR.md#maintain-windows-and-promote-credibility-without-reopening-a-source).
 
 For the ordinary running Tower service, select an explicit
 `--operator-profile OPERATOR_PROFILE` alongside `--tower-generation` and use

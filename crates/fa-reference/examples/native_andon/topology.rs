@@ -1,4 +1,4 @@
-//! Source-free inspection and assessment of one independently retained mediated cut.
+//! Source-free inspection and administration of one independently retained mediated cut.
 //! The original sealed recovery and unbound observer own every transition.
 use super::{Settings, mutations, report, settings};
 use crate::config::{Config, debug, read_regular};
@@ -86,7 +86,7 @@ impl Selection {
         let profile = Profile::read(profile_path)?;
         let (custody, mut base, anchor_path) = recovery(config, settings, recovery_path)?;
         if custody.retention_requested() != mutating || profile.output.is_some() != mutating {
-            return Err("mediated assessment requires new history and topology outputs; inspection requires neither".into());
+            return Err("mediated mutation requires new history and topology outputs; inspection requires neither".into());
         }
         checkpoint()?;
         let store = fs::canonicalize(&config.store).map_err(debug)?;
@@ -193,9 +193,25 @@ impl Selection {
         if !matches!(mutation, mutations::Mutation::Assess { .. }) {
             return Err("mediated historical accounting admits independent assessment only".into());
         }
-        let output = self.output.as_deref().ok_or("mediated assessment needs paired retained outputs")?;
+        self.mutate(config, settings, mutation, checkpoint, clock, out)
+    }
+
+    pub(super) fn mutate(
+        &self,
+        config: &Config,
+        settings: &Settings,
+        mutation: &mutations::Mutation,
+        checkpoint: &mut impl FnMut() -> Result<(), String>,
+        clock: &mut impl FnMut() -> Result<ElapsedTick, String>,
+        out: &mut impl Write,
+    ) -> Result<(), String> {
+        if matches!(mutation, mutations::Mutation::Promote(_)) && settings.joint.is_none() {
+            return Err("operator promotion requires an explicit joint native Andon /2 profile".into());
+        }
+        let operation = mutation.operation();
+        let output = self.output.as_deref().ok_or("mediated mutation needs paired retained outputs")?;
         if !self.custody.retention_requested() {
-            return Err("mediated assessment needs paired retained outputs".into());
+            return Err("mediated mutation needs paired retained outputs".into());
         }
         checkpoint()?;
         let mut recovery = FileOversight::begin_open_mediated_andon_guarded_anchored(
@@ -212,21 +228,28 @@ impl Selection {
             recovery.advance(progress.replayed_events, 1).map_err(debug)?;
         }
         let (mut host, roles) = recovery.finish().map_err(|error| format!(
-            "mediated Andon recovery is unconfirmed: {}; keep the previous pair; no assessment attempted", debug(error)))?;
+            "mediated Andon recovery is unconfirmed: {}; keep the previous pair; no mutation attempted", debug(error)))?;
         let fence = host.revision();
         let evaluator = roles.evaluator.as_ref().expect("complete native evaluated recovery");
         let outcome = if host.inspect().stop.is_some() {
-            Err("a stopped owner cannot start historical assessment".into())
+            Err(format!("a stopped owner cannot start historical {operation}"))
         } else {
             mutation.apply(&mut host, evaluator, checkpoint, clock)
         };
         let deadline = checkpoint();
         if let Some(failure) = host.storage_failure() {
-            return Err(format!("assessment persistence is unconfirmed after recovery revision {fence}; {failure:?}; keep the previous history/topology pair; no stale successor was exported"));
+            return Err(format!("{operation} persistence is unconfirmed after recovery revision {fence}; {failure:?}; keep the previous history/topology pair; no stale successor was exported"));
         }
         // Keep the unbound original observer until BOTH outputs have been
         // attempted. No source can consume work behind this retained cut.
-        let saved = roles.topology_observer.evaluated_topology_checkpoint(&host, &self.saved).map_err(debug);
+        let saved = match mutation {
+            mutations::Mutation::Assess { .. } => roles.topology_observer
+                .evaluated_topology_checkpoint(&host, &self.saved),
+            mutations::Mutation::Window(budget) => roles.topology_observer
+                .registered_andon_window_topology_checkpoint(&host, &self.saved, *budget),
+            mutations::Mutation::Promote(request) => roles.topology_observer
+                .promoted_credibility_topology_checkpoint(&host, &self.saved, request),
+        }.map_err(debug);
         let history = host.history_anchor_after(self.custody.anchor()).map_err(debug);
         let (retained_history, retained_source, revision) = match (history, saved) {
             (Ok(history), Ok(saved)) if saved.history_anchor() == &history => {
@@ -243,17 +266,18 @@ impl Selection {
         let status = match &outcome { Ok(true) => "applied", Ok(false) => "already_applied", Err(_) => "refused" };
         let reported = (|| -> Result<(), String> {
             let mut state = Vec::new();
-            report("assess", false, retained_history.is_ok(), &host.inspect(),
+            report(operation, false, retained_history.is_ok(), &host.inspect(),
                 &host.credibility_report().map_err(debug)?, host.andon_ledger().map_err(debug)?, &mut state)?;
             let source_revision = revision.map_or("null".to_owned(), |n| format!("\"{n}\""));
             write!(out, "{{\"schema_version\":\"fa.native-andon-mutation-result/2\",\"status\":\"{status}\",\"recovery_fence_revision\":\"{fence}\",\"topology_checkpoint_retained\":{},\"topology_checkpoint_revision\":{source_revision},\"state\":", retained_source.is_ok()).map_err(debug)?;
             out.write_all(&state).map_err(debug)?;
+            if outcome.is_ok() { mutation.report_promotion(&host, out)?; }
             writeln!(out, "}}").and_then(|()| out.flush()).map_err(debug)
         })();
         let errors = [outcome.map(|_| ()), deadline, retained_history, retained_source, reported]
             .into_iter().filter_map(Result::err).collect::<Vec<_>>();
         if errors.is_empty() { Ok(()) } else { Err(format!(
-            "native mediated assessment {status}; acknowledged revision {}: {}; no operation was retried",
+            "native mediated {operation} {status}; acknowledged revision {}: {}; no operation was retried",
             host.revision(), errors.join("; "))) }
     }
 }
@@ -274,7 +298,7 @@ fn recovery(config: &Config, settings: &Settings, path: &Path)
             let profile = SubmitProfile::decode(&bytes)?;
             (profile.admit(config)?, profile.requirements(config))
         }
-        _ => return Err("mediated assessment requires an explicit guarded resume or submit profile".into()),
+        _ => return Err("mediated accounting requires an explicit guarded resume or submit profile".into()),
     };
     Ok((custody, expected, input))
 }

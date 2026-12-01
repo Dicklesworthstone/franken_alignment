@@ -190,6 +190,105 @@ threads with actual kernel credentials, not separate process identities.
 Independent source review is distinct from execution: required RCH compilation,
 runtime tests, rustfmt, Clippy and full-gate qualification remain pending.
 
+## Maintain windows and promote credibility without reopening a source
+
+The same explicit retained topology profile also supports original accounting
+administration and qualified helper-weight updates:
+
+```text
+native_andon register-window CONFIG ANDON_PROFILE RECOVERY_PROFILE WINDOW_JSON
+  --topology-profile TOPOLOGY_PROFILE
+
+native_andon promote CONFIG JOINT_ANDON_PROFILE RECOVERY_PROFILE PROMOTION_JSON
+  --topology-profile TOPOLOGY_PROFILE
+```
+
+Both require a complete current source/history pair and distinct new outputs,
+using the same `fa.native-andon-topology/1` and guarded recovery contracts above.
+Each invocation performs one original recovery Fence. The authenticated
+`serve-assess` endpoint remains assessment-only; window registration and
+promotion are explicit custodian commands.
+
+WINDOW_JSON retains the original closed `fa.native-andon-window/1` shape:
+
+```json
+{
+  "schema_version": "fa.native-andon-window/1",
+  "window": 2,
+  "start": 1000,
+  "end": 2000,
+  "false_stops_allowed": 3,
+  "cost_per_stop": 7
+}
+```
+
+Choose the interval and allowance independently for the original accounting
+contract. The native ledger enforces immutable, nonoverlapping windows. An exact
+repeat does not append another window event. Changing an existing window's
+price, allowance or interval refuses and preserves its charges and incidents.
+Registration samples no clock and supplies no assessment or topology certificate.
+
+After a successful registration, retain both new archives and add the exact new
+budget to `ANDON_PROFILE.current_windows`. Preserve `initial_windows` and every
+previous current window. A subsequent recovery with an omitted or altered window
+refuses before fencing. A delayed benign label previously refused for missing
+occurrence coverage can then use its original case and evaluator contract under
+the complete updated inventory. Its earlier refused invocation may already have
+acknowledged Time; retain and use the actual returned pair rather than the older
+input cut.
+
+Promotion requires an explicit joint `fa.native-andon-operator/2` profile. It
+reuses the original deterministic credibility calculation and complete joint
+replay over independently labeled origins. Marginal-only intent, insufficient
+evidence, a candidate that fails the joint checks, stale expected counters and
+an already stopped owner cannot promote. Caller-supplied weights are not part
+of the request. PROMOTION_JSON uses the original closed schema:
+
+```json
+{
+  "schema_version": "fa.native-andon-promotion/1",
+  "operation": 71,
+  "expected_control_sequence": 5,
+  "expected_authority_epoch": 9,
+  "expected_evaluation_revision": 12
+}
+```
+
+The values illustrate fields, not defaults. For a new promotion, bind the
+expected predecessor after this invocation's recovery Fence: the original Fence
+preserves the control sequence and advances the authority epoch once. Select the
+evaluation revision from the exact retained accounting cut. The command never
+rewrites these expectations. A fresh qualified promotion acknowledges Time and
+then the original promotion as separate transactions; a timeout or failure may
+leave only the acknowledged Time. An exact already-acknowledged retry repeats
+the complete original request unchanged and uses the native receipt without
+another Time or promotion, while retaining its new recovery Fence.
+
+The source custodian uses separate native interval checks. Window retention
+accepts one Fence and at most one matching AndonWindow. Promotion retention
+accepts one Fence, at most one Time, and at most one matching original
+Credibility::Promote. Bare-Fence refusal/retry and pre-promotion Time cuts are
+retainable without claiming an operation succeeded. A previously stopped prefix
+admits only the sole-Fence refusal cut. Other operations, extra clocks or fences,
+different budgets or requests, foreign owners and uncertain storage cannot be
+represented as these intervals. The existing assessment interval remains
+unchanged.
+
+Both commands emit the paired-retention `/2` result with the actual operation
+name. A successful or exact-retry promotion additionally includes the original
+receipt's operation, previous/current congress generations, evaluation revision
+and joint qualification. Output failure never repeats registration or promotion.
+Source documents, spent work and the last source operation remain unchanged,
+topology availability remains withdrawn, and uncertain effect charges survive.
+Later publication still requires the original fresh source, helper and human
+checks under the resulting authority state.
+
+Native and actual operator regression definitions cover useful registration,
+delayed labels, real joint-qualified promotion, exact retries and subsequent
+source continuation, paired with contract/cut mismatches, changed window prices,
+stale promotion expectations, closed interval violations and storage failures.
+Required RCH compilation and runtime qualification remain pending.
+
 ## Recovered assessments and new windows
 
 ```sh

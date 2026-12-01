@@ -10,6 +10,7 @@ mod terminal;
 mod stream_reset;
 mod stream_control;
 mod policy_promotion;
+mod governance;
 pub use recovery::TopologyCheckpointResume;
 
 use super::{FileDriverTopology, FileOversight, JournalError, LoadedAuthorityTopology,

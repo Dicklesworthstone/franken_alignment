@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-01 · Complete offline window and credibility administration
+
+- Connect mediated native Andon window registration and original joint-qualified
+  credibility promotion with exact independent contracts and paired retention.
+- Carry source custody through distinct exact native operation intervals,
+  preserving original work, receipts, charges and withdrawn topology availability.
+- Complete the missing-window, delayed-label and qualified-promotion lifecycle;
+  keep authenticated evaluator intake assessment-only and report actual receipts.
+- Add six native and four operator regression definitions. Required RCH
+  compilation and runtime qualification remain pending; no bead or gate closes.
+
 ## 2026-12-01 · Inspect and independently assess retained mediated owners
 
 - Add explicit topology selection to native Andon inspection, assessment and

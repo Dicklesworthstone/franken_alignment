@@ -22,7 +22,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const USAGE: &str = "usage: native_andon create CONFIG ANDON_PROFILE NEW_ANCHOR\n       native_andon inspect CONFIG ANDON_PROFILE RECOVERY_PROFILE [--topology-profile PROFILE]\n       native_andon assess CONFIG ANDON_PROFILE RECOVERY_PROFILE ASSESSMENT_JSON [--topology-profile PROFILE]\n       native_andon serve-assess CONFIG ANDON_PROFILE RECOVERY_PROFILE EVALUATOR_PEER_PROFILE [--topology-profile PROFILE]\n       native_andon register-window CONFIG ANDON_PROFILE RECOVERY_PROFILE WINDOW_JSON\n       native_andon promote CONFIG ANDON_PROFILE RECOVERY_PROFILE PROMOTION_JSON";
+const USAGE: &str = "usage: native_andon create CONFIG ANDON_PROFILE NEW_ANCHOR\n       native_andon inspect CONFIG ANDON_PROFILE RECOVERY_PROFILE [--topology-profile PROFILE]\n       native_andon assess CONFIG ANDON_PROFILE RECOVERY_PROFILE ASSESSMENT_JSON [--topology-profile PROFILE]\n       native_andon serve-assess CONFIG ANDON_PROFILE RECOVERY_PROFILE EVALUATOR_PEER_PROFILE [--topology-profile PROFILE]\n       native_andon register-window CONFIG ANDON_PROFILE RECOVERY_PROFILE WINDOW_JSON [--topology-profile PROFILE]\n       native_andon promote CONFIG ANDON_PROFILE RECOVERY_PROFILE PROMOTION_JSON [--topology-profile PROFILE]";
 
 pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), String> {
     let started = Instant::now();
@@ -42,7 +42,7 @@ fn command_with_elapsed(
         _ => return Err(USAGE.into()),
     };
     let topology = if args.len() == expected + 2
-        && matches!(mode, "inspect" | "assess" | "serve-assess")
+        && matches!(mode, "inspect" | "assess" | "serve-assess" | "register-window" | "promote")
         && args[expected] == "--topology-profile"
         && !args[expected + 1].is_empty()
         && !args[expected + 1].starts_with("--")
@@ -90,8 +90,8 @@ fn command_with_elapsed(
         return if mode == "inspect" {
             selected.inspect(&config, &settings, &mut checkpoint, out)
         } else {
-            let mutation = mutations::Mutation::read("assess", Path::new(&args[4]))?;
-            selected.assess(&config, &settings, &mutation, &mut checkpoint, &mut mutations::clock, out)
+            let mutation = mutations::Mutation::read(mode, Path::new(&args[4]))?;
+            selected.mutate(&config, &settings, &mutation, &mut checkpoint, &mut mutations::clock, out)
         };
     }
     match args[0].as_str() {

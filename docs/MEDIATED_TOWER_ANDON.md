@@ -171,6 +171,10 @@ accepts an explicit retained topology profile. It uses the same native cut and
 evaluator contracts, including paired successor retention and the existing
 authenticated evaluator socket. A versioned response reports incomplete export
 separately from the acknowledged label.
+Its explicit [window and credibility administration](NATIVE_ANDON_OPERATOR.md#maintain-windows-and-promote-credibility-without-reopening-a-source)
+can also register missing occurrence coverage or apply the original qualified
+helper-weight update while keeping source custody unbound. Every invocation
+retains a matching successor pair and the complete accounting inventory.
 
 ## Stop and retained custody
 

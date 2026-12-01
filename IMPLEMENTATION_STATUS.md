@@ -1,5 +1,32 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Complete offline Andon administration with retained topology custody
+
+The explicit mediated `native_andon` selection now supports original immutable
+window registration and joint-qualified credibility promotion. A delayed benign
+label can recover from missing occurrence coverage, retain the exact new window
+inventory, then participate in the original qualified helper-weight update without
+starting live publication or reopening source files. Promotion still requires the
+independent joint contract, exact expected counters and original native receipt.
+
+Two separately scoped native observer methods retain source custody across only
+the original Fence/window or Fence/Time/promotion interval. They check exact
+budget/request identity, complete retained history, original/current graph and
+availability, healthy same-owner unbound custody and monotone floors. They do not
+widen the existing assessment interval. Source expenditure and operation floors
+remain unchanged; refused operations, exact retries and acknowledged pre-promotion
+Time remain explicit. Paired outputs and original promotion metadata retain the
+actual native result; the authenticated evaluator endpoint remains assessment-only.
+
+Six native and four operator regression definitions exercise actual registration,
+independent labels, joint-qualified promotion, exact retries and later source
+continuation, with changed-window, stale-request, joint-regression, wrong-custody,
+terminal, deadline and storage-failure controls. Independent source review and
+grammar/whitespace checks do not establish execution. The required RCH launcher
+is unavailable; compilation, runtime tests, rustfmt, Clippy and full-gate
+qualification remain pending. No bead or gate closes. See the
+[offline administration recipe](docs/NATIVE_ANDON_OPERATOR.md#maintain-windows-and-promote-credibility-without-reopening-a-source).
+
 ## 2026-12-01 · Inspect and assess mediated histories through the native Andon operator
 
 `native_andon inspect`, `assess` and authenticated `serve-assess` now accept an

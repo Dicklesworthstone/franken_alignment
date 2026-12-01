@@ -44,6 +44,9 @@ new retained archives, while uncertain effect liabilities remain charged.
 The [standalone Andon operator](docs/NATIVE_ANDON_OPERATOR.md#inspect-and-assess-retained-topology-history)
 also supports locked inspection and independent assessment of those histories,
 with explicit paired-retention status in its authenticated response.
+The same retained owner supports explicit window registration and the original
+joint-qualified credibility promotion, preserving source custody through the
+complete delayed-label and calibration workflow.
 
 The existing learned `situation` command now exposes [original forecast evidence
 and terminal incidents](docs/PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists),
