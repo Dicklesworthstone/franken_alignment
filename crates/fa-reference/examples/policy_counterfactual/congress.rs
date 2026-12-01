@@ -1,5 +1,6 @@
 //! Compare a bounded, caller-selected set of decisions under one threshold change.
-use super::{DecisionArchive, MAX_ARCHIVE_BYTES, ReviewAnchor, read_file};
+use super::{DecisionArchive, MAX_ARCHIVE_BYTES, ReviewAnchor, ack, outcomes::{Evaluator, Scores}, read_file};
+use fa_reference::action::consequence::oversight::credibility::Assessment;
 use fa_reference::action::Scope;
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::congress::CongressPolicy;
@@ -94,6 +95,7 @@ struct Corpus {
     changed: usize,
     newly_continue: usize,
     newly_restricted: usize,
+    scores: Scores,
 }
 
 impl Corpus {
@@ -109,10 +111,11 @@ impl Corpus {
             changed: 0,
             newly_continue: 0,
             newly_restricted: 0,
+            scores: Scores::default(),
         })
     }
 
-    fn push(&mut self, anchor: &ReviewAnchor, archive: &DecisionArchive) -> Result<(), String> {
+    fn push(&mut self, anchor: &ReviewAnchor, archive: &DecisionArchive) -> Result<(Consequence, Consequence), String> {
         if self.scope != anchor.action.spec().scope
             || self.exact != anchor.policy
             || self.congress != anchor.congress
@@ -142,20 +145,49 @@ impl Corpus {
             anchor.attempt, anchor.round, anchor.expected_control_sequence, baseline.tally().permit_weight,
             baseline.tally().hold_weight, baseline.missing().len(), baseline.abstained().len(),
             baseline.decision().rules, candidate.rules).expect("writing into a String");
+        Ok((before, after))
+    }
+
+    fn score(&mut self, round: u64, assessment: Option<Assessment>, before: Consequence, after: Consequence) -> Result<(), String> {
+        self.scores.observe(assessment, before, after)?;
+        match assessment {
+            None => writeln!(self.rows, "assessment_round={round} assessment=unlabelled"),
+            Some(a) => {
+                let evidence: String = a.evidence_id.iter().map(|b| format!("{b:02x}")).collect();
+                writeln!(self.rows, "assessment_round={round} origin={} truth={:?} evidence_id_hex={evidence}", a.origin, a.truth)
+            }
+        }.expect("writing into String");
         Ok(())
     }
 }
 
-pub(super) fn compare(args: &[OsString]) -> Result<String, String> {
-    if args.len() < 3 || args.len() > 1 + 2 * MAX_CASES || args.len() % 2 != 1 {
-        return Err(format!(
-            "expected CONFIG followed by 1..={MAX_CASES} ANCHOR ARCHIVE pairs"
-        ));
+fn positive_id(value: &OsString) -> Result<u64, String> {
+    let text = value.to_str().ok_or("expected canonical positive decimal identity")?;
+    if text.starts_with('0') || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("expected canonical positive decimal identity".into());
     }
+    text.parse().map_err(|_| "invalid deployment or evaluator identity".to_owned())
+}
+
+pub(super) fn compare(args: &[OsString], scored: bool) -> Result<String, String> {
+    let (start, width) = if scored { (3, 3) } else { (1, 2) };
+    if args.len() < start + width || args.len() > start + width * MAX_CASES
+        || (args.len() - start) % width != 0 {
+        return Err(if scored {
+            format!("expected CONFIG DEPLOYMENT EVALUATOR and 1..={MAX_CASES} ANCHOR ARCHIVE RECEIPT_OR_DASH triples")
+        } else {
+            format!("expected CONFIG followed by 1..={MAX_CASES} ANCHOR ARCHIVE pairs")
+        });
+    }
+    let evaluator = if scored {
+        Some(Evaluator { deployment: positive_id(&args[1])?, evaluator: positive_id(&args[2])? })
+    } else {
+        None
+    };
     let request = ThresholdRequest::parse(&read_file(Path::new(&args[0]), MAX_CONFIG_BYTES)?)?;
     let mut remaining = MAX_CORPUS_BYTES;
     let mut corpus = None;
-    for pair in args[1..].chunks_exact(2) {
+    for pair in args[start..].chunks_exact(width) {
         let anchor_bytes = read_file(Path::new(&pair[0]), MAX_ARCHIVE_BYTES.min(remaining))?;
         remaining -= anchor_bytes.len();
         let anchor =
@@ -167,14 +199,26 @@ pub(super) fn compare(args: &[OsString]) -> Result<String, String> {
         if corpus.is_none() {
             corpus = Some(Corpus::new(&anchor, &request)?);
         }
-        corpus
-            .as_mut()
-            .expect("initialized on first pair")
-            .push(&anchor, &archive)?;
+        let current = corpus.as_mut().expect("initialized on first pair");
+        let (before, after) = current.push(&anchor, &archive)?;
+        if let Some(selected) = &evaluator {
+            let assessment = if pair[2] == "-" {
+                None
+            } else {
+                let bytes = read_file(Path::new(&pair[2]), ack::RESPONSE_BYTES.min(remaining))?;
+                remaining -= bytes.len();
+                Some(selected.decode(&bytes, &anchor)?)
+            };
+            current.score(anchor.round, assessment, before, after)?;
+        }
     }
     let corpus = corpus.ok_or("empty corpus")?;
+    let (profile, scores) = match evaluator {
+        Some(ref selected) => ("reference-scored-congress-threshold-replay/v1", corpus.scores.report(selected)),
+        None => ("reference-congress-threshold-replay/v1", String::new()),
+    };
     Ok(format!(
-        "profile=reference-congress-threshold-replay/v1 basis=supplied_anchored_reviews permission=not_issued\nexact_policy_generation={} baseline_congress_generation={} candidate_congress_generation={}\nreview_pairs={} changed={} newly_continue={} newly_restricted={} corpus_bytes={}\n{}",
+        "profile={profile} basis=supplied_anchored_reviews permission=not_issued\nexact_policy_generation={} baseline_congress_generation={} candidate_congress_generation={}\nreview_pairs={} changed={} newly_continue={} newly_restricted={} corpus_bytes={}\n{scores}{}",
         corpus.exact.generation(),
         corpus.congress.generation,
         corpus.candidate.generation,

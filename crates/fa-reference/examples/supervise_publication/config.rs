@@ -341,9 +341,9 @@ impl Config {
     }
 }
 
-pub fn debug(error: impl std::fmt::Debug) -> String {
-    format!("{error:?}")
-}
+#[path = "config/encoding.rs"]
+mod encoding;
+pub use encoding::{debug, hex};
 pub fn read_regular(path: &Path, maximum: usize) -> Result<Vec<u8>, String> {
     let before = fs::symlink_metadata(path).map_err(debug)?;
     if !before.is_file() || before.file_type().is_symlink() || before.len() > maximum as u64 {
@@ -480,22 +480,6 @@ fn text(j: Json) -> Result<String, String> {
         Json::String(v) => Ok(v),
         _ => Err("expected string".into()),
     }
-}
-pub fn hex(text: &str) -> Result<Vec<u8>, String> {
-    if text.len() % 2 != 0 {
-        return Err("odd hex byte count".into());
-    }
-    text.as_bytes()
-        .chunks_exact(2)
-        .map(|pair| {
-            let digit = |c| match c {
-                b'0'..=b'9' => Ok(c - b'0'),
-                b'a'..=b'f' => Ok(c - b'a' + 10),
-                _ => Err("hex must be lowercase".to_owned()),
-            };
-            Ok(digit(pair[0])? * 16 + digit(pair[1])?)
-        })
-        .collect()
 }
 struct Fields {
     values: BTreeMap<String, Json>,

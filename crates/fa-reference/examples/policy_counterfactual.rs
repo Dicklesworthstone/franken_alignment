@@ -2,6 +2,17 @@
 //! controller construction, network, output-file mutation or effect dispatch.
 #![forbid(unsafe_code)]
 
+#[path = "supervise_publication/config/encoding.rs"]
+mod encoding;
+use encoding::{debug, hex};
+#[path = "native_andon/assessment/wire.rs"]
+mod wire;
+use wire::{AssessmentRequest, MAX_ASSESSMENT_BYTES};
+#[path = "supervise_publication/workflow/actor_service/evaluator/protocol/ack.rs"]
+mod ack;
+#[path = "policy_counterfactual/outcomes.rs"]
+mod outcomes;
+
 #[path = "policy_counterfactual/congress.rs"]
 mod congress;
 
@@ -48,14 +59,14 @@ fn read_file(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
 fn run() -> Result<(), String> {
     let args: Vec<_> = env::args_os()
         .skip(1)
-        .take(3 + 2 * congress::MAX_CASES)
+        .take(5 + 3 * congress::MAX_CASES)
         .collect();
-    if args
-        .first()
-        .is_some_and(|arg| arg == "--congress-thresholds")
-        && args.len() != 3
+    let mode = args.first().and_then(|arg| arg.to_str());
+    if mode == Some("--score-congress-thresholds")
+        || (mode == Some("--congress-thresholds") && args.len() != 3)
     {
-        let report = congress::compare(&args[1..])?;
+        let scored = mode == Some("--score-congress-thresholds");
+        let report = congress::compare(&args[1..], scored)?;
         return io::stdout()
             .lock()
             .write_all(report.as_bytes())
@@ -64,7 +75,8 @@ fn run() -> Result<(), String> {
     if args.len() != 3 {
         return Err(
             concat!("usage: policy_counterfactual ANCHOR.bin ARCHIVE.bin REPLACEMENT_PAYLOAD",
-                    " | --congress-thresholds CONFIG.json ANCHOR.bin ARCHIVE.bin [ANCHOR.bin ARCHIVE.bin ...]").to_owned(),
+                    " | --congress-thresholds CONFIG.json ANCHOR.bin ARCHIVE.bin [ANCHOR.bin ARCHIVE.bin ...]",
+                    " | --score-congress-thresholds CONFIG.json DEPLOYMENT EVALUATOR ANCHOR.bin ARCHIVE.bin RECEIPT_OR_DASH [...]").to_owned(),
         );
     }
     let anchor_bytes = read_file(Path::new(&args[0]), MAX_ARCHIVE_BYTES)?;

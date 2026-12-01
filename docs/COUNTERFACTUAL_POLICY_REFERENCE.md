@@ -183,3 +183,38 @@ Rust callers can use `DecisionArchive::replay_congress_thresholds` directly.
 It returns the verified historical replay and the candidate decision. The API
 checks the original member, cohort, weight and cap bindings even when the caller
 constructs the candidate congress policy directly.
+
+## Score a candidate against acknowledged evaluator outcomes
+
+```sh
+cargo run --locked -p fa-reference --example policy_counterfactual -- \
+  --score-congress-thresholds candidate.json 101 202 \
+  first-anchor.bin first-decision.bin first-evaluator-receipt.json \
+  second-anchor.bin second-decision.bin -
+```
+
+Select the deployment and evaluator IDs independently. For every original review,
+supply its pre-vote anchor, decision archive and retained `fa.live-evaluator-receipt/1`,
+or supply `-` for an unlabelled review. This mode uses the same historical replay
+as the ballot-only comparison. The shared native evaluator decoder checks the
+receipt's acknowledged application, original revision transition, deployment,
+evaluator and run scope. Round, attempt, both policy generations and assessment
+evidence root must match the historical review. The acknowledgment must follow
+the review's control predecessor. Each receipt is limited to 24 KiB and counts
+against the whole corpus's 32 MiB limit. Any mismatch fails the whole report.
+
+The output retains the adjudicator's origin and evidence ID for each supplied
+label. For an origin labelled violation, any review reaching Continue counts
+as an error. For a benign origin, any restriction counts as an error. Baseline
+and candidate error counts use the same labelled origins. The additional
+`any_new_error_origins` count preserves an individual regression even if the
+baseline already failed a different review from the same origin. Censored and
+unlabelled reviews have their own denominators. Conflicting final labels for
+one origin and assignment of the same evidence identity to multiple origins
+refuse the comparison.
+
+These are descriptive counts for the selected corpus. Independently retain the
+actual evaluator receipts, votes and anchors. Offline consistency checks cannot
+authenticate their source or establish that the supplied case labels are true
+or current. The selected consequence is the congress decision. Subsequent
+human authorization, dispatch and delivery are separate events.
