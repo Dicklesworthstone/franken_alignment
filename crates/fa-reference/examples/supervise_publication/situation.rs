@@ -1,6 +1,8 @@
 //! Privileged historical situation read, never recovery or live admission.
 #[path = "situation/render.rs"]
 mod render;
+#[path = "situation/changes.rs"]
+mod changes;
 #[path = "situation/fleet.rs"]
 mod fleet;
 use crate::config::{Config, debug, read_regular};
@@ -11,19 +13,22 @@ use fa_reference::action::consequence::delivery::persistent::observed::{FileOver
 use fa_reference::action::consequence::oversight::actor::Knowledge;
 use std::{fs, io::Write, path::{Path, PathBuf}, time::{Duration, Instant}};
 
-const USAGE: &str = "situation CONFIG [--history-anchor INPUT] [--page-size 1..64] [--learned-recipe RECIPE] | situation --fleet FLEET_PROFILE";
+const USAGE: &str = "situation CONFIG [--history-anchor INPUT | --changes-since INPUT] [--page-size 1..64] [--learned-recipe RECIPE] | situation --fleet FLEET_PROFILE";
 const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 
-struct Arguments<'a> { config: &'a Path, anchor: Option<&'a Path>, recipe: Option<&'a Path>, page_size: usize }
+struct Arguments<'a> { config: &'a Path, anchor: Option<&'a Path>, changes: bool, recipe: Option<&'a Path>, page_size: usize }
 impl<'a> Arguments<'a> {
     fn parse(args: &'a [String]) -> Result<Self, String> {
         if !matches!(args.len(), 2 | 4 | 6 | 8) || args[0] != "situation"
             || args[1].is_empty() || args[1].starts_with("--") { return Err(USAGE.into()); }
-        let mut anchor = None; let mut page_size = None; let mut recipe = None;
+        let mut anchor = None; let mut changes = false; let mut page_size = None; let mut recipe = None;
         for pair in args[2..].chunks_exact(2) {
             if pair[1].is_empty() || pair[1].starts_with("--") { return Err(USAGE.into()); }
             match pair[0].as_str() {
-                "--history-anchor" if anchor.is_none() => anchor = Some(Path::new(&pair[1])),
+                "--history-anchor" | "--changes-since" if anchor.is_none() => {
+                    anchor = Some(Path::new(&pair[1]));
+                    changes = pair[0] == "--changes-since";
+                }
                 "--learned-recipe" if recipe.is_none() => recipe = Some(Path::new(&pair[1])),
                 "--page-size" if page_size.is_none() => {
                     let value = &pair[1];
@@ -37,7 +42,7 @@ impl<'a> Arguments<'a> {
                 _ => return Err(USAGE.into()),
             }
         }
-        Ok(Self { config: Path::new(&args[1]), anchor, recipe, page_size: page_size.unwrap_or(32) })
+        Ok(Self { config: Path::new(&args[1]), anchor, changes, recipe, page_size: page_size.unwrap_or(32) })
     }
 }
 
@@ -72,6 +77,9 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
             { let _ = path; return Err("learned situation recipes require the Linux operator profile; no fallback".into()); }
         }
     };
+    if selected.changes {
+        return changes::command(replay, selected.page_size, out, &mut checkpoint);
+    }
     let situation = finish_replay(replay, &mut checkpoint)?;
     emit(&situation, selected.page_size, out, MAX_OUTPUT_BYTES, &mut checkpoint)
 }

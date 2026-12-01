@@ -133,3 +133,78 @@ fn complete_empty_history_is_distinct_from_missing_or_corrupt_history() {
     fs::write(&fixture.config_file, original.replace(fixture.config.store.to_str().unwrap(), missing.to_str().unwrap())).unwrap();
     assert!(command(&fixture.args(64), &mut out).is_err()); assert!(out.is_empty()); assert!(!missing.exists());
 }
+
+#[test]
+fn changes_since_anchor_report_only_changed_attempts_with_whole_cut_accounting() {
+    let mut f = Fixture::new();
+    f.clock();
+    f.propose(9, true);
+    f.propose(2, true);
+    let prefix = f.host.revision();
+    let anchor = f.anchor();
+    f.host.cancel(f.host.revision(), 2).unwrap();
+    f.propose(5, true);
+    let files = f.files();
+    let mut args = f.args(1);
+    args.extend(["--changes-since".into(), anchor.to_str().unwrap().into()]);
+    let mut output = Vec::new();
+    crate::command_with_output(args, &mut output).unwrap();
+    let pages = lines(&output);
+    assert_eq!(pages.len(), 2);
+    for (offset, page) in pages.iter().enumerate() {
+        assert_eq!(text(page, "schema"), "fa.publication-situation-changes/1");
+        let basis = knowledge(page).get("basis").unwrap();
+        assert_eq!(text(basis.get("before").unwrap(), "journal_revision"), prefix.to_string());
+        assert_eq!(text(basis.get("after").unwrap(), "journal_revision"), f.host.revision().to_string());
+        assert_eq!(text(value(page).get("before_summary").unwrap(), "attempts"), "2");
+        assert_eq!(text(value(page).get("after_summary").unwrap(), "attempts"), "3");
+        assert_eq!(text(value(page), "changed_attempts"), "2");
+        assert_eq!(text(value(page), "offset"), offset.to_string());
+        assert_eq!(complete(page), offset == 1);
+    }
+    let first = &value(&pages[0]).get("changes").unwrap().as_array().unwrap()[0];
+    assert_eq!(text(first.get("before").unwrap(), "attempt"), "2");
+    assert_ne!(text(first.get("before").unwrap(), "stage"), "cancelled");
+    assert_eq!(text(first.get("after").unwrap(), "stage"), "cancelled");
+    let second = &value(&pages[1]).get("changes").unwrap().as_array().unwrap()[0];
+    assert_eq!(second.get("before"), Some(&Json::Null));
+    assert_eq!(text(second.get("after").unwrap(), "attempt"), "5");
+    assert_eq!(second.get("after").unwrap().get("external_request"), Some(&Json::Null));
+    assert!(!String::from_utf8(output).unwrap().contains("secret-payload"));
+    assert_eq!(f.files(), files);
+}
+
+#[test]
+fn changes_distinguish_verified_empty_from_unavailable_and_refuse_conflicting_selectors() {
+    let f = Fixture::new();
+    let anchor = f.anchor();
+    let mut args = f.args(64);
+    args.extend(["--changes-since".into(), anchor.to_str().unwrap().into()]);
+    let mut output = Vec::new();
+    command(&args, &mut output).unwrap();
+    let pages = lines(&output);
+    assert_eq!(pages.len(), 1);
+    assert!(complete(&pages[0]));
+    assert_eq!(text(value(&pages[0]), "changed_attempts"), "0");
+    assert_eq!(knowledge(&pages[0]).get("basis").unwrap().get("before"),
+        knowledge(&pages[0]).get("basis").unwrap().get("after"));
+    for flag in ["--changes-since", "--history-anchor"] {
+        let mut duplicate = args.clone();
+        duplicate.extend([flag.into(), anchor.to_str().unwrap().into()]);
+        output.clear();
+        assert_eq!(command(&duplicate, &mut output), Err(USAGE.to_owned()));
+        assert!(output.is_empty());
+    }
+    let internal = f.config.store.join("retained.bin");
+    fs::copy(&anchor, &internal).unwrap();
+    *args.last_mut().unwrap() = internal.to_str().unwrap().into();
+    assert!(command(&args, &mut output).is_err());
+    assert!(output.is_empty());
+    *args.last_mut().unwrap() = anchor.to_str().unwrap().into();
+    let path = f.config.store.join("delivery.bin");
+    let mut corrupt = fs::read(&path).unwrap(); corrupt.push(0);
+    fs::write(&path, &corrupt).unwrap();
+    assert!(command(&args, &mut output).is_err());
+    assert!(output.is_empty());
+    assert_eq!(fs::read(path).unwrap(), corrupt);
+}

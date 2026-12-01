@@ -181,3 +181,15 @@ actual format-string literals found a 27,706-byte full-width 64-row page and a
 1,662,976-byte bound for 1,024 separate worst-width one-row pages. Those checks
 are not Rust compilation, execution, performance measurements or qualification.
 The general FA-136 and associated beads remain open.
+
+## Compare changes since an independently retained cut
+
+```sh
+supervise_publication situation CONFIG --changes-since ANCHOR --page-size 32
+```
+
+Use this mode to identify newly pending work, settlement, or unresolved liability after an incident. It checks the selected external anchor against one canonical journal image, replays that image once, and compares the state at the exact anchored revision with the state after every suffix event. Add the original `--learned-recipe RECIPE` for a numerical history. Each cut uses the same selected generation and predictor bindings.
+
+The `fa.publication-situation-changes/1` JSON lines repeat both historical bases and both complete accounting summaries. Changed attempts appear once in ascending attempt-ID order, with before and after metadata and the original external request ID where known. A null endpoint means that attempt was absent at that cut. Unchanged attempts are omitted. Empty and same-revision comparisons still return one complete page. A changed execution count with the same unresolved stage remains visible in the summaries. Endpoint metadata describes the two cuts. Intermediate transitions require the journal tail or review replay.
+
+The options `--changes-since` and `--history-anchor` are mutually exclusive. The same independent custody, bounded runtime, original numerical replay and finite output requirements apply. Anchor, replay and output-budget failures occur before the first report byte. The historical comparison acquires no owner or reviewer role and never reconciles or retries an effect.
