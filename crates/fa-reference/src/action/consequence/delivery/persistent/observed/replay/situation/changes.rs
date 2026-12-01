@@ -1,6 +1,6 @@
 //! Compare the two endpoints of an independently anchored history in one replay.
 use super::{
-    Error, FileSituation, FileSituationAttempt, FileSituationBasis, FileSituationOrigin,
+    Error, FileSituation, FileSituationAttempt, FileSituationBasis, FileSituationForecast, FileSituationOrigin,
     FileSituationReplay, FileSituationReplayProgress, FileSituationReplayStatus,
     FileSituationSummary, JournalError, MAX_SITUATION_REPLAY_EVENTS,
 };
@@ -20,6 +20,8 @@ pub struct FileSituationChanges {
     pub after_basis: FileSituationBasis,
     pub before_summary: FileSituationSummary,
     pub after_summary: FileSituationSummary,
+    pub before_forecast: Option<FileSituationForecast>,
+    pub after_forecast: Option<FileSituationForecast>,
     /// Only differing endpoints, ordered by original attempt ID.
     pub attempts: Vec<FileSituationAttemptChange>,
 }
@@ -103,6 +105,8 @@ impl FileSituationChangesReplay {
             after_basis: after.basis,
             before_summary: before.summary,
             after_summary: after.summary,
+            before_forecast: before.forecast,
+            after_forecast: after.forecast,
             attempts,
         })
     }

@@ -1,5 +1,13 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-30 · Anchored change reports, passive fleet recovery and labelled threshold comparison
+
+The publication situation command can compare an independently retained prefix with the end of a single canonical image. Both endpoints carry whole-cut accounting and, when configured, original forecast evidence, pending work and Stop incidents. A forecast job can change before an attempt exists. The comparison reports each cut separately and only emits results after the complete suffix passes replay.
+
+Fleet shutdown can export original registrations in advance and reconcile prior visits after interruption without issuing new member operations. Standing query replay accepts bounded signed histories and displays evidence as findings appear, change and withdraw. A versioned held read distinguishes later invalidation from earlier history. Offline congress comparisons can score a verified ballot replay against case-bound evaluator receipts and report censored and unlabelled reviews separately. The counts describe the selected labelled origins.
+
+The command contracts are in [publication situations](docs/PUBLICATION_SITUATION.md), [fleet archives](docs/FLEET_PLAN_ARCHIVE_OPERATOR.md), [fleet reconciliation](docs/FLEET_SHUTDOWN_OPERATOR.md), [standing queries](docs/STANDING_OVERSIGHT_REFERENCE.md) and [counterfactuals](docs/COUNTERFACTUAL_POLICY_REFERENCE.md). Full-workspace and remote release qualification remain open.
+
 ## 2026-11-30 · Inspect original forecast evidence before any congress exists
 
 Native immutable situation pages now retain the configured predictor's exact

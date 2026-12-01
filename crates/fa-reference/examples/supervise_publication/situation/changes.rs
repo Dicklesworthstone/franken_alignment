@@ -23,6 +23,13 @@ pub(super) fn command(
     let after = render::basis(report.after_basis);
     let before_summary = render::summary(report.before_summary);
     let after_summary = render::summary(report.after_summary);
+    let (schema, forecasts) = if report.before_forecast.is_some() || report.after_forecast.is_some() {
+        ("fa.publication-situation-changes/2", format!(",\"forecasts\":{{\"before\":{},\"after\":{}}}",
+            render::forecast_at_cut(report.before_forecast.as_ref()),
+            render::forecast_at_cut(report.after_forecast.as_ref())))
+    } else {
+        ("fa.publication-situation-changes/1", String::new())
+    };
     let endpoint = |row: Option<&FileSituationAttempt>| {
         row.map_or_else(|| "null".to_owned(), |row| render::attempt(row, true))
     };
@@ -36,12 +43,12 @@ pub(super) fn command(
             format!("{{\"before\":{},\"after\":{}}}", endpoint(row.before.as_ref()), endpoint(row.after.as_ref()))
         }).collect();
         let line = format!(concat!(
-            "{{\"schema\":\"fa.publication-situation-changes/1\",\"operation\":\"situation\",",
+            "{{\"schema\":\"{}\",\"operation\":\"situation\",",
             "\"historical\":true,\"current_eligibility\":\"not_observed\",",
             "\"knowledge\":{{\"state\":\"known\",\"basis\":{{\"before\":{},\"after\":{}}},",
-            "\"value\":{{\"before_summary\":{},\"after_summary\":{},\"changed_attempts\":\"{}\",",
+            "\"value\":{{\"before_summary\":{},\"after_summary\":{}{},\"changed_attempts\":\"{}\",",
             "\"offset\":\"{}\",\"enumeration_complete\":{},\"changes\":[{}]}}}}}}\n"),
-            before, after, before_summary, after_summary, total, offset, end == total, rows.join(","));
+            schema, before, after, before_summary, after_summary, forecasts, total, offset, end == total, rows.join(","));
         if line.len() > 2 * render::MAX_PAGE_BYTES + 1024 || line.len() > MAX_OUTPUT_BYTES - output.len() {
             return Err("situation changes exceed the output allowance".into());
         }

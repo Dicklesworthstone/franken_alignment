@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-30 · Compare anchored histories and reconcile interrupted fleet stops
+
+- Compare exact historical publication accounting, attempts, and forecast observations across a retained prefix and its fully replayed successor. Owned-predictor situations require their dedicated recipe binding.
+- Prepare fleet shutdown registrations before an outage. Reconcile previously entered visits while leaving unvisited members visible and issuing no new Stop or Drain.
+- Run registered standing queries over signed input histories. Versioned held dependencies now join only invalidations later than the observed key revision.
+- Score threshold alternatives against independently supplied evaluator receipts. Count censored and unlabelled cases separately and combine repeated observations by origin.
+
 ## 2026-11-30 · Inspect forecast incidents before the first review round
 
 - Project exact lifetime forecast evidence, original jobs/allowance, pending

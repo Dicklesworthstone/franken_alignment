@@ -106,6 +106,7 @@ fn original_raw_and_owned_pending_forecasts_are_visible_without_a_review_round_o
             assert!(matches!(field(forecast, &["terminal_stop_incident"]), Json::Null));
             assert_eq!(field(forecast, &["terminal_stop_policy", "operation"]).as_str(), Some("9001"));
         }
+        let initial = driver.supervisor().host().unwrap().history_anchor().unwrap();
         let deadline = deadline();
         let mut control = Control::new(&config, 1, None).unwrap();
         assert!(generate_selected(&mut driver, &human, &mut config, &mut control,
@@ -121,6 +122,18 @@ fn original_raw_and_owned_pending_forecasts_are_visible_without_a_review_round_o
             assert_eq!(field(forecast, &["event_domain", "kind"]).as_str(), Some("stream_message_prefix"));
             assert_eq!(field(forecast, &["event_domain", "stream", "id"]).as_str().unwrap(), loaded.stream.id().to_string());
             assert_eq!(field(&report, &["knowledge", "value", "summary", "attempts"]).as_str(), Some("0"));
+            let mut command = args(&config_file(&root, &config), &recipe_path, Some(&save_anchor(&root, &initial)));
+            *command.iter_mut().find(|arg| arg.as_str() == "--history-anchor").unwrap() = "--changes-since".into();
+            let original = files(&config);
+            let mut output = Vec::new();
+            crate::situation::command(&command, &mut output).unwrap();
+            let delta = parsed(&output);
+            assert_eq!(field(&delta, &["schema"]).as_str(), Some("fa.publication-situation-changes/2"));
+            let value = field(&delta, &["knowledge", "value"]);
+            assert_eq!(field(value, &["changed_attempts"]).as_str(), Some("0"));
+            assert_eq!(field(value, &["forecasts", "before", "prediction_jobs"]).as_str(), Some("0"));
+            assert_eq!(field(value, &["forecasts", "after"]), forecast);
+            assert_eq!(files(&config), original);
             assert!(host.learned_sidecar_outcome(loaded.rounds[0]).is_err());
         }
         submit(&mut driver, &mut wire, &mut config, &loaded, &deadline, &mut || ElapsedTick(1000)).unwrap();

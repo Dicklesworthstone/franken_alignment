@@ -2,7 +2,7 @@
 mod forecast;
 use fa_reference::action::{ActionState, Purpose};
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::{
-    FileSituationAttempt, FileSituationBasis, FileSituationOrigin, FileSituationPage,
+    FileSituationAttempt, FileSituationBasis, FileSituationForecast, FileSituationOrigin, FileSituationPage,
     FileSituationSummary, MAX_SITUATION_PAGE_ATTEMPTS,
 };
 
@@ -58,6 +58,11 @@ pub(super) fn attempt(row: &FileSituationAttempt, include_request: bool) -> Stri
         row.address, row.attempt, stage(row.stage), t.adapter, t.object, t.contract_version,
         t.expected_version, t.generation, row.units, row.payload_bytes, row.proposal_policy_epoch,
         row.deadline.0, request)
+}
+
+/// One forecast projection for ordinary pages and for either comparison cut.
+pub(super) fn forecast_at_cut(value: Option<&FileSituationForecast>) -> String {
+    value.map_or_else(|| "null".to_owned(), forecast::render)
 }
 
 pub(super) fn page(page: &FileSituationPage, observed: FileSituationBasis) -> Result<Vec<u8>, String> {

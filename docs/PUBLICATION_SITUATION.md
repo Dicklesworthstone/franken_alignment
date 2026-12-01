@@ -251,3 +251,12 @@ Use this mode to identify newly pending work, settlement, or unresolved liabilit
 The `fa.publication-situation-changes/1` JSON lines repeat both historical bases and both complete accounting summaries. Changed attempts appear once in ascending attempt-ID order, with before and after metadata and the original external request ID where known. A null endpoint means that attempt was absent at that cut. Unchanged attempts are omitted. Empty and same-revision comparisons still return one complete page. A changed execution count with the same unresolved stage remains visible in the summaries. Endpoint metadata describes the two cuts. Intermediate transitions require the journal tail or review replay.
 
 The options `--changes-since` and `--history-anchor` are mutually exclusive. The same independent custody, bounded runtime, original numerical replay and finite output requirements apply. Anchor, replay and output-budget failures occur before the first report byte. The historical comparison acquires no owner or reviewer role and never reconciles or retries an effect.
+
+When either cut contains a predictor, the comparison emits
+`fa.publication-situation-changes/2`. Its `knowledge.value.forecasts.before` and
+`after` fields use the same complete forecast projection as single-cut reports.
+Each includes its own journal revision, prediction spending, pending work,
+lifetime evidence and recorded Stop incident. A null endpoint means that
+the corresponding complete cut had no configured predictor. Forecast changes
+can occur with zero changed publication attempts. Histories with no predictor
+at either endpoint keep the original comparison schema and bytes.

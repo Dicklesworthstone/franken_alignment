@@ -74,6 +74,7 @@ fn raw_and_owned_forecasts_replay_from_their_exact_recipes_without_spending_live
         // One real prefill step finishes the fixture's merged prompt; forecast
         // the next release before sampling. No external capture is substituted.
         step(&mut host);
+        let before_forecast = host.history_anchor().unwrap();
         let revision = host.revision();
         let actor_revision = host.learned_generation_inspection().unwrap().numerical.actor_revision;
         let observer = observer.unwrap();
@@ -83,6 +84,20 @@ fn raw_and_owned_forecasts_replay_from_their_exact_recipes_without_spending_live
                 .unwrap().unwrap().prediction().unwrap(); }
             Lane::Plain => unreachable!(),
         }
+        let mut comparison = begin(&root, &recipe, Some(&before_forecast)).unwrap().changes_since_anchor().unwrap();
+        while comparison.progress().status == FileSituationReplayStatus::Reading {
+            comparison.advance(3).unwrap();
+        }
+        let comparison = comparison.finish().unwrap();
+        let before = comparison.before_forecast.unwrap();
+        let after = comparison.after_forecast.unwrap();
+        assert_eq!(before.consistency.journal_revision, before_forecast.revision());
+        assert_eq!(after.consistency.journal_revision, host.revision());
+        assert_eq!(before.prediction_jobs + 1, after.prediction_jobs);
+        assert_eq!(before.pending_request, None);
+        assert_eq!(after.pending_request, Some(9001));
+        assert_eq!(before.consistency.evidence, after.consistency.evidence);
+        assert!(comparison.attempts.is_empty());
         assert_eq!(host.pending_forecast_request().unwrap(), Some(9001));
         let before = host.inspect(); let numeric = host.learned_generation_inspection().unwrap();
         let evidence = host.action_consistency_snapshot().unwrap().evidence;
