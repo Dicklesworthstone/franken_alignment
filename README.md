@@ -275,6 +275,14 @@ and require fresh source, helper review and human approval for any new effect.
 Source and regression work is present; required remote compilation and runtime
 qualification remain pending.
 
+Recovered nonpredictive learned owners now support
+[Andon window registration and qualified helper-weight promotion while inference
+stays paused](docs/LEARNED_OFFLINE_ANDON.md). The original operations preserve
+numerical/RNG spending and charged Unknown effects, and exact replay retains the
+same paused state. Pending steps/resets, predictive recipes and stopped owners
+remain excluded. Eight regression definitions accompany the native change;
+required RCH compilation and runtime qualification remain pending.
+
 Fresh [resident learned sequences](docs/RESIDENT_LEARNED_PUBLICATION.md#independent-evaluation-and-andon-accounting)
 also accept paired Andon/evaluator profiles and a new independent history output.
 One original evaluator follows Message/Finish handoffs under cumulative limits.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-01 · Maintain learned accounting with numerical inference paused
+
+- Admit only original window registration and joint-qualified helper-weight
+  promotion at a quiescent, nonpredictive learned recovery boundary.
+- Share the exact original preflight/replay gate; preserve pending/reset,
+  prediction, source-native, Stop and suspension exclusions.
+- Preserve numerical/cache/sampler state, RNG spend, paused inference and
+  charged Unknown effects through maintenance and another anchored recovery.
+- Add eight regression definitions. Required RCH compilation and runtime
+  qualification remain pending; no bead or gate closes.
+
 ## 2026-12-01 · Publish native Message and Finish under retained topology
 
 - Connect explicit native topology creation and anchored recovery to the

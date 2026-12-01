@@ -281,6 +281,41 @@ fn bytes(root: &Directory) -> Vec<u8> {
 }
 
 #[test]
+fn paused_quiescent_source_native_owner_does_not_gain_learned_governance_admission() {
+    use crate::action::consequence::delivery::persistent::observed::credibility::FileCredibilityUpdate;
+    let root = Directory::new();
+    let (mut host, _) = seeded(&root, false, true);
+    for revision in 1..4 {
+        host.advance_decoder_text(host.revision(), 7, revision).unwrap();
+    }
+    assert_eq!(host.decoder_text_progress(7).unwrap().finish(), Some(Ok(GenerationFinish::StopToken)));
+    assert!(host.machine.pending_decoder_generation().is_none());
+    let budget = AndonBudget {
+        window: 3, start: 100, end: 200, false_stops_allowed: 2, cost_per_stop: 3,
+    };
+    assert!(host.machine.andon_window_admission(budget).is_ok());
+    host.fence(host.revision()).unwrap();
+    host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
+    let request = FileCredibilityUpdate {
+        operation: 801, expected_control_sequence: host.inspect().control.sequence,
+        expected_authority_epoch: host.inspect().control.ledger.epoch,
+        expected_evaluation_revision: host.credibility_report().unwrap().revision,
+    };
+    let numerical = host.decoder_inspection().unwrap();
+    let ledger = host.andon_ledger().unwrap().clone();
+    let before = host.inspect();
+    let canonical = bytes(&root);
+    assert!(numerical.paused);
+    assert_eq!(host.machine.andon_window_admission(budget), Err(Error::Incomplete));
+    assert!(host.register_andon_window(host.revision(), budget).is_err());
+    assert_eq!(host.promote_credibility(host.revision(), &request).err(), Some(Error::Incomplete.into()));
+    assert_eq!(host.decoder_inspection().unwrap(), numerical);
+    assert_eq!(host.andon_ledger().unwrap(), &ledger);
+    assert_eq!(host.inspect(), before);
+    assert_eq!(bytes(&root), canonical);
+}
+
+#[test]
 fn complete_native_replay_preserves_numerical_spend_and_reissues_separate_custody() {
     for checked in [false, true] {
         for jointly_evaluated in [false, true] {

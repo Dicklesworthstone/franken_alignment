@@ -90,6 +90,13 @@ helper judgment or human approval.
 
 ## Preserve accounting and terminal control
 
+At a numerically quiescent nonpredictive learned boundary, the original owner
+can now [register a missing window or apply a qualified joint helper-weight
+promotion while remaining paused](LEARNED_OFFLINE_ANDON.md). Pending numerical
+steps/resets, stopped or suspended owners and predictive recipes cannot use
+that exception. Complete accounting and independent recovery custody remain
+required; maintenance never refunds an Unknown effect or resumes inference.
+
 Pending and censored cases, independent labels, lifetime false stops, complete
 windows, full-width costs and incident support survive recovery. A subsequent
 explicit assessment uses the recovered owner's newly issued evaluator and a

@@ -20,6 +20,40 @@ fn window() -> AndonBudget {
     AndonBudget { window: 2, start: 100, end: 200, false_stops_allowed: 1, cost_per_stop: 19 }
 }
 
+#[test]
+fn paused_offline_governance_does_not_relax_raw_or_owned_prediction_contracts() {
+    use fa_reference::action::consequence::delivery::persistent::observed::credibility::FileCredibilityUpdate;
+    for owned in [false, true] {
+        let root = Directory::new();
+        let config = configured(owned);
+        let (mut host, _) = create(&root, profile(), &config, Some(joint(71)));
+        host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+        step(&mut host);
+        host.fence(host.revision()).unwrap();
+        host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
+        let numerical = host.learned_generation_inspection().unwrap();
+        let evidence = host.action_consistency_snapshot().unwrap();
+        let learned = owned.then(|| host.learned_action_consistency_snapshot().unwrap());
+        let before = host.inspect();
+        let ledger = host.andon_ledger().unwrap().clone();
+        let bytes = root.files();
+        assert!(numerical.paused && numerical.pending.is_none());
+        assert_eq!(host.register_andon_window(host.revision(), window()).err(), Some(Error::Incomplete.into()));
+        let request = FileCredibilityUpdate {
+            operation: 802, expected_control_sequence: before.control.sequence,
+            expected_authority_epoch: before.control.ledger.epoch,
+            expected_evaluation_revision: host.credibility_report().unwrap().revision,
+        };
+        assert_eq!(host.promote_credibility(host.revision(), &request).err(), Some(Error::Incomplete.into()));
+        assert_eq!(host.inspect(), before);
+        assert_eq!(host.learned_generation_inspection().unwrap(), numerical);
+        assert_eq!(host.action_consistency_snapshot().unwrap(), evidence);
+        assert_eq!(owned.then(|| host.learned_action_consistency_snapshot().unwrap()), learned);
+        assert_eq!(host.andon_ledger().unwrap(), &ledger);
+        assert_eq!(root.files(), bytes);
+    }
+}
+
 fn one_prediction(owned: bool) -> FileLearnedConfig {
     let model = finite_model();
     let neutral = BinaryForecast::new(32768, 32768).unwrap();

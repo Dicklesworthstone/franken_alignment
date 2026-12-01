@@ -109,12 +109,20 @@ impl Machine {
         if pending.is_some() && matches!(event, Event::Decoder(DecoderEvent::Checkpoint(..))) {
             return Err(Error::Incomplete);
         }
+        // Offline accounting must not require resuming actor inference. Only
+        // these two original mutations may cross a paused, numerically quiet
+        // learned boundary. Their reducers still own immutable windows, joint
+        // qualification, current time, exact predecessors and key withdrawal.
+        // Pending reset admission above remains prior to this exception.
+        if self.quiescent_learned_andon_governance(event) {
+            return Ok(());
+        }
         // Requalification and evidence loss use the ORIGINAL governance/fence
         // reducers. Neither changes the numerical predecessor, clears a pause,
         // grants a permit nor replaces the pending prompt/RNG/work allowance.
         // Recovery invalidates old qualification, so explicit reactivation must
-        // be possible before resume. Bootstrap, assessment and promotion are NOT
-        // blanket-admitted through this exception; their existing rules remain.
+        // be possible before resume. No other credibility event is admitted by
+        // the narrow accounting exception above; its existing rules remain.
         if matches!(event,
             Event::Decoder(DecoderEvent::Learned(super::super::decoder::learned::LearnedEvent::Resume { .. })
                 | DecoderEvent::Resume { .. }
@@ -130,6 +138,31 @@ impl Machine {
             | Event::CredentialRotate(_) | Event::CredentialRevoke(_)
             | Event::PublishChecked(..) | Event::PublishCredentialed(..)) { Ok(()) }
         else { Err(Error::Incomplete) }
+    }
+
+    /// Share the exact boundary between original window preflight and semantic
+    /// replay. This grants no numerical resume, source coverage or effect key.
+    /// External Unknown liabilities are preserved by the original reducers;
+    /// they are not numerical work and cannot authorize reconciliation here.
+    fn quiescent_learned_andon_governance(&self, event: &Event) -> bool {
+        matches!(event, Event::Credibility(
+            CredibilityEvent::AndonWindow(_) | CredibilityEvent::Promote(_)))
+            && self.decoder_paused()
+            && self.decoder.is_none()
+            && self.learned_contract().is_some_and(|config|
+                config.required_pre_output_forecast().is_none()
+                    && config.required_owned_pre_output_forecast().is_none())
+            && self.andon_contract().is_some()
+            && (!matches!(event, Event::Credibility(CredibilityEvent::Promote(_)))
+                || self.broker.joint_credibility_policy().is_some())
+            && self.pending_decoder_generation().is_none()
+            && self.pending_learned_step().is_none()
+            && self.pending_learned_reset().is_none()
+            && self.broker.stop_receipt().is_none()
+            && !self.broker.inspect().suspended
+            && self.consistency.is_none()
+            && self.learned_consistency.is_none()
+            && !self.broker.action_consistency_required()
     }
 
     pub(super) fn apply_decoder(&mut self, event: &DecoderEvent) -> Result<Transition, Error> {

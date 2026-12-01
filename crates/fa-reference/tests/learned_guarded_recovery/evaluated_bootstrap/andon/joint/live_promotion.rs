@@ -1,6 +1,8 @@
 //! Live promotion on the original learned owner with paid history replay.
 //! Synthetic model weights and helper verdicts test authority and accounting,
 //! not detector effectiveness or organizational independence.
+#[path = "live_promotion/maintenance.rs"]
+mod maintenance;
 
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{

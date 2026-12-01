@@ -1,5 +1,27 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Maintain learned Andon accounting without resuming inference
+
+The original decoder admission predicate now permits immutable Andon window
+registration and original joint-qualified credibility promotion at a paused,
+numerically quiescent nonpredictive learned owner. Pending steps/resets, raw or
+owned prediction, plain source-native decoders, Stop and suspension retain their
+original refusals. Window preflight and semantic replay use the same boundary.
+
+Original ledger and promotion reducers still enforce exact budgets, current
+time, complete predecessors and independent marginal/joint qualification.
+Promotion withdraws old keys and observations through the original paths while
+numerical actor/cache/sampler state, RNG expenditure, pause and charged Unknown
+effects remain conserved. Another anchored replay accepts the same acknowledged
+maintenance events without granting generation or publication authority.
+
+Eight regression definitions cover those positive state-conservation paths,
+finite window-port admission, exact retries, and causal unsupported cases.
+Independent source review and grammar/whitespace checks do not establish
+execution. The required RCH launcher remains unavailable; compilation, tests,
+formatting, Clippy and full-gate qualification are pending. No bead or gate
+closes. See [paused learned accounting maintenance](docs/LEARNED_OFFLINE_ANDON.md).
+
 ## 2026-12-01 · Operate native Message and Finish with paired topology custody
 
 The native single-request service now accepts explicit topology selection for

@@ -498,6 +498,12 @@ Retry the original assessment through the separately retained evaluator; window
 registration supplies no label or incident closure. See the
 [live registration workflow](LIVE_ANDON_WINDOW_REGISTRATION.md#select-the-live-operator-capability).
 
+After exact learned recovery, a numerically quiescent nonpredictive owner can
+also [maintain its original Andon windows and joint-qualified helper weights
+while inference remains paused](LEARNED_OFFLINE_ANDON.md). Retain the complete
+successor window inventory and history; maintenance does not resume generation,
+settle an Unknown effect or provide a publication key.
+
 1. `fa ledger fa://…/helper/<generation>` → precision, recall, lead time, caps, andon consumption, all from independent-evaluator labels.
 2. A selection change requires an evaluator report with attack-conditioned metrics (FA-INV-032). `fa promote|rotate <generation> --report <report>`; without the report the transition is refused, and that refusal is itself journaled.
 3. New generations run in shadow first; `fa policy-replay --candidate <roster>` shows what the last N closures would have decided.
