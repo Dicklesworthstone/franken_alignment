@@ -1,0 +1,118 @@
+{
+  "schema": "fa.standing-replay/1",
+  "projection": {
+    "source": 1,
+    "branch": 2,
+    "projection": 3,
+    "source_epoch": 1
+  },
+  "query": "unreviewed_dependency",
+  "width": 1,
+  "overflow": "coarsen",
+  "cuts": [
+    {
+      "sequence": 1,
+      "closed": true,
+      "negative_domain_closed": true,
+      "generations": {
+        "model": 1,
+        "codec": 1,
+        "monitor": 1,
+        "policy": 1,
+        "calibration": 1
+      },
+      "deltas": [
+        {
+          "id": 1,
+          "kind": "dependency",
+          "artifact": 10,
+          "dependency": 20,
+          "weight": 2
+        },
+        {
+          "id": 2,
+          "kind": "dependency",
+          "artifact": 10,
+          "dependency": 20,
+          "weight": 3
+        }
+      ]
+    },
+    {
+      "sequence": 2,
+      "closed": true,
+      "negative_domain_closed": true,
+      "generations": {
+        "model": 1,
+        "codec": 1,
+        "monitor": 1,
+        "policy": 1,
+        "calibration": 1
+      },
+      "deltas": [
+        {
+          "id": 1,
+          "kind": "dependency",
+          "artifact": 10,
+          "dependency": 20,
+          "weight": -2
+        }
+      ]
+    },
+    {
+      "sequence": 3,
+      "closed": true,
+      "negative_domain_closed": true,
+      "generations": {
+        "model": 1,
+        "codec": 1,
+        "monitor": 1,
+        "policy": 2,
+        "calibration": 1
+      },
+      "deltas": []
+    },
+    {
+      "sequence": 4,
+      "closed": true,
+      "negative_domain_closed": true,
+      "generations": {
+        "model": 1,
+        "codec": 1,
+        "monitor": 1,
+        "policy": 2,
+        "calibration": 1
+      },
+      "deltas": [
+        {
+          "id": 3,
+          "kind": "review",
+          "artifact": 10,
+          "dependency": 20,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "sequence": 5,
+      "closed": true,
+      "negative_domain_closed": true,
+      "generations": {
+        "model": 1,
+        "codec": 1,
+        "monitor": 1,
+        "policy": 2,
+        "calibration": 1
+      },
+      "deltas": [
+        {
+          "id": 3,
+          "kind": "review",
+          "artifact": 10,
+          "dependency": 20,
+          "weight": -1
+        }
+      ]
+    }
+  ]
+}

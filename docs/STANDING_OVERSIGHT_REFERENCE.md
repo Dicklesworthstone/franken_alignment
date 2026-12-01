@@ -92,6 +92,54 @@ atoms. Full join enumeration can still take quadratic time in the fact count.
 Retractions recompute affected findings from the final relation and can restore
 exact support. Exact-mode and spill limits still apply to complete path lists.
 
+## Replay a declared history
+
+Run the documented dependency history from the repository root:
+
+```sh
+cargo run --locked -p fa-reference --example standing_oversight -- examples/standing_oversight_dependency.json
+```
+
+The command reads one regular UTF-8 JSON file and writes one JSON object per
+line. The example starts with two independent dependency facts. Width one
+coarsens their five units of support. Retracting the first fact exposes the
+other one at its exact weight of three. Advancing the policy generation
+revalidates it. A review withdraws the finding; retracting that review raises
+it again.
+
+A `fa.standing-replay/1` document declares one projection (`source`, `branch`,
+`projection`, `source_epoch`), one query, a width from 1 to 512, an overflow
+mode (`refuse`, `spill` or `coarsen`) and a nonempty `cuts` array. Every cut
+has its own contiguous `sequence`, `closed`, `negative_domain_closed`, five
+semantic `generations` and ordered signed `deltas`. The example supplies every
+field. Each delta includes a stable unsigned `id`, signed integer `weight`
+and exactly the two fields for its `kind`.
+
+| Query | Facts and their semantic fields |
+| --- | --- |
+| `ungated_sink` | `edge` and `gate` each carry `from`, `to` |
+| `unreviewed_dependency` | `dependency` and `review` each carry `artifact`, `dependency` |
+| `invalidated_proposal` | `held` carries `proposal`, `key`; `invalidated` carries `key`, `revision` |
+| `cohort_failure` | `cohort_failure` carries `cohort`, `failure` |
+
+A profile row identifies the declared source and query. A cut row records the
+generation vector, precision counts, work counters, estimated state bytes and
+active finding count even for empty cuts. Finding rows record raises, visible
+support or weight revisions, revalidations across generations and withdrawals.
+A withdrawal identifies its preceding evidence sequence. Coarsened rows expose
+the retained prefix, total weight and distinct positive-atom count. An
+unchanged visible summary does not compare omitted path membership. Negative
+guard display IDs retain their documented wrapping representation. The full
+typed input facts determine which gate or review blocked the finding.
+
+Replay starts from an empty relation and checks each cut with the independent
+batch evaluator. Closure is caller-declared. The report observes only this
+supplied history and carries no effect authority. Resource limits are 2 MiB
+of input, 128 cuts, 256 deltas per cut, 4,096 total deltas, the engine's
+512-fact snapshot bound and 4 MiB of output. The command stages the report
+through the final check. A bad late cut or a report exceeding the limit exits
+with status 2 without emitting any rows.
+
 ## Verification boundary
 
 The public tests in `standing_oversight_boundaries.rs` cover exact identity,
