@@ -1,5 +1,31 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-30 · Select bounded source-certified forecast precision
+
+The explicit `fa.learned-forecast/4` artifact connects the original scalar
+progressive predictor to raw-residual learned services. A required object fixes
+initial precision, refinement stride, maximum precision and the complete
+per-forecast packet-byte ceiling before weight intake. Explicit null preserves
+the prior predictor bytes. Owned learned K/V keeps its original codec and work
+budget and rejects a non-null scalar ladder.
+
+The actual source-containing interval determines when sufficient precision has
+been purchased. One forecast retains the same registered probabilities and
+one lifetime evidence sample; internal refinements create no new job or budget.
+Admitted precision/byte exhaustion retains its original failure and coverage
+loss, including native durable Stop when independently selected. Original
+generation, source, helper/human approval and receipt checks remain required.
+Exact recovery pins every ladder field and preserves prior evidence and work.
+
+Artifact and loaded-service regression definitions cover published safe controls,
+causal precision and byte exhaustion, terminal behavior, exact legacy null
+compatibility, owned-source refusal and immutable recovery. This advances the
+existing FA-111 scope, plan §§10.4, 12.7 and 13.2 and FI-A12. It changes no native
+numeric algorithm, probabilities, authority, dependency or journal encoding.
+Source review is distinct from execution; required RCH formatting, compilation,
+Clippy, runtime tests and full-gate qualification remain pending. No bead or
+production gate closes. See [the operator contract](docs/LEARNED_OPERATOR_FORECASTS.md#buy-forecast-precision-within-a-frozen-budget).
+
 ## 2026-11-30 · Select durable forecast containment in live learned publication
 
 The closed `fa.learned-forecast/3` artifact connects the existing native

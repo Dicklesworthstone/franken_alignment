@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-30 · Expose bounded progressive forecasts in learned services
+
+- Add explicit forecast /4 selection of the original source-certified raw
+  residual precision ladder and cumulative packet-byte cap per prediction.
+- Preserve one forecast job, original probability pairs and lifetime evidence;
+  retain native precision/byte failures and selected terminal containment.
+- Require exact recovery fields, reject incompatible owned K/V scalar ladders
+  and preserve legacy bytes through explicit null selection.
+- Add artifact and loaded-service regression definitions. Source review completed;
+  required RCH compilation and runtime qualification remain pending. No gate closes.
+
 ## 2026-11-30 · Expose durable forecast containment in learned services
 
 - Add explicit forecast /3 selection for the original immutable terminal Stop

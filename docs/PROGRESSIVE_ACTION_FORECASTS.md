@@ -86,3 +86,14 @@ all five forecast-write failure barriers and original stream admission. The
 complete set contains sixteen authored regression functions, none executed.
 Required final targeted and full RCH attempts still fail to launch (rch absent,
 exit 127); this is not a release or runtime/performance qualification.
+
+## Select the scalar ladder in a learned service
+
+The [version-four forecast artifact](LEARNED_OPERATOR_FORECASTS.md#buy-forecast-precision-within-a-frozen-budget)
+exposes this original policy for the actual hosted raw residual. It explicitly
+selects the precision ladder or null alongside reset and terminal-stop choices.
+A non-null scalar ladder refuses for `owned_learned_kv`: that predictor has
+its own original learned-codec refinement contract. No new approximation,
+probability table or fallback is introduced. Complete selected bytes bind
+creation, resident continuation and recovery. New artifact and service regression
+definitions remain pending required RCH compilation and execution.

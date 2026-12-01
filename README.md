@@ -40,6 +40,16 @@ their original hold behavior, and quiet forecasts still require separate helper
 and human approval. Source and regression definitions are present; required
 remote compilation and execution remain pending.
 
+Raw-residual learned forecasts can also select [bounded progressive
+precision](docs/LEARNED_OPERATOR_FORECASTS.md#buy-forecast-precision-within-a-frozen-budget).
+A version-four artifact fixes the precision ladder and all packet bytes before
+work. The original source-certified interval buys more precision only while its
+forecast band is unresolved. Finite precision or byte exhaustion retains lost
+coverage and the separately selected Stop behavior, without creating extra
+forecast jobs or renewing lifetime evidence. Owned K/V retains its distinct
+learned codec budget. Source and regression definitions remain pending required
+remote compilation and execution.
+
 A separately selected [live learned-stream reset](docs/LIVE_LEARNED_STREAM_RESET.md)
 now connects an explicit generation checkpoint to authenticated Tower Next/Reset.
 The same original owner pauses at one configured quiet boundary, prepays finite

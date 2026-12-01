@@ -6,7 +6,10 @@ use super::fields::{Assets, Fields, MAX_DATA_BYTES, hex};
 use crate::config::debug;
 use fa_reference::action::consequence::activation::{
     CaptureProfile,
-    consistency::{BinaryForecast, ErrorBudget, ForecastRegistration, MAX_EVENT_PREFIX_BYTES},
+    consistency::{
+        BinaryForecast, ErrorBudget, ForecastRegistration, MAX_EVENT_PREFIX_BYTES,
+        progressive::ProgressiveForecastPolicy,
+    },
     monitor::learned::LearnedMonitorBudget,
     tensor::kv::{
         decoder::{DecoderIdentity, DecoderModel, MAX_DECODER_HIDDEN},
@@ -54,6 +57,7 @@ impl ForecastInput {
             "fa.learned-forecast/1" => 1,
             "fa.learned-forecast/2" => 2,
             "fa.learned-forecast/3" => 3,
+            "fa.learned-forecast/4" => 4,
             _ => return Err("unsupported learned forecast artifact".into()),
         };
         let owned_prompt_reset = if version >= 2 {
@@ -72,6 +76,11 @@ impl ForecastInput {
         } else {
             None
         };
+        let progressive = if version >= 4 {
+            progressive_policy(root.take("progressive")?)?
+        } else {
+            None
+        };
         let identity = identity(root.object("model_identity")?)?;
         let mut source = root.object("source")?;
         let owned = match source.text("kind")?.as_str() {
@@ -81,6 +90,9 @@ impl ForecastInput {
         };
         if owned_prompt_reset && !owned {
             return Err("prompt-audit reset requires the original owned K/V predictor".into());
+        }
+        if owned && progressive.is_some() {
+            return Err("scalar progressive forecasts require the original raw residual source; owned K/V keeps its separately budgeted learned refinement".into());
         }
         let layer = source.number("layer")?;
         let side = if owned {
@@ -164,6 +176,12 @@ impl ForecastInput {
         .map_err(debug)?
         .with_stream_messages(publication)
         .map_err(debug)?;
+        // Precision is a bound on the original raw source's acquisition, not
+        // an alternate probability table or permission for an exact fallback.
+        let consistency = match progressive {
+            Some(policy) => consistency.with_progressive_forecast(policy).map_err(debug)?,
+            None => consistency,
+        };
         // The native policy is fixed before the original learned Enable.
         // It derives a Stop only from the original lifetime evidence or actual
         // coverage loss; neither this profile nor an actor supplies a trigger.
@@ -257,6 +275,24 @@ impl BoundForecast {
         if self.owned_prompt_reset {
             generation.with_owned_forecast_stream_restart_audit().map_err(debug)
         } else { Ok(generation) }
+    }
+}
+
+fn progressive_policy(value: Json) -> Result<Option<ProgressiveForecastPolicy>, String> {
+    match value {
+        Json::Null => Ok(None),
+        value => {
+            let mut fields = Fields::new(value)?;
+            let policy = ProgressiveForecastPolicy::new(
+                u8::try_from(fields.number("initial_bits")?).map_err(debug)?,
+                u8::try_from(fields.number("refinement_bits")?).map_err(debug)?,
+                u8::try_from(fields.number("maximum_bits")?).map_err(debug)?,
+                fields.size("max_encoded_bytes")?,
+            )
+            .map_err(debug)?;
+            fields.end()?;
+            Ok(Some(policy))
+        }
     }
 }
 

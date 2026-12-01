@@ -32,7 +32,7 @@ it and never falls back to unforecast generation.
 The base artifact is a closed JSON object with schema `fa.learned-forecast/1`.
 Version 2 additionally selects the original owned prompt-reset contract. Version
 3 explicitly selects that reset contract and the terminal-stop policy described
-below. The loader rejects duplicate, unknown and cross-mode fields. It reads at most 2 MiB
+below. Version 4 also selects the original raw-residual precision contract. The loader rejects duplicate, unknown and cross-mode fields. It reads at most 2 MiB
 from a regular file, using the same aggregate `asset_bytes` allowance as the
 other primary and native assets. Artifact syntax and original predictor
 validation precede weight intake. Binding to the actual imported model completes
@@ -176,6 +176,72 @@ Source and regression definitions cover both source modes, explicit legacy
 compatibility, malformed selection, actual publication and terminal incidents,
 and exact recovery. Required RCH compilation and execution remain pending.
 See the [native terminal contract](DURABLE_CONSISTENCY_STOP.md).
+
+## Buy forecast precision within a frozen budget
+
+A raw-residual predictor can select the existing source-certified precision
+ladder with `"schema": "fa.learned-forecast/4"`. Retain the complete base
+artifact and explicitly provide all three extension fields:
+
+```json
+{
+  "reset": "disabled",
+  "terminal_stop": {
+    "id": 81,
+    "generation": 1,
+    "operation": 901
+  },
+  "progressive": {
+    "initial_bits": 0,
+    "refinement_bits": 4,
+    "maximum_bits": 23,
+    "max_encoded_bytes": 4096
+  }
+}
+```
+
+The fragment illustrates selection, not model calibration or a universally
+sufficient work budget. `initial_bits` and `maximum_bits` range from 0
+through 23, with initial no greater than maximum. `refinement_bits` ranges
+from 1 through 23. `max_encoded_bytes` is a positive per-forecast ceiling,
+within the native maximum, counting every initial and refinement packet's
+header, payload and rounding. The original lifetime prediction and numerical
+allowances remain separate.
+
+At each admitted level the original engine verifies the packet against its
+actual captured residual. It refines only while the source-containing interval
+cannot determine the registered negative, equality or positive band. A resolved
+band selects the same probability pair as the exact predictor. All levels form
+one forecast job and produce at most one likelihood observation for the actual
+release; refinement cannot spend extra samples or refresh the lifetime
+`alpha`.
+
+An unresolved interval at the selected precision cap retains the native
+`Incomplete` outcome. Insufficient packet bytes retain `Limit`. Admitted
+failure loses coverage and triggers the terminal policy when one was explicitly
+selected. The service cannot silently buy additional precision, perform a free
+exact retry or publish from an unresolved band.
+
+Version 4 requires `progressive` even when disabled. Explicit null preserves
+the same exact predictor bytes as version 3; `terminal_stop` independently
+accepts null. A non-null precision ladder requires `source.kind` equal to
+`raw_residual`. The owned K/V predictor uses its original learned codec and
+`learned_budget`; its native constructor rejects this scalar ladder. Its
+version-four artifact may select `"progressive": null` while retaining its
+own reset and terminal policy.
+
+Each subsequent Message, Finish and recovered invocation keeps every selected
+precision and byte field. Changing the ladder, dropping it or enlarging its
+cap cannot reopen the existing history. Matching recovery retains its actual
+forecast evidence, pending obligations, numerical state and spent work.
+Precision packets can cost more bytes than one exact packet, so this option
+makes no universal compression or throughput claim.
+
+The [native progressive contract](PROGRESSIVE_ACTION_FORECASTS.md) defines the
+underlying numerical behavior. New artifact and loaded-service regression
+definitions cover successful original publication, exact comparison, finite
+precision and byte failures, terminal containment and recovery substitution.
+Required RCH compilation and runtime execution remain pending.
 
 ## Runtime and recovery
 

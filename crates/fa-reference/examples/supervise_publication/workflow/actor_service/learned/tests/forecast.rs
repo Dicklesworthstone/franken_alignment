@@ -6,6 +6,10 @@ mod restart;
 mod terminal_profile;
 #[path = "forecast/terminal.rs"]
 mod terminal;
+#[path = "forecast/progressive_profile.rs"]
+mod progressive_profile;
+#[path = "forecast/progressive.rs"]
+mod progressive;
 use super::*;
 use super::super::{
     fields::{Assets, Fields, MAX_DATA_BYTES},
