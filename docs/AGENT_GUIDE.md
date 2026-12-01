@@ -67,6 +67,15 @@ irrecoverably unknown liabilities remain unresolved and charged. Grant clones
 share finite work and revocation. Ordinary actors and precheck users cannot
 acquire this capability, and a lost owner never reuses a previous live report.
 
+For an offline learned owner, `supervise_publication situation CONFIG
+--learned-recipe RECIPE --history-anchor INPUT` also exposes the original
+[forecast evidence and first terminal incident](PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists).
+Use this historical report when a required forecast stops before any congress
+round exists. Its exact job/sample counts, coverage state and local Stop receipt
+share the publication accounting's journal basis. Preserve its output schema,
+anchor/origin and exit status; quiet evidence is not approval and a local Stop
+does not settle outstanding endpoint liabilities.
+
 For the ordinary running Tower service, select an explicit
 `--operator-profile OPERATOR_PROFILE` alongside `--tower-generation` and use
 `supervise_publication tower-operator-exchange OPERATOR_PROFILE REQUEST_JSON`.

@@ -44,7 +44,12 @@ fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
 }
 fn report_matches(bytes: &[u8], host: &FileOversight, anchored: Option<u64>) {
     let report = parsed(bytes); let state = host.inspect();
-    assert_eq!(field(&report, &["schema"]).as_str(), Some("fa.publication-situation/1"));
+    let schema = if host.action_consistency_required() {
+        "fa.publication-situation/3"
+    } else {
+        "fa.publication-situation/1"
+    };
+    assert_eq!(field(&report, &["schema"]).as_str(), Some(schema));
     assert_eq!(field(&report, &["historical"]).as_bool(), Some(true));
     assert_eq!(field(&report, &["current_eligibility"]).as_str(), Some("not_observed"));
     let basis = field(&report, &["knowledge", "basis"]);
@@ -60,6 +65,11 @@ fn report_matches(bytes: &[u8], host: &FileOversight, anchored: Option<u64>) {
     assert_eq!(field(summary, &["charged_units"]).as_str().unwrap(), state.control.ledger.charged.to_string());
     assert_eq!(field(summary, &["reserved_units"]).as_str().unwrap(), state.control.ledger.reserved.to_string());
     assert_eq!(field(summary, &["attempts"]).as_str().unwrap(), state.control.ledger.stages.len().to_string());
+    if host.action_consistency_required() {
+        forecast::assert_evidence(&report, host);
+    } else {
+        assert!(field(&report, &["knowledge", "value"]).get("forecast").is_none());
+    }
 }
 
 #[test]
@@ -206,3 +216,6 @@ fn learned_report_output_failure_does_not_recover_or_rewrite_the_live_owner() {
 }
 #[path = "situation/fleet.rs"]
 mod fleet;
+
+#[path = "situation/forecast.rs"]
+mod forecast;

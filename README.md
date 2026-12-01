@@ -29,6 +29,15 @@ RCH_REQUIRE_REMOTE=1 rch exec --base HEAD --clean-overlay --no-overlay -- cargo 
 
 The reference now binds explicit tokenizer, policy and model epochs to the entire helper input and tests independent stream-prefix/closure obligations through public APIs. The [373-test execution receipt](artifacts/execution/2026-09-08-input-frontier-receipt.json) records the bounded result and its authentication and performance limits.
 
+The existing learned `situation` command now exposes [original forecast evidence
+and terminal incidents](docs/PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists),
+including stops before the first review round. Exact lifetime evidence, spent
+prediction jobs, pending work and first local Stop remain tied to the same
+captured journal as publication liabilities. Raw-residual and owned K/V histories
+require the original independent recipe; inspection neither recovers an owner
+nor renews work or approval. Source and regression definitions are present;
+required remote compilation and execution remain pending.
+
 Learned publication can now explicitly select [durable containment for forecast
 incidents](docs/LEARNED_OPERATOR_FORECASTS.md#select-durable-containment-for-forecast-incidents)
 with a version-three forecast artifact. The original raw or owned predictor

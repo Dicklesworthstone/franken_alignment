@@ -16,6 +16,12 @@ Targeted RCH tests and the full xtask gate were attempted but could not enter co
 
 ## Select the policy in a learned service
 
+Original forecast observations are also retained in every [publication situation](PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists)
+page. Independently bound learned and owned K/V readers can now expose the first
+incident without a review-round ID, including coverage loss before the first
+sample. The report keeps the native Stop receipt separate from current accounting
+and uses the same complete replay and historical origin as the rest of the page.
+
 The closed [learned forecast artifact](LEARNED_OPERATOR_FORECASTS.md#select-durable-containment-for-forecast-incidents)
 version 3 now exposes this same policy to single-request and resident learned
 services. It requires an explicit reset choice and a complete terminal policy

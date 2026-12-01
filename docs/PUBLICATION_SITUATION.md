@@ -73,6 +73,64 @@ filtering and `fa get` / `fa related` remain separate open work.
 
 ## What is reported
 
+### Forecast evidence and incidents before a review exists
+
+`FileSituationPage::forecast` carries the original configured consistency lane
+from the same immutable machine and journal revision as the publication summary.
+It is absent for owners without a predictor; a configured predictor with zero
+jobs and zero samples is a distinct observation. This projection works before
+the first attempt or congress round and for independently bound raw-residual
+and owned learned K/V histories.
+
+The projection retains the exact lifetime alpha, likelihood numerator and
+denominator, sample count and first crossing; original prediction jobs and
+maximum; registered event domain; pending native attempt and separate external
+request; and recorded coverage loss. Failed or pending forecast work does not
+become a likelihood sample. The terminal policy and first native incident are
+reported separately. The incident keeps its original cause, actor revision,
+sample/job counts, pending attempt, local Stop receipt and last Stop error.
+A later coverage loss does not replace an earlier threshold incident.
+
+The command automatically emits `fa.publication-situation/3` for a forecast-bearing
+page and requires its `knowledge.value.forecast` object. Owners without a
+predictor retain the exact `/1` shape. `/2` is reserved for the existing linked
+live inspection projection. Exact ratios use all 129 little-endian u64 words,
+each encoded as a decimal string; neither floating-point approximations nor
+posterior probabilities are introduced. `calibration: "not_established"` records
+the limit of this historical observation. A quiet process grants no permission.
+
+Use the existing independently supplied recipe path:
+
+```text
+supervise_publication situation CONFIG --learned-recipe RECIPE --history-anchor INPUT
+```
+
+The original complete numerical recipe and any selected terminal policy or
+progressive precision contract must match. Corrupt suffixes, wrong recipes or
+failed external anchor custody produce no fabricated forecast report. Inspection
+does not need the live evidence files or helper executable to be available and
+does not open a recovered owner, forecast, sample, fence or refund anything.
+The historical basis distinguishes an acknowledged live capture from a canonical
+image visible after an ambiguous write, and names the checked anchor prefix.
+
+Each page repeats the same captured forecast. Cancellation is represented by
+the original Stop receipt's count and refunded units, keeping the report bounded;
+it supplies no endpoint settlement. An earlier independently requested Stop
+retains its own operation ID even when a later forecast incident references it.
+Unresolved or already executed effects retain the original summary's charges.
+The existing 65,536-byte page and 4,194,304-byte invocation limits still apply.
+Repeated large exact ratios can exhaust the total output allowance; that refusal
+retains the original nonzero-exit and partial-output contract.
+
+Native and loaded-service regression definitions cover configured absence,
+pending work before an attempt, threshold versus coverage incidents, exact
+raw/owned replay, unchanged files, first-incident retention, write ambiguity,
+corrupt suffixes and output bounds. Required RCH compilation and execution remain
+pending in the editing environment. This is a scoped FA-111/FA-136 observation
+increment under plan §§12.7, 13.2 and 17.8, not a calibration or qualification result.
+
+### Publication accounting
+
 Whole-cut accounting is repeated on every page: available, reserved and charged
 units, policy/dispatcher epochs, suspension and recorded stop status, execution
 count, total attempts, retained actor-request count, and pending/unresolved/

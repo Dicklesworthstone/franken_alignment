@@ -1,4 +1,5 @@
 //! Bounded rendering of historical observations. No policy or outcome reducer.
+mod forecast;
 use fa_reference::action::{ActionState, Purpose};
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::{
     FileSituationAttempt, FileSituationBasis, FileSituationOrigin, FileSituationPage,
@@ -63,13 +64,19 @@ pub(super) fn page(page: &FileSituationPage, observed: FileSituationBasis) -> Re
     if page.attempts.len() > MAX_SITUATION_PAGE_ATTEMPTS {
         return Err("situation page exceeds native entry bound".into());
     }
+    // Forecast-bearing pages have a separate closed schema; ordinary output
+    // retains its original shape and bytes.
+    let (schema, forecast) = match &page.forecast {
+        Some(value) => ("fa.publication-situation/3", format!(",\"forecast\":{}", forecast::render(value))),
+        None => ("fa.publication-situation/1", String::new()),
+    };
     let rows: Vec<_> = page.attempts.iter().map(|row| attempt(row, false)).collect();
     let bytes = format!(concat!(
-        "{{\"schema\":\"fa.publication-situation/1\",\"operation\":\"situation\",",
+        "{{\"schema\":\"{}\",\"operation\":\"situation\",",
         "\"historical\":true,\"current_eligibility\":\"not_observed\",",
-        "\"knowledge\":{{\"state\":\"known\",\"basis\":{},\"value\":{{\"summary\":{},",
+        "\"knowledge\":{{\"state\":\"known\",\"basis\":{},\"value\":{{\"summary\":{}{},",
         "\"offset\":\"{}\",\"enumeration_complete\":{},\"attempts\":[{}]}}}}}}\n"),
-        basis(observed), summary(page.summary), page.offset, page.next.is_none(), rows.join(",")).into_bytes();
+        schema, basis(observed), summary(page.summary), forecast, page.offset, page.next.is_none(), rows.join(",")).into_bytes();
     if bytes.len() > MAX_PAGE_BYTES { return Err("situation encoded page exceeds byte bound".into()); }
     Ok(bytes)
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-30 · Inspect forecast incidents before the first review round
+
+- Project exact lifetime forecast evidence, original jobs/allowance, pending
+  request/attempt, coverage loss and first terminal Stop into immutable situations.
+- Connect independently bound raw and owned learned histories to explicit `/3`
+  situation pages; preserve ordinary `/1` output and existing finite output limits.
+- Preserve historical origin, complete replay, external anchor custody, earlier
+  Stop identity and unresolved charges without opening a recovered owner.
+- Add native, loaded-service and rendering regression definitions. Required RCH
+  compilation and runtime qualification remain pending; no bead or gate closes.
+
 ## 2026-11-30 · Compare archived decisions and retain complete oversight totals
 
 - Replay a candidate set of congress thresholds on the original ballots, scoped policy, and separately supplied pre-vote anchor. The full-input archive also checks the original helper views and timing. Durable replay retains the recorded application outcome.

@@ -1,5 +1,29 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-30 · Inspect original forecast evidence before any congress exists
+
+Native immutable situation pages now retain the configured predictor's exact
+lifetime evidence, original job allowance and spending, event domain, pending
+attempt/request and coverage loss from the same machine as publication accounting.
+The first terminal incident retains its original cause and local Stop result;
+later observations do not rewrite it. Configured zero-work prediction is distinct
+from an owner without a predictor.
+
+The existing independently bound learned situation command emits explicit `/3`
+pages for raw-residual and owned K/V forecasts, while ordinary `/1` output stays
+unchanged. A pre-output failure can now be diagnosed without a congress round,
+live helper files or acquired recovery roles. Canonical versus acknowledged
+origins, exact anchor custody, complete suffix replay and existing output bounds
+remain enforced. Ratios retain all original integer words and make no calibration
+or permission claim. Local Stop does not settle unresolved external effects.
+
+This advances FA-111/FA-136 and plan §§12.7, 13.2 and 17.8. Native and actual loaded
+service regression definitions cover useful reports and causal refusals, including
+write ambiguity and bounded rendering. Source review and grammar parsing are
+distinct from execution. Required RCH compilation, runtime tests, formatting,
+Clippy and full-gate qualification remain pending; no bead or production gate closes.
+See [the situation contract](docs/PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists).
+
 ## 2026-11-30 · Standing oversight, archived congress comparisons and historical inspection
 
 Conservative standing queries now retain a bounded ordered support prefix while

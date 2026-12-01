@@ -2,7 +2,10 @@
 //! Inspection never obtains a live owner, refreshes evidence, fences or sends.
 mod learned;
 pub mod changes;
+mod forecast;
 pub mod fleet;
+
+pub use forecast::FileSituationForecast;
 
 use super::{Event, FileOversight, FileOversightProfile, JournalError, Machine, journal, storage};
 use super::super::guarded::anchored::FileHistoryAnchor;
@@ -87,6 +90,9 @@ impl fmt::Debug for FileSituationPageToken {
 #[derive(Debug)]
 pub struct FileSituationPage {
     pub summary: FileSituationSummary,
+    /// Original lifetime forecast evidence at this page's SAME historical cut.
+    /// None means no predictor was configured in that complete captured history.
+    pub forecast: Option<FileSituationForecast>,
     pub attempts: Vec<FileSituationAttempt>,
     pub offset: usize,
     pub next: Option<FileSituationPageToken>,
@@ -104,6 +110,7 @@ pub struct FileSituation {
     capture: Rc<()>,
     basis: FileSituationBasis,
     summary: FileSituationSummary,
+    forecast: Option<FileSituationForecast>,
     attempts: Vec<FileSituationAttempt>,
 }
 impl fmt::Debug for FileSituation {
@@ -132,7 +139,8 @@ impl FileSituation {
             capture: Rc::clone(&self.capture), next: end,
         });
         Ok(Knowledge::Known { value: FileSituationPage {
-            summary: self.summary, attempts: self.attempts[offset..end].to_vec(), offset, next,
+            summary: self.summary, forecast: self.forecast.clone(),
+            attempts: self.attempts[offset..end].to_vec(), offset, next,
         }, basis: self.basis })
     }
 
@@ -144,6 +152,7 @@ impl FileSituation {
         anchored_through: Option<u64>,
     ) -> Result<Self, JournalError> {
         let snapshot = machine.snapshot(revision);
+        let forecast = FileSituationForecast::capture(machine, snapshot.revision)?;
         let control = &snapshot.control;
         let ledger = &control.ledger;
         let total = ledger.available.checked_add(ledger.reserved)
@@ -189,7 +198,7 @@ impl FileSituation {
         Ok(Self { capture: Rc::new(()), basis: FileSituationBasis {
             scope: profile.delivery.scope, journal_revision: snapshot.revision,
             control_sequence: control.sequence, recorded_at: ledger.elapsed, origin, anchored_through,
-        }, summary, attempts })
+        }, summary, forecast, attempts })
     }
 }
 

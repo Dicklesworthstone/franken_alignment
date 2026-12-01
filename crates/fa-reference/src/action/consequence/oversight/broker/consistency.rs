@@ -377,6 +377,15 @@ impl OversightBroker {
     pub fn consistency_evidence(&self) -> Result<&LikelihoodEvidence, Error> {
         Ok(&self.consistency.as_ref().ok_or(Error::Incomplete)?.evidence)
     }
+    /// Exact original spending and frozen ceiling for a historical projection.
+    /// Jobs include admitted failed or still-pending prediction work; observed
+    /// samples alone cannot reconstruct this lifetime allowance.
+    pub(in crate::action::consequence) fn consistency_prediction_allowance(
+        &self,
+    ) -> Result<(usize, usize), Error> {
+        let state = self.consistency.as_ref().ok_or(Error::Incomplete)?;
+        Ok((state.jobs, state.config.max_predictions))
+    }
     pub fn consistency_observation(&self, attempt: u64) -> Result<&ConsistencyObservation, Error> {
         match self
             .consistency

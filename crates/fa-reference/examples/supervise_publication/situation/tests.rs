@@ -102,7 +102,7 @@ fn lines(bytes: &[u8]) -> Vec<Json> {
     assert!(bytes.ends_with(b"\n"));
     bytes[..bytes.len()-1].split(|byte| *byte == b'\n').map(|line| {
         strict_json::parse(line, Limits { max_bytes: render::MAX_PAGE_BYTES,
-            max_depth: 8, max_items: 4096, max_string_bytes: 128 }).unwrap()
+            max_depth: 12, max_items: 4096, max_string_bytes: 128 }).unwrap()
     }).collect()
 }
 fn knowledge(page: &Json) -> &Json { page.get("knowledge").unwrap() }

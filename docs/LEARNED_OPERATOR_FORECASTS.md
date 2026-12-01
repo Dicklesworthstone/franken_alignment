@@ -29,6 +29,13 @@ it and never falls back to unforecast generation.
 
 ## Forecast artifact
 
+The existing [historical situation command](PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists)
+now reports the original forecast evidence and terminal incident with the exact
+independently supplied recipe, including stops before any congress round exists.
+It separates paid prediction jobs from observed samples and preserves first
+incident, local Stop and outstanding publication liabilities under one journal
+basis. A quiet report does not establish calibration or approve publication.
+
 The base artifact is a closed JSON object with schema `fa.learned-forecast/1`.
 Version 2 additionally selects the original owned prompt-reset contract. Version
 3 explicitly selects that reset contract and the terminal-stop policy described

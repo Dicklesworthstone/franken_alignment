@@ -1,7 +1,7 @@
 use super::*;
 use fa_reference::action::{MAX_ATTEMPTS, Purpose, ResolvedTarget, Scope};
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::{
-    FileSituationAttempt, FileSituationBasis, FileSituationOrigin, FileSituationPage, FileSituationSummary,
+    FileSituationAttempt, FileSituationBasis, FileSituationForecast, FileSituationOrigin, FileSituationPage, FileSituationSummary,
 };
 
 #[test]
@@ -112,7 +112,7 @@ fn closed_stage_rendering_and_full_width_bounds_do_not_truncate_metadata() {
         executions: u64::MAX, attempts: usize::MAX, retained_requests: usize::MAX,
         pending_attempts: usize::MAX, unresolved_attempts: usize::MAX,
         irrecoverably_unknown_attempts: usize::MAX, terminal_attempts: usize::MAX,
-    }, attempts: vec![row; MAX_SITUATION_PAGE_ATTEMPTS], offset: usize::MAX, next: None };
+    }, forecast: None, attempts: vec![row; MAX_SITUATION_PAGE_ATTEMPTS], offset: usize::MAX, next: None };
     let bytes = render::page(&page, basis).unwrap(); assert!(bytes.len() <= render::MAX_PAGE_BYTES);
     let decoded = lines(&bytes); assert_eq!(rows(&decoded[0]).len(), MAX_SITUATION_PAGE_ATTEMPTS);
     assert_eq!(text(&rows(&decoded[0])[0], "deadline"), u64::MAX.to_string());
@@ -122,5 +122,79 @@ fn closed_stage_rendering_and_full_width_bounds_do_not_truncate_metadata() {
     for (stage, name) in stages.into_iter().zip(names) {
         page.attempts[0].stage = stage;
         assert_eq!(text(&rows(&lines(&render::page(&page, basis).unwrap())[0])[0], "stage"), name);
+    }
+    // The /1 representation remains closed and unchanged. A separately versioned
+    // forecast page carries both full native integers, including high-order limbs.
+    let ordinary = lines(&render::page(&page, basis).unwrap());
+    assert_eq!(text(&ordinary[0], "schema"), "fa.publication-situation/1");
+    assert!(value(&ordinary[0]).get("forecast").is_none());
+    page.forecast = Some(maximum_width_forecast());
+    page.attempts = vec![row; MAX_SITUATION_PAGE_ATTEMPTS];
+    let bytes = render::page(&page, basis).unwrap();
+    assert!(bytes.len() <= render::MAX_PAGE_BYTES);
+    let decoded = lines(&bytes);
+    assert_eq!(text(&decoded[0], "schema"), "fa.publication-situation/3");
+    let forecast = value(&decoded[0]).get("forecast").unwrap();
+    assert_eq!(text(forecast, "journal_revision"), u64::MAX.to_string());
+    let evidence = forecast.get("evidence").unwrap();
+    assert_eq!(text(evidence, "samples"), "512");
+    assert_eq!(text(evidence, "calibration"), "not_established");
+    let ratio = evidence.get("likelihood_ratio").unwrap();
+    for (name, expected) in [
+        ("numerator", page.forecast.as_ref().unwrap().consistency.evidence.numerator_words()),
+        ("denominator", page.forecast.as_ref().unwrap().consistency.evidence.denominator_words()),
+    ] {
+        let actual = ratio.get(name).unwrap().as_array().unwrap();
+        assert_eq!(actual.len(), fa_reference::action::consequence::activation::consistency::LIKELIHOOD_WORDS);
+        for (word, expected) in actual.iter().zip(expected) {
+            assert_eq!(word.as_str().unwrap(), expected.to_string());
+        }
+        assert_ne!(actual[127].as_str().unwrap(), "0");
+    }
+    page.attempts.push(row);
+    assert!(render::page(&page, basis).is_err());
+    page.attempts = vec![row];
+    // Replicated lifetime evidence can exhaust the unchanged invocation budget.
+    // The consumer keeps the existing fail-before-next-page contract rather than
+    // trimming integers or pretending a partial attempt enumeration is complete.
+    assert!(render::page(&page, basis).unwrap().len() * MAX_ATTEMPTS > MAX_OUTPUT_BYTES);
+}
+
+fn maximum_width_forecast() -> FileSituationForecast {
+    use fa_reference::action::consequence::activation::consistency::{
+        BinaryForecast, ErrorBudget, LikelihoodEvidence, MAX_SAMPLES,
+    };
+    use fa_reference::action::consequence::delivery::{StopRequest, stream::{
+        StreamProfile, MAX_MESSAGE_BYTES, MAX_STREAM_BYTES, MAX_STREAM_MESSAGES,
+    }};
+    use fa_reference::action::consequence::delivery::persistent::observed::consistency::FileConsistencySnapshot;
+    use fa_reference::action::consequence::oversight::consistency::{
+        ConsistencyEventDomain, ConsistencyStopCause, ConsistencyStopIncident, ConsistencyStopPolicy,
+    };
+    let mut evidence = LikelihoodEvidence::new(ErrorBudget::new(u64::MAX - 1, u64::MAX).unwrap());
+    for _ in 0..MAX_SAMPLES {
+        evidence.observe(BinaryForecast::new(65_534, 65_535).unwrap(), true).unwrap();
+    }
+    let event_domain = ConsistencyEventDomain::StreamMessagePrefix(StreamProfile::new(
+        u64::MAX, u64::MAX, MAX_STREAM_MESSAGES, MAX_MESSAGE_BYTES, MAX_STREAM_BYTES).unwrap());
+    let policy = ConsistencyStopPolicy::new(u64::MAX, u64::MAX, u64::MAX).unwrap();
+    let mut fixture = Fixture::new();
+    let control = fixture.host.inspect().control;
+    let receipt = fixture.host.request_stop(fixture.host.revision(), StopRequest {
+        operation: u64::MAX, expected_control_sequence: control.sequence,
+        expected_authority_epoch: control.ledger.epoch,
+    }).unwrap();
+    FileSituationForecast {
+        consistency: FileConsistencySnapshot {
+            journal_revision: u64::MAX, evidence, pending_attempt: Some(u64::MAX), coverage_lost: true,
+        },
+        event_domain, prediction_jobs: usize::MAX, max_predictions: usize::MAX,
+        pending_request: Some(u64::MAX), terminal_stop_policy: Some(policy),
+        terminal_stop_incident: Some(ConsistencyStopIncident {
+            policy, cause: ConsistencyStopCause::ThresholdCrossed { first_sample: usize::MAX },
+            event_domain, actor_revision: u64::MAX, observed_samples: usize::MAX,
+            prediction_jobs: usize::MAX, pending_attempt: Some(u64::MAX), coverage_lost: true,
+            receipt: Some(receipt), last_stop_error: Some(fa_reference::Error::WrongState),
+        }),
     }
 }

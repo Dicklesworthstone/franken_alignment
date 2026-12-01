@@ -116,6 +116,7 @@ fn page(report: &FileSituation, token: Option<&FileSituationPageToken>, limit: u
 
 mod failures;
 mod fleet;
+mod forecast;
 mod lifecycle;
 mod replay;
 mod requests;
