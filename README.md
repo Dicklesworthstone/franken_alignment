@@ -229,6 +229,15 @@ profiles are supported; stronger guard combinations remain explicit refusals.
 Source and regression definitions are present; required RCH compilation and
 runtime qualification remain pending.
 
+The native API now also composes [topology with independent evaluation and Andon
+accounting](docs/NATIVE_GENERATED_TOPOLOGY.md#retain-independent-evaluation-and-andon-accounting)
+in the original atomic generated-text bootstrap and sealed recovery cursor.
+Marginal or joint accounting retains exact window inventory, protocol and
+evaluation floors alongside source/model/tokenizer and graph custody. Original
+Hold cases remain independently labelable after recovery while numerical state
+stays paused and effect liabilities survive. Eleven additional library regression
+definitions cover this composition; execution qualification remains pending.
+
 The [resident native publication service](docs/RESIDENT_NATIVE_PUBLICATION.md)
 now connects multiple generated Messages and an optional explicit Finish through
 one original decoder, stream, source custodian and journal. Each release needs

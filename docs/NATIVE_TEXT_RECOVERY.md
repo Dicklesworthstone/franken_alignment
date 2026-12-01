@@ -6,6 +6,13 @@ It retains complete independently selected graph and guard requirements through
 the same numerical reconstruction and sole recovery Fence. The ordinary
 openers below keep their existing contracts.
 
+The [evaluated topology composition](NATIVE_GENERATED_TOPOLOGY.md#retain-independent-evaluation-and-andon-accounting)
+also retains the original independent evaluator and complete marginal or joint
+Andon contract. It uses the same native reconstruction with independently
+selected accounting identity, current windows, evaluation floor and exact graph
+requirements; successful recovery keeps inference paused and existing effects
+charged while permitting delayed independent labels.
+
 ## Contract and use
 
 `FileOversight::open_generated_text_stream` and

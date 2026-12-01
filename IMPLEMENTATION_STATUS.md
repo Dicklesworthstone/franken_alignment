@@ -1,5 +1,25 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Retain native topology with independent evaluation and Andon
+
+Original source-bound native generation now installs evaluation, optional joint
+Andon accounting and topology in one atomic bootstrap. A sealed complete
+accounting/topology cursor reuses the original numerical replay, checks exact
+independent contracts before Ready and acknowledges only the original Fence.
+Fresh evaluator, human and topology roles retain separate scopes. Numerical
+work stays paused, old source eligibility and keys remain withdrawn, and real
+Unknown liabilities keep their charges. Marginal evaluation without Andon has
+its own exact optional contract through the original mediated native cursor.
+
+Eleven authored library regression definitions pair actual generated publication,
+delayed labels and resumed native work with causal topology/accounting refusals,
+complete bootstrap capacity, cancellation, every original storage barrier and
+terminal Stop/retry. Two compile-fail examples guard the sealed cursor boundary.
+Independent source review and Rust grammar/whitespace checks are distinct from
+execution. Required RCH compilation, runtime tests, formatting, Clippy and the
+full gate remain pending because the launcher is unavailable; no bead closes.
+See [native evaluated topology](docs/NATIVE_GENERATED_TOPOLOGY.md#retain-independent-evaluation-and-andon-accounting).
+
 ## 2026-12-01 · Operate offline learned Andon maintenance with exact custody
 
 `supervise_publication maintain-learned-andon` now connects immutable window

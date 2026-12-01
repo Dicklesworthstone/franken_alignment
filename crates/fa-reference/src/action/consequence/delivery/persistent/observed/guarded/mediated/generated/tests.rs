@@ -35,6 +35,8 @@ use std::{collections::BTreeMap, fs};
 
 #[path = "recovery_tests.rs"]
 mod recovery;
+#[path = "tests/evaluation.rs"]
+mod evaluation;
 
 #[allow(dead_code)]
 mod fixtures {

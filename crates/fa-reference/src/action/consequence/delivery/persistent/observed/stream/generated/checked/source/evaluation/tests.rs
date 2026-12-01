@@ -38,6 +38,8 @@ use fixtures::Directory;
 
 #[path = "tests/governance.rs"]
 mod governance;
+#[path = "tests/mediated.rs"]
+mod mediated;
 
 fn profile() -> FileOversightProfile {
     let mut profile = fixtures::host_profile();

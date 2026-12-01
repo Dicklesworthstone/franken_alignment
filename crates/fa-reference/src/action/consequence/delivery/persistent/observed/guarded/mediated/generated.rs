@@ -18,6 +18,7 @@ use crate::action::consequence::delivery::persistent::observed::{
     stream::generated::checked::source::{
         self, FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
         FileGeneratedSourceRecoveryStatus, GeneratedSourceProfile, GeneratedSourcePublication,
+        evaluation::FileGeneratedEvaluationConfig,
     },
 };
 use std::{fmt, path::Path};
@@ -85,6 +86,38 @@ impl FileOversight {
         Ok((host, roles))
     }
 
+    /// Atomically compose original native generation, independently held
+    /// evaluation, optional marginal/joint Andon accounting and UNCERTIFIED
+    /// topology. The complete first image and original terminal reserve pass
+    /// native capacity admission before any role or storage can be returned.
+    ///
+    /// A marginal evaluator may be selected without Andon. Joint evaluation
+    /// requires explicit Andon custody in this composition. Campaigns,
+    /// prediction, identity and credential guards use their separate complete
+    /// profiles; this entry point does not silently omit a selected guard.
+    pub fn create_mediated_generated_text_stream_from_source_evaluated(
+        directory: impl AsRef<Path>,
+        profile: FileOversightProfile,
+        decoder: FileDecoderConfig,
+        tokenizer: ByteBpe,
+        selected: GeneratedSourceProfile,
+        evaluation: FileGeneratedEvaluationConfig,
+        topology: AuthorityGraph,
+    ) -> Result<(Self, FileMediatedRoles), JournalError> {
+        check_publication(selected)?;
+        if evaluation.campaign_requirement().is_some()
+            || (evaluation.joint_policy().is_some() && evaluation.andon().is_none())
+        {
+            return Err(Error::Binding.into());
+        }
+        let (host, human) = source::evaluation::create_mediated_source_evaluated(
+            directory.as_ref(), profile, decoder, &tokenizer, selected, evaluation, topology,
+        )?;
+        let oversight = FileOversightRoles::provision(&host, human);
+        let roles = FileMediatedRoles::provision(&host, oversight, false, true);
+        Ok((host, roles))
+    }
+
     /// Freeze the original source/model/tokenizer/publication selection, every
     /// guard, current policy, credential epoch, exact initial/current topology
     /// and independent floors against the SAME anchored canonical image before
@@ -114,7 +147,6 @@ impl FileOversight {
             || guards.stream != Some(stream)
             || guards.source != Some(selected.source)
             || expected.prediction.is_some()
-            || expected.evaluation.is_some()
             || guards.decoder_stop.is_some()
             || guards.identity.is_some()
             || guards.campaigns.is_some()
@@ -127,11 +159,11 @@ impl FileOversight {
             directory, profile, decoder, tokenizer, selected, anchor,
         )?;
         let (_, events, _) = inner.guarded_history();
-        // Refuse unsupported credibility lanes before any historical inference;
-        // an ordinary None must never swallow an unselected Andon/joint gate.
+        // The exact optional marginal evaluator is checked below. Andon/joint
+        // owners require the distinct complete accounting/topology cursor;
+        // an ordinary None cannot swallow an unselected credibility gate.
         if events.iter().any(|event| matches!(event,
-            Event::Credibility(CredibilityEvent::Enable(_)
-                | CredibilityEvent::EnableJoint(..)
+            Event::Credibility(CredibilityEvent::EnableJoint(..)
                 | CredibilityEvent::EnableHeldOutJoint(_)
                 | CredibilityEvent::EnableAndon(_))
                 | Event::Consistency(ConsistencyEvent::EnableLearned(_))
@@ -169,7 +201,7 @@ impl FileOversight {
     }
 }
 
-fn check_publication(selected: GeneratedSourceProfile) -> Result<(), Error> {
+pub(in super::super) fn check_publication(selected: GeneratedSourceProfile) -> Result<(), Error> {
     if matches!(selected.publication, GeneratedSourcePublication::Joint { .. })
         || matches!(selected.publication, GeneratedSourcePublication::Checked(publication)
             if publication.feed.is_some())
@@ -277,7 +309,9 @@ impl FileMediatedGeneratedSourceRecovery {
         self.check_ready()?;
         let (host, human) = self.inner.finish()?;
         let oversight = FileOversightRoles::provision(&host, human);
-        let roles = FileMediatedRoles::provision(&host, oversight, false, false);
+        let roles = FileMediatedRoles::provision(
+            &host, oversight, false, self.expected.evaluation.is_some(),
+        );
         Ok((host, roles))
     }
 

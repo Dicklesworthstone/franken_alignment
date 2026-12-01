@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-01 · Compose native topology with original evaluation and Andon
+
+- Atomically bind original generated source, optional marginal/joint accounting
+  and independently held topology before the first canonical image.
+- Recover the same numerical owner through complete independent accounting and
+  topology contracts, preserving the sole Fence, fresh separate roles, numerical
+  pause, original work and charged Unknown outcomes.
+- Keep delayed labels on original cases and exact occurrence windows without
+  restoring source authority or old approval keys.
+- Add eleven library regression definitions and two compile-fail examples.
+  Required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-01 · Expose complete offline learned Andon maintenance
 
 - Add explicit window registration and joint-qualified promotion commands using

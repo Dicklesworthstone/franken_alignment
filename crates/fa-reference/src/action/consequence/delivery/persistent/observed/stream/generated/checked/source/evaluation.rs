@@ -151,6 +151,26 @@ impl PreparedEvaluation {
     }
 }
 
+// The guarded topology constructor is the only consumer of this preparation.
+// All original numerical, evaluation and graph reducers run before the sole
+// first replacement. No source-only or unevaluated intermediate owner escapes.
+pub(in crate::action::consequence::delivery::persistent::observed)
+fn create_mediated_source_evaluated(
+    directory: &Path,
+    profile: FileOversightProfile,
+    decoder: FileDecoderConfig,
+    tokenizer: &ByteBpe,
+    selected: GeneratedSourceProfile,
+    evaluation: FileGeneratedEvaluationConfig,
+    topology: crate::action::consequence::mediation::AuthorityGraph,
+) -> Result<(FileOversight, super::FileHumanReviewer), JournalError> {
+    Prepared::with_campaigns(profile, decoder, tokenizer, selected, evaluation.campaigns)?
+        .mediated(topology)?
+        .evaluated(evaluation)?
+        .prepared
+        .publish(InitialStore::Create(directory))
+}
+
 impl FileOversight {
     /// Atomically create the original source-bound native text stream with its
     /// independent evaluation protocol and explicitly selected joint/Andon

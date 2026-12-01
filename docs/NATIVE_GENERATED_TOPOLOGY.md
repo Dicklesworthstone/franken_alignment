@@ -26,14 +26,16 @@ The public module is
 | `FileOversight::create_mediated_generated_text_stream_from_source` | Extends the original private native bootstrap before its single initial replacement; returns the acknowledged owner and `FileMediatedRoles`. The graph is installed without a certificate. |
 | `FileOversight::begin_open_mediated_generated_text_stream_from_source_anchored` | Returns a sealed `FileMediatedGeneratedSourceRecovery` over the original source-bound numerical recovery cursor. A separately retained history anchor and complete `FileMediatedRequirements` are mandatory. |
 | `FileOversight::open_mediated_generated_text_stream_from_source_anchored` | Completes that same cursor synchronously and uses the same finalizer. It does not run a second reconstruction. |
+| `FileOversight::create_mediated_generated_text_stream_from_source_evaluated` | Binds the original evaluation protocol, optional Andon and joint accounting, native generation and topology in the same first image; returns the original separate evaluator, human and topology roles. |
+| `FileOversight::begin_open_mediated_andon_guarded_generated_text_stream_from_source_anchored` | Returns `FileMediatedAndonGeneratedSourceRecovery`, checking complete independent accounting and topology requirements over the same native numerical cursor. Its corresponding `open_...` method completes that cursor synchronously. |
 
 The selection supports an ordinary generated stream or simple checked
-publication, with exact reserve presence and value. Checked change-feed or
-snapshot fallback, held-out joint publication, prediction, evaluator/Andon,
-identity, credential, campaign and hosted decoder-stop compositions are outside
-this profile. A supplied or recorded unsupported gate refuses; an omitted gate
-means required absence. Those compositions cannot acquire support by omitting
-their requirements.
+publication, with exact reserve presence and value. Independent evaluation and
+Andon use the explicit complete contracts below. Checked change-feed or snapshot
+fallback, held-out joint publication, prediction, identity, credential, campaign
+and hosted decoder-stop compositions remain outside this profile. A supplied or
+recorded unsupported gate refuses; an omitted gate means required absence.
+Those compositions cannot acquire support by omitting their requirements.
 
 Recovery independently pins the original and current graphs, current graph
 availability, current effective policy, journal/control/authority floors,
@@ -42,6 +44,44 @@ The original native cursor additionally checks generated provenance, reserve
 and publication witnesses. Structural contract checks precede historical
 numerical work; complete original semantic replay and the selected requirements
 must both succeed before the wrapper reports Ready.
+
+## Retain independent evaluation and Andon accounting
+
+Pass the original `FileGeneratedEvaluationConfig` to evaluated creation. Its
+protocol, optional joint policy and explicitly selected Andon configuration are
+installed together with native provenance and topology before the sole first
+canonical replacement. Capacity admission includes that complete bootstrap and
+the original terminal reserve. No intermediate unevaluated owner or live role
+escapes. This composition implements the independent-label and credibility
+requirements of plan sections 9.9 and 22.4 alongside the original topology and
+recovery contracts; it serves FI-A08, FI-A13 and FI-A18 without changing them.
+
+A marginal evaluator without Andon uses the original mediated native cursor
+with `FileMediatedRequirements.evaluation = Some(original_protocol)`. That cursor
+requires absence of Andon and joint accounting. An Andon owner instead requires
+the sealed `FileMediatedAndonGeneratedSourceRecovery` exported from
+`observed::guarded::evaluation::andon::generated`. Supply the original protocol,
+`FileAndonRecoveryRequirements`, exact `FileTopologyRequirement`, source/model/
+tokenizer/publication selection and independent history anchor. Joint evaluation
+requires explicit Andon custody in this composition; it cannot fall back to
+marginal accounting or be confused with a held-out publication guard.
+
+Before event zero, recovery pins the original accounting identity, complete
+current window inventory, optional exact joint policy, source and publication
+guards, original/current graph and independently selected floors. Complete
+semantic replay checks evaluation revision, current topology availability and
+counter floors before Ready. A late mismatch stays failed through subsequent
+polls, recorded-request selection, normal finish and terminal Stop. The sole
+original Fence then issues fresh separate roles, leaves numerical inference
+paused, withdraws old source/time/topology eligibility and preserves spent work
+and charged Unknown effects.
+
+The new evaluator can assess original retained cases after independently
+observing current time. A delayed Benign label charges the immutable window that
+contains the original stop occurrence, not the later confirmation time. Neither
+assessment nor its exact retry certifies topology, resumes inference, changes
+effect outcomes or restores an old human approval. Source-checkpoint work and
+operation floors remain separately retained custody.
 
 ## Replay, publication and Stop
 
@@ -196,6 +236,13 @@ complete contract/floor mismatches, equal-counter forks, cancellation, terminal
 Unknown liabilities and every original initial/recovery storage barrier. Two
 compile-fail examples guard early roles and inner-cursor escape. Source review
 and Rust grammar checks are distinct from execution.
+Eleven additional library regression definitions cover the combined evaluated
+owner: plain/simple-checked and marginal/joint pending recovery, actual native
+publication and post-human topology withdrawal, delayed labels of an original
+Hold, exact marginal-evaluator-only recovery, complete bootstrap capacity,
+contract and floor refusals, cancellation, all original storage barriers and a
+real charged Unknown through terminal Stop and exact retry. Two further
+compile-fail examples prevent inner-cursor and premature-evaluator escape.
 Nine service regression definitions additionally exercise actual numerical
 generation, helper subprocesses and actor/reviewer sockets across Message,
 anchored continuation and Finish; pending resumption with approval/rejection;

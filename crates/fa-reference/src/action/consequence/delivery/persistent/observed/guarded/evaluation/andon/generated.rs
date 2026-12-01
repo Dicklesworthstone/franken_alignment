@@ -1,5 +1,7 @@
 //! Evaluated source-bound native text recovery over the original replay cursor.
 //! Independent history, guard and accounting contracts stay with one locked cut.
+pub mod mediated;
+pub use mediated::FileMediatedAndonGeneratedSourceRecovery;
 use super::super::FileEvaluatedOversightRoles;
 use super::super::super::{
     FileOversight, FileOversightProfile, FileOversightRoles, JournalError,
