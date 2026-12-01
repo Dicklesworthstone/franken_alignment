@@ -94,11 +94,15 @@ pub(crate) fn validate_parsed(expected_request: &Json, assessment: &AssessmentRe
         || after.epoch != before.epoch
         || match outcome {
             Outcome::Applied => {
-                before.evaluation != expected_revision
+                // Issuing the original evaluation ticket first requires a recorded case.
+                before.evaluation == 0
+                    || before.evaluation != expected_revision
                     || before.journal.checked_add(if benign { 2 } else { 1 }) != Some(after.journal)
                     || before.evaluation.checked_add(1) != Some(after.evaluation)
             }
-            Outcome::AlreadyApplied => before != after,
+            // The case and its first label each advanced the original ledger.
+            // An exact stored-label retry may carry any expected revision.
+            Outcome::AlreadyApplied => before.evaluation < 2 || before != after,
             Outcome::Refused => {
                 after.evaluation != before.evaluation
                     || (after.journal != before.journal

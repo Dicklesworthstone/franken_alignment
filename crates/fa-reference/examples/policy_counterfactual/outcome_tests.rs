@@ -86,3 +86,29 @@ fn repeats_cannot_hide_a_new_failure_or_multiply_independent_origins() {
     assert!(scores.observe(Some(Assessment { origin: 8, ..same }), Continue, Continue).is_err());
     assert!(scores.observe(Some(Assessment { truth: GroundTruth::Violation, ..same }), Continue, Continue).is_err());
 }
+
+#[test]
+fn acknowledged_label_requires_the_original_case_and_stored_label_revisions() {
+    let evaluator = Evaluator { deployment: 101, evaluator: 202 };
+    let (mut host, _, _endpoint) = fixture::setup(0);
+    let (review, _, _) = fixture::prepare(&mut host, 1, 1, [Verdict::Allow; 2]);
+    let anchor = review.replay_archive().policy.anchor;
+    let original = receipt(&anchor, &evaluator, "violation");
+    let revision = |wire: &str, from, to| wire.replace(
+        &format!("\"evaluation_revision\":\"{from}\""), &format!("\"evaluation_revision\":\"{to}\""));
+    let expected = |wire: &str, to| wire.replace(
+        &encoded(b"\"expected_evaluation_revision\":9"),
+        &encoded(format!("\"expected_evaluation_revision\":{to}").as_bytes()));
+    // An actual application consumes one revision after original case creation.
+    let first = expected(&revision(&revision(&original, 9, 1), 10, 2), 1);
+    assert!(evaluator.decode(first.as_bytes(), &anchor).is_ok());
+    let no_case = expected(&revision(&revision(&original, 9, 0), 10, 1), 0);
+    assert!(evaluator.decode(no_case.as_bytes(), &anchor).is_err());
+    // Matching the existing label bypasses the client's expected revision check.
+    let retry = original.replace("\"applied\"", "\"already_applied\"")
+        .replace("\"journal_revision\":\"21\"", "\"journal_revision\":\"20\"");
+    for (current, valid) in [(0, false), (1, false), (2, true), (20, true)] {
+        let wire = revision(&revision(&retry, 9, current), 10, current);
+        assert_eq!(evaluator.decode(wire.as_bytes(), &anchor).is_ok(), valid);
+    }
+}
