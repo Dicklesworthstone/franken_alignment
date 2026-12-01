@@ -18,6 +18,14 @@ Feature changes: `PolicyExperiment` adds paired baseline/intervention evaluation
 reference capabilities, not an inference simulator or a replacement for the
 production experiment executor.
 
+The portable-review consumer now accepts the original full-input archive and
+independent full anchor in every command mode. The execution statement above
+records the original implementation batch. On 2026-12-01, all 16 tests in the
+actual example passed on nightly-2026-09-08 against the full reference library,
+including native full/legacy input consumption in all four modes and full-anchor
+substitution refusals. This scoped run does not qualify the full workspace or
+close production, RCH or source-admission gates.
+
 ## Paired experiments
 
 [The implementation](../crates/fa-reference/src/action/consequence/experiment.rs)
@@ -95,14 +103,14 @@ with the enumerated menu; no benchmark or allocation claim is made.
 
 The [example](../crates/fa-reference/examples/policy_counterfactual.rs) reads an
 anchor, archive and replacement payload from caller-selected files. It uses the
-existing canonical archive decoder, verifies the separate anchor and reports the
+native canonical archive decoder, verifies the separate anchor and reports the
 comparison. It constructs no controller, calls no adapter, uses no network and
 writes no files. File reads are byte-bounded; no IO-latency, hostile-filesystem or
 crash-durability guarantee is implied.
 
 ```sh
 cargo run --locked -p fa-reference --example policy_counterfactual -- \
-  anchor.bin decision.bin replacement-payload.bin
+  observed-anchor.bin observed-decision.bin replacement-payload.bin
 ```
 
 Repository compilation still uses the required RCH route. The command above is
@@ -110,6 +118,47 @@ the example's interface, not evidence of execution. Exit zero means comparison
 completed, including a reported violation or unknown result. Output explicitly
 says `permission=not_issued`; malformed inputs or IO/verification failure exit 2.
 Neither payload bytes nor archived secrets are dumped into the report.
+
+### Full observed inputs and legacy compatibility
+
+All four modes—payload intervention, threshold comparison, outcome scoring and
+finite-menu calibration—accept either of these exact binary pairs:
+
+| Evidence pair | Verification | Reported basis |
+|---|---|---|
+| `ObservedReviewAnchor` and `ObservedDecisionArchive`, using the portable `FA-OBSERVED-ANCHOR` / `FA-OBSERVED-DECISION` formats | Original policy, frozen action, votes and reducer, plus exact helper inputs and metadata, input revision, review window and accepted phase times | `observed_inputs_and_phase_times` |
+| Legacy `ReviewAnchor` and `DecisionArchive`, using the `FA-REVIEW-ANCHOR` / `FA-DECISION-REFERENCE` formats | Original policy, frozen action, votes and reducer; complete helper views and accepted phase times are not available in this format | `policy_only` |
+
+Select the files explicitly; their canonical magic tags select the decoder.
+Names do not select semantics. The two files in a pair must use the same evidence
+format. Unknown tags, incomplete pairs, malformed full-input data, mismatched
+original views and invalid timing refuse the entire command. A full-input
+failure is never retried with its compact policy projection or an alternate
+file. The legacy commands and calibration plan schema remain usable.
+
+Retain the full anchor independently before voting when relying on the full
+format. The consumer verifies the complete original review before a payload
+experiment accesses the policy projection. Every threshold candidate also goes
+through `ObservedDecisionArchive::replay_congress_thresholds`, preserving the
+full-input and phase checks instead of replaying only the embedded compact
+decision. This is still a comparison on retained helper judgments: changed
+payloads require new helper judgments, and threshold changes do not rerun the
+helpers or predict their behavior on different evidence.
+
+Each review row states its evidence basis. Corpus reports also count
+`observed_input_reviews` and `policy_only_reviews`, so a mixed cohort never gains
+a blanket full-input claim. A single payload report states its own basis. All
+reports state `helper_judgments=retained_not_rerun` and `permission=not_issued`.
+The input pair establishes consistency with the independently selected anchor,
+not authentication, current eligibility, successful application or an external
+effect. Replacing both files with consistent fabricated data remains outside
+the reference provenance contract.
+
+A full wire object is bounded at 8 MiB and a legacy object at 2 MiB. Existing
+32 MiB corpus limits still include both members of each pair and any scoring
+receipts; calibration also charges the selected plan. Files are consumed one
+review at a time. The full format retains sensitive original helper inputs,
+but the comparison output does not print those bytes.
 
 ## Tests and relationship to the plan
 
@@ -159,9 +208,10 @@ cargo run --locked -p fa-reference --example policy_counterfactual -- \
   first-anchor.bin first-decision.bin second-anchor.bin second-decision.bin
 ```
 
-Retain each pre-vote `ReviewAnchor` independently of the corresponding
-`DecisionArchive`. The command decodes the binary pair, verifies the complete
-historical decision and tally, and runs the existing congress reducer again
+Retain each pre-vote anchor independently of the corresponding archive. Prefer
+the full observed pair above when original input and timing verification is
+required. The command decodes the binary pair, verifies the historical
+decision and tally, and runs the existing congress reducer again
 with the candidate thresholds. Membership, cohort assignments, weights and
 caps stay bound to the original anchor. Absent mandatory votes, abstentions,
 exact disqualifiers and contradictions still impose their original floors.
@@ -171,7 +221,8 @@ transitions away from Continue. The rows include round, attempt, control
 predecessor, both consequences and governing rules, capped vote weights, and
 missing and abstaining counts. A duplicate round, repeated predecessor, mixed
 baseline, failed verification or resource limit fails the entire comparison.
-Each binary file has a 2 MiB ceiling and the corpus has a 32 MiB ceiling.
+Legacy files have a 2 MiB ceiling, full observed files have an 8 MiB ceiling,
+and the corpus has a 32 MiB ceiling.
 
 The investigator selects the corpus. These counts describe those reviews only.
 Archive consistency depends on the separately retained anchor. Measuring false
@@ -183,6 +234,8 @@ Rust callers can use `DecisionArchive::replay_congress_thresholds` directly.
 It returns the verified historical replay and the candidate decision. The API
 checks the original member, cohort, weight and cap bindings even when the caller
 constructs the candidate congress policy directly.
+Use `ObservedDecisionArchive::replay_congress_thresholds` with its full independent
+anchor when the complete original input and accepted voting times are available.
 
 ## Score a candidate against acknowledged evaluator outcomes
 

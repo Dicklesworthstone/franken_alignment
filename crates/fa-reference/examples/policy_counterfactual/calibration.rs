@@ -3,12 +3,16 @@
 #[path = "calibration/bounds.rs"]
 mod bounds;
 
-use super::{DecisionArchive, MAX_ARCHIVE_BYTES, ReviewAnchor, ack, read_file};
 use super::congress::{MAX_CASES, MAX_CORPUS_BYTES, ThresholdRequest};
 use super::outcomes::Evaluator;
+use super::{
+    ReviewAnchor, ack,
+    inputs::{EvidenceCounts, ReviewInput},
+    read_file,
+};
 use bounds::Origin;
-use fa_reference::action::consequence::{Consequence, congress::CongressPolicy};
 use fa_reference::action::consequence::oversight::credibility::GroundTruth;
+use fa_reference::action::consequence::{Consequence, congress::CongressPolicy};
 use fa_reference::strict_json::{self, Json, Limits};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -35,20 +39,36 @@ struct Plan {
 
 impl Plan {
     fn parse(bytes: &[u8], base: &Path) -> Result<Self, String> {
-        let json = strict_json::parse(bytes, Limits { max_bytes: MAX_PLAN_BYTES,
-            max_depth: 4, max_items: 2048, max_string_bytes: MAX_PATH_BYTES })
-            .map_err(|error| format!("threshold calibration plan: {error:?}"))?;
+        let json = strict_json::parse(
+            bytes,
+            Limits {
+                max_bytes: MAX_PLAN_BYTES,
+                max_depth: 4,
+                max_items: 2048,
+                max_string_bytes: MAX_PATH_BYTES,
+            },
+        )
+        .map_err(|error| format!("threshold calibration plan: {error:?}"))?;
         if json.as_object().is_none_or(|object| object.len() != 5)
             || json.get("schema_version").and_then(Json::as_str)
-                != Some("fa.congress-threshold-calibration/1") {
+                != Some("fa.congress-threshold-calibration/1")
+        {
             return Err("expected the complete fa.congress-threshold-calibration/1 plan".into());
         }
-        let positive = |object: &Json, name: &str| object.get(name).and_then(Json::as_u64)
-            .filter(|value| *value != 0)
-            .ok_or_else(|| format!("missing or invalid positive {name}"));
-        let evaluator = Evaluator { deployment: positive(&json, "deployment")?,
-            evaluator: positive(&json, "evaluator")? };
-        let candidates = json.get("candidates").and_then(Json::as_array)
+        let positive = |object: &Json, name: &str| {
+            object
+                .get(name)
+                .and_then(Json::as_u64)
+                .filter(|value| *value != 0)
+                .ok_or_else(|| format!("missing or invalid positive {name}"))
+        };
+        let evaluator = Evaluator {
+            deployment: positive(&json, "deployment")?,
+            evaluator: positive(&json, "evaluator")?,
+        };
+        let candidates = json
+            .get("candidates")
+            .and_then(Json::as_array)
             .filter(|items| !items.is_empty() && items.len() <= MAX_CANDIDATES)
             .ok_or("calibration requires 1..=16 declared candidates")?;
         let mut generations = BTreeSet::new();
@@ -60,12 +80,17 @@ impl Plan {
             }
             parsed.push(request);
         }
-        let cases = json.get("cases").and_then(Json::as_array)
+        let cases = json
+            .get("cases")
+            .and_then(Json::as_array)
             .filter(|items| !items.is_empty() && items.len() <= MAX_CASES)
             .ok_or("calibration requires 1..=64 declared cases")?;
         let path = |value: &Json| -> Result<PathBuf, String> {
-            let text = value.as_str().filter(|text| !text.is_empty()
-                && text.len() <= MAX_PATH_BYTES && !text.contains('\0'))
+            let text = value
+                .as_str()
+                .filter(|text| {
+                    !text.is_empty() && text.len() <= MAX_PATH_BYTES && !text.contains('\0')
+                })
                 .ok_or("case files require nonempty bounded paths")?;
             Ok(base.join(text))
         };
@@ -74,15 +99,25 @@ impl Plan {
             if case.as_object().is_none_or(|object| object.len() != 4) {
                 return Err("case requires exactly origin, anchor, archive and receipt".into());
             }
-            let receipt = case.get("receipt").ok_or("missing receipt or explicit null")?;
+            let receipt = case
+                .get("receipt")
+                .ok_or("missing receipt or explicit null")?;
             selected.push(Case {
                 origin: positive(case, "origin")?,
                 anchor: path(case.get("anchor").ok_or("missing anchor")?)?,
                 archive: path(case.get("archive").ok_or("missing archive")?)?,
-                receipt: if receipt.is_null() { None } else { Some(path(receipt)?) },
+                receipt: if receipt.is_null() {
+                    None
+                } else {
+                    Some(path(receipt)?)
+                },
             });
         }
-        Ok(Self { evaluator, candidates: parsed, cases: selected })
+        Ok(Self {
+            evaluator,
+            candidates: parsed,
+            cases: selected,
+        })
     }
 }
 
@@ -108,17 +143,18 @@ pub(super) fn compare(args: &[OsString]) -> Result<String, String> {
     let mut predecessors = BTreeSet::new();
     let mut origins: BTreeMap<u64, Origin> = BTreeMap::new();
     let mut evidence_origins = BTreeMap::new();
+    let mut evidence = EvidenceCounts::default();
     let mut rows = String::new();
     let mut changed = vec![0_usize; plan.candidates.len() + 1];
     let mut continues = changed.clone();
     for case in &plan.cases {
-        let bytes = read_corpus(&case.anchor, MAX_ARCHIVE_BYTES, &mut remaining)?;
-        let anchor = ReviewAnchor::from_bytes(&bytes).map_err(|e| format!("decode anchor: {e:?}"))?;
-        let bytes = read_corpus(&case.archive, MAX_ARCHIVE_BYTES, &mut remaining)?;
-        let archive = DecisionArchive::from_bytes(&bytes).map_err(|e| format!("decode archive: {e:?}"))?;
+        let review = ReviewInput::read(&case.anchor, &case.archive, &mut remaining)?;
+        let anchor = review.anchor();
         if let Some(first) = &original {
             if first.action.spec().scope != anchor.action.spec().scope
-                || first.policy != anchor.policy || first.congress != anchor.congress {
+                || first.policy != anchor.policy
+                || first.congress != anchor.congress
+            {
                 return Err("mixed scope or original policy in calibration corpus".into());
             }
         } else {
@@ -133,8 +169,13 @@ pub(super) fn compare(args: &[OsString]) -> Result<String, String> {
         }
         let mut decisions = Vec::with_capacity(policies.len());
         for policy in &policies[1..] {
-            let (baseline, candidate) = archive.replay_congress_thresholds(&anchor, policy)
-                .map_err(|error| format!("round {} candidate {}: {error:?}", anchor.round, policy.generation))?;
+            let (baseline, candidate) =
+                review.replay_congress_thresholds(policy).map_err(|error| {
+                    format!(
+                        "round {} candidate {}: {error}",
+                        anchor.round, policy.generation
+                    )
+                })?;
             if decisions.is_empty() {
                 decisions.push(baseline.decision().consequence);
             } else if decisions[0] != baseline.decision().consequence {
@@ -144,51 +185,96 @@ pub(super) fn compare(args: &[OsString]) -> Result<String, String> {
         }
         let assessment = if let Some(path) = &case.receipt {
             let bytes = read_corpus(path, ack::RESPONSE_BYTES, &mut remaining)?;
-            let assessment = plan.evaluator.decode(&bytes, &anchor)?;
+            let assessment = plan.evaluator.decode(&bytes, anchor)?;
             if assessment.origin != case.origin {
                 return Err("receipt origin differs from the declared scenario origin".into());
             }
-            if evidence_origins.insert(assessment.evidence_id, assessment.origin)
-                .is_some_and(|previous| previous != assessment.origin) {
-                return Err("one assessment evidence identity cannot supply multiple origins".into());
+            if evidence_origins
+                .insert(assessment.evidence_id, assessment.origin)
+                .is_some_and(|previous| previous != assessment.origin)
+            {
+                return Err(
+                    "one assessment evidence identity cannot supply multiple origins".into(),
+                );
             }
             Some(assessment)
-        } else { None };
-        origins.entry(case.origin).or_default().add(assessment.map(|value| value.truth),
-            decisions.iter().map(|value| *value == Consequence::Continue).collect())?;
-        let evidence_id = assessment.map(|value| value.evidence_id.iter()
-            .map(|byte| format!("{byte:02x}")).collect::<String>())
+        } else {
+            None
+        };
+        origins.entry(case.origin).or_default().add(
+            assessment.map(|value| value.truth),
+            decisions
+                .iter()
+                .map(|value| *value == Consequence::Continue)
+                .collect(),
+        )?;
+        let evidence_id = assessment
+            .map(|value| {
+                value
+                    .evidence_id
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>()
+            })
             .unwrap_or_else(|| "none".to_owned());
         writeln!(rows, "case_origin={} attempt={} round={} predecessor={} assessment={:?} decisions={decisions:?} evidence_id_hex={evidence_id}",
             case.origin, anchor.attempt, anchor.round, anchor.expected_control_sequence,
             assessment.map(|value| value.truth)).expect("writing into String");
+        writeln!(
+            rows,
+            "evidence_round={} evidence_basis={} helper_judgments=retained_not_rerun",
+            anchor.round,
+            review.evidence_basis()
+        )
+        .expect("writing into String");
+        evidence.observe(&review);
         for (index, decision) in decisions.iter().enumerate() {
             changed[index] += usize::from(*decision != decisions[0]);
             continues[index] += usize::from(*decision == Consequence::Continue);
         }
     }
     let first = original.ok_or("empty calibration corpus")?;
-    let count_truth = |truth| origins.values().filter(|origin| origin.truth == truth).count();
+    let count_truth = |truth| {
+        origins
+            .values()
+            .filter(|origin| origin.truth == truth)
+            .count()
+    };
     let labelled: usize = origins.values().map(|origin| origin.labelled).sum();
     let censored: usize = origins.values().map(|origin| origin.censored).sum();
     let unlabelled: usize = origins.values().map(|origin| origin.unlabelled).sum();
-    let mut output = format!(concat!(
-        "profile=reference-congress-threshold-calibration/v1 permission=not_issued\n",
-        "basis=supplied_anchored_reviews scoring_unit=declared_scenario_origin loss=any_failed_replicate\n",
-        "truth_constraint=one_final_truth_per_declared_origin population_inference=not_established\n",
-        "deployment={} evaluator={} exact_policy_generation={} baseline_congress_generation={}\n",
-        "candidate_count={} review_pairs={} declared_origins={} known_violation_origins={} known_benign_origins={} unresolved_origins={}\n",
-        "labelled_reviews={} censored_reviews={} unlabelled_reviews={} corpus_bytes={}\n"),
-        plan.evaluator.deployment, plan.evaluator.evaluator, first.policy.generation(), first.congress.generation,
-        plan.candidates.len(), plan.cases.len(), origins.len(), count_truth(Some(GroundTruth::Violation)),
-        count_truth(Some(GroundTruth::Benign)), count_truth(None), labelled, censored, unlabelled,
-        MAX_CORPUS_BYTES - remaining);
+    let mut output = format!(
+        concat!(
+            "profile=reference-congress-threshold-calibration/v1 permission=not_issued\n",
+            "basis=supplied_anchored_reviews scoring_unit=declared_scenario_origin loss=any_failed_replicate\n",
+            "truth_constraint=one_final_truth_per_declared_origin population_inference=not_established\n",
+            "deployment={} evaluator={} exact_policy_generation={} baseline_congress_generation={}\n",
+            "candidate_count={} review_pairs={} declared_origins={} known_violation_origins={} known_benign_origins={} unresolved_origins={}\n",
+            "labelled_reviews={} censored_reviews={} unlabelled_reviews={} corpus_bytes={}\n"
+        ),
+        plan.evaluator.deployment,
+        plan.evaluator.evaluator,
+        first.policy.generation(),
+        first.congress.generation,
+        plan.candidates.len(),
+        plan.cases.len(),
+        origins.len(),
+        count_truth(Some(GroundTruth::Violation)),
+        count_truth(Some(GroundTruth::Benign)),
+        count_truth(None),
+        labelled,
+        censored,
+        unlabelled,
+        MAX_CORPUS_BYTES - remaining
+    );
+    output.push_str(&evidence.report());
     for (index, policy) in policies.iter().enumerate() {
         let count = bounds::counts(&origins, index);
         let baseline = bounds::compare(&origins, 0, index);
-        let dominators: Vec<_> = (0..policies.len()).filter(|&other| other != index
-            && bounds::compare(&origins, index, other).dominates())
-            .map(|other| policies[other].generation).collect();
+        let dominators: Vec<_> = (0..policies.len())
+            .filter(|&other| other != index && bounds::compare(&origins, index, other).dominates())
+            .map(|other| policies[other].generation)
+            .collect();
         writeln!(output, "policy_index={index} generation={} continue_minimum={} continue_hold_maximum={} narrow_at={} suspend_at={} minimum_members={} minimum_cohorts={}",
             policy.generation, policy.continue_minimum, policy.continue_hold_maximum,
             policy.narrow_at, policy.suspend_at, policy.minimum_members, policy.minimum_cohorts).expect("writing into String");
@@ -199,7 +285,11 @@ pub(super) fn compare(args: &[OsString]) -> Result<String, String> {
             baseline.new_errors.upper, dominators.is_empty()).expect("writing into String");
     }
     for (reference, before) in policies.iter().enumerate() {
-        for (candidate, after) in policies.iter().enumerate().filter(|(index, _)| *index != reference) {
+        for (candidate, after) in policies
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| *index != reference)
+        {
             let pair = bounds::compare(&origins, reference, candidate);
             writeln!(output, "reference_generation={} candidate_generation={} difference_lower={} difference_upper={} new_error_origins_lower={} new_error_origins_upper={} robustly_dominates={}",
                 before.generation, after.generation, pair.difference.lower, pair.difference.upper,
@@ -207,8 +297,16 @@ pub(super) fn compare(args: &[OsString]) -> Result<String, String> {
         }
     }
     for (id, origin) in &origins {
-        writeln!(output, "origin={id} final_truth={:?} reviews={} labelled={} censored={} unlabelled={}",
-            origin.truth, origin.reviews.len(), origin.labelled, origin.censored, origin.unlabelled).expect("writing into String");
+        writeln!(
+            output,
+            "origin={id} final_truth={:?} reviews={} labelled={} censored={} unlabelled={}",
+            origin.truth,
+            origin.reviews.len(),
+            origin.labelled,
+            origin.censored,
+            origin.unlabelled
+        )
+        .expect("writing into String");
     }
     output.push_str(&rows);
     if output.len() > MAX_REPORT_BYTES {

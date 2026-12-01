@@ -1,5 +1,23 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Full-input replay in every offline policy comparison
+
+All four policy_counterfactual modes now consume the complete original observed
+anchor/archive pair. Payload comparison verifies the full original review before
+its existing detached experiment; congress comparison, independently scored
+comparison and finite calibration use the original full-input threshold replay
+for every candidate. Exact wire selection rejects mixed pairs or malformed full
+formats without a weaker fallback. Legacy pairs remain usable, with each case
+and corpus reporting its evidence basis. Original helper judgments remain
+retained rather than rerun. See [counterfactual policy experiments](docs/COUNTERFACTUAL_POLICY_REFERENCE.md).
+
+All 16 tests in the actual example passed on nightly-2026-09-08 against the full
+reference library. They include both evidence formats in all four modes, valid
+compact projections with substituted full inputs, timing mismatch, cumulative
+byte limits, native acknowledged assessment scoring and mixed-format calibration.
+The source was formatted. This is scoped reference validation, not full gate or
+production qualification.
+
 ## 2026-12-01 · Portable complete original reviews
 
 The original observed review now has a bounded canonical binary format. It

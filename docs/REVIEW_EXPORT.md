@@ -41,18 +41,20 @@ changed inputs. A completed learned refinement records `completion=refinement`,
 `application.status=not_attempted` and its new input revision. Neither variant is
 relabeled as an executed effect, a permit or a newly applied policy.
 
-Existing policy-only consumers continue to compare a replacement payload with the legacy pair:
+Compare a replacement payload after verifying the complete original review:
 
 ```sh
 cargo run -p fa-reference --example policy_counterfactual -- \
-  /independent/review-101/anchor.bin \
-  /independent/review-101/decision.bin /operator/replacement.txt
+  /independent/review-101/observed-anchor.bin \
+  /independent/review-101/observed-decision.bin /operator/replacement.txt
 ```
 
-The legacy pair can also be supplied to `--congress-thresholds`,
-`--score-congress-thresholds` or the finite calibration plan. For a full-input
-consumer, decode `observed-anchor.bin` with `portable::decode_anchor` and pass it
-with `observed-decision.bin` to `portable::verify_archive_bytes`. Keep the
+The same full pair can be supplied to `--congress-thresholds`,
+`--score-congress-thresholds` or the finite calibration plan. All four modes
+verify complete inputs and accepted phase times before comparing a candidate.
+The legacy `anchor.bin` / `decision.bin` pair remains usable and is explicitly
+reported as `policy_only` evidence. Mixed corpus reports count both bases;
+a malformed full archive is never retried as a policy-only archive. Keep the
 manifest with either pair so the historical application and export basis remain
 available. A payload comparison retains the original helper judgments; it does
 not infer what helpers would say about the replacement.
