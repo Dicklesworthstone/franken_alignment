@@ -128,10 +128,6 @@ where
         .map(|path| campaigns::read(&config, path))
         .transpose()?;
     governor::check_selection(governor.as_ref(), operator.as_ref(), campaign, continuing)?;
-    if governor.is_some() {
-        operator.as_ref().expect("paired governor operator checked above")
-            .check_governed_mode(continuing)?;
-    }
     let recovery = if anchors.has_input() {
         Recovery::selected(continuing, after)
     } else {
@@ -568,8 +564,6 @@ where F: FnMut() -> ElapsedTick {
         continuing,
     )?;
     if let Some(governor) = selected_governor {
-        selected_operator.expect("paired selection checked above")
-            .check_governed_mode(continuing)?;
         governor::check(
             governor,
             selected_operator.expect("paired selection checked above"),

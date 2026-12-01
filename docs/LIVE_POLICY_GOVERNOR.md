@@ -515,8 +515,12 @@ approval reconstructed from report bytes.
 New nonpredictive resident creation can also select the original first-Message
 `--checkpoint-before-generation` and one finite `stream_reset` opportunity in
 its existing operator profile. This requires the same explicit campaign and
-numerical promotion allowances as ordinary governed creation. It does not
-enable governed live reset on recovery or a required predictive recipe.
+numerical promotion allowances as ordinary governed creation. An independently
+anchored recovery may also select a
+[fresh checkpoint and live reset](LIVE_LEARNED_STREAM_RESET.md#reset-a-governed-recovered-message-from-a-fresh-capture)
+with complete current policy/campaign expectations. Existing checkpoint IDs and
+crossed cuts refuse; no original source or numerical spending is renewed.
+Required predictive recipes remain outside this governed composition.
 
 The live scheduler defers governor callbacks while the quiet reset window is
 open, retaining the original service object, role, prepared reports, historical

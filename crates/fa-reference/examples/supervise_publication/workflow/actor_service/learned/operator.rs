@@ -180,16 +180,6 @@ impl Selection {
         self.check_selected(config, loaded, actor, peers, precheck, Admission::GovernedFirstMessage)
     }
 
-    /// Reset recovery still needs its separate checkpoint composition. A
-    /// governed topology recovery uses the original anchored source and is
-    /// checked against the recovered numerical boundary before live service.
-    pub(super) fn check_governed_mode(&self, continuing: bool) -> Result<(), String> {
-        if continuing && self.settings.stream_reset.is_some() {
-            return Err("governed live stream reset requires a newly created resident sequence".into());
-        }
-        Ok(())
-    }
-
     /// Later governed entries retain the first Message's selected opportunity
     /// and the same original governor/promotion grants. They still validate all
     /// governed work admission and independent endpoint custody.

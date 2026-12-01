@@ -20,6 +20,7 @@ use fa_reference::action::consequence::{
 #[path = "live_reset/command.rs"] mod command;
 #[path = "live_reset/admission.rs"] mod admission;
 #[path = "live_reset/stale.rs"] mod stale;
+#[path = "live_reset/recovery.rs"] mod recovered;
 
 const RESET_OPERATION: u64 = 1801;
 const RESET_CHILD_ROOT: &str = "FA_GOVERNED_LIVE_RESET_ROOT";

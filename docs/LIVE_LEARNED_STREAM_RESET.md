@@ -142,10 +142,10 @@ Those coordinates describe that fixture, not an arbitrary model or history.
 Select the actual original quiet boundary for the chosen recipe. Existing
 source, actor, reviewer, optional topology and independent archive requirements
 still apply. Required owned prediction is supported only by the explicit fresh
-prompt-audit mode described below. Newly created nonpredictive governed resident
-sequences can retain the original governor as described below. Required raw
-prediction, legacy or disabled owned reset, governed recovery with this live
-selection and receipt-only historical service remain unsupported. Loaded-dependent
+prompt-audit mode described below. Nonpredictive governed resident sequences can
+retain their governor at creation or through the independently anchored recovery
+described below. Required raw prediction, legacy or disabled owned reset, and
+receipt-only historical service remain unsupported. Loaded-dependent
 admission rejects incompatible selections before clock, source, listener or
 store startup. Recipe and asset loading may precede those checks.
 
@@ -225,9 +225,9 @@ A newly created nonpredictive resident sequence can combine this original
 first-Message checkpoint and one reset opportunity with the existing
 `--campaign-profile`, `--governor-profile`, and independently budgeted operator
 `policy_promotion` selection. All original campaign, credential, endpoint and
-output custody checks still apply. Required predictors and governed recovery
-with `stream_reset` remain refused before live owner startup; this composition
-does not import a recovered campaign approval into a reset window.
+output custody checks still apply. Required predictors remain outside this
+governed composition. Independently anchored recovery selects a fresh capture
+as described below; it never imports an old campaign approval into a reset window.
 
 ```text
 supervise_publication serve-learned-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE \
@@ -258,6 +258,50 @@ paid Promote action at the exact current cut. That policy approval supplies no
 human publication key. Later Messages and Finish keep the original governor,
 campaign expenditure and consumed reset window, and every publication requires
 fresh native review and its own independent human decision.
+
+### Reset a governed recovered Message from a fresh capture
+
+An explicitly anchored nonpredictive `serve-learned-generated` invocation can
+retain the same live reset selection while recovering an original remaining
+Message. It requires `--history-anchor`, complete current
+`fa.learned-recovery-policy/2` policy/campaign expectations, the independent
+governor and the separately funded operator. Creation's `--campaign-profile`
+does not install or replace a recovery guard.
+
+Select `--checkpoint-before-generation` with a new checkpoint ID and the exact
+numerical position and cumulative sampled-draw count of the first remaining
+Message's quiet capture. Use `--after-message` only for its original confirmed
+predecessor, or `--continue-generation` for the retained unsubmitted generation.
+A Finish-only suffix cannot capture a new Message checkpoint.
+
+The existing native owner verifies the independent history before its sole
+recovery Fence. The same original checkpoint admission rejects an existing ID
+or crossed numerical cut before live generation. Capture is then acknowledged
+by that recovered owner at the selected quiet boundary before the reset window
+can open. No historical capture is silently adopted as a new checkpoint, and
+an already pending reset remains subject to its separate guarded completion
+workflow.
+
+A refusal after the Fence preserves the actual acknowledged recovery history
+through the existing selected retention path. Mediated recovery additionally
+keeps its exact paired source checkpoint and independently admitted new source
+and history outputs. The new service's explicit finite transport and replay
+grants do not replenish lifetime numerical work, source spending, effect rights
+or incident history. Reset keeps the current effective policy and old campaign
+dispositions outside restored actor state; even discarded sampled work remains
+charged.
+
+The same invocation governor defers during the reset window and resumes under
+its original deadline and remaining allowance. Independent Stop remains live
+between reset stages. Every later Message and Finish requires fresh native
+review and a separate human decision. Historical campaign approval supplies no
+new promotion authority after recovery or restoration.
+
+Recovered publication, independent-human rejection, Stop and fresh-checkpoint
+refusal regression definitions accompany this source change. They remain
+unexecuted: the required RCH runner is absent and execution-workspace access was
+intermittently unavailable. Source/API review is separate from compilation,
+qualified formatting, Clippy and runtime qualification. No bead or gate closes.
 
 ### Required owned forecasts at the original prompt
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-30 · Retain live reset through governed learned recovery
+
+- Admit explicitly anchored nonpredictive governed recovery with a fresh
+  first-Message checkpoint and one separately funded live reset opportunity.
+- Reuse original checkpoint identity/frontier checks, complete recovery guards,
+  Stop, paired retention and separate human approval without renewing prior work.
+- Add recovered publication, governor deferral/resumption, human rejection, Stop
+  and causal fresh-checkpoint refusal regression definitions.
+- Correct a new test-fixture epoch barrier during independent review; preserve
+  the production precheck. Compilation and required RCH qualification remain
+  pending, and no bead or production gate closes.
+
 ## 2026-11-30 · Continue governed topology control after anchored recovery
 
 - Admit one explicitly selected topology window on an anchored recovered

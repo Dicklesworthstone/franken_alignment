@@ -1,5 +1,32 @@
 # Implementation status · design revision 0.3
 
+## 2026-11-30 · Retain live stream reset through governed learned recovery
+
+Independently anchored nonpredictive governed remaining sequences can now select
+a fresh first-Message checkpoint and one live reset opportunity. Complete current
+policy/campaign expectations, original numerical recipe and existing source/history
+custody remain required. The native capture rejects reused IDs and crossed cuts;
+the recovered owner acknowledges the new checkpoint after its recovery Fence.
+
+The existing reset scheduler retains the same invocation governor, independent
+Stop, finite replay/transport allowances and fresh helper/human review. Effective
+policy, campaign history, prior effects and lifetime numerical spending survive
+restoration, including discarded sampled work. A post-Fence startup refusal
+retains its acknowledged recovery history through the original output path.
+
+New recovered command regression definitions cover an actually published and
+promoted original Message, fresh checkpoint capture, one discarded draw, reset,
+governor deferral/resumption, independent human decisions and Stop. Causal negatives
+cover reused checkpoint identity and crossed numerical position while retaining
+the exact acknowledged Fence. An independent source review corrected an invalid
+test-fixture epoch barrier without relaxing the production precheck.
+
+These definitions are source-reviewed, not executed evidence. The required RCH
+runner is absent; the workspace repeatedly disconnected during final validation.
+Compilation, final syntax/formatting, runtime tests and Clippy remain pending.
+No bead or production gate closes. See
+[governed reset recovery](docs/LIVE_LEARNED_STREAM_RESET.md#reset-a-governed-recovered-message-from-a-fresh-capture).
+
 ## 2026-11-30 · Continue governed topology control after anchored recovery
 
 Nonpredictive governed resident recovery can now select one topology opportunity
