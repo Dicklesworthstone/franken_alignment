@@ -37,6 +37,11 @@ source/history custody and fresh helper/human approval remain required, includin
 the final topology check after human approval. Source and regression definitions
 are present; required remote compilation and execution remain pending.
 
+The explicit historical `--evaluate-only` mode can assess those same mediated
+cases after shutdown, with no new source acquisition or publication. Exact
+paired source/history custody carries the original spending and labels into
+new retained archives, while uncertain effect liabilities remain charged.
+
 The existing learned `situation` command now exposes [original forecast evidence
 and terminal incidents](docs/PUBLICATION_SITUATION.md#forecast-evidence-and-incidents-before-a-review-exists),
 including stops before the first review round. Exact lifetime evidence, spent

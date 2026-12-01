@@ -98,7 +98,6 @@ fn historical_evaluation_rejects_missing_and_conflicting_custody_before_reads() 
             ("--operator-profile", "unread-operator"),
             ("--precheck-profile", "unread-precheck"),
             ("--precheck-schedule", "unread-schedule"),
-            ("--topology-profile", "unread-topology"),
             ("--governor-profile", "unread-governor"),
             ("--retain-history-anchor", "new-output"),
         ] {
@@ -152,5 +151,26 @@ fn historical_evaluation_rejects_missing_and_conflicting_custody_before_reads() 
                 .contains("does not select a credibility activation capsule")
         );
         assert!(output.is_empty());
+    }
+}
+
+#[test]
+fn historical_topology_selection_retains_the_complete_recovery_grammar() {
+    for checked in [false, true] {
+        let mut args = arguments(checked);
+        args.extend(["--evaluate-only".into(), "--topology-profile".into(), "unread-topology".into()]);
+        let selected = Arguments::parse(&args).unwrap();
+        assert!(selected.evaluate_only && selected.open);
+        assert_eq!(selected.topology, Some(Path::new("unread-topology")));
+        assert_eq!(selected.publication.is_some(), checked);
+        for missing in ["--guarded", "--andon", "--requests", "--evaluator-profile"] {
+            let mut wrong = args.clone();
+            let index = wrong.iter().position(|arg| arg == missing).unwrap();
+            wrong.drain(index..index + 2);
+            refused_before_inputs(wrong);
+        }
+        let mut duplicated = args.clone();
+        duplicated.extend(["--topology-profile".into(), "other-topology".into()]);
+        refused_before_inputs(duplicated);
     }
 }

@@ -1,6 +1,9 @@
 //! Delayed labels exercise the original ordinary owner after its publication
 //! service has exited. Independent kernel peers do not possess a native role.
 //! Fixture helper verdicts establish custody, never empirical detector quality.
+#[path = "history/topology.rs"]
+mod topology;
+
 use super::*;
 use crate::workflow::actor_service::evaluator;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::control::StopClientProgress;
@@ -704,7 +707,6 @@ fn historical_mode_owns_its_complete_grammar_before_profiles_or_time() {
         vec!["--operator-profile", "missing-operator"],
         vec!["--precheck-profile", "missing-precheck"],
         vec!["--precheck-schedule", "missing-schedule"],
-        vec!["--topology-profile", "missing-topology"],
         vec!["--governor-profile", "missing-governor"],
         vec!["--retain-history-anchor", "missing-output"],
     ] {
@@ -727,10 +729,16 @@ fn historical_mode_owns_its_complete_grammar_before_profiles_or_time() {
             args[0] = "serve-open-checked".into();
             args.insert(4, "missing-publication".into());
         }
-        let error = crate::workflow::actor_service::tower::command_with_clock(
-            &args, None, || panic!("missing config acquired a clock"),
-        ).unwrap_err();
-        assert!(error.contains("No such file"), "{error}");
+        for topology in [false, true] {
+            let mut args = args.clone();
+            if topology {
+                args.extend(["--topology-profile".into(), "missing-topology".into()]);
+            }
+            let error = crate::workflow::actor_service::tower::command_with_clock(
+                &args, None, || panic!("missing config acquired a clock"),
+            ).unwrap_err();
+            assert!(error.contains("No such file"), "{error}");
+        }
     }
 }
 

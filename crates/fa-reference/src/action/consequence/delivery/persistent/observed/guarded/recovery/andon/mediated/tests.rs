@@ -23,6 +23,8 @@ use crate::round::Verdict;
 use native::{Directory, config, profile, protocol};
 use std::{cell::Cell, fs};
 
+mod history;
+
 fn guards() -> FileGuardSet {
     FileGuardSet { stream: None, decoder: None, decoder_stop: None, source: None,
         identity: None, campaigns: None, credential: None }

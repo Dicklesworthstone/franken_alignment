@@ -1306,9 +1306,18 @@ so correcting a listener conflict does not require rollback to an older anchor.
 The input archive is preserved. Output, source, configuration and every selected
 current or future endpoint must have distinct custody before recovery begins.
 
+For an original mediated owner, add `--topology-profile` with the exact retained
+`fa.mediated-submit/2` selection and a new source-checkpoint output. The
+[historical mediated contract](MEDIATED_TOWER_ANDON.md#evaluate-a-retained-mediated-history)
+requires source and history inputs from the same complete cut. It keeps the
+topology observer unbound, opens no next-source documents and preserves all
+original source work through the permitted evaluation or terminal Stop suffix.
+Both successor archives are retained after evaluator retirement. Ordinary
+historical evaluation does not implicitly select this topology composition.
+
 The flag is unary and belongs only to the ordinary open grammar above. Creation,
 missing accounting/evaluator/recovery selections, duplicate flags, operator or
-precheck endpoints, topology, live governor roles and credibility activation are rejected.
+precheck endpoints, live governor roles and credibility activation are rejected.
 Native and learned generated owners retain their separately documented historical
 modes. The new service and command regression sources cover delayed original
 labels, finite allowances, history and counter mismatches, Stop and deadline

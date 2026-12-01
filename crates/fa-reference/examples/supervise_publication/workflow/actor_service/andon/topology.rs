@@ -277,7 +277,7 @@ where F: FnMut() -> ElapsedTick {
     Ok(())
 }
 
-fn stop_recovery<F>(config: &Config, recovery: FileMediatedAndonRecovery, history: &History,
+pub(super) fn stop_recovery<F>(config: &Config, recovery: FileMediatedAndonRecovery, history: &History,
     custody: &Custody, archive: &AcknowledgedOutput, control: &mut Control,
     deadline: &Deadline, time: &mut F) -> Result<(), String>
 where F: FnMut() -> ElapsedTick {

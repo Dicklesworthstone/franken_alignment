@@ -79,8 +79,8 @@ requirements refuse before a recovery Fence or clock callback.
 This live composition requires at least one genuinely new scheduled request.
 The service checks that against the completely replayed request book before
 reconciliation. A recorded-only selection cannot acquire a new topology source
-or spend its work allowance. Historical ordinary evaluation remains its separate
-`--evaluate-only` path; that path does not implicitly open topology mediation.
+or spend its work allowance. Historical ordinary evaluation uses the explicit
+`--evaluate-only` selection below to keep the original source custody unbound.
 
 Successful completion uses the original atomic Fence → Time → Sweep. It retains
 pending/censored evaluation cases, original labels and charges, source check
@@ -105,6 +105,65 @@ owner's role cannot label the new owner. Independent benign labels can update
 Andon false-stop accounting, but cannot recertify an unavailable topology.
 A topology refusal is not itself an independent finding that a helper's stop
 was false.
+
+## Evaluate a retained mediated history
+
+Delayed independent labels can use the same ordinary historical service after
+the publication owner exits:
+
+```text
+supervise_publication serve-open CONFIG ORIGINAL_ACTOR_PROFILE REVIEWER_PROFILE
+  --tower-generation 41 --requests 7,8 --evaluate-only
+  --andon CURRENT_ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE
+  --guarded GUARDED_RECOVERY_PROFILE
+  --topology-profile MEDIATED_SUBMIT_PROFILE
+```
+
+Use `serve-open-checked` and the original simple `WITNESS_PROFILE` for a checked
+owner. Every selected request must already exist in the fully verified original
+request book. A missing request refuses before a recovery Fence; this selection
+cannot start a new publication. A governed history still needs the exact
+effective policy and campaign contract in `fa.guarded-submit/2`, without a live
+governor or promotion endpoint.
+
+Select `fa.mediated-submit/2` with the independently retained original topology
+and inventory, exact source checkpoint, and a new `retain_checkpoint` output.
+The checkpoint must match the separately retained history anchor and the whole
+canonical cut. The existing profile's `next` paths and operation are still
+validated as explicit inputs, including custody and operation-floor checks, but
+the next documents are never opened and no next topology source is bound.
+Historical topology documents and the complete Andon/window/guard contracts
+remain required; live evidence, helper programs and next-source files may be
+unavailable.
+
+Recovery executes one original Fence without Time/Sweep reconciliation. The
+independent evaluator can discover and assess original cases, including cases
+held under an earlier policy. Original pending and uncertain effects retain
+their liabilities. A new benign assessment may append its required original
+Time and Assess events; it does not certify a topology cut or supply a
+publication key. Actor and human-review endpoints are reserved against path
+collisions but never opened. Only the separately authenticated evaluator and
+original Stop endpoint are served, under their original finite budgets.
+
+The unbound native topology observer stays with this owner until every mutating
+endpoint has retired. It validates the original recovery Fence and permitted
+assessment or terminal Stop suffix before exporting the successor checkpoint.
+Its original topology/inventory bytes, spent source checks, read-byte reservation
+and last operation are preserved. The source and history outputs describe the
+same actual acknowledged cut, including labels or an acknowledged startup
+failure. Keep the previous pair until both new independent exports succeed.
+A poisoned writer cannot export stale source custody as a healthy successor.
+
+Native and actual command regression definitions exercise original delayed
+labels, independently held roles, wrong or incomplete source/history cuts,
+missing live inputs, preserved unknown liabilities and source work, terminal Stop
+and persistence failures. They require the same remote compilation and execution
+qualification described below; authored cases are not a passing runtime receipt.
+
+The live publication path above still requires a genuinely new request and fresh
+source checks. The historical selection rejects operator, governor, precheck and
+credibility-activation endpoints; it grants only the original evaluation
+opportunity and independent Stop handling.
 
 ## Stop and retained custody
 

@@ -2,7 +2,7 @@
 //! One original owner spans the finite request schedule and independent evaluator.
 #[path = "andon/history.rs"]
 mod history;
-pub(super) use history::serve as serve_history;
+pub(super) use history::{serve as serve_history, serve_with_topology as serve_history_with_topology};
 #[path = "andon/topology.rs"]
 mod topology;
 pub(super) use topology::Selection as TopologySelection;

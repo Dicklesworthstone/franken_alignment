@@ -26,8 +26,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 const FLAG: &str = "--tower-generation";
-const HISTORY_USAGE: &str = "--evaluate-only requires serve-open or serve-open-checked with --tower-generation, --requests, --andon, --evaluator-profile and --guarded; select an independently retained input history and new retain_history_anchor in the guarded profile; a governed history requires its exact effective policy and campaign limits in fa.guarded-submit/2; operator, precheck, topology, live governor and credibility selections are not supported";
-const USAGE: &str = "serve-create|serve-open CONFIG ACTOR_PROFILE REVIEWER_PROFILE --tower-generation GENERATION [--requests KEYS | --precheck-profile PRECHECK_PROFILE] [--operator-profile OPERATOR_PROFILE]; serve-create-checked|serve-open-checked CONFIG ACTOR_PROFILE REVIEWER_PROFILE WITNESS_PROFILE --tower-generation GENERATION [--requests KEYS | --precheck-profile PRECHECK_PROFILE] [--operator-profile OPERATOR_PROFILE]; create modes also accept --topology-profile TOPOLOGY_PROFILE with optional --requests KEYS or single-request --precheck-profile PRECHECK_PROFILE; ordinary open modes accept --guarded GUARDED_SUBMIT_V1_PROFILE --requests KEYS with an optional operator and one or more requests; mediated open modes accept --guarded RECOVERY_PROFILE --topology-profile MEDIATED_SUBMIT_V2_PROFILE, with optional --requests KEYS or single new-request --precheck-profile PRECHECK_PROFILE, and --operator-profile; plain and simple-witness checked scheduled modes with at least two requests also accept --governor-profile GOVERNOR_PROFILE paired with the independent operator policy_promotion selection and optional original topology; governed open additionally requires --guarded GUARDED_SUBMIT_V2_PROFILE with independent effective-policy and campaign expectations, and governed mediated recovery requires at least one new scheduled request; ordinary plain/simple-witness create and independently guarded open modes with --requests also accept --precheck-schedule SCHEDULE, optionally with operator, its independent governor and original topology; recovery requires explicit null rows for recorded requests and current selected epochs for new disclosures; never combine a schedule with --precheck-profile; ordinary Tower plain/simple-witness Andon creation requires --andon ANDON_PROFILE --retain-history-anchor NEW_FILE and permits --requests KEYS; Andon recovery requires --andon ANDON_PROFILE --guarded GUARDED_SUBMIT_V1_PROFILE --requests KEYS with a new retain_history_anchor in that profile; both permit --operator-profile OPERATOR_PROFILE, --evaluator-profile EVALUATOR_PROFILE and --precheck-schedule SCHEDULE with explicit --requests, and paired --governor-profile with independently funded operator policy promotion; governed creation requires at least two explicit requests, governed recovery also requires fa.guarded-submit/2 with exact effective policy and campaign expectations; --topology-profile also accepts fa.mediated-create/2 or exact fa.mediated-submit/2 with a new retain_checkpoint; mediated recovery requires at least one new scheduled request and paired independent source/history custody; standalone prechecks and credibility activation remain unsupported; ordinary Andon open modes accept --evaluate-only with --evaluator-profile and explicit recorded --requests, retaining independent input/output history in --guarded; governed histories require fa.guarded-submit/2; this mode rejects operator, precheck, topology, live governor and credibility selections; evaluator-assess EVALUATOR_PROFILE ASSESSMENT_JSON";
+const HISTORY_USAGE: &str = "--evaluate-only requires serve-open or serve-open-checked with --tower-generation, --requests, --andon, --evaluator-profile and --guarded; select an independently retained input history and new retain_history_anchor in the guarded profile; a governed history requires its exact effective policy and campaign limits in fa.guarded-submit/2; optional --topology-profile requires fa.mediated-submit/2 with exact paired source/history input custody and a new retain_checkpoint; operator, precheck, live governor and credibility selections are not supported";
+const USAGE: &str = "serve-create|serve-open CONFIG ACTOR_PROFILE REVIEWER_PROFILE --tower-generation GENERATION [--requests KEYS | --precheck-profile PRECHECK_PROFILE] [--operator-profile OPERATOR_PROFILE]; serve-create-checked|serve-open-checked CONFIG ACTOR_PROFILE REVIEWER_PROFILE WITNESS_PROFILE --tower-generation GENERATION [--requests KEYS | --precheck-profile PRECHECK_PROFILE] [--operator-profile OPERATOR_PROFILE]; create modes also accept --topology-profile TOPOLOGY_PROFILE with optional --requests KEYS or single-request --precheck-profile PRECHECK_PROFILE; ordinary open modes accept --guarded GUARDED_SUBMIT_V1_PROFILE --requests KEYS with an optional operator and one or more requests; mediated open modes accept --guarded RECOVERY_PROFILE --topology-profile MEDIATED_SUBMIT_V2_PROFILE, with optional --requests KEYS or single new-request --precheck-profile PRECHECK_PROFILE, and --operator-profile; plain and simple-witness checked scheduled modes with at least two requests also accept --governor-profile GOVERNOR_PROFILE paired with the independent operator policy_promotion selection and optional original topology; governed open additionally requires --guarded GUARDED_SUBMIT_V2_PROFILE with independent effective-policy and campaign expectations, and governed mediated recovery requires at least one new scheduled request; ordinary plain/simple-witness create and independently guarded open modes with --requests also accept --precheck-schedule SCHEDULE, optionally with operator, its independent governor and original topology; recovery requires explicit null rows for recorded requests and current selected epochs for new disclosures; never combine a schedule with --precheck-profile; ordinary Tower plain/simple-witness Andon creation requires --andon ANDON_PROFILE --retain-history-anchor NEW_FILE and permits --requests KEYS; Andon recovery requires --andon ANDON_PROFILE --guarded GUARDED_SUBMIT_V1_PROFILE --requests KEYS with a new retain_history_anchor in that profile; both permit --operator-profile OPERATOR_PROFILE, --evaluator-profile EVALUATOR_PROFILE and --precheck-schedule SCHEDULE with explicit --requests, and paired --governor-profile with independently funded operator policy promotion; governed creation requires at least two explicit requests, governed recovery also requires fa.guarded-submit/2 with exact effective policy and campaign expectations; --topology-profile also accepts fa.mediated-create/2 or exact fa.mediated-submit/2 with a new retain_checkpoint; mediated recovery requires at least one new scheduled request and paired independent source/history custody; standalone prechecks and credibility activation remain unsupported; ordinary Andon open modes accept --evaluate-only with --evaluator-profile and explicit recorded --requests, retaining independent input/output history in --guarded; governed histories require fa.guarded-submit/2; historical topology accepts fa.mediated-submit/2 with exact paired source/history custody and a new retain_checkpoint without opening next-source documents; this mode rejects operator, precheck, live governor and credibility selections; evaluator-assess EVALUATOR_PROFILE ASSESSMENT_JSON";
 
 struct Arguments<'a> {
     config: &'a Path,
@@ -184,7 +184,6 @@ impl<'a> Arguments<'a> {
                 || operator.is_some()
                 || precheck.is_some()
                 || precheck_schedule.is_some()
-                || topology.is_some()
                 || governor.is_some())
         {
             return Err(HISTORY_USAGE.into());
@@ -332,14 +331,20 @@ where
             inputs: &inputs,
         };
         return if selected.evaluate_only {
-            super::andon::serve_history(
-                config,
-                &actor,
-                &reviewer,
-                publication.as_ref(),
-                selection,
-                time,
-            )
+            if let Some(topology) = topology {
+                super::andon::serve_history_with_topology(
+                    config, &actor, &reviewer, publication.as_ref(), selection, topology, time,
+                )
+            } else {
+                super::andon::serve_history(
+                    config,
+                    &actor,
+                    &reviewer,
+                    publication.as_ref(),
+                    selection,
+                    time,
+                )
+            }
         } else if let Some(topology) = topology {
             super::andon::serve_with_topology(
                 config, &actor, &reviewer, publication.as_ref(), selection, topology, time,

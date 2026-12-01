@@ -84,6 +84,12 @@ using the [complete mediated evaluation contract](MEDIATED_TOWER_ANDON.md).
 Retain both source and history archives independently. Recovery must supply the
 same original cut and at least one new scheduled request; labels and ledger
 reads do not replace fresh topology checks, helper review or human approval.
+For delayed labels after shutdown, select `--evaluate-only` with explicit
+recorded `--requests`, the original evaluator and guarded contracts, and the
+exact `fa.mediated-submit/2` source/history pair. This historical mode keeps the
+source unbound and reads no next-source files. Retain both new archives after
+the evaluator retires; its labels do not reconcile uncertain effects or renew
+source work. See the [historical mediated recipe](MEDIATED_TOWER_ANDON.md#evaluate-a-retained-mediated-history).
 
 For the ordinary running Tower service, select an explicit
 `--operator-profile OPERATOR_PROFILE` alongside `--tower-generation` and use

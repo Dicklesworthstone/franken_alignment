@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-01 · Evaluate retained mediated publication cases after shutdown
+
+- Connect ordinary historical `--evaluate-only` to the original sealed Andon and
+  topology recovery with exact paired source/history custody and recorded IDs.
+- Keep the source observer unbound while the original evaluator assesses cases;
+  preserve source spending, operation floors, original labels and liabilities.
+- Retain matching successor source/history archives after evaluation or Stop;
+  allow unavailable live inputs without weakening independent historical contracts.
+- Add native and actual command regression definitions. Required RCH compilation
+  and execution remain pending; no bead or gate closes.
+
 ## 2026-11-30 · Compose ordinary topology publication with independent Andon evaluation
 
 - Bootstrap original topology, terminal reserve and marginal/joint evaluation

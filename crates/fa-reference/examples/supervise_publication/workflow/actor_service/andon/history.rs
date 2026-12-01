@@ -1,11 +1,12 @@
 //! Delayed independent assessment of recorded ordinary publication requests.
 //! One original guarded replay and Fence retain accounting and liabilities;
 //! no actor intake, source acquisition, review or effect reconciliation occurs.
+#[path = "history/recovery.rs"]
+mod recovery;
 use super::{
-    Config, Control, Deadline, Duration, ElapsedTick, FileGuardedRecoveryStatus, FileOversight,
-    Instant, Mode, PeerProfile, Profile, PublicationProfile, RecoveryReserve, Retention, Selection,
+    Config, Control, Deadline, Duration, ElapsedTick, FileGuardedRecoveryStatus,
+    Instant, Mode, PeerProfile, Profile, PublicationProfile, Retention, Selection, TopologySelection,
     check_deployment, check_paths, debug, destination, evaluator, guarded, plus, series,
-    stop_recovery,
 };
 use super::super::pause;
 use std::path::PathBuf;
@@ -16,6 +17,36 @@ pub(in super::super) fn serve<F>(
     reviewer: &PeerProfile,
     publication: Option<&PublicationProfile>,
     selected: Selection<'_>,
+    time: F,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    serve_selected(config, actor, reviewer, publication, selected, None, time)
+}
+
+pub(in super::super) fn serve_with_topology<F>(
+    config: Config,
+    actor: &Profile,
+    reviewer: &PeerProfile,
+    publication: Option<&PublicationProfile>,
+    selected: Selection<'_>,
+    topology: TopologySelection,
+    time: F,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    serve_selected(config, actor, reviewer, publication, selected, Some(topology), time)
+}
+
+fn serve_selected<F>(
+    config: Config,
+    actor: &Profile,
+    reviewer: &PeerProfile,
+    publication: Option<&PublicationProfile>,
+    selected: Selection<'_>,
+    topology: Option<TopologySelection>,
     mut time: F,
 ) -> Result<(), String>
 where
@@ -58,6 +89,10 @@ where
     let mut custody_paths = inputs.to_vec();
     custody_paths.push(config.source.path());
     custody_paths.push(profile.history_anchor_path());
+    if let Some(topology) = &topology {
+        topology.check_mode(&Mode::Existing(profile))?;
+        custody_paths.extend(topology.input_paths());
+    }
     if let Some(publication) = publication {
         custody_paths.extend(publication.input_paths().iter().map(PathBuf::as_path));
     }
@@ -74,6 +109,10 @@ where
         );
     }
     custody_paths.push(history_output);
+    let source_output = topology.as_ref()
+        .map(|topology| topology.admit_output(&config, &custody_paths))
+        .transpose()?;
+    custody_paths.extend(source_output.as_ref().map(|output| output.path()));
     // Reserve every selected endpoint even though actor and human-review
     // listeners are never bound. Future pathname aliases cannot acquire custody.
     check_paths(&config, actor, reviewer, None, requests, &custody_paths)?;
@@ -86,11 +125,6 @@ where
         settings.config.identity(),
     )?;
     evaluator.check_custody_paths(&custody_paths)?;
-    let expected = settings.recovery_requirements(profile.requirements(&config))?;
-    let expected = match validation {
-        Some(limits) => expected.require_publication(limits).map_err(debug)?,
-        None => expected,
-    };
 
     let runtime = actor.runtime_ms.min(config.timing.runtime_ms);
     let deadline = Deadline {
@@ -100,16 +134,10 @@ where
     };
     deadline.check(time())?;
     let mut control = Control::new(&config, actor.request, Some(reviewer))?;
-    let mut recovery = FileOversight::begin_open_andon_guarded(
-        &config.store,
-        config.profile.clone(),
-        &expected,
-        &settings.protocol,
-        custody.anchor(),
-    )
-    .and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal()))
-    .map_err(guarded::unconfirmed)?;
-    let mut pending = false;
+    let (mut recovery, mut pending) = recovery::Recovery::begin(
+        &config, settings, profile, validation, &custody,
+        topology.zip(source_output), &mut control, &deadline, &mut time,
+    )?;
     loop {
         deadline.check(time())?;
         pending |= control.recovery_pending_peer()?;
@@ -122,7 +150,7 @@ where
             .map_err(guarded::unconfirmed)?;
     }
     if pending {
-        return stop_recovery(recovery, &custody, &mut control, &deadline, &mut time);
+        return recovery.stop(&config, &custody, &mut control, &deadline, &mut time);
     }
     // Select only the exact original request book. Denied, held and uncertain
     // requests remain historical cases; none is turned into a fresh proposal.
@@ -131,11 +159,11 @@ where
     }
     deadline.check(time())?;
     if control.recovery_pending_peer()? {
-        return stop_recovery(recovery, &custody, &mut control, &deadline, &mut time);
+        return recovery.stop(&config, &custody, &mut control, &deadline, &mut time);
     }
     // No Time/Sweep reconciliation: unknown delivery liabilities stay charged.
-    let (host, roles) = recovery.finish().map_err(guarded::unconfirmed)?;
-    let retention = Retention::Recovery(custody);
+    let (host, roles, source) = recovery.finish().map_err(guarded::unconfirmed)?;
+    let retention = recovery::Retention { history: Retention::Recovery(custody), source };
     if let Err(error) = check_deployment(&config, &host, publication) {
         return Err(retention.failure(&host, error));
     }

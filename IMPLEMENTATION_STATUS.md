@@ -1,5 +1,30 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Evaluate original mediated cases after publication shutdown
+
+The ordinary Tower `--evaluate-only` command now composes its sealed historical
+Andon recovery with the original topology contract. It accepts exact retained
+source/history custody, complete marginal or joint accounting, simple checked
+publication and independently pinned governed policies. Every requested ID must
+already exist before the recovery Fence. The original evaluator and Stop paths
+remain separate from actor intake, helpers, new source acquisition and effects.
+
+The service keeps its topology observer unbound. It performs no recovery
+Time/Sweep and carries the original source documents, spending and operation floor
+through the permitted Fence/Time/Assess or terminal Stop suffix. It exports source
+and history at the same actual acknowledged cut, including healthy startup
+failure. Missing live evidence or next-source files do not prevent delayed labels;
+incomplete retained custody still refuses. Unknown liabilities remain charged.
+
+Native and actual operator regression definitions cover delayed original labels,
+independent evaluator custody, cumulative source work, immutable history selection,
+source-free operation, wrong cuts/contracts and storage or output failures. These
+are source changes, not execution evidence. The required
+`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` launch
+cannot start because `rch` is absent in this environment. Compilation, runtime
+tests, rustfmt, Clippy and full-gate qualification remain pending; no bead or gate
+is closed. See the [historical mediated recipe](docs/MEDIATED_TOWER_ANDON.md#evaluate-a-retained-mediated-history).
+
 ## 2026-11-30 · Retain independent Andon evaluation through ordinary topology publication
 
 Ordinary Tower creation and independently anchored recovery now compose original
