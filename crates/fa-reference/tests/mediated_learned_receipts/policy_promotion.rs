@@ -66,7 +66,7 @@ fn preserved(saved: &TopologyCheckpoint, result: &FileMediatedPolicyPromotionHis
 
 #[test]
 fn real_mediated_promotion_preserves_source_numerics_and_unknown_charges_but_cancels_reservations() {
-    for cut in [Cut::Confirmed, Cut::Unknown, Cut::FinishPending] {
+    for cut in [Cut::Confirmed, Cut::Unknown, Cut::FinishReserved] {
         let history = History::with_source(Lane::Plain, cut);
         let saved = history.topology.as_ref().unwrap();
         assert!(saved.work().checks > 0 && saved.available());
@@ -76,7 +76,7 @@ fn real_mediated_promotion_preserves_source_numerics_and_unknown_charges_but_can
         let (reviewed, result) = promote(&history);
         let promoted = result.promotion();
         assert_eq!(reviewed.snapshot().revision, history.anchor.revision());
-        assert_eq!(reviewed.report().cases().len(), if cut == Cut::FinishPending { 3 } else { 2 });
+        assert_eq!(reviewed.report().cases().len(), if cut == Cut::FinishReserved { 4 } else { 2 });
         assert_eq!(promoted.appended_events(), 3);
         assert_eq!(promoted.snapshot().revision, history.anchor.revision() + 3);
         assert_eq!(promoted.current_policy(), &candidate());
@@ -88,9 +88,10 @@ fn real_mediated_promotion_preserves_source_numerics_and_unknown_charges_but_can
             assert_eq!(reviewed.snapshot().control.ledger.stages[&history.attempt], ActionState::Unknown);
             assert_eq!(promoted.snapshot().control.ledger.stages[&history.attempt], ActionState::Unknown);
             assert!(promoted.receipt().change().cancelled.is_empty());
-        } else if cut == Cut::FinishPending {
+        } else if cut == Cut::FinishReserved {
             assert!(reviewed.snapshot().control.ledger.reserved > 0);
             assert_eq!(promoted.snapshot().control.ledger.reserved, 0);
+            assert_eq!(promoted.receipt().change().refunded_units, reviewed.snapshot().control.ledger.reserved);
             assert_eq!(promoted.receipt().change().cancelled.len(), 1);
             assert_ne!(promoted.receipt().change().cancelled[0], history.attempt);
         }

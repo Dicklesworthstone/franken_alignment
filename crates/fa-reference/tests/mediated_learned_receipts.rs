@@ -262,7 +262,7 @@ impl Recovery {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Cut { Sent, Unknown, Published, Confirmed, FinishPending }
+enum Cut { Sent, Unknown, Published, Confirmed, FinishPending, FinishReserved }
 struct History {
     root: Directory, lane: Lane, profile: FileOversightProfile, config: FileLearnedConfig,
     expected: FileMediatedRequirements, anchor: FileHistoryAnchor,
@@ -338,10 +338,25 @@ impl History {
             assert_eq!(host.delivery_mediation(attempt).unwrap().unwrap().graph(), &graph(1, false));
             if !matches!(cut, Cut::Sent | Cut::Unknown) {
                 let revision = host.revision();
-                let receipt = host.publish_checked(revision, attempt, Some(&input), snapshot(), ElapsedTick(3)).unwrap();
+                let receipt = if credential {
+                    use fa_reference::action::consequence::delivery::credential_broker::{
+                        BrokerCredential, BrokerRouteBinding, ProviderCredential,
+                    };
+                    use fa_reference::action::consequence::delivery::persistent::observed::credential::FILE_OVERSIGHT_CREDENTIAL_PROFILE;
+                    use fa_reference::perimeter_inventory::LoadedPerimeterInventory;
+                    let inventory = LoadedPerimeterInventory::from_json_bytes(source_inventory()
+                        .replace("reference-publication", FILE_OVERSIGHT_CREDENTIAL_PROFILE).as_bytes()).unwrap();
+                    let binding = BrokerRouteBinding { family: "file-publication".into(), route: "publication".into() };
+                    let secret = b"mediated-receipt-fixture";
+                    let permit = host.bind_credential_pair(revision, &inventory, &binding,
+                        BrokerCredential::new(secret.to_vec()).unwrap(), ProviderCredential::new(secret.to_vec()).unwrap()).unwrap();
+                    host.publish_checked_with_credential(revision, attempt, Some(&input), snapshot(), ElapsedTick(3), &permit)
+                } else {
+                    host.publish_checked(revision, attempt, Some(&input), snapshot(), ElapsedTick(3))
+                }.unwrap();
                 assert_eq!(receipt.outcome, EndpointOutcome::Executed { resulting_version: 2 });
                 assert_eq!(host.inspect().executions, 1);
-                if matches!(cut, Cut::Confirmed | Cut::FinishPending) { let revision = host.revision(); host.reconcile(revision, attempt).unwrap(); }
+                if matches!(cut, Cut::Confirmed | Cut::FinishPending | Cut::FinishReserved) { let revision = host.revision(); host.reconcile(revision, attempt).unwrap(); }
             }
             if cut == Cut::Unknown {
                 let revision = host.revision();
@@ -350,7 +365,7 @@ impl History {
             }
             (attempt, charge)
         };
-        if cut == Cut::FinishPending {
+        if matches!(cut, Cut::FinishPending | Cut::FinishReserved) {
             // A confirmed message makes the finish derivable, but predictive
             // lanes still require their own original request-keyed forecast.
             if lane != Lane::Plain {
@@ -362,6 +377,13 @@ impl History {
             supervisor.set_snapshot(revision, Some(snapshot())).unwrap();
             actor.submit(72, LearnedTextRelease::Finish, ElapsedTick(100)).unwrap();
             supervisor.host().unwrap().learned_text_stream_finish_request(71, 72).unwrap();
+            if cut == Cut::FinishReserved {
+                let mut host = supervisor.host_mut().unwrap();
+                let (attempt, input) = support::review(&mut host, 72, 102, &last, b"allow");
+                let revision = host.revision();
+                let _permit = host.authorize(revision, attempt, &input, snapshot()).unwrap();
+                assert!(host.inspect().control.ledger.reserved > 0);
+            }
         }
         if let Some(remaining) = ordinary_remaining {
             let mut host = supervisor.host_mut().unwrap();
@@ -375,7 +397,7 @@ impl History {
             }
         }
         let original = actor.poll(&ticket);
-        if matches!(cut, Cut::Confirmed | Cut::FinishPending) {
+        if matches!(cut, Cut::Confirmed | Cut::FinishPending | Cut::FinishReserved) {
             assert!(matches!(original, Knowledge::Known { value: ActorOutcome::Executed, .. }));
         } else { assert!(matches!(original, Knowledge::Unknown { .. })); }
         let host = supervisor.host().unwrap();
