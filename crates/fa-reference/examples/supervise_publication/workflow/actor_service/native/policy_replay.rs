@@ -7,7 +7,6 @@ use super::super::andon_settings;
 use crate::workflow::continuation::guarded::mediated::profile::Selection as TopologySelection;
 use fa_reference::action::consequence::{
     delivery::persistent::{FileDeliverySnapshot, observed::guarded::{
-        FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements,
         evaluation::andon::generated::{FileAndonGeneratedSourceRecovery, FileMediatedAndonGeneratedSourceRecovery},
         generated_recovery::FileGuardedGeneratedSourceRecovery,
         mediated::generated::FileMediatedGeneratedSourceRecovery,
@@ -15,6 +14,7 @@ use fa_reference::action::consequence::{
     gate::containment::session::policy::Policy,
     policy_campaign::{PolicyReplayReport, ReplayLimits},
 };
+use fa_reference::action::consequence::delivery::persistent::observed::stream::generated::checked::source::FileGeneratedSourceRecovery;
 use std::path::{Path, PathBuf};
 
 pub(crate) struct NativePolicyReplay {
@@ -118,16 +118,6 @@ impl NativePolicyReplay {
         let selected = bootstrap::selection(config, &inputs, self.publication.as_ref())?;
         let governed = self.governed.as_ref().map(|requirements| requirements.requirements(config, &inputs));
         let Some(history) = historical else {
-            let plain = || FileRecoveryRequirements {
-                guards: FileGuardSet {
-                    stream: Some(inputs.stream), decoder: Some(inputs.decoder.clone()),
-                    decoder_stop: None, source: Some(config.source_policy), identity: None,
-                    campaigns: None, credential: None,
-                },
-                effective_policy: config.profile.delivery.policy.clone(),
-                credential_epoch: None,
-                minimum: FileRecoveryFloor { journal_revision: 0, control_sequence: 0, authority_epoch: 0 },
-            };
             if let Some((settings, floors)) = self.accounting {
                 let expected = floors.expected_selected(&settings, config, &inputs, &selected, governed.as_ref())?;
                 let run = FileOversight::begin_open_andon_guarded_generated_text_stream_from_source_anchored(
@@ -137,13 +127,19 @@ impl NativePolicyReplay {
                 return finish_replay(run, &mut checkpoint, FileAndonGeneratedSourceRecovery::progress,
                     FileAndonGeneratedSourceRecovery::advance, |run| run.finish_policy_replay(candidate, limits));
             }
-            let expected = governed.unwrap_or_else(plain);
-            let run = FileOversight::begin_open_guarded_generated_text_stream_from_source_anchored(
-                &config.store, config.profile.clone(), &expected, &inputs.decoder, &inputs.tokenizer,
-                selected, anchor,
-            ).map_err(debug)?;
-            return finish_replay(run, &mut checkpoint, FileGuardedGeneratedSourceRecovery::progress,
-                FileGuardedGeneratedSourceRecovery::advance, |run| run.finish_policy_replay(candidate, limits));
+            if let Some(expected) = governed {
+                let run = FileOversight::begin_open_guarded_generated_text_stream_from_source_anchored(
+                    &config.store, config.profile.clone(), &expected, &inputs.decoder, &inputs.tokenizer,
+                    selected, anchor,
+                ).map_err(debug)?;
+                return finish_replay(run, &mut checkpoint, FileGuardedGeneratedSourceRecovery::progress,
+                    FileGuardedGeneratedSourceRecovery::advance, |run| run.finish_policy_replay(candidate, limits));
+            }
+            let run = FileOversight::begin_open_generated_text_stream_from_source_anchored(
+                &config.store, config.profile.clone(), &inputs.decoder, &inputs.tokenizer, selected, anchor,
+            ).and_then(FileGeneratedSourceRecovery::require_unmediated).map_err(debug)?;
+            return finish_replay(run, &mut checkpoint, FileGeneratedSourceRecovery::progress,
+                FileGeneratedSourceRecovery::advance, |run| run.finish_plain_policy_replay(candidate, limits));
         };
         checkpoint()?;
         if let Some((settings, floors)) = self.accounting {

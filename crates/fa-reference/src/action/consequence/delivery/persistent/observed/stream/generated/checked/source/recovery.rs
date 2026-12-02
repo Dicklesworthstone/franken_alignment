@@ -349,6 +349,30 @@ impl FileGeneratedSourceRecovery {
         )
     }
 
+    /// Compare an ordinary generated-source history, including trusted direct
+    /// policy replacements. Require the exact native guards and the absence of
+    /// campaigns, independent evaluation, prediction, identity and topology.
+    /// Unlike campaign recovery, direct updates have no separate requirements
+    /// document naming the effective policy; original replay verifies the update.
+    pub fn finish_plain_policy_replay(
+        self,
+        candidate: Policy,
+        limits: ReplayLimits,
+    ) -> Result<(FileDeliverySnapshot, PolicyReplayReport), JournalError> {
+        use crate::action::consequence::delivery::persistent::observed::guarded::FileGuardSet;
+        let guards = FileGuardSet {
+            stream: Some(self.selected.publication.stream()),
+            decoder: Some(self.decoder.clone()),
+            decoder_stop: None,
+            source: Some(self.selected.source),
+            identity: None,
+            campaigns: None,
+            credential: None,
+        };
+        guards.check(self.verified_guarded_machine()?, &self.events)?;
+        self.finish_policy_replay(candidate, limits)
+    }
+
     /// Compare every retained current-policy case on the completed numerical
     /// reconstruction. An unfinished or failed replay cannot produce a report.
     /// The selected source, decoder, tokenizer and publication checks still

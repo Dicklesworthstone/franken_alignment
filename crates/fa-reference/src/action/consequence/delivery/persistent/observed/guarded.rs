@@ -166,7 +166,7 @@ impl FileGuardSet {
         Ok(())
     }
 
-    fn check(&self, machine: &Machine, events: &[Event]) -> Result<(), Error> {
+    pub(super) fn check(&self, machine: &Machine, events: &[Event]) -> Result<(), Error> {
         self.check_evaluated(machine, events, None)
     }
 

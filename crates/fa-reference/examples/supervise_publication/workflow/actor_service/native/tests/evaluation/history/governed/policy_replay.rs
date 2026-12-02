@@ -1,32 +1,30 @@
 //! Historical policy comparison on ordinary and promoted accounted native journals.
 use super::*;
 
-fn comparison(root: &Root, original: &Original, generation: u64) -> Vec<String> {
-    let supervisor = root.0.join("comparison-supervisor.json");
+fn plain_arguments(root: &Root, config: &Config, anchor: &Path, generation: u64) -> Vec<String> {
+    let supervisor = topology_tests::write_supervisor(root, config);
     let candidate = root.0.join("comparison-candidate.json");
-    let floors = root.0.join("comparison-floors.json");
-    let config = &original.config;
-    let template = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/supervised_publication.json"));
-    fs::write(&supervisor, template
-        .replace("/operator/publication-store", config.store.to_str().unwrap())
-        .replace("/operator/evidence.json", config.source.path().to_str().unwrap())
-        .replace("696e697469616c", "")).unwrap();
-    let decoded = Config::read(&supervisor).unwrap();
-    crate::config::assert_oversight_profiles_eq(&decoded.profile, &config.profile);
     fs::write(&candidate, format!(r#"{{
         "schema_version":"fa.policy-replay-request/1","expected_policy_generation":{generation},
         "limits":{{"cases":16,"input_bytes":1048576,"output_bytes":1048576}},
         "candidate":{{"generation":{},"nodes":[{{"op":"payload_at_most","maximum":0}}]}}
     }}"#, generation + 1)).unwrap();
+    vec!["policy-replay".into(), supervisor.display().to_string(), candidate.display().to_string(),
+        "--native-text".into(), root.0.join("recipe.json").display().to_string(), "--history-anchor".into(),
+        anchor.display().to_string()]
+}
+
+fn comparison(root: &Root, original: &Original, generation: u64) -> Vec<String> {
+    let mut args = plain_arguments(root, &original.config, &original.anchor, generation);
+    let floors = root.0.join("comparison-floors.json");
     let cut = &original.before;
     fs::write(&floors, format!(r#"{{
         "schema":"fa.native-evaluation-recovery/1","minimum":{{
         "journal_revision":{},"control_sequence":{},"authority_epoch":{} }}
     }}"#, cut.revision, cut.control.sequence, cut.control.ledger.epoch)).unwrap();
-    vec!["policy-replay".into(), supervisor.display().to_string(), candidate.display().to_string(),
-        "--native-text".into(), root.0.join("recipe.json").display().to_string(), "--history-anchor".into(),
-        original.anchor.display().to_string(), "--andon".into(), original.accounting.display().to_string(),
-        "--evaluation-recovery".into(), floors.display().to_string()]
+    args.extend(["--andon".into(), original.accounting.display().to_string(),
+        "--evaluation-recovery".into(), floors.display().to_string()]);
+    args
 }
 
 fn refused(args: &[String]) {
@@ -106,4 +104,51 @@ fn native_accounting_and_campaign_replay_require_the_original_contract_and_never
         assert_eq!(fs::read(&original.anchor).unwrap(), anchor);
         assert!(!original.config.source.path().exists());
     }
+}
+
+#[test]
+fn plain_replay_verifies_a_direct_native_policy_replacement_without_campaign_metadata() {
+    let root = Root::new();
+    let mut config = configured(&root);
+    let native = inputs(&root, &config);
+    let selected = bootstrap::selection(&config, &native, None).unwrap();
+    let (mut host, _human) = bootstrap::prepare(&config, &native, selected, false).unwrap();
+    let control = host.inspect().control;
+    let update = PolicyUpdate::new(701, control.sequence, control.ledger.epoch, candidate()).unwrap();
+    host.replace_policy(host.revision(), &update).unwrap();
+    let snapshot = host.refresh_file_source(host.revision(), &mut config.source, ElapsedTick(1000)).unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1000)).unwrap();
+    let numerical = host.decoder_inspection().unwrap().numerical;
+    let command = FileTextGenerationCommand::new(
+        native.generation, numerical.actor_revision, numerical.position, native.request.clone(),
+    ).unwrap();
+    host.generate_decoder_text(host.revision(), command).unwrap();
+    let state = host.inspect();
+    let source = FileTextMessageRequest {
+        request: 91, generation: native.generation,
+        generation_revision: host.decoder_text_progress(native.generation).unwrap().generation_revision(),
+        target: state.target, policy_epoch: state.control.ledger.epoch, deadline: ElapsedTick(10_000),
+    };
+    let receipt = host.submit_decoder_text_message(host.revision(), source, snapshot.snapshot().clone()).unwrap();
+    assert!(matches!(receipt.disposition, FileRequestDisposition::Admitted { .. }));
+    let anchor = root.0.join("direct-update.anchor");
+    archive::export_acknowledged(&host.history_anchor().unwrap(), &anchor).unwrap();
+    let expected = host.inspect();
+    drop(host);
+    fs::remove_file(config.source.path()).unwrap();
+    let canonical = config.store.join("delivery.bin");
+    let before = fs::read(&canonical).unwrap();
+    let pending = config.store.join("delivery.pending");
+    fs::write(&pending, b"retain direct update staging").unwrap();
+    let args = plain_arguments(&root, &config, &anchor, 2);
+    let mut output = Vec::new();
+    crate::policy_replay::command(&args, &mut output).unwrap();
+    let result = strict_json::parse(&output, KNOWLEDGE_JSON_LIMITS).unwrap();
+    let value = result.get("knowledge").unwrap().get("value").unwrap();
+    assert_eq!(value.get("previous_policy").unwrap().get("generation").unwrap().as_u64(), Some(2));
+    assert_eq!(value.get("case_count").unwrap().as_u64(), Some(1));
+    assert_eq!(value.get("newly_blocked").unwrap().as_array().unwrap().len(), 1);
+    assert_eq!(value.get("cut").unwrap().get("journal_revision").unwrap().as_u64(), Some(expected.revision));
+    assert_eq!(fs::read(canonical).unwrap(), before);
+    assert_eq!(fs::read(pending).unwrap(), b"retain direct update staging");
 }
