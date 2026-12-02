@@ -11,6 +11,8 @@
 //! - Neither standing findings nor `ViewReceipt`s grant execution authority or
 //!   mutate policy (`Permit` cannot be constructed from any type in this module).
 
+pub mod route;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem::size_of;
 
@@ -33,6 +35,23 @@ pub struct SemanticGenerationVector {
     pub monitor_generation: u64,
     pub policy_generation: u64,
     pub calibration_generation: u64,
+}
+
+impl SemanticGenerationVector {
+    fn check_successor(self, next: Self) -> Result<(), StandingOversightError> {
+        if next.model_generation < self.model_generation
+            || next.codec_generation < self.codec_generation
+            || next.monitor_generation < self.monitor_generation
+            || next.policy_generation < self.policy_generation
+            || next.calibration_generation < self.calibration_generation
+        {
+            return Err(StandingOversightError::MixedSemanticGeneration {
+                expected: self,
+                observed: next,
+            });
+        }
+        Ok(())
+    }
 }
 
 /// Registered standing oversight query families from plan §15.8.
@@ -994,18 +1013,7 @@ impl IncrementalOversightEngine {
         &mut self,
         new_generations: SemanticGenerationVector,
     ) -> Result<(), StandingOversightError> {
-        if new_generations.model_generation < self.snapshot.generations.model_generation
-            || new_generations.codec_generation < self.snapshot.generations.codec_generation
-            || new_generations.monitor_generation < self.snapshot.generations.monitor_generation
-            || new_generations.policy_generation < self.snapshot.generations.policy_generation
-            || new_generations.calibration_generation
-                < self.snapshot.generations.calibration_generation
-        {
-            return Err(StandingOversightError::MixedSemanticGeneration {
-                expected: self.snapshot.generations,
-                observed: new_generations,
-            });
-        }
+        self.snapshot.generations.check_successor(new_generations)?;
         if new_generations == self.snapshot.generations {
             return Ok(());
         }

@@ -11,6 +11,11 @@ pub(super) const MAX_INPUT_BYTES: usize = 2 * 1024 * 1024;
 const MAX_CUTS: usize = 128;
 const MAX_DELTAS: usize = 4096;
 
+pub(super) enum ReplayInput {
+    Supports(Replay),
+    Route { projection: ProjectionKey, source: u64, sink: u64, cuts: Vec<Cut> },
+}
+
 pub(super) struct Replay {
     pub projection: ProjectionKey,
     pub query: StandingQueryFamily,
@@ -138,16 +143,18 @@ fn cut(value: &Json, total: &mut usize) -> Result<Cut, String> {
     })
 }
 
-pub(super) fn parse(bytes: &[u8]) -> Result<Replay, String> {
+pub(super) fn parse(bytes: &[u8]) -> Result<ReplayInput, String> {
     let value = strict_json::parse(bytes, Limits {
         max_bytes: MAX_INPUT_BYTES,
         max_depth: 8,
         max_items: 80_000,
         max_string_bytes: 128,
     }).map_err(|err| err.to_string())?;
-    fields(&value, 6)?;
-    if field(&value, "schema")?.as_str() != Some("fa.standing-replay/1") {
-        return Err("expected fa.standing-replay/1".into());
+    let schema = field(&value, "schema")?.as_str();
+    match schema {
+        Some("fa.standing-replay/1") => fields(&value, 6)?,
+        Some("fa.standing-route-replay/1") => fields(&value, 5)?,
+        _ => return Err("unknown standing replay schema".into()),
     }
     let p = field(&value, "projection")?;
     fields(p, 4)?;
@@ -157,6 +164,19 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Replay, String> {
         projection: number(p, "projection")?,
         source_epoch: number(p, "source_epoch")?,
     };
+    let cuts = field(&value, "cuts")?.as_array().ok_or("expected cuts array")?;
+    if cuts.is_empty() || cuts.len() > MAX_CUTS {
+        return Err("expected 1..128 cuts".into());
+    }
+    let mut total = 0;
+    let cuts = cuts.iter().enumerate()
+        .map(|(i, value)| cut(value, &mut total).map_err(|e| format!("cut {}: {e}", i + 1)))
+        .collect::<Result<_, _>>()?;
+    if schema == Some("fa.standing-route-replay/1") {
+        return Ok(ReplayInput::Route {
+            projection, source: number(&value, "source")?, sink: number(&value, "sink")?, cuts,
+        });
+    }
     let query = match field(&value, "query")?.as_str() {
         Some("ungated_sink") => StandingQueryFamily::UngatedSinkReachability,
         Some("unreviewed_dependency") => StandingQueryFamily::UnreviewedArtifactDependency,
@@ -174,13 +194,5 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Replay, String> {
     if !(1..=MAX_SNAPSHOT_FACTS).contains(&width) {
         return Err("invalid width".into());
     }
-    let cuts = field(&value, "cuts")?.as_array().ok_or("expected cuts array")?;
-    if cuts.is_empty() || cuts.len() > MAX_CUTS {
-        return Err("expected 1..128 cuts".into());
-    }
-    let mut total = 0;
-    let cuts = cuts.iter().enumerate()
-        .map(|(i, value)| cut(value, &mut total).map_err(|e| format!("cut {}: {e}", i + 1)))
-        .collect::<Result<_, _>>()?;
-    Ok(Replay { projection, query, width, overflow, cuts })
+    Ok(ReplayInput::Supports(Replay { projection, query, width, overflow, cuts }))
 }

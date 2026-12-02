@@ -128,3 +128,31 @@ fn member_failure_records_need_two_different_helpers_for_the_same_failure() {
     );
     assert!(replay(request.replace(",\"helper\":21", "").as_bytes()).is_err());
 }
+
+#[test]
+fn named_route_replay_reports_original_hops_at_each_closed_cut() {
+    let request = r#"{
+      "schema":"fa.standing-route-replay/1","source":5,"sink":8,
+      "projection":{"source":1,"branch":2,"projection":3,"source_epoch":4},
+      "cuts":[
+        {"sequence":1,"closed":true,"negative_domain_closed":true,
+         "generations":{"model":1,"codec":1,"monitor":1,"policy":1,"calibration":1},
+         "deltas":[
+          {"id":70,"weight":1,"kind":"edge","from":5,"to":6},
+          {"id":10,"weight":1,"kind":"edge","from":6,"to":7},
+          {"id":40,"weight":1,"kind":"edge","from":7,"to":8}]},
+        {"sequence":2,"closed":true,"negative_domain_closed":true,
+         "generations":{"model":1,"codec":1,"monitor":1,"policy":2,"calibration":1},
+         "deltas":[{"id":80,"weight":1,"kind":"gate","from":6,"to":7}]}
+      ]}"#;
+    let report = rows(request.as_bytes());
+    assert_eq!(report.len(), 3);
+    assert_eq!(report[0].get("effect_authority").unwrap().as_bool(), Some(false));
+    assert_eq!(report[1].get("state").unwrap().as_str(), Some("ungated"));
+    let ids: Vec<_> = report[1].get("path").unwrap().as_array().unwrap().iter()
+        .map(|h| h.get("fact_id").unwrap().as_u64().unwrap()).collect();
+    assert_eq!(ids, [70, 10, 40]);
+    assert_eq!(report[2].get("state").unwrap().as_str(), Some("gated"));
+    assert!(replay(request.replace(r#""sequence":2,"closed":true"#, r#""sequence":2,"closed":false"#).as_bytes()).is_err());
+    assert!(replay(request.replace(r#""sink":8"#, r#""sink":5"#).as_bytes()).is_err());
+}

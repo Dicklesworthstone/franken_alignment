@@ -184,3 +184,32 @@ resolution and standing-maintenance patches. The local canonical gate stopped at
 including pre-existing unrelated files. The full gate and remote RCH
 qualification remain open. These are bounded reference semantics; they do not
 establish a native authenticated event feed or production scalability.
+
+## Observe a named source and protected sink across cuts
+
+The same `standing_oversight` command accepts `fa.standing-route-replay/1`
+for an exact reachability question. Supply five top-level fields, as in this
+single-cut example.
+
+```json
+{"schema":"fa.standing-route-replay/1","projection":{"source":1,"branch":2,"projection":3,"source_epoch":4},"source":5,"sink":7,"cuts":[{"sequence":1,"closed":true,"negative_domain_closed":true,"generations":{"model":1,"codec":1,"monitor":1,"policy":1,"calibration":1},"deltas":[{"kind":"edge","id":11,"weight":1,"from":5,"to":6},{"kind":"edge","id":12,"weight":1,"from":6,"to":7}]}]}
+```
+
+The source and sink name distinct nodes in the declared graph. At every
+complete cut the report gives one of three observations.
+
+- `ungated` carries a shortest surviving path, with the exact ordered endpoint
+  pair and original edge fact ID at each hop.
+- `gated` carries a shortest baseline path. At least one original path exists
+  and removing all gated edges disconnects the pair.
+- `disconnected` means the pair has no original path even with gates ignored.
+
+A gate applies only to its exact directed pair. Its positive multiplicity
+blocks every parallel edge for that pair until the last gate is withdrawn.
+Paths are selected by breadth-first search in stable fact-ID order. Cycles,
+parallel reports and long paths do not require enumeration of all supports.
+A reverse walk over the original cut checks the classification and shortest
+distance, and the verifier checks each selected fact and gate against the
+same cut. The 512-fact bound limits graph size. The existing byte, cut and
+delta allowances apply. Output stages through the last cut. These observations
+are conditional on the declared complete graph and gate facts.

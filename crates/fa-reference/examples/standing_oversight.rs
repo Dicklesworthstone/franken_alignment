@@ -3,6 +3,8 @@
 
 #[path = "standing_oversight/input.rs"]
 mod input;
+#[path = "standing_oversight/route.rs"]
+mod route;
 
 use fa_reference::observation_algebra::{
     Basis, BasisIdentity, ClaimClass, Knowledge, ProofStates, ScopedProof,
@@ -103,7 +105,12 @@ fn finding(
 }
 
 fn replay(bytes: &[u8]) -> Result<String, String> {
-    let input = input::parse(bytes)?;
+    let input = match input::parse(bytes)? {
+        input::ReplayInput::Route { projection, source, sink, cuts } => {
+            return route::report(projection, source, sink, cuts);
+        }
+        input::ReplayInput::Supports(replay) => replay,
+    };
     let p = input.projection;
     let mut engine = IncrementalOversightEngine::new(
         declared_basis(&input), input.query, input.cuts[0].generations, p, input.width, input.overflow,

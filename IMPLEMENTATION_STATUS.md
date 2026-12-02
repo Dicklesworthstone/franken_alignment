@@ -1,5 +1,9 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-02 · Observe multi-hop routes through the declared authority graph
+
+Standing oversight can now trace a named source and sink across the complete declared graph, distinguishing an ungated path, a reachable sink with every path gated, and a disconnected sink. The reported shortest path retains each original edge fact ID and is checked by independent reverse traversal. Regressions cover a 50-hop chain, alternate routes, gate and edge retractions, and atomic refusal of invalid cuts. Remote execution remains pending.
+
 ## 2026-12-02 · Recover standalone Andon accounting against an exact archived prefix
 
 The record-bounded recovery cursor accepts an independently retained ledger image and acknowledged head. Every archived frame must match through exactly that head before the cursor can return a writer. Later complete records still contribute to the original budget and incident. Regressions cover genesis, partial and full archives, changed or truncated frames, extra records and retry after refusal. Remote execution remains pending.
