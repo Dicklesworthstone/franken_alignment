@@ -43,8 +43,21 @@ impl Requirements {
         source: &crate::workflow::continuation::guarded::mediated::profile::History,
         anchor: &FileHistoryAnchor,
     ) -> Result<FileMediatedAndonGeneratedSourceRecovery, String> {
+        self.begin_mediated_with_inventory(settings, config, inputs, selected, source, anchor, None)
+    }
+
+    pub(in super::super) fn begin_mediated_with_inventory(
+        &self,
+        settings: &andon_settings::Settings,
+        config: &Config,
+        inputs: &Inputs,
+        selected: GeneratedSourceProfile,
+        source: &crate::workflow::continuation::guarded::mediated::profile::History,
+        anchor: &FileHistoryAnchor,
+        inventory: Option<&FileRecoveryRequirements>,
+    ) -> Result<FileMediatedAndonGeneratedSourceRecovery, String> {
         let requirements = Requirements { minimum: source.minimum(anchor, self.minimum)? };
-        let expected = requirements.expected(settings, config, inputs, &selected)?;
+        let expected = requirements.expected_with_inventory(settings, config, inputs, &selected, inventory)?;
         FileOversight::begin_open_mediated_andon_guarded_generated_text_stream_from_source_anchored(
             &config.store, config.profile.clone(), &expected, &source.requirement,
             &inputs.decoder, &inputs.tokenizer, selected, &settings.protocol, anchor,

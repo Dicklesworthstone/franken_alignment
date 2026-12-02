@@ -29,10 +29,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-const USAGE: &str = "usage: supervise_publication abandon-unknown CONFIG REQUEST_JSON --native-text RECIPE [--topology-profile V2_PROFILE | --recovery-requirements REQUIREMENTS] --history-anchor INPUT --retain-history-anchor NEW_OUTPUT [--publication-profile PROFILE] [--andon PROFILE --evaluation-recovery FLOORS]";
+const USAGE: &str = "usage: supervise_publication abandon-unknown CONFIG REQUEST_JSON --native-text RECIPE [--topology-profile V2_PROFILE] [--recovery-requirements REQUIREMENTS] --history-anchor INPUT --retain-history-anchor NEW_OUTPUT [--publication-profile PROFILE] [--andon PROFILE --evaluation-recovery FLOORS]";
 
 fn options(args: &[String]) -> Result<BTreeMap<&str, &Path>, String> {
-    if !(9..=17).contains(&args.len())
+    if !(9..=19).contains(&args.len())
         || args.len() % 2 != 1
         || args[0] != "abandon-unknown"
         || args[1..3]
@@ -65,8 +65,6 @@ fn options(args: &[String]) -> Result<BTreeMap<&str, &Path>, String> {
     if !["--native-text", "--history-anchor", "--retain-history-anchor"]
         .iter()
         .all(|key| options.contains_key(key))
-        || (options.contains_key("--topology-profile")
-            && options.contains_key("--recovery-requirements"))
         || options.contains_key("--andon") != options.contains_key("--evaluation-recovery")
     {
         return Err(USAGE.into());
@@ -167,13 +165,16 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     // the old pair. The native finalizer validates its complete event identity.
     let result = if let Some((history, _, _)) = &topology {
         let saved = history.checkpoint().ok_or(USAGE)?;
+        let inventory = governance.as_ref().map(|selection| selection.requirements(&config, &inputs));
         if let Some((settings, floors)) = &accounting {
-            let run = floors.begin_mediated(settings, &config, &inputs, selected, history, anchor)?;
+            let run = floors.begin_mediated_with_inventory(settings, &config, &inputs, selected,
+                history, anchor, inventory.as_ref())?;
             finish_replay(run, &mut checkpoint, FileMediatedAndonGeneratedSourceRecovery::progress,
                 FileMediatedAndonGeneratedSourceRecovery::advance,
                 |run| run.finish_abandoned_with_checkpoint(request, saved))
         } else {
-            let run = topology::begin_original(&config, &inputs, selected, history, anchor)?;
+            let run = topology::begin_original_with_inventory(&config, &inputs, selected,
+                history, anchor, inventory)?;
             finish_replay(run, &mut checkpoint, FileMediatedGeneratedSourceRecovery::progress,
                 FileMediatedGeneratedSourceRecovery::advance,
                 |run| run.finish_abandoned_with_checkpoint(request, saved))

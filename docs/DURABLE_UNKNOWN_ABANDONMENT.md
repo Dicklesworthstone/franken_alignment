@@ -325,6 +325,15 @@ the full effective policy, explicit null values for `campaigns`, `decoder_stop`,
 bootstrap policy in CONFIG. An outdated effective policy fails before the
 journal changes. Andon requirements apply with or without topology.
 
+A native journal with both topology and a directly replaced policy accepts
+`--topology-profile` together with `--recovery-requirements`. Use the direct
+abandonment schema above with the exact effective policy and explicitly absent
+campaigns. The source checkpoint and history anchor must describe the same cut.
+Recovery takes the strongest floor on each coordinate from the checkpoint,
+policy requirements and any independent evaluator. It preserves source work and
+the original charge through exact retries. Reconstruction uses the original
+numerical and topology history and issues no live observer or governor.
+
 The `fa.native-abandon-unknown-result/1` report gives the attempt, operation,
 acknowledged revision, amount still charged and separate success indicators
 for retaining each archive. `topology_checkpoint_retained` is null for a

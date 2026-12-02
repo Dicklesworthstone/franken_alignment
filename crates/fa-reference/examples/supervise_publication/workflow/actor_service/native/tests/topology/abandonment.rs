@@ -183,3 +183,79 @@ fn native_abandonment_cli_requires_an_actual_unknown_and_preserves_charge_and_pa
 
 #[path = "abandonment/unmediated.rs"]
 mod unmediated;
+
+#[test]
+fn paired_source_recovery_requires_the_effective_policy_after_direct_replacement() {
+    use fa_reference::action::consequence::delivery::persistent::governance::PolicyUpdate;
+
+    const POLICY: &str = r#"{"generation":2,"nodes":[{"op":"payload_at_most","maximum":256}]}"#;
+    for accounted in [false, true] {
+        let root = Root::new();
+        let (config, native) = retained_source_owner(&root, false, accounted, |host, human, config, native| {
+            reviewed_message(host, human, config, native, false);
+            let current = host.inspect().control;
+            let replacement = crate::config::policy_from_json(
+                strict_json::parse(POLICY.as_bytes(), Limits::default()).unwrap(),
+            ).unwrap();
+            let update = PolicyUpdate::new(701, current.sequence, current.ledger.epoch, replacement).unwrap();
+            host.replace_policy(host.revision(), &update).unwrap();
+        });
+        let original = checkpoint(&root, 1);
+        let read = || FileOversight::read_decoder_text_progress(&config.store, &config.profile,
+            &native.decoder, &native.tokenizer, native.generation).unwrap();
+        let before = read();
+        let attempt = *before.publication.control.ledger.stages.keys().next().unwrap();
+        assert_eq!(before.publication.control.ledger.stages[&attempt], ActionState::Unknown);
+        instruction(&root, &before.publication, attempt, before.publication.control.sequence);
+        for name in ["evidence.json", "live-1.json", "inventory-1.json"] {
+            fs::remove_file(root.0.join(name)).unwrap();
+        }
+        let canonical = config.store.join("delivery.bin");
+        let staging = config.store.join("delivery.pending");
+        let bytes = fs::read(&canonical).unwrap();
+        fs::write(&staging, b"retain on refusal").unwrap();
+        let path = root.0.join("direct-policy.json");
+        let document = |policy: &str, minimum: u64| format!(r#"{{"schema":"fa.native-abandonment-requirements/1","effective_policy":{policy},"guards":{{"campaigns":null,"decoder_stop":null,"identity":null,"credential":null}},"minimum":{{"journal_revision":{minimum},"control_sequence":0,"authority_epoch":0}}}}"#);
+        let selected = |cut| {
+            let mut args = arguments(&root, &config, &original, accounted, cut);
+            args.extend(["--recovery-requirements".to_string(), path.display().to_string()]);
+            args
+        };
+        let refuses = |args| {
+            let mut out = Vec::new();
+            assert!(crate::command_with_output(args, &mut out).is_err());
+            assert!(out.is_empty());
+            assert_eq!(fs::read(&canonical).unwrap(), bytes);
+            assert_eq!(fs::read(&staging).unwrap(), b"retain on refusal");
+            assert!(!root.0.join("history-2.bin").exists());
+            assert!(!root.0.join("source-2.bin").exists());
+        };
+        refuses(arguments(&root, &config, &original, accounted, 2));
+        for wrong in [
+            document(&POLICY.replace("256", "255"), 0),
+            document(POLICY, before.publication.revision + 1),
+        ] {
+            fs::write(&path, wrong).unwrap();
+            refuses(selected(2));
+        }
+        fs::write(&path, document(POLICY, 0)).unwrap();
+        let mut first = Vec::new();
+        crate::command_with_output(selected(2), &mut first).unwrap();
+        let after = read();
+        assert_eq!(after.publication.control.ledger.stages[&attempt], ActionState::IrrecoverablyUnknown);
+        assert_eq!(after.publication.control.ledger.charged, before.publication.control.ledger.charged);
+        assert_eq!(after.publication.executions, before.publication.executions);
+        assert_eq!(after.numerical.numerical, before.numerical.numerical);
+        assert_eq!(after.publication.revision, before.publication.revision + 1);
+        let retained = checkpoint(&root, 2);
+        assert_eq!(retained.work(), original.work());
+        assert_eq!(retained.last_operation(), original.last_operation());
+        assert_eq!(retained.history_anchor().revision(), after.publication.revision);
+
+        let mut retry = Vec::new();
+        crate::command_with_output(selected(3), &mut retry).unwrap();
+        assert_eq!(retry, first);
+        assert_eq!(checkpoint(&root, 3), retained);
+        assert_eq!(read().publication, after.publication);
+    }
+}

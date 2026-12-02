@@ -1,5 +1,9 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-02 · Account for unknown native delivery after a topology-bound policy change
+
+Historical native disposition can now require the original topology checkpoint, independent history anchor and separately selected replacement policy together. Optional Andon recovery also checks its independent accounting floors. The regression covers mismatched or missing policy, a raised recovery floor, exact retry and preservation of source work and the original charge. Runtime qualification remains pending.
+
 ## 2026-12-02 · Compare risk-theater incidents with a retained baseline
 
 The `risk_theater --since BASELINE CURRENT` command checks both policies and the complete ordered source prefix. It reconstructs earlier incidents before reporting later evidence withdrawals and reopenings with their original identities and event ordinals. Regression definitions cover corrected histories, no-change results, altered policies, rewrites and invalid suffixes. Remote compilation and runtime verification remain pending.

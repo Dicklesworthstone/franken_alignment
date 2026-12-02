@@ -56,18 +56,30 @@ pub(in super::super) fn begin_original(
     config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile, source: &History,
     anchor: &fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor,
 ) -> Result<FileMediatedGeneratedSourceRecovery, String> {
+    begin_original_with_inventory(config, inputs, selected, source, anchor, None)
+}
+
+/// A historical disposition can independently pin a directly replaced policy
+/// and additional rollback floors. The original sealed cursor checks every
+/// guard, including the absence of campaigns for this mediated profile.
+pub(in super::super) fn begin_original_with_inventory(
+    config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile, source: &History,
+    anchor: &fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor,
+    inventory: Option<FileRecoveryRequirements>,
+) -> Result<FileMediatedGeneratedSourceRecovery, String> {
     let saved = source.checkpoint().ok_or("missing native topology checkpoint")?;
-    let expected = FileMediatedRequirements {
-        oversight: FileRecoveryRequirements {
-            guards: FileGuardSet {
-                stream: Some(inputs.stream), decoder: Some(inputs.decoder.clone()),
-                decoder_stop: None, source: Some(config.source_policy), identity: None,
-                campaigns: None, credential: None,
-            },
-            effective_policy: config.profile.delivery.policy.clone(), credential_epoch: None,
-            minimum: source.minimum(anchor, saved.minimum())?,
+    let mut oversight = inventory.unwrap_or_else(|| FileRecoveryRequirements {
+        guards: FileGuardSet {
+            stream: Some(inputs.stream), decoder: Some(inputs.decoder.clone()),
+            decoder_stop: None, source: Some(config.source_policy), identity: None,
+            campaigns: None, credential: None,
         },
-        topology: source.requirement.clone(), prediction: None, evaluation: None,
+        effective_policy: config.profile.delivery.policy.clone(), credential_epoch: None,
+        minimum: saved.minimum(),
+    });
+    oversight.minimum = source.minimum(anchor, oversight.minimum)?;
+    let expected = FileMediatedRequirements {
+        oversight, topology: source.requirement.clone(), prediction: None, evaluation: None,
     };
     FileOversight::begin_open_mediated_generated_text_stream_from_source_anchored(
         &config.store, config.profile.clone(), &expected, &inputs.decoder,
