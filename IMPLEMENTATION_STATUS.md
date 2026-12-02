@@ -1,5 +1,11 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Preserve effect history and oversight evidence across recovery
+
+The filesystem endpoint checks its surviving recovery key against the exact ordered events before issuing receipts again. The active delivery store checks its held directory, lock and canonical file across publication. The standalone Andon ledger now supports record-bounded reopening under the original lock. A successful finish synchronizes the file and its parent before exposing accounting.
+
+Standing oversight can derive a shared failure from two identified helpers in the same cohort and retain both observations as support. Consequence-drift comparisons retain gaps left by withdrawn rounds, and a withdrawn round continues to reserve its original canary sample identity. Regression tests cover these paths. Compilation, runtime tests and the required RCH workspace gate remain pending.
+
 ## 2026-12-01 · Record unresolved native publication outcomes
 
 `abandon-unknown --native-text` verifies the original recipe and independently retained history before recording an already Unknown delivery as irrecoverably unknown. Recovery checks any campaign requirements or paired topology checkpoint, along with the original Andon contract when present. The journal preserves the charge and the exact retry uses the same operation. The new history anchor and any paired topology checkpoint describe the acknowledged revision and unchanged source expenditure. Regression tests cover original dispatch and refusal before mutation. Remote execution remains pending.

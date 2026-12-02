@@ -51,3 +51,21 @@ barriers, exact retries, pending/violation labels, and wire bounds/truncation.
 Existing assertions and encodings are unchanged. Required remote-only RCH tests
 and xtask are attempted separately; their actual result must accompany each
 commit. Source inspection does not establish compilation or production safety.
+
+## Reopen the standalone false-stop ledger in bounded steps
+
+A reader of the standalone accounting file can call
+`FileAndonLedger::begin_open(path, identity, minimum_head)`, then
+`advance(max_records)` on the returned cursor. Opening checks the fixed header.
+Each advance reads and checks up to the requested number of records. Zero leaves
+the cursor in place. The cursor holds the original writer lock between calls.
+Dropping it releases that lock and discards partial accounting. A later attempt
+starts at the header with the independently retained minimum head.
+
+Once the cursor returns `ReplayStatus::Ready`, `finish()` checks the extent,
+syncs the file and its parent directory, checks the extent again, and returns
+the writer. Reopening therefore requires a parent directory that can be opened
+and synchronized, including for the existing synchronous `FileAndonLedger::open`
+entry point. A truncated record, a mismatched anchor, or a failed sync yields
+no accounting owner. Record limits bound work between caller checkpoints.
+Individual reads and syncs can still block.

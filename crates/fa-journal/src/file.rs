@@ -224,6 +224,9 @@ fn lock(file: &File) -> Result<(), Error> {
 /// directory and sync/lock assumptions as `FileJournal` apply. Evaluator facts
 /// remain caller-authenticated; chained CRC-32 is NOT an authenticity boundary.
 pub mod andon {
+    mod recovery;
+    pub use recovery::FileAndonRecovery;
+
     use super::{Error, lock, parent_directory};
     use crate::{Head, crc32};
     use fa_reference::reducer::{MAX_IDENTIFIER_BYTES, MAX_VOTES};
@@ -297,83 +300,11 @@ pub mod andon {
             identity: LedgerIdentity,
             minimum: Head,
         ) -> Result<Self, Error> {
-            let mut ledger = AndonLedger::new(identity).map_err(crate::Error::Model)?;
-            if minimum.sequence > MAX_RECORDS {
-                return Err(crate::Error::BehindAnchor.into());
+            let mut recovery = Self::begin_open(path, identity, minimum)?;
+            while recovery.status() == crate::replay::ReplayStatus::Reading {
+                recovery.advance(MAX_RECORDS)?;
             }
-            let mut file = OpenOptions::new().read(true).write(true).open(path)?;
-            lock(&file)?;
-            let metadata = file.metadata()?;
-            let extent = metadata.len();
-            if !metadata.is_file() || !(HEADER_BYTES..=MAX_FILE_BYTES).contains(&extent) {
-                return Err(crate::Error::Limit.into());
-            }
-            let mut supplied_header = [0_u8; HEADER_BYTES as usize];
-            file.read_exact(&mut supplied_header)?;
-            let (expected_header, mut head) = header(identity);
-            if supplied_header.as_slice() != expected_header.as_slice() {
-                return Err(crate::Error::Binding.into());
-            }
-            if minimum.sequence == 0 && minimum != head {
-                return Err(crate::Error::Binding.into());
-            }
-            let mut encoded_len = HEADER_BYTES;
-            while encoded_len < extent {
-                if head.sequence >= MAX_RECORDS || extent - encoded_len < 8 {
-                    return Err(corrupt("Andon record count or truncated frame"));
-                }
-                let mut length = [0; 4];
-                file.read_exact(&mut length)?;
-                let length = u32::from_le_bytes(length) as usize;
-                if !(9..=MAX_FRAME_BYTES).contains(&length) {
-                    return Err(corrupt("Andon frame length"));
-                }
-                let next_len = encoded_len
-                    .checked_add(length as u64 + 8)
-                    .ok_or(crate::Error::Limit)?;
-                if next_len > extent {
-                    return Err(corrupt("truncated Andon frame"));
-                }
-                let mut body = vec![0; length];
-                file.read_exact(&mut body)?;
-                let mut supplied_checksum = [0; 4];
-                file.read_exact(&mut supplied_checksum)?;
-                let sequence = u64::from_le_bytes(
-                    body[..8]
-                        .try_into()
-                        .map_err(|_| corrupt("Andon sequence"))?,
-                );
-                let checksum = checksum(head.checksum, &body);
-                if sequence != head.sequence + 1
-                    || checksum != u32::from_le_bytes(supplied_checksum)
-                {
-                    return Err(corrupt("Andon sequence/checksum mismatch"));
-                }
-                let record = decode(&body[8..])?;
-                if !apply(&mut ledger, &record)? {
-                    return Err(corrupt("duplicate Andon record"));
-                }
-                head = Head { sequence, checksum };
-                if head.sequence == minimum.sequence && head != minimum {
-                    return Err(crate::Error::Binding.into());
-                }
-                encoded_len = next_len;
-            }
-            if head.sequence < minimum.sequence {
-                return Err(crate::Error::BehindAnchor.into());
-            }
-            if file.metadata()?.len() != extent || file.seek(SeekFrom::End(0))? != extent {
-                return Err(corrupt("Andon extent changed during recovery"));
-            }
-            // Includes a complete but previously unacknowledged suffix.
-            file.sync_all()?;
-            Ok(Self {
-                file,
-                ledger,
-                head,
-                encoded_len,
-                poisoned: false,
-            })
+            recovery.finish()
         }
 
         pub fn acknowledged_head(&self) -> Head {
@@ -728,6 +659,91 @@ pub mod andon {
             let mut owner = FileAndonLedger::create(path, identity()).unwrap();
             owner.register_window(budget()).unwrap();
             owner
+        }
+
+        #[test]
+        fn cooperative_reopen_keeps_the_lock_through_partial_and_ready_states() {
+            use crate::replay::ReplayStatus;
+            let scratch = Scratch::new();
+            let path = scratch.path();
+            let mut ledger = opened(&path);
+            let minimum = ledger.acknowledged_head();
+            ledger.record_trusted(&fact(1)).unwrap();
+            let (_, final_head) = ledger.record_trusted(&fact(2)).unwrap();
+            drop(ledger);
+            let bytes = std::fs::read(&path).unwrap();
+
+            for count in 0..3 {
+                let mut partial = FileAndonLedger::begin_open(&path, identity(), minimum).unwrap();
+                assert_eq!(partial.advance(count).unwrap(), ReplayStatus::Reading);
+                assert!(matches!(
+                    FileAndonLedger::begin_open(&path, identity(), minimum),
+                    Err(Error::Busy)
+                ));
+                assert!(matches!(partial.finish(), Err(Error::RecoveryIncomplete)));
+                assert_eq!(std::fs::read(&path).unwrap(), bytes);
+            }
+            let mut recovery = FileAndonLedger::begin_open(&path, identity(), minimum).unwrap();
+            assert_eq!(recovery.advance(1).unwrap(), ReplayStatus::Reading);
+            assert_eq!(recovery.advance(0).unwrap(), ReplayStatus::Reading);
+            assert_eq!(recovery.advance(1).unwrap(), ReplayStatus::Reading);
+            assert_eq!(recovery.advance(1).unwrap(), ReplayStatus::Ready);
+            assert_eq!(recovery.advance(u64::MAX).unwrap(), ReplayStatus::Ready);
+            assert!(matches!(FileAndonLedger::open(&path, identity(), minimum), Err(Error::Busy)));
+            let mut writer = recovery.finish().unwrap();
+            assert_eq!(writer.acknowledged_head(), final_head);
+            assert_eq!(writer.ledger().unwrap().windows()[&7].incident.as_ref().unwrap().opened_by_round, 2);
+            assert_eq!(writer.record_trusted(&fact(2)).unwrap().1, final_head);
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+            assert_eq!(writer.record_trusted(&fact(3)).unwrap().1.sequence, final_head.sequence + 1);
+        }
+
+        #[test]
+        fn corrupt_suffix_permanently_disqualifies_the_private_recovery() {
+            use crate::replay::ReplayStatus;
+            let scratch = Scratch::new();
+            let path = scratch.path();
+            let mut ledger = opened(&path);
+            let minimum = ledger.acknowledged_head();
+            ledger.record_trusted(&fact(1)).unwrap();
+            drop(ledger);
+            let mut bytes = std::fs::read(&path).unwrap();
+            *bytes.last_mut().unwrap() ^= 1;
+            std::fs::write(&path, &bytes).unwrap();
+
+            let mut recovery = FileAndonLedger::begin_open(&path, identity(), minimum).unwrap();
+            assert_eq!(recovery.advance(1).unwrap(), ReplayStatus::Reading);
+            assert!(recovery.advance(1).is_err());
+            assert_eq!(recovery.status(), ReplayStatus::Failed);
+            assert!(matches!(recovery.advance(0), Err(Error::Poisoned)));
+            assert!(matches!(recovery.finish(), Err(Error::Poisoned)));
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        }
+
+        #[test]
+        fn ready_header_requires_original_extent_and_both_sync_barriers() {
+            use crate::replay::ReplayStatus;
+            let scratch = Scratch::new();
+            let path = scratch.path();
+            let ledger = FileAndonLedger::create(&path, identity()).unwrap();
+            let minimum = ledger.acknowledged_head();
+            drop(ledger);
+            let recovery = FileAndonLedger::begin_open(&path, identity(), minimum).unwrap();
+            assert_eq!(recovery.status(), ReplayStatus::Ready);
+            let result = recovery.finish_with(|file, parent| {
+                assert!(file.metadata()?.is_file());
+                assert!(parent.metadata()?.is_dir());
+                file.sync_all()?;
+                Err(io::Error::other("parent sync failed"))
+            });
+            assert!(matches!(result, Err(Error::Io(_))));
+            let recovery = FileAndonLedger::begin_open(&path, identity(), minimum).unwrap();
+            let result = recovery.finish_with(|file, _| {
+                file.set_len(HEADER_BYTES + 1)?;
+                Ok(())
+            });
+            assert!(result.is_err());
+            assert!(FileAndonLedger::open(&path, identity(), minimum).is_err());
         }
 
         #[test]
