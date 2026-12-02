@@ -434,3 +434,60 @@ fn replay_refuses_to_reassign_a_previously_withdrawn_independent_canary() {
     let fresh = with_round(&renamed.replace("observation/sample-first", "observation/new-sample"));
     assert_eq!(string(rows(&replay(fresh.as_bytes()).unwrap()).last().unwrap(), "row"), "complete");
 }
+
+
+fn first_nine_cuts() -> String {
+    let input = std::str::from_utf8(HISTORY).unwrap();
+    let (prefix, _) = input.split_once(",\n    {\n      \"sequence\": 10,").unwrap();
+    format!("{prefix}]}}")
+}
+
+#[test]
+fn changes_since_replays_the_prefix_and_preserves_every_original_suffix_row() {
+    let prefix = first_nine_cuts();
+    let original = rows(&replay(HISTORY).unwrap());
+    let changes = rows(&replay_since(prefix.as_bytes(), HISTORY).unwrap());
+    assert_eq!(string(&changes[0], "schema"), "fa.risk-theater-changes/1");
+    assert_eq!(string(&changes[1], "row"), "baseline");
+    assert_eq!(changes[1].get("sequence").and_then(Json::as_u64), Some(9));
+    let prefix_summary = rows(&replay(prefix.as_bytes()).unwrap()).pop().unwrap();
+    for field in ["incident_events", "retained_incidents", "supported_incidents"] {
+        assert_eq!(changes[1].get(field), prefix_summary.get(field));
+    }
+    let expected: Vec<_> = original.iter().filter(|row| {
+        row.get("sequence").and_then(Json::as_u64).is_some_and(|seq| seq > 9)
+            || string(row, "row") == "complete"
+    }).collect();
+    assert_eq!(changes[2..].iter().collect::<Vec<_>>(), expected);
+}
+
+#[test]
+fn changes_require_the_original_rules_and_ordered_events_and_a_valid_suffix() {
+    let prefix = first_nine_cuts();
+    let changed_policy = prefix.replace(r#""minimum_dwell": 3"#, r#""minimum_dwell": 4"#);
+    assert!(replay_since(changed_policy.as_bytes(), HISTORY).unwrap_err().contains("policy differs"));
+    let rewritten = prefix.replace("observation/hold@1", "observation/alternate@1");
+    assert!(replay_since(rewritten.as_bytes(), HISTORY).unwrap_err().contains("does not extend"));
+    assert!(replay_since(HISTORY, prefix.as_bytes()).unwrap_err().contains("does not extend"));
+
+    let bad_suffix = std::str::from_utf8(HISTORY).unwrap()
+        .replace(r#""sequence": 13"#, r#""sequence": 14"#);
+    assert!(replay_since(prefix.as_bytes(), bad_suffix.as_bytes()).unwrap_err().contains("UnexpectedFrontier"));
+    let invalid_prefix = prefix.replace(r#""sequence": 9"#, r#""sequence": 99"#);
+    assert!(replay_since(invalid_prefix.as_bytes(), invalid_prefix.as_bytes())
+        .unwrap_err().contains("UnexpectedFrontier"));
+}
+
+#[test]
+fn since_command_accepts_an_unchanged_history_and_rejects_incomplete_arguments() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("examples/risk_theater/history.json").into_os_string();
+    let args = [std::ffi::OsString::from("--since"), path.clone(), path];
+    let rows = rows(&command(&args).unwrap());
+    assert_eq!(rows.len(), 3);
+    assert_eq!(string(&rows[1], "row"), "baseline");
+    assert_eq!(rows[1].get("sequence").and_then(Json::as_u64), Some(13));
+    assert_eq!(rows[1].get("incident_events"), rows[2].get("incident_events"));
+    assert!(command(&args[..1]).unwrap_err().contains("usage"));
+    assert!(command(&args[..2]).unwrap_err().contains("usage"));
+}

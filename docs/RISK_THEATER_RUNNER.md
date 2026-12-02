@@ -26,6 +26,31 @@ or grant incident-closing or effect authority. The existing live Tower Findings
 capability continues to mark unsupported full native families unknown. Do not
 supply this report to an actor; it is a governance/evaluator surface.
 
+## Compare a newer export with a retained history
+
+```sh
+cargo run --locked -p fa-reference --example risk_theater -- \
+  --since retained-history.json current-history.json
+```
+
+Use two complete history exports. The comparison requires the same scope,
+evaluation owner, policy generation and query parameters. Every ordered change
+at every retained boundary must match after typed decoding. Formatting can
+differ. A shortened history or rewritten prefix fails before any output.
+
+The `fa.risk-theater-changes/1` report starts with the policy and a baseline
+row giving the retained sequence, supported and retained incident counts, and
+lifetime incident-event count. It emits family and incident rows for subsequent
+boundaries. A reopening keeps its original incident address, episode history and
+event ordinal. The final counts cover the entire current history. Equal histories
+produce only the profile, baseline and completion rows.
+
+Both files use the existing 2 MiB input limit per file. The command replays the
+whole current history once, verifies the independently evaluated audit predicate
+at every cut, and stages the report under the usual 4 MiB output limit. The
+baseline is supplied by the operator. Its provenance and the truth of its source
+records remain the responsibility of that operator.
+
 ## Input contract
 
 The root has exactly three fields:

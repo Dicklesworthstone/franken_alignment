@@ -58,8 +58,10 @@ fn rate(out: &mut Report, value: Rate) -> fmt::Result {
     write!(out, r#"{{"numerator":{},"denominator":{}}}"#, value.numerator, value.denominator)
 }
 
-fn profile(out: &mut Report, policy: &QueryPolicy) -> fmt::Result {
-    out.write_str(r#"{"row":"profile","schema":"fa.risk-theater-report/1","source_basis":"caller_declared","effect_authority":false,"native_incident_authority":false,"policy":{"scope":"#)?;
+fn profile(out: &mut Report, policy: &QueryPolicy, schema: &str) -> fmt::Result {
+    out.write_str(r#"{"row":"profile","schema":"#)?;
+    quoted(out, schema)?;
+    out.write_str(r#","source_basis":"caller_declared","effect_authority":false,"native_incident_authority":false,"policy":{"scope":"#)?;
     quoted(out, &policy.scope().to_string())?;
     write!(out, r#","generation":{},"evaluation_owner":"#, policy.generation())?;
     quoted(out, &policy.evaluation_owner().to_string())?;
@@ -117,11 +119,33 @@ fn event(out: &mut Report, event: &IncidentEvent) -> fmt::Result {
 /// Stage the entire report before writing stdout. A malformed or incomplete
 /// final boundary cannot leave behind a successful-looking output prefix.
 fn replay(bytes: &[u8]) -> Result<String, String> {
-    let input = input::parse(bytes)?;
+    render(input::parse(bytes)?, None)
+}
+
+fn replay_since(baseline: &[u8], current: &[u8]) -> Result<String, String> {
+    let baseline = input::parse(baseline).map_err(|e| format!("baseline: {e}"))?;
+    let current = input::parse(current)?;
+    if current.policy != baseline.policy {
+        return Err("current policy differs from retained baseline".into());
+    }
+    if !current.cuts.starts_with(&baseline.cuts) {
+        return Err("current history does not extend the retained baseline".into());
+    }
+    // The exact typed prefix will be evaluated as part of the original
+    // lifetime, including cuts which do not generate any incident event.
+    render(current, Some(baseline.cuts.len()))
+}
+
+fn render(input: input::Replay, baseline_len: Option<usize>) -> Result<String, String> {
     let mut monitor = IncidentMonitor::new(input.policy).map_err(|e| format!("policy: {e:?}"))?;
     let mut out = Report::default();
     let oversized = |_: fmt::Error| "report exceeds 4 MiB";
-    profile(&mut out, monitor.policy()).map_err(oversized)?;
+    let schema = if baseline_len.is_some() {
+        "fa.risk-theater-changes/1"
+    } else {
+        "fa.risk-theater-report/1"
+    };
+    profile(&mut out, monitor.policy(), schema).map_err(oversized)?;
     for (index, cut) in input.cuts.iter().enumerate() {
         let update = monitor.apply_frontier(cut)
             .map_err(|e| format!("cut {}: {e:?}", cut.sequence))?;
@@ -129,6 +153,19 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
             &input.cuts[..=index],
             update.query.family(RiskTheaterFamily::AuditFloorStarvation),
         ).map_err(|e| format!("audit verification at cut {}: {e}", cut.sequence))?;
+        if let Some(count) = baseline_len {
+            if index + 1 == count {
+                let supported = monitor.incidents()
+                    .filter(|incident| incident.state == IncidentSupportState::Supported)
+                    .count();
+                writeln!(out, r#"{{"row":"baseline","sequence":{},"retained_incidents":{},"supported_incidents":{supported},"incident_events":{}}}"#,
+                    cut.sequence, monitor.incidents().count(), monitor.events().len())
+                    .map_err(oversized)?;
+            }
+            if index < count {
+                continue;
+            }
+        }
         for family in update.query.families() {
             let knowledge = if family.complete { "known" } else { "unknown" };
             write!(out, r#"{{"row":"family","sequence":{},"family":"{}","knowledge":"{knowledge}","complete":{},"positive_findings":{},"unknown_reason":"#,
@@ -151,13 +188,8 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
     Ok(out.0)
 }
 
-fn run() -> Result<(), String> {
-    let mut args = std::env::args_os().skip(1);
-    let path = args.next().ok_or("usage: risk_theater HISTORY.json")?;
-    if args.next().is_some() {
-        return Err("usage: risk_theater HISTORY.json".into());
-    }
-    if !std::fs::metadata(&path).map_err(|e| e.to_string())?.is_file() {
+fn read_history(path: &std::ffi::OsStr) -> Result<Vec<u8>, String> {
+    if !std::fs::metadata(path).map_err(|e| e.to_string())?.is_file() {
         return Err("expected a regular history file".into());
     }
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
@@ -167,7 +199,22 @@ fn run() -> Result<(), String> {
     let mut bytes = Vec::new();
     file.take(input::MAX_INPUT_BYTES as u64 + 1).read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    let report = replay(&bytes)?;
+    Ok(bytes)
+}
+
+fn command(args: &[std::ffi::OsString]) -> Result<String, String> {
+    match args {
+        [path] if path != "--since" => replay(&read_history(path)?),
+        [flag, baseline, current] if flag == "--since" => {
+            replay_since(&read_history(baseline)?, &read_history(current)?)
+        }
+        _ => Err("usage: risk_theater HISTORY.json | risk_theater --since BASELINE.json CURRENT.json".into()),
+    }
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<_> = std::env::args_os().skip(1).take(4).collect();
+    let report = command(&args)?;
     io::stdout().lock().write_all(report.as_bytes()).map_err(|e| e.to_string())
 }
 

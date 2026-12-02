@@ -1,5 +1,9 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-02 · Compare risk-theater incidents with a retained baseline
+
+The `risk_theater --since BASELINE CURRENT` command checks both policies and the complete ordered source prefix. It reconstructs earlier incidents before reporting later evidence withdrawals and reopenings with their original identities and event ordinals. Regression definitions cover corrected histories, no-change results, altered policies, rewrites and invalid suffixes. Remote compilation and runtime verification remain pending.
+
 ## 2026-12-01 · Preserve effect history and oversight evidence across recovery
 
 The filesystem endpoint checks its surviving recovery key against the exact ordered events before issuing receipts again. The active delivery store checks its held directory, lock and canonical file across publication. The standalone Andon ledger now supports record-bounded reopening under the original lock. A successful finish synchronizes the file and its parent before exposing accounting.
