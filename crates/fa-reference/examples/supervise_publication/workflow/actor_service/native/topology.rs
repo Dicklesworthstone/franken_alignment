@@ -11,8 +11,7 @@ use crate::workflow::continuation::{
 use fa_reference::action::consequence::delivery::persistent::observed::{
     credibility::FileIndependentEvaluator,
     driver::topology::{FileDriverTopology, checkpoint::TopologyCheckpoint},
-    guarded::{FileGuardSet, FileRecoveryRequirements,
-        anchored::FileHistoryAnchor, mediated::FileMediatedRequirements},
+    guarded::anchored::FileHistoryAnchor,
     mediation::FileMediationObserver,
     stream::generated::checked::source::GeneratedSourceProfile,
 };
@@ -54,7 +53,8 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
         match pair[0].as_str() {
             "--topology-profile" => selected = Some(PathBuf::from(&pair[1])),
             "--native-text" | "--retain-history-anchor" => remaining.extend_from_slice(pair),
-            "--andon" | "--evaluator-profile" if !open => remaining.extend_from_slice(pair),
+            "--andon" | "--evaluator-profile" => remaining.extend_from_slice(pair),
+            "--evaluation-recovery" if open => remaining.extend_from_slice(pair),
             "--history-anchor" if open => remaining.extend_from_slice(pair),
             "--after-message" | "--finish-after-message" if open && !continuation => {
                 continuation = true;
@@ -64,6 +64,7 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
         }
     }
     if seen.contains("--andon") != seen.contains("--evaluator-profile")
+        || seen.contains("--evaluation-recovery") != (open && seen.contains("--andon"))
         || !seen.contains("--native-text") || !seen.contains("--retain-history-anchor")
         || (open && !seen.contains("--history-anchor"))
     {
@@ -238,21 +239,8 @@ impl<'a> Custody<'a> {
                 Ok((host, roles.oversight.human, roles.evaluator))
             }
             Kind::Recover { history, .. } => {
-                if evaluation.is_some() {
-                    return Err("evaluated native topology recovery requires a complete accounting cursor".into());
-                }
                 let saved = history.checkpoint().ok_or(USAGE)?;
-                let expected = FileMediatedRequirements {
-                    oversight: FileRecoveryRequirements {
-                        guards: FileGuardSet { stream: Some(inputs.stream), decoder: Some(inputs.decoder.clone()),
-                            decoder_stop: None, source: Some(config.source_policy), identity: None,
-                            campaigns: None, credential: None },
-                        effective_policy: config.profile.delivery.policy.clone(), credential_epoch: None,
-                        minimum: history.minimum(self.history.input().ok_or(USAGE)?, saved.minimum())?,
-                    },
-                    topology: history.requirement.clone(), prediction: None, evaluation: None,
-                };
-                let (host, roles) = recovery::open(config, inputs, selected, &expected,
+                let (host, roles) = recovery::open(config, inputs, selected, evaluation,
                     history, self.history, &self.archive, control, deadline, time)?;
                 self.fence = Some(match roles.topology_observer.recovered_topology_checkpoint(&host, saved) {
                     Ok(checkpoint) => checkpoint,

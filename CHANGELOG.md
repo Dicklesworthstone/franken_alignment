@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 · Recover topology-checked native publication with its evaluator
+
+- Resume interrupted generation with the original Andon windows, source expenditure and independent evaluation protocol.
+- Require both sets of recovery floors and the matching source/history cut before issuing fresh roles.
+
 ## 2026-12-01 · Evaluate topology-checked native publication in the live service
 
 - Accept the independent evaluator and Andon profiles on native topology creation. The original host installs the graph, generated source and accounting together and retains the final post-review topology check.

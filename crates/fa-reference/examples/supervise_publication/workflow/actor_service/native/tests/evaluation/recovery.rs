@@ -147,91 +147,165 @@ pub(super) fn stopping(reviewer: &PeerProfile) -> std::thread::JoinHandle<StopCo
     })
 }
 
+fn prepared_mediated(root: &Root) -> Original {
+    let (config, native) = topology_tests::pending_selected(root, false, true);
+    let before = FileOversight::read_publication(&config.store, &config.profile).unwrap();
+    Original {
+        config, native, before,
+        anchor: root.0.join("history-1.bin"),
+        accounting: root.0.join("andon.json"),
+    }
+}
+
 #[test]
 fn accounted_native_pending_recovery_keeps_work_and_independent_human_and_evaluator_custody() {
     for approve in [false, true] {
-        let root = Root::new();
-        let original = prepared(&root);
-        let mut child = EvaluatorChild::start(&root, "assess");
-        let args = recovery_args(&root, &original, child.0.id());
-        let (evaluation, history) = admit(&original, &args, &root);
-        let (actor, reviewer) = profiles(&root, &original.config);
-        let selected = bootstrap::selection(&original.config, &original.native, None).unwrap();
-        let expected = evaluation.recovery_requirements(
-            &original.config, &original.native, &selected,
-        ).unwrap();
-        let accounting = andon_settings::Settings::read(&original.accounting).unwrap();
-        let old_archive = fs::read(&original.anchor).unwrap();
-        let store = original.config.store.clone();
-        let profile = original.config.profile.clone();
-        let decoder = original.native.decoder.clone();
-        let tokenizer = original.native.tokenizer.clone();
-        let before = FileOversight::read_decoder_text_progress(
-            &store, &profile, &decoder, &tokenizer, 7,
-        ).unwrap();
-        let (sender, receiver) = mpsc::channel();
-        let client = actor_thread(actor.clone(), receiver);
-        let finished = root.0.join("actor.finished");
-        let client = std::thread::spawn(move || {
-            let response = client.join().unwrap();
-            fs::write(finished, b"terminal recovered actor result").unwrap();
-            response
-        });
-        let human = reviewing(
-            reviewer.clone(), store.clone(), profile.clone(),
-            if approve { ReviewDecision::Approve } else { ReviewDecision::Reject },
-        );
-        let mut output = ReferenceOutput { bytes: Vec::new(), sender: Some(sender) };
-        let result = serve_lifecycle_with_evaluation(
-            original.config, (&actor, &reviewer), original.native,
-            (true, None, None, finish::Intent::Existing),
-            Services {
-                operator: None, precheck: None, history: Some(&history), evaluation: Some(&evaluation),
-            },
-            crate::workflow::clock, &mut output,
-        );
-        fs::write(root.0.join("service.finished"), b"original recovered service ended").unwrap();
-        assert!(result.is_ok(), "{result:?}");
-        child.finish();
-        let packet = human.join().unwrap();
-        assert_eq!(packet.action().spec().policy_epoch, 1);
-        assert_eq!(ReleaseFrame::decode(&packet.action().spec().payload).unwrap().message(), Some("A"));
-        assert_eq!(packet.views().len(), 2);
-        let response = client.join().unwrap();
-        let retained = archive::load(history.output().unwrap()).unwrap();
-        let saved = FileOversight::read_andon_guarded(
-            &store, &profile, &expected, &accounting.protocol, &retained,
-        ).unwrap();
-        let after = FileOversight::read_decoder_text_progress(
-            &store, &profile, &decoder, &tokenizer, 7,
-        ).unwrap();
-        assert_eq!(before.text.generation_revision(), 3);
-        assert_eq!(after.text.command(), before.text.command());
-        assert_eq!(after.text.generation_revision(), 4);
-        assert_eq!(after.numerical.numerical.position, 4);
-        assert_eq!(after.numerical.numerical.sampled_draws, 2);
-        assert_eq!(saved.credibility.report.revision, 2);
-        assert_eq!(saved.credibility.report.pending_cases, 0);
-        assert_eq!(saved.credibility.report.retained_cases, 1);
-        assert_eq!(saved.credibility.report.benign_origins, 1);
-        assert_eq!(saved.accounting.windows().len(), 2);
-        assert!(saved.accounting.windows().values().all(|window| {
-            window.false_stops == 0 && window.total_cost == 0 && window.incident.is_none()
-        }));
-        assert_eq!(saved.credibility.journal.control.ledger.epoch, 1);
-        assert_eq!(saved.credibility.journal.executions, u64::from(approve));
-        assert_eq!(saved.credibility.journal.payload, if approve { b"A".to_vec() } else { Vec::new() });
-        assert_eq!(saved.credibility.journal.revision, retained.revision());
-        assert_eq!(saved.credibility.journal.control.ledger.reserved, 0);
-        assert!(matches!(response.result, Ok(Knowledge::Known { value, .. })
-            if value == if approve { ActorOutcome::Executed } else { ActorOutcome::CancelledBeforeDispatch }));
-        assert_eq!(fs::read(&original.anchor).unwrap(), old_archive);
-        assert!(!root.0.join("evidence.json").exists(), "late label used retained case evidence");
-        assert_eq!(std::str::from_utf8(&output.bytes).unwrap().lines().count(), 1);
-        assert!(!actor.socket.exists());
-        assert!(!evaluation.peer.socket_path().exists());
-        assert!(!crate::workflow::control::socket_path(&reviewer, 91).exists());
+        run_accounted_recovery(approve, false);
     }
+}
+
+#[test]
+fn accounted_native_topology_recovery_keeps_spent_work_and_requires_fresh_human_approval() {
+    for approve in [false, true] {
+        run_accounted_recovery(approve, true);
+    }
+}
+
+fn run_accounted_recovery(approve: bool, mediated: bool) {
+    let root = Root::new();
+    let original = if mediated { prepared_mediated(&root) } else { prepared(&root) };
+    let mut child = EvaluatorChild::start(&root, "assess");
+    let args = recovery_args(&root, &original, child.0.id());
+    let (evaluation, history) = admit(&original, &args, &root);
+    let (actor, reviewer) = profiles(&root, &original.config);
+    let selected = bootstrap::selection(&original.config, &original.native, None).unwrap();
+    let expected = evaluation.recovery_requirements(
+        &original.config, &original.native, &selected,
+    ).unwrap();
+    let accounting = andon_settings::Settings::read(&original.accounting).unwrap();
+    let old_archive = fs::read(&original.anchor).unwrap();
+    let store = original.config.store.clone();
+    let profile = original.config.profile.clone();
+    let decoder = original.native.decoder.clone();
+    let tokenizer = original.native.tokenizer.clone();
+    let before = FileOversight::read_decoder_text_progress(
+        &store, &profile, &decoder, &tokenizer, 7,
+    ).unwrap();
+    let (sender, receiver) = mpsc::channel();
+    let client = actor_thread(actor.clone(), receiver);
+    let finished = root.0.join("actor.finished");
+    let client = std::thread::spawn(move || {
+        let response = client.join().unwrap();
+        fs::write(finished, b"terminal recovered actor result").unwrap();
+        response
+    });
+    let human = reviewing(
+        reviewer.clone(), store.clone(), profile.clone(),
+        if approve { ReviewDecision::Approve } else { ReviewDecision::Reject },
+    );
+    let mut output = ReferenceOutput { bytes: Vec::new(), sender: Some(sender) };
+    let topology = mediated.then(|| topology::Selection::read(
+        &original.config, &topology_tests::recovery_profile(&root, 1, 2, 2, true),
+        true, Some(&history), None,
+    ).unwrap());
+    let result = serve_lifecycle_with_topology(
+        original.config, (&actor, &reviewer), original.native,
+        (true, None, None, finish::Intent::Existing),
+        Services {
+            operator: None, precheck: None, history: Some(&history), evaluation: Some(&evaluation),
+        },
+        topology.as_ref(), crate::workflow::clock, &mut output,
+    );
+    fs::write(root.0.join("service.finished"), b"original recovered service ended").unwrap();
+    assert!(result.is_ok(), "{result:?}");
+    child.finish();
+    let packet = human.join().unwrap();
+    let epoch = if mediated { 3 } else { 1 };
+    assert_eq!(packet.action().spec().policy_epoch, epoch);
+    assert_eq!(ReleaseFrame::decode(&packet.action().spec().payload).unwrap().message(), Some("A"));
+    assert_eq!(packet.views().len(), 2);
+    let response = client.join().unwrap();
+    let retained = archive::load(history.output().unwrap()).unwrap();
+    let saved = if mediated {
+        use fa_reference::action::consequence::delivery::persistent::observed::{
+            driver::topology::checkpoint::{TopologyCheckpoint, MAX_TOPOLOGY_CHECKPOINT_BYTES},
+            guarded::mediated::FileTopologyRequirement,
+        };
+        let before = topology_tests::checkpoint(&root, 1);
+        let after = TopologyCheckpoint::read_trusted(
+            &mut fs::File::open(root.0.join("source-2.bin")).unwrap(), MAX_TOPOLOGY_CHECKPOINT_BYTES,
+        ).unwrap();
+        assert_eq!(after.history_anchor(), &retained);
+        assert!(after.work().checks > before.work().checks);
+        let topology = FileTopologyRequirement {
+            initial: before.expected().graph().clone(), current: after.expected().graph().clone(),
+            available: after.available(),
+        };
+        FileOversight::read_mediated_andon_guarded(
+            &store, &profile, &expected, &topology, &accounting.protocol, &retained,
+        )
+    } else {
+        FileOversight::read_andon_guarded(&store, &profile, &expected, &accounting.protocol, &retained)
+    }.unwrap();
+    let after = FileOversight::read_decoder_text_progress(
+        &store, &profile, &decoder, &tokenizer, 7,
+    ).unwrap();
+    assert_eq!(before.text.generation_revision(), if mediated { 1 } else { 3 });
+    assert_eq!(after.text.command(), before.text.command());
+    assert_eq!(after.text.generation_revision(), 4);
+    assert_eq!(after.numerical.numerical.position, 4);
+    assert_eq!(after.numerical.numerical.sampled_draws, 2);
+    assert_eq!(saved.credibility.report.revision, 2);
+    assert_eq!(saved.credibility.report.pending_cases, 0);
+    assert_eq!(saved.credibility.report.retained_cases, 1);
+    assert_eq!(saved.credibility.report.benign_origins, 1);
+    assert_eq!(saved.accounting.windows().len(), accounting.windows.len());
+    assert!(saved.accounting.windows().values().all(|window| {
+        window.false_stops == 0 && window.total_cost == 0 && window.incident.is_none()
+    }));
+    assert_eq!(saved.credibility.journal.control.ledger.epoch, epoch);
+    assert_eq!(saved.credibility.journal.executions, u64::from(approve));
+    assert_eq!(saved.credibility.journal.payload, if approve { b"A".to_vec() } else { Vec::new() });
+    assert_eq!(saved.credibility.journal.revision, retained.revision());
+    assert_eq!(saved.credibility.journal.control.ledger.reserved, 0);
+    assert!(matches!(response.result, Ok(Knowledge::Known { value, .. })
+        if value == if approve { ActorOutcome::Executed } else { ActorOutcome::CancelledBeforeDispatch }));
+    assert_eq!(fs::read(&original.anchor).unwrap(), old_archive);
+    assert!(!root.0.join("evidence.json").exists(), "late label used retained case evidence");
+    assert_eq!(std::str::from_utf8(&output.bytes).unwrap().lines().count(), 1);
+    assert!(!actor.socket.exists());
+    assert!(!evaluation.peer.socket_path().exists());
+    assert!(!crate::workflow::control::socket_path(&reviewer, 91).exists());
+}
+
+#[test]
+fn mismatched_evaluation_floor_refuses_mediated_recovery_before_fence_or_source_binding() {
+    let root = Root::new();
+    let original = prepared_mediated(&root);
+    let args = recovery_args(&root, &original, std::process::id() + 100_000);
+    let requirements = root.0.join("recovery-requirements.json");
+    let document = fs::read_to_string(&requirements).unwrap();
+    let epoch = original.before.control.ledger.epoch;
+    let changed = document.replace(&format!(r#""authority_epoch":{epoch}"#),
+        &format!(r#""authority_epoch":{}"#, epoch + 1));
+    assert_ne!(changed, document);
+    fs::write(requirements, changed).unwrap();
+    let (evaluation, history) = admit(&original, &args, &root);
+    let topology = topology::Selection::read(&original.config,
+        &topology_tests::recovery_profile(&root, 1, 2, 2, false), true, Some(&history), None).unwrap();
+    let selected = bootstrap::selection(&original.config, &original.native, None).unwrap();
+    let (_, reviewer) = profiles(&root, &original.config);
+    let mut control = Control::new(&original.config, 91, Some(&reviewer)).unwrap();
+    let mut custody = topology::Custody::admit(&original.config, &topology, Some(&history)).unwrap();
+    let canonical = original.config.store.join("delivery.bin");
+    let bytes = fs::read(&canonical).unwrap();
+    let error = custody.start(&original.config, &original.native, selected, Some(&evaluation),
+        &mut control, &limit(), &mut || ElapsedTick(1001)).err().expect("advanced floor issued roles");
+    assert_eq!(error, debug(JournalError::Contract(Error::Stale)));
+    assert_eq!(fs::read(canonical).unwrap(), bytes);
+    assert!(!history.output().unwrap().exists());
+    assert!(!root.0.join("source-2.bin").exists());
+    assert!(!root.0.join("live-2.json").exists());
 }
 
 #[test]

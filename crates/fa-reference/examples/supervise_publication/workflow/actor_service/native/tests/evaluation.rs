@@ -128,7 +128,7 @@ fn args(root: &Root, accounting: &Path, peer: &Path) -> Vec<String> {
     ]
 }
 
-fn selected(
+pub(super) fn selected(
     root: &Root,
     config: &Config,
     actor: &Profile,

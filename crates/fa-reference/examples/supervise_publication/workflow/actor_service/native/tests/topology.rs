@@ -56,7 +56,7 @@ pub(super) fn creation(root: &Root) -> PathBuf {
     path
 }
 
-fn checkpoint(root: &Root, cut: u64) -> TopologyCheckpoint {
+pub(super) fn checkpoint(root: &Root, cut: u64) -> TopologyCheckpoint {
     let bytes = fs::read(root.0.join(format!("source-{cut}.bin"))).unwrap();
     let saved = TopologyCheckpoint::read_trusted(&mut Cursor::new(bytes), MAX_TOPOLOGY_CHECKPOINT_BYTES).unwrap();
     assert_eq!(saved.history_anchor(), &archive::load(&root.0.join(format!("history-{cut}.bin"))).unwrap());
@@ -64,7 +64,7 @@ fn checkpoint(root: &Root, cut: u64) -> TopologyCheckpoint {
     saved
 }
 
-fn recovery_profile(root: &Root, previous: u64, output: u64, generation: u64, live: bool) -> PathBuf {
+pub(super) fn recovery_profile(root: &Root, previous: u64, output: u64, generation: u64, live: bool) -> PathBuf {
     let saved = checkpoint(root, previous);
     let topology = root.0.join(format!("live-{generation}.json"));
     let inventory = root.0.join(format!("inventory-{generation}.json"));
@@ -190,6 +190,10 @@ fn native_messages_and_finish_publish_under_fresh_topology_and_keep_exact_pairs(
 }
 
 fn pending(root: &Root, extra_after_capture: bool) -> (Config, Inputs) {
+    pending_selected(root, extra_after_capture, false)
+}
+
+pub(super) fn pending_selected(root: &Root, extra_after_capture: bool, evaluated: bool) -> (Config, Inputs) {
     let mut config = configured_at(root, 0);
     let native = inputs(root, &config);
     let retained = history(&config, root, None, 1);
@@ -198,9 +202,14 @@ fn pending(root: &Root, extra_after_capture: bool) -> (Config, Inputs) {
     let mut control = Control::new(&config, 91, None).unwrap();
     let deadline = Deadline { logical: ElapsedTick(10_000), started: Instant::now(), wall: Duration::from_secs(10) };
     let profile = bootstrap::selection(&config, &native, None).unwrap();
-    let (host, reviewer, _) = custody.start(&config, &native, profile, None, &mut control, &deadline,
+    let evaluation = evaluated.then(|| {
+        let (actor, _) = profiles(root, &config);
+        evaluation_tests::selected(root, &config, &actor, std::process::id() + 100_000).0
+    });
+    let (host, reviewer, role) = custody.start(&config, &native, profile, evaluation.as_ref(), &mut control, &deadline,
         &mut || ElapsedTick(1000)).unwrap();
     let (_, supervisor) = host.into_generated_text_actor_gateway().unwrap();
+    assert_eq!(role.is_some(), evaluated);
     let mut driver = FileSupervisedDriver::new(supervisor);
     custody.attach(&mut driver).unwrap();
     assert!(mediated::certify(&mut driver, &mut control, &reviewer, &deadline, &mut || ElapsedTick(1000)).unwrap());
@@ -503,6 +512,14 @@ fn topology_grammar_refuses_missing_custody_and_unsupported_compositions_before_
     assert!(mediated::take_option(&open).is_err());
     open.extend(["--history-anchor".into(), "old-history".into()]);
     assert!(mediated::take_option(&open).is_ok());
+    let mut evaluated = open.clone();
+    evaluated.extend(["--andon", "accounting", "--evaluator-profile", "evaluator"].map(str::to_owned));
+    assert!(mediated::take_option(&evaluated).is_err());
+    evaluated.extend(["--evaluation-recovery", "floors"].map(str::to_owned));
+    let (remaining, _) = mediated::take_option(&evaluated).unwrap();
+    assert!(evaluation::take_options(&remaining).unwrap().1.is_some());
+    evaluated.push("--evaluate-only".into());
+    assert!(mediated::take_option(&evaluated).is_err());
     open.extend(["--after-message".into(), "91".into(), "--finish-after-message".into(), "91".into()]);
     assert!(mediated::take_option(&open).is_err());
 }

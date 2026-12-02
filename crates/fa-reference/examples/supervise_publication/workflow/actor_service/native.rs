@@ -535,7 +535,7 @@ where
     check_profiles(&config, actor, reviewer_profile)?;
     if let Some(selected) = topology_selection {
         if operator_selection.is_some() || precheck_selection.is_some()
-            || (open && evaluation_selection.is_some()) || credibility.is_some()
+            || credibility.is_some()
         {
             return Err("native topology cannot omit an independently selected unsupported guard or service".into());
         }

@@ -1,5 +1,11 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Recover topology-checked native publication with its evaluator
+
+Single-request native recovery can select the original evaluation and Andon profile alongside the exact topology checkpoint and history anchor. The sealed numerical cursor checks both sets of floors, preserves spent work and hands the same authenticated Stop service across the recovery Fence. New publication requires fresh source, topology and human review.
+
+Regressions cover interrupted generation followed by independent assessment with human approval or rejection, and a raised evaluator floor that refuses before the Fence or next source. The required remote runtime and workspace gate remain pending.
+
 ## 2026-12-01 · Evaluate topology-checked native publication in the live service
 
 Single-request native creation now accepts the independent evaluator and Andon profiles together with a topology profile. The evaluator receives its role from the same atomic creation that installs the graph, source and decoder. The service keeps the original finite assessment period after a final Hold, the separate human approval for release and the final topology check. The paired source checkpoint and history anchor cover any acknowledged late assessment.

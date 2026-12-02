@@ -1,14 +1,59 @@
 //! Check the original mediated numerical cursor one event at a time.
 //! The same authenticated Stop owns every replay step and the Ready boundary.
 use super::{AcknowledgedOutput, Config, Control, Deadline, ElapsedTick, FileOversight,
-    FileMediatedRequirements, GeneratedSourceProfile, History, Inputs, anchors, debug};
+    GeneratedSourceProfile, History, Inputs, anchors, debug, evaluation};
 use fa_reference::action::consequence::delivery::persistent::{
-    RecoveryReserve, observed::{guarded::mediated::FileMediatedRoles,
-        stream::generated::checked::source::FileGeneratedSourceRecoveryStatus},
+    JournalError, RecoveryReserve, observed::{
+        guarded::{
+            FileGuardSet, FileRecoveryRequirements,
+            evaluation::andon::generated::FileMediatedAndonGeneratedSourceRecovery,
+            mediated::{FileMediatedRequirements, FileMediatedRoles, generated::FileMediatedGeneratedSourceRecovery},
+        },
+        reviewer::peer::control::FileRecoveryStop,
+        stream::generated::checked::source::{FileGeneratedSourceRecoveryProgress, FileGeneratedSourceRecoveryStatus},
+    },
 };
 
+/// Both sealed cursors use the same one-event driver and terminal retention.
+/// Each invocation owns one reconstruction and writer.
+enum Cursor {
+    Original(FileMediatedGeneratedSourceRecovery),
+    Evaluated(FileMediatedAndonGeneratedSourceRecovery),
+}
+
+impl Cursor {
+    fn progress(&self) -> FileGeneratedSourceRecoveryProgress {
+        match self {
+            Self::Original(run) => run.progress(),
+            Self::Evaluated(run) => run.progress(),
+        }
+    }
+
+    fn advance_one(&mut self, predecessor: usize) -> Result<FileGeneratedSourceRecoveryProgress, JournalError> {
+        match self {
+            Self::Original(run) => run.advance(predecessor, 1),
+            Self::Evaluated(run) => run.advance(predecessor, 1),
+        }
+    }
+
+    fn into_recovery_stop(self, operation: u64) -> Result<FileRecoveryStop, JournalError> {
+        match self {
+            Self::Original(run) => run.into_recovery_stop(operation),
+            Self::Evaluated(run) => run.into_recovery_stop(operation),
+        }
+    }
+
+    fn finish(self) -> Result<(FileOversight, FileMediatedRoles), JournalError> {
+        match self {
+            Self::Original(run) => run.finish(),
+            Self::Evaluated(run) => run.finish(),
+        }
+    }
+}
+
 pub(super) fn open<F>(config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile,
-    expected: &FileMediatedRequirements, source: &History, history: &anchors::Selection,
+    evaluation: Option<&evaluation::Selection>,
+    source: &History, history: &anchors::Selection,
     output: &AcknowledgedOutput, control: &mut Control, deadline: &Deadline, time: &mut F)
     -> Result<(FileOversight, FileMediatedRoles), String>
 where F: FnMut() -> ElapsedTick {
@@ -16,10 +61,28 @@ where F: FnMut() -> ElapsedTick {
     let anchor = history.input().ok_or("native topology recovery requires an independent history anchor")?;
     let saved = source.checkpoint().ok_or("native topology recovery requires an exact source checkpoint")?;
     let identity = std::fs::canonicalize(&config.store).map_err(debug)?;
-    let mut recovery = FileOversight::begin_open_mediated_generated_text_stream_from_source_anchored(
-        &config.store, config.profile.clone(), expected, &inputs.decoder,
-        &inputs.tokenizer, selected, anchor,
-    ).and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal())).map_err(debug)?;
+    let mut recovery = match evaluation {
+        Some(evaluation) => Cursor::Evaluated(evaluation.begin_mediated(config, inputs, selected, source, anchor)?),
+        None => {
+            let expected = FileMediatedRequirements {
+                oversight: FileRecoveryRequirements {
+                    guards: FileGuardSet {
+                        stream: Some(inputs.stream), decoder: Some(inputs.decoder.clone()),
+                        decoder_stop: None, source: Some(config.source_policy), identity: None,
+                        campaigns: None, credential: None,
+                    },
+                    effective_policy: config.profile.delivery.policy.clone(), credential_epoch: None,
+                    minimum: source.minimum(anchor, saved.minimum())?,
+                },
+                topology: source.requirement.clone(), prediction: None, evaluation: None,
+            };
+            let run = FileOversight::begin_open_mediated_generated_text_stream_from_source_anchored(
+                &config.store, config.profile.clone(), &expected, &inputs.decoder,
+                &inputs.tokenizer, selected, anchor,
+            ).and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal())).map_err(debug)?;
+            Cursor::Original(run)
+        }
+    };
     let total = recovery.progress().total_events;
     // A genuine later journal may include more source work. The retained pair
     // must describe its COMPLETE cut before either numerical replay or Fence.
@@ -54,7 +117,7 @@ where F: FnMut() -> ElapsedTick {
             }
             return recovery.finish().map_err(debug);
         }
-        let next = recovery.advance(progress.replayed_events, 1).map_err(debug)?;
+        let next = recovery.advance_one(progress.replayed_events).map_err(debug)?;
         if next != recovery.progress() || next.total_events != total
             || next.replayed_events < progress.replayed_events
             || next.replayed_events > progress.replayed_events.saturating_add(1)
