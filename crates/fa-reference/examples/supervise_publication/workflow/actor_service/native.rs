@@ -170,7 +170,7 @@ where
         return selected.serve_history(
             config, (&actor, &reviewer), inputs, publication.as_ref(),
             history.as_ref().ok_or("historical evaluation requires independent history custody")?,
-            finishing, time,
+            topology.as_ref(), finishing, time,
         );
     }
     if operator.is_some() || precheck.is_some() || history.is_some() {

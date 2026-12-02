@@ -52,7 +52,7 @@ impl Cursor {
 }
 
 pub(super) fn open<F>(config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile,
-    evaluation: Option<&evaluation::Selection>,
+    evaluation: Option<&evaluation::Selection>, recorded: Option<(u64, Option<u64>)>,
     source: &History, history: &anchors::Selection,
     output: &AcknowledgedOutput, control: &mut Control, deadline: &Deadline, time: &mut F)
     -> Result<(FileOversight, FileMediatedRoles), String>
@@ -105,6 +105,17 @@ where F: FnMut() -> ElapsedTick {
         deadline.check(time())?;
         pending |= control.recovery_pending_peer()?;
         if progress.status == FileGeneratedSourceRecoveryStatus::Ready {
+            if !pending && let Some((request, previous)) = recorded {
+                let Cursor::Evaluated(run) = &recovery else {
+                    return Err("historical selection requires the original evaluated cursor".into());
+                };
+                match previous {
+                    Some(previous) => run.recorded_finish(previous, request, inputs.generation, &inputs.request),
+                    None => run.recorded_message(request, inputs.generation, &inputs.request),
+                }.map_err(debug)?;
+                deadline.check(time())?;
+                pending = control.recovery_pending_peer()?;
+            }
             if pending {
                 let target = recovery.into_recovery_stop(control.recovery_operation()?).map_err(debug)?;
                 let message = control.stop_recovery_retaining(target, deadline, time, |stopped| {

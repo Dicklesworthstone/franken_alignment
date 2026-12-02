@@ -37,7 +37,7 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
         Some("serve-open-checked") => (true, 5),
         _ => return Err(USAGE.into()),
     };
-    if args.len() < positional || (args.len() - positional) % 2 != 0
+    if args.len() < positional
         || args[1..positional].iter().any(|value| value.is_empty() || value.starts_with("--"))
     {
         return Err(USAGE.into());
@@ -46,7 +46,16 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
     let mut remaining = args[..positional].to_vec();
     let mut selected = None;
     let mut continuation = false;
-    for pair in args[positional..].chunks_exact(2) {
+    let mut index = positional;
+    while index < args.len() {
+        if args[index] == "--evaluate-only" {
+            if !open || !seen.insert("--evaluate-only") { return Err(USAGE.into()); }
+            remaining.push(args[index].clone());
+            index += 1;
+            continue;
+        }
+        let pair = args.get(index..index + 2).ok_or(USAGE)?;
+        index += 2;
         if pair[1].is_empty() || pair[1].starts_with("--") || !seen.insert(pair[0].as_str()) {
             return Err(USAGE.into());
         }
@@ -63,7 +72,8 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
             _ => return Err(USAGE.into()),
         }
     }
-    if seen.contains("--andon") != seen.contains("--evaluator-profile")
+    if (seen.contains("--evaluate-only") && (!seen.contains("--andon") || seen.contains("--after-message")))
+        || seen.contains("--andon") != seen.contains("--evaluator-profile")
         || seen.contains("--evaluation-recovery") != (open && seen.contains("--andon"))
         || !seen.contains("--native-text") || !seen.contains("--retain-history-anchor")
         || (open && !seen.contains("--history-anchor"))
@@ -125,7 +135,7 @@ impl Selection {
         Ok(selected)
     }
 
-    fn input_paths(&self) -> Vec<&Path> {
+    pub(super) fn input_paths(&self) -> Vec<&Path> {
         let mut paths: Vec<_> = match &self.kind {
             Kind::Create(selection) => selection.input_paths().into(),
             Kind::Recover { selection, .. } => selection.input_paths(),
@@ -195,6 +205,26 @@ pub(super) struct Captured {
     topology: Result<TopologyCheckpoint, String>,
 }
 
+impl Captured {
+    pub(super) fn check(&self) -> Result<(), String> {
+        self.history.as_ref().map_err(Clone::clone)?;
+        self.topology.as_ref().map_err(Clone::clone)?;
+        Ok(())
+    }
+
+    fn pair(mut history: Result<FileHistoryAnchor, String>, mut topology: Result<TopologyCheckpoint, String>) -> Self {
+        if let (Ok(anchor), Ok(source)) = (&history, &topology)
+            && anchor != source.history_anchor()
+        {
+            let error = "native history and topology custody describe different acknowledged cuts".to_owned();
+            history = Err(error.clone());
+            topology = Err(error);
+        }
+        Captured { history, topology }
+    }
+
+}
+
 impl<'a> Custody<'a> {
     pub(super) fn admit(config: &Config, selection: &'a Selection,
         history: Option<&'a anchors::Selection>) -> Result<Self, String>
@@ -238,19 +268,43 @@ impl<'a> Custody<'a> {
                 self.output = Some(output);
                 Ok((host, roles.oversight.human, roles.evaluator))
             }
-            Kind::Recover { history, .. } => {
-                let saved = history.checkpoint().ok_or(USAGE)?;
-                let (host, roles) = recovery::open(config, inputs, selected, evaluation,
-                    history, self.history, &self.archive, control, deadline, time)?;
-                self.fence = Some(match roles.topology_observer.recovered_topology_checkpoint(&host, saved) {
-                    Ok(checkpoint) => checkpoint,
-                    Err(error) => return self.history.retain(&host, Err(format!(
-                        "{}; acknowledged recovery Fence lacks a complete source checkpoint", debug(error)))),
-                });
-                self.observer = Some(roles.topology_observer);
-                Ok((host, roles.oversight.human, roles.evaluator))
-            }
+            Kind::Recover { .. } => self.recover(config, inputs, selected, evaluation, None,
+                control, deadline, time),
         }
+    }
+
+    pub(super) fn recover<F>(&mut self, config: &Config, inputs: &Inputs,
+        selected: GeneratedSourceProfile, evaluation: Option<&evaluation::Selection>,
+        recorded: Option<(u64, Option<u64>)>, control: &mut Control, deadline: &Deadline,
+        time: &mut F) -> Result<(FileOversight, FileHumanReviewer, Option<FileIndependentEvaluator>), String>
+    where F: FnMut() -> ElapsedTick {
+        let Kind::Recover { history, .. } = &self.selection.kind else { return Err(USAGE.into()); };
+        if recorded.is_some() != evaluation.is_some_and(evaluation::Selection::evaluate_only) {
+            return Err("historical native evaluation requires one exact recorded request".into());
+        }
+        let saved = history.checkpoint().ok_or(USAGE)?;
+        let (host, roles) = recovery::open(config, inputs, selected, evaluation, recorded,
+            history, self.history, &self.archive, control, deadline, time)?;
+        self.fence = Some(match roles.topology_observer.recovered_topology_checkpoint(&host, saved) {
+            Ok(checkpoint) => checkpoint,
+            Err(error) => return self.history.retain(&host, Err(format!(
+                "{}; acknowledged recovery Fence lacks a complete source checkpoint", debug(error)))),
+        });
+        self.observer = Some(roles.topology_observer);
+        Ok((host, roles.oversight.human, roles.evaluator))
+    }
+
+    /// The observer stays unbound for this entire historical session. Its
+    /// original checkpoint authenticates the Fence, assessments and terminal
+    /// suffix, preserving both the source identity and spent work.
+    pub(super) fn capture_evaluation(&self, host: &FileOversight) -> Captured {
+        let history = self.history.capture(host).and_then(|saved| saved.ok_or(USAGE.into()));
+        let topology = match (&self.selection.kind, &self.observer) {
+            (Kind::Recover { history, .. }, Some(observer)) => history.checkpoint().ok_or(USAGE.into())
+                .and_then(|saved| observer.evaluated_topology_checkpoint(host, saved).map_err(debug)),
+            _ => Err("historical evaluation lacks its original unbound topology observer".into()),
+        };
+        Captured::pair(history, topology)
     }
 
     /// Recorded requests never read next files or acquire a fresh source.
@@ -286,8 +340,8 @@ impl<'a> Custody<'a> {
     }
 
     pub(super) fn capture(&self, host: &FileOversight, source: Option<&FileDriverTopology>) -> Captured {
-        let mut history = self.history.capture(host).and_then(|saved| saved.ok_or(USAGE.into()));
-        let mut topology = match (&self.output, source.or(self.source.as_ref())) {
+        let history = self.history.capture(host).and_then(|saved| saved.ok_or(USAGE.into()));
+        let topology = match (&self.output, source.or(self.source.as_ref())) {
             (Some(output), Some(source)) => output.capture(host, Some(source)),
             _ => self.fence.as_ref().ok_or("missing retained native topology custody".into())
                 .and_then(|saved| {
@@ -298,14 +352,7 @@ impl<'a> Custody<'a> {
                     Ok(saved.clone())
                 }),
         };
-        if let (Ok(anchor), Ok(source)) = (&history, &topology)
-            && anchor != source.history_anchor()
-        {
-            let error = "native history and topology custody describe different acknowledged cuts".to_owned();
-            history = Err(error.clone());
-            topology = Err(error);
-        }
-        Captured { history, topology }
+        Captured::pair(history, topology)
     }
 
     pub(super) fn finish_capture<T>(&self, captured: Captured, result: Result<T, String>) -> Result<T, String> {

@@ -5,9 +5,42 @@ use super::{
 };
 use super::super::{
     Control, Deadline, Duration, ElapsedTick, FileSupervisedDriver, Instant, RecoveryReserve,
-    bootstrap, check_profiles, finish, pause, plus,
+    bootstrap, check_profiles, finish, pause, plus, topology, FileOversight,
 };
 use super::super::super::evaluator;
+
+use fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor;
+
+// Capture from the same acknowledged host before gateway transfer or final
+// retirement. A failed destination cannot prevent the other archive attempt.
+enum Archives<'a, 'b> {
+    History(&'a anchors::Selection, Result<Option<FileHistoryAnchor>, String>),
+    Paired(&'a topology::Custody<'b>, topology::Captured),
+}
+
+impl<'a, 'b> Archives<'a, 'b> {
+    fn capture(host: &FileOversight, history: &'a anchors::Selection,
+        topology: Option<&'a topology::Custody<'b>>) -> Self {
+        match topology {
+            Some(source) => Self::Paired(source, source.capture_evaluation(host)),
+            None => Self::History(history, history.capture(host)),
+        }
+    }
+
+    fn check(&self) -> Result<(), String> {
+        match self {
+            Self::History(_, captured) => captured.as_ref().map(|_| ()).map_err(Clone::clone),
+            Self::Paired(_, captured) => captured.check(),
+        }
+    }
+
+    fn finish(self, outcome: Result<(), String>) -> Result<(), String> {
+        match self {
+            Self::History(history, captured) => history.finish_capture(captured, outcome),
+            Self::Paired(source, captured) => source.finish_capture(captured, outcome),
+        }
+    }
+}
 
 impl Selection {
     /// Reopen an independently anchored history only for case discovery and
@@ -21,6 +54,7 @@ impl Selection {
         inputs: Inputs,
         publication: Option<&PublicationProfile>,
         history: &anchors::Selection,
+        topology: Option<&topology::Selection>,
         finishing: Option<u64>,
         mut time: F,
     ) -> Result<(), String>
@@ -44,15 +78,32 @@ impl Selection {
             return Err("native model tenant mismatch".into());
         }
         let selected = bootstrap::selection(&config, &inputs, publication)?;
-        // This independent document supplies the current policy, original
-        // campaign guard and its floors. It selects no live governor service.
-        // The evaluation document and profile keep their own stricter floors.
-        let governed = self.policy_requirements.as_ref()
-            .map(|requirements| requirements.requirements(&config, &inputs));
-        let expected = self.recovery.as_ref().ok_or(super::USAGE)?.expected_selected(
-            &self.settings, &config, &inputs, &selected, governed.as_ref(),
-        )?;
-        let anchor = history.input().ok_or(super::USAGE)?;
+        let mut custody = if let Some(source) = topology {
+            if self.policy_requirements.is_some() {
+                return Err("historical native topology requires its original ungoverned policy".into());
+            }
+            publication.map(PublicationProfile::simple_limits).transpose()?;
+            source.check_mode(true)?;
+            source.check(&config, actor, reviewer_profile, Some(history))?;
+            source.check_evaluation(self)?;
+            Some(topology::Custody::admit(&config, source, Some(history))?)
+        } else {
+            None
+        };
+        let plain = if custody.is_none() {
+            // This independent document supplies the current policy, original
+            // campaign guard and its floors. It selects no live governor service.
+            // The evaluation document and profile keep their own stricter floors.
+            let governed = self.policy_requirements.as_ref()
+                .map(|requirements| requirements.requirements(&config, &inputs));
+            let expected = self.recovery.as_ref().ok_or(super::USAGE)?.expected_selected(
+                &self.settings, &config, &inputs, &selected, governed.as_ref(),
+            )?;
+            let anchor = history.input().ok_or(super::USAGE)?;
+            Some((expected, anchor))
+        } else {
+            None
+        };
         let runtime = actor.runtime_ms.min(config.timing.runtime_ms);
         let start = time();
         let deadline = Deadline {
@@ -63,38 +114,50 @@ impl Selection {
         // The actor and review endpoints are never bound. This listener admits
         // only the existing independent Stop protocol, including during replay.
         let mut control = Control::new(&config, actor.request, Some(reviewer_profile))?;
-        let (recovery, pending) = recovery::ready(
-            &config, &inputs, selected, &expected, &self.settings.protocol, anchor,
-            &mut control, &deadline, &mut time,
-        )?;
-        if pending {
-            let target = recovery.into_recovery_stop(control.recovery_operation()?).map_err(debug)?;
-            return Err(control.stop_recovery_with_history(
-                target, Some(history), &deadline, &mut time,
-            )?);
-        }
-        // These are immutable original-history selectors, after full guarded
-        // Ready verification. They cannot create a missing Message or Finish,
-        // reconcile an uncertain effect, or demand a newer numerical cursor.
-        match finishing {
-            Some(previous) => recovery.recorded_finish(
-                previous, actor.request, inputs.generation, &inputs.request,
-            ),
-            None => recovery.recorded_message(
-                actor.request, inputs.generation, &inputs.request,
-            ),
-        }.map_err(debug)?;
-        deadline.check(time())?;
-        if control.recovery_pending_peer()? {
-            let target = recovery.into_recovery_stop(control.recovery_operation()?).map_err(debug)?;
-            return Err(control.stop_recovery_with_history(
-                target, Some(history), &deadline, &mut time,
-            )?);
-        }
-        let (host, roles) = recovery.finish().map_err(debug)?;
-        // Guarded recovery reissues the original complete role inventory. This
-        // service retains only Stop and evaluator custody, never policy consent.
-        drop(roles.oversight.policy_governor);
+        let (host, reviewer, evaluator) = if let Some(source) = &mut custody {
+            let (host, reviewer, evaluator) = source.recover(&config, &inputs, selected,
+                Some(self), Some((actor.request, finishing)), &mut control, &deadline, &mut time)?;
+            let Some(evaluator) = evaluator else {
+                return source.finish_capture(source.capture_evaluation(&host), Err(
+                    "original historical recovery supplied no evaluator".into()));
+            };
+            (host, reviewer, evaluator)
+        } else {
+            let (expected, anchor) = plain.expect("ordinary native recovery was preflighted");
+            let (recovery, pending) = recovery::ready(
+                &config, &inputs, selected, &expected, &self.settings.protocol, anchor,
+                &mut control, &deadline, &mut time,
+            )?;
+            if pending {
+                let target = recovery.into_recovery_stop(control.recovery_operation()?).map_err(debug)?;
+                return Err(control.stop_recovery_with_history(
+                    target, Some(history), &deadline, &mut time,
+                )?);
+            }
+            // These are immutable original-history selectors, after full guarded
+            // Ready verification. They cannot create a missing Message or Finish,
+            // reconcile an uncertain effect, or demand a newer numerical cursor.
+            match finishing {
+                Some(previous) => recovery.recorded_finish(
+                    previous, actor.request, inputs.generation, &inputs.request,
+                ),
+                None => recovery.recorded_message(
+                    actor.request, inputs.generation, &inputs.request,
+                ),
+            }.map_err(debug)?;
+            deadline.check(time())?;
+            if control.recovery_pending_peer()? {
+                let target = recovery.into_recovery_stop(control.recovery_operation()?).map_err(debug)?;
+                return Err(control.stop_recovery_with_history(
+                    target, Some(history), &deadline, &mut time,
+                )?);
+            }
+            let (host, roles) = recovery.finish().map_err(debug)?;
+            // Guarded recovery reissues the original complete role inventory. This
+            // service retains only Stop and evaluator custody, never policy consent.
+            drop(roles.oversight.policy_governor);
+            (host, roles.oversight.human, roles.evaluator)
+        };
         let checked: Result<(), String> = (|| {
             if !host.generated_text_stream_required().map_err(debug)?
                 || !host.publication_guard_required()
@@ -110,17 +173,20 @@ impl Selection {
             Ok(())
         })();
         if let Err(error) = checked {
-            return history.retain(&host, Err(error));
+            return Archives::capture(&host, history, custody.as_ref()).finish(Err(error));
         }
         // Gateway transfer adds no journal event. Retain this exact successor
         // even if transfer fails; no actor port escapes the evaluation service.
-        let captured = history.capture(&host)?;
+        let captured = Archives::capture(&host, history, custody.as_ref());
+        if let Err(error) = captured.check() {
+            return captured.finish(Err(error));
+        }
         let (port, supervisor) = match host.into_generated_text_actor_gateway() {
             Ok(gateway) => gateway,
-            Err(error) => return history.finish_capture(Ok(captured), Err(debug(error))),
+            Err(error) => return captured.finish(Err(debug(error))),
         };
         drop(port);
-        let reviewer = roles.oversight.human;
+        drop(captured);
         let mut driver = FileSupervisedDriver::new(supervisor);
         let outcome: Result<(), String> = (|| {
             deadline.check(time())?;
@@ -128,7 +194,7 @@ impl Selection {
                 return Ok(());
             }
             let service = evaluator::Service::start(
-                &self.peer, actor, roles.evaluator, &driver, &deadline,
+                &self.peer, actor, evaluator, &driver, &deadline,
             )?;
             control.install_evaluator(Some(service));
             while control.has_live_evaluator() && deadline.check(time()).is_ok() {
@@ -148,6 +214,9 @@ impl Selection {
             service.retire();
         }
         drop(control);
-        history.retain_driver(&driver, outcome)
+        match driver.supervisor().host() {
+            Ok(host) => Archives::capture(&host, history, custody.as_ref()).finish(outcome),
+            Err(error) => crate::workflow::continuation::checkpoint::combine(outcome, Err(debug(error))),
+        }
     }
 }

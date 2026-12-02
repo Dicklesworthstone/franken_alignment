@@ -518,8 +518,19 @@ fn topology_grammar_refuses_missing_custody_and_unsupported_compositions_before_
     evaluated.extend(["--evaluation-recovery", "floors"].map(str::to_owned));
     let (remaining, _) = mediated::take_option(&evaluated).unwrap();
     assert!(evaluation::take_options(&remaining).unwrap().1.is_some());
+    for index in (4..=evaluated.len()).step_by(2) {
+        let mut args = evaluated.clone();
+        args.insert(index, "--evaluate-only".into());
+        let (remaining, source) = mediated::take_option(&args).unwrap();
+        assert!(source.is_some());
+        assert!(evaluation::take_options(&remaining).unwrap().1.is_some());
+    }
     evaluated.push("--evaluate-only".into());
-    assert!(mediated::take_option(&evaluated).is_err());
+    for extra in [vec!["--after-message", "91"], vec!["--evaluate-only"], vec!["--recovery-requirements", "policy"]] {
+        let mut bad = evaluated.clone();
+        bad.extend(extra.into_iter().map(str::to_owned));
+        assert!(mediated::take_option(&bad).is_err());
+    }
     open.extend(["--after-message".into(), "91".into(), "--finish-after-message".into(), "91".into()]);
     assert!(mediated::take_option(&open).is_err());
 }

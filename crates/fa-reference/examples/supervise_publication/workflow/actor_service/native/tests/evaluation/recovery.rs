@@ -147,7 +147,7 @@ pub(super) fn stopping(reviewer: &PeerProfile) -> std::thread::JoinHandle<StopCo
     })
 }
 
-fn prepared_mediated(root: &Root) -> Original {
+pub(super) fn prepared_mediated(root: &Root) -> Original {
     let (config, native) = topology_tests::pending_selected(root, false, true);
     let before = FileOversight::read_publication(&config.store, &config.profile).unwrap();
     Original {

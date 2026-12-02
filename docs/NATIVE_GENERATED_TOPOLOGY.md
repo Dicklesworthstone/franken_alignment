@@ -224,6 +224,28 @@ On creation or anchored recovery, add both `--andon ANDON_PROFILE` and `--evalua
 
 On recovery, also pass `--evaluation-recovery REQUIREMENTS` with the exact original protocol, accounting configuration and current window inventory supplied via the Andon profile. Each journal, control and authority floor must meet both the evaluation requirements and the paired topology checkpoint. The service advances one original event at a time and checks Stop through Ready. Successful recovery issues fresh evaluator, human and topology roles after the same Fence. A pending generation, new Message or new Finish uses the original cumulative budgets. An already recorded request with an evaluator selection refuses live work and retains the acknowledged pair.
 
+### Assess a recorded native Message or Finish after shutdown
+
+Pass `--evaluate-only` to the evaluated `serve-open` or `serve-open-checked`
+command with the original recipe, both v2 source/history inputs, both new
+archive destinations and the complete evaluation requirements. Select a
+recorded Finish with `--finish-after-message PREVIOUS_REQUEST`. The actor
+profile identifies the recorded request. The evaluator peer retains its own
+authentication, disclosure and assessment budgets.
+
+At Ready the restored native cursor verifies the recorded release and its
+generation before acknowledging the recovery Fence. Stop can preempt both
+selection and finalization. The historical service opens only the Stop and
+evaluator sockets. It loads the original numerical recipe for verification
+and leaves the decoder paused.
+
+The original unbound observer carries spent checks and read bytes through
+the Fence, independent assessments and any terminal Stop. The two successor
+archives must cover that same acknowledged cut. A missing record before Fence
+leaves the canonical history untouched. After Fence both archive destinations
+are attempted even when evaluator startup or one export fails. Supply the
+successor pair for a later recovery.
+
 This single-request composition excludes governor, operator,
 precheck and resident-sequence selections, held-out joint publication, change
 feeds and snapshot fallback. The complete grammar rejects unsupported selections

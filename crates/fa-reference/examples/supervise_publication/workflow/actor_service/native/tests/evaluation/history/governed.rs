@@ -201,7 +201,7 @@ fn retired_native_governor_allows_delayed_original_labels_without_new_authority_
         assert!(original.config.programs.is_empty());
         let ready = root.0.join("history.ready");
         let result = evaluation.serve_history(
-            original.config, (&actor, &reviewer), original.native, None, &history, None,
+            original.config, (&actor, &reviewer), original.native, None, &history, None, None,
             || {
                 assert!(!actor.socket.exists());
                 assert!(!reviewer.socket(91).exists());
@@ -318,7 +318,7 @@ fn governed_historical_expectations_refuse_before_fence_and_never_refund_origina
         ).unwrap();
         fs::remove_file(original.config.source.path()).unwrap();
         let result = evaluation.serve_history(
-            original.config, (&actor, &reviewer), original.native, None, &history, None,
+            original.config, (&actor, &reviewer), original.native, None, &history, None, None,
             || {
                 assert!(!actor.socket.exists());
                 assert!(!reviewer.socket(actor.request).exists());
@@ -452,7 +452,7 @@ fn governed_historical_stop_precedes_missing_request_and_retains_original_policy
     let mut calls = 0;
     let mut client = None;
     let error = evaluation.serve_history(
-        original.config, (&actor, &reviewer), original.native, None, &history, None,
+        original.config, (&actor, &reviewer), original.native, None, &history, None, None,
         || {
             let at_ready = calls == total + 2;
             calls += 1;
