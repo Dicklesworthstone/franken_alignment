@@ -1,9 +1,6 @@
 use super::*;
-use crate::workflow::actor_service::NativePolicyReplay;
-use fa_reference::action::consequence::{
-    gate::containment::session::policy::{Policy, Predicate},
-    policy_campaign::ReplayLimits,
-};
+use fa_reference::strict_json::{self, Limits};
+use std::path::Path;
 
 #[test]
 fn native_policy_comparison_requires_the_paired_cut_and_preserves_the_store() {
@@ -25,26 +22,45 @@ fn native_policy_comparison_requires_the_paired_cut_and_preserves_the_store() {
     let pending = config.store.join("delivery.pending");
     fs::write(&pending, b"separately retained staging").unwrap();
     fs::remove_file(config.source.path()).unwrap();
-    let (mut args, path) = replay_arguments(&root, &root.0.join("history-1.bin"), checkpoint(&root, 1).last_operation());
-    let compare = |args: &[String]| {
-        let candidate = Policy::new(config.profile.delivery.policy.generation() + 1,
-            vec![Predicate::PayloadAtMost(0)]).unwrap();
-        NativePolicyReplay::admit(args, &config)?.read(&config, candidate,
-            ReplayLimits { cases: 16, input_bytes: 1_048_576 }, || Ok(()))
-    };
-    assert!(compare(&args).is_err(), "omitted topology accepted mediated history");
+    let anchor = root.0.join("history-1.bin");
+    let saved = checkpoint(&root, 1);
+    let source = root.0.join("source-1.bin");
+    let archives = [anchor.as_path(), source.as_path()];
+    let original_archives = archives.map(|path| fs::read(path).unwrap());
+    let (mut args, path) = replay_arguments(&root, &config, &anchor, saved.last_operation());
+
+    assert_refused(&args);
     args.extend(["--topology-profile".into(), path.display().to_string()]);
-    let (cut, comparison) = compare(&args).unwrap();
-    assert_eq!(cut.executions, 1);
-    assert_eq!(cut.revision, checkpoint(&root, 1).history_anchor().revision());
-    assert_eq!(comparison.cases().len(), 2);
-    assert_eq!(comparison.newly_blocked().len(), 2);
+    assert_comparison(&args, &saved);
+    assert_eq!(archives.map(|path| fs::read(path).unwrap()), original_archives);
     assert_eq!(fs::read(canonical).unwrap(), before);
     assert_eq!(fs::read(pending).unwrap(), b"separately retained staging");
+    assert!(!config.source.path().exists());
     assert!(!root.0.join("absent-graph").exists());
+    assert!(!root.0.join("absent-inventory").exists());
 }
 
-fn replay_arguments(root: &Root, anchor: &std::path::Path, last_operation: u64) -> (Vec<String>, PathBuf) {
+fn replay_arguments(
+    root: &Root, config: &Config, anchor: &Path, last_operation: u64,
+) -> (Vec<String>, PathBuf) {
+    let supervisor = root.0.join("supervisor.json");
+    let candidate = root.0.join("candidate.json");
+    let template = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/supervised_publication.json"));
+    let document = template
+        .replace("/operator/publication-store", config.store.to_str().unwrap())
+        .replace("/operator/evidence.json", config.source.path().to_str().unwrap())
+        .replace("696e697469616c", "");
+    fs::write(&supervisor, document).unwrap();
+    let decoded = Config::read(&supervisor).unwrap();
+    crate::config::assert_oversight_profiles_eq(&decoded.profile, &config.profile);
+    assert_eq!(decoded.source_policy, config.source_policy);
+    assert_eq!(decoded.store, config.store);
+    assert_eq!(decoded.source.path(), config.source.path());
+    fs::write(&candidate, br#"{
+        "schema_version":"fa.policy-replay-request/1","expected_policy_generation":1,
+        "limits":{"cases":16,"input_bytes":1048576,"output_bytes":1048576},
+        "candidate":{"generation":2,"nodes":[{"op":"payload_at_most","maximum":0}]}
+    }"#).unwrap();
     let path = root.0.join("historical-topology.json");
     fs::write(&path, format!(r#"{{
         "schema_version":"fa.mediated-submit/2",
@@ -55,43 +71,67 @@ fn replay_arguments(root: &Root, anchor: &std::path::Path, last_operation: u64) 
     }}"#, root.0.join("initial.json").display(), root.0.join("initial-inventory.json").display(),
         root.0.join("source-1.bin").display(), root.0.join("absent-graph").display(),
         root.0.join("absent-inventory").display(), last_operation + 1)).unwrap();
-    let args = vec!["policy-replay".into(), root.0.join("supervisor.json").display().to_string(),
-        root.0.join("candidate.json").display().to_string(), "--native-text".into(),
+    let args = vec!["policy-replay".into(), supervisor.display().to_string(),
+        candidate.display().to_string(), "--native-text".into(),
         root.0.join("recipe.json").display().to_string(), "--history-anchor".into(),
         anchor.display().to_string()];
     (args, path)
 }
 
+fn assert_refused(args: &[String]) {
+    let mut output = Vec::new();
+    assert!(crate::command_with_output(args.to_vec(), &mut output).is_err());
+    assert!(output.is_empty());
+}
+
+fn assert_comparison(args: &[String], expected: &TopologyCheckpoint) {
+    let mut output = Vec::new();
+    crate::command_with_output(args.to_vec(), &mut output).unwrap();
+    let document = strict_json::parse(&output, Limits::default()).unwrap();
+    assert_eq!(document.get("schema_version").unwrap().as_str(), Some("fa.policy-replay/1"));
+    let report = document.get("knowledge").unwrap().get("value").unwrap();
+    let cut = report.get("cut").unwrap();
+    assert_eq!(cut.get("journal_revision").unwrap().as_u64(), Some(expected.history_anchor().revision()));
+    assert_eq!(cut.get("executions").unwrap().as_u64(), Some(1));
+    assert_eq!(report.get("authority").unwrap().as_str(), Some("not_issued"));
+    assert_eq!(report.get("policy_changed").unwrap().as_bool(), Some(false));
+    assert_eq!(report.get("case_count").unwrap().as_u64(), Some(2));
+    let blocked = report.get("newly_blocked").unwrap().as_array().unwrap();
+    assert_eq!(blocked.len(), 2);
+    for kind in ["proposal", "review"] {
+        assert!(blocked.iter().any(|id| id.get("kind").unwrap().as_str() == Some(kind)));
+    }
+}
+
 pub(in super::super) fn check_accounted(
-    root: &Root, config: &Config, anchor: &std::path::Path, accounting: &std::path::Path,
+    root: &Root, config: &Config, anchor: &Path, accounting: &Path,
     saved: &TopologyCheckpoint,
 ) {
-    let (mut args, path) = replay_arguments(root, anchor, saved.last_operation());
+    let (mut args, path) = replay_arguments(root, config, anchor, saved.last_operation());
     args.extend(["--topology-profile".into(), path.display().to_string()]);
-    let candidate = Policy::new(config.profile.delivery.policy.generation() + 1,
-        vec![Predicate::PayloadAtMost(0)]).unwrap();
-    let limits = ReplayLimits { cases: 16, input_bytes: 1_048_576 };
-    let compare = |args: &[String]| NativePolicyReplay::admit(args, config)?
-        .read(config, candidate.clone(), limits, || Ok(()));
-    assert!(compare(&args).is_err(), "unselected accounting contract accepted");
+    let source = root.0.join("source-1.bin");
+    let archives = [anchor, source.as_path()];
+    let original_archives = archives.map(|path| fs::read(path).unwrap());
+    let canonical = config.store.join("delivery.bin");
+    let original = fs::read(&canonical).unwrap();
+    assert_refused(&args);
+    assert_eq!(fs::read(&canonical).unwrap(), original);
     let floors = root.0.join("policy-replay-floors.json");
     let minimum = saved.minimum();
     fs::write(&floors, format!(r#"{{"schema":"fa.native-evaluation-recovery/1","minimum":{{"journal_revision":{},"control_sequence":{},"authority_epoch":{}}}}}"#,
         minimum.journal_revision, minimum.control_sequence, minimum.authority_epoch)).unwrap();
     args.extend(["--andon".into(), accounting.display().to_string(), "--evaluation-recovery".into(), floors.display().to_string()]);
-    let canonical = config.store.join("delivery.bin");
-    let original = fs::read(&canonical).unwrap();
     let valid = fs::read_to_string(&floors).unwrap();
     let raised = valid.replace(&format!("\"journal_revision\":{}", minimum.journal_revision),
         &format!("\"journal_revision\":{}", minimum.journal_revision + 1));
     assert_ne!(raised, valid);
     fs::write(&floors, raised).unwrap();
-    assert!(compare(&args).is_err(), "unmet evaluator floor accepted");
+    assert_refused(&args);
     assert_eq!(fs::read(&canonical).unwrap(), original);
     fs::write(&floors, valid).unwrap();
-    let (cut, report) = compare(&args).unwrap();
+    assert_comparison(&args, saved);
     assert_eq!(fs::read(canonical).unwrap(), original);
-    assert_eq!(cut.revision, minimum.journal_revision);
-    assert_eq!(cut.executions, 1);
-    assert_eq!(report.newly_blocked().len(), 2);
+    assert_eq!(archives.map(|path| fs::read(path).unwrap()), original_archives);
+    assert!(!root.0.join("absent-graph").exists());
+    assert!(!root.0.join("absent-inventory").exists());
 }
