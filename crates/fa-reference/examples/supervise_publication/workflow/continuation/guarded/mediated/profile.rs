@@ -81,6 +81,19 @@ impl Selection {
         paths
     }
 
+    pub(crate) fn historical_input_paths(&self) -> Vec<&Path> {
+        let mut paths = vec![self.initial.topology.as_path(), self.initial.inventory.as_path()];
+        match &self.basis {
+            Basis::Manual { current, .. } => paths.extend([current.topology.as_path(), current.inventory.as_path()]),
+            Basis::Checkpoint(path) => paths.push(path.as_path()),
+        }
+        paths
+    }
+
+    pub(crate) fn next_input_paths(&self) -> [&Path; 2] {
+        [self.next.topology.as_path(), self.next.inventory.as_path()]
+    }
+
     pub(crate) fn read(path: &Path) -> Result<Self, String> {
         Self::read_with_reader(path, &mut crate::config::read_regular)
     }

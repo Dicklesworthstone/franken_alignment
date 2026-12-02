@@ -313,6 +313,19 @@ impl FileGeneratedSourceRecovery {
         Ok(())
     }
 
+    /// Require the absence of a topology contract before replaying the first
+    /// event. A caller selecting unmediated history cannot accept an owner
+    /// whose topology was installed and subsequently withdrawn.
+    pub fn require_unmediated(self) -> Result<Self, JournalError> {
+        if self.progress().replayed_events != 0 || self.status != FileGeneratedSourceRecoveryStatus::Replaying {
+            return Err(Error::WrongState.into());
+        }
+        if self.events.iter().any(|event| matches!(event, Event::Mediation(_))) {
+            return Err(Error::Binding.into());
+        }
+        Ok(self)
+    }
+
     /// Compare every retained current-policy case on the completed numerical
     /// reconstruction. An unfinished or failed replay cannot produce a report.
     /// The selected source, decoder, tokenizer and publication checks still

@@ -275,6 +275,7 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
     let root = Root::new();
     let mut config = configured(&root);
     if mediated { config.profile.delivery.total = 4096; }
+    let replay_config = (mediated && approve).then(|| topology_tests::configured_at(&root, 0));
     if hold { hold_program(&mut config, &root); }
     let native = inputs(&root, &config);
     let (actor, reviewer) = profiles(&root, &config);
@@ -355,6 +356,10 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
         ).unwrap();
         assert_eq!(checkpoint.history_anchor(), &anchor);
         assert!(checkpoint.work().checks >= if approve { 2 } else { 1 });
+        if let Some(config) = &replay_config {
+            topology_tests::policy_replay::check_accounted(&root, config, history.output().unwrap(),
+                &accounting_path, &checkpoint);
+        }
         let graph = checkpoint.expected().graph();
         let requirement = FileTopologyRequirement {
             initial: graph.clone(), current: graph.clone(), available: checkpoint.available(),

@@ -590,3 +590,22 @@ fn replay_survives_reopen_and_round_trips_every_closed_candidate_predicate() {
             .unwrap();
     assert_eq!(actual, expected);
 }
+
+#[test]
+fn native_accounting_options_require_one_complete_pair_and_topology() {
+    let base = ["policy-replay", "config", "candidate", "--native-text", "recipe",
+        "--history-anchor", "anchor"];
+    for options in [
+        &["--topology-profile", "topology", "--andon", "accounting"][..],
+        &["--topology-profile", "topology", "--evaluation-recovery", "floors"],
+        &["--andon", "accounting", "--evaluation-recovery", "floors"],
+        &["--topology-profile", "topology", "--topology-profile", "another"],
+        &["--topology-profile", "--andon"],
+    ] {
+        let args: Vec<_> = base.iter().chain(options.iter()).map(|s| (*s).to_owned()).collect();
+        let mut output = Vec::new();
+        assert_eq!(command_with_elapsed(&args, &mut || panic!("invalid options reached replay"), &mut output),
+            Err(USAGE.into()));
+        assert!(output.is_empty());
+    }
+}

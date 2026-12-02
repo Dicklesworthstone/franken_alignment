@@ -19,7 +19,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const USAGE: &str = "usage: supervise_publication policy-replay CONFIG CANDIDATE_JSON [--native-text RECIPE --history-anchor INPUT [--publication-profile PROFILE]]";
+const USAGE: &str = "usage: supervise_publication policy-replay CONFIG CANDIDATE_JSON [--native-text RECIPE --history-anchor INPUT [--publication-profile PROFILE] [--topology-profile V2_PROFILE [--andon PROFILE --evaluation-recovery FLOORS]]]";
 const DEADLINE: &str = "policy replay deadline reached; no report was emitted";
 
 pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), String> {
@@ -40,12 +40,20 @@ fn command_with_elapsed(
                 && command == "policy-replay"
                 && recipe == "--native-text"
                 && anchor == "--history-anchor"
-                && (rest.is_empty() || (rest.len() == 2 && rest[0] == "--publication-profile")) =>
+                && rest.len() % 2 == 0 =>
         {
-            if args.iter().enumerate().any(|(index, value)| {
-                matches!(index, 1 | 2 | 4 | 6 | 8)
-                    && (value.is_empty() || value.starts_with("--"))
-            }) {
+            let mut seen = std::collections::BTreeSet::new();
+            if [&args[1], &args[2], &args[4], &args[6]].iter()
+                .any(|value| value.is_empty() || value.starts_with("--"))
+                || rest.chunks_exact(2).any(|pair| {
+                    !matches!(pair[0].as_str(), "--publication-profile" | "--topology-profile"
+                        | "--andon" | "--evaluation-recovery")
+                        || pair[1].is_empty() || pair[1].starts_with("--")
+                        || !seen.insert(pair[0].as_str())
+                })
+                || seen.contains("--andon") != seen.contains("--evaluation-recovery")
+                || (seen.contains("--andon") && !seen.contains("--topology-profile"))
+            {
                 return Err(USAGE.into());
             }
             true

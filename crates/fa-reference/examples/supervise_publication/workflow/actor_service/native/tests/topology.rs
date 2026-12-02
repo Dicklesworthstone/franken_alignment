@@ -28,7 +28,7 @@ fn graph(generation: u64) -> String {
         "gates":[2],"check_edge_budget":{MAX_CHECK_EDGE_VISITS},"source_limits":{{"checks":32,"read_bytes":{reads}}}}}"#)
 }
 
-fn configured_at(root: &Root, epoch: u64) -> Config {
+pub(super) fn configured_at(root: &Root, epoch: u64) -> Config {
     let mut config = configured(root);
     config.profile.delivery.total = 4096;
     config.programs = native_programs_at_epoch(root, epoch);
@@ -534,3 +534,6 @@ fn topology_grammar_refuses_missing_custody_and_unsupported_compositions_before_
     open.extend(["--after-message".into(), "91".into(), "--finish-after-message".into(), "91".into()]);
     assert!(mediated::take_option(&open).is_err());
 }
+
+#[path = "topology/policy_replay.rs"]
+pub(super) mod policy_replay;

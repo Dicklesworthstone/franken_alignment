@@ -32,6 +32,27 @@ pub(in super::super) struct Requirements {
 }
 
 impl Requirements {
+    /// Keep the stronger floor on each coordinate from the evaluator and the
+    /// exact source checkpoint before admitting the numerical replay.
+    pub(in super::super) fn begin_mediated(
+        &self,
+        settings: &andon_settings::Settings,
+        config: &Config,
+        inputs: &Inputs,
+        selected: GeneratedSourceProfile,
+        source: &crate::workflow::continuation::guarded::mediated::profile::History,
+        anchor: &FileHistoryAnchor,
+    ) -> Result<FileMediatedAndonGeneratedSourceRecovery, String> {
+        let requirements = Requirements { minimum: source.minimum(anchor, self.minimum)? };
+        let expected = requirements.expected(settings, config, inputs, &selected)?;
+        FileOversight::begin_open_mediated_andon_guarded_generated_text_stream_from_source_anchored(
+            &config.store, config.profile.clone(), &expected, &source.requirement,
+            &inputs.decoder, &inputs.tokenizer, selected, &settings.protocol, anchor,
+        ).and_then(|run| run.require_recovery_reserve(
+            fa_reference::action::consequence::delivery::persistent::RecoveryReserve::terminal(),
+        )).map_err(debug)
+    }
+
     pub(in super::super) fn read(path: &Path) -> Result<Self, String> {
         Self::decode(&read_regular(path, MAX_BYTES)?)
     }
@@ -231,15 +252,8 @@ impl Selection {
         source: &crate::workflow::continuation::guarded::mediated::profile::History,
         anchor: &FileHistoryAnchor,
     ) -> Result<FileMediatedAndonGeneratedSourceRecovery, String> {
-        let requirements = self.recovery.as_ref().ok_or(super::USAGE)?;
-        let requirements = Requirements { minimum: source.minimum(anchor, requirements.minimum)? };
-        let expected = requirements.expected(&self.settings, config, inputs, &selected)?;
-        FileOversight::begin_open_mediated_andon_guarded_generated_text_stream_from_source_anchored(
-            &config.store, config.profile.clone(), &expected, &source.requirement,
-            &inputs.decoder, &inputs.tokenizer, selected, &self.settings.protocol, anchor,
-        ).and_then(|run| run.require_recovery_reserve(
-            fa_reference::action::consequence::delivery::persistent::RecoveryReserve::terminal(),
-        )).map_err(debug)
+        self.recovery.as_ref().ok_or(super::USAGE)?
+            .begin_mediated(&self.settings, config, inputs, selected, source, anchor)
     }
 
     /// The same locked original source replay checks the independent anchor,

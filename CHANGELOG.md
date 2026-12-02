@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01 · Replay and assess native publications under their retained topology
+
+Native policy replay can require an exact topology checkpoint and history anchor, with the original Andon contract and independently selected recovery floors when applicable. The comparison includes retained proposals and reviews and issues no publication or review role. Historical evaluation can assess a recorded Message or Finish under the same topology custody. Resident native publication carries the original source spending through successive Message and Finish requests and anchored recovery. Regression tests are present. Remote compilation and runtime qualification remain pending.
+
 ## 2026-12-01 · Independently evaluate governed resident forecasts
 
 The resident learned service can retain its separate evaluator when policy governance and forecasting are both required. Creation and anchored recovery check the original prediction domain, evaluator and accounting contract for raw-residual or owned K/V prediction. New publications require a forecast under the effective policy. Service regressions cover a policy change and independent evaluation across requests. Remote execution remains pending.

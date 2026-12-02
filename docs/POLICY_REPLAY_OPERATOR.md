@@ -105,6 +105,31 @@ evaluator, reviewer, governor or effect authority. A stale or mismatched
 selection, busy store, failed event, missing asset or incompatible anchor
 yields no successful report.
 
+### Compare a topology-checked native publication
+
+For a mediated native journal, pass the v2 submit profile and the independently
+retained history anchor from the same cut. The profile supplies the original
+topology and inventory and the saved source checkpoint. Its `next` paths may
+be absent. Omit the checkpoint output field for a comparison.
+
+```sh
+supervise_publication policy-replay CONFIG CANDIDATE_JSON \
+  --native-text RECIPE --history-anchor HISTORY \
+  --topology-profile TOPOLOGY_SUBMIT_V2
+```
+
+For a native journal with Andon accounting, also supply
+`--andon ANDON_PROFILE --evaluation-recovery RECOVERY_FLOORS`. The original
+evaluator protocol, windows, optional joint policy and minimum revisions must
+match the selected accounting contract. If publication used simple checked
+limits, supply its original `--publication-profile PROFILE` too.
+
+The topology checkpoint must cover the exact event extent of the locked journal.
+A newer journal suffix, an archive from another cut, missing accounting inputs or
+an omitted topology profile causes the command to fail. The comparison returns
+the same report as ordinary native replay and leaves source spending, approvals,
+the journal and staging files intact.
+
 ## Candidate request
 
 The committed fixture illustrates a stricter payload limit for the ordinary
