@@ -1,5 +1,11 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Evaluate topology-checked native publication in the live service
+
+Single-request native creation now accepts the independent evaluator and Andon profiles together with a topology profile. The evaluator receives its role from the same atomic creation that installs the graph, source and decoder. The service keeps the original finite assessment period after a final Hold, the separate human approval for release and the final topology check. The paired source checkpoint and history anchor cover any acknowledged late assessment.
+
+Regression definitions cover generated publication, an independently assessed benign Hold and an evaluator socket colliding with the checkpoint output. Remote compilation and execution remain pending.
+
 ## 2026-12-01 · Retain native topology with independent evaluation and Andon
 
 Original source-bound native generation now installs evaluation, optional joint

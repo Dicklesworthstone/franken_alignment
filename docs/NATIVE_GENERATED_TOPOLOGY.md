@@ -220,7 +220,9 @@ files, resampling, refreshing time or starting helper/human review. Recorded
 Dispatching or Unknown requests refuse this receipt path and retain the exact
 Fence pair for explicit recovery; the service does not silently reconcile them.
 
-This single-request composition excludes evaluator/Andon, governor, operator,
+On creation, add both `--andon ANDON_PROFILE` and `--evaluator-profile EVALUATOR_PROFILE` to retain the original independent evaluator alongside the topology observer. The selected accounting identity, windows and optional joint policy belong to the same first image. After the final review, the evaluator can discover and label its case under the original time and candidate limits. The topology checkpoint and history anchor include that assessment. Evaluation profiles and the evaluator socket must have separate paths from all topology inputs and outputs.
+
+This single-request composition excludes governor, operator,
 precheck and resident-sequence selections, held-out joint publication, change
 feeds and snapshot fallback. The complete grammar rejects unsupported selections
 before opening configuration, sockets or a durable owner. The original native

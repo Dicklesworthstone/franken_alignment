@@ -42,7 +42,7 @@ fn history(config: &Config, root: &Root, previous: Option<u64>, next: u64) -> an
     ).unwrap().admit(config, previous.is_some()).unwrap().unwrap()
 }
 
-fn creation(root: &Root) -> PathBuf {
+pub(super) fn creation(root: &Root) -> PathBuf {
     for name in ["initial.json", "live-1.json"] {
         fs::write(root.0.join(name), graph(1)).unwrap();
     }
@@ -198,7 +198,7 @@ fn pending(root: &Root, extra_after_capture: bool) -> (Config, Inputs) {
     let mut control = Control::new(&config, 91, None).unwrap();
     let deadline = Deadline { logical: ElapsedTick(10_000), started: Instant::now(), wall: Duration::from_secs(10) };
     let profile = bootstrap::selection(&config, &native, None).unwrap();
-    let (host, reviewer) = custody.start(&config, &native, profile, &mut control, &deadline,
+    let (host, reviewer, _) = custody.start(&config, &native, profile, None, &mut control, &deadline,
         &mut || ElapsedTick(1000)).unwrap();
     let (_, supervisor) = host.into_generated_text_actor_gateway().unwrap();
     let mut driver = FileSupervisedDriver::new(supervisor);
@@ -428,7 +428,7 @@ fn original_recovery_stop_retains_both_archives_even_after_its_acknowledgment_de
         let mut custody = mediated::Custody::admit(&config, &selected, Some(&retained)).unwrap();
         let original = bootstrap::selection(&config, &native, None).unwrap();
         let deadline = Deadline { logical: ElapsedTick(10_000), started: Instant::now(), wall: Duration::from_secs(10) };
-        let error = custody.start(&config, &native, original, &mut control, &deadline, &mut || {
+        let error = custody.start(&config, &native, original, None, &mut control, &deadline, &mut || {
             let stopped = FileOversight::read_publication(&store, &profile).is_ok_and(|state| state.stop.is_some());
             ElapsedTick(if late && stopped { 20_000 } else { 1001 })
         }).err().expect("sealed recovery Stop issues no live owner");
@@ -455,7 +455,7 @@ fn poisoned_native_persistence_cannot_export_the_last_healthy_cut_as_current_cus
     let mut control = Control::new(&config, 91, None).unwrap();
     let deadline = Deadline { logical: ElapsedTick(10_000), started: Instant::now(), wall: Duration::from_secs(10) };
     let original = bootstrap::selection(&config, &native, None).unwrap();
-    let (host, reviewer) = custody.start(&config, &native, original, &mut control, &deadline,
+    let (host, reviewer, _) = custody.start(&config, &native, original, None, &mut control, &deadline,
         &mut || ElapsedTick(1000)).unwrap();
     let (_, supervisor) = host.into_generated_text_actor_gateway().unwrap();
     let mut driver = FileSupervisedDriver::new(supervisor);
@@ -492,6 +492,11 @@ fn topology_grammar_refuses_missing_custody_and_unsupported_compositions_before_
         let error = command_with_clock(&args, None, || panic!("unsupported grammar sampled time"), &mut Vec::new()).unwrap_err();
         assert!(error.starts_with("native topology requires"), "{error}");
     }
+    let mut evaluated = base.clone();
+    evaluated.extend(["--andon", "accounting", "--evaluator-profile", "evaluator"].map(str::to_owned));
+    let (remaining, source) = mediated::take_option(&evaluated).unwrap();
+    assert!(source.is_some());
+    assert!(evaluation::take_options(&remaining).unwrap().1.is_some());
     assert!(mediated::take_option(&base[..base.len() - 2]).is_err());
     let mut open = base;
     open[0] = "serve-open".into();

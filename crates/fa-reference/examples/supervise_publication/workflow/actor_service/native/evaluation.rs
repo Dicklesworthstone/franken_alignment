@@ -265,12 +265,34 @@ impl Selection {
         Ok(())
     }
 
+    pub(super) fn check_topology_paths(&self, paths: &[&Path]) -> Result<(), String> {
+        let reserved = self.inputs.iter().map(PathBuf::as_path)
+            .chain(std::iter::once(self.peer.socket_path()))
+            .map(operator::resolve).collect::<Result<Vec<_>, _>>()?;
+        for path in paths {
+            let path = operator::resolve(path)?;
+            if reserved.iter().any(|other| overlaps(&path, other)) {
+                return Err("native evaluation contracts or socket overlap topology custody".into());
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn create(
         &self,
         config: &Config,
         inputs: &Inputs,
         selected: GeneratedSourceProfile,
     ) -> Result<(FileOversight, FileHumanReviewer, FileIndependentEvaluator), String> {
+        let evaluation = self.creation_config()?;
+        let (host, roles) = FileOversight::create_generated_text_stream_from_source_evaluated(
+            &config.store, config.profile.clone(), inputs.decoder.clone(),
+            inputs.tokenizer.clone(), selected, evaluation,
+        ).map_err(debug)?;
+        Ok((host, roles.oversight.human, roles.evaluator))
+    }
+
+    pub(super) fn creation_config(&self) -> Result<FileGeneratedEvaluationConfig, String> {
         if self.recovery.is_some() || self.policy_requirements.is_some() || self.evaluate_only {
             return Err(USAGE.into());
         }
@@ -279,11 +301,6 @@ impl Selection {
         if let Some(joint) = self.settings.joint {
             evaluation = evaluation.with_joint(joint).map_err(debug)?;
         }
-        evaluation = evaluation.with_andon(self.settings.config.clone()).map_err(debug)?;
-        let (host, roles) = FileOversight::create_generated_text_stream_from_source_evaluated(
-            &config.store, config.profile.clone(), inputs.decoder.clone(),
-            inputs.tokenizer.clone(), selected, evaluation,
-        ).map_err(debug)?;
-        Ok((host, roles.oversight.human, roles.evaluator))
+        evaluation.with_andon(self.settings.config.clone()).map_err(debug)
     }
 }

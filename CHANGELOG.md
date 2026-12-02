@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 · Evaluate topology-checked native publication in the live service
+
+- Accept the independent evaluator and Andon profiles on native topology creation. The original host installs the graph, generated source and accounting together and retains the final post-review topology check.
+- Check evaluator and topology custody paths before binding sockets. Retain the final assessment and source spending at the same history cut.
+
 ## 2026-12-01 · Compose native topology with original evaluation and Andon
 
 - Atomically bind original generated source, optional marginal/joint accounting

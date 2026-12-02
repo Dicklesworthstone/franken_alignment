@@ -271,9 +271,10 @@ fn observed_requirements(
     ).unwrap()
 }
 
-fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Option<bool>) {
+fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Option<bool>, mediated: bool) {
     let root = Root::new();
     let mut config = configured(&root);
+    if mediated { config.profile.delivery.total = 4096; }
     if hold { hold_program(&mut config, &root); }
     let native = inputs(&root, &config);
     let (actor, reviewer) = profiles(&root, &config);
@@ -323,11 +324,14 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
         })
     });
     let mut output = ReferenceOutput { bytes: Vec::new(), sender: Some(sender) };
-    let result = serve_lifecycle_with_evaluation(
+    let topology = mediated.then(|| topology::Selection::read(
+        &config, &topology_tests::creation(&root), false, Some(&history), publication,
+    ).unwrap());
+    let result = serve_lifecycle_with_topology(
         config, (&actor, &reviewer), native,
         (false, publication, None, finish::Intent::Existing),
         Services { operator: None, precheck: None, history: Some(&history), evaluation: Some(&evaluation) },
-        crate::workflow::clock, &mut output,
+        topology.as_ref(), crate::workflow::clock, &mut output,
     );
     fs::write(root.0.join("service.finished"), b"same original service ended").unwrap();
     assert!(result.is_ok(), "{result:?}");
@@ -341,9 +345,26 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
         assert!(!reviewer.socket(91).exists(), "Hold never obtains a human effect key");
     }
     let anchor = archive::load(&root.0.join("retained.anchor")).unwrap();
-    let saved = FileOversight::read_andon_guarded(
-        &store, &profile, &expected, &accounting.protocol, &anchor,
-    ).unwrap();
+    let saved = if mediated {
+        use fa_reference::action::consequence::delivery::persistent::observed::{
+            driver::topology::checkpoint::{TopologyCheckpoint, MAX_TOPOLOGY_CHECKPOINT_BYTES},
+            guarded::mediated::FileTopologyRequirement,
+        };
+        let checkpoint = TopologyCheckpoint::read_trusted(
+            &mut fs::File::open(root.0.join("source-1.bin")).unwrap(), MAX_TOPOLOGY_CHECKPOINT_BYTES,
+        ).unwrap();
+        assert_eq!(checkpoint.history_anchor(), &anchor);
+        assert!(checkpoint.work().checks >= if approve { 2 } else { 1 });
+        let graph = checkpoint.expected().graph();
+        let requirement = FileTopologyRequirement {
+            initial: graph.clone(), current: graph.clone(), available: checkpoint.available(),
+        };
+        FileOversight::read_mediated_andon_guarded(
+            &store, &profile, &expected, &requirement, &accounting.protocol, &anchor,
+        )
+    } else {
+        FileOversight::read_andon_guarded(&store, &profile, &expected, &accounting.protocol, &anchor)
+    }.unwrap();
     let generated = FileOversight::read_decoder_text_progress(
         &store, &profile, &decoder, &tokenizer, 7,
     ).unwrap();
@@ -402,26 +423,55 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
 
 #[test]
 fn generated_allow_still_requires_the_original_independent_human_key() {
-    for approve in [false, true] { run_assessed(false, approve, false, None); }
+    for approve in [false, true] { run_assessed(false, approve, false, None, false); }
 }
 
 #[test]
 fn feed_checked_publication_preserves_human_decisions_and_late_independent_assessment() {
     for fallback in [false, true] {
         for approve in [false, true] {
-            run_assessed(false, approve, false, Some(fallback));
+            run_assessed(false, approve, false, Some(fallback), false);
         }
     }
 }
 
 #[test]
 fn final_generated_hold_remains_assessable_with_the_original_two_candidate_allowance() {
-    run_assessed(true, false, false, None);
+    run_assessed(true, false, false, None, false);
 }
 
 #[test]
 fn original_stop_preempts_a_partial_evaluator_frame_after_generated_hold() {
-    run_assessed(true, false, true, None);
+    run_assessed(true, false, true, None, false);
+}
+
+#[test]
+fn mediated_generation_preserves_final_review_and_accounts_for_a_delayed_benign_hold() {
+    run_assessed(false, true, false, None, true);
+    run_assessed(true, false, false, None, true);
+}
+
+#[test]
+fn topology_checkpoint_and_evaluator_socket_must_have_separate_custody_before_binding() {
+    let root = Root::new();
+    let config = configured(&root);
+    let native = inputs(&root, &config);
+    let (actor, reviewer) = profiles(&root, &config);
+    let (mut evaluation, history, _) = selected(&root, &config, &actor, std::process::id() + 1);
+    let topology = topology::Selection::read(
+        &config, &topology_tests::creation(&root), false, Some(&history), None,
+    ).unwrap();
+    evaluation.peer.socket = root.0.join("source-1.bin");
+    let store = config.store.clone();
+    let error = serve_lifecycle_with_topology(
+        config, (&actor, &reviewer), native, (false, None, None, finish::Intent::Existing),
+        Services { operator: None, precheck: None, history: Some(&history), evaluation: Some(&evaluation) },
+        Some(&topology), || panic!("overlap sampled time"), &mut Vec::new(),
+    ).unwrap_err();
+    assert!(error.contains("overlap topology custody"), "{error}");
+    assert!(!store.exists());
+    assert!(!actor.socket.exists());
+    assert!(!evaluation.peer.socket_path().exists());
 }
 
 #[test]

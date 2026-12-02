@@ -145,6 +145,9 @@ where
         let mut paths: Vec<_> = args[1..option].iter().map(Path::new).collect();
         paths.push(Path::new(&args[option + 1]));
         evaluation.check_inputs(&paths)?;
+        if let Some(topology) = &topology {
+            topology.check_evaluation(evaluation)?;
+        }
     }
     let inputs = recipe::load_with_path_check(
         Path::new(&args[option + 1]),
@@ -532,12 +535,15 @@ where
     check_profiles(&config, actor, reviewer_profile)?;
     if let Some(selected) = topology_selection {
         if operator_selection.is_some() || precheck_selection.is_some()
-            || evaluation_selection.is_some() || credibility.is_some()
+            || (open && evaluation_selection.is_some()) || credibility.is_some()
         {
             return Err("native topology cannot omit an independently selected unsupported guard or service".into());
         }
         publication.map(PublicationProfile::simple_limits).transpose()?;
         selected.check_mode(open)?;
+        if let Some(evaluation) = evaluation_selection {
+            selected.check_evaluation(evaluation)?;
+        }
         selected.check(&config, actor, reviewer_profile, history_selection)?;
     }
     if let Some(selected) = operator_selection {
@@ -594,12 +600,11 @@ where
         None
     };
     let (mut host, reviewer, evaluator_role) = if let Some(custody) = &mut topology_custody {
-        let (host, reviewer) = custody.start(
-            &config, &inputs, selected,
+        custody.start(
+            &config, &inputs, selected, evaluation_selection,
             recovery_control.as_mut().expect("selected native topology owns Stop"),
             &deadline, &mut time,
-        )?;
-        (host, reviewer, None)
+        )?
     } else if let Some(evaluation) = evaluation_selection {
         let (host, reviewer, role) = if open {
             evaluation.open(
