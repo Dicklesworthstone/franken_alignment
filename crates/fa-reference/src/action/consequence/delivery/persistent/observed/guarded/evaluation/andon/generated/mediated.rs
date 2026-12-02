@@ -1,5 +1,10 @@
 //! Exact native numerical, evaluation, Andon and topology recovery together.
 //! One original replay and finalizer; no summaries, replacement owner or grants.
+use crate::action::consequence::{
+    delivery::persistent::FileDeliverySnapshot,
+    gate::containment::session::policy::Policy,
+    policy_campaign::{PolicyReplayReport, ReplayLimits},
+};
 use super::{
     ByteBpe, Error, EvaluationProtocol, FileAndonRecoveryRequirements,
     FileDecoderConfig, FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
@@ -188,6 +193,19 @@ impl FileMediatedAndonGeneratedSourceRecovery {
             &self.protocol, None, Some(&self.topology),
         )?;
         Ok(())
+    }
+
+    /// Compare the entire retained current-policy corpus after the selected
+    /// topology and all accounting requirements pass. The original numerical
+    /// cursor rechecks the canonical bytes and releases its lock without a
+    /// recovery Fence, staging cleanup, or live roles.
+    pub fn finish_policy_replay(
+        self,
+        candidate: Policy,
+        limits: ReplayLimits,
+    ) -> Result<(FileDeliverySnapshot, PolicyReplayReport), JournalError> {
+        self.check_ready()?;
+        self.inner.finish_policy_replay(candidate, limits)
     }
 
     pub fn recorded_message(&self, request: u64, generation: u64, expected: &TextGenerationRequest)

@@ -181,7 +181,24 @@ fn actual_native_publication_keeps_independent_labels_and_final_topology_veto() 
         let anchor = host.history_anchor().unwrap();
         let report = host.credibility_report().unwrap();
         let ledger = host.andon_ledger().unwrap().clone();
+        let before_replay = host.inspect();
         drop(host);
+        let reopen = || begin(&root, false, &expected, &topology, &anchor).unwrap();
+        let candidate = Policy::new(2, vec![Predicate::PayloadAtMost(0)]).unwrap();
+        let limits = crate::action::consequence::policy_campaign::ReplayLimits {
+            cases: 16, input_bytes: 1_048_576,
+        };
+        assert!(matches!(reopen().finish_policy_replay(candidate.clone(), limits),
+            Err(JournalError::Contract(Error::Incomplete))));
+        let canonical = root.store().join(storage::CANONICAL);
+        let original = fs::read(&canonical).unwrap();
+        let mut replay = reopen();
+        ready(&mut replay);
+        let (cut, comparison) = replay.finish_policy_replay(candidate, limits).unwrap();
+        assert_eq!(cut, before_replay);
+        assert_eq!(comparison.cases().len(), 2);
+        assert_eq!(comparison.newly_blocked().len(), 2);
+        assert_eq!(fs::read(&canonical).unwrap(), original);
         let mut run = begin(&root, false, &expected, &topology, &anchor).unwrap();
         ready(&mut run);
         assert!(run.recorded_message(91, 7, &request(b"ab", 2)).is_ok());

@@ -1,5 +1,10 @@
 //! Native source-bound generation with the original independently held topology.
 //! One first image, one anchored numerical replay and one original recovery fence.
+use crate::action::consequence::{
+    delivery::persistent::FileDeliverySnapshot,
+    gate::containment::session::policy::Policy,
+    policy_campaign::{PolicyReplayReport, ReplayLimits},
+};
 use super::{
     AuthorityGraph, FileMediatedRequirements, FileMediatedRoles, FileOversight,
     FileOversightProfile, FileOversightRoles, JournalError,
@@ -283,6 +288,19 @@ impl FileMediatedGeneratedSourceRecovery {
             profile, self.inner.verified_guarded_machine()?, events, &self.expected,
         )?;
         Ok(())
+    }
+
+    /// Compare the entire retained current-policy corpus after the selected
+    /// topology and all accounting requirements pass. The original numerical
+    /// cursor rechecks the canonical bytes and releases its lock without a
+    /// recovery Fence, staging cleanup, or live roles.
+    pub fn finish_policy_replay(
+        self,
+        candidate: Policy,
+        limits: ReplayLimits,
+    ) -> Result<(FileDeliverySnapshot, PolicyReplayReport), JournalError> {
+        self.check_ready()?;
+        self.inner.finish_policy_replay(candidate, limits)
     }
 
     /// Bind an original Message's raw recipe without exposing text or authority.

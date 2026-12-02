@@ -256,3 +256,7 @@ fixtures establish no deployment isolation or detector effectiveness claim.
 Required compilation, runtime tests, formatting, Clippy and the complete gate
 remain pending until the repository's RCH launcher is available. No production
 qualification or Beads gate is closed by this increment.
+
+## Compare candidate policies on a recovered cut
+
+Both sealed native topology recovery cursors expose `finish_policy_replay`. It consumes a Ready cursor and returns the historical publication snapshot and the candidate policy comparison across the full retained current-policy corpus. The cursor checks the selected topology and accounting contracts and confirms the canonical bytes again before releasing the store. The comparison preserves the original effects, charges, staging file and approval state. It issues no recovery Fence or live roles.
