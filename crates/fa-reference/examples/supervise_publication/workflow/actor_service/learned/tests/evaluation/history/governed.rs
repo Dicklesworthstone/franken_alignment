@@ -1,6 +1,8 @@
 //! Late truth remains attached to its original learned case after promotion.
 //! Fixture inference proves custody and accounting behavior, not model quality.
 use super::*;
+use crate::workflow::actor_service::learned::{prediction, tests::forecast};
+use fa_reference::action::consequence::delivery::persistent::observed::guarded::evaluation::andon::learned::predictive::FileAndonPredictor;
 use fa_reference::action::consequence::{
     delivery::persistent::{
         governance::PolicyUpdate, observed::guarded::FileCampaignRequirement,
@@ -32,8 +34,28 @@ struct Governed {
 }
 
 fn seed(root: &Root, hold: bool, joint: bool) -> Governed {
+    seed_with_forecast(root, hold, joint, None)
+}
+
+fn original_predictor(loaded: &Loaded) -> Option<FileAndonPredictor> {
+    let generation = &loaded.generation;
+    generation.required_pre_output_forecast().cloned().map(FileAndonPredictor::Raw)
+        .or_else(|| generation.required_owned_pre_output_forecast().cloned().map(FileAndonPredictor::Owned))
+}
+
+fn seed_with_forecast(root: &Root, hold: bool, joint: bool, owned: Option<bool>) -> Governed {
     let mut config = configured(root);
     let path = fixture::write(root, if hold { b"hold".as_slice() } else { b"allow".as_slice() });
+    if let Some(owned) = owned {
+        let file = forecast::install(root, &path, owned, 60_000);
+        let raw = fs::read_to_string(&file).unwrap();
+        let bootstrap = POLICY.replace("\"generation\":2", "\"generation\":1")
+            .replace("\"maximum\":256", "\"maximum\":512");
+        let domain = format!(r#""schema":"fa.learned-forecast/5","reset":"disabled","terminal_stop":null,"progressive":null,"policy_domain":[{bootstrap},{POLICY}]"#);
+        let declared = raw.replace(r#""schema":"fa.learned-forecast/1""#, &domain);
+        assert_ne!(declared, raw);
+        fs::write(file, declared).unwrap();
+    }
     evidence(root, &config, 1, true, false);
     let mut loaded = recipe::load(&path, &config, true).unwrap();
     loaded.expected_campaigns = Some(campaigns());
@@ -44,23 +66,29 @@ fn seed(root: &Root, hold: bool, joint: bool) -> Governed {
     );
     let settings = andon_settings::Settings::read(&accounting).unwrap();
     let guards = recovery::requirements(&config, &loaded).guards;
-    // Both roles must originate in one acknowledged first image. The live CLI
-    // remains deliberately unselected; the native composition already exists.
-    let (mut host, roles) = match settings.joint {
-        Some(joint) => FileOversight::create_joint_andon_guarded_with_learned_generation_reserved(
-            &config.store, config.profile.clone(), &guards, None,
-            settings.protocol.clone(), joint, &settings.config,
-            loaded.generation.clone(), RecoveryReserve::terminal(),
-        ),
-        None => FileOversight::create_andon_guarded_with_learned_generation_reserved(
-            &config.store, config.profile.clone(), &guards, None,
-            settings.protocol.clone(), &settings.config,
-            loaded.generation.clone(), RecoveryReserve::terminal(),
-        ),
-    }.unwrap();
-    let governor = roles.oversight.policy_governor.expect("original campaign governor");
-    let reviewer = roles.oversight.human;
-    let evaluator = roles.evaluator;
+    let (mut host, reviewer, governor, evaluator, observer) = if let Some(predictor) = original_predictor(&loaded) {
+        let (host, roles) = FileOversight::create_predictive_andon_guarded_with_learned_generation_reserved(
+            &config.store, config.profile.clone(), &guards, None, predictor, settings.protocol.clone(),
+            settings.joint, &settings.config, loaded.generation.clone(), RecoveryReserve::terminal(),
+        ).unwrap();
+        (host, roles.oversight.human, roles.oversight.policy_governor.unwrap(),
+            roles.evaluator.unwrap(), Some(roles.consistency_observer))
+    } else {
+        let (host, roles) = match settings.joint {
+            Some(joint) => FileOversight::create_joint_andon_guarded_with_learned_generation_reserved(
+                &config.store, config.profile.clone(), &guards, None,
+                settings.protocol.clone(), joint, &settings.config,
+                loaded.generation.clone(), RecoveryReserve::terminal(),
+            ),
+            None => FileOversight::create_andon_guarded_with_learned_generation_reserved(
+                &config.store, config.profile.clone(), &guards, None,
+                settings.protocol.clone(), &settings.config,
+                loaded.generation.clone(), RecoveryReserve::terminal(),
+            ),
+        }.unwrap();
+        (host, roles.oversight.human, roles.oversight.policy_governor.unwrap(), roles.evaluator, None)
+    };
+    let mut forecast = observer.map(|observer| prediction::Session::new(loaded.request, observer));
     host.register_andon_window(host.revision(), AndonBudget {
         window: 2, start: 100, end: 200, false_stops_allowed: 2, cost_per_stop: 9,
     }).unwrap();
@@ -70,8 +98,8 @@ fn seed(root: &Root, hold: bool, joint: bool) -> Governed {
     let mut wire = ActorWire::new(port);
     let limit = deadline();
     let mut control = Control::new(&config, loaded.request, None).unwrap();
-    assert!(generate(&mut driver, &reviewer, &mut config, &mut control,
-        &limit, &mut || ElapsedTick(1000)).unwrap());
+    assert!(generate_selected(&mut driver, &reviewer, &mut config, &mut control,
+        &limit, &mut || ElapsedTick(1000), forecast.as_mut()).unwrap());
     submit(&mut driver, &mut wire, &mut config, &loaded, &limit,
         &mut || ElapsedTick(1000)).unwrap();
     let reviewed = review::run(driver, &mut config, &loaded, &reviewer,
@@ -150,9 +178,12 @@ fn invocation(root: &Root, seeded: &Governed, pid: u32) -> (Vec<String>, PathBuf
 
 #[test]
 fn governed_learned_history_labels_old_policy_cases_without_reviving_live_work() {
-    for (hold, joint) in [(false, false), (true, false), (true, true)] {
+    for (hold, joint, predictor) in [
+        (false, false, None), (true, false, None), (true, true, None),
+        (false, false, Some(false)), (true, true, Some(true)),
+    ] {
         let root = Root::new();
-        let seeded = seed(&root, hold, joint);
+        let seeded = seed_with_forecast(&root, hold, joint, predictor);
         let original = &seeded.historical.original;
         let actor = peers::actor_profile(&root, &original.config, 1);
         let reviewer = fixture::peers(&root, &original.config);
@@ -176,10 +207,30 @@ fn governed_learned_history_labels_old_policy_cases_without_reviving_live_work()
         let saved = archive::load(&root.0.join("governed-history.anchor")).unwrap();
         let settings = andon_settings::Settings::read(&accounting).unwrap();
         let expected = independent_requirements(&original.config, &original.loaded, &settings, 2);
-        let (host, roles) = FileOversight::open_andon_guarded_anchored_with_learned_generation(
-            &original.config.store, original.config.profile.clone(), &expected,
-            &settings.protocol, &original.loaded.generation, &saved,
-        ).unwrap();
+        let host = if let Some(predictor) = original_predictor(&original.loaded) {
+            let (host, _roles) = FileOversight::open_predictive_andon_guarded_anchored_with_learned_generation(
+                &original.config.store, original.config.profile.clone(), &expected, &settings.protocol,
+                &predictor, &original.loaded.generation, &saved,
+            ).unwrap();
+            let forecast = host.action_consistency_snapshot().unwrap();
+            assert_eq!(forecast.evidence.samples(), 1);
+            assert!(forecast.pending_attempt.is_none() && !forecast.coverage_lost);
+            let FileRequestDisposition::Admitted { attempt, .. } = host.request_status(1).unwrap().disposition
+                else { panic!("historical forecast lost the original request") };
+            let generation = match predictor {
+                FileAndonPredictor::Raw(_) => host.action_consistency_observation(attempt).unwrap()
+                    .prediction().policy_generation(),
+                FileAndonPredictor::Owned(_) => host.learned_action_consistency_observation(attempt).unwrap()
+                    .prediction().policy_generation(),
+            };
+            assert_eq!(generation, 1);
+            host
+        } else {
+            FileOversight::open_andon_guarded_anchored_with_learned_generation(
+                &original.config.store, original.config.profile.clone(), &expected,
+                &settings.protocol, &original.loaded.generation, &saved,
+            ).unwrap().0
+        };
         assert_eq!(saved.revision(), original.before.revision + 3);
         assert_eq!(host.current_policy().unwrap(), &candidate());
         assert_eq!(host.learned_generation_inspection().unwrap().numerical,
@@ -207,7 +258,6 @@ fn governed_learned_history_labels_old_policy_cases_without_reviving_live_work()
         assert_eq!(field(&case, &["knowledge", "value", "case_evidence_root_hex"]).as_str(),
             Some(evidence.as_str()));
         assert_eq!(fs::read(&original.anchor).unwrap(), input);
-        drop(roles);
         drop(host);
         for path in ["evidence.json", "native-roster.json", "helper-weights.safetensors",
             "model.json", "weights.safetensors"] {
@@ -272,6 +322,38 @@ fn governed_learned_history_requires_exact_policy_campaigns_floors_and_original_
         assert!(!reviewer.socket(1).exists());
         assert!(!crate::workflow::control::socket_path(&reviewer, 1).exists());
         assert!(!evaluator::Settings::read(&root.0.join("evaluator.json")).unwrap().socket_path().exists());
+    }
+}
+
+#[test]
+fn predictive_governed_history_checks_the_domain_forecast_and_campaign_before_fencing() {
+    let root = Root::new();
+    let seeded = seed_with_forecast(&root, false, false, Some(true));
+    let original = &seeded.historical.original;
+    let (args, _) = invocation(&root, &seeded, std::process::id().checked_add(100_000).unwrap());
+    let forecast_path = root.0.join("forecast.json");
+    let forecast = fs::read_to_string(&forecast_path).unwrap();
+    let recipe = fs::read_to_string(&seeded.recipe).unwrap();
+    let input = fs::read(&original.anchor).unwrap();
+    fs::write(original.config.store.join("delivery.pending"), b"retain staging on refusal").unwrap();
+    let before = files(&original.config.store);
+    forget_live_inputs(&root);
+    // Even an otherwise valid forecast covering both policies must match the
+    // original budget. The sealed cursor independently checks the campaign.
+    for (path, changed) in [
+        (&forecast_path, forecast.replace("\"maximum\":256", "\"maximum\":255")),
+        (&forecast_path, forecast.replace("\"max_predictions\":8", "\"max_predictions\":7")),
+        (&seeded.recipe, recipe.replace("\"cases\":16", "\"cases\":17")),
+    ] {
+        fs::write(&forecast_path, &forecast).unwrap();
+        fs::write(&seeded.recipe, &recipe).unwrap();
+        assert_ne!(fs::read_to_string(path).unwrap(), changed);
+        fs::write(path, changed).unwrap();
+        assert!(command_with_clock(&args, None, || ElapsedTick(1000)).is_err());
+        assert_eq!(files(&original.config.store), before);
+        assert_eq!(fs::read(&original.anchor).unwrap(), input);
+        assert!(!root.0.join("governed-history.anchor").exists());
+        assert!(!root.0.join("evaluator.sock").exists());
     }
 }
 

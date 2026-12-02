@@ -642,8 +642,8 @@ sequence, a final Finish is selected in the manifest. Historical `--evaluate-onl
 supports the same exact source/history pair through the unbound observer as
 described below. Required raw/owned prediction uses the complete combined cursor.
 Qualified helper-weight promotion retains the same predictor and source custody
-under its separate paid grant. Predictive campaigns and separate held-out
-publication qualification remain excluded.
+under its separate paid grant. For predictive campaigns, use the governed
+resident or historical evaluation selections described below.
 
 ## Evaluate recorded learned history
 
@@ -696,8 +696,12 @@ This uses the same explicit `--evaluate-only` command above. It requires no new
 campaign approval or governor service. Complete replay checks the selected
 policy and guard inventory before the sole recovery Fence; omitted campaigns,
 a changed policy or bounds, advanced floors and a rolled-back journal refuse.
-The recovered governor role is discarded before the independent evaluator is
-served. Live learned evaluation retains its existing campaign restrictions.
+The historical service discards the recovered governor handle before serving
+the independent evaluator. For raw and owned forecasts, provide the original
+forecast recipe with its declared policy domain. That domain must match the
+bootstrap and recovered effective policies. A changed forecast budget or
+campaign contract fails before the recovery Fence. A late assessment retains
+the policy generation recorded on the original forecast.
 
 Cases recorded under a previous policy remain discoverable and independently
 labelable after a real policy promotion and service shutdown. Their original
@@ -770,8 +774,9 @@ Resident learned creation and anchored suffix recovery can also
 Select a separate governor, an operator with explicit numerical policy-promotion
 allowance, and the creation campaign profile or complete recovered policy/campaign
 expectations. This explicit composition accepts marginal `/1` or joint `/2`
-accounting and nonpredictive recipes without a held-out publication guard,
-including their original optional topology custody. Joint creation installs its
+accounting, including the original optional topology custody. Recipes may
+require raw or owned forecasts when every entry declares the same complete
+policy domain. This composition requires an absent held-out publication guard. Joint creation installs its
 complete original policy atomically with the campaign guard; anchored recovery
 requires that same independently selected policy before Fence. One native owner
 issues and retains both independent roles.

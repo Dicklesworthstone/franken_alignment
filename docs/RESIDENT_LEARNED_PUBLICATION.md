@@ -157,7 +157,8 @@ explicit numerical replay funding, the same operator can
 [promote qualified helper weights](LIVE_CREDIBILITY_PROMOTION.md#retain-required-forecasts-in-the-live-service)
 at a settled forecast boundary. The original observer and finite grant survive
 the handoff; later Message/Finish requests need fresh forecasts and publication
-keys at the new authority epoch. Predictive campaigns remain excluded.
+keys at the new authority epoch. Campaigns additionally require the explicit
+governor, promotion grant and forecast policy domain described below.
 See
 [required prediction with learned evaluation](LIVE_ANDON_EVALUATION.md#keep-required-prediction-with-learned-evaluation)
 for single-request, continuation and historical modes and the qualification
@@ -214,7 +215,7 @@ See [topology profiles and recovery custody](MEDIATED_LEARNED_ANDON.md#use-the-l
 
 ### Keep evaluation active during policy governance
 
-A nonpredictive resident sequence can keep its original independent evaluator
+A resident sequence can keep its original independent evaluator
 and Andon accounting active while a separate governor approves campaigns and a
 separate operator promotes policy:
 
@@ -235,8 +236,10 @@ bundle issues both independent custodians. No request handoff or policy change
 reopens the journal or issues a replacement role.
 
 This composition accepts marginal `fa.native-andon-operator/1` or explicitly
-selected joint `fa.native-andon-operator/2` accounting with nonpredictive recipes
-without a held-out joint publication guard. Joint creation installs the complete
+selected joint `fa.native-andon-operator/2` accounting. Recipes may require
+raw or owned forecasts. Each predictive entry must declare the same exact
+policy domain before model weights load. A recipe-level held-out joint
+publication guard requires separate qualification. Joint creation installs the complete
 original `JointPromotionPolicy` in the same first image as the campaign,
 evaluation and numerical contracts, including when topology is selected. It
 does not create prior qualification. A separately selected, numerically funded

@@ -463,7 +463,15 @@ impl Selection {
         let actor = actor.ok_or(USAGE)?;
         self.check_operator_joint(services.0)?;
         mediated::check_selection(loaded, continuing)?;
-        predictive::check_selection(loaded)?;
+        if usage == Use::History && loaded.expected_campaigns.is_some() {
+            // /2 supplies the effective policy and exact original campaign limits.
+            // Bind the predictor to both that policy and the independent bootstrap.
+            // The historical cursor checks the original recipe/guards before Fence;
+            // neither its governor nor its prediction observer starts a service.
+            learned_recovery::check_governed_prediction(loaded, Some(config))?;
+        } else {
+            predictive::check_selection(loaded)?;
+        }
         if ((finishing.is_some() || after_message.is_some()) && !continuing)
             || continuing != loaded.recovery_anchor.is_some()
             || continuing != self.history_input.is_some()

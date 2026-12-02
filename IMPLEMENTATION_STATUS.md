@@ -1,5 +1,9 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Evaluate earlier forecasts after policy promotion
+
+Historical learned evaluation now supports original raw or owned forecasts on a campaign-protected owner. The recovery recipe pins the effective policy, campaign limits and forecast domain. An independent evaluator can label the recorded request after shutdown while its historical forecast and policy generation remain attached. Regression coverage includes an approved release, a held release, and refusals for altered policy domains, forecast budgets and campaign limits. Remote execution remains pending.
+
 ## 2026-12-01 · Replay and assess native publications under their retained topology
 
 Native policy replay can require an exact topology checkpoint and history anchor, with the original Andon contract and independently selected recovery floors when applicable. The comparison includes retained proposals and reviews and issues no publication or review role. Historical evaluation can assess a recorded Message or Finish under the same topology custody. Resident native publication carries the original source spending through successive Message and Finish requests and anchored recovery. Regression tests are present. Remote compilation and runtime qualification remain pending.

@@ -105,6 +105,13 @@ supported. Labels keep each case's original generation across promotion and
 anchored recovery. This combination still excludes a recipe-level held-out
 joint publication guard.
 
+After shutdown, `--evaluate-only` can assess a recorded predictive campaign
+case. Supply the original forecast recipe, `fa.learned-recovery-policy/2`
+envelope, history anchor and evaluation contract. The recovered request keeps
+its original forecast and policy generation. The service exposes only the
+evaluator and authenticated Stop endpoints. See the [historical evaluation
+command](LIVE_ANDON_EVALUATION.md#evaluate-governed-learned-history-after-shutdown).
+
 Governed live reset and topology-control opportunities still require
 nonpredictive generation.
 
