@@ -413,3 +413,24 @@ fn withdrawn_round_above_the_sample_floor_withdraws_the_incident_until_exact_res
     assert_eq!(string(at(9, "incident"), "address"), string(at(15, "incident"), "address"));
     assert_eq!(at(9, "incident").get("proof_sets"), at(15, "incident").get("proof_sets"));
 }
+
+#[test]
+fn replay_refuses_to_reassign_a_previously_withdrawn_independent_canary() {
+    let input = std::str::from_utf8(HISTORY).unwrap().trim_end();
+    let prefix = input.strip_suffix('}').unwrap().trim_end().strip_suffix(']').unwrap();
+    let sample = r#"{"scope":"fa://example/run/run@1","address":"fa://example/round/current-first@1",
+        "occurred_at":5,"fact":{"kind":"consequence_round","effect_family":"tool.write",
+        "helper_generation":"fa://example/helper/helper@1","policy_generation":"fa://example/policy/policy@1",
+        "consequence":"continue","canary":{"lineage":"fa://example/profile/canary-campaign@1",
+        "origin":"fa://example/observation/sample-first@1"}}}"#;
+    let renamed = sample.replace("round/current-first", "round/different-round")
+        .replace("profile/canary-campaign", "profile/different-campaign")
+        .replace(r#""occurred_at":5"#, r#""occurred_at":15"#);
+    let with_round = |round: &str| format!(r#"{prefix},
+        {{"sequence":14,"closed":true,"changes":[{{"op":"retract","record":{sample}}}]}},
+        {{"sequence":15,"closed":true,"changes":[{{"op":"insert","record":{round}}}]}}]}}"#);
+    let reused = with_round(&renamed);
+    assert!(replay(reused.as_bytes()).unwrap_err().contains("cut 15: ConflictingRecord"));
+    let fresh = with_round(&renamed.replace("observation/sample-first", "observation/new-sample"));
+    assert_eq!(string(rows(&replay(fresh.as_bytes()).unwrap()).last().unwrap(), "row"), "complete");
+}

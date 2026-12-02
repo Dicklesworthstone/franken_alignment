@@ -104,8 +104,11 @@ the current interval begins; both windows share the exact effect/helper/policy
 group. Continue-rate increase uses checked integer cross-products, with inclusive
 comparison at the configured rational threshold and no floating-point rounding.
 
-Canary origin is globally unique in the retained source projection. Renaming its
-campaign or round cannot make a second sample. Outcomes come from the configured
+Each canary origin belongs to one round throughout the accepted history.
+Withdrawing the round removes its evidence from the current window and reserves
+the origin for exact restoration. Replaying an origin under a new round,
+campaign or policy generation refuses the entire boundary. A fresh round with
+its own independent origin remains admissible. Outcomes come from the configured
 evaluator identity and stay attached to the original occurrence window, even when
 the label arrives later. One censored label may resolve once; competing final
 labels or ambiguous same-boundary assessments refuse. Missing/censored outcomes,

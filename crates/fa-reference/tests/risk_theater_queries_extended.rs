@@ -264,6 +264,47 @@ fn one_original_canary_cannot_be_relabelled_as_a_new_campaign_sample() {
 }
 
 #[test]
+fn withdrawing_a_round_does_not_transfer_its_canary_origin_to_a_new_round() {
+    let records = drift_records();
+    let (mut engine, before) = history(&records, strict_drift_policy());
+    let original_history = engine.source_history().to_vec();
+    let original_round = records[3].clone();
+    let mut replacement = round("new-round", 10, Consequence::Continue, Some("sample-first"));
+    let HistoryFact::Consequence(ConsequenceFact::Round {
+        policy_generation, canary: Some(canary), ..
+    }) = &mut replacement.fact else { unreachable!() };
+    policy_generation.generation = Some(2);
+    canary.lineage = address(Noun::Profile, "new-campaign");
+
+    for reverse in [false, true] {
+        let mut changes = vec![
+            HistoryChange::Retract(original_round.clone()),
+            HistoryChange::Insert(replacement.clone()),
+        ];
+        if reverse { changes.reverse(); }
+        assert_eq!(engine.apply_frontier(&HistoryFrontier {
+            sequence: 10, closed: true, changes,
+        }), Err(QueryError::ConflictingRecord));
+        assert_eq!(engine.source_history(), original_history.as_slice());
+        assert_eq!(engine.snapshot(9).unwrap(), before);
+    }
+
+    let missing = engine.apply_frontier(&HistoryFrontier {
+        sequence: 10, closed: true, changes: vec![HistoryChange::Retract(original_round.clone())],
+    }).unwrap();
+    assert!(!missing.family(RiskTheaterFamily::ConsequenceDrift).complete);
+    replacement.occurred_at = 11;
+    assert_refused_atomically(&mut engine, 11, vec![replacement.clone()], QueryError::ConflictingRecord);
+    let HistoryFact::Consequence(ConsequenceFact::Round { canary: Some(canary), .. }) =
+        &mut replacement.fact else { unreachable!() };
+    canary.origin = address(Noun::Observation, "independent-new-sample");
+    let restored = apply(&mut engine, 11, &[replacement, original_round]);
+    let family = RiskTheaterFamily::ConsequenceDrift;
+    assert_eq!(restored.family(family).findings, before.family(family).findings);
+    assert_eq!(engine.verify_kernel().unwrap(), *restored.kernel());
+}
+
+#[test]
 fn final_label_conflict_is_atomic_even_outside_selected_comparison_windows() {
     let mut records = drift_records();
     if let HistoryFact::Consequence(ConsequenceFact::Round { canary, .. }) = &mut records[0].fact {

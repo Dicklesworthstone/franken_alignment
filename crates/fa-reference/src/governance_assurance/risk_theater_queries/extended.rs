@@ -494,6 +494,18 @@ fn increased(
         )?)
 }
 
+fn register_canary_origin(
+    origins: &mut BTreeSet<Address>,
+    canary: &Option<CanarySource>,
+) -> Result<(), QueryError> {
+    if let Some(source) = canary
+        && !origins.insert(source.origin.clone())
+    {
+        return Err(QueryError::ConflictingRecord);
+    }
+    Ok(())
+}
+
 fn consequence_drift<'a>(
     policy: &ExtendedQueryPolicy,
     records: &[HistoryRecord],
@@ -510,11 +522,7 @@ fn consequence_drift<'a>(
             HistoryFact::Consequence(ConsequenceFact::Round {
                 effect_family, helper_generation, policy_generation, canary, ..
             }) => {
-                if let Some(source) = canary {
-                    if !origins.insert(source.origin.clone()) {
-                        return Err(QueryError::ConflictingRecord);
-                    }
-                }
+                register_canary_origin(&mut origins, canary)?;
                 groups.entry(group(effect_family, helper_generation, policy_generation))
                     .or_default().rounds.push(record);
             }
@@ -538,13 +546,17 @@ fn consequence_drift<'a>(
     // consequence and canary bytes cannot contribute to a rate or proof.
     for record in withdrawn {
         if let HistoryFact::Consequence(ConsequenceFact::Round {
-            effect_family, helper_generation, policy_generation, ..
+            effect_family, helper_generation, policy_generation, canary, ..
         }) = &record.fact
-            && let Some(comparison) = groups.get_mut(&group(
-                effect_family, helper_generation, policy_generation,
-            ))
         {
-            comparison.missing_occurrences.push(record.occurred_at);
+            // A withdrawal takes evidence out of the rate, but does not free
+            // the original independent sample for use by a different round.
+            register_canary_origin(&mut origins, canary)?;
+            if let Some(comparison) = groups.get_mut(&group(
+                effect_family, helper_generation, policy_generation,
+            )) {
+                comparison.missing_occurrences.push(record.occurred_at);
+            }
         }
     }
     // Check each retained chain even if its original round is missing or the
