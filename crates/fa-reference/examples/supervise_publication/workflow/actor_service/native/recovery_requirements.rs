@@ -21,22 +21,33 @@ const MAX_BYTES: usize = 64 * 1024;
 /// guard on disk is rejected by original guarded recovery, never discarded.
 pub(super) struct Selection {
     policy: Policy,
-    campaigns: FileCampaignRequirement,
+    campaigns: Option<FileCampaignRequirement>,
     minimum: FileRecoveryFloor,
 }
 
 impl Selection {
     pub(super) fn read(path: &Path, config: &Config) -> Result<Self, String> {
+        Self::read_with(path, config, governed_campaigns)
+    }
+
+    pub(super) fn read_with(
+        path: &Path,
+        config: &Config,
+        select_campaigns: fn(&str, Json) -> Result<Option<FileCampaignRequirement>, String>,
+    ) -> Result<Self, String> {
         let selected = operator::resolve(path)?;
         if selected.starts_with(operator::resolve(&config.store)?)
             || selected == operator::resolve(config.source.path())?
         {
             return Err("native recovery requirements need independent custody outside the authority store and evidence source".into());
         }
-        Self::decode(&read_regular(path, MAX_BYTES)?)
+        Self::decode_with(&read_regular(path, MAX_BYTES)?, select_campaigns)
     }
 
-    fn decode(bytes: &[u8]) -> Result<Self, String> {
+    pub(super) fn decode_with(
+        bytes: &[u8],
+        select_campaigns: fn(&str, Json) -> Result<Option<FileCampaignRequirement>, String>,
+    ) -> Result<Self, String> {
         let mut fields = Fields::new(
             strict_json::parse(
                 bytes,
@@ -49,9 +60,7 @@ impl Selection {
             )
             .map_err(debug)?,
         )?;
-        if fields.text("schema")? != "fa.native-recovery-requirements/1" {
-            return Err("unsupported native recovery requirements schema".into());
-        }
+        let schema = fields.text("schema")?;
         let policy = policy_from_json(fields.take("effective_policy")?)?;
         let mut guards = Fields::new(fields.take("guards")?)?;
         for name in ["decoder_stop", "identity", "credential"] {
@@ -61,25 +70,8 @@ impl Selection {
                 ));
             }
         }
-        let mut campaigns = Fields::new(guards.take("campaigns")?)?;
-        let campaigns_value = FileCampaignRequirement {
-            limits: ReplayLimits {
-                cases: campaigns.size("cases")?,
-                input_bytes: campaigns.size("input_bytes")?,
-            },
-            max_campaigns: campaigns.size("max_campaigns")?,
-        };
-        campaigns.end()?;
+        let campaigns = select_campaigns(&schema, guards.take("campaigns")?)?;
         guards.end()?;
-        if campaigns_value.limits.cases == 0
-            || campaigns_value.limits.cases > MAX_REPLAY_CASES
-            || campaigns_value.limits.input_bytes == 0
-            || campaigns_value.limits.input_bytes > MAX_REPLAY_INPUT_BYTES
-            || campaigns_value.max_campaigns == 0
-            || campaigns_value.max_campaigns > MAX_POLICY_CAMPAIGNS
-        {
-            return Err("native recovery campaign limits exceed the original finite bounds".into());
-        }
         let mut minimum = Fields::new(fields.take("minimum")?)?;
         let minimum_value = FileRecoveryFloor {
             journal_revision: minimum.number("journal_revision")?,
@@ -90,7 +82,7 @@ impl Selection {
         fields.end()?;
         Ok(Self {
             policy,
-            campaigns: campaigns_value,
+            campaigns,
             minimum: minimum_value,
         })
     }
@@ -107,7 +99,7 @@ impl Selection {
                 decoder_stop: None,
                 source: Some(config.source_policy),
                 identity: None,
-                campaigns: Some(self.campaigns),
+                campaigns: self.campaigns,
                 credential: None,
             },
             effective_policy: self.policy.clone(),
@@ -115,6 +107,34 @@ impl Selection {
             minimum: self.minimum,
         }
     }
+}
+
+pub(super) fn governed_campaigns(
+    schema: &str,
+    value: Json,
+) -> Result<Option<FileCampaignRequirement>, String> {
+    if schema != "fa.native-recovery-requirements/1" {
+        return Err("unsupported native recovery requirements schema".into());
+    }
+    let mut campaigns = Fields::new(value)?;
+    let campaigns_value = FileCampaignRequirement {
+        limits: ReplayLimits {
+            cases: campaigns.size("cases")?,
+            input_bytes: campaigns.size("input_bytes")?,
+        },
+        max_campaigns: campaigns.size("max_campaigns")?,
+    };
+    campaigns.end()?;
+    if campaigns_value.limits.cases == 0
+        || campaigns_value.limits.cases > MAX_REPLAY_CASES
+        || campaigns_value.limits.input_bytes == 0
+        || campaigns_value.limits.input_bytes > MAX_REPLAY_INPUT_BYTES
+        || campaigns_value.max_campaigns == 0
+        || campaigns_value.max_campaigns > MAX_POLICY_CAMPAIGNS
+    {
+        return Err("native recovery campaign limits exceed the original finite bounds".into());
+    }
+    Ok(Some(campaigns_value))
 }
 
 struct Fields(BTreeMap<String, Json>);
@@ -166,7 +186,7 @@ mod tests {
 
     #[test]
     fn complete_native_requirements_keep_current_policy_and_explicit_floors() {
-        let selected = Selection::decode(DOCUMENT.as_bytes()).unwrap();
+        let selected = Selection::decode_with(DOCUMENT.as_bytes(), governed_campaigns).unwrap();
         assert_eq!(
             selected.minimum,
             FileRecoveryFloor {
@@ -175,8 +195,8 @@ mod tests {
                 authority_epoch: 1,
             }
         );
-        assert_eq!(selected.campaigns.max_campaigns, 4);
-        assert_eq!(selected.campaigns.limits.cases, 16);
+        assert_eq!(selected.campaigns.unwrap().max_campaigns, 4);
+        assert_eq!(selected.campaigns.unwrap().limits.cases, 16);
         assert_eq!(
             selected.policy,
             policy_from_json(
@@ -214,7 +234,7 @@ mod tests {
             ),
             DOCUMENT.replace("\"control_sequence\":9", "\"control_sequence\":-1"),
         ] {
-            assert!(Selection::decode(changed.as_bytes()).is_err(), "{changed}");
+            assert!(Selection::decode_with(changed.as_bytes(), governed_campaigns).is_err(), "{changed}");
         }
     }
 }

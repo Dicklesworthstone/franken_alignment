@@ -1,4 +1,6 @@
 //! Record the final disposition of a native Unknown attempt under its original recovery contract.
+#[path = "abandonment/requirements.rs"]
+mod requirements;
 #[path = "abandonment/unmediated.rs"]
 mod unmediated;
 use super::super::andon_settings;
@@ -6,7 +8,7 @@ use super::{
     Config, PublicationProfile, anchors, bootstrap, debug,
     evaluation::recovery::Requirements,
     historical_input::{ProtectedInput, finish_replay},
-    recipe, recovery_requirements, topology,
+    recipe, topology,
 };
 use crate::{
     recover_stop::guarded::abandonment::{read_request, report_generated},
@@ -143,7 +145,7 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
         Ok::<_, String>((history, output, identity))
     }).transpose()?;
     let governance = options.get("--recovery-requirements")
-        .map(|path| recovery_requirements::Selection::read(path, &config))
+        .map(|path| requirements::read(path, &config))
         .transpose()?;
     let accounting = match (options.get("--andon"), options.get("--evaluation-recovery")) {
         (Some(path), Some(floors)) => Some((

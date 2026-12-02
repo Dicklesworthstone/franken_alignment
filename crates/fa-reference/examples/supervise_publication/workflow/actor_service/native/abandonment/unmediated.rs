@@ -23,15 +23,15 @@ pub(super) fn finish(
     inputs: &Inputs,
     selected: GeneratedSourceProfile,
     anchor: &FileHistoryAnchor,
-    governance: Option<&recovery_requirements::Selection>,
+    requirements: Option<&recovery_requirements::Selection>,
     accounting: Option<&(andon_settings::Settings, Requirements)>,
     request: FileAbandonRequest,
     checkpoint: &mut impl FnMut() -> Result<(), String>,
 ) -> Result<FileAbandonedHistory, String> {
-    let governed = governance.map(|requirements| requirements.requirements(config, inputs));
+    let requirements = requirements.map(|selection| selection.requirements(config, inputs));
     if let Some((settings, floors)) = accounting {
         let expected =
-            floors.expected_selected(settings, config, inputs, &selected, governed.as_ref())?;
+            floors.expected_with_inventory(settings, config, inputs, &selected, requirements.as_ref())?;
         let run = FileOversight::begin_open_andon_guarded_generated_text_stream_from_source_anchored(
             &config.store, config.profile.clone(), &expected, &inputs.decoder,
             &inputs.tokenizer, selected, &settings.protocol, anchor,
@@ -42,7 +42,7 @@ pub(super) fn finish(
             |run| run.finish_abandoned_with_anchor(request),
         );
     }
-    let expected = governed.unwrap_or_else(|| FileRecoveryRequirements {
+    let expected = requirements.unwrap_or_else(|| FileRecoveryRequirements {
         guards: FileGuardSet {
             stream: Some(inputs.stream),
             decoder: Some(inputs.decoder.clone()),

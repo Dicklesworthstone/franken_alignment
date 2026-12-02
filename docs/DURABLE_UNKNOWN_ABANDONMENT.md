@@ -318,8 +318,12 @@ joint policy and minimum counters are checked before recording the disposition.
 For a journal created without topology, supply its saved history anchor. If
 campaign governance was installed, add `--recovery-requirements REQUIREMENTS`
 with the complete campaign inventory, full current policy and rollback floors.
-Andon requirements apply with or without topology. The command checks the
-independently supplied inventory before it can acknowledge a disposition.
+When a direct policy replacement changed a journal with no campaign guard,
+use the same flag with schema `fa.native-abandonment-requirements/1`. Supply
+the full effective policy, explicit null values for `campaigns`, `decoder_stop`,
+`identity` and `credential`, and the three minimum counters. Keep the original
+bootstrap policy in CONFIG. An outdated effective policy fails before the
+journal changes. Andon requirements apply with or without topology.
 
 The `fa.native-abandon-unknown-result/1` report gives the attempt, operation,
 acknowledged revision, amount still charged and separate success indicators

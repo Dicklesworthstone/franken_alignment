@@ -106,6 +106,23 @@ impl Requirements {
         selected: &GeneratedSourceProfile,
         governed: Option<&FileRecoveryRequirements>,
     ) -> Result<FileAndonRecoveryRequirements, String> {
+        if governed.is_some_and(|expected| expected.guards.campaigns.is_none()) {
+            return Err("evaluated native governance requires an independently selected campaign guard".into());
+        }
+        self.expected_with_inventory(settings, config, inputs, selected, governed)
+    }
+
+    /// The operator may explicitly select a directly replaced policy without
+    /// campaigns for a disposition. Every other native and Andon guard remains
+    /// independently bound, including both sets of rollback floors.
+    pub(in super::super) fn expected_with_inventory(
+        &self,
+        settings: &andon_settings::Settings,
+        config: &Config,
+        inputs: &Inputs,
+        selected: &GeneratedSourceProfile,
+        requirements: Option<&FileRecoveryRequirements>,
+    ) -> Result<FileAndonRecoveryRequirements, String> {
         let mut base = FileRecoveryRequirements {
             guards: FileGuardSet {
                 stream: Some(inputs.stream),
@@ -120,16 +137,13 @@ impl Requirements {
             credential_epoch: None,
             minimum: self.minimum,
         };
-        if let Some(governed) = governed {
+        if let Some(requirements) = requirements {
             let mut guards = base.guards.clone();
-            guards.campaigns = governed.guards.campaigns;
-            if guards.campaigns.is_none()
-                || governed.guards != guards
-                || governed.credential_epoch.is_some()
-            {
-                return Err("evaluated native governance requires its exact independently selected campaign and native guard inventory".into());
+            guards.campaigns = requirements.guards.campaigns;
+            if requirements.guards != guards || requirements.credential_epoch.is_some() {
+                return Err("evaluated native recovery requires its exact independently selected guard inventory".into());
             }
-            base = governed.clone();
+            base = requirements.clone();
             base.minimum = FileRecoveryFloor {
                 journal_revision: base.minimum.journal_revision.max(self.minimum.journal_revision),
                 control_sequence: base.minimum.control_sequence.max(self.minimum.control_sequence),
