@@ -122,7 +122,7 @@ pub use inspection::{
 mod journal_tail;
 pub use journal_tail::{
     FileJournalEventKind, FileJournalTailCursor, FileJournalTailEvent, FileJournalTailObservation,
-    FileJournalTailPage, FileJournalTailResult, FileSupervisorJournalTailGrant,
+    FileJournalTailPage, FileJournalTailResult, FileJournalTailStart, FileSupervisorJournalTailGrant,
     FileSupervisorJournalTailPort, MAX_JOURNAL_TAIL_CAPTURE_EVENTS, MAX_JOURNAL_TAIL_PAGE_EVENTS,
     MAX_JOURNAL_TAIL_QUERIES,
 };

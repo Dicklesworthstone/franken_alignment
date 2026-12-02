@@ -8,7 +8,7 @@ use super::{
     Write, connect_endpoint, emit_response, parse_response, request_frame,
 };
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
-    FileJournalEventKind, MAX_JOURNAL_TAIL_CAPTURE_EVENTS, MAX_JOURNAL_TAIL_PAGE_EVENTS,
+    FileJournalEventKind, FileJournalTailStart, MAX_JOURNAL_TAIL_CAPTURE_EVENTS, MAX_JOURNAL_TAIL_PAGE_EVENTS,
     MAX_JOURNAL_TAIL_QUERIES,
 };
 use fa_reference::action::{Purpose, Scope};
@@ -16,11 +16,11 @@ use fa_reference::address_resolver::{Address, Noun};
 use fa_reference::tower::MAX_REQUEST_STRING_BYTES;
 use std::collections::{BTreeMap, BTreeSet};
 
-const USAGE: &str = "tower-tail OPERATOR_PROFILE RUN_ADDRESS --after-revision N --max-pages N [--follow-captures N] (canonical original journal revision; total pages and captures 1..1024; one connection, no reconnect or retry)";
+const USAGE: &str = "tower-tail OPERATOR_PROFILE RUN_ADDRESS (--after-revision N | --last-events N) --max-pages N [--follow-captures N] (canonical original journal revision; total pages and captures 1..1024; one connection, no reconnect or retry)";
 const INVALID: &str = "invalid or inconsistent native journal tail page; no continuation or new capture was requested";
 
 pub(super) fn command(args: &[String], output: &mut impl Write) -> Result<(), String> {
-    let (address, after_revision, max_pages, max_captures) = selection(args)?;
+    let (address, start, max_pages, max_captures) = selection(args)?;
     let started = Instant::now();
     let settings = OperatorSettings::read(Path::new(&args[1]))?;
     if address.tenant != settings.scope.tenant.to_string()
@@ -35,7 +35,7 @@ pub(super) fn command(args: &[String], output: &mut impl Write) -> Result<(), St
     let page_limit = max_pages
         .min(selected.queries)
         .min(endpoint.exchanges as usize);
-    let mut capture = Capture::new(settings.scope, after_revision, selected.events_per_page);
+    let mut capture = Capture::new(settings.scope, start, selected.events_per_page);
     let mut budget = Budget::new(&endpoint, started);
     let mut socket = connect_endpoint(endpoint, &budget, || settings.check_directory())?;
     let mut cursor = None;
@@ -46,12 +46,15 @@ pub(super) fn command(args: &[String], output: &mut impl Write) -> Result<(), St
             address.clone(),
             Verb::Tail,
         );
-        request.arguments = cursor.map_or(
-            ReadArguments::JournalTail {
-                after_revision: capture.after_revision,
-            },
-            |cursor| ReadArguments::JournalTailPage { cursor },
-        );
+        request.arguments = match (cursor, capture.start) {
+            (Some(cursor), _) => ReadArguments::JournalTailPage { cursor },
+            (None, FileJournalTailStart::AfterRevision(after_revision)) => {
+                ReadArguments::JournalTail { after_revision }
+            }
+            (None, FileJournalTailStart::LastEvents(last_events)) => {
+                ReadArguments::JournalTailRecent { last_events }
+            }
+        };
         budget.write_frame(&mut socket, &request_frame(&request)?)?;
         let response = budget.read_frame(&mut socket)?;
         let parsed = parse_response(&response, &request)?;
@@ -84,19 +87,23 @@ pub(super) fn command(args: &[String], output: &mut impl Write) -> Result<(), St
     ))
 }
 
-fn selection(args: &[String]) -> Result<(Address, u64, usize, usize), String> {
+fn selection(args: &[String]) -> Result<(Address, FileJournalTailStart, usize, usize), String> {
     if !matches!(args.len(), 7 | 9)
         || args[0] != "tower-tail"
         || args[1].is_empty()
         || args[1].starts_with("--")
         || args[2].len() > MAX_REQUEST_STRING_BYTES
-        || args[3] != "--after-revision"
         || args[5] != "--max-pages"
     {
         return Err(USAGE.into());
     }
     let address = Address::parse(&args[2]).map_err(|_| USAGE.to_owned())?;
-    let after_revision = decimal(&args[4]).ok_or_else(|| USAGE.to_owned())?;
+    let value = decimal(&args[4]).ok_or_else(|| USAGE.to_owned())?;
+    let start = match args[3].as_str() {
+        "--after-revision" => FileJournalTailStart::AfterRevision(value),
+        "--last-events" => FileJournalTailStart::LastEvents(value),
+        _ => return Err(USAGE.into()),
+    };
     let max_pages = decimal(&args[6]).ok_or_else(|| USAGE.to_owned())?;
     let max_captures = if args.len() == 9 {
         if args[7] != "--follow-captures" {
@@ -118,7 +125,7 @@ fn selection(args: &[String]) -> Result<(Address, u64, usize, usize), String> {
     }
     Ok((
         address,
-        after_revision,
+        start,
         max_pages as usize,
         max_captures as usize,
     ))
@@ -136,7 +143,7 @@ enum Progress {
 
 struct Capture {
     scope: Scope,
-    after_revision: u64,
+    start: FileJournalTailStart,
     events_per_page: usize,
     basis: Option<Json>,
     previous_basis: Option<Json>,
@@ -145,10 +152,10 @@ struct Capture {
 }
 
 impl Capture {
-    fn new(scope: Scope, after_revision: u64, events_per_page: usize) -> Self {
+    fn new(scope: Scope, start: FileJournalTailStart, events_per_page: usize) -> Self {
         Self {
             scope,
-            after_revision,
+            start,
             events_per_page,
             basis: None,
             previous_basis: None,
@@ -162,8 +169,9 @@ impl Capture {
             Observation::Page(page) => page,
             Observation::Stopped(reason) => return Ok(Progress::Stopped(reason)),
         };
+        let revision = number(page.basis.get("journal_revision").ok_or(INVALID)?)?;
         if page.scope != self.scope
-            || page.after_revision != self.after_revision
+            || page.after_revision != self.start.after_revision(revision)
             || page.offset != self.next_offset
             || page.events > self.events_per_page
             || (!page.complete && page.events != self.events_per_page)
@@ -201,12 +209,12 @@ impl Capture {
     fn successor(self) -> Result<Self, String> {
         let previous = self.basis.ok_or(INVALID)?;
         let revision = number(previous.get("journal_revision").ok_or(INVALID)?)?;
-        if self.after_revision.checked_add(self.next_offset) != Some(revision) {
+        if self.start.after_revision(revision).checked_add(self.next_offset) != Some(revision) {
             return Err(INVALID.into());
         }
         Ok(Self {
             scope: self.scope,
-            after_revision: revision,
+            start: FileJournalTailStart::AfterRevision(revision),
             events_per_page: self.events_per_page,
             basis: None,
             previous_basis: Some(previous),
@@ -251,7 +259,7 @@ fn observe<'a>(response: &'a Json, request: &TowerRequest) -> Result<Observation
     if request.verb != Verb::Tail
         || !matches!(
             request.arguments,
-            ReadArguments::JournalTail { .. } | ReadArguments::JournalTailPage { .. }
+            ReadArguments::JournalTail { .. } | ReadArguments::JournalTailRecent { .. } | ReadArguments::JournalTailPage { .. }
         )
     {
         return Err(INVALID.into());
@@ -437,6 +445,8 @@ fn known<'a>(knowledge: &'a Json, request: &TowerRequest) -> Result<Page<'a>, St
         ReadArguments::JournalTail {
             after_revision: selected,
         } if selected == after_revision && offset == 0 => {}
+        ReadArguments::JournalTailRecent { last_events }
+            if FileJournalTailStart::LastEvents(last_events).after_revision(end) == after_revision && offset == 0 => {}
         ReadArguments::JournalTailPage { cursor: selected }
             if selected != 0 && offset != 0 && cursor != Some(selected) => {}
         _ => return Err(INVALID.into()),

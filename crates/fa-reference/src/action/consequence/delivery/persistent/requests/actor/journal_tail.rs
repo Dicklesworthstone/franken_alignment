@@ -262,6 +262,24 @@ impl FileActorSupervisor<FileOversight> {
     }
 }
 
+/// Choose the original revision at which a metadata capture starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileJournalTailStart {
+    AfterRevision(u64),
+    /// Select up to this many most recent events at the captured revision.
+    /// Zero captures the current end for a later follow query.
+    LastEvents(u64),
+}
+
+impl FileJournalTailStart {
+    pub fn after_revision(self, captured_revision: u64) -> u64 {
+        match self {
+            Self::AfterRevision(after) => after,
+            Self::LastEvents(count) => captured_revision.saturating_sub(count),
+        }
+    }
+}
+
 impl FileSupervisorJournalTailPort {
     pub(crate) fn belongs_to(&self, actor: &FileActorPort<FileOversight>) -> bool {
         Weak::ptr_eq(&self.owner, &actor.owner) && self.scope == actor.scope
@@ -272,7 +290,12 @@ impl FileSupervisorJournalTailPort {
     /// returns an observed empty suffix; starting beyond it is charged Unknown.
     /// A fresh capture always retires the previous continuation, even on failure.
     pub fn tail(&self, after_revision: u64) -> FileJournalTailResult {
-        self.read(Some(after_revision), None)
+        self.tail_from(FileJournalTailStart::AfterRevision(after_revision))
+    }
+
+    /// Resolve a recent-event selection and capture under the same owner borrow.
+    pub fn tail_from(&self, start: FileJournalTailStart) -> FileJournalTailResult {
+        self.read(Some(start), None)
     }
 
     /// Consume one next page of the original capture, without recapturing a
@@ -285,7 +308,7 @@ impl FileSupervisorJournalTailPort {
 
     fn read(
         &self,
-        after_revision: Option<u64>,
+        start: Option<FileJournalTailStart>,
         cursor: Option<&FileJournalTailCursor>,
     ) -> FileJournalTailResult {
         let Some(grant) = self.grant.upgrade() else {
@@ -331,8 +354,9 @@ impl FileSupervisorJournalTailPort {
         // that can fail or unwind. Neither is restored by failed output later.
         grant.remaining.set(remaining - 1);
         let previous = capture.take();
-        let (data, offset) = match after_revision {
-            Some(after) => {
+        let (data, offset) = match start {
+            Some(selection) => {
+                let after = selection.after_revision(owner.host.revision());
                 drop(previous);
                 match owner.host.capture_journal_tail(after) {
                     Ok(Some(data)) => (data, 0),

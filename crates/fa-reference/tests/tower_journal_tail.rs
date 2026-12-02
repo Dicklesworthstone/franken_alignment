@@ -1038,3 +1038,31 @@ fn fresh_tail_grants_bind_the_complete_scope_after_owner_slot_replacement() {
         assert_eq!(files(&replacement_root), bytes);
     }
 }
+
+#[test]
+fn recent_suffix_uses_the_acknowledged_cut_and_preserves_the_original_grant() {
+    let f = completed_publication();
+    let (mut facade, _port, grant) = install(f.actor, &f.supervisor, 4, 64);
+    let full = capture(&mut facade, 0);
+    let history = page(&full);
+    let revision = history.basis().journal_revision;
+    for count in [0, 3, u64::MAX] {
+        let mut request = capture_request(&facade, 0);
+        request.arguments = ReadArguments::JournalTailRecent { last_events: count };
+        let bytes = encode_request(&request).unwrap();
+        // Ambiguous lower bounds cannot consume the next finite disclosure query.
+        let mixed = bytes.replace("\"last_events\":", "\"after_revision\":\"0\",\"last_events\":");
+        assert_ne!(bytes, mixed);
+        assert!(decode_request(mixed.as_bytes()).is_err());
+        let response = exchange(&mut facade, request);
+        let recent = page(&response);
+        let after = revision.saturating_sub(count);
+        assert_eq!(recent.basis(), history.basis());
+        assert_eq!(recent.after_revision(), after);
+        assert_eq!(recent.through_revision(), revision);
+        assert_eq!(recent.events(), &history.events()[after as usize..]);
+        assert!(recent.enumeration_complete());
+        check_wire(&response);
+    }
+    assert_eq!(grant.remaining_queries(), 0);
+}

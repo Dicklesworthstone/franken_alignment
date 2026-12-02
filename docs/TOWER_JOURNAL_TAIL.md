@@ -160,6 +160,23 @@ continuation, Unknown, Withheld or native refusal stops the command, which
 returns a failure exit status. Check that status before treating the prefix as
 complete. Output failure cannot spend another native query.
 
+### Start with recent events or join at the current end
+
+A late-joining operator can select `--last-events N` in place of
+`--after-revision N`. The same selection is available in a Tail request as
+`{"last_events":"N"}`. Use exactly one selector and a canonical decimal u64.
+
+The original owner resolves this count under the same immutable borrow that
+captures the journal. A shorter history starts at genesis. A zero count returns
+an empty page at the acknowledged end. Both cases consume one original query.
+The existing response reports the concrete lower bound in `after_revision`.
+Both operator clients check that bound against the requested count and the
+returned journal revision before emitting any rows.
+
+For example, `--last-events 0 --max-pages 8 --follow-captures 4` begins with
+an empty observation of the current end. Each subsequent capture begins at
+the preceding completed revision, so arrivals during pagination stay in order.
+
 ### Follow a finite sequence of live captures
 
 Select an explicit capture count to keep observing the same live owner:

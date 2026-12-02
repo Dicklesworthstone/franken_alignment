@@ -209,7 +209,7 @@ fn first_page_requires_every_scope_coordinate_live_origin_and_exact_metadata() {
     let original = parse(&fixture.reply(encode_request(&request).unwrap().as_bytes()));
     let scope = native::profile().delivery.scope;
     assert!(matches!(
-        Capture::new(scope, 0, 2).accept(&original, &request),
+        Capture::new(scope, FileJournalTailStart::AfterRevision(0), 2).accept(&original, &request),
         Ok(Progress::Continue(_))
     ));
     for name in ["tenant", "principal", "run", "branch", "authority"] {
@@ -219,7 +219,7 @@ fn first_page_requires_every_scope_coordinate_live_origin_and_exact_metadata() {
             &["result", "value", "knowledge", "basis", "scope", name],
         ) = Json::String("999".into());
         assert!(
-            Capture::new(scope, 0, 2)
+            Capture::new(scope, FileJournalTailStart::AfterRevision(0), 2)
                 .accept(&changed, &request)
                 .is_err(),
             "{name}"
@@ -259,7 +259,7 @@ fn first_page_requires_every_scope_coordinate_live_origin_and_exact_metadata() {
         let mut changed = original.clone();
         *at_mut(&mut changed, &path) = replacement;
         assert!(
-            Capture::new(scope, 0, 2)
+            Capture::new(scope, FileJournalTailStart::AfterRevision(0), 2)
                 .accept(&changed, &request)
                 .is_err(),
             "{path:?}"

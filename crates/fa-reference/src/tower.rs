@@ -177,6 +177,10 @@ pub enum ReadArguments {    None,
     JournalTail {
         after_revision: u64,
     },
+    /// Capture a recent suffix relative to this owner's acknowledged journal cut.
+    JournalTailRecent {
+        last_events: u64,
+    },
     /// Continue one original acknowledged journal capture. This process-local
     /// scalar selects an issued native cursor; it cannot construct a cursor,
     /// choose an offset, recapture history or grant disclosure authority.
@@ -800,7 +804,7 @@ impl ReferenceTower {
             ) | (Verb::Explain, ReadArguments::ReviewExplanation { .. })
                 | (
                     Verb::Tail,
-                    ReadArguments::JournalTail { .. } | ReadArguments::JournalTailPage { .. }
+                    ReadArguments::JournalTail { .. } | ReadArguments::JournalTailRecent { .. } | ReadArguments::JournalTailPage { .. }
                 )
         ) {
             // Native capture cursors and completed-review selectors cannot

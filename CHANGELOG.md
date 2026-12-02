@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02 · Start live journal observation from a recent event count
+
+`tower-tail --last-events N` selects a recent suffix at the original owner's captured revision. Zero starts at the current end. Pagination retains that cut, and finite follow resumes at the previous cut so concurrent arrivals are included in a later capture. Existing query, page and transport allowances apply. Remote compilation and runtime verification remain pending.
+
 ## 2026-12-02 · Account for unknown native delivery after a topology-bound policy change
 
 Historical native disposition can now require the original topology checkpoint, independent history anchor and separately selected replacement policy together. Optional Andon recovery also checks its independent accounting floors. The regression covers mismatched or missing policy, a raised recovery floor, exact retry and preservation of source work and the original charge. Runtime qualification remains pending.

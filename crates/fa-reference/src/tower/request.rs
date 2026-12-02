@@ -182,6 +182,12 @@ fn decode_arguments(verb: Verb, value: &Json) -> DecodeResult<ReadArguments> {
             Ok(ReadArguments::Related { relation })
         }
         Verb::Tail => {
+            if args.contains_key("last_events") {
+                fields(args, &["last_events"])?;
+                return Ok(ReadArguments::JournalTailRecent {
+                    last_events: decimal(args, "last_events")?,
+                });
+            }
             if args.contains_key("after_revision") {
                 fields(args, &["after_revision"])?;
                 return Ok(ReadArguments::JournalTail {
@@ -900,7 +906,7 @@ fn validate_request(request: &TowerRequest) -> DecodeResult<()> {
                 return Err(TowerDecodingError::Capacity);
             }
         }
-        (Verb::Tail, ReadArguments::JournalTail { .. }) => {}
+        (Verb::Tail, ReadArguments::JournalTail { .. } | ReadArguments::JournalTailRecent { .. }) => {}
         (Verb::Tail, ReadArguments::JournalTailPage { cursor }) => {
             if *cursor == 0 {
                 return Err(TowerDecodingError::MalformedRequest);
@@ -1158,6 +1164,9 @@ fn encode_arguments(arguments: &ReadArguments) -> String {
             ("since_seq", quote(&since_seq.to_string())),
             ("max_events", quote(&max_events.to_string())),
         ]),
+        ReadArguments::JournalTailRecent { last_events } => {
+            object_json(&[("last_events", quote(&last_events.to_string()))])
+        }
         ReadArguments::JournalTail { after_revision } => {
             object_json(&[("after_revision", quote(&after_revision.to_string()))])
         }

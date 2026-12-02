@@ -5,7 +5,7 @@ use super::{
     ReadArguments, ReasonCode, TowerAccess, TowerInstallError, TowerRequest,
 };
 use crate::action::consequence::delivery::persistent::requests::actor::{
-    FileJournalTailResult, FileSupervisorJournalTailPort,
+    FileJournalTailResult, FileJournalTailStart, FileSupervisorJournalTailPort,
 };
 use crate::action::consequence::oversight::actor::ActorError;
 use crate::address_resolver::Address;
@@ -79,7 +79,8 @@ impl PublicationTower {
             return self.refusal(&request, ReasonCode::MissingRequiredObservation, true);
         }
         let selection = match request.arguments {
-            ReadArguments::JournalTail { after_revision } => Ok(after_revision),
+            ReadArguments::JournalTail { after_revision } => Ok(FileJournalTailStart::AfterRevision(after_revision)),
+            ReadArguments::JournalTailRecent { last_events } => Ok(FileJournalTailStart::LastEvents(last_events)),
             ReadArguments::JournalTailPage { cursor } if cursor != 0 => Err(cursor),
             // Snapshot since_seq and native record revisions are different
             // coordinates. An implicit default must not silently convert them.
@@ -89,7 +90,7 @@ impl PublicationTower {
             return self.refusal(&request, ReasonCode::CapabilityUnsupported, true);
         };
         let native = match selection {
-            Ok(after_revision) => port.tail(after_revision),
+            Ok(start) => port.tail_from(start),
             Err(cursor) => {
                 let Some(original) = self
                     .journal_tail_cursor

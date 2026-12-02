@@ -398,3 +398,70 @@ fn follow_requires_an_explicit_canonical_finite_capture_count_before_connecting(
     duplicate.extend(["--follow-captures".into(), "2".into()]);
     assert_eq!(command(&duplicate, &mut Vec::new()).unwrap_err(), USAGE);
 }
+
+#[test]
+fn recent_suffix_and_live_only_follow_observe_each_new_event_once() {
+    for count in [0, 2] {
+        let root = Directory::new();
+        let profile = root.settings(credentials().pid(), 6, 6, 1);
+        let listener = UnixListener::bind(root.socket()).unwrap();
+        let server = std::thread::spawn(move || {
+            let mut fixture = Fixture::new(5, 6, 1);
+            let mut socket = bounded_socket(&listener);
+            let mut cursor = None;
+            let mut revisions = Vec::new();
+            let pages = if count == 0 { 2 } else { 3 };
+            for index in 1..=pages {
+                let document = read_document(&mut socket);
+                let mut expected = request(index, 5, cursor);
+                if index == 1 {
+                    expected.arguments = ReadArguments::JournalTailRecent { last_events: count };
+                }
+                assert_eq!(decode_request(&document).unwrap(), expected);
+                let response = fixture.reply(&document);
+                let parsed = parse(&response);
+                for row in page(&parsed).get("events").unwrap().as_array().unwrap() {
+                    revisions.push(number(row.get("revision").unwrap()).unwrap());
+                }
+                cursor = optional_number(page(&parsed).get("continuation").unwrap()).unwrap();
+                if index == 1 {
+                    fixture.advance();
+                }
+                send(&mut socket, &response);
+            }
+            assert_eq!(revisions, ((6 - count)..=6).collect::<Vec<_>>());
+            assert_eq!(fixture.remaining(), 6 - pages);
+            disconnected(&mut socket, &listener);
+        });
+        let mut selected = follow_args(&profile, count, 6, 2);
+        selected[3] = "--last-events".into();
+        let mut output = Vec::new();
+        crate::command_with_output(selected, &mut output).unwrap();
+        server.join().unwrap();
+        assert_eq!(output.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()).count(),
+            if count == 0 { 2 } else { 3 });
+    }
+}
+
+#[test]
+fn recent_selector_refuses_a_valid_but_differently_sized_suffix_before_output() {
+    let root = Directory::new();
+    let profile = root.settings(credentials().pid(), 4, 4, 2);
+    let listener = UnixListener::bind(root.socket()).unwrap();
+    let server = std::thread::spawn(move || {
+        let mut fixture = Fixture::new(5, 4, 2);
+        let mut socket = bounded_socket(&listener);
+        let mut document = decode_request(&read_document(&mut socket)).unwrap();
+        assert_eq!(document.arguments, ReadArguments::JournalTailRecent { last_events: 2 });
+        document.arguments = ReadArguments::JournalTail { after_revision: 1 };
+        let other = fixture.reply(encode_request(&document).unwrap().as_bytes());
+        send(&mut socket, &other);
+        disconnected(&mut socket, &listener);
+    });
+    let mut selected = args(&profile, 2, 4);
+    selected[3] = "--last-events".into();
+    let mut output = Vec::new();
+    assert!(command(&selected, &mut output).is_err());
+    assert!(output.is_empty());
+    server.join().unwrap();
+}
