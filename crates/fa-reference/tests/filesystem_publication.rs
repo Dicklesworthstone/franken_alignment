@@ -749,3 +749,51 @@ fn replaced_canonical_file_cannot_settle_a_lost_execution_acknowledgment() {
         b"already published");
     conserved(&broker);
 }
+
+#[test]
+fn exact_visible_history_is_required_to_reconcile_after_owner_loss() {
+    let (_root, mut broker, mut endpoint, key, contracts) = fixture(true);
+    let message = send(&mut broker, &contracts, 1, Some("visible"));
+    let executed = endpoint.deliver(&message).unwrap();
+    broker.acknowledgment_lost(1).unwrap();
+    let charged = broker.inspect().ledger.charged;
+    let state = key.directory().join("publication.bin");
+    let original = fs::read(&state).unwrap();
+    drop(endpoint);
+
+    // The same setup and request independently reached the opposite outcome.
+    // This history is well formed and has the same revision and encoded length.
+    let (_other_root, mut other, mut sealed, other_key, other_contracts) = fixture(true);
+    let _message = send(&mut other, &other_contracts, 1, Some("visible"));
+    let seal = sealed
+        .seal_unexecuted(&other.status_query(1).unwrap())
+        .unwrap();
+    assert_eq!(
+        seal.outcome(),
+        EndpointOutcome::NotExecuted {
+            reason: NonExecutionReason::Sealed,
+        }
+    );
+    let alternative = fs::read(other_key.directory().join("publication.bin")).unwrap();
+    assert_eq!(key.visible_revision(), other_key.visible_revision());
+    assert_eq!(alternative.len(), original.len());
+    fs::write(&state, alternative).unwrap();
+    assert!(matches!(
+        key.reopen(),
+        Err(FilePublicationError::Refused(Error::Binding))
+    ));
+    assert_eq!(broker.inspect().ledger.stages[&1], ActionState::Unknown);
+    assert_eq!(broker.inspect().ledger.charged, charged);
+
+    fs::write(state, original).unwrap();
+    let mut recovered = key.reopen().unwrap();
+    recovered.observe_time(ElapsedTick(1)).unwrap();
+    let query = broker.status_query(1).unwrap();
+    let receipt = recovered.seal_unexecuted(&query).unwrap();
+    assert_eq!(receipt, executed);
+    broker.accept_receipt(receipt).unwrap();
+    assert_eq!(broker.inspect().ledger.stages[&1], ActionState::Confirmed);
+    assert_eq!(broker.inspect().ledger.charged, charged);
+    assert_eq!(recovered.execution_count(), 1);
+    conserved(&broker);
+}

@@ -131,6 +131,10 @@ struct RecoveryState {
     lock_handle: File,
     publication_handle: RefCell<Option<File>>,
     initial: Vec<u8>,
+    // The key and the active owner share one bounded copy of the exact visible
+    // operation history. Retain it on owner drop, including a visible rename
+    // followed by a failed directory sync.
+    events: RefCell<Vec<Vec<u8>>>,
     limits: FilePublicationLimits,
     visible_revision: Cell<u64>,
     observed_floor: Cell<Option<ElapsedTick>>,
@@ -160,7 +164,6 @@ pub(super) struct FileStore {
     recovery: Rc<RecoveryState>,
     _lock: File,
     directory: File,
-    events: Vec<Vec<u8>>,
     visible_revision: u64,
     synchronized_revision: u64,
     encoded_bytes: usize,
@@ -278,6 +281,7 @@ impl PublicationEndpoint {
                 .map_err(|error| io_error(StorageStage::VerifyCustody, error))?,
             publication_handle: RefCell::new(None),
             initial,
+            events: RefCell::new(Vec::new()),
             limits,
             visible_revision: Cell::new(0),
             observed_floor: Cell::new(None),
@@ -286,7 +290,6 @@ impl PublicationEndpoint {
             recovery: Rc::clone(&recovery),
             _lock: lock,
             directory,
-            events: Vec::new(),
             visible_revision: 0,
             synchronized_revision: 0,
             encoded_bytes: bytes.len(),
@@ -496,8 +499,11 @@ impl FileEndpointRecovery {
         if revision != self.state.visible_revision.get() {
             return Err(Error::Stale.into());
         }
-        // The surviving floor binds the visible history cut. It is not a hash,
-        // signature or anti-rollback primitive after loss of the whole process.
+        // Equal revision and filesystem identity do not establish which effects
+        // were published. Only the original ordered bytes may regain this brand.
+        if decoded.events.as_slice() != self.state.events.borrow().as_slice() {
+            return Err(Error::Binding.into());
+        }
         self.state
             .verify_custody()
             .map_err(|error| io_error(StorageStage::VerifyCustody, error))?;
@@ -531,7 +537,6 @@ impl FileEndpointRecovery {
             recovery: Rc::clone(&self.state),
             _lock: lock,
             directory,
-            events: decoded.events,
             visible_revision: revision,
             synchronized_revision: revision,
             encoded_bytes: bytes.len(),
@@ -566,7 +571,7 @@ impl FileStore {
         FileStorageStatus {
             visible_revision: self.visible_revision,
             synchronized_revision: self.synchronized_revision,
-            retained_mutations: self.events.len(),
+            retained_mutations: self.recovery.events.borrow().len(),
             encoded_bytes: self.encoded_bytes,
             clock_confirmation_required: !self.clock_confirmed,
             failure: self.failure.borrow().clone(),
@@ -574,35 +579,36 @@ impl FileStore {
     }
 
     fn append(&mut self, event: Vec<u8>) -> Result<(), Error> {
-        if self.events.len() >= self.recovery.limits.mutations {
-            return Err(Error::Limit);
-        }
-        self.events.try_reserve(1).map_err(|_| Error::Limit)?;
-        let bytes = codec::encode_appended_file(
-            &self.recovery.initial,
-            &self.events,
-            &event,
-            self.recovery.limits,
-        )?;
+        let bytes = {
+            let mut events = self.recovery.events.borrow_mut();
+            if events.len() >= self.recovery.limits.mutations {
+                return Err(Error::Limit);
+            }
+            events.try_reserve(1).map_err(|_| Error::Limit)?;
+            codec::encode_appended_file(
+                &self.recovery.initial,
+                &events,
+                &event,
+                self.recovery.limits,
+            )?
+        };
         let revision = self
             .visible_revision
             .checked_add(1)
             .ok_or(Error::Overflow)?;
-        match self.replace_file(&bytes, revision) {
-            Ok(()) => {
-                self.events.push(event);
-                self.encoded_bytes = bytes.len();
-                Ok(())
-            }
-            Err(failure) => {
-                if failure.publication_visible {
-                    self.events.push(event);
-                    self.encoded_bytes = bytes.len();
-                }
-                *self.failure.borrow_mut() = Some(failure);
-                Err(Error::Incomplete)
-            }
+        let result = self.replace_file(&bytes, revision);
+        if result.is_ok()
+            || result
+                .as_ref()
+                .is_err_and(|failure| failure.publication_visible)
+        {
+            self.recovery.events.borrow_mut().push(event);
+            self.encoded_bytes = bytes.len();
         }
+        result.map_err(|failure| {
+            *self.failure.borrow_mut() = Some(failure);
+            Error::Incomplete
+        })
     }
 
     fn replace_file(&mut self, bytes: &[u8], revision: u64) -> Result<(), StorageFailure> {
