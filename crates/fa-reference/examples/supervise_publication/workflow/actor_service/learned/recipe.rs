@@ -142,7 +142,7 @@ fn load_selected(file: &Path, config: &Config, mode: LoadMode) -> Result<Loaded,
 /// A complete original recipe document admitted before ANY sequence asset.
 /// Keeping this decoded value prevents a second read from substituting a
 /// predictive or differently governed recipe after the preflight succeeds.
-pub(super) struct GovernedRecipe {
+pub(super) struct FrozenRecipe {
     recipe: Recipe,
     forecast: Option<ForecastInput>,
     assets: Assets,
@@ -177,8 +177,8 @@ impl EvaluatedRecipe {
         recovering: bool,
     ) -> Result<Self, String> {
         let recipe = Recipe::decode(&read_regular(file, MAX_RECIPE_BYTES)?)?;
-        if !recipe.continuation || recipe.files.forecast.is_some() || recipe.joint.is_some() {
-            return Err("governed resident learned evaluation requires a nonpredictive, non-joint continuation recipe".into());
+        if !recipe.continuation || recipe.joint.is_some() {
+            return Err("governed resident learned evaluation requires a non-joint continuation recipe".into());
         }
         if recovering {
             if recipe.expected_policy.is_none() || recipe.expected_campaigns != Some(campaigns) {
@@ -218,16 +218,16 @@ impl EvaluatedRecipe {
         paths
     }
 
-    pub(super) fn load(self, config: &Config, protected: &[PathBuf]) -> Result<Loaded, String> {
+    pub(super) fn freeze(self, protected: &[PathBuf], governed: bool) -> Result<FrozenRecipe, String> {
         // Reuse the existing complete-closure path guard, conjoined with this
         // recipe's original byte ceiling. This grants no fleet or live rights.
         let mut assets = Assets::for_fleet(self.0.assets_bytes, protected)?;
         assets.constrain(self.0.assets_bytes)?;
-        load_recipe(self.0, config, LoadMode::Publication, &mut assets)
+        FrozenRecipe::with_assets(self.0, assets, governed)
     }
 }
 
-impl GovernedRecipe {
+impl FrozenRecipe {
     pub(super) fn read(
         file: &Path,
         config: &Config,
@@ -271,12 +271,21 @@ impl GovernedRecipe {
         if !recipe.continuation {
             return Err("live learned governor requires finite message continuation".into());
         }
-        let mut assets = Assets::new(recipe.assets_bytes)?;
-        let forecast = recipe.files.forecast.as_ref()
-            .map(|path| ForecastInput::load(path, &mut assets)).transpose()?;
-        if let Some(selected) = &forecast {
-            check_governed_predictor(selected.consistency(), recipe.expected_policy.as_ref(), None)?;
-        }
+        let assets = Assets::new(recipe.assets_bytes)?;
+        Self::with_assets(recipe, assets, true)
+    }
+
+    fn with_assets(recipe: Recipe, mut assets: Assets, governed: bool) -> Result<Self, String> {
+        // Only a governed sequence needs all forecast domains before any weights.
+        // The same protected budget follows the frozen artifact into model loading.
+        let forecast = if governed {
+            let selected = recipe.files.forecast.as_ref()
+                .map(|path| ForecastInput::load(path, &mut assets)).transpose()?;
+            if let Some(input) = &selected {
+                check_governed_predictor(input.consistency(), recipe.expected_policy.as_ref(), None)?;
+            }
+            selected
+        } else { None };
         Ok(Self { recipe, forecast, assets })
     }
 

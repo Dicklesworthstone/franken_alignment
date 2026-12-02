@@ -286,8 +286,20 @@ fn run_selected(recovered: bool, outcome: Outcome, mediated: bool) {
 }
 
 fn run_profile(recovered: bool, outcome: Outcome, joint: bool, mediated: bool) {
+    run_with_forecast(recovered, outcome, joint, mediated, None);
+}
+
+fn run_with_forecast(recovered: bool, outcome: Outcome, joint: bool, mediated: bool, predictor: Option<bool>) {
     let root = Root::new();
-    let (mut config, paths, mut entries) = selected(&root, None, None);
+    let (mut config, paths, mut entries) = selected(&root, predictor, None);
+    if predictor.is_some() {
+        let path = root.0.join("forecast.json");
+        let original = fs::read_to_string(&path).unwrap();
+        fs::write(path, declared_forecast(&original, 256)).unwrap();
+        for (path, entry) in paths.iter().zip(&mut entries) {
+            entry.loaded = recipe::load(path, &config, true).unwrap();
+        }
+    }
     assert!(outcome != Outcome::SourceLoss || mediated);
     let mut topology_profile = mediated.then(|| topology_fixture::creation_profile(&root, false));
     let hold_assets = (outcome == Outcome::Stop).then(Root::new);
@@ -346,7 +358,18 @@ fn run_profile(recovered: bool, outcome: Outcome, joint: bool, mediated: bool) {
         r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":{base_epoch},"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
         quote(barrier.to_str().unwrap()),
     )).unwrap();
-    let mut args = inputs(&root, &config, &paths, &entries, Some(&precheck_path));
+    let mut args = inputs(&root, &config, &paths, &entries,
+        predictor.is_none().then_some(precheck_path.as_path()));
+    let barrier = if predictor.is_some() {
+        // Promote after the original forecast has settled and before the next
+        // numerical step, using the first actor's existing finite reply service.
+        let path = root.0.join("actor-1.json");
+        let original = fs::read_to_string(&path).unwrap();
+        let changed = original.replace(r#""reply_ms":500"#, r#""reply_ms":5000"#);
+        assert_ne!(changed, original);
+        fs::write(path, changed).unwrap();
+        root.0.join("actor-1.finished")
+    } else { barrier };
     if let Some((anchor, _)) = &previous {
         recovery_inputs(&root, &mut args, &paths, anchor);
     }
@@ -639,7 +662,50 @@ fn run_profile(recovered: bool, outcome: Outcome, joint: bool, mediated: bool) {
         if let Some(policy) = settings.joint {
             expected = expected.require_joint(policy).unwrap();
         }
-        let host = if mediated {
+        let host = if let Some(owned) = predictor {
+            use fa_reference::action::consequence::delivery::persistent::observed::guarded::evaluation::andon::learned::predictive::FileAndonPredictor;
+            let generation = &reader.loaded.generation;
+            let original = if owned {
+                FileAndonPredictor::Owned(generation.required_owned_pre_output_forecast().unwrap().clone())
+            } else {
+                FileAndonPredictor::Raw(generation.required_pre_output_forecast().unwrap().clone())
+            };
+            let host = if mediated {
+                let history = topology_custody::history(&reader.loaded).unwrap().unwrap();
+                let replay = FileOversight::begin_open_predictive_mediated_andon_guarded_anchored_with_learned_generation(
+                    &reader.config.store, reader.config.profile.clone(), &expected, &history.requirement,
+                    &settings.protocol, &original, generation, &anchor,
+                ).unwrap();
+                history.check_extent(replay.progress().total_events).unwrap();
+                let (host, roles) = recovery::finish_replay(replay, &mut |_| Ok(()), |run| run.progress(),
+                    |run, done| run.advance(done, 1), |run| run.finish()).unwrap();
+                assert!(roles.oversight.policy_governor.is_some() && roles.evaluator.is_some()
+                    && roles.consistency_observer.is_some());
+                host
+            } else {
+                let (host, roles) = FileOversight::open_predictive_andon_guarded_anchored_with_learned_generation(
+                    &reader.config.store, reader.config.profile.clone(), &expected, &settings.protocol,
+                    &original, generation, &anchor,
+                ).unwrap();
+                assert!(roles.oversight.policy_governor.is_some() && roles.evaluator.is_some());
+                host
+            };
+            let evidence = host.action_consistency_snapshot().unwrap();
+            assert_eq!(evidence.evidence.samples(), 3);
+            assert!(evidence.pending_attempt.is_none() && !evidence.coverage_lost);
+            for request in 1..=3 {
+                use fa_reference::action::consequence::delivery::persistent::requests::FileRequestDisposition;
+                let FileRequestDisposition::Admitted { attempt, .. } = host.request_status(request).unwrap().disposition
+                    else { panic!("published request lost its forecast attempt") };
+                let generation = if owned {
+                    host.learned_action_consistency_observation(attempt).unwrap().prediction().policy_generation()
+                } else {
+                    host.action_consistency_observation(attempt).unwrap().prediction().policy_generation()
+                };
+                assert_eq!(generation, if request == 1 { 1 } else { 2 });
+            }
+            host
+        } else if mediated {
             let history = topology_custody::history(&reader.loaded).unwrap().unwrap();
             let pending = FileOversight::begin_open_mediated_andon_guarded_anchored_with_learned_generation(
                 &reader.config.store, reader.config.profile.clone(), &expected, &history.requirement,
@@ -699,6 +765,12 @@ fn run_profile(recovered: bool, outcome: Outcome, joint: bool, mediated: bool) {
     assert!(!governor.socket.exists());
     assert!(!socket_path(&reviewer, if recovered { 2 } else { 1 }).exists());
     quiescent(&root);
+}
+
+#[test]
+fn governed_forecasts_and_independent_labels_survive_policy_promotion_and_anchored_replay() {
+    run_with_forecast(false, Outcome::Finish, false, false, Some(false));
+    run_with_forecast(false, Outcome::Finish, true, true, Some(true));
 }
 
 #[test]

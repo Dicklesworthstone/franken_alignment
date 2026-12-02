@@ -283,9 +283,20 @@ fn load_evaluated_selected(
     }
     protected.extend(evaluation.history_input.iter().cloned());
     protected.push(config.store.clone());
+    let prepared = prepared.into_iter().map(|(release, recipe, actor, precheck)| {
+        let frozen = recipe.freeze(&protected, governor.is_some())?;
+        if governor.is_some() { frozen.check_bootstrap(config)?; }
+        Ok((release, frozen, actor, precheck))
+    }).collect::<Result<Vec<_>, String>>()?;
+    if governor.is_some() {
+        let domain = prepared[0].1.forecast_domain();
+        if prepared.iter().skip(1).any(|(_, recipe, _, _)| recipe.forecast_domain() != domain) {
+            return Err("every governed recipe must select the same exact forecast policy domain or all omit prediction".into());
+        }
+    }
     let mut entries: Vec<Entry> = Vec::with_capacity(prepared.len());
     for (release, recipe, actor, precheck) in prepared {
-        let mut loaded = recipe.load(config, &protected)?;
+        let mut loaded = recipe.load(config)?;
         if let Some(original) = entries.first() {
             if loaded.generation != original.loaded.generation || loaded.stream != original.loaded.stream {
                 return Err("sequence recipes disagree on the complete original generation or stream".into());
@@ -325,12 +336,12 @@ pub(super) fn load_governed(
         .into_iter()
         .map(|input| {
             let recipe = if recovery.is_some() {
-                recipe::GovernedRecipe::read_recovery(
+                recipe::FrozenRecipe::read_recovery(
                     &input.recipe,
                     governor.campaign_requirement(),
                 )?
             } else {
-                recipe::GovernedRecipe::read(
+                recipe::FrozenRecipe::read(
                     &input.recipe,
                     config,
                     governor.campaign_requirement(),

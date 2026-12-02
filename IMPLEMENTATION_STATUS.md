@@ -1,5 +1,9 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Independently evaluate governed resident forecasts
+
+The resident learned service can retain its separate evaluator when policy governance and forecasting are both required. Creation and anchored recovery check the original prediction domain, evaluator and accounting contract for raw-residual or owned K/V prediction. New publications require a forecast under the effective policy. Service regressions cover a policy change and independent evaluation across requests. Remote execution remains pending.
+
 ## 2026-12-01 · Govern a resident learned sequence with required forecasts
 
 The live resident learned service now keeps the original governor and forecast observer together. Each recipe must select the same exact policy domain, including the initial configured policy. A paid promotion through the existing governance port preserves earlier forecast history. The next publication requires a forecast under the new policy, source evidence and fresh review. Anchored recovery verifies the selected effective policy and original recipe before issuing fresh roles.

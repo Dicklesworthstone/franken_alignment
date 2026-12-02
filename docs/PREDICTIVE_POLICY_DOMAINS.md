@@ -96,8 +96,17 @@ For recovery, specify the original recipe and domain, exact effective policy
 and campaign limits in every remaining entry, and `--history-anchor`. Topology
 also requires its original paired source checkpoint. The same replay cursor
 validates the complete contract and issues the fresh roles only after Ready.
-The evaluated governor service and the governed live reset and topology-control
-opportunities still require nonpredictive generation.
+Select `--andon` and a distinct `--evaluator-profile` alongside the governor
+to account for evaluations across the policy change. Every resident recipe
+must declare the same complete forecast policy domain. The first image issues
+the consistency observer, independent evaluator and governor together. A
+joint Andon accounting profile and the original mediated topology are also
+supported. Labels keep each case's original generation across promotion and
+anchored recovery. This combination still excludes a recipe-level held-out
+joint publication guard.
+
+Governed live reset and topology-control opportunities still require
+nonpredictive generation.
 
 ## Refusal and recovery behavior
 

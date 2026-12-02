@@ -10,7 +10,7 @@ use crate::workflow::actor_service::governor::Settings as GovernorSettings;
 use fa_reference::action::consequence::delivery::persistent::observed::governance::campaigns::FilePolicyGovernor;
 use std::path::{Path, PathBuf};
 
-const INVALID: &str = "governed learned evaluation requires original marginal or joint Andon accounting, an independent evaluator and governor, and a numerical policy-promotion operator; predictive recipes and held-out publication guards require their own composition";
+const INVALID: &str = "governed learned evaluation requires original marginal or joint Andon accounting, an independent evaluator and governor, and a numerical policy-promotion operator; required prediction needs a predeclared policy domain and held-out publication guards require separate qualification";
 
 impl Selection {
     /// Check every independent peer before numerical or helper assets. Distinct
@@ -136,15 +136,11 @@ impl Selection {
                     || loaded.creation_campaigns.is_some()))
                 || (continuing && loaded.creation_campaigns.is_some())
                 || loaded.expected_campaigns != campaigns
-                || loaded.generation.required_pre_output_forecast().is_some()
-                || loaded
-                    .generation
-                    .required_owned_pre_output_forecast()
-                    .is_some()
                 || loaded.generation.required_held_out_joint().is_some()
             {
                 return Err(INVALID.into());
             }
+            learned_recovery::check_governed_prediction(loaded, Some(config))?;
             if continuing {
                 if loaded.expected_policy != first.loaded.expected_policy {
                     return Err(
@@ -226,15 +222,10 @@ impl Selection {
     where
         F: FnMut() -> ElapsedTick,
     {
-        if loaded.generation.required_pre_output_forecast().is_some()
-            || loaded
-                .generation
-                .required_owned_pre_output_forecast()
-                .is_some()
-            || loaded.generation.required_held_out_joint().is_some()
-        {
+        if loaded.generation.required_held_out_joint().is_some() {
             return Err(INVALID.into());
         }
+        learned_recovery::check_governed_prediction(loaded, Some(config))?;
         if continuing {
             learned_recovery::check_governed_recovery(loaded)?;
         } else {
@@ -282,6 +273,11 @@ impl Selection {
         ),
         String,
     > {
+        if super::predictive::required(loaded) {
+            let (custody, governor, evaluator) = self.create_predictive_roles(config, loaded)?;
+            let governor = governor.ok_or("original predictive accounted owner is missing its governor")?;
+            return Ok((custody, governor, evaluator));
+        }
         self.settings.creation()?;
         let guards = learned_recovery::requirements(config, loaded).guards;
         let registration = credential::registration(loaded)?;

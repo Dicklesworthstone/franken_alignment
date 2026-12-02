@@ -31,7 +31,7 @@ pub(super) fn required(loaded: &Loaded) -> bool {
         || loaded.generation.required_owned_pre_output_forecast().is_some()
 }
 
-/// Campaign transitions still need their own complete predictor contract.
+/// Ordinary ungoverned evaluation cannot assume custody of a campaign.
 /// Topology uses the combined original mediated/accounted recovery boundary.
 /// Helper-weight promotion uses the separately funded original native port:
 /// it checks recipe-bound, settled forecast custody at Next and again before
@@ -91,6 +91,13 @@ impl Selection {
         loaded: &Loaded,
     ) -> Result<(learned_recovery::Custody, FileIndependentEvaluator), String> {
         check_selection(loaded)?;
+        let (custody, _, evaluator) = self.create_predictive_roles(config, loaded)?;
+        Ok((custody, evaluator))
+    }
+
+    pub(super) fn create_predictive_roles(
+        &self, config: &Config, loaded: &Loaded,
+    ) -> Result<Recovered, String> {
         self.settings.creation()?;
         let guards = learned_recovery::requirements(config, loaded).guards;
         let registration = super::super::credential::registration(loaded)?;
@@ -108,9 +115,7 @@ impl Selection {
                 RecoveryReserve::terminal(),
             )
             .map_err(debug)?;
-        let (custody, governor, evaluator) = retain_predictive_roles(host, roles).map_err(debug)?;
-        drop(governor);
-        Ok((custody, evaluator))
+        retain_predictive_roles(host, roles).map_err(debug)
     }
 }
 

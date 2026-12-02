@@ -77,6 +77,40 @@ fn held_out_joint_recipe(original: &str) -> String {
 }
 
 #[test]
+fn evaluated_governor_freezes_every_required_forecast_domain_before_model_assets() {
+    for owned in [false, true] {
+        let root = Root::new();
+        let (config, paths, entries) = selected(&root, None, None);
+        let last_without_prediction = fs::read_to_string(&paths[2]).unwrap();
+        let mut artifacts = Vec::new();
+        for (index, recipe) in paths.iter().enumerate() {
+            let shared = super::super::super::forecast::install(&root, recipe, owned, 60_000);
+            let original = fs::read_to_string(&shared).unwrap();
+            let artifact = root.0.join(format!("evaluated-forecast-{index}.json"));
+            fs::write(&artifact, declared_forecast(&original, 256)).unwrap();
+            let document = fs::read_to_string(recipe).unwrap();
+            let changed = document.replace(shared.to_str().unwrap(), artifact.to_str().unwrap());
+            assert_ne!(changed, document);
+            fs::write(recipe, changed).unwrap();
+            artifacts.push((artifact, original));
+        }
+        selections(&root, &entries[0].actor, std::process::id().checked_add(10_000).unwrap());
+        let mut args = inputs(&root, &config, &paths, &entries, None);
+        add_evaluation(&root, &entries[0].actor, std::process::id().checked_add(20_000).unwrap(), &mut args);
+        let blocked = block_first_asset(&root);
+        assert_eq!(preflight_error(&args), blocked);
+        let (last, original) = artifacts.last().unwrap();
+        fs::write(last, original).unwrap();
+        assert!(preflight_error(&args).contains("predeclared exact policy domain"));
+        fs::write(last, declared_forecast(original, 255)).unwrap();
+        assert!(preflight_error(&args).contains("same exact forecast policy domain"));
+        fs::write(&paths[2], last_without_prediction).unwrap();
+        assert!(preflight_error(&args).contains("same exact forecast policy domain"));
+        no_live_custody(&root, &config);
+    }
+}
+
+#[test]
 fn governed_evaluated_creation_loads_original_assets_and_reserves_all_independent_roles() {
     for joint in [false, true] {
         creation_profile(joint);
