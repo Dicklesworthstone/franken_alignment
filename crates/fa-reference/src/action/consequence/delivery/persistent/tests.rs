@@ -372,3 +372,64 @@ fn framed_but_illegal_history_cannot_fabricate_a_publication_or_a_sweep_result()
 
 #[path = "requests/storage_tests.rs"]
 mod request_storage;
+
+#[test]
+fn changed_owner_lock_or_canonical_object_cannot_publish_an_admitted_effect() {
+    for (name, stage) in [
+        ("delivery.lock", JournalIo::Lock),
+        (storage::CANONICAL, JournalIo::Read),
+    ] {
+        let root = Directory::new();
+        let mut host = create(&root);
+        dispatch(&mut host, 1, b"approved");
+        let before = host.inspect();
+        let original = root.0.join("retained");
+        let path = root.store().join(name);
+        std::fs::rename(&path, &original).unwrap();
+        std::fs::copy(&original, &path).unwrap();
+        let image = std::fs::read(root.store().join(storage::CANONICAL)).unwrap();
+
+        let error = host.publish(host.revision(), 1).unwrap_err();
+        assert!(matches!(error, JournalError::Io(failure)
+            if failure.operation == stage && !failure.replacement_may_be_visible));
+        assert_eq!(host.inspect(), before);
+        assert_eq!(host.inspect().control.ledger.charged, 16);
+        assert_eq!(std::fs::read(root.store().join(storage::CANONICAL)).unwrap(), image);
+        assert!(!root.store().join("delivery.pending").exists());
+
+        std::fs::rename(&original, &path).unwrap();
+        assert_eq!(host.publish(host.revision(), 1), Err(JournalError::Unavailable));
+        drop(host);
+        let mut recovered = FileDelivery::open(root.store(), profile()).unwrap();
+        recovered.observe_time(recovered.revision(), ElapsedTick(2)).unwrap();
+        let outcome = recovered.seal_unexecuted(recovered.revision(), 1).unwrap();
+        assert_eq!(outcome, Reconciliation::Resolved(EndpointOutcome::NotExecuted {
+            reason: NonExecutionReason::Sealed,
+        }));
+        assert_eq!(recovered.inspect().control.ledger.available, 100);
+        dispatch(&mut recovered, 2, b"fresh");
+        recovered.publish(recovered.revision(), 2).unwrap();
+        assert_eq!(recovered.inspect().payload, b"fresh");
+    }
+}
+
+#[test]
+fn renamed_directory_cannot_redirect_journal_updates_even_with_the_same_lock() {
+    use std::os::unix::fs::DirBuilderExt;
+    let root = Directory::new();
+    let mut host = create(&root);
+    let path = root.store();
+    let original = root.0.join("retained-directory");
+    std::fs::rename(&path, &original).unwrap();
+    std::fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
+    for name in ["delivery.lock", storage::CANONICAL] {
+        std::fs::hard_link(original.join(name), path.join(name)).unwrap();
+    }
+    let old = std::fs::read(original.join(storage::CANONICAL)).unwrap();
+    let error = host.observe_time(host.revision(), ElapsedTick(2)).unwrap_err();
+    assert!(matches!(error, JournalError::Io(failure)
+        if failure.operation == JournalIo::Directory && !failure.replacement_may_be_visible));
+    assert_eq!(std::fs::read(path.join(storage::CANONICAL)).unwrap(), old);
+    assert_eq!(std::fs::read(original.join(storage::CANONICAL)).unwrap(), old);
+    assert!(!path.join("delivery.pending").exists());
+}

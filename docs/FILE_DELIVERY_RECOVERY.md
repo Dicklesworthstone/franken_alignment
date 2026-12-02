@@ -41,6 +41,14 @@ candidate history to a new `delivery.pending`, synchronizes it, renames it over
 `delivery.bin`, and synchronizes the directory before acknowledging the operation.
 The new directory and owner lock are also synchronized during creation.
 
+A live owner pins descriptors for the directory, its exclusive lock and the current
+canonical image. It checks their filesystem identities on locked reads, during
+recovery cleanup and around publication. It checks the staged file before rename
+and synchronizes the retained directory descriptor. A detected replacement causes
+the transaction to return a storage error and preserves the last acknowledged
+ledger for inspection. The operator-controlled directory and cooperating filesystem
+assumptions still apply, including during whole-process reopening.
+
 The history records inputs to the original methods, NOT caller-supplied balances,
 permission flags or terminal outcome enums. Reopening has to reproduce legal
 transitions. Scope, exact action equality, witnesses, current policy epoch, deadline,

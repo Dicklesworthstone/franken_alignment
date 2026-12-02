@@ -1,9 +1,10 @@
 //! Cooperating Unix owner lock and one canonical replacement. Only this module
 //! performs I/O; journal replay always uses a memory-only publication endpoint.
 use super::{JournalError, JournalFailure, JournalIo, MAX_JOURNAL_BYTES};
+use std::cell::RefCell;
 use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 pub(super) const CANONICAL: &str = "delivery.bin";
@@ -12,7 +13,9 @@ const LOCK: &str = "delivery.lock";
 
 pub(super) struct Store {
     root: PathBuf,
+    directory: File,
     owner: File,
+    canonical: RefCell<Option<File>>,
     #[cfg(test)]
     failure: std::cell::Cell<Option<JournalIo>>,
 }
@@ -90,6 +93,7 @@ impl Store {
             false,
         )?;
         let root = identity(path)?;
+        let directory = io_result(File::open(&root), JournalIo::Directory, false)?;
         let file = io_result(
             OpenOptions::new()
                 .read(true)
@@ -100,7 +104,7 @@ impl Store {
             JournalIo::Lock,
             false,
         )?;
-        let store = Self::locked(root, file)?;
+        let store = Self::locked(root, directory, file, true)?;
         io_result(store.owner.sync_all(), JournalIo::FileSync, false)?;
         let parent = store.root.parent().ok_or(JournalError::InvalidFile)?;
         io_result(
@@ -112,6 +116,7 @@ impl Store {
     }
     pub(super) fn open(path: &Path) -> Result<Self, JournalError> {
         let root = identity(path)?;
+        let directory = io_result(File::open(&root), JournalIo::Directory, false)?;
         let lock = root.join(LOCK);
         regular(&lock, JournalIo::Lock)?;
         let file = io_result(
@@ -123,16 +128,32 @@ impl Store {
         if !metadata.is_file() {
             return Err(JournalError::InvalidFile);
         }
-        Self::locked(root, file)
+        Self::locked(root, directory, file, false)
     }
-    fn locked(root: PathBuf, file: File) -> Result<Self, JournalError> {
+    fn locked(root: PathBuf, directory: File, file: File, creating: bool) -> Result<Self, JournalError> {
         match file.try_lock() {
-            Ok(()) => Ok(Self {
-                root,
-                owner: file,
-                #[cfg(test)]
-                failure: std::cell::Cell::new(None),
-            }),
+            Ok(()) => {
+                let canonical = if creating {
+                    None
+                } else {
+                    let path = root.join(CANONICAL);
+                    match regular(&path, JournalIo::Read) {
+                        Ok(_) => Some(io_result(File::open(path), JournalIo::Read, false)?),
+                        Err(JournalError::Io(failure)) if failure.kind == io::ErrorKind::NotFound => None,
+                        Err(error) => return Err(error),
+                    }
+                };
+                let store = Self {
+                    root,
+                    directory,
+                    owner: file,
+                    canonical: RefCell::new(canonical),
+                    #[cfg(test)]
+                    failure: std::cell::Cell::new(None),
+                };
+                store.check_custody(false)?;
+                Ok(store)
+            }
             Err(TryLockError::WouldBlock) => Err(JournalError::Busy),
             Err(TryLockError::Error(error)) => Err(failed(JournalIo::Lock, error, false)),
         }
@@ -140,11 +161,42 @@ impl Store {
     pub(super) fn identity(&self) -> &Path {
         &self.root
     }
+    // Retained descriptors prevent inode reuse. These boundary checks are for a
+    // cooperating, operator-controlled filesystem, not hostile namespace races.
+    fn check_custody(&self, visible: bool) -> Result<(), JournalError> {
+        check_named(&self.root, &self.directory, JournalIo::Directory, visible)?;
+        check_named(&self.root.join(LOCK), &self.owner, JournalIo::Lock, visible)?;
+        let path = self.root.join(CANONICAL);
+        if let Some(file) = self.canonical.borrow().as_ref() {
+            check_named(&path, file, JournalIo::Read, visible)?;
+        } else {
+            match fs::symlink_metadata(&path) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(failed(JournalIo::Read, error, visible)),
+                Ok(_) => return Err(changed(JournalIo::Read, visible)),
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn read(&self, limit: usize) -> Result<Vec<u8>, JournalError> {
-        read(&self.root.join(CANONICAL), limit)
+        self.check_custody(false)?;
+        let path = self.root.join(CANONICAL);
+        let canonical = self.canonical.borrow();
+        let retained = canonical.as_ref().ok_or(JournalError::InvalidFile)?;
+        let file = io_result(File::open(&path), JournalIo::Read, false)?;
+        let original = io_result(retained.metadata(), JournalIo::Read, false)?;
+        let opened = io_result(file.metadata(), JournalIo::Read, false)?;
+        if !same_file(&original, &opened) {
+            return Err(changed(JournalIo::Read, false));
+        }
+        let bytes = read_opened(file, limit)?;
+        self.check_custody(false)?;
+        Ok(bytes)
     }
 
     pub(super) fn replace(&self, bytes: &[u8]) -> Result<(), JournalError> {
+        self.check_custody(false)?;
         let pending = self.root.join(PENDING);
         // Leftover staged bytes block this owner; only verified exclusive reopen
         // may discard them. Neither an I/O error nor a staging file is an outcome.
@@ -165,6 +217,8 @@ impl Store {
         #[cfg(test)]
         self.at_barrier(JournalIo::FileSync, false)?;
         io_result(file.sync_all(), JournalIo::FileSync, false)?;
+        self.check_custody(false)?;
+        check_named(&pending, &file, JournalIo::Stage, false)?;
         #[cfg(test)]
         self.at_barrier(JournalIo::Rename, true)?;
         io_result(
@@ -172,13 +226,12 @@ impl Store {
             JournalIo::Rename,
             true,
         )?;
+        *self.canonical.borrow_mut() = Some(file);
+        self.check_custody(true)?;
         #[cfg(test)]
         self.at_barrier(JournalIo::DirectorySync, true)?;
-        io_result(
-            File::open(&self.root).and_then(|directory| directory.sync_all()),
-            JournalIo::DirectorySync,
-            true,
-        )
+        io_result(self.directory.sync_all(), JournalIo::DirectorySync, true)?;
+        self.check_custody(true)
     }
 
     #[cfg(test)]
@@ -196,17 +249,12 @@ impl Store {
     }
 
     pub(super) fn confirm_and_cleanup(&self) -> Result<(), JournalError> {
-        regular(&self.root.join(CANONICAL), JournalIo::Read)?;
-        io_result(
-            File::open(self.root.join(CANONICAL)).and_then(|file| file.sync_all()),
-            JournalIo::FileSync,
-            false,
-        )?;
-        io_result(
-            File::open(&self.root).and_then(|directory| directory.sync_all()),
-            JournalIo::DirectorySync,
-            false,
-        )?;
+        self.check_custody(false)?;
+        let canonical = self.canonical.borrow();
+        let file = canonical.as_ref().ok_or(JournalError::InvalidFile)?;
+        io_result(file.sync_all(), JournalIo::FileSync, false)?;
+        io_result(self.directory.sync_all(), JournalIo::DirectorySync, false)?;
+        self.check_custody(false)?;
         let pending = self.root.join(PENDING);
         match fs::symlink_metadata(&pending) {
             Ok(metadata) => {
@@ -215,7 +263,7 @@ impl Store {
                 }
                 io_result(fs::remove_file(pending), JournalIo::Cleanup, false)?;
                 io_result(
-                    File::open(&self.root).and_then(|directory| directory.sync_all()),
+                    self.directory.sync_all(),
                     JournalIo::DirectorySync,
                     false,
                 )?;
@@ -223,8 +271,25 @@ impl Store {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(failed(JournalIo::Cleanup, error, false)),
         }
-        Ok(())
+        self.check_custody(false)
     }
+}
+
+fn same_file(left: &fs::Metadata, right: &fs::Metadata) -> bool {
+    left.dev() == right.dev() && left.ino() == right.ino()
+}
+
+fn changed(operation: JournalIo, visible: bool) -> JournalError {
+    failed(operation, io::ErrorKind::InvalidData.into(), visible)
+}
+
+fn check_named(path: &Path, file: &File, operation: JournalIo, visible: bool) -> Result<(), JournalError> {
+    let named = io_result(fs::symlink_metadata(path), operation, visible)?;
+    let held = io_result(file.metadata(), operation, visible)?;
+    if !same_file(&named, &held) || named.file_type().is_symlink() {
+        return Err(changed(operation, visible));
+    }
+    Ok(())
 }
 
 pub(super) fn read(path: &Path, limit: usize) -> Result<Vec<u8>, JournalError> {
@@ -236,6 +301,13 @@ pub(super) fn read(path: &Path, limit: usize) -> Result<Vec<u8>, JournalError> {
         return Err(crate::Error::Limit.into());
     }
     let file = io_result(File::open(path), JournalIo::Read, false)?;
+    read_opened(file, limit)
+}
+
+fn read_opened(file: File, limit: usize) -> Result<Vec<u8>, JournalError> {
+    if limit == 0 || limit > MAX_JOURNAL_BYTES {
+        return Err(crate::Error::Limit.into());
+    }
     let opened = io_result(file.metadata(), JournalIo::Read, false)?;
     if !opened.is_file() {
         return Err(JournalError::InvalidFile);
