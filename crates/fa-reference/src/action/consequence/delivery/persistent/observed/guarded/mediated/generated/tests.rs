@@ -37,6 +37,8 @@ use std::{collections::BTreeMap, fs};
 mod recovery;
 #[path = "tests/evaluation.rs"]
 mod evaluation;
+#[path = "tests/unmediated_abandonment.rs"]
+mod unmediated_abandonment;
 
 #[allow(dead_code)]
 mod fixtures {

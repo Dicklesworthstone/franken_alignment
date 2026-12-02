@@ -1,5 +1,9 @@
 //! Cooperative native text recovery with the complete original guard contract.
 //! One anchored reconstruction retains custody through fencing or terminal Stop.
+use crate::action::consequence::delivery::persistent::{
+    abandonment::FileAbandonRequest,
+    observed::guarded::recovery::FileAbandonedHistory,
+};
 use super::{
     FileOversight, FileOversightProfile, FileOversightRoles, FileRecoveryRequirements,
     JournalError, anchored::FileHistoryAnchor,
@@ -160,6 +164,18 @@ impl FileGuardedGeneratedSourceRecovery {
         let (profile, events, _) = self.inner.guarded_history();
         self.expected.check(profile, machine, events)?;
         Ok(())
+    }
+
+    /// Dispose of the selected charged Unknown without issuing a live role.
+    /// The independent anchor must cover the entire acknowledged cut, or be
+    /// followed only by this same operation's abandonment. Canonical revalidation,
+    /// exact retries and journal capacity use the original persistence boundary.
+    pub fn finish_abandoned_with_anchor(
+        self,
+        request: FileAbandonRequest,
+    ) -> Result<FileAbandonedHistory, JournalError> {
+        self.check_ready()?;
+        self.inner.finish_anchored_abandonment(request)
     }
 
     /// Compare every retained current-policy case on the complete, independently

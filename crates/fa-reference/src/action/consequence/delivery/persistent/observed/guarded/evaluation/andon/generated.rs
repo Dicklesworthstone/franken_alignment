@@ -2,6 +2,10 @@
 //! Independent history, guard and accounting contracts stay with one locked cut.
 pub mod mediated;
 pub use mediated::FileMediatedAndonGeneratedSourceRecovery;
+use crate::action::consequence::delivery::persistent::{
+    abandonment::FileAbandonRequest,
+    observed::guarded::recovery::FileAbandonedHistory,
+};
 use super::super::FileEvaluatedOversightRoles;
 use super::super::super::{
     FileOversight, FileOversightProfile, FileOversightRoles, JournalError,
@@ -195,6 +199,18 @@ impl FileAndonGeneratedSourceRecovery {
         self.expected
             .check_replayed(profile, machine, events, &self.protocol)?;
         Ok(())
+    }
+
+    /// Dispose of the selected charged Unknown without issuing a live role.
+    /// The independent anchor must cover the entire acknowledged cut, or be
+    /// followed only by this same operation's abandonment. Canonical revalidation,
+    /// exact retries and journal capacity use the original persistence boundary.
+    pub fn finish_abandoned_with_anchor(
+        self,
+        request: FileAbandonRequest,
+    ) -> Result<FileAbandonedHistory, JournalError> {
+        self.check_ready()?;
+        self.inner.finish_anchored_abandonment(request)
     }
 
     /// Compare every retained current-policy case on the complete, independently

@@ -80,6 +80,8 @@ pub struct FileGeneratedSourceRecovery {
     tokenizer: Vec<u8>,
     store: storage::Store,
     canonical: Vec<u8>,
+    // The original constructor already verified the exact prefix bytes.
+    anchored_revision: Option<u64>,
     events: Vec<Event>,
     machine: Machine,
     last_drain: Option<FileShutdownDrain>,
@@ -196,6 +198,7 @@ impl FileGeneratedSourceRecovery {
             tokenizer,
             store,
             canonical,
+            anchored_revision: anchor.map(FileHistoryAnchor::revision),
             events,
             machine,
             last_drain: None,
@@ -328,6 +331,27 @@ impl FileGeneratedSourceRecovery {
             return Err(Error::Binding.into());
         }
         Ok(self)
+    }
+
+    // Only sealed ordinary or Andon guard wrappers call this after their
+    // complete contract passes. A preceding anchor can confirm one matching
+    // disposition, never authorize a new disposition after intervening work.
+    pub(in crate::action::consequence::delivery::persistent::observed)
+    fn finish_anchored_abandonment(
+        self,
+        request: FileAbandonRequest,
+    ) -> Result<FileAbandonedHistory, JournalError> {
+        self.check_ready()?;
+        let revision = usize::try_from(self.anchored_revision.ok_or(Error::Binding)?)
+            .map_err(|_| Error::Limit)?;
+        match self.events.get(revision..) {
+            Some([]) => {}
+            Some([Event::Core(BaseEvent::AbandonUnknown(previous))]) if *previous == request => {}
+            _ => return Err(Error::Stale.into()),
+        }
+        FileAbandonedHistory::finish_verified(
+            self.profile, self.store, self.canonical, self.events, self.machine, request,
+        )
     }
 
     // Called only by a sealed topology cursor after its complete guards and
