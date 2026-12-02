@@ -51,6 +51,30 @@ impl Cursor {
     }
 }
 
+/// The live and terminal paths select identical plain mediated contracts.
+pub(in super::super) fn begin_original(
+    config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile, source: &History,
+    anchor: &fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor,
+) -> Result<FileMediatedGeneratedSourceRecovery, String> {
+    let saved = source.checkpoint().ok_or("missing native topology checkpoint")?;
+    let expected = FileMediatedRequirements {
+        oversight: FileRecoveryRequirements {
+            guards: FileGuardSet {
+                stream: Some(inputs.stream), decoder: Some(inputs.decoder.clone()),
+                decoder_stop: None, source: Some(config.source_policy), identity: None,
+                campaigns: None, credential: None,
+            },
+            effective_policy: config.profile.delivery.policy.clone(), credential_epoch: None,
+            minimum: source.minimum(anchor, saved.minimum())?,
+        },
+        topology: source.requirement.clone(), prediction: None, evaluation: None,
+    };
+    FileOversight::begin_open_mediated_generated_text_stream_from_source_anchored(
+        &config.store, config.profile.clone(), &expected, &inputs.decoder,
+        &inputs.tokenizer, selected, anchor,
+    ).and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal())).map_err(debug)
+}
+
 pub(super) fn open<F>(config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile,
     evaluation: Option<&evaluation::Selection>, recorded: Option<(u64, Option<u64>)>,
     source: &History, history: &anchors::Selection,
@@ -63,25 +87,7 @@ where F: FnMut() -> ElapsedTick {
     let identity = std::fs::canonicalize(&config.store).map_err(debug)?;
     let mut recovery = match evaluation {
         Some(evaluation) => Cursor::Evaluated(evaluation.begin_mediated(config, inputs, selected, source, anchor)?),
-        None => {
-            let expected = FileMediatedRequirements {
-                oversight: FileRecoveryRequirements {
-                    guards: FileGuardSet {
-                        stream: Some(inputs.stream), decoder: Some(inputs.decoder.clone()),
-                        decoder_stop: None, source: Some(config.source_policy), identity: None,
-                        campaigns: None, credential: None,
-                    },
-                    effective_policy: config.profile.delivery.policy.clone(), credential_epoch: None,
-                    minimum: source.minimum(anchor, saved.minimum())?,
-                },
-                topology: source.requirement.clone(), prediction: None, evaluation: None,
-            };
-            let run = FileOversight::begin_open_mediated_generated_text_stream_from_source_anchored(
-                &config.store, config.profile.clone(), &expected, &inputs.decoder,
-                &inputs.tokenizer, selected, anchor,
-            ).and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal())).map_err(debug)?;
-            Cursor::Original(run)
-        }
+        None => Cursor::Original(begin_original(config, inputs, selected, source, anchor)?),
     };
     let total = recovery.progress().total_events;
     // A genuine later journal may include more source work. The retained pair

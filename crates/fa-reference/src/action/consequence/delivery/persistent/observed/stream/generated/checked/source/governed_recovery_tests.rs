@@ -211,7 +211,21 @@ fn governed_recovery_issues_fresh_governor_for_original_corpus_and_next_publicat
     let stream = host.stream_snapshot().unwrap();
     let expected = expected(&host);
     let anchor = host.history_anchor().unwrap();
+    let before = host.inspect();
     drop(host);
+    let original = canonical(&root);
+    std::fs::write(pending(&root), b"preserve the original staging").unwrap();
+    let candidate = review.report().candidate_policy().clone();
+    let limits = campaigns().limits;
+    let early = begin(&root, selection(1), &expected, &anchor).unwrap();
+    assert!(matches!(early.finish_policy_replay(candidate.clone(), limits),
+        Err(JournalError::Contract(Error::Incomplete))));
+    let verified = ready(&root, selection(1), &expected, &anchor);
+    let (cut, report) = verified.finish_policy_replay(candidate, limits).unwrap();
+    assert_eq!(cut, before);
+    assert_eq!(&report, review.report());
+    assert_eq!(canonical(&root), original);
+    assert_eq!(std::fs::read(pending(&root)).unwrap(), b"preserve the original staging");
     let (mut host, roles) = ready(&root, selection(1), &expected, &anchor)
         .finish()
         .unwrap();

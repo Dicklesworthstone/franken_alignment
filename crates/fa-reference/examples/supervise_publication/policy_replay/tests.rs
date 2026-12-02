@@ -592,13 +592,16 @@ fn replay_survives_reopen_and_round_trips_every_closed_candidate_predicate() {
 }
 
 #[test]
-fn native_accounting_options_require_one_complete_pair_and_topology() {
+fn native_accounting_and_governance_options_require_complete_supported_contracts() {
     let base = ["policy-replay", "config", "candidate", "--native-text", "recipe",
         "--history-anchor", "anchor"];
     for options in [
         &["--topology-profile", "topology", "--andon", "accounting"][..],
         &["--topology-profile", "topology", "--evaluation-recovery", "floors"],
-        &["--andon", "accounting", "--evaluation-recovery", "floors"],
+        &["--andon", "accounting"],
+        &["--evaluation-recovery", "floors"],
+        &["--topology-profile", "topology", "--recovery-requirements", "campaign"],
+        &["--recovery-requirements", "campaign", "--recovery-requirements", "other"],
         &["--topology-profile", "topology", "--topology-profile", "another"],
         &["--topology-profile", "--andon"],
     ] {

@@ -20,6 +20,7 @@ use std::{collections::BTreeSet, path::{Path, PathBuf}};
 
 #[path = "topology/recovery.rs"]
 mod recovery;
+pub(super) use recovery::begin_original;
 
 const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; plain and simple-witness publication only";
 

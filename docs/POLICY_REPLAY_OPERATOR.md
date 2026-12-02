@@ -105,6 +105,29 @@ evaluator, reviewer, governor or effect authority. A stale or mismatched
 selection, busy store, failed event, missing asset or incompatible anchor
 yields no successful report.
 
+### Compare an accounted or governed native publication
+
+Supply the original Andon profile and evaluation recovery floors for an
+independently evaluated journal. On an unmediated journal that used campaigns,
+also supply the independently retained effective policy, exact campaign limits
+and minimum journal, control and authority coordinates.
+
+```sh
+supervise_publication policy-replay CONFIG CANDIDATE_JSON \
+  --native-text RECIPE --history-anchor HISTORY \
+  --andon ANDON_PROFILE --evaluation-recovery EVALUATION_FLOORS \
+  --recovery-requirements CAMPAIGN_REQUIREMENTS
+```
+
+Omit the final option for a history without campaigns. For a governed journal
+without Andon accounting, supply the campaign requirements alone. The comparison
+checks the selected evaluator protocol, all current windows, any joint evaluation
+policy, accounting identity and evaluation revision. It enforces the larger of
+each supplied recovery floor. Missing or mismatched contracts yield no report.
+After promotion, candidate generation and case selection use the current
+effective policy. The report includes only proposals and reviews made under that
+policy. A policy with no recorded cases has no comparison to return.
+
 ### Compare a topology-checked native publication
 
 For a mediated native journal, pass the v2 submit profile and the independently

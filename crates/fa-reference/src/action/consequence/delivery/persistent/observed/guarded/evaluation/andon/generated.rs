@@ -9,6 +9,11 @@ use super::super::super::{
 };
 use super::FileAndonRecoveryRequirements;
 use crate::Error;
+use crate::action::consequence::{
+    delivery::persistent::FileDeliverySnapshot,
+    gate::containment::session::policy::Policy,
+    policy_campaign::{PolicyReplayReport, ReplayLimits},
+};
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
     text::TextGenerationRequest, tokenizer::ByteBpe,
 };
@@ -190,6 +195,18 @@ impl FileAndonGeneratedSourceRecovery {
         self.expected
             .check_replayed(profile, machine, events, &self.protocol)?;
         Ok(())
+    }
+
+    /// Compare every retained current-policy case on the complete, independently
+    /// guarded numerical reconstruction. The original cursor checks canonical bytes
+    /// again before returning the report, without fencing, cleaning staging or issuing roles.
+    pub fn finish_policy_replay(
+        self,
+        candidate: Policy,
+        limits: ReplayLimits,
+    ) -> Result<(FileDeliverySnapshot, PolicyReplayReport), JournalError> {
+        self.check_ready()?;
+        self.inner.finish_policy_replay(candidate, limits)
     }
 
     /// Select a recorded native Message only after the complete independent

@@ -1,5 +1,7 @@
 //! The retired policy owner leaves original cases available to an independent
 //! historical evaluator. Native weights and helper choices are fixture inputs.
+#[path = "governed/policy_replay.rs"]
+mod policy_replay;
 use super::*;
 use fa_reference::action::consequence::{
     delivery::{
@@ -48,6 +50,10 @@ fn requirements_document(policy: &str, floor: FileRecoveryFloor) -> String {
 /// Exercise the original native source, numerical command, full-input review,
 /// human key and campaign reducer before retiring every role and the owner.
 fn seed(root: &Root, hold: bool) -> Governed {
+    seed_selected(root, hold, |_, _| {})
+}
+
+fn seed_selected(root: &Root, hold: bool, before_archive: impl FnOnce(&mut FileOversight, &mut Config)) -> Governed {
     let mut config = configured(root);
     let native = inputs(root, &config);
     let accounting = accounting_file(root);
@@ -140,6 +146,7 @@ fn seed(root: &Root, hold: bool) -> Governed {
     assert_eq!(host.inspect().control.ledger.charged, control.ledger.charged);
     assert_eq!(host.inspect().executions, u64::from(!hold));
     assert!(host.evaluation_history(91).unwrap().is_empty());
+    before_archive(&mut host, &mut config);
     let before = host.inspect();
     let anchor = root.0.join("retired-governor.anchor");
     archive::export_acknowledged(&host.history_anchor().unwrap(), &anchor).unwrap();

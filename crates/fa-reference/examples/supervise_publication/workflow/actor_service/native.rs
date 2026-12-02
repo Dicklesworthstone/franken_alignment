@@ -10,6 +10,8 @@ mod continuation;
 mod control;
 #[path = "native/evaluation.rs"]
 mod evaluation;
+#[path = "native/historical_input.rs"]
+mod historical_input;
 #[path = "native/policy_replay.rs"]
 mod policy_replay;
 pub(crate) use policy_replay::NativePolicyReplay;

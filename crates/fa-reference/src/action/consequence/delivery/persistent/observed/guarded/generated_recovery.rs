@@ -5,6 +5,11 @@ use super::{
     JournalError, anchored::FileHistoryAnchor,
 };
 use crate::Error;
+use crate::action::consequence::{
+    delivery::persistent::FileDeliverySnapshot,
+    gate::containment::session::policy::Policy,
+    policy_campaign::{PolicyReplayReport, ReplayLimits},
+};
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::tokenizer::ByteBpe;
 use crate::action::consequence::delivery::StopRequest;
 use crate::action::consequence::delivery::persistent::observed::{
@@ -155,6 +160,18 @@ impl FileGuardedGeneratedSourceRecovery {
         let (profile, events, _) = self.inner.guarded_history();
         self.expected.check(profile, machine, events)?;
         Ok(())
+    }
+
+    /// Compare every retained current-policy case on the complete, independently
+    /// guarded numerical reconstruction. The original cursor checks canonical bytes
+    /// again before returning the report, without fencing, cleaning staging or issuing roles.
+    pub fn finish_policy_replay(
+        self,
+        candidate: Policy,
+        limits: ReplayLimits,
+    ) -> Result<(FileDeliverySnapshot, PolicyReplayReport), JournalError> {
+        self.check_ready()?;
+        self.inner.finish_policy_replay(candidate, limits)
     }
 
     /// Persist the original recovery Fence, then provision the exact original
