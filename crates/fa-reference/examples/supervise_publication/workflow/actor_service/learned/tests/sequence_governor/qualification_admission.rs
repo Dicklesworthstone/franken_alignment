@@ -149,8 +149,8 @@ fn governed_joint_recovery_admits_its_capsule_but_not_creation_activation_or_for
     // admission is separate from activating a capsule, which remains recovery
     // only and must refuse before the same blocked asset or existing history.
     for path in &selected.paths[1..] {
-        let recovered = recipe::GovernedRecipe::read_recovery(path, campaign).unwrap();
-        let baseline = recipe::GovernedRecipe::read(path, &selected.config, campaign).unwrap();
+        let recovered = recipe::FrozenRecipe::read_recovery(path, campaign).unwrap();
+        let baseline = recipe::FrozenRecipe::read(path, &selected.config, campaign).unwrap();
         assert!(baseline.joint_policy().is_some());
         assert_eq!(baseline.joint_policy(), recovered.joint_policy());
     }
