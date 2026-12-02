@@ -117,6 +117,13 @@ without the original round the outcome cannot contribute to a rate. A second
 final answer or ambiguous same-boundary resolution refuses the entire update.
 Restoring the original round reuses the same assessments and finding supports.
 
+A withdrawn round leaves a gap in the exact effect, helper generation and
+policy generation cohort if its occurrence falls in either selected window.
+The comparison then remains incomplete even when the remaining rounds and
+canaries meet every sample minimum. Restoring the exact round recovers its
+original membership. Rounds outside both intervals and missing evidence in
+another group do not withdraw this group's finding.
+
 This bounded profile supplies one baseline/current pair per exact group. Selecting
 comparison windows and asserting complete inputs remain responsibilities of its
 reference caller; this is not automatic rolling-window production monitoring.

@@ -387,3 +387,29 @@ fn roster_retirement_keeps_independent_hold_proofs_and_counts_one_violation() {
     assert!(!rows(&replay(qualified.as_bytes()).unwrap()).iter()
         .any(|row| string(row, "row") == "incident"));
 }
+
+#[test]
+fn withdrawn_round_above_the_sample_floor_withdraws_the_incident_until_exact_restoration() {
+    let input = std::str::from_utf8(HISTORY).unwrap()
+        .replace(r#""minimum_rounds_per_window": 2"#, r#""minimum_rounds_per_window": 1"#);
+    let prefix = input.trim_end().strip_suffix('}').unwrap().trim_end().strip_suffix(']').unwrap();
+    let round = r#"{"scope":"fa://example/run/run@1","address":"fa://example/round/baseline-hold@1",
+        "occurred_at":2,"fact":{"kind":"consequence_round","effect_family":"tool.write",
+        "helper_generation":"fa://example/helper/helper@1","policy_generation":"fa://example/policy/policy@1",
+        "consequence":"hold_effect","canary":null}}"#;
+    let extended = format!(r#"{prefix},
+        {{"sequence":14,"closed":true,"changes":[{{"op":"retract","record":{round}}}]}},
+        {{"sequence":15,"closed":true,"changes":[{{"op":"insert","record":{round}}}]}}]}}"#);
+    let output = rows(&replay(extended.as_bytes()).unwrap());
+    let at = |sequence, kind| output.iter().find(|row| {
+        row.get("family").and_then(Json::as_str) == Some("consequence_drift")
+            && row.get("sequence").and_then(Json::as_u64) == Some(sequence)
+            && string(row, "row") == kind
+    }).unwrap();
+    assert_eq!(string(at(14, "family"), "knowledge"), "unknown");
+    assert_eq!(string(at(14, "incident"), "change"), "withdrawn");
+    assert_eq!(string(at(15, "family"), "knowledge"), "known");
+    assert_eq!(string(at(15, "incident"), "change"), "reopened");
+    assert_eq!(string(at(9, "incident"), "address"), string(at(15, "incident"), "address"));
+    assert_eq!(at(9, "incident").get("proof_sets"), at(15, "incident").get("proof_sets"));
+}

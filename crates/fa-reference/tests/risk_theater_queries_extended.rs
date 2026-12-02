@@ -344,6 +344,55 @@ fn correcting_a_denominator_retracts_and_restores_the_derived_finding_exactly() 
     assert_eq!(engine.verify_kernel().unwrap(), *restored.kernel());
 }
 
+#[test]
+fn meeting_the_sample_floor_cannot_replace_a_closed_windows_original_denominator() {
+    let family = RiskTheaterFamily::ConsequenceDrift;
+    // A third baseline Continue or current Hold makes this exact comparison
+    // benign. Withdrawing that round would manufacture threshold equality.
+    for extra in [
+        round("extra-baseline", 2, Consequence::Continue, None),
+        round("extra-current", 5, Consequence::HoldEffect, None),
+    ] {
+        let mut records = drift_records();
+        records.push(extra.clone());
+        let (mut engine, before) = history(&records, strict_drift_policy());
+        assert!(before.family(family).complete);
+        assert!(before.family(family).findings.is_empty());
+
+        let missing = engine.apply_frontier(&HistoryFrontier {
+            sequence: 10, closed: true, changes: vec![HistoryChange::Retract(extra.clone())],
+        }).unwrap();
+        assert!(!missing.family(family).complete);
+        assert!(missing.family(family).findings.is_empty());
+        assert_eq!(engine.verify_kernel().unwrap(), *missing.kernel());
+
+        let restored = apply(&mut engine, 11, &[extra]);
+        assert_eq!(restored.family(family), before.family(family));
+    }
+}
+
+#[test]
+fn missing_rounds_outside_selected_half_open_windows_do_not_withdraw_current_support() {
+    let family = RiskTheaterFamily::ConsequenceDrift;
+    let mut records = drift_records();
+    let outside = round("outside", 7, Consequence::HoldEffect, None);
+    let mut foreign = round("foreign", 5, Consequence::HoldEffect, None);
+    let HistoryFact::Consequence(ConsequenceFact::Round { policy_generation, .. }) =
+        &mut foreign.fact else { unreachable!() };
+    policy_generation.generation = Some(2);
+    records.extend([outside.clone(), foreign.clone()]);
+    let (mut engine, before) = history(&records, strict_drift_policy());
+    assert_eq!(before.family(family).findings.len(), 1);
+
+    let after = engine.apply_frontier(&HistoryFrontier {
+        sequence: 10, closed: true,
+        changes: vec![HistoryChange::Retract(outside), HistoryChange::Retract(foreign)],
+    }).unwrap();
+    assert!(after.family(family).complete);
+    assert_eq!(after.family(family).findings, before.family(family).findings);
+    assert_eq!(engine.verify_kernel().unwrap(), *after.kernel());
+}
+
 fn andon_records(mode: IncidentClosureMode) -> Vec<HistoryRecord> {
     vec![
         record(Noun::Ledger, "budget", 1, HistoryFact::Andon(AndonFact::Window {

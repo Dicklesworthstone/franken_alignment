@@ -438,16 +438,16 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
     Ok(())
 }
 
-pub(super) fn evaluate(
+pub(super) fn evaluate<'a>(
     policy: &ExtendedQueryPolicy,
     records: &[HistoryRecord],
-    _frontier: u64,
+    withdrawn: impl Iterator<Item = &'a HistoryRecord>,
     evaluation_owner: &Address,
     andon_openings: &mut AndonOpeningProvenance,
     coverage_predecessors: &mut CoveragePredecessorProvenance,
 ) -> Result<Vec<FamilyEvaluation>, QueryError> {
     Ok(vec![
-        consequence_drift(policy, records, evaluation_owner)?,
+        consequence_drift(policy, records, withdrawn, evaluation_owner)?,
         andon_closures(policy, records, evaluation_owner, andon_openings)?,
         coverage_erosion(records, coverage_predecessors)?,
     ])
@@ -458,6 +458,7 @@ type Group = (String, Address, Address);
 #[derive(Default)]
 struct Comparison<'a> {
     rounds: Vec<&'a HistoryRecord>,
+    missing_occurrences: Vec<u64>,
     windows: BTreeMap<ComparisonWindow, &'a HistoryRecord>,
 }
 
@@ -493,9 +494,10 @@ fn increased(
         )?)
 }
 
-fn consequence_drift(
+fn consequence_drift<'a>(
     policy: &ExtendedQueryPolicy,
     records: &[HistoryRecord],
+    withdrawn: impl Iterator<Item = &'a HistoryRecord>,
     evaluation_owner: &Address,
 ) -> Result<FamilyEvaluation, QueryError> {
     let family = RiskTheaterFamily::ConsequenceDrift;
@@ -530,6 +532,19 @@ fn consequence_drift(
                 assessments.entry(round).or_default().push((record, evaluator, *outcome));
             }
             _ => {}
+        }
+    }
+    // A withdrawn round still identifies a hole in its original cohort. Its
+    // consequence and canary bytes cannot contribute to a rate or proof.
+    for record in withdrawn {
+        if let HistoryFact::Consequence(ConsequenceFact::Round {
+            effect_family, helper_generation, policy_generation, ..
+        }) = &record.fact
+            && let Some(comparison) = groups.get_mut(&group(
+                effect_family, helper_generation, policy_generation,
+            ))
+        {
+            comparison.missing_occurrences.push(record.occurred_at);
         }
     }
     // Check each retained chain even if its original round is missing or the
@@ -580,7 +595,9 @@ fn consequence_drift(
         let mut canaries = 0u64;
         let mut escapes = 0u64;
         let mut lineage = None;
-        let mut ready = true;
+        let mut ready = !comparison.missing_occurrences.iter().any(|at| {
+            (prior_start..prior_end).contains(at) || (current_start..current_end).contains(at)
+        });
         let mut support = vec![prior.address.clone(), current.address.clone()];
         for round in &comparison.rounds {
             let HistoryFact::Consequence(ConsequenceFact::Round { consequence, canary, .. }) = &round.fact else {
