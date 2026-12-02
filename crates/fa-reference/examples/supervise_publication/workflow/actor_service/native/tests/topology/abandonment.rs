@@ -180,3 +180,6 @@ fn native_abandonment_cli_requires_an_actual_unknown_and_preserves_charge_and_pa
         }
     }
 }
+
+#[path = "abandonment/unmediated.rs"]
+mod unmediated;

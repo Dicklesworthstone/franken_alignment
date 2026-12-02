@@ -1,8 +1,8 @@
 # Implementation status · design revision 0.3
 
-## 2026-12-01 · Record unresolved native publication outcomes under retained topology
+## 2026-12-01 · Record unresolved native publication outcomes
 
-`abandon-unknown --native-text` verifies the original recipe, matching history and topology checkpoint, and any selected Andon requirements before recording an already Unknown delivery as irrecoverably unknown. The journal preserves the charge and the exact retry uses the same operation. Separate output archives describe the acknowledged revision and unchanged source expenditure. Regression tests cover original dispatch and refusal before mutation. Remote execution remains pending.
+`abandon-unknown --native-text` verifies the original recipe and independently retained history before recording an already Unknown delivery as irrecoverably unknown. Recovery checks any campaign requirements or paired topology checkpoint, along with the original Andon contract when present. The journal preserves the charge and the exact retry uses the same operation. The new history anchor and any paired topology checkpoint describe the acknowledged revision and unchanged source expenditure. Regression tests cover original dispatch and refusal before mutation. Remote execution remains pending.
 
 ## 2026-12-01 · Independently evaluate topology-checked resident native releases
 

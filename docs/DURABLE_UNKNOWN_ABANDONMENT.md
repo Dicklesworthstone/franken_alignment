@@ -294,19 +294,20 @@ basis and `authority: "none"`; the effect outcome remains
 already present but was never confirmed to the actor. No private model, source,
 action payload, provider credential or archive bytes are reported.
 
-## Native generated publications with retained topology
+## Native generated publications
 
 On Linux, an operator can record the final disposition of a source-backed native
 publication whose acknowledged attempt is already `Unknown`.
 
 ```sh
 supervise_publication abandon-unknown CONFIG REQUEST_JSON \
-  --native-text ORIGINAL_RECIPE --topology-profile RECOVERY_TOPOLOGY \
+  --native-text ORIGINAL_RECIPE \
   --history-anchor SAVED_HISTORY --retain-history-anchor NEW_HISTORY
 ```
 
-Use the same `fa.abandon-unknown/1` request described above. The
-`fa.mediated-submit/2` topology profile supplies the original topology and
+Use the same `fa.abandon-unknown/1` request described above. For a journal
+created with topology, add `--topology-profile RECOVERY_TOPOLOGY`. Its
+`fa.mediated-submit/2` profile supplies the original topology and
 inventory, the source checkpoint paired with `SAVED_HISTORY`, and a new
 `retain_checkpoint` destination. Its next-source files may be absent. Supply the
 original simple-witness `--publication-profile PROFILE` if selected. For an
@@ -314,10 +315,17 @@ Andon journal, supply both `--andon PROFILE` and
 `--evaluation-recovery FLOORS`. Its protocol, accounting windows, optional
 joint policy and minimum counters are checked before recording the disposition.
 
+For a journal created without topology, supply its saved history anchor. If
+campaign governance was installed, add `--recovery-requirements REQUIREMENTS`
+with the complete campaign inventory, full current policy and rollback floors.
+Andon requirements apply with or without topology. The command checks the
+independently supplied inventory before it can acknowledge a disposition.
+
 The `fa.native-abandon-unknown-result/1` report gives the attempt, operation,
 acknowledged revision, amount still charged and separate success indicators
-for retaining each archive. If either export fails after acknowledgment,
-use the same request and original input pair with fresh destination paths.
+for retaining each archive. `topology_checkpoint_retained` is null for a
+journal created without topology. If an export fails after acknowledgment,
+use the same request and original inputs with fresh destination paths.
 Only that request's single abandonment may extend the input cut. An unrelated
 event or a changed operation requires a different reviewed history. This command
 never resends the publication or probes its endpoint.

@@ -1,11 +1,12 @@
-//! Consume one existing Unknown liability under its original native topology
-//! and optional Andon contract. The sole durable change is the disposition.
+//! Record the final disposition of a native Unknown attempt under its original recovery contract.
+#[path = "abandonment/unmediated.rs"]
+mod unmediated;
 use super::super::andon_settings;
 use super::{
     Config, PublicationProfile, anchors, bootstrap, debug,
     evaluation::recovery::Requirements,
     historical_input::{ProtectedInput, finish_replay},
-    recipe, topology,
+    recipe, recovery_requirements, topology,
 };
 use crate::{
     recover_stop::guarded::abandonment::{read_request, report_generated},
@@ -26,10 +27,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-const USAGE: &str = "usage: supervise_publication abandon-unknown CONFIG REQUEST_JSON --native-text RECIPE --topology-profile V2_PROFILE --history-anchor INPUT --retain-history-anchor NEW_OUTPUT [--publication-profile PROFILE] [--andon PROFILE --evaluation-recovery FLOORS]";
+const USAGE: &str = "usage: supervise_publication abandon-unknown CONFIG REQUEST_JSON --native-text RECIPE [--topology-profile V2_PROFILE | --recovery-requirements REQUIREMENTS] --history-anchor INPUT --retain-history-anchor NEW_OUTPUT [--publication-profile PROFILE] [--andon PROFILE --evaluation-recovery FLOORS]";
 
 fn options(args: &[String]) -> Result<BTreeMap<&str, &Path>, String> {
-    if !(11..=17).contains(&args.len())
+    if !(9..=17).contains(&args.len())
         || args.len() % 2 != 1
         || args[0] != "abandon-unknown"
         || args[1..3]
@@ -44,6 +45,7 @@ fn options(args: &[String]) -> Result<BTreeMap<&str, &Path>, String> {
             pair[0].as_str(),
             "--native-text"
                 | "--topology-profile"
+                | "--recovery-requirements"
                 | "--history-anchor"
                 | "--retain-history-anchor"
                 | "--publication-profile"
@@ -58,14 +60,11 @@ fn options(args: &[String]) -> Result<BTreeMap<&str, &Path>, String> {
             return Err(USAGE.into());
         }
     }
-    if ![
-        "--native-text",
-        "--topology-profile",
-        "--history-anchor",
-        "--retain-history-anchor",
-    ]
-    .iter()
-    .all(|key| options.contains_key(key))
+    if !["--native-text", "--history-anchor", "--retain-history-anchor"]
+        .iter()
+        .all(|key| options.contains_key(key))
+        || (options.contains_key("--topology-profile")
+            && options.contains_key("--recovery-requirements"))
         || options.contains_key("--andon") != options.contains_key("--evaluation-recovery")
     {
         return Err(USAGE.into());
@@ -102,16 +101,19 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
             protect(path)?;
         }
     }
-    let topology = Selection::read(options["--topology-profile"])?;
-    if !topology.checkpoint_selected() {
-        return Err(USAGE.into());
-    }
-    let destination = topology.acknowledged_output().ok_or(USAGE)?;
-    protect(destination)?;
-    for path in topology.input_paths() {
-        protect(path)?;
-    }
-    let source_output = AcknowledgedOutput::admit(&config, destination)?;
+    let topology = options.get("--topology-profile").map(|path| {
+        let selection = Selection::read(path)?;
+        if !selection.checkpoint_selected() {
+            return Err(USAGE.to_owned());
+        }
+        let destination = selection.acknowledged_output().ok_or(USAGE)?;
+        protect(destination)?;
+        for input in selection.input_paths() {
+            protect(input)?;
+        }
+        let output = AcknowledgedOutput::admit(&config, destination)?;
+        Ok::<_, String>((selection, output))
+    }).transpose()?;
     let publication = options
         .get("--publication-profile")
         .copied()
@@ -133,9 +135,16 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     .admit(&config, true)?
     .ok_or(USAGE)?;
     let anchor = custody.input().ok_or(USAGE)?;
-    let history = topology.history(&config, &mut checkpoint)?;
-    let saved = history.checkpoint().ok_or(USAGE)?;
-    history.minimum(anchor, saved.minimum())?;
+    let topology = topology.map(|(selection, output)| {
+        let history = selection.history(&config, &mut checkpoint)?;
+        let saved = history.checkpoint().ok_or(USAGE)?;
+        history.minimum(anchor, saved.minimum())?;
+        let identity = fs::canonicalize(&config.store).map_err(debug)?;
+        Ok::<_, String>((history, output, identity))
+    }).transpose()?;
+    let governance = options.get("--recovery-requirements")
+        .map(|path| recovery_requirements::Selection::read(path, &config))
+        .transpose()?;
     let accounting = match (options.get("--andon"), options.get("--evaluation-recovery")) {
         (Some(path), Some(floors)) => Some((
             andon_settings::Settings::read(path)?,
@@ -151,27 +160,26 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
         |path| ProtectedInput::check(&protected, path),
     )?;
     let selected = bootstrap::selection(&config, &inputs, publication.as_ref())?;
-    let identity = fs::canonicalize(&config.store).map_err(debug)?;
     checkpoint()?;
     // An interrupted export can leave exactly one matching abandonment after
     // the old pair. The native finalizer validates its complete event identity.
-    let result = if let Some((settings, floors)) = accounting {
-        let run = floors.begin_mediated(&settings, &config, &inputs, selected, &history, anchor)?;
-        finish_replay(
-            run,
-            &mut checkpoint,
-            FileMediatedAndonGeneratedSourceRecovery::progress,
-            FileMediatedAndonGeneratedSourceRecovery::advance,
-            |run| run.finish_abandoned_with_checkpoint(request, saved),
-        )
+    let result = if let Some((history, _, _)) = &topology {
+        let saved = history.checkpoint().ok_or(USAGE)?;
+        if let Some((settings, floors)) = &accounting {
+            let run = floors.begin_mediated(settings, &config, &inputs, selected, history, anchor)?;
+            finish_replay(run, &mut checkpoint, FileMediatedAndonGeneratedSourceRecovery::progress,
+                FileMediatedAndonGeneratedSourceRecovery::advance,
+                |run| run.finish_abandoned_with_checkpoint(request, saved))
+        } else {
+            let run = topology::begin_original(&config, &inputs, selected, history, anchor)?;
+            finish_replay(run, &mut checkpoint, FileMediatedGeneratedSourceRecovery::progress,
+                FileMediatedGeneratedSourceRecovery::advance,
+                |run| run.finish_abandoned_with_checkpoint(request, saved))
+        }
     } else {
-        let run = topology::begin_original(&config, &inputs, selected, &history, anchor)?;
-        finish_replay(
-            run,
-            &mut checkpoint,
-            FileMediatedGeneratedSourceRecovery::progress,
-            FileMediatedGeneratedSourceRecovery::advance,
-            |run| run.finish_abandoned_with_checkpoint(request, saved),
+        unmediated::finish(
+            &config, &inputs, selected, anchor, governance.as_ref(),
+            accounting.as_ref(), request, &mut checkpoint,
         )
     }
     .map_err(|e| {
@@ -179,18 +187,20 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     })?;
     let retained_history =
         custody.finish_capture(Ok(Some(result.history_anchor().clone())), Ok(()));
-    let retained_source = saved
-        .after_abandoned_history(&config.profile, &identity, &result)
-        .map_err(debug)
-        .and_then(|next| source_output.retain(&next));
+    let retained_source = topology.as_ref().map(|(history, output, identity)| {
+        history.checkpoint().ok_or_else(|| USAGE.to_owned())?
+            .after_abandoned_history(&config.profile, identity, &result)
+            .map_err(debug)
+            .and_then(|next| output.retain(&next))
+    });
     let reported = report_generated(
         &result,
         "fa.native-abandon-unknown-result/1",
         retained_history.is_ok(),
-        Some(retained_source.is_ok()),
+        retained_source.as_ref().map(Result::is_ok),
         out,
     );
-    let retention = combine(retained_history, retained_source);
+    let retention = combine(retained_history, retained_source.unwrap_or(Ok(())));
     combine(combine(retention, reported), checkpoint()).map_err(|e| format!(
         "native abandonment acknowledged at revision {}: {e}; the charge remains; retry only the original request", result.snapshot().revision))
 }
