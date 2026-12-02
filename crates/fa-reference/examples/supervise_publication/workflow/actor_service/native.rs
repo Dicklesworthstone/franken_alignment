@@ -1,5 +1,7 @@
 //! Native monitored generation feeding the ORIGINAL source-only publication gate.
 //! Stdout carries a submission reference, NEVER unapproved generated text.
+#[path = "native/abandonment.rs"]
+pub(super) mod abandonment;
 #[path = "native/anchors.rs"]
 mod anchors;
 #[path = "native/bootstrap.rs"]

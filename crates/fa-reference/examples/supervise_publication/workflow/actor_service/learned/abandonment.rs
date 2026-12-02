@@ -5,12 +5,8 @@ use super::{
     Config, Duration, Instant, Loaded, anchors, checked, credential, fields, recipe, recovery,
     topology,
 };
-use crate::config::read_regular;
-use crate::recover_stop::guarded::abandonment::decode_request;
-use fa_reference::action::ActionState;
-use fa_reference::action::consequence::delivery::persistent::{
-    abandonment::FileAbandonRequest, observed::guarded::recovery::FileAbandonedHistory,
-};
+use crate::recover_stop::guarded::abandonment::read_request;
+use fa_reference::action::consequence::delivery::persistent::abandonment::FileAbandonRequest;
 use std::{
     collections::BTreeSet,
     io::Write,
@@ -21,7 +17,6 @@ use std::{
 mod custody;
 
 const USAGE: &str = "create-learned-generated CONFIG LEARNED_RECIPE --abandon-unknown REQUEST_JSON --history-anchor INPUT --retain-history-anchor NEW_OUTPUT [--topology-profile PATH --retain-topology-checkpoint NEW_OUTPUT]";
-const REQUEST_BYTES: usize = 4096;
 
 pub(super) fn command(args: &[String], credibility: Option<&Path>) -> Result<(), String> {
     let started = Instant::now();
@@ -103,7 +98,7 @@ pub(super) fn command_with(
     let config = Config::read_learned_recovery(Path::new(&args[1]))?;
     let wall = Duration::from_millis(config.timing.runtime_ms);
     check_elapsed(elapsed, wall)?;
-    let request = decode_request(&read_regular(Path::new(&args[4]), REQUEST_BYTES)?)?;
+    let request = read_request(Path::new(&args[4]))?;
     check_elapsed(elapsed, wall)?;
     // Original models, tokenizer, monitor, predictor, identity, credential and
     // joint-policy contracts are admitted. Historical mode reads no live helper
@@ -151,7 +146,10 @@ fn run(
     // deadline or an export failure. Nothing after acknowledgment undoes it.
     let retained = outputs.retain(config, loaded, &history);
     late |= check_elapsed(elapsed, wall).is_err();
-    let reported = report(&history, &retained, out);
+    let reported = crate::recover_stop::guarded::abandonment::report_generated(
+        &history, "fa.learned-abandon-unknown-result/1", retained.history.is_ok(),
+        retained.source.as_ref().map(Result::is_ok), out,
+    );
     late |= check_elapsed(elapsed, wall).is_err();
     let mut failures = retained.failures();
     if late {
@@ -169,75 +167,4 @@ fn run(
             failures.join("; ")
         ))
     }
-}
-
-fn report(
-    history: &FileAbandonedHistory,
-    retained: &custody::Retention,
-    out: &mut impl Write,
-) -> Result<(), String> {
-    let receipt = history.receipt();
-    let request = receipt.request();
-    let state = history.snapshot();
-    let ids = |irrecoverable_only: bool| {
-        state
-            .control
-            .ledger
-            .stages
-            .iter()
-            .filter_map(|(id, stage)| {
-                (if irrecoverable_only {
-                    *stage == ActionState::IrrecoverablyUnknown
-                } else {
-                    matches!(
-                        stage,
-                        ActionState::Dispatching
-                            | ActionState::Unknown
-                            | ActionState::IrrecoverablyUnknown
-                    )
-                })
-                .then(|| format!("\"{id}\""))
-            })
-            .collect::<Vec<_>>()
-            .join(",")
-    };
-    // Fixed labels and bounded numeric data only: no action payload, source
-    // documents, credential material, model tensors or archive bytes on stdout.
-    let text = format!(
-        concat!(
-            "{{\"schema\":\"fa.learned-abandon-unknown-result/1\",\"knowledge\":{{\"kind\":\"known\",",
-            "\"basis\":{{\"class\":\"bounded_model\",\"scope\":\"acknowledged_reference_disposition\",",
-            "\"authentic_origin\":\"unknown\",\"source_truth\":\"not_established\",",
-            "\"verified_journal_revision\":\"{}\"}},\"value\":{{",
-            "\"status\":\"irrecoverably_unknown\",\"disposition_recorded\":true,",
-            "\"effect_outcome\":{{\"kind\":\"unknown\",\"reason\":\"OutcomeUnknown\"}},",
-            "\"operation\":\"{}\",\"attempt\":\"{}\",\"revision\":\"{}\",",
-            "\"control_sequence\":\"{}\",\"authority_epoch\":\"{}\",\"charged\":\"{}\",",
-            "\"abandoned_units\":\"{}\",\"executions\":\"{}\",\"history_anchor_retained\":{},",
-            "\"topology_checkpoint_retained\":{},\"unresolved\":[{}],\"irrecoverable\":[{}]}}}},\"authority\":\"none\"}}\n"
-        ),
-        state.revision,
-        request.operation,
-        request.attempt,
-        state.revision,
-        state.control.sequence,
-        state.control.ledger.epoch,
-        state.control.ledger.charged,
-        receipt.charged_units(),
-        state.executions,
-        retained.history.is_ok(),
-        retained
-            .source
-            .as_ref()
-            .map_or("null", |result| if result.is_ok() {
-                "true"
-            } else {
-                "false"
-            }),
-        ids(false),
-        ids(true)
-    );
-    out.write_all(text.as_bytes())
-        .and_then(|_| out.flush())
-        .map_err(super::debug)
 }

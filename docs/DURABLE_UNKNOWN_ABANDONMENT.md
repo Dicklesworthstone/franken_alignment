@@ -294,6 +294,34 @@ basis and `authority: "none"`; the effect outcome remains
 already present but was never confirmed to the actor. No private model, source,
 action payload, provider credential or archive bytes are reported.
 
+## Native generated publications with retained topology
+
+On Linux, an operator can record the final disposition of a source-backed native
+publication whose acknowledged attempt is already `Unknown`.
+
+```sh
+supervise_publication abandon-unknown CONFIG REQUEST_JSON \
+  --native-text ORIGINAL_RECIPE --topology-profile RECOVERY_TOPOLOGY \
+  --history-anchor SAVED_HISTORY --retain-history-anchor NEW_HISTORY
+```
+
+Use the same `fa.abandon-unknown/1` request described above. The
+`fa.mediated-submit/2` topology profile supplies the original topology and
+inventory, the source checkpoint paired with `SAVED_HISTORY`, and a new
+`retain_checkpoint` destination. Its next-source files may be absent. Supply the
+original simple-witness `--publication-profile PROFILE` if selected. For an
+Andon journal, supply both `--andon PROFILE` and
+`--evaluation-recovery FLOORS`. Its protocol, accounting windows, optional
+joint policy and minimum counters are checked before recording the disposition.
+
+The `fa.native-abandon-unknown-result/1` report gives the attempt, operation,
+acknowledged revision, amount still charged and separate success indicators
+for retaining each archive. If either export fails after acknowledgment,
+use the same request and original input pair with fresh destination paths.
+Only that request's single abandonment may extend the input cut. An unrelated
+event or a changed operation requires a different reviewed history. This command
+never resends the publication or probes its endpoint.
+
 ## Validation boundary
 
 The authored base and two-key regression cases exercise original dispatches,

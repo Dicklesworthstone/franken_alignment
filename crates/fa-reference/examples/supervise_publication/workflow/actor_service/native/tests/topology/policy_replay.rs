@@ -43,19 +43,8 @@ fn native_policy_comparison_requires_the_paired_cut_and_preserves_the_store() {
 fn replay_arguments(
     root: &Root, config: &Config, anchor: &Path, last_operation: u64,
 ) -> (Vec<String>, PathBuf) {
-    let supervisor = root.0.join("supervisor.json");
+    let supervisor = write_supervisor(root, config);
     let candidate = root.0.join("candidate.json");
-    let template = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/supervised_publication.json"));
-    let document = template
-        .replace("/operator/publication-store", config.store.to_str().unwrap())
-        .replace("/operator/evidence.json", config.source.path().to_str().unwrap())
-        .replace("696e697469616c", "");
-    fs::write(&supervisor, document).unwrap();
-    let decoded = Config::read(&supervisor).unwrap();
-    crate::config::assert_oversight_profiles_eq(&decoded.profile, &config.profile);
-    assert_eq!(decoded.source_policy, config.source_policy);
-    assert_eq!(decoded.store, config.store);
-    assert_eq!(decoded.source.path(), config.source.path());
     fs::write(&candidate, br#"{
         "schema_version":"fa.policy-replay-request/1","expected_policy_generation":1,
         "limits":{"cases":16,"input_bytes":1048576,"output_bytes":1048576},

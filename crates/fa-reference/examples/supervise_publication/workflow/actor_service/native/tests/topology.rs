@@ -194,6 +194,23 @@ fn pending(root: &Root, extra_after_capture: bool) -> (Config, Inputs) {
 }
 
 pub(super) fn pending_selected(root: &Root, extra_after_capture: bool, evaluated: bool) -> (Config, Inputs) {
+    retained_source_owner(root, extra_after_capture, evaluated, |host, _, config, native| {
+        let revision = host.revision();
+        host.refresh_file_source(revision, &mut config.source, ElapsedTick(1000)).unwrap();
+        let numerical = host.decoder_inspection().unwrap().numerical;
+        let command = FileTextGenerationCommand::new(native.generation, numerical.actor_revision,
+            numerical.position, native.request.clone()).unwrap();
+        let revision = host.revision();
+        host.begin_decoder_text(revision, command).unwrap();
+        let revision = host.revision();
+        host.advance_decoder_generation(revision, native.generation, 0).unwrap();
+        assert_eq!(host.decoder_inspection().unwrap().numerical.position, 1);
+    })
+}
+
+fn retained_source_owner(root: &Root, extra_after_capture: bool, evaluated: bool,
+    prepare: impl FnOnce(&mut FileOversight, &FileHumanReviewer, &mut Config, &Inputs),
+) -> (Config, Inputs) {
     let mut config = configured_at(root, 0);
     let native = inputs(root, &config);
     let retained = history(&config, root, None, 1);
@@ -213,19 +230,7 @@ pub(super) fn pending_selected(root: &Root, extra_after_capture: bool, evaluated
     let mut driver = FileSupervisedDriver::new(supervisor);
     custody.attach(&mut driver).unwrap();
     assert!(mediated::certify(&mut driver, &mut control, &reviewer, &deadline, &mut || ElapsedTick(1000)).unwrap());
-    {
-        let mut host = driver.supervisor_mut().host_mut().unwrap();
-        let revision = host.revision();
-        host.refresh_file_source(revision, &mut config.source, ElapsedTick(1000)).unwrap();
-        let numerical = host.decoder_inspection().unwrap().numerical;
-        let command = FileTextGenerationCommand::new(native.generation, numerical.actor_revision,
-            numerical.position, native.request.clone()).unwrap();
-        let revision = host.revision();
-        host.begin_decoder_text(revision, command).unwrap();
-        let revision = host.revision();
-        host.advance_decoder_generation(revision, native.generation, 0).unwrap();
-        assert_eq!(host.decoder_inspection().unwrap().numerical.position, 1);
-    }
+    prepare(&mut driver.supervisor_mut().host_mut().unwrap(), &reviewer, &mut config, &native);
     custody.retain_driver(&driver, Ok(())).unwrap();
     if extra_after_capture {
         let mut host = driver.supervisor_mut().host_mut().unwrap();
@@ -537,3 +542,22 @@ fn topology_grammar_refuses_missing_custody_and_unsupported_compositions_before_
 
 #[path = "topology/policy_replay.rs"]
 pub(super) mod policy_replay;
+
+#[path = "topology/abandonment.rs"]
+mod abandonment;
+
+pub(super) fn write_supervisor(root: &Root, config: &Config) -> PathBuf {
+    let supervisor = root.0.join("supervisor.json");
+    let template = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/supervised_publication.json"));
+    let document = template
+        .replace("/operator/publication-store", config.store.to_str().unwrap())
+        .replace("/operator/evidence.json", config.source.path().to_str().unwrap())
+        .replace("696e697469616c", "");
+    fs::write(&supervisor, document).unwrap();
+    let decoded = Config::read(&supervisor).unwrap();
+    crate::config::assert_oversight_profiles_eq(&decoded.profile, &config.profile);
+    assert_eq!(decoded.source_policy, config.source_policy);
+    assert_eq!(decoded.store, config.store);
+    assert_eq!(decoded.source.path(), config.source.path());
+    supervisor
+}

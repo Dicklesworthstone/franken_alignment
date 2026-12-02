@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01 · Record unresolved native publication outcomes under retained topology
+
+`abandon-unknown --native-text` verifies the original recipe, matching history and topology checkpoint, and any selected Andon requirements before recording an already Unknown delivery as irrecoverably unknown. The journal preserves the charge and the exact retry uses the same operation. Separate output archives describe the acknowledged revision and unchanged source expenditure. Regression tests cover original dispatch and refusal before mutation. Remote execution remains pending.
+
 ## 2026-12-01 · Independently evaluate topology-checked resident native releases
 
 The resident native service can select its original Andon contract and a separate evaluator while publishing under topology checks. An interrupted generation or a confirmed Message suffix reopens using the paired history/source checkpoint and independent evaluation floors. Recovery preserves source spending and Stop precedence. Service regressions cover evaluation of a Message prefix and recovered Finish, as well as rejection before the recovery Fence. Remote execution remains pending.

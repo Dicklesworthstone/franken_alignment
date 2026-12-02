@@ -27,9 +27,13 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     // Every input is parsed before authority custody is opened. The one elapsed
     // budget starts before these reads and is checked against CONFIG afterward.
     let config = Config::read(Path::new(&args[1]))?;
-    let request = decode_request(&read_regular(Path::new(&args[2]), REQUEST_BYTES)?)?;
+    let request = read_request(Path::new(&args[2]))?;
     let profile = AbandonProfile::read(Path::new(&args[4]))?;
     run_with_elapsed(&config, &profile, request, &mut || started.elapsed(), out)
+}
+
+pub(crate) fn read_request(path: &Path) -> Result<FileAbandonRequest, String> {
+    decode_request(&read_regular(path, REQUEST_BYTES)?)
 }
 
 pub(crate) fn decode_request(bytes: &[u8]) -> Result<FileAbandonRequest, String> {
@@ -208,6 +212,74 @@ fn report(
         retained,
         ids(&unresolved),
         ids(&irrecoverable)
+    );
+    out.write_all(text.as_bytes())
+        .and_then(|_| out.flush())
+        .map_err(debug)
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn report_generated(
+    history: &FileAbandonedHistory,
+    schema: &str,
+    history_retained: bool,
+    topology_retained: Option<bool>,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let receipt = history.receipt();
+    let request = receipt.request();
+    let state = history.snapshot();
+    let ids = |irrecoverable_only: bool| {
+        state
+            .control
+            .ledger
+            .stages
+            .iter()
+            .filter_map(|(id, stage)| {
+                (if irrecoverable_only {
+                    *stage == ActionState::IrrecoverablyUnknown
+                } else {
+                    matches!(
+                        stage,
+                        ActionState::Dispatching
+                            | ActionState::Unknown
+                            | ActionState::IrrecoverablyUnknown
+                    )
+                })
+                .then(|| format!("\"{id}\""))
+            })
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    // Fixed labels and bounded numeric data only: no action payload, source
+    // documents, credential material, model tensors or archive bytes on stdout.
+    let text = format!(
+        concat!(
+            "{{\"schema\":\"{}\",\"knowledge\":{{\"kind\":\"known\",",
+            "\"basis\":{{\"class\":\"bounded_model\",\"scope\":\"acknowledged_reference_disposition\",",
+            "\"authentic_origin\":\"unknown\",\"source_truth\":\"not_established\",",
+            "\"verified_journal_revision\":\"{}\"}},\"value\":{{",
+            "\"status\":\"irrecoverably_unknown\",\"disposition_recorded\":true,",
+            "\"effect_outcome\":{{\"kind\":\"unknown\",\"reason\":\"OutcomeUnknown\"}},",
+            "\"operation\":\"{}\",\"attempt\":\"{}\",\"revision\":\"{}\",",
+            "\"control_sequence\":\"{}\",\"authority_epoch\":\"{}\",\"charged\":\"{}\",",
+            "\"abandoned_units\":\"{}\",\"executions\":\"{}\",\"history_anchor_retained\":{},",
+            "\"topology_checkpoint_retained\":{},\"unresolved\":[{}],\"irrecoverable\":[{}]}}}},\"authority\":\"none\"}}\n"
+        ),
+        schema,
+        state.revision,
+        request.operation,
+        request.attempt,
+        state.revision,
+        state.control.sequence,
+        state.control.ledger.epoch,
+        state.control.ledger.charged,
+        receipt.charged_units(),
+        state.executions,
+        history_retained,
+        topology_retained.map_or("null", |ok| if ok { "true" } else { "false" }),
+        ids(false),
+        ids(true)
     );
     out.write_all(text.as_bytes())
         .and_then(|_| out.flush())
