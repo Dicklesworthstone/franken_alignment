@@ -112,8 +112,12 @@ its original forecast and policy generation. The service exposes only the
 evaluator and authenticated Stop endpoints. See the [historical evaluation
 command](LIVE_ANDON_EVALUATION.md#evaluate-governed-learned-history-after-shutdown).
 
-Governed live reset and topology-control opportunities still require
-nonpredictive generation.
+A governed operator may also select a topology refresh or rebind at the
+original unsampled prompt. The original source must certify the selected cut
+before the first forecast. After a settled Message, the independently approved
+policy promotion can proceed on that same owner; each later forecast records
+the new policy and authority epoch. Governed live stream reset continues to
+require nonpredictive generation. See [live topology control](LIVE_TOPOLOGY_CONTROL.md#keep-the-original-governor-through-topology-succession).
 
 ## Refusal and recovery behavior
 

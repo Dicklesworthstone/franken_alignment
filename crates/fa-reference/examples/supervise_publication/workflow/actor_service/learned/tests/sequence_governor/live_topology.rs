@@ -23,7 +23,19 @@ const TOPOLOGY_CHILD_ROOT: &str = "FA_GOVERNED_LIVE_TOPOLOGY_ROOT";
 const TOPOLOGY_CHILD_TEST: &str = "workflow::actor_service::learned::tests::resident_sequence::governor::live_topology::command::independent_governor_after_live_topology";
 
 fn topology_selected(root: &Root) -> (Config, Vec<PathBuf>, Vec<resident::Entry>, String) {
-    let (config, paths, entries) = selected(root, None, None);
+    topology_selected_for(root, None)
+}
+
+fn topology_selected_for(root: &Root, predictor: Option<bool>) -> (Config, Vec<PathBuf>, Vec<resident::Entry>, String) {
+    let (config, paths, mut entries) = selected(root, predictor, predictor.map(|_| 3));
+    if predictor.is_some() {
+        let forecast = root.0.join("forecast.json");
+        let original = fs::read_to_string(&forecast).unwrap();
+        fs::write(forecast, declared_forecast(&original, 256)).unwrap();
+        for (recipe, entry) in paths.iter().zip(&mut entries) {
+            entry.loaded = recipe::load(recipe, &config, true).unwrap();
+        }
+    }
     mediated_fixture::creation_profile(root, false);
     let original = fs::read_to_string(root.0.join("live-1.json")).unwrap();
     let successor = original

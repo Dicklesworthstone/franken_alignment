@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01 · Control topology before the first governed resident forecast
+
+A native topology rebind can precede the first required raw or owned forecast of a governed resident learned service. The original predictor, finite budgets, source and governor remain on the same owner. Admission checks predeclared policy coverage and a healthy, unspent forecast state. The socket regressions cover source rebind, independent promotion, subsequent forecasts and human review. Remote execution remains pending.
+
 ## 2026-12-01 · Evaluate earlier forecasts after policy promotion
 
 Historical learned evaluation now supports original raw or owned forecasts on a campaign-protected owner. The recovery recipe pins the effective policy, campaign limits and forecast domain. An independent evaluator can label the recorded request after shutdown while its historical forecast and policy generation remain attached. Regression coverage includes an approved release, a held release, and refusals for altered policy domains, forecast budgets and campaign limits. Remote execution remains pending.

@@ -135,7 +135,7 @@ fn checkpoint(path: &Path) -> TopologyCheckpoint {
 
 /// Complete original historical verification, with no need to open the next
 /// live source. The fresh recovery Fence is separate from the tested service.
-fn inspect_retained(root: &Root, recipe_path: &Path, expected_policy: Policy)
+pub(super) fn inspect_retained(root: &Root, recipe_path: &Path, expected_policy: Policy, cut: u64)
     -> (FileOversight, FileHumanReviewer)
 {
     let config = configured(root);
@@ -143,7 +143,8 @@ fn inspect_retained(root: &Root, recipe_path: &Path, expected_policy: Policy)
     loaded.expected_policy = expected_policy;
     loaded.expected_campaigns = Some(requirement());
     loaded.recovery_anchor = Some(anchors::load(&root.0.join("final.anchor")).unwrap());
-    let saved = checkpoint(&root.0.join("source-2.bin"));
+    let source = root.0.join(format!("source-{cut}.bin"));
+    let saved = checkpoint(&source);
     let historical = root.0.join("inspect-recovered-topology.json");
     fs::write(&historical, format!(r#"{{"schema_version":"fa.mediated-submit/2","initial":{{"topology_path":{},"inventory_path":{}}},"next":{{"topology_path":{},"inventory_path":{}}},"operation":{},"source_checkpoint":{}}}"#,
         quote(root.0.join("initial.json").to_str().unwrap()),
@@ -151,7 +152,7 @@ fn inspect_retained(root: &Root, recipe_path: &Path, expected_policy: Policy)
         quote(root.0.join("missing-next.json").to_str().unwrap()),
         quote(root.0.join("missing-next-inventory.json").to_str().unwrap()),
         saved.last_operation() + 1,
-        quote(root.0.join("source-2.bin").to_str().unwrap()))).unwrap();
+        quote(source.to_str().unwrap()))).unwrap();
     topology::admit(&config, &mut loaded, Some(&historical), topology::Mode::Historical).unwrap();
     let (host, reviewer, _prediction, _identity) = recovery::open_selected(&config, &loaded).unwrap();
     (host, reviewer)

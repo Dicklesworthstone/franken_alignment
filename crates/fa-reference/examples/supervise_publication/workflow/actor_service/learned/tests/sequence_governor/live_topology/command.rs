@@ -95,9 +95,12 @@ fn independent_governor_after_live_topology() {
 
 #[test]
 fn governed_live_topology_retains_the_governor_and_requires_fresh_policy_and_human_keys() {
-    for decision in [ReviewDecision::Approve, ReviewDecision::Reject] {
+    for (predictor, decision) in [
+        (None, ReviewDecision::Approve), (None, ReviewDecision::Reject),
+        (Some(false), ReviewDecision::Approve), (Some(true), ReviewDecision::Approve),
+    ] {
         let root = Root::new();
-        let (config, paths, entries, successor) = topology_selected(&root);
+        let (config, paths, entries, successor) = topology_selected_for(&root, predictor);
         let mut peers = Peers::new(&root, &config, &entries);
         let mut child = topology_child(&root);
         let (_, operator_path, _) = topology_settings(&root, &entries[0].actor, child.0.id());
@@ -107,7 +110,19 @@ fn governed_live_topology_retains_the_governor_and_requires_fresh_policy_and_hum
         let precheck = root.0.join("topology-draft.json");
         fs::write(&precheck, format!(r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":1,"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
             quote(barrier.to_str().unwrap()))).unwrap();
-        let args = topology_inputs(&root, &config, &paths, &entries, Some(&precheck));
+        let args = topology_inputs(&root, &config, &paths, &entries,
+            predictor.is_none().then_some(precheck.as_path()));
+        let barrier = if predictor.is_some() {
+            // Acquire the promotion while the first actor's finite response service
+            // is still open and its forecast has settled. Starting the second
+            // forecast first would pin the former policy and block promotion.
+            let path = root.0.join("actor-1.json");
+            let profile = fs::read_to_string(&path).unwrap();
+            let changed = profile.replace(r#""reply_ms":500"#, r#""reply_ms":5000"#);
+            assert_ne!(changed, profile);
+            fs::write(path, changed).unwrap();
+            root.0.join("forecast-settled")
+        } else { barrier };
         let reader = Reader {
             config: Config::read_learned_generation(&root.0.join("command-host.json")).unwrap(),
             loaded: recipe::load(&paths[0], &config, false).unwrap(),
@@ -143,7 +158,7 @@ fn governed_live_topology_retains_the_governor_and_requires_fresh_policy_and_hum
             assert_eq!(source_reader.snapshot().executions, 0);
             release_first.store(true, Ordering::Release);
             wait(&directory.join("governor-resumed"));
-            wait(&barrier); // Original second Message has completed generation.
+            wait(&barrier);
             let before = source_reader.snapshot();
             assert_eq!(before.executions, 1);
             assert_eq!(before.payload, b"A");
@@ -195,6 +210,11 @@ fn governed_live_topology_retains_the_governor_and_requires_fresh_policy_and_hum
             release_human.store(true, Ordering::Release);
         });
         let outcome = resident::command_with_clock(&args, None, || {
+            if predictor.is_some() && peers.actors[0].as_ref().is_some_and(|actor| actor.is_finished())
+                && !root.0.join("forecast-settled").exists()
+            {
+                write_complete(&root.0.join("forecast-settled"), b"first Message confirmed");
+            }
             let first = rebound.load(Ordering::Acquire);
             let later = promoted.load(Ordering::Acquire);
             peers.poll([first.then_some(Actor::Observe), later.then_some(Actor::Observe),
@@ -250,6 +270,29 @@ fn governed_live_topology_retains_the_governor_and_requires_fresh_policy_and_hum
         assert_eq!(saved.minimum().authority_epoch, state.control.ledger.epoch);
         assert!(!root.0.join("selected-topology-2.json").exists());
         assert!(!root.0.join("selected-inventory-2.json").exists());
+        if let Some(owned) = predictor {
+            let (host, _) = recovered::inspect_retained(&root, &paths[0], policy(), 1);
+            let numerical = host.learned_generation_inspection().unwrap().numerical;
+            assert_eq!((numerical.position, numerical.sampled_draws), (6, 4));
+            assert_eq!(numerical.cumulative_work.sampling_attempts, 4);
+            let coverage = host.action_consistency_snapshot().unwrap();
+            assert_eq!(coverage.evidence.samples(), 3);
+            assert!(!coverage.coverage_lost && coverage.pending_attempt.is_none());
+            for request in 1..=3 {
+                use fa_reference::action::consequence::delivery::persistent::requests::FileRequestDisposition;
+                let FileRequestDisposition::Admitted { attempt, .. } = host.request_status(request).unwrap().disposition
+                    else { panic!("confirmed request lost its original forecast") };
+                let (epoch, generation) = if owned {
+                    let observed = host.learned_action_consistency_observation(attempt).unwrap();
+                    (observed.policy_epoch(), observed.prediction().policy_generation())
+                } else {
+                    let observed = host.action_consistency_observation(attempt).unwrap();
+                    (observed.policy_epoch(), observed.prediction().policy_generation())
+                };
+                assert_eq!((epoch, generation), if request == 1 { (1, 1) } else { (2, 2) });
+            }
+            assert_eq!(host.current_policy().unwrap(), &policy());
+        }
         quiescent(&root);
     }
 }

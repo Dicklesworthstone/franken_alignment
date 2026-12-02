@@ -145,7 +145,7 @@ fn recovered_topology_succession_retains_spent_work_and_independent_human_author
         assert_eq!(saved.minimum().authority_epoch, state.control.ledger.epoch);
         assert_eq!(fs::read(root.0.join("source-1.bin")).unwrap(), input_source);
         assert_eq!(fs::read(root.0.join("history-1.bin")).unwrap(), input_history);
-        let (host, _) = inspect_retained(&root, &case.paths[0], case.config.profile.delivery.policy.clone());
+        let (host, _) = inspect_retained(&root, &case.paths[0], case.config.profile.delivery.policy.clone(), 2);
         let numerical = host.learned_generation_inspection().unwrap().numerical;
         assert_eq!((numerical.position, numerical.sampled_draws), (6, 4));
         let stream = host.stream_snapshot().unwrap();

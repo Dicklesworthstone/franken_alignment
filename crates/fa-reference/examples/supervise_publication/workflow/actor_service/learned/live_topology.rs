@@ -34,11 +34,35 @@ pub(super) fn check_recovered_boundary(
     {
         return Err("governed recovered topology control requires the exact original quiet sampled-draw frontier".into());
     }
+    check_predictive_frontier(host, current.numerical.sampled_draws,
+        current.numerical.cumulative_work.sampling_attempts)?;
     match (continuation, current.numerical.status) {
         (None, GenerationStatus::Generating)
         | (Some(_), GenerationStatus::Finished(GenerationStop::StopToken(_))) => Ok(()),
         _ => Err("governed recovered topology control requires an interrupted original Message or its exact confirmed-message continuation".into()),
     }
+}
+
+/// A replacement observer issued by guarded recovery has no transient message.
+/// Check the original durable evidence and work before offering source control.
+fn check_predictive_frontier(host: &FileOversight, draws: u64, attempts: u64) -> Result<(), String> {
+    if !host.action_consistency_required() {
+        return Ok(());
+    }
+    let forecast = host.action_consistency_snapshot().map_err(debug)?;
+    if draws != 0 || attempts != 0 || forecast.evidence.samples() != 0
+        || forecast.coverage_lost || forecast.evidence.crossed() || forecast.pending_attempt.is_some()
+        || host.pending_forecast_request().map_err(debug)?.is_some()
+    {
+        return Err("predictive topology control requires the original unsampled prompt before any forecast or sampled work".into());
+    }
+    if host.owned_learned_action_consistency_required() {
+        let learned = host.learned_action_consistency_snapshot().map_err(debug)?;
+        if learned.has_unreported_work || learned.retained_source_bytes != 0 || learned.work != Default::default() {
+            return Err("predictive topology control requires the original unspent owned forecast".into());
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn prepare(
@@ -65,17 +89,10 @@ pub(super) fn prepare(
     // forecast or turn earlier sampling into another opportunity. A recovered
     // Session with no local message is not proof that native history is quiet.
     prediction::check(&host, predictor)?;
-    if let Some(predictor) = predictor {
-        let forecast = host.action_consistency_snapshot().map_err(debug)?;
-        if sampled_draws != 0
-            || current.numerical.sampled_draws != 0
-            || current.numerical.cumulative_work.sampling_attempts != 0
-            || predictor.has_message()
-            || host.pending_forecast_request().map_err(debug)?.is_some()
-            || forecast.pending_attempt.is_some()
-        {
-            return Err("predictive topology control requires the original unsampled prompt before any forecast or sampled work".into());
-        }
+    check_predictive_frontier(&host, current.numerical.sampled_draws,
+        current.numerical.cumulative_work.sampling_attempts)?;
+    if predictor.is_some_and(prediction::Session::has_message) {
+        return Err("predictive topology control cannot interrupt an acquired forecast".into());
     }
     // Native selected source custody must still be present; no profile can
     // install it after startup or exchange it for another predictor owner.

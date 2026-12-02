@@ -96,11 +96,11 @@ latency guarantee, new executor or real-host containment qualification.
 The live learned command can select one reachable quiet boundary of its first
 Message. The original topology source must already be selected through the
 existing topology profile. The service accepts nonpredictive generation or
-required raw/owned prediction at the original unsampled prompt. Newly created
-nonpredictive resident sequences may retain their original independent governor.
-Explicitly anchored governed recovery can select the exact recovered Message
-boundary described below. Predictive governance and a simultaneous reset
-opportunity remain excluded. The native
+required raw/owned prediction at the original unsampled prompt. Resident
+sequences may retain their independent governor when every required predictor
+declares the same exact policy domain. Explicitly anchored governed recovery
+uses the recovered Message boundary described below. The operator selects at
+most one topology or reset opportunity. The native
 library interface remains separate from these narrower service admission rules.
 
 Add `topology_control` to the existing independent operator profile:
@@ -237,7 +237,7 @@ bead or production gate is closed.
 
 ### Keep the original governor through topology succession
 
-A newly created nonpredictive `serve-learned-generated` sequence may combine
+A newly created `serve-learned-generated` sequence may combine
 `topology_control` with its original campaign guard, independent governor and
 explicitly funded numerical policy-promotion allowance. The first Message
 selects the quiet topology opportunity. Later Messages and Finish retain the
@@ -256,8 +256,17 @@ against the original governor socket by normalized/canonical path and inode
 before loading numerical or helper assets. Per-entry checks repeat the custody
 validation without replacing the frozen selections. Governed recovery uses the
 same checks and the additional exact recovered-boundary admission below.
-Required raw/owned prediction and simultaneous live reset remain outside
-this governed composition.
+
+For a required raw or owned predictor, use a forecast /5 artifact declaring the
+exact bootstrap and successor policies in each recipe, and set
+`pause_after_sampled_draws` to zero. Source succession finishes before the first
+forecast. After the first Message is confirmed, its actor's finite `reply_ms`
+window allows the governor to approve and the operator to apply the policy
+change before the next forecast starts. The first observation retains the
+post-topology authority epoch and original policy generation. Later observations
+retain the promoted policy generation and its new authority epoch. The same
+source and forecast allowances pay for every request. See
+[governed policy domains](PREDICTIVE_POLICY_DOMAINS.md).
 
 Topology succession does not erase historical campaign reports or dispositions.
 An old Approved campaign cannot authorize promotion after the source/control cut
@@ -278,8 +287,7 @@ runtime, Clippy and required RCH qualification remain pending; no gate closes.
 
 ### Continue governed recovery through a new topology opportunity
 
-A nonpredictive governed remaining sequence may select `topology_control`
-alongside `--history-anchor`, its complete current recovery policy/campaign
+A governed remaining sequence may select `topology_control` alongside `--history-anchor`, its complete current recovery policy/campaign
 inventory, and an exact paired `fa.mediated-submit/2` source checkpoint. Use
 `--continue-generation` for interrupted generation or `--after-message` for
 the original confirmed Message. The first remaining entry must be a Message;
@@ -292,7 +300,11 @@ numerical work, and a finished-but-unsubmitted Message. An after-Message
 boundary additionally requires the sealed native continuation from original
 request preflight, with matching actor revision and numerical position.
 The later original continuation makes that exact stopped state Generating;
-it does not reset counters or create another numerical allowance.
+it does not reset counters or create another numerical allowance. For a
+required predictor the recovered boundary must still be the original unsampled
+prompt, before any native forecast, attempt, settled observation, lost coverage
+or spent owned forecast work. An after-Message continuation has already spent
+that frontier.
 
 This check reads the same owner after its guarded recovery Fence and source
 rebind, before operator/governor listeners, fresh certification or numerical

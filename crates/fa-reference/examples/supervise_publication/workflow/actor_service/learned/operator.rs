@@ -268,7 +268,7 @@ impl Selection {
             let predictive = loaded.generation.required_pre_output_forecast().is_some()
                 || loaded.generation.required_owned_pre_output_forecast().is_some();
             if governed && predictive {
-                return Err("governed live topology control requires a nonpredictive learned generation".into());
+                super::recovery::check_governed_prediction(loaded, Some(config))?;
             }
             if predictive && topology.pause_after_sampled_draws != 0 {
                 return Err("predictive topology control must pause at the original unsampled prompt before acquiring its first forecast".into());

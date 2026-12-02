@@ -101,7 +101,7 @@ fn refused_recovered_boundary_retains_the_same_acknowledged_pair_without_new_sam
         assert_eq!(saved.history_anchor().revision(), after.revision);
         assert_eq!(fs::read(root.0.join("source-1.bin")).unwrap(), input_source);
         assert_eq!(fs::read(root.0.join("history-1.bin")).unwrap(), input_history);
-        let (host, _) = inspect_retained(&root, &case.paths[0], case.config.profile.delivery.policy.clone());
+        let (host, _) = inspect_retained(&root, &case.paths[0], case.config.profile.delivery.policy.clone(), 2);
         let FileLearnedInspection { numerical, pending, .. } = host.learned_generation_inspection().unwrap();
         assert_eq!((numerical.position, numerical.sampled_draws), (4, 2));
         assert!(pending.is_none());
@@ -129,7 +129,7 @@ fn a_recovered_singleton_finish_cannot_silently_skip_a_selected_topology_opportu
     assert_eq!(saved.work(), case.previous.work());
     assert_eq!(saved.expected().graph().spec().generation, 2);
     assert_eq!(saved.history_anchor(), &anchors::load(&root.0.join("final.anchor")).unwrap());
-    let (host, _) = inspect_retained(&root, &case.paths[0], case.config.profile.delivery.policy.clone());
+    let (host, _) = inspect_retained(&root, &case.paths[0], case.config.profile.delivery.policy.clone(), 2);
     let stream = host.stream_snapshot().unwrap();
     assert_eq!(stream.confirmed.messages().collect::<Vec<_>>(), ["A"]);
     assert!(!stream.confirmed.finished());
