@@ -427,7 +427,7 @@ fn replay_length(config: &Config, inputs: &Inputs) -> usize {
     recovery.progress().total_events
 }
 
-fn stopping_at(reviewer: &PeerProfile, operation: u64) -> JoinHandle<StopControlReceipt> {
+pub(super) fn stopping_at(reviewer: &PeerProfile, operation: u64) -> JoinHandle<StopControlReceipt> {
     // Connect synchronously so the very next original replay checkpoint sees
     // this peer. Only its subsequent authenticated challenge can issue Stop.
     let mut client = reviewer.connect_stop_client(operation).unwrap();

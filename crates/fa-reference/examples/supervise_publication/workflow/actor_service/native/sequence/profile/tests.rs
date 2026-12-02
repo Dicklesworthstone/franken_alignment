@@ -246,6 +246,11 @@ fn native_resident_command_owns_all_options_before_input_or_clock_work() {
     rejected.push(option_value);
     for args in rejected {
         let mut output = Vec::new();
+        let expected = if args.iter().any(|arg| arg == "--topology-profile") {
+            crate::workflow::actor_service::native::sequence::mediated::USAGE
+        } else {
+            USAGE
+        };
         assert_eq!(
             command_with_clock(
                 &args,
@@ -253,7 +258,7 @@ fn native_resident_command_owns_all_options_before_input_or_clock_work() {
                 || panic!("invalid argv acquired a clock"),
                 &mut output
             ),
-            Err(USAGE.to_owned()),
+            Err(expected.to_owned()),
         );
         assert!(output.is_empty());
     }

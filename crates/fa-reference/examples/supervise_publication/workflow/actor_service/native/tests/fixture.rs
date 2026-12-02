@@ -108,6 +108,11 @@ pub(super) fn native_programs_at_epoch(
         .collect()
 }
 pub(super) fn profiles(root: &Root, config: &Config) -> (Profile, PeerProfile) {
+    let (actor, reviewer) = profile_documents(root, config);
+    (Profile::decode(actor.as_bytes()).unwrap(), PeerProfile::decode(reviewer.as_bytes()).unwrap())
+}
+
+pub(super) fn profile_documents(root: &Root, config: &Config) -> (String, String) {
     let (socket, _client) = UnixStream::pair().unwrap();
     let id = PeerCredentials::observe(&socket).unwrap();
     let s = config.profile.delivery.scope;
@@ -132,10 +137,7 @@ pub(super) fn profiles(root: &Root, config: &Config) -> (Profile, PeerProfile) {
       "socket_directory":"{}","supervisor":{identity},"reviewer":{identity},"candidate_limit":2,"runtime_ms":5000,"poll_ms":1}}"#,
         root.0.display()
     );
-    (
-        Profile::decode(actor.as_bytes()).unwrap(),
-        PeerProfile::decode(reviewer.as_bytes()).unwrap(),
-    )
+    (actor, reviewer)
 }
 pub(super) fn inputs(root: &Root, config: &Config) -> Inputs {
     write_inputs(root);

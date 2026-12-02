@@ -325,16 +325,18 @@ pub(super) struct Retention<'a> {
     selection: Option<&'a Selection>,
     acknowledged: Option<Result<FileHistoryAnchor, String>>,
     pub(super) topology: Option<super::super::topology::Custody<'a>>,
+    pub(super) evaluation: Option<&'a super::super::evaluation::Selection>,
     pair: Option<Result<super::super::topology::Captured, String>>,
 }
 
 impl<'a> Retention<'a> {
     pub(super) fn new(selection: Option<&'a Selection>) -> Self {
-        Self { selection, acknowledged: None, topology: None, pair: None }
+        Self { selection, acknowledged: None, topology: None, evaluation: None, pair: None }
     }
 
-    pub(super) fn mediated(custody: super::super::topology::Custody<'a>) -> Self {
-        Self { topology: Some(custody), ..Self::new(None) }
+    pub(super) fn mediated(custody: super::super::topology::Custody<'a>,
+        evaluation: Option<&'a super::super::evaluation::Selection>) -> Self {
+        Self { topology: Some(custody), evaluation, ..Self::new(None) }
     }
 
     pub(super) fn requested(&self) -> bool {

@@ -865,7 +865,7 @@ fn native_evaluation_unsupported_modes_refuse_before_reading_profiles() {
         vec!["--after-message", "91"],
         vec!["--history-anchor", "missing-anchor"],
         vec!["--governor-profile", "missing-governor"],
-        vec!["--topology-profile", "missing-topology"],
+        vec!["--evaluate-only"],
         vec!["--precheck-profile", "missing-precheck"],
         vec!["--precheck-schedule", "missing-schedule"],
         vec!["--andon", "duplicate"],

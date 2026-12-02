@@ -122,16 +122,27 @@ pub(super) struct Selection {
 }
 
 impl Options {
+    /// A live resident schedule owns the same accounting and recovery contracts.
+    pub(super) fn live(accounting: PathBuf, peer: PathBuf, recovery: Option<PathBuf>) -> Self {
+        Self { accounting, peer, recovery, policy_requirements: None, evaluate_only: false }
+    }
+
     pub(super) fn read(
         self,
         peers: (&Config, &Profile, &PeerProfile),
         services: (Option<&operator::Selection>, Option<&exact_precheck::Selection>, Option<&anchors::Selection>),
     ) -> Result<Selection, String> {
+        self.load(|peer, inputs| check_contract_paths(peers, services, peer, inputs, &[]))
+    }
+
+    pub(super) fn load(self, admit: impl FnOnce(&evaluator::Settings, &[PathBuf]) -> Result<(), String>)
+        -> Result<Selection, String>
+    {
         let peer = evaluator::Settings::read(&self.peer)?;
         let mut inputs = vec![self.accounting.clone(), self.peer];
         inputs.extend(self.recovery.iter().cloned());
         inputs.extend(self.policy_requirements.iter().cloned());
-        check_contract_paths(peers, services, &peer, &inputs, &[])?;
+        admit(&peer, &inputs)?;
         let settings = andon_settings::Settings::read(&self.accounting)?;
         if self.recovery.is_none() {
             settings.creation()?;

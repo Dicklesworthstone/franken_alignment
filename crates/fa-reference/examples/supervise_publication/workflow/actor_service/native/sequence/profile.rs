@@ -797,7 +797,7 @@ pub(super) fn load_selected_services(
     validate_actors(config, &actors.iter().collect::<Vec<_>>(), peers, after)?;
     if let Some(selected) = mediated {
         for actor in &actors {
-            selected.check_actor(config, actor, peers)?;
+            selected.check_actor(config, actor, peers, mode, None)?;
         }
     }
     if let Some(accounting) = accounting {

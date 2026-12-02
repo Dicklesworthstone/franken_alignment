@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01 · Independently evaluate topology-checked resident native releases
+
+The resident native service can select its original Andon contract and a separate evaluator while publishing under topology checks. An interrupted generation or a confirmed Message suffix reopens using the paired history/source checkpoint and independent evaluation floors. Recovery preserves source spending and Stop precedence. Service regressions cover evaluation of a Message prefix and recovered Finish, as well as rejection before the recovery Fence. Remote execution remains pending.
+
 ## 2026-12-01 · Control topology before the first governed resident forecast
 
 A native topology rebind can precede the first required raw or owned forecast of a governed resident learned service. The original predictor, finite budgets, source and governor remain on the same owner. Admission checks predeclared policy coverage and a healthy, unspent forecast state. The socket regressions cover source rebind, independent promotion, subsequent forecasts and human review. Remote execution remains pending.

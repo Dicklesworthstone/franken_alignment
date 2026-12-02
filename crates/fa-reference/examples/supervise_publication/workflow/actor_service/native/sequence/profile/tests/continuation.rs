@@ -83,7 +83,7 @@ fn ordinary_continuation_refuses_missing_custody_and_mixed_modes_before_input_re
         vec!["--governor-profile", "governor"],
         vec!["--recovery-requirements", "requirements"],
         vec!["--precheck-profile", "precheck"],
-        vec!["--topology-profile", "topology"],
+        vec!["--evaluate-only"],
         vec!["--requests", "91,92"],
         vec!["--history-anchor", "replacement"],
         vec!["--operator-profile", "operator"],

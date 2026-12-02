@@ -262,7 +262,9 @@ fn native_governor_creation_rejects_unpaired_conflicting_and_ambiguous_options_b
         );
         // The unary continuation parser owns this malformed selector before
         // the paired governor parser; both must refuse before opening inputs.
-        let expected = if args.iter().any(|arg| arg == "--continue-generation") {
+        let expected = if args.iter().any(|arg| arg == "--topology-profile") {
+            crate::workflow::actor_service::native::sequence::mediated::USAGE
+        } else if args.iter().any(|arg| arg == "--continue-generation") {
             USAGE
         } else {
             GOVERNOR_INVALID

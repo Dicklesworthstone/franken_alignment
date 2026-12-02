@@ -158,3 +158,7 @@ fn later_actor_cannot_bind_a_retained_checkpoint_destination() {
     assert!(result.unwrap_err().contains("aliases a selected input or endpoint"));
     assert!(!store.exists());
 }
+
+
+#[path = "mediated/accounting.rs"]
+mod accounting;

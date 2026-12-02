@@ -663,9 +663,11 @@ where
     let first_socket = BoundSocket::bind(&first.actor.socket, None)?;
     first.actor.secure_socket()?;
     let mut control = Control::new(&config, first.actor.request, Some(reviewer_profile))?;
+    let evaluator_peer = accounting.map(|selected| selected.evaluator)
+        .or_else(|| retention.evaluation.map(|selected| &selected.peer));
     let (mut host, reviewer, governor_role, evaluator_role) = if let Some(custody) = &mut retention.topology {
         let (host, reviewer, evaluator) = custody.start(
-            &config, &first.inputs, selected, None, &mut control, &first_deadline, &mut time,
+            &config, &first.inputs, selected, retention.evaluation, &mut control, &first_deadline, &mut time,
         )?;
         (host, reviewer, None, evaluator)
     } else if let Some(accounting) = accounting {
@@ -738,7 +740,7 @@ where
     if selected_governor.is_some() != governor_role.is_some() {
         return Err("native governance lost its freshly fenced governor custody".into());
     }
-    if accounting.is_some() != evaluator_role.is_some() {
+    if evaluator_peer.is_some() != evaluator_role.is_some() {
         return Err("native accounting lost its original independent evaluator custody".into());
     }
     if !host.generated_text_stream_required().map_err(debug)?
@@ -803,9 +805,9 @@ where
         }
     }
     control.install_operator(operator);
-    if let (Some(accounting), Some(role)) = (accounting, evaluator_role) {
+    if let (Some(peer), Some(role)) = (evaluator_peer, evaluator_role) {
         let evaluator = match super::super::evaluator::Service::start(
-            accounting.evaluator,
+            peer,
             &first.actor,
             role,
             &driver,
