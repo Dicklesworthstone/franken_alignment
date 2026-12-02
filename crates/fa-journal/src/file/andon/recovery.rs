@@ -13,6 +13,8 @@ pub struct FileAndonRecovery {
     ledger: AndonLedger,
     head: Head,
     minimum: Head,
+    // Exact independent bytes through minimum, released after that record matches.
+    retained: Option<Vec<u8>>,
     status: ReplayStatus,
 }
 
@@ -55,9 +57,39 @@ impl FileAndonLedger {
             ledger,
             head,
             minimum,
+            retained: None,
             status: ReplayStatus::Reading,
         };
         recovery.update_status()?;
+        Ok(recovery)
+    }
+
+    /// Verify an independently retained copy of the original Andon file through
+    /// exactly `minimum`. A later complete suffix is replayed by the same cursor.
+    /// The caller supplies the original identity, head and archive separately.
+    pub fn begin_open_anchored(
+        path: impl AsRef<Path>,
+        identity: LedgerIdentity,
+        minimum: Head,
+        archive: Vec<u8>,
+    ) -> Result<FileAndonRecovery, Error> {
+        let archive_len = archive.len() as u64;
+        if !(HEADER_BYTES..=MAX_FILE_BYTES).contains(&archive_len) {
+            return Err(crate::Error::Limit.into());
+        }
+        let (expected_header, _) = header(identity);
+        if !archive.starts_with(&expected_header)
+            || (minimum.sequence == 0) != (archive_len == HEADER_BYTES)
+        {
+            return Err(crate::Error::Binding.into());
+        }
+        let mut recovery = Self::begin_open(path, identity, minimum)?;
+        if archive_len > recovery.extent {
+            return Err(crate::Error::BehindAnchor.into());
+        }
+        if minimum.sequence != 0 {
+            recovery.retained = Some(archive);
+        }
         Ok(recovery)
     }
 }
@@ -128,6 +160,20 @@ impl FileAndonRecovery {
         if sequence != self.head.sequence + 1 || checksum != u32::from_le_bytes(supplied_checksum) {
             return Err(corrupt("Andon sequence/checksum mismatch"));
         }
+        if let Some(archive) = self.retained.as_deref() {
+            // Both offsets lie within the fixed 128 MiB file ceiling.
+            let retained = archive
+                .get(self.encoded_len as usize..next_len as usize)
+                .ok_or(crate::Error::Binding)?;
+            let checksum_offset = 4 + length;
+            if retained[..4] != (length as u32).to_le_bytes()
+                || retained[4..checksum_offset] != body[..]
+                || retained[checksum_offset..] != supplied_checksum
+                || (sequence == self.minimum.sequence) != (next_len == archive.len() as u64)
+            {
+                return Err(crate::Error::Binding.into());
+            }
+        }
         let record = decode(&body[8..])?;
         if !apply(&mut self.ledger, &record)? {
             return Err(corrupt("duplicate Andon record"));
@@ -135,6 +181,9 @@ impl FileAndonRecovery {
         let next_head = Head { sequence, checksum };
         if sequence == self.minimum.sequence && next_head != self.minimum {
             return Err(crate::Error::Binding.into());
+        }
+        if sequence == self.minimum.sequence {
+            self.retained = None;
         }
         self.head = next_head;
         self.encoded_len = next_len;

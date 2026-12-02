@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02 · Recover standalone Andon accounting against an exact archived prefix
+
+The record-bounded recovery cursor accepts an independently retained ledger image and acknowledged head. Every archived frame must match through exactly that head before the cursor can return a writer. Later complete records still contribute to the original budget and incident. Regressions cover genesis, partial and full archives, changed or truncated frames, extra records and retry after refusal. Remote execution remains pending.
+
 ## 2026-12-02 · Start live journal observation from a recent event count
 
 `tower-tail --last-events N` selects a recent suffix at the original owner's captured revision. Zero starts at the current end. Pagination retains that cut, and finite follow resumes at the previous cut so concurrent arrivals are included in a later capture. Existing query, page and transport allowances apply. Remote compilation and runtime verification remain pending.

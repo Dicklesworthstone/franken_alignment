@@ -69,3 +69,19 @@ and synchronized, including for the existing synchronous `FileAndonLedger::open`
 entry point. A truncated record, a mismatched anchor, or a failed sync yields
 no accounting owner. Record limits bound work between caller checkpoints.
 Individual reads and syncs can still block.
+
+### Verify an independently retained accounting prefix
+
+A caller with an archived copy of the standalone ledger can select
+`FileAndonLedger::begin_open_anchored(path, identity, minimum_head, archive_bytes)`.
+Retain the complete original file through the acknowledged minimum head, including
+its header. During bounded replay, the cursor compares each original frame with
+the archive and requires the archived bytes to end exactly at that head. It then
+replays the current file's remaining records and applies the usual finish barriers.
+An empty ledger can supply its complete header as a genesis anchor.
+
+The original 128 MiB file ceiling also bounds the archived byte length. The
+cursor drops the archive once it has verified the minimum record. The caller
+is responsible for acquiring and protecting the independent archive. A matching
+prefix establishes equality through that cut. Later labels and external events
+retain their original trust assumptions.
