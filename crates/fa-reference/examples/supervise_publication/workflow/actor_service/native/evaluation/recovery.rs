@@ -279,8 +279,11 @@ impl Selection {
         source: &crate::workflow::continuation::guarded::mediated::profile::History,
         anchor: &FileHistoryAnchor,
     ) -> Result<FileMediatedAndonGeneratedSourceRecovery, String> {
-        self.recovery.as_ref().ok_or(super::USAGE)?
-            .begin_mediated(&self.settings, config, inputs, selected, source, anchor)
+        let inventory = self.policy_requirements.as_ref()
+            .map(|requirements| requirements.requirements(config, inputs));
+        self.recovery.as_ref().ok_or(super::USAGE)?.begin_mediated_with_inventory(
+            &self.settings, config, inputs, selected, source, anchor, inventory.as_ref(),
+        )
     }
 
     /// The same locked original source replay checks the independent anchor,

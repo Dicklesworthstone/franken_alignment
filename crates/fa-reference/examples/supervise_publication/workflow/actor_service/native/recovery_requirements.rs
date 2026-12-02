@@ -30,6 +30,20 @@ impl Selection {
         Self::read_with(path, config, governed_campaigns)
     }
 
+    /// A historical evaluator may pin a direct policy replacement. The live
+    /// governor still requires the campaign-bearing document.
+    pub(super) fn read_historical(path: &Path, config: &Config) -> Result<Self, String> {
+        Self::read_with(path, config, |schema, value| {
+            if schema == "fa.native-historical-policy/1" {
+                if value != Json::Null {
+                    return Err("direct historical policy requires explicitly absent campaigns".into());
+                }
+                return Ok(None);
+            }
+            governed_campaigns(schema, value)
+        })
+    }
+
     pub(super) fn read_with(
         path: &Path,
         config: &Config,

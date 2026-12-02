@@ -18,7 +18,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
 };
 use std::{collections::BTreeSet, path::{Path, PathBuf}};
 
-const USAGE: &str = "native evaluation requires serve-create, serve-open or their -checked forms with --native-text RECIPE, --andon ANDON_PROFILE, --evaluator-profile EVALUATOR_PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS and may select --after-message PREVIOUS_REQUEST or --finish-after-message PREVIOUS_REQUEST; optional precheck and paired operator/generation retain their original contracts; --evaluate-only selects an existing Message or Finish on open, may select --recovery-requirements NATIVE_REQUIREMENTS for governed history, and excludes continuation, precheck, operator and live governor services";
+const USAGE: &str = "native evaluation requires serve-create, serve-open or their -checked forms with --native-text RECIPE, --andon ANDON_PROFILE, --evaluator-profile EVALUATOR_PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS and may select --after-message PREVIOUS_REQUEST or --finish-after-message PREVIOUS_REQUEST; optional precheck and paired operator/generation retain their original contracts; --evaluate-only selects an existing Message or Finish on open, may select --recovery-requirements NATIVE_REQUIREMENTS for historical policy selection, and excludes continuation, precheck, operator and live governor services";
 
 pub(super) struct Options {
     accounting: PathBuf,
@@ -132,10 +132,10 @@ impl Options {
         peers: (&Config, &Profile, &PeerProfile),
         services: (Option<&operator::Selection>, Option<&exact_precheck::Selection>, Option<&anchors::Selection>),
     ) -> Result<Selection, String> {
-        self.load(|peer, inputs| check_contract_paths(peers, services, peer, inputs, &[]))
+        self.load(peers.0, |peer, inputs| check_contract_paths(peers, services, peer, inputs, &[]))
     }
 
-    pub(super) fn load(self, admit: impl FnOnce(&evaluator::Settings, &[PathBuf]) -> Result<(), String>)
+    pub(super) fn load(self, config: &Config, admit: impl FnOnce(&evaluator::Settings, &[PathBuf]) -> Result<(), String>)
         -> Result<Selection, String>
     {
         let peer = evaluator::Settings::read(&self.peer)?;
@@ -149,7 +149,7 @@ impl Options {
         }
         let recovery = self.recovery.as_deref().map(recovery::Requirements::read).transpose()?;
         let policy_requirements = self.policy_requirements.as_deref()
-            .map(|path| recovery_requirements::Selection::read(path, peers.0)).transpose()?;
+            .map(|path| recovery_requirements::Selection::read_historical(path, config)).transpose()?;
         Ok(Selection {
             settings, peer, inputs, recovery, policy_requirements,
             evaluate_only: self.evaluate_only,

@@ -64,7 +64,7 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
             "--topology-profile" => selected = Some(PathBuf::from(&pair[1])),
             "--native-text" | "--retain-history-anchor" => remaining.extend_from_slice(pair),
             "--andon" | "--evaluator-profile" => remaining.extend_from_slice(pair),
-            "--evaluation-recovery" if open => remaining.extend_from_slice(pair),
+            "--evaluation-recovery" | "--recovery-requirements" if open => remaining.extend_from_slice(pair),
             "--history-anchor" if open => remaining.extend_from_slice(pair),
             "--after-message" | "--finish-after-message" if open && !continuation => {
                 continuation = true;
@@ -73,7 +73,8 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
             _ => return Err(USAGE.into()),
         }
     }
-    if (seen.contains("--evaluate-only") && (!seen.contains("--andon") || seen.contains("--after-message")))
+    if (seen.contains("--recovery-requirements") && !seen.contains("--evaluate-only"))
+        || (seen.contains("--evaluate-only") && (!seen.contains("--andon") || seen.contains("--after-message")))
         || seen.contains("--andon") != seen.contains("--evaluator-profile")
         || seen.contains("--evaluation-recovery") != (open && seen.contains("--andon"))
         || !seen.contains("--native-text") || !seen.contains("--retain-history-anchor")

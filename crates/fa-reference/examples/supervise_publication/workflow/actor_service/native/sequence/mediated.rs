@@ -82,7 +82,7 @@ impl Selection {
     pub(super) fn select_evaluation(&mut self, config: &Config, options: native_evaluation::Options)
         -> Result<(), String>
     {
-        let evaluation = options.load(|peer, inputs| {
+        let evaluation = options.load(config, |peer, inputs| {
             let mut forbidden = vec![operator::resolve(&config.store)?, operator::resolve(config.source.path())?,
                 operator::resolve(peer.socket_path())?];
             self.history.check_files(inputs)?;

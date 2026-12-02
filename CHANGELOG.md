@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02 · Evaluate an original native case after policy replacement
+
+Historical evaluate-only recovery can bind an independently selected effective policy together with the original topology checkpoint and evaluator floors. A delayed label remains attached to the original request, round and policy generation. The shared evaluator loader now receives its configuration explicitly. A regression covers the original held case, a different policy at the same generation, and retained numerical and source spending. Remote compilation and execution remain pending.
+
 ## 2026-12-02 · Observe multi-hop routes through the declared authority graph
 
 Standing oversight can now trace a named source and sink across the complete declared graph, distinguishing an ungated path, a reachable sink with every path gated, and a disconnected sink. The reported shortest path retains each original edge fact ID and is checked by independent reverse traversal. Regressions cover a 50-hop chain, alternate routes, gate and edge retractions, and atomic refusal of invalid cuts. Remote execution remains pending.

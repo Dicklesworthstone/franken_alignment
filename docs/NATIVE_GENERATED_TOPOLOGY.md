@@ -288,3 +288,21 @@ Both sealed native topology recovery cursors expose `finish_policy_replay`. It c
 Both sealed native topology recovery cursors expose `finish_abandoned_with_checkpoint(request, &saved)`. The original attempt must already be `Unknown`. Supply its operation, attempt, expected control sequence and authority epoch, and the independently retained topology checkpoint. Complete numerical replay and the selected guard and evaluation contracts precede the disposition.
 
 A new disposition appends one ordinary journal event. The original amount stays charged. The returned history contains its acknowledged receipt and anchor. `saved.after_abandoned_history` derives the corresponding source checkpoint with unchanged checks, reserved bytes and operation counter. Retrying against the original cut accepts only its single matching abandonment event. An unrelated suffix refuses before staging cleanup.
+
+## Delayed evaluation under a directly replaced policy
+
+Use the existing native `serve-open --evaluate-only` command with the retained
+Message (or Finish), the paired topology/history checkpoint, Andon profile,
+evaluator and rollback floors. If the owner's policy was directly replaced,
+add `--recovery-requirements PATH` and supply the independent current policy:
+
+```json
+{"schema":"fa.native-historical-policy/1","effective_policy":{"generation":2,"nodes":[{"op":"payload_at_most","maximum":256}]},"guards":{"campaigns":null,"decoder_stop":null,"identity":null,"credential":null},"minimum":{"journal_revision":0,"control_sequence":0,"authority_epoch":0}}
+```
+
+Replace the example policy and minimum counters with the independently retained
+values. The checkpoint and evaluator floors remain binding even when stronger.
+A stale policy refuses before the recovery Fence. The independent evaluator
+can discover and label the original case under its historical policy generation.
+The successor archives include the resulting assessment and original source
+spending. This option is restricted to historical evaluation.

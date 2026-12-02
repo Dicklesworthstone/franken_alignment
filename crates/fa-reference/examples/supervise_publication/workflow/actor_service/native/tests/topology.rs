@@ -531,7 +531,13 @@ fn topology_grammar_refuses_missing_custody_and_unsupported_compositions_before_
         assert!(evaluation::take_options(&remaining).unwrap().1.is_some());
     }
     evaluated.push("--evaluate-only".into());
-    for extra in [vec!["--after-message", "91"], vec!["--evaluate-only"], vec!["--recovery-requirements", "policy"]] {
+    let mut direct = evaluated.clone();
+    direct.extend(["--recovery-requirements".into(), "historical-policy".into()]);
+    let (remaining, _) = mediated::take_option(&direct).unwrap();
+    assert!(evaluation::take_options(&remaining).unwrap().1.is_some());
+    direct.retain(|value| value != "--evaluate-only");
+    assert!(mediated::take_option(&direct).is_err());
+    for extra in [vec!["--after-message", "91"], vec!["--evaluate-only"]] {
         let mut bad = evaluated.clone();
         bad.extend(extra.into_iter().map(str::to_owned));
         assert!(mediated::take_option(&bad).is_err());
@@ -545,6 +551,7 @@ pub(super) mod policy_replay;
 
 #[path = "topology/abandonment.rs"]
 mod abandonment;
+pub(super) use abandonment::{POLICY as DIRECT_POLICY, replaced_policy_history};
 
 pub(super) fn write_supervisor(root: &Root, config: &Config) -> PathBuf {
     let supervisor = root.0.join("supervisor.json");

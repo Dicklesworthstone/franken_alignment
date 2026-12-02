@@ -79,9 +79,6 @@ impl Selection {
         }
         let selected = bootstrap::selection(&config, &inputs, publication)?;
         let mut custody = if let Some(source) = topology {
-            if self.policy_requirements.is_some() {
-                return Err("historical native topology requires its original ungoverned policy".into());
-            }
             publication.map(PublicationProfile::simple_limits).transpose()?;
             source.check_mode(true)?;
             source.check(&config, actor, reviewer_profile, Some(history))?;
@@ -96,7 +93,7 @@ impl Selection {
             // The evaluation document and profile keep their own stricter floors.
             let governed = self.policy_requirements.as_ref()
                 .map(|requirements| requirements.requirements(&config, &inputs));
-            let expected = self.recovery.as_ref().ok_or(super::USAGE)?.expected_selected(
+            let expected = self.recovery.as_ref().ok_or(super::USAGE)?.expected_with_inventory(
                 &self.settings, &config, &inputs, &selected, governed.as_ref(),
             )?;
             let anchor = history.input().ok_or(super::USAGE)?;

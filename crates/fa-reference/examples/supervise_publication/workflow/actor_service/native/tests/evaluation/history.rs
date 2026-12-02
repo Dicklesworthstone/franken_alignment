@@ -907,3 +907,6 @@ fn historical_topology_selects_recorded_work_before_fence_and_retains_stop_at_re
         assert!(!root.0.join("live-2.json").exists());
     }
 }
+
+#[path = "history/direct_policy.rs"]
+mod direct_policy;

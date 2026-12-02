@@ -184,22 +184,30 @@ fn native_abandonment_cli_requires_an_actual_unknown_and_preserves_charge_and_pa
 #[path = "abandonment/unmediated.rs"]
 mod unmediated;
 
+pub(in super::super) const POLICY: &str = r#"{"generation":2,"nodes":[{"op":"payload_at_most","maximum":256}]}"#;
+
+pub(in super::super) fn replaced_policy_history(root: &Root, accounted: bool, hold: bool) -> (Config, Inputs) {
+    use fa_reference::action::consequence::delivery::persistent::governance::PolicyUpdate;
+    retained_source_owner(root, false, accounted, |host, human, config, native| {
+        reviewed_message(host, human, config, native, hold);
+        if hold {
+            let attempt = *host.inspect().control.ledger.stages.keys().next().unwrap();
+            host.cancel(host.revision(), attempt).unwrap();
+        }
+        let current = host.inspect().control;
+        let replacement = crate::config::policy_from_json(
+            strict_json::parse(POLICY.as_bytes(), Limits::default()).unwrap(),
+        ).unwrap();
+        let update = PolicyUpdate::new(701, current.sequence, current.ledger.epoch, replacement).unwrap();
+        host.replace_policy(host.revision(), &update).unwrap();
+    })
+}
+
 #[test]
 fn paired_source_recovery_requires_the_effective_policy_after_direct_replacement() {
-    use fa_reference::action::consequence::delivery::persistent::governance::PolicyUpdate;
-
-    const POLICY: &str = r#"{"generation":2,"nodes":[{"op":"payload_at_most","maximum":256}]}"#;
     for accounted in [false, true] {
         let root = Root::new();
-        let (config, native) = retained_source_owner(&root, false, accounted, |host, human, config, native| {
-            reviewed_message(host, human, config, native, false);
-            let current = host.inspect().control;
-            let replacement = crate::config::policy_from_json(
-                strict_json::parse(POLICY.as_bytes(), Limits::default()).unwrap(),
-            ).unwrap();
-            let update = PolicyUpdate::new(701, current.sequence, current.ledger.epoch, replacement).unwrap();
-            host.replace_policy(host.revision(), &update).unwrap();
-        });
+        let (config, native) = replaced_policy_history(&root, accounted, false);
         let original = checkpoint(&root, 1);
         let read = || FileOversight::read_decoder_text_progress(&config.store, &config.profile,
             &native.decoder, &native.tokenizer, native.generation).unwrap();
