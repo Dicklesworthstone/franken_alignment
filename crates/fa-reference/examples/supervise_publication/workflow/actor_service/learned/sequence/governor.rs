@@ -7,7 +7,7 @@ pub(super) use crate::workflow::actor_service::governor::Settings;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileCampaignRequirement;
 use std::{collections::BTreeSet, path::{Path, PathBuf}};
 
-const INVALID: &str = "learned governor requires a new nonpredictive resident sequence with --campaign-profile, or explicit nonpredictive recovery with --history-anchor; both require paired --operator-profile/--tower-generation, and governed topology recovery requires an exact paired v2 source checkpoint";
+const INVALID: &str = "learned governor requires a new resident sequence with --campaign-profile, or explicit recovery with --history-anchor; both require paired --operator-profile/--tower-generation, and governed topology recovery requires an exact paired v2 source checkpoint";
 
 /// Own the whole selected grammar before another option stripper can erase a
 /// recovery or maintenance mode. Without this selection, preserve the old argv.
@@ -167,15 +167,10 @@ pub(super) fn check(
     }
     for (index, entry) in entries.iter().enumerate() {
         let loaded = &entry.loaded;
-        if (loaded.recovery_anchor.is_some() && (!continuing || index != 0))
-            || loaded.generation.required_pre_output_forecast().is_some()
-            || loaded
-                .generation
-                .required_owned_pre_output_forecast()
-                .is_some()
-        {
+        if loaded.recovery_anchor.is_some() && (!continuing || index != 0) {
             return Err(INVALID.into());
         }
+        recovery::check_governed_prediction(loaded, Some(config))?;
         if loaded.expected_campaigns != Some(expected) {
             return Err(
                 "every learned entry must retain the exact original campaign limits".into(),

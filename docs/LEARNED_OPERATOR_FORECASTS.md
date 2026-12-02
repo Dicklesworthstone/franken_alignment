@@ -300,10 +300,11 @@ byte-compatible and cannot silently opt into this new domain. A recovery must
 supply the exact original domain and recipe, including after a successor has
 been selected; changing the domain is a different bootstrap contract.
 
-The current native API provides the governed transition described above. The
-ordinary live learned-service command still excludes required-predictor and
-policy-governor composition; version-five artifact admission does not remove
-that startup restriction. See [the native transition contract](PREDICTIVE_POLICY_DOMAINS.md).
+The resident `serve-learned-generated` service accepts these declared
+predictors with the original campaign, independent governor and separately
+funded promotion operator. Its anchored recovery checks every recipe against
+the same domain and the independently selected effective policy. See
+[governed service invocation and boundaries](PREDICTIVE_POLICY_DOMAINS.md#operator-availability).
 
 The operator admission regressions compare exact raw and owned native
 configuration bytes, preserve explicit-null compatibility and verify that wrong

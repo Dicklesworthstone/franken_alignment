@@ -51,88 +51,40 @@ pub(super) enum Cursor {
     PredictiveMediated(FilePredictiveMediatedLearnedRecovery),
 }
 
-/// Separately selected original nonpredictive cursors whose independent
-/// requirements include the campaign guard and anchor. Complete native Ready
-/// validation proves both selected roles will be part of the original fresh
-/// bundle BEFORE the finalizer can publish its recovery Fence.
-pub(super) enum GovernedCursor {
-    Plain(FileGuardedLearnedRecovery),
-    Mediated(FileMediatedLearnedRecovery),
-}
+/// The exact independent campaign guard and anchor are checked before replay.
+pub(super) struct GovernedCursor(Cursor);
 
 impl GovernedCursor {
     pub(super) fn begin(config: &Config, loaded: &Loaded) -> Result<Self, String> {
         super::check_governed_recovery(loaded)?;
-        // Use the same full requirements, canonical anchor and original terminal
-        // reserve as ordinary recovery; no weaker open or second replay exists.
-        match Cursor::begin(config, loaded)? {
-            Cursor::Plain(original) => Ok(Self::Plain(original)),
-            Cursor::Mediated(original) => Ok(Self::Mediated(original)),
-            _ => Err("governed learned recovery requires an original nonpredictive cursor".into()),
-        }
+        super::check_governed_prediction(loaded, Some(config))?;
+        Cursor::begin(config, loaded).map(Self)
     }
 
-    pub(super) fn progress(&self) -> Progress {
-        match self {
-            Self::Plain(original) => original.progress(),
-            Self::Mediated(original) => original.progress(),
-        }
-    }
+    pub(super) fn progress(&self) -> Progress { self.0.progress() }
 
     pub(super) fn advance(&mut self, done: usize) -> Result<Progress, JournalError> {
-        match self {
-            Self::Plain(original) => original.advance(done, 1),
-            Self::Mediated(original) => original.advance(done, 1),
-        }
+        self.0.advance(done)
     }
 
-    /// The terminal consumer retains this SAME cursor; it never finishes into
-    /// a live owner or provisions a governor before applying authenticated Stop.
-    pub(super) fn into_original(self) -> Cursor {
-        match self {
-            Self::Plain(original) => Cursor::Plain(original),
-            Self::Mediated(original) => Cursor::Mediated(original),
-        }
-    }
+    pub(super) fn into_original(self) -> Cursor { self.0 }
 
     #[cfg(test)]
     pub(super) fn finish(self) -> Result<super::GovernedCustody, JournalError> {
-        let Self::Plain(original) = self else {
+        if matches!(&self.0, Cursor::Mediated(_) | Cursor::PredictiveMediated(_)) {
             return Err(fa_reference::Error::Incomplete.into());
-        };
-        Self::finish_plain(original).map(|((custody, _), governor)| (custody, governor))
+        }
+        self.finish_with_topology().map(|((custody, _), governor)| (custody, governor))
     }
 
     pub(super) fn finish_with_topology(self) -> Result<GovernedTopologyCustody, JournalError> {
-        // Separate native finalizer frames keep mutually exclusive owner/role
-        // temporaries from accumulating on an unoptimized startup stack.
-        match self {
-            Self::Plain(original) => Self::finish_plain(original),
-            Self::Mediated(original) => Self::finish_mediated(original),
-        }
-    }
-
-    #[inline(never)]
-    fn finish_plain(original: FileGuardedLearnedRecovery)
-        -> Result<GovernedTopologyCustody, JournalError>
-    {
-        let (host, roles) = original.finish()?;
-        // begin requires Some(campaigns), and native check_ready matches that
-        // exact guard before finishing. Native role provisioning follows it.
-        let governor = roles.policy_governor.ok_or(fa_reference::Error::Incomplete)?;
-        Ok((((host, roles.human, None, roles.identity_observer), None), governor))
-    }
-
-    #[inline(never)]
-    fn finish_mediated(original: FileMediatedLearnedRecovery)
-        -> Result<GovernedTopologyCustody, JournalError>
-    {
-        let (host, roles) = original.finish()?;
-        let governor = roles.oversight.policy_governor.ok_or(fa_reference::Error::Incomplete)?;
-        Ok((((host, roles.oversight.human, roles.consistency_observer,
-            roles.oversight.identity_observer), Some(roles.topology_observer)), governor))
+        let (custody, governor) = self.0.finish_roles()?;
+        Ok((custody, governor.ok_or(fa_reference::Error::Incomplete)?))
     }
 }
+
+type RecoveredRoles = (TopologyCustody,
+    Option<fa_reference::action::consequence::delivery::persistent::observed::governance::campaigns::FilePolicyGovernor>);
 
 #[derive(Clone, Copy)]
 enum SourceCut {
@@ -485,6 +437,10 @@ impl Cursor {
     }
 
     pub(super) fn finish_with_topology(self) -> Result<TopologyCustody, JournalError> {
+        self.finish_roles().map(|(custody, _)| custody)
+    }
+
+    fn finish_roles(self) -> Result<RecoveredRoles, JournalError> {
         // Keep each owned native cursor and its original result in a separate
         // frame. A single debug-build match reserved every branch's large
         // recovery/result temporaries together and exhausted a normal stack.
@@ -532,14 +488,14 @@ impl Cursor {
             roles.oversight.identity_observer), None))
     }
 
-    fn finish_plain(run: FileGuardedLearnedRecovery) -> Result<TopologyCustody, JournalError> {
+    fn finish_plain(run: FileGuardedLearnedRecovery) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok(((host, roles.human, None, roles.identity_observer), None))
+        Ok((((host, roles.human, None, roles.identity_observer), None), roles.policy_governor))
     }
 
-    fn finish_raw(run: FilePredictiveLearnedRecovery) -> Result<TopologyCustody, JournalError> {
+    fn finish_raw(run: FilePredictiveLearnedRecovery) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok((
+        Ok(((
             (
                 host,
                 roles.oversight.human,
@@ -547,12 +503,12 @@ impl Cursor {
                 roles.oversight.identity_observer,
             ),
             None,
-        ))
+        ), roles.oversight.policy_governor))
     }
 
-    fn finish_owned(run: FileOwnedPredictiveRecovery) -> Result<TopologyCustody, JournalError> {
+    fn finish_owned(run: FileOwnedPredictiveRecovery) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok((
+        Ok(((
             (
                 host,
                 roles.oversight.human,
@@ -560,12 +516,12 @@ impl Cursor {
                 roles.oversight.identity_observer,
             ),
             None,
-        ))
+        ), roles.oversight.policy_governor))
     }
 
-    fn finish_mediated(run: FileMediatedLearnedRecovery) -> Result<TopologyCustody, JournalError> {
+    fn finish_mediated(run: FileMediatedLearnedRecovery) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok((
+        Ok(((
             (
                 host,
                 roles.oversight.human,
@@ -573,14 +529,14 @@ impl Cursor {
                 roles.oversight.identity_observer,
             ),
             Some(roles.topology_observer),
-        ))
+        ), roles.oversight.policy_governor))
     }
 
     fn finish_predictive_mediated(
         run: FilePredictiveMediatedLearnedRecovery,
-    ) -> Result<TopologyCustody, JournalError> {
+    ) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok((
+        Ok(((
             (
                 host,
                 roles.oversight.human,
@@ -588,7 +544,7 @@ impl Cursor {
                 roles.oversight.identity_observer,
             ),
             Some(roles.topology_observer),
-        ))
+        ), roles.oversight.policy_governor))
     }
 
     pub(super) fn finish_receipt(

@@ -77,15 +77,27 @@ fresh native/helper/human review of Finish on the same owner.
 
 ## Operator availability
 
-The native constructors, original policy governor, paid supervisor promotion
-port and Tower port integration implement this transition. The /5 forecast
-artifact parser retains the domain for those original recipes.
+Use `serve-learned-generated` with `--governor-profile`, the paired
+`--operator-profile` and `--tower-generation`, and a forecast /5 artifact for
+each resident recipe. Creation requires `--campaign-profile` and at least two
+Messages. Put the complete configured bootstrap policy first in the domain.
+The service freezes the predictor under each recipe's asset budget and
+checks that all recipes describe the same numerical owner. Atomic bootstrap
+returns a consistency observer, governor and human reviewer.
 
-The ordinary live learned-service startup still excludes the combination of a
-required predictor and its policy-governor profile. This change does not remove
-that exclusion. Its positive lifecycle is provided through the native API;
-composing the ordinary service's governor/source/evaluator startup and recovery
-requires a separate integration and execution check.
+The governor reviews and approves the original campaign, and the operator pays
+for numerical replay through Tower Next and Promote. The original actor's reply
+window after a confirmed Message allows both peers to complete the change
+before the next forecast. Configure that actor's `reply_ms` within its original
+deadline to cover the independent exchanges. A pending forecast prevents
+promotion until another settled boundary.
+
+For recovery, specify the original recipe and domain, exact effective policy
+and campaign limits in every remaining entry, and `--history-anchor`. Topology
+also requires its original paired source checkpoint. The same replay cursor
+validates the complete contract and issues the fresh roles only after Ready.
+The evaluated governor service and the governed live reset and topology-control
+opportunities still require nonpredictive generation.
 
 ## Refusal and recovery behavior
 

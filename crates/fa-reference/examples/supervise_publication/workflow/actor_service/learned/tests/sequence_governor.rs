@@ -352,8 +352,72 @@ fn governed_sequence(decision: ReviewDecision) {
 }
 
 fn governed_sequence_selected(decision: ReviewDecision, joint: bool) {
+    governed_publication(decision, joint, None);
+}
+
+#[test]
+fn governed_raw_and_owned_forecasts_publish_across_a_paid_policy_change() {
+    for owned in [false, true] {
+        governed_publication(ReviewDecision::Approve, false, Some(owned));
+    }
+}
+
+fn declared_forecast(original: &str, successor_maximum: u64) -> String {
+    let domain = [512, successor_maximum].into_iter().enumerate().map(|(index, maximum)| {
+        format!(r#"{{"generation":{},"nodes":[{{"op":"exact_value","key":7,"value_hex":"6f6b"}},{{"op":"payload_at_most","maximum":{maximum}}},{{"op":"units_at_most","maximum":512}},{{"op":"all","children":[0,1,2]}}]}}"#, index + 1)
+    }).collect::<Vec<_>>().join(",");
+    original.replace(r#""schema":"fa.learned-forecast/1""#,
+        &format!(r#""schema":"fa.learned-forecast/5","reset":"disabled","terminal_stop":null,"progressive":null,"policy_domain":[{domain}]"#))
+}
+
+#[test]
+fn governed_sequence_checks_every_forecast_domain_before_any_model_weights() {
+    for owned in [false, true] {
+        let root = Root::new();
+        let (config, paths, entries) = selected(&root, None, None);
+        let original_last = fs::read_to_string(&paths[2]).unwrap();
+        for (index, path) in paths.iter().enumerate() {
+            let shared = super::super::forecast::install(&root, path, owned, 60_000);
+            let artifact = root.0.join(format!("forecast-{index}.json"));
+            let original = fs::read_to_string(&shared).unwrap();
+            fs::write(&artifact, declared_forecast(&original, 256)).unwrap();
+            let recipe = fs::read_to_string(path).unwrap();
+            let changed = recipe.replace(shared.to_str().unwrap(), artifact.to_str().unwrap());
+            assert_ne!(recipe, changed);
+            fs::write(path, changed).unwrap();
+        }
+        selections(&root, &entries[0].actor, std::process::id().checked_add(10_000).unwrap());
+        let args = inputs(&root, &config, &paths, &entries, None);
+        fs::remove_file(root.0.join("weights.safetensors")).unwrap();
+        let run = || resident::command_with_clock(&args, None,
+            || panic!("invalid recipe reached the live clock")).unwrap_err();
+        let missing_weights = recipe::load(&paths[0], &config, true).err().expect("removed weights");
+        assert_eq!(run(), missing_weights, "uniform domains should reach the original weight loader");
+        let last = root.0.join("forecast-2.json");
+        let original = fs::read_to_string(root.0.join("forecast.json")).unwrap();
+        fs::write(last, declared_forecast(&original, 255)).unwrap();
+        for omit in [false, true] {
+            if omit { fs::write(&paths[2], &original_last).unwrap(); }
+            let error = run();
+            assert!(error.contains("same exact forecast policy domain"), "{error}");
+            assert_ne!(error, missing_weights);
+            assert!(!config.store.exists());
+            quiescent(&root);
+        }
+    }
+}
+
+fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Option<bool>) {
     let root = Root::new();
-    let (config, paths, mut entries) = selected(&root, None, None);
+    let (config, paths, mut entries) = selected(&root, prediction, None);
+    if prediction.is_some() {
+        let file = root.0.join("forecast.json");
+        let original = fs::read_to_string(&file).unwrap();
+        fs::write(file, declared_forecast(&original, 256)).unwrap();
+        for (path, entry) in paths.iter().zip(&mut entries) {
+            entry.loaded = recipe::load(path, &config, true).unwrap();
+        }
+    }
     if joint {
         joint_creation::install(&config, &paths, &mut entries);
     }
@@ -371,7 +435,18 @@ fn governed_sequence_selected(decision: ReviewDecision, joint: bool) {
     let precheck_path = root.0.join("draft-precheck.json");
     fs::write(&precheck_path, format!(r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":0,"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
         quote(barrier.to_str().unwrap()))).unwrap();
-    let args = inputs(&root, &config, &paths, &entries, Some(&precheck_path));
+    let args = inputs(&root, &config, &paths, &entries,
+        prediction.is_none().then_some(precheck_path.as_path()));
+    let barrier = if prediction.is_some() {
+        // Configure the actual actor profile read by the command. This bounded
+        // receipt window polls the governor before the second forecast begins.
+        let actor = root.0.join("actor-1.json");
+        let profile = fs::read_to_string(&actor).unwrap();
+        let longer = profile.replace(r#""reply_ms":500"#, r#""reply_ms":5000"#);
+        assert_ne!(profile, longer);
+        fs::write(actor, longer).unwrap();
+        root.0.join("settled")
+    } else { barrier };
     let promoted = Arc::new(AtomicBool::new(false));
     let human_ready = Arc::new(AtomicBool::new(false));
     let release_actor = promoted.clone();
@@ -467,6 +542,10 @@ fn governed_sequence_selected(decision: ReviewDecision, joint: bool) {
         release_human.store(true, Ordering::Release);
     });
     let result = resident::command_with_clock(&args, None, || {
+        if prediction.is_some() && !root.0.join("settled").exists()
+            && peers.actors[0].as_ref().is_some_and(|actor| actor.is_finished()) {
+            write_complete(&root.0.join("settled"), b"first reply delivered");
+        }
         let admitted = promoted.load(Ordering::Acquire);
         let second_human = human_ready.load(Ordering::Acquire).then_some(decision);
         peers.poll(
@@ -536,7 +615,26 @@ fn governed_sequence_selected(decision: ReviewDecision, joint: bool) {
     reader.loaded.expected_campaigns = Some(governor.campaign_requirement());
     reader.loaded.recovery_anchor =
         Some(super::super::super::anchors::load(&root.0.join("final.anchor")).unwrap());
-    let (host, _, _, _) = recovery::open_selected(&reader.config, &reader.loaded).unwrap();
+    let ((host, _, observer, _), _governor) =
+        recovery::open_governed_with_checkpoints(&reader.config, &reader.loaded, &mut |_| Ok(())).unwrap();
+    assert_eq!(observer.is_some(), prediction.is_some());
+    if let Some(owned) = prediction {
+        let evidence = host.action_consistency_snapshot().unwrap();
+        assert_eq!(evidence.evidence.samples(), 3);
+        assert!(evidence.pending_attempt.is_none() && !evidence.coverage_lost);
+        for (index, packet) in packets.iter().enumerate() {
+            assert!(packet.is_some());
+            let fa_reference::action::consequence::delivery::persistent::requests::FileRequestDisposition::Admitted { attempt, .. } =
+                host.request_status(index as u64 + 1).unwrap().disposition
+                else { panic!("confirmed request lacks an admitted forecast attempt") };
+            let generation = if owned {
+                host.learned_action_consistency_observation(attempt).unwrap().prediction().policy_generation()
+            } else {
+                host.action_consistency_observation(attempt).unwrap().prediction().policy_generation()
+            };
+            assert_eq!(generation, if index == 0 { 1 } else { 2 });
+        }
+    }
     let numerical = host.learned_generation_inspection().unwrap().numerical;
     assert_eq!(
         (numerical.position, numerical.sampled_draws),
@@ -562,7 +660,7 @@ fn governed_learned_command_rejects_unsupported_or_unfunded_modes_before_assets_
         let expected = match case {
             0 => {
                 args.push("--continue-generation".into());
-                "new nonpredictive"
+                "new resident sequence"
             }
             1 => {
                 args.extend([
@@ -576,7 +674,7 @@ fn governed_learned_command_rejects_unsupported_or_unfunded_modes_before_assets_
             2 => {
                 // The later recipe must refuse before the FIRST recipe's assets.
                 super::super::forecast::install(&root, &paths[1], false, 60_000);
-                "nonpredictive"
+                "predeclared exact policy domain"
             }
             3 => {
                 let original = fs::read_to_string(&paths[1]).unwrap();

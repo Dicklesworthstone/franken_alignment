@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Govern a resident learned sequence with required forecasts
+
+- Freeze and compare each recipe’s predictive policy domain before loading model weights.
+- Retain the original policy governor and forecast observer on creation and anchored recovery for raw-residual and owned K/V prediction.
+- Add live-service regressions for a paid policy change and early refusal of inconsistent domains. Remote execution remains pending.
+
 ## 2026-12-01 · Recover topology-checked native publication with its evaluator
 
 - Resume interrupted generation with the original Andon windows, source expenditure and independent evaluation protocol.

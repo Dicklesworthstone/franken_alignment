@@ -1,5 +1,11 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-01 · Govern a resident learned sequence with required forecasts
+
+The live resident learned service now keeps the original governor and forecast observer together. Each recipe must select the same exact policy domain, including the initial configured policy. A paid promotion through the existing governance port preserves earlier forecast history. The next publication requires a forecast under the new policy, source evidence and fresh review. Anchored recovery verifies the selected effective policy and original recipe before issuing fresh roles.
+
+Regression definitions cover raw and owned publication across promotion and anchored recovery, plus preflight refusal for disagreeing domains or a missing predictor before model weights open. Rust syntax and whitespace checks passed. Required remote compilation, runtime tests, Clippy and full-workspace qualification remain pending.
+
 ## 2026-12-01 · Recover topology-checked native publication with its evaluator
 
 Single-request native recovery can select the original evaluation and Andon profile alongside the exact topology checkpoint and history anchor. The sealed numerical cursor checks both sets of floors, preserves spent work and hands the same authenticated Stop service across the recovery Fence. New publication requires fresh source, topology and human review.

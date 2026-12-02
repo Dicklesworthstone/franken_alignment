@@ -51,7 +51,7 @@ fn mediated_governor_still_rejects_raw_and_owned_forecast_in_later_recipe_before
         }
         let error = resident::command_with_clock(&args, None,
             || panic!("unsupported governed predictor reached live time")).unwrap_err();
-        assert!(error.contains("nonpredictive"), "{error}");
+        assert!(error.contains("predeclared exact policy domain"), "{error}");
         assert!(!config.store.exists());
         assert!(!root.0.join("final.anchor").exists());
         assert!(!root.0.join("source-1.bin").exists());

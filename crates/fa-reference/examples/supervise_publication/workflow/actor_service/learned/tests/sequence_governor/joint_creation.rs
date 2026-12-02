@@ -184,7 +184,7 @@ fn governed_joint_creation_keeps_direct_and_command_activation_and_predictor_bou
             "activation" => "credibility activation requires explicit live recovery",
             "missing_campaign" => "campaign limits must match exactly",
             "unequal_generation" => "exact original finite generation and stream",
-            _ => "nonpredictive campaign owner",
+            _ => "predeclared exact policy domain",
         };
         assert!(error.contains(expected), "{cause}: {error}");
         assert!(!store.exists());

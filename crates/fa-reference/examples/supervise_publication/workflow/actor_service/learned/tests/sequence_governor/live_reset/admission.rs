@@ -14,13 +14,13 @@ fn governed_reset_rejects_forecasts_unfunded_promotion_and_unpinned_recovery_bef
         let expected = match case {
             0 => {
                 forecast::install(&root, &paths[1], false, 60_000);
-                "nonpredictive"
+                "predeclared exact policy domain"
             }
             1 => {
                 // Prompt-audit forecasts are valid without governance, but
                 // cannot be rebound to a subsequently promoted policy here.
                 forecast::install_restart(&root, &paths[2], 60_000);
-                "nonpredictive"
+                "predeclared exact policy domain"
             }
             2 => {
                 let original = fs::read_to_string(&operator).unwrap();

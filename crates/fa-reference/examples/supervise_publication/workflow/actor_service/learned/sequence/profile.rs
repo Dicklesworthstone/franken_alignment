@@ -336,6 +336,7 @@ pub(super) fn load_governed(
                     governor.campaign_requirement(),
                 )?
             };
+            recipe.check_bootstrap(config)?;
             let actor = Profile::read(&input.actor)?;
             let precheck = input
                 .precheck
@@ -351,6 +352,10 @@ pub(super) fn load_governed(
         })
     {
         return Err("every governed recovery recipe must select the same complete effective policy".into());
+    }
+    let domain = prepared[0].1.forecast_domain();
+    if prepared.iter().skip(1).any(|(_, recipe, _, _)| recipe.forecast_domain() != domain) {
+        return Err("every governed recipe must select the same exact forecast policy domain or all omit prediction".into());
     }
     if prepared.windows(2).any(|pair| {
         pair[0].1.joint_policy() != pair[1].1.joint_policy()

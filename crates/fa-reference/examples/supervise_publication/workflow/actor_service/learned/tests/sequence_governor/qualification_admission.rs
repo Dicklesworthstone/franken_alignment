@@ -183,7 +183,7 @@ fn governed_joint_recovery_admits_its_capsule_but_not_creation_activation_or_for
         })
         .unwrap_err();
         assert!(
-            error.contains("nonpredictive finite message continuation"),
+            error.contains("predeclared exact policy domain"),
             "{error}"
         );
         assert_ne!(error, asset_error);

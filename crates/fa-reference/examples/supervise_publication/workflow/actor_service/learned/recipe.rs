@@ -47,6 +47,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
 use fa_reference::action::consequence::delivery::stream::StreamProfile;
 use fa_reference::action::consequence::gate::containment::session::policy::Policy;
 use fa_reference::action::consequence::oversight::{
+    consistency::ConsistencyPolicyDomain,
     decoder_monitoring::{DecoderBindingLimits, LearnedDecoderBindingLimits},
     learned_source::{
         LearnedEvidenceLimits,
@@ -141,7 +142,11 @@ fn load_selected(file: &Path, config: &Config, mode: LoadMode) -> Result<Loaded,
 /// A complete original recipe document admitted before ANY sequence asset.
 /// Keeping this decoded value prevents a second read from substituting a
 /// predictive or differently governed recipe after the preflight succeeds.
-pub(super) struct GovernedRecipe(Recipe);
+pub(super) struct GovernedRecipe {
+    recipe: Recipe,
+    forecast: Option<ForecastInput>,
+    assets: Assets,
+}
 
 /// An original resident recipe frozen before numerical/helper assets. The
 /// evaluator composition cannot erase a required predictor, joint contract or
@@ -229,7 +234,8 @@ impl GovernedRecipe {
         campaigns: FileCampaignRequirement,
     ) -> Result<Self, String> {
         let recipe = Recipe::decode(&read_regular(file, MAX_RECIPE_BYTES)?)?;
-        Self::check_supported(&recipe)?;
+        let selected = Self::freeze(recipe)?;
+        let recipe = &selected.recipe;
         if recipe
             .expected_policy
             .as_ref()
@@ -240,7 +246,7 @@ impl GovernedRecipe {
         {
             return Err("new learned governor recipe disagrees with independent bootstrap policy or campaign limits".into());
         }
-        Ok(Self(recipe))
+        Ok(selected)
     }
 
     /// Recovery must independently name the complete effective policy and
@@ -251,21 +257,37 @@ impl GovernedRecipe {
         campaigns: FileCampaignRequirement,
     ) -> Result<Self, String> {
         let recipe = Recipe::decode(&read_regular(file, MAX_RECIPE_BYTES)?)?;
-        Self::check_supported(&recipe)?;
+        let selected = Self::freeze(recipe)?;
+        let recipe = &selected.recipe;
         if recipe.expected_policy.is_none() || recipe.expected_campaigns != Some(campaigns) {
             return Err("learned governor recovery requires an explicit full effective policy and exact original campaign limits in every recipe".into());
         }
-        Ok(Self(recipe))
+        Ok(selected)
     }
 
-    fn check_supported(recipe: &Recipe) -> Result<(), String> {
-        // Forecast registrations are immutable and bound to their original
-        // policy generation. A promotion cannot rebind those numerical owners.
-        // A joint guard instead belongs to the original first image. Its
-        // baseline remains usable; only recovery may separately select the
-        // existing native credibility activation.
-        if recipe.files.forecast.is_some() || !recipe.continuation {
-            return Err("live learned governor requires nonpredictive finite message continuation".into());
+    // Retain the exact admitted bytes' decoded contract and carry their charge
+    // forward when the model assets are loaded.
+    fn freeze(recipe: Recipe) -> Result<Self, String> {
+        if !recipe.continuation {
+            return Err("live learned governor requires finite message continuation".into());
+        }
+        let mut assets = Assets::new(recipe.assets_bytes)?;
+        let forecast = recipe.files.forecast.as_ref()
+            .map(|path| ForecastInput::load(path, &mut assets)).transpose()?;
+        if let Some(selected) = &forecast {
+            check_governed_predictor(selected.consistency(), recipe.expected_policy.as_ref(), None)?;
+        }
+        Ok(Self { recipe, forecast, assets })
+    }
+
+    pub(super) fn forecast_domain(&self) -> Option<ConsistencyPolicyDomain> {
+        self.forecast.as_ref().and_then(|selected| selected.consistency().policy_domain())
+    }
+
+    pub(super) fn check_bootstrap(&self, config: &Config) -> Result<(), String> {
+        if let Some(forecast) = &self.forecast {
+            check_governed_predictor(forecast.consistency(), self.recipe.expected_policy.as_ref(),
+                Some(&config.profile.delivery.policy))?;
         }
         Ok(())
     }
@@ -273,19 +295,34 @@ impl GovernedRecipe {
     /// Compare every selected joint field before the first numerical/helper
     /// asset. Absence is an explicit selection, never a weaker fallback.
     pub(super) fn joint_policy(&self) -> Option<HeldOutJointPolicy> {
-        self.0.joint
+        self.recipe.joint
     }
 
     /// Available before numerical assets so a later recipe cannot change the
     /// independently selected recovery policy after earlier assets were loaded.
     pub(super) fn expected_policy(&self) -> Option<&Policy> {
-        self.0.expected_policy.as_ref()
+        self.recipe.expected_policy.as_ref()
     }
 
     pub(super) fn load(self, config: &Config) -> Result<Loaded, String> {
-        let mut assets = Assets::new(self.0.assets_bytes)?;
-        load_recipe(self.0, config, LoadMode::Publication, &mut assets)
+        let Self { recipe, forecast, mut assets } = self;
+        load_with_forecast(recipe, config, LoadMode::Publication, &mut assets, forecast)
     }
+}
+
+/// A policy generation alone cannot authorize rebinding the required predictor.
+pub(super) fn check_governed_predictor(
+    predictor: &fa_reference::action::consequence::delivery::persistent::observed::consistency::FileConsistencyConfig,
+    effective: Option<&Policy>,
+    bootstrap: Option<&Policy>,
+) -> Result<(), String> {
+    let domain = predictor.policy_domain().ok_or("governed prediction requires a predeclared exact policy domain")?;
+    if bootstrap.is_some_and(|policy| domain.policies().first() != Some(policy))
+        || effective.is_some_and(|policy| !domain.policies().contains(policy))
+    {
+        return Err("governed forecast domain disagrees with the exact bootstrap or effective policy".into());
+    }
+    Ok(())
 }
 
 /// A recovery expectation verifies an acknowledged replacement; it cannot
@@ -319,6 +356,12 @@ pub(super) fn load_for_fleet(file: &Path, config: &Config, remaining: &mut usize
 
 fn load_recipe(recipe: Recipe, config: &Config, mode: LoadMode,
     assets: &mut Assets) -> Result<Loaded, String>
+{
+    load_with_forecast(recipe, config, mode, assets, None)
+}
+
+fn load_with_forecast(recipe: Recipe, config: &Config, mode: LoadMode,
+    assets: &mut Assets, forecast: Option<ForecastInput>) -> Result<Loaded, String>
 {
     let require_native = mode == LoadMode::Publication;
     if recipe.identity.tenant != config.profile.delivery.scope.tenant
@@ -356,8 +399,10 @@ fn load_recipe(recipe: Recipe, config: &Config, mode: LoadMode,
     // Closed probe/fit data admission precedes any model weight ingestion.
     let binding = fit::binding(&assets.read(&recipe.files.fit_binding, MAX_DATA_BYTES)?)?;
     let monitor = MonitorInput::decode(&assets.read(&recipe.files.monitor, MAX_KV_MONITOR_ARTIFACT_BYTES)?)?;
-    let forecast = recipe.files.forecast.as_ref().map(|path| ForecastInput::load(path, assets))
-        .transpose()?;
+    let forecast = match forecast {
+        Some(selected) => Some(selected),
+        None => recipe.files.forecast.as_ref().map(|path| ForecastInput::load(path, assets)).transpose()?,
+    };
     let configuration = assets.read(&recipe.files.configuration, MAX_CONFIG_BYTES)?;
     let negotiated =
         LlamaConfig::decode(recipe.identity, recipe.context, &configuration).map_err(debug)?;

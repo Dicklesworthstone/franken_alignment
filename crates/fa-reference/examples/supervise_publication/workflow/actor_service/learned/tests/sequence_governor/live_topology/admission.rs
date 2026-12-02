@@ -14,11 +14,11 @@ fn governed_topology_rejects_prediction_unfunded_promotion_and_incomplete_recove
         let expected = match case {
             0 => {
                 forecast::install(&root, &paths[1], false, 60_000);
-                "nonpredictive"
+                "predeclared exact policy domain"
             }
             1 => {
                 forecast::install(&root, &paths[2], true, 60_000);
-                "nonpredictive"
+                "predeclared exact policy domain"
             }
             2 => {
                 let original = fs::read_to_string(&operator).unwrap();

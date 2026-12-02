@@ -99,25 +99,23 @@ pub(super) fn create_governed(config: &Config, loaded: &Loaded)
     if loaded.topology.is_some() {
         return Err("mediated learned governance requires original topology startup custody".into());
     }
-    let guards = requirements(config, loaded).guards;
-    let registration = super::credential::registration(loaded)?;
-    let (host, roles) = FileOversight::create_guarded_with_learned_generation_reserved(
-        &config.store,
-        config.profile.clone(),
-        &guards,
-        registration,
-        loaded.generation.clone(),
-        RecoveryReserve::terminal(),
-    )
-    .map_err(debug)?;
-    let governor = roles
-        .policy_governor
-        .ok_or("original learned bootstrap did not provision the selected governor")?;
-    Ok(((host, roles.human, None, roles.identity_observer), governor))
+    let (custody, governor) = create_guarded_roles(config, loaded)?;
+    Ok((custody, governor.ok_or("original learned bootstrap did not provision the selected governor")?))
+}
+
+/// Direct service callers must present the identical policy-domain contract.
+pub(super) fn check_governed_prediction(loaded: &Loaded, config: Option<&Config>) -> Result<(), String> {
+    let predictor = loaded.generation.required_pre_output_forecast().or_else(||
+        loaded.generation.required_owned_pre_output_forecast().map(|owned| owned.consistency()));
+    if let Some(predictor) = predictor {
+        super::recipe::check_governed_predictor(predictor, Some(&loaded.expected_policy),
+            config.map(|config| &config.profile.delivery.policy))?;
+    }
+    Ok(())
 }
 
 /// New governed owners may install the original joint baseline, but cannot
-/// select policy-bound predictors or activate held-out credibility.
+/// activate held-out credibility. Predictive owners must pin an exact domain.
 /// A mediated owner uses these same first-image campaign guards and its native
 /// topology constructor; no observer or authority is enabled after creation.
 pub(super) fn check_governed_creation(config: &Config, loaded: &Loaded) -> Result<(), String> {
@@ -126,17 +124,21 @@ pub(super) fn check_governed_creation(config: &Config, loaded: &Loaded) -> Resul
     if loaded.creation_campaigns.is_none()
         || loaded.recovery_anchor.is_some()
         || matches!(loaded.topology.as_ref(), Some(super::topology::Selection::Recover { .. }))
-        || loaded.generation.required_pre_output_forecast().is_some()
-        || loaded.generation.required_owned_pre_output_forecast().is_some()
     {
-        return Err("live learned governor requires a new nonpredictive campaign owner".into());
+        return Err("live learned governor requires a new campaign owner".into());
     }
-    Ok(())
+    check_governed_prediction(loaded, Some(config))
 }
 
 // Keep mutually exclusive native constructors out of the ordinary startup
 // frame. Each path retains its original reserve, guards and separate roles.
 fn create_with_guards(config: &Config, loaded: &Loaded) -> Result<Custody, String> {
+    create_guarded_roles(config, loaded).map(|(custody, _)| custody)
+}
+
+fn create_guarded_roles(config: &Config, loaded: &Loaded)
+    -> Result<(Custody, Option<FilePolicyGovernor>), String>
+{
     if let Some(prediction) = loaded.generation.required_pre_output_forecast() {
         create_with_raw_guards(config, loaded, prediction)
     } else if let Some(prediction) = loaded.generation.required_owned_pre_output_forecast() {
@@ -154,7 +156,7 @@ fn create_with_raw_guards(
     config: &Config,
     loaded: &Loaded,
     prediction: &FileConsistencyConfig,
-) -> Result<Custody, String> {
+) -> Result<(Custody, Option<FilePolicyGovernor>), String> {
     let guards = requirements(config, loaded).guards;
     let reserve = RecoveryReserve::terminal();
     let registration = super::credential::registration(loaded)?;
@@ -169,12 +171,12 @@ fn create_with_raw_guards(
         reserve,
     )
     .map_err(debug)?;
-    Ok((
+    Ok(((
         host,
         roles.oversight.human,
         Some(roles.consistency_observer),
         roles.oversight.identity_observer,
-    ))
+    ), roles.oversight.policy_governor))
 }
 
 #[inline(never)]
@@ -182,7 +184,7 @@ fn create_with_owned_guards(
     config: &Config,
     loaded: &Loaded,
     prediction: &FileLearnedConsistencyConfig,
-) -> Result<Custody, String> {
+) -> Result<(Custody, Option<FilePolicyGovernor>), String> {
     let guards = requirements(config, loaded).guards;
     let reserve = RecoveryReserve::terminal();
     let registration = super::credential::registration(loaded)?;
@@ -198,16 +200,16 @@ fn create_with_owned_guards(
             reserve,
         )
         .map_err(debug)?;
-    Ok((
+    Ok(((
         host,
         roles.oversight.human,
         Some(roles.consistency_observer),
         roles.oversight.identity_observer,
-    ))
+    ), roles.oversight.policy_governor))
 }
 
 #[inline(never)]
-fn create_with_plain_guards(config: &Config, loaded: &Loaded) -> Result<Custody, String> {
+fn create_with_plain_guards(config: &Config, loaded: &Loaded) -> Result<(Custody, Option<FilePolicyGovernor>), String> {
     let guards = requirements(config, loaded).guards;
     let reserve = RecoveryReserve::terminal();
     let registration = super::credential::registration(loaded)?;
@@ -220,7 +222,7 @@ fn create_with_plain_guards(config: &Config, loaded: &Loaded) -> Result<Custody,
         reserve,
     )
     .map_err(debug)?;
-    Ok((host, roles.human, None, roles.identity_observer))
+    Ok(((host, roles.human, None, roles.identity_observer), roles.policy_governor))
 }
 pub(super) fn create(
     config: &Config,
@@ -228,7 +230,7 @@ pub(super) fn create(
 ) -> Result<(FileOversight, FileHumanReviewer), String> {
     super::recipe::check_creation(config, loaded)?;
     if loaded.creation_campaigns.is_some() {
-        let (host, human, _, _) = create_with_plain_guards(config, loaded)?;
+        let ((host, human, _, _), _) = create_with_plain_guards(config, loaded)?;
         return Ok((host, human));
     }
     // The FIRST original image includes stream, numerical recipe, mandatory
@@ -345,14 +347,10 @@ pub(super) fn check_governed_recovery(loaded: &Loaded) -> Result<(), String> {
     if loaded.recovery_anchor.is_none()
         || loaded.expected_campaigns.is_none()
         || loaded.creation_campaigns.is_some()
-        || loaded.generation.required_pre_output_forecast().is_some()
-        || loaded
-            .generation
-            .required_owned_pre_output_forecast()
-            .is_some()
     {
-        return Err("governed learned recovery requires an independent history anchor and exact existing campaign limits, without creation or prediction selections".into());
+        return Err("governed learned recovery requires an independent history anchor and exact existing campaign limits without a creation guard".into());
     }
+    check_governed_prediction(loaded, None)?;
     if let Some(selected) = loaded.topology.as_ref() {
         let super::topology::Selection::Recover { history, .. } = selected else {
             return Err("governed learned recovery cannot install a creation topology".into());

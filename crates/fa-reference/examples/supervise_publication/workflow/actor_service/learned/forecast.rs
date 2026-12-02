@@ -53,6 +53,13 @@ impl ForecastInput {
         Self::decode(&assets.read(path, MAX_DATA_BYTES)?)
     }
 
+    pub(super) fn consistency(&self) -> &FileConsistencyConfig {
+        match &self.required {
+            RequiredForecast::Raw(config) => config,
+            RequiredForecast::Owned(config) => config.consistency(),
+        }
+    }
+
     fn decode(bytes: &[u8]) -> Result<Self, String> {
         let mut root = Fields::parse(bytes, MAX_DATA_BYTES)?;
         let version = match root.text("schema")?.as_str() {
