@@ -158,8 +158,11 @@ The output is JSON Lines with schema fa.risk-theater-report/1:
 - Incident rows carry their stable canonical address, subject, predicate reason,
   episode, opening sequence, completeness, and **separate exact proof sets**.
 - A final complete row reports source-boundary and incident counts. The existing
-  independent weighted-relation verifier runs before this row; the report does
-  not claim independent semantic verification or source authentication.
+  weighted-relation verifier runs before this row. For audit-floor starvation, a
+  separate pass reconstructs the active schedules and funding receipts at each
+  cut and checks the findings, their evidence and the coverage verdict. The
+  `semantic_oracle_verified_families` field names the verified family. Input
+  authentication and verification across all six families remain open.
 
 Incidents are grouped by family, subject, and predicate reason inside the
 immutable run/policy generation. opened creates the first episode.

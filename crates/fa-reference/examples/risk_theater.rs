@@ -3,6 +3,8 @@
 
 #[path = "risk_theater/input.rs"]
 mod input;
+#[path = "risk_theater/audit_oracle.rs"]
+mod audit_oracle;
 
 use fa_reference::governance_assurance::RiskTheaterFamily;
 use fa_reference::governance_assurance::risk_theater_queries::{
@@ -120,9 +122,13 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
     let mut out = Report::default();
     let oversized = |_: fmt::Error| "report exceeds 4 MiB";
     profile(&mut out, monitor.policy()).map_err(oversized)?;
-    for cut in input.cuts {
-        let update = monitor.apply_frontier(&cut)
+    for (index, cut) in input.cuts.iter().enumerate() {
+        let update = monitor.apply_frontier(cut)
             .map_err(|e| format!("cut {}: {e:?}", cut.sequence))?;
+        audit_oracle::verify(
+            &input.cuts[..=index],
+            update.query.family(RiskTheaterFamily::AuditFloorStarvation),
+        ).map_err(|e| format!("audit verification at cut {}: {e}", cut.sequence))?;
         for family in update.query.families() {
             let knowledge = if family.complete { "known" } else { "unknown" };
             write!(out, r#"{{"row":"family","sequence":{},"family":"{}","knowledge":"{knowledge}","complete":{},"positive_findings":{},"unknown_reason":"#,
@@ -139,7 +145,7 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
     monitor.verify_kernel().map_err(|e| format!("weighted relation verification: {e:?}"))?;
     let supported = monitor.incidents()
         .filter(|i| i.state == IncidentSupportState::Supported).count();
-    writeln!(out, r#"{{"row":"complete","boundaries":{},"retained_incidents":{},"supported_incidents":{supported},"incident_events":{},"weighted_relation_verified":true,"semantic_oracle_verified":false,"source_authenticated":false}}"#,
+    writeln!(out, r#"{{"row":"complete","boundaries":{},"retained_incidents":{},"supported_incidents":{supported},"incident_events":{},"weighted_relation_verified":true,"semantic_oracle_verified":false,"semantic_oracle_verified_families":["audit_floor_starvation"],"source_authenticated":false}}"#,
         monitor.source_history().len(), monitor.incidents().count(), monitor.events().len())
         .map_err(oversized)?;
     Ok(out.0)
