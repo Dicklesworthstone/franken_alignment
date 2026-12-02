@@ -324,11 +324,17 @@ fn export(anchor: &FileHistoryAnchor, path: &Path) -> Result<(), String> {
 pub(super) struct Retention<'a> {
     selection: Option<&'a Selection>,
     acknowledged: Option<Result<FileHistoryAnchor, String>>,
+    pub(super) topology: Option<super::super::topology::Custody<'a>>,
+    pair: Option<Result<super::super::topology::Captured, String>>,
 }
 
 impl<'a> Retention<'a> {
     pub(super) fn new(selection: Option<&'a Selection>) -> Self {
-        Self { selection, acknowledged: None }
+        Self { selection, acknowledged: None, topology: None, pair: None }
+    }
+
+    pub(super) fn mediated(custody: super::super::topology::Custody<'a>) -> Self {
+        Self { topology: Some(custody), ..Self::new(None) }
     }
 
     pub(super) fn requested(&self) -> bool {
@@ -336,6 +342,10 @@ impl<'a> Retention<'a> {
     }
 
     pub(super) fn observe(&mut self, host: &FileOversight) {
+        if let Some(custody) = &self.topology {
+            self.pair = Some(Ok(custody.capture(host, None)));
+            return;
+        }
         if !self.requested() {
             return;
         }
@@ -347,6 +357,11 @@ impl<'a> Retention<'a> {
     }
 
     pub(super) fn observe_driver(&mut self, driver: &FileSupervisedDriver) {
+        if let Some(custody) = &self.topology {
+            self.pair = Some(driver.supervisor().host().map_err(debug)
+                .map(|host| custody.capture(&host, driver.topology())));
+            return;
+        }
         if !self.requested() {
             return;
         }
@@ -363,6 +378,17 @@ impl<'a> Retention<'a> {
     }
 
     pub(super) fn finish(self, result: Result<(), String>) -> Result<(), String> {
+        if let Some(custody) = self.topology {
+            return match self.pair {
+                // No new cut, or the sealed Stop already retained its own pair.
+                None => result,
+                Some(Ok(pair)) => custody.finish_capture(pair, result),
+                Some(Err(error)) => Err(match result {
+                    Ok(()) => error,
+                    Err(original) => format!("{original}; topology custody unavailable: {error}"),
+                }),
+            };
+        }
         let Some(path) = self.selection.and_then(|selection| selection.output.as_deref()) else {
             return result;
         };

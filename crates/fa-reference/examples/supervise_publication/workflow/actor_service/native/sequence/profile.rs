@@ -29,7 +29,7 @@ struct Input {
 /// Own the complete grammar before opening any input. Recovery requires an
 /// explicit original message predecessor; other native lifecycle and
 /// disclosure selections cannot be silently consumed by this mode.
-fn options(
+pub(super) fn options(
     args: &[String],
     credibility: Option<&Path>,
 ) -> Result<(Option<PathBuf>, Option<u64>), String> {
@@ -204,6 +204,9 @@ pub(super) fn command_with_clock<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
+    if args.iter().any(|arg| arg == "--topology-profile") {
+        return super::mediated::command(args, credibility, time, output);
+    }
     let (args, accounting_paths) = andon::take_options(args, credibility)?;
     let (args, continue_generation) = take_unaccounted_continuation(&args, credibility)?;
     let governed_continuation = continue_generation
@@ -682,9 +685,28 @@ fn load_with_complete_services(
     accounting: Option<andon::Selection<'_>>,
     accounting_inputs: &[&Path],
 ) -> Result<(Vec<Entry>, Option<anchors::Selection>), String> {
+    load_selected_services(path, config, peers, mode, selected_operator, credibility,
+        history_options, selected_governor, recovery_path, accounting, accounting_inputs, None)
+}
+
+pub(super) fn load_selected_services(
+    path: &Path,
+    config: &Config,
+    peers: &PeerProfile,
+    mode: Mode,
+    selected_operator: Option<&operator::Selection>,
+    credibility: Option<&Path>,
+    history_options: Option<anchors::Options>,
+    selected_governor: Option<&governor::Settings>,
+    recovery_path: Option<&Path>,
+    accounting: Option<andon::Selection<'_>>,
+    accounting_inputs: &[&Path],
+    mediated: Option<&super::mediated::Selection>,
+) -> Result<(Vec<Entry>, Option<anchors::Selection>), String> {
     let after = mode.after();
     if mode == Mode::ContinueGeneration
         && accounting.is_none()
+        && mediated.is_none()
         && (credibility.is_some()
             || selected_governor.is_some() != recovery_path.is_some()
             || !history_options
@@ -731,6 +753,16 @@ fn load_with_complete_services(
         Mode::AfterMessage(_) => decode_selected(&bytes, base, after)?,
         Mode::ContinueGeneration => decode_mode(&bytes, base, mode)?,
     };
+    if let Some(selected) = mediated {
+        let mut files = vec![path];
+        for entry in &plan {
+            if entry.precheck.is_some() {
+                return Err(super::mediated::USAGE.into());
+            }
+            files.extend([entry.recipe.as_path(), entry.actor.as_path()]);
+        }
+        selected.check_files(&files)?;
+    }
     if let Some(accounting) = accounting {
         let mut paths = vec![path];
         for entry in &plan {
@@ -763,6 +795,11 @@ fn load_with_complete_services(
         .map(|entry| Profile::read(&entry.actor))
         .collect::<Result<Vec<_>, _>>()?;
     validate_actors(config, &actors.iter().collect::<Vec<_>>(), peers, after)?;
+    if let Some(selected) = mediated {
+        for actor in &actors {
+            selected.check_actor(config, actor, peers)?;
+        }
+    }
     if let Some(accounting) = accounting {
         accounting.check_actors(
             config, &actors.iter().collect::<Vec<_>>(), peers, selected_operator,
@@ -908,6 +945,9 @@ fn load_with_complete_services(
             config.profile.delivery.scope.tenant,
             config.profile.delivery.limits.bytes,
             |path| {
+                if let Some(selected) = mediated {
+                    selected.check_files(&[path])?;
+                }
                 if let Some(governor) = selected_governor {
                     governor.check_custody_paths(&[path])?;
                 }

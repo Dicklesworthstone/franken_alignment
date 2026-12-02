@@ -48,6 +48,8 @@ mod fixture {
 }
 use fixture::{Root, inputs, profiles};
 
+#[path = "tests/mediated.rs"]
+mod mediated_tests;
 #[path = "tests/checked.rs"]
 mod checked;
 #[path = "tests/recovery.rs"]

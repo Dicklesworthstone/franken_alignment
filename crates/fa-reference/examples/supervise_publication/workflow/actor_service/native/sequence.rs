@@ -13,6 +13,8 @@ mod disclosure;
 mod governor;
 #[path = "sequence/profile.rs"]
 mod profile;
+#[path = "sequence/mediated.rs"]
+mod mediated;
 #[path = "sequence/recovery.rs"]
 mod recovered;
 #[path = "sequence/qualification.rs"]
@@ -526,6 +528,7 @@ where
 {
     let (mode, selected_operator) = selection;
     if mode == Mode::ContinueGeneration
+        && retention.topology.is_none()
         && accounting.is_none()
         && (credibility.is_some()
             || selected_governor.is_some() != requirements.is_some()
@@ -660,7 +663,12 @@ where
     let first_socket = BoundSocket::bind(&first.actor.socket, None)?;
     first.actor.secure_socket()?;
     let mut control = Control::new(&config, first.actor.request, Some(reviewer_profile))?;
-    let (host, reviewer, governor_role, evaluator_role) = if let Some(accounting) = accounting {
+    let (mut host, reviewer, governor_role, evaluator_role) = if let Some(custody) = &mut retention.topology {
+        let (host, reviewer, evaluator) = custody.start(
+            &config, &first.inputs, selected, None, &mut control, &first_deadline, &mut time,
+        )?;
+        (host, reviewer, None, evaluator)
+    } else if let Some(accounting) = accounting {
         let (host, reviewer, governor, evaluator) = match accounting.recovery {
             Some(recovery) => {
                 let mut stopped = None;
@@ -752,8 +760,18 @@ where
     if credibility.is_none() {
         host.check_credibility().map_err(debug)?;
     }
+    if let Some(custody) = &mut retention.topology {
+        let bound = custody.bind_live(&config, &mut host, &mut control, &first_deadline, &mut time);
+        retention.observe(&host);
+        bound?;
+    }
     let (port, supervisor) = host.into_generated_text_actor_gateway().map_err(debug)?;
     let mut driver = FileSupervisedDriver::new(supervisor);
+    if let Some(custody) = &mut retention.topology {
+        let attached = custody.attach(&mut driver);
+        retention.observe_driver(&driver);
+        attached?;
+    }
     let mut operator = match selected_operator
         .map(|selected| selected.start(&first.actor, port.clone(), &driver, &first_deadline))
         .transpose()
@@ -840,6 +858,11 @@ where
                 None => entry_deadline(&global, &entry.actor, now)?,
             };
             if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
+                return Ok(());
+            }
+            if retention.topology.is_some()
+                && !super::topology::certify(&mut driver, &mut control, &reviewer, &deadline, &mut time)?
+            {
                 return Ok(());
             }
             let socket = match first_socket.take() {
