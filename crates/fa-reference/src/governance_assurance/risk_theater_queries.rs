@@ -176,7 +176,8 @@ impl From<RiskTheaterError> for QueryError {
     }
 }
 
-/// One predicate violation, with the exact source records that establish it.
+/// One sufficient proof of a predicate violation. Different support sets for
+/// the same family, subject and reason are alternative proofs of one violation.
 /// Absence proofs are limited to the explicit report-domain assertion in a
 /// supporting transition and the supplied closed control prefix.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -196,6 +197,8 @@ impl NotActorVisible for QueryFinding {}
 pub struct FamilyEvaluation {
     pub family: RiskTheaterFamily,
     pub complete: bool,
+    /// One entry per sufficient proof. The kernel score counts distinct
+    /// (subject, reason) violations, independently of their number of proofs.
     pub findings: Vec<QueryFinding>,
 }
 
@@ -490,40 +493,51 @@ fn derive_relation(
         if !seen_families.insert(evaluation.family) {
             return Err(QueryError::ConflictingRecord);
         }
-        let mut seen_findings = BTreeSet::new();
+        // The weighted kernel counts logical violations and retains every
+        // supporting address once per violation. The semantic snapshot keeps
+        // the proof sets themselves, including their shared source records.
+        let mut supports = BTreeMap::<(Address, &'static str), BTreeSet<Address>>::new();
         for finding in &mut evaluation.findings {
             validate_address(&finding.subject, scope)?;
             validate_family(finding.reason)?;
             if finding.family != evaluation.family
                 || !records.contains_key(&finding.subject)
-                || finding.support.is_empty()
                 || !finding.support.contains(&finding.subject)
-                || !seen_findings.insert((finding.subject.clone(), finding.reason))
             {
                 return Err(QueryError::InvalidReference);
             }
             finding.support.sort();
             finding.support.dedup();
-            for (index, address) in finding.support.iter().enumerate() {
+            let addresses = supports.entry((finding.subject.clone(), finding.reason)).or_default();
+            for address in &finding.support {
                 validate_address(address, scope)?;
                 if !records.contains_key(address) {
                     return Err(QueryError::InvalidReference);
                 }
-                let key = format!(
-                    "{}:{}:{}:{index}",
-                    finding.family as u8, finding.subject, finding.reason
-                );
+                addresses.insert(address.clone());
+            }
+        }
+        evaluation.findings.sort_by(|left, right| {
+            (&left.subject, left.reason, &left.support)
+                .cmp(&(&right.subject, right.reason, &right.support))
+        });
+        if evaluation.findings.windows(2).any(|pair| pair[0] == pair[1]) {
+            return Err(QueryError::InvalidReference);
+        }
+        for ((subject, reason), addresses) in supports {
+            for (index, address) in addresses.into_iter().enumerate() {
+                let key = format!("{}:{subject}:{reason}:{index}", evaluation.family as u8);
                 if key.len() > super::MAX_RISK_THEATER_COMPONENT_BYTES {
                     return Err(QueryError::ResourceLimit);
                 }
                 relation.insert(
-                    (finding.family, key.clone()),
+                    (evaluation.family, key.clone()),
                     RiskTheaterSupport {
-                        family: finding.family,
+                        family: evaluation.family,
                         key,
                         multiplicity: 1,
                         metric_value: i64::from(index == 0),
-                        support_address: address.clone(),
+                        support_address: address,
                     },
                 );
                 if relation.len() > MAX_RISK_THEATER_SUPPORTS {
@@ -531,9 +545,6 @@ fn derive_relation(
                 }
             }
         }
-        evaluation
-            .findings
-            .sort_by(|left, right| (&left.subject, left.reason).cmp(&(&right.subject, right.reason)));
     }
     Ok(relation)
 }

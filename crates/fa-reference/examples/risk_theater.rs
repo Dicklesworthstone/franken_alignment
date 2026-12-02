@@ -132,7 +132,7 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
         for family in update.query.families() {
             let knowledge = if family.complete { "known" } else { "unknown" };
             write!(out, r#"{{"row":"family","sequence":{},"family":"{}","knowledge":"{knowledge}","complete":{},"positive_findings":{},"unknown_reason":"#,
-                cut.sequence, family_name(family.family), family.complete, family.findings.len())
+                cut.sequence, family_name(family.family), family.complete, update.query.kernel().scores[&family.family])
                 .map_err(oversized)?;
             out.write_str(if family.complete { "null" } else { r#""incomplete_declared_history""# })
                 .map_err(oversized)?;

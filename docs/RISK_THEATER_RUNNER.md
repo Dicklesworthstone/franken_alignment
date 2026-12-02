@@ -172,6 +172,13 @@ unsupported. reopened restores current support under the same incident address
 and increments episode. completeness_changed records a changed query coverage
 claim without inventing a new positive finding.
 
+When two independently confirmed holds establish the same unqualified helper
+retirement, the incident has two proof sets. Each contains its own hold and
+assessment chain, the retirement, and any disqualifying carried report. The
+family row counts one violation. Withdrawing one confirmation keeps that
+incident supported by the other proof. Withdrawing both removes current support.
+Restoring either proof reopens the original incident.
+
 Withdrawal is **not incident closure or exoneration**. Native incident disposition
 is a separate source fact, and only the original native authority may change
 that native state. Historical evidence on a withdrawn row must never be rendered

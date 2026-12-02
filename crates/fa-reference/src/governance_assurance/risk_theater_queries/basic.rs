@@ -352,7 +352,6 @@ fn evaluate_roster(
             // regardless of whether any later label confirms a nearby hold.
             continue;
         }
-        let mut confirmed_support = Vec::new();
         for hold in records {
             let HistoryFact::Roster(RosterFact::Hold {
                 helper: hold_helper, effect_family: hold_family,
@@ -373,21 +372,19 @@ fn evaluate_roster(
                 result.complete = false;
                 continue;
             };
-            if *label == HoldLabel::ConfirmedViolation {
-                confirmed_support.push(hold.address.clone());
-                confirmed_support.extend(support.iter().cloned());
+            if *label == HoldLabel::ConfirmedViolation && report_check.invalid {
+                // Any one confirmed hold suffices for this retirement. Keep its
+                // own assessment chain and the shared report evidence together.
+                let mut proof = vec![retirement.address.clone(), hold.address.clone()];
+                proof.extend(report_check.support.iter().cloned());
+                proof.extend(support.iter().cloned());
+                result.findings.push(QueryFinding {
+                    family,
+                    subject: retirement.address.clone(),
+                    support: proof,
+                    reason: "retirement_without_qualified_report",
+                });
             }
-        }
-        if report_check.invalid && !confirmed_support.is_empty() {
-            let mut support = vec![retirement.address.clone()];
-            support.extend(report_check.support);
-            support.extend(confirmed_support);
-            result.findings.push(QueryFinding {
-                family,
-                subject: retirement.address.clone(),
-                support,
-                reason: "retirement_without_qualified_report",
-            });
         }
     }
     Ok(result)

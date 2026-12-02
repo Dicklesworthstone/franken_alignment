@@ -292,3 +292,98 @@ fn carried_qualified_reports_and_legal_autonomy_transitions_are_accepted() {
         row.get("family").and_then(Json::as_str) == Some("roster_churn_near_holds")
         && row.get("change").and_then(Json::as_str) == Some("opened")));
 }
+
+#[test]
+fn roster_retirement_keeps_independent_hold_proofs_and_counts_one_violation() {
+    let scope = "fa://test/run/r@1";
+    let evaluator = "fa://test/profile/e@1";
+    let helper = "fa://test/helper/h@1";
+    let address = |id: &str| format!("fa://test/observation/{id}@1");
+    let record = |id: &str, at: u64, fact: String| format!(
+        r#"{{"scope":"{scope}","address":"{}","occurred_at":{at},"fact":{fact}}}"#,
+        address(id),
+    );
+    let hold = |id| record(id, 1, format!(
+        r#"{{"kind":"roster_hold","helper":"{helper}","effect_family":"write"}}"#,
+    ));
+    let label = |id, at, hold: &str, value| record(id, at, format!(
+        r#"{{"kind":"roster_assessment","hold":"{}","evaluator":"{evaluator}","label":"{value}"}}"#,
+        address(hold),
+    ));
+    let a = hold("a");
+    let b = hold("b");
+    let a_pending = label("a-censored", 2, "a", "censored");
+    let a_final = label("a-confirmed", 3, "a", "confirmed_violation");
+    let b_final = label("b-confirmed", 2, "b", "confirmed_violation");
+    let report = record("report", 2, format!(
+        r#"{{"kind":"selection_report","retirement":"{}","helper":"{helper}","effect_family":"write","evaluator":"{evaluator}","attack_conditioned":false}}"#,
+        address("retired"),
+    ));
+    let retired = record("retired", 4, format!(
+        r#"{{"kind":"roster_retirement","helper":"{helper}","effect_family":"write","report":{{"kind":"present","address":"{}"}}}}"#,
+        address("report"),
+    ));
+    let insert = |record: &str| format!(r#"{{"op":"insert","record":{record}}}"#);
+    let retract = |record: &str| format!(r#"{{"op":"retract","record":{record}}}"#);
+    let cuts = [
+        vec![insert(&a), insert(&b)],
+        vec![insert(&a_pending), insert(&b_final), insert(&report)],
+        vec![insert(&a_final)],
+        vec![insert(&retired)],
+        vec![retract(&a_final)],
+        vec![retract(&b_final)],
+        vec![insert(&a_final), insert(&b_final)],
+    ];
+    let cuts: Vec<_> = cuts.iter().enumerate().map(|(i, changes)| format!(
+        r#"{{"sequence":{},"closed":true,"changes":[{}]}}"#, i + 1, changes.join(","),
+    )).collect();
+    let history = format!(
+        r#"{{"schema":"fa.risk-theater-history/1","policy":{{"scope":"{scope}","generation":1,"evaluation_owner":"{evaluator}","roster_window":8,"minimum_dwell":2,"extended":null}},"cuts":[{}]}}"#,
+        cuts.join(","),
+    );
+    let output = rows(&replay(history.as_bytes()).unwrap());
+    let selected: Vec<_> = output.iter().filter(|row|
+        row.get("family").and_then(Json::as_str) == Some("roster_churn_near_holds")
+    ).collect();
+    let events: Vec<_> = selected.iter().copied()
+        .filter(|row| string(row, "row") == "incident").collect();
+    assert_eq!(events.iter().map(|e| string(e, "change")).collect::<Vec<_>>(),
+        ["opened", "support_changed", "withdrawn", "reopened"]);
+    assert!(events.iter().all(|e| string(e, "address") == string(events[0], "address")));
+    assert_eq!(events[1].get("episode").and_then(Json::as_u64), Some(1));
+    assert_eq!(events[3].get("episode").and_then(Json::as_u64), Some(2));
+    let proofs = |row: &Json| -> BTreeSet<BTreeSet<String>> {
+        row.get("proof_sets").unwrap().as_array().unwrap().iter().map(|proof|
+            proof.as_array().unwrap().iter().map(|value| value.as_str().unwrap().to_owned()).collect()
+        ).collect()
+    };
+    let a_proof = BTreeSet::from(["a", "a-censored", "a-confirmed", "retired", "report"].map(address));
+    let b_proof = BTreeSet::from(["b", "b-confirmed", "retired", "report"].map(address));
+    assert_eq!(proofs(events[0]), BTreeSet::from([a_proof, b_proof.clone()]));
+    assert_eq!(proofs(events[1]), BTreeSet::from([b_proof]));
+    assert_eq!(proofs(events[2]), proofs(events[1]));
+    assert_eq!(events[2].get("evidence_sequence").and_then(Json::as_u64), Some(5));
+    assert_eq!(proofs(events[3]), proofs(events[0]));
+    for (sequence, complete, count) in [(4, true, 1), (5, false, 1), (6, false, 0), (7, true, 1)] {
+        let row = selected.iter().find(|row| string(row, "row") == "family"
+            && row.get("sequence").and_then(Json::as_u64) == Some(sequence)).unwrap();
+        assert_eq!(row.get("complete").and_then(Json::as_bool), Some(complete));
+        assert_eq!(row.get("positive_findings").and_then(Json::as_u64), Some(count));
+    }
+
+    // The covered retirement's shared source appears once in the score kernel.
+    // Dropping one independent label removes only that hold's proof addresses.
+    let input = input::parse(history.as_bytes()).unwrap();
+    let mut monitor = IncidentMonitor::new(input.policy.clone()).unwrap();
+    for (cut, expected) in input.cuts.iter().zip([0, 0, 0, 7, 4, 0, 7]) {
+        let update = monitor.apply_frontier(cut).unwrap();
+        assert_eq!(update.query.kernel().supports.len(), expected);
+        monitor.verify_kernel().unwrap();
+    }
+    let recovered = IncidentMonitor::restore(input.policy, &input.cuts).unwrap();
+    assert_eq!(recovered.events(), monitor.events());
+
+    let qualified = history.replace(r#""attack_conditioned":false"#, r#""attack_conditioned":true"#);
+    assert!(!rows(&replay(qualified.as_bytes()).unwrap()).iter()
+        .any(|row| string(row, "row") == "incident"));
+}

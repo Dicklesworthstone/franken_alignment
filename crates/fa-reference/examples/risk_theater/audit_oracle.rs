@@ -119,6 +119,35 @@ mod tests {
     }
 
     #[test]
+    fn the_last_mutation_within_one_closed_cut_controls_visibility() {
+        let mut input = input::parse(HISTORY).unwrap();
+        let schedule = input.cuts[0].changes.iter().find_map(|change| match change {
+            HistoryChange::Insert(record)
+                if matches!(record.fact, HistoryFact::Audit(AuditFact::Scheduled { .. })) =>
+                    Some(record.clone()),
+            _ => None,
+        }).unwrap();
+        let mut transient = schedule.clone();
+        transient.address.id = "transient-audit".into();
+        transient.occurred_at = 3;
+        input.cuts[2].changes.extend([
+            HistoryChange::Retract(schedule.clone()), HistoryChange::Insert(schedule.clone()),
+            HistoryChange::Insert(transient.clone()), HistoryChange::Retract(transient),
+        ]);
+
+        let mut monitor = IncidentMonitor::new(input.policy).unwrap();
+        for cut in &input.cuts[..3] {
+            monitor.apply_frontier(cut).unwrap();
+        }
+        let snapshot = monitor.snapshot(3).unwrap();
+        let actual = snapshot.family(RiskTheaterFamily::AuditFloorStarvation);
+        assert!(actual.complete);
+        assert_eq!(actual.findings.len(), 1);
+        assert_eq!(actual.findings[0].subject, schedule.address);
+        verify(&input.cuts[..3], actual).unwrap();
+    }
+
+    #[test]
     fn late_allocation_is_retained_in_proof_and_cannot_pay_the_deadline() {
         let mut input = input::parse(HISTORY).unwrap();
         let mut funding = input.cuts[1].changes.iter().find_map(|change| match change {
