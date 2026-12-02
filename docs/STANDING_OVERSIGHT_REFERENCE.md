@@ -120,7 +120,16 @@ and exactly the semantic fields for its `kind`.
 | `ungated_sink` | `edge` and `gate` each carry `from`, `to` |
 | `unreviewed_dependency` | `dependency` and `review` each carry `artifact`, `dependency` |
 | `invalidated_proposal` | `held` carries `proposal`, `key`. `held_revision` also carries `observed_revision`. `invalidated` carries `key`, `revision` |
-| `cohort_failure` | `cohort_failure` carries `cohort`, `failure` |
+| `cohort_failure` | `helper_failure` carries `cohort`, `helper`, `failure`. The original `cohort_failure` fact carries `cohort`, `failure`. |
+
+Two observations raise a shared-failure finding when they name different helpers
+in the same cohort and report the same failure. Each unordered pair of source
+fact IDs supplies one proof, weighted by the product of its multiplicities.
+Repeated observations of one helper alone supply no pair. Withdrawing one
+observation removes precisely the proofs that used it. Existing cohort-level
+assertions still supply their original singleton proofs. Both forms can coexist
+under the same finding key. Source identity and cohort membership are declared
+by the replay input.
 
 For a revision-bearing read, a change supports the invalidation finding only
 when it names the same key and has a strictly greater revision. Comparison is

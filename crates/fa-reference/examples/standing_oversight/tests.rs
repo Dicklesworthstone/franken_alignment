@@ -101,3 +101,30 @@ fn held_revision_excludes_earlier_and_equal_changes_at_the_command_boundary() {
     assert_eq!(ids, [1, 4]);
     assert!(replay(request.replace(",\"observed_revision\":5", "").as_bytes()).is_err());
 }
+
+#[test]
+fn member_failure_records_need_two_different_helpers_for_the_same_failure() {
+    let facts = r#"{"kind":"helper_failure","id":2,"cohort":5,"helper":20,"failure":8,"weight":4},{"kind":"helper_failure","id":1,"cohort":5,"helper":21,"failure":8,"weight":3}"#;
+    let request = one_cut("cohort_failure", facts);
+    let output = rows(request.as_bytes());
+    let events = changes(&output);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].get("total_weight").unwrap().as_u64(), Some(12));
+    let support = &events[0].get("supports").unwrap().as_array().unwrap()[0];
+    let ids: Vec<_> = support
+        .get("positive_ids")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|id| id.as_u64().unwrap())
+        .collect();
+    assert_eq!(ids, [1, 2]);
+    assert!(
+        changes(&rows(
+            request.replace("\"helper\":21", "\"helper\":20").as_bytes()
+        ))
+        .is_empty()
+    );
+    assert!(replay(request.replace(",\"helper\":21", "").as_bytes()).is_err());
+}

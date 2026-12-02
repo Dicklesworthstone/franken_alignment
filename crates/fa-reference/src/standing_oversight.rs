@@ -71,8 +71,14 @@ pub enum BaseFactKind {
     },
     /// Object or policy key `key` changed at `revision`.
     InvalidatedKey { key: u64, revision: u64 },
-    /// Helper `helper` belongs to cohort `cohort` and exhibited failure `failure_id`.
+    /// A source-declared cohort-level failure, retained for aggregate feeds.
     CohortFailure { cohort: u64, failure_id: u64 },
+    /// One identified helper exhibited this failure in the declared cohort.
+    HelperFailure {
+        cohort: u64,
+        helper: u64,
+        failure_id: u64,
+    },
 }
 
 /// Canonical base tuple identified by a stable `fact_id`.
@@ -472,8 +478,9 @@ pub mod batch_oracle {
 
     // Each registered query emits either a unique single fact or a unique pair of
     // distinct facts per finding. The pair roles are determined by kind or by the
-    // ordered endpoints of a non-returning two-hop walk. Thus all positive atom
-    // sets within a finding have equal size, and none dominates another. Weights
+    // ordered endpoints of a non-returning two-hop walk. Helper observations
+    // form unordered distinct-helper pairs, disjoint from aggregate singleton
+    // facts. No emitted positive atom set dominates another in its finding. Weights
     // carry multiplicity; they never cause the enumerator to repeat a path.
     fn visit_supports(
         snapshot: &OversightSnapshot,
@@ -634,20 +641,56 @@ pub mod batch_oracle {
                 }
             }
             StandingQueryFamily::SharedHelperFailureCohort => {
-                for &(f, w) in &active_facts {
+                for (index, &(fact, weight)) in active_facts.iter().enumerate() {
                     tuples_examined += 1;
-                    let BaseFactKind::CohortFailure { cohort, failure_id } = f.kind else {
-                        continue;
-                    };
-                    let mut pos = BTreeSet::new();
-                    pos.insert(f.fact_id);
-                    let path = SupportPath::new(pos, BTreeSet::new())?;
-                    let key = FindingKey {
-                        query,
-                        subject: cohort,
-                        target: failure_id,
-                    };
-                    visit(key, path, w)?;
+                    match fact.kind {
+                        BaseFactKind::CohortFailure { cohort, failure_id } => {
+                            let key = FindingKey {
+                                query,
+                                subject: cohort,
+                                target: failure_id,
+                            };
+                            let path =
+                                SupportPath::new(BTreeSet::from([fact.fact_id]), BTreeSet::new())?;
+                            visit(key, path, weight)?;
+                        }
+                        BaseFactKind::HelperFailure {
+                            cohort,
+                            helper,
+                            failure_id,
+                        } => {
+                            let key = FindingKey {
+                                query,
+                                subject: cohort,
+                                target: failure_id,
+                            };
+                            for &(other, multiplicity) in &active_facts[index + 1..] {
+                                tuples_examined += 1;
+                                let BaseFactKind::HelperFailure {
+                                    cohort: other_cohort,
+                                    helper: other_helper,
+                                    failure_id: other_failure,
+                                } = other.kind
+                                else {
+                                    continue;
+                                };
+                                if other_cohort == cohort
+                                    && other_failure == failure_id
+                                    && other_helper != helper
+                                {
+                                    let path = SupportPath::new(
+                                        BTreeSet::from([fact.fact_id, other.fact_id]),
+                                        BTreeSet::new(),
+                                    )?;
+                                    let joined = weight
+                                        .checked_mul(multiplicity)
+                                        .ok_or(StandingOversightError::WeightOverflow)?;
+                                    visit(key, path, joined)?;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
         }
@@ -839,7 +882,8 @@ impl FactIndexes {
             (Query::InvalidatedHeldProposal, Fact::InvalidatedKey { key, .. }) => {
                 [Some(Index::Invalidated(key)), None, None]
             }
-            (Query::SharedHelperFailureCohort, Fact::CohortFailure { cohort, failure_id }) => {
+            (Query::SharedHelperFailureCohort, Fact::CohortFailure { cohort, failure_id }
+                | Fact::HelperFailure { cohort, failure_id, .. }) => {
                 [Some(Index::Cohort(cohort, failure_id)), None, None]
             }
             _ => [None; 3],
@@ -1184,7 +1228,10 @@ impl IncrementalOversightEngine {
             }
             (
                 StandingQueryFamily::SharedHelperFailureCohort,
-                BaseFactKind::CohortFailure { cohort, failure_id },
+                BaseFactKind::CohortFailure { cohort, failure_id }
+                | BaseFactKind::HelperFailure {
+                    cohort, failure_id, ..
+                },
             ) => {
                 *work += 1;
                 insert(cohort, failure_id);
@@ -1379,12 +1426,40 @@ impl IncrementalOversightEngine {
                 }
             }
             StandingQueryFamily::SharedHelperFailureCohort => {
+                let mut by_helper: BTreeMap<u64, Vec<(u64, i64)>> = BTreeMap::new();
                 for id in self.indexes.ids(Index::Cohort(subject, target)) {
                     *work += 1;
-                    record(
-                        SupportPath::new(BTreeSet::from([id]), BTreeSet::new())?,
-                        self.snapshot.facts[&id].1,
-                    )?;
+                    let (fact, weight) = self.snapshot.facts[&id];
+                    match fact.kind {
+                        BaseFactKind::CohortFailure { .. } => {
+                            record(
+                                SupportPath::new(BTreeSet::from([id]), BTreeSet::new())?,
+                                weight,
+                            )?;
+                        }
+                        BaseFactKind::HelperFailure { helper, .. } => {
+                            by_helper.entry(helper).or_default().push((id, weight));
+                        }
+                        _ => return Err(StandingOversightError::OracleDivergenceDetected),
+                    }
+                }
+                // Join observations only across groups. A large multiplicity or
+                // another fact from the same helper cannot supply a second member.
+                let mut earlier_helpers: Vec<(u64, i64)> = Vec::new();
+                for observations in by_helper.into_values() {
+                    for &(id, weight) in &observations {
+                        for &(other_id, other_weight) in &earlier_helpers {
+                            *work += 1;
+                            let joined = weight
+                                .checked_mul(other_weight)
+                                .ok_or(StandingOversightError::WeightOverflow)?;
+                            record(
+                                SupportPath::new(BTreeSet::from([id, other_id]), BTreeSet::new())?,
+                                joined,
+                            )?;
+                        }
+                    }
+                    earlier_helpers.extend(observations);
                 }
             }
         }

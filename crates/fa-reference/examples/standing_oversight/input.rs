@@ -53,7 +53,14 @@ fn flag(value: &Json, key: &str) -> Result<bool, String> {
 
 fn delta(value: &Json) -> Result<SignedFactDelta, String> {
     let tag = field(value, "kind")?.as_str();
-    fields(value, if tag == Some("held_revision") { 6 } else { 5 })?;
+    fields(
+        value,
+        if matches!(tag, Some("held_revision" | "helper_failure")) {
+            6
+        } else {
+            5
+        },
+    )?;
     let fact_id = number(value, "id")?;
     let Json::Number(weight) = field(value, "weight")? else {
         return Err("weight must be a signed integer".into());
@@ -89,6 +96,11 @@ fn delta(value: &Json) -> Result<SignedFactDelta, String> {
         Some("invalidated") => F::InvalidatedKey {
             key: number(value, "key")?,
             revision: number(value, "revision")?,
+        },
+        Some("helper_failure") => F::HelperFailure {
+            cohort: number(value, "cohort")?,
+            helper: number(value, "helper")?,
+            failure_id: number(value, "failure")?,
         },
         Some("cohort_failure") => F::CohortFailure {
             cohort: number(value, "cohort")?,

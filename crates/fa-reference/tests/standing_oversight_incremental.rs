@@ -690,3 +690,110 @@ fn only_joinable_revisions_can_overflow_weight_or_support_limits() {
     h.reject(&[change(5, 7, 1)], StandingOversightError::AntichainWidthExceeded { width: 2, max_width: 1 });
     assert!(h.close(&[change(4, 6, -1)]).findings.is_empty());
 }
+
+fn helper_failure(
+    id: u64,
+    cohort: u64,
+    helper: u64,
+    failure_id: u64,
+    weight: i64,
+) -> SignedFactDelta {
+    delta(
+        id,
+        BaseFactKind::HelperFailure {
+            cohort,
+            helper,
+            failure_id,
+        },
+        weight,
+    )
+}
+
+#[test]
+fn cohort_finding_requires_distinct_members_and_recovers_hidden_pairs() {
+    let query = StandingQueryFamily::SharedHelperFailureCohort;
+    let key = finding(query, 7, 20);
+    let mut h = Harness::new(query, 1, AntichainOverflowMode::ConservativeCoarsen);
+    let first = helper_failure(1, 7, 42, 20, 2);
+    let repeat = helper_failure(2, 7, 42, 20, 3);
+    let independent = helper_failure(3, 7, 43, 20, 5);
+    let alone = h.close(&[
+        first,
+        repeat,
+        helper_failure(4, 8, 43, 20, 1),
+        helper_failure(5, 7, 43, 21, 1),
+    ]);
+    assert!(alone.findings.is_empty());
+
+    let shared = h.close(&[independent]);
+    let result = &shared.findings[&key];
+    assert_eq!(shared.findings.len(), 1);
+    assert_eq!(result.total_support_weight, (2 + 3) * 5);
+    assert_eq!(
+        result.precision,
+        SupportPrecision::CoarsenedConservative {
+            retained_union_atoms: 3
+        }
+    );
+    assert_eq!(
+        result.minimal_supports[0].positive_atoms,
+        BTreeSet::from([1, 3])
+    );
+
+    let exact = h.close(&[SignedFactDelta {
+        weight: -2,
+        ..first
+    }]);
+    assert_eq!(
+        exact.findings[&key].precision,
+        SupportPrecision::ExactMinimalAntichain
+    );
+    assert_eq!(exact.findings[&key].total_support_weight, 15);
+    assert_eq!(
+        exact.findings[&key].minimal_supports[0].positive_atoms,
+        BTreeSet::from([2, 3])
+    );
+    assert!(
+        h.close(&[SignedFactDelta {
+            weight: -5,
+            ..independent
+        }])
+        .findings
+        .is_empty()
+    );
+}
+
+#[test]
+fn aggregate_and_member_proofs_survive_replacement_and_overflow_independently() {
+    let query = StandingQueryFamily::SharedHelperFailureCohort;
+    let key = finding(query, 7, 20);
+    let mut h = Harness::new(query, 4, AntichainOverflowMode::FailClosed);
+    let first = helper_failure(1, 7, 42, 20, 2);
+    let second = helper_failure(2, 7, 43, 20, 3);
+    let opening = h.close(&[cohort(3, 7, 7), first, second]);
+    let proofs = &opening.findings[&key];
+    assert_eq!(proofs.total_support_weight, 13);
+    assert_eq!(proofs.minimal_supports.len(), 2);
+
+    // Replace a source fact with another observation of the same helper.
+    let same = helper_failure(2, 7, 42, 20, 3);
+    let corrected = h.close(&[
+        SignedFactDelta {
+            weight: -3,
+            ..second
+        },
+        same,
+    ]);
+    assert_eq!(corrected.findings[&key].total_support_weight, 7);
+    assert_eq!(
+        corrected.findings[&key].minimal_supports[0].positive_atoms,
+        BTreeSet::from([3])
+    );
+
+    h.reject(
+        &[helper_failure(4, 7, 44, 20, i64::MAX)],
+        StandingOversightError::WeightOverflow,
+    );
+    let restored = h.close(&[SignedFactDelta { weight: -3, ..same }, second]);
+    assert_eq!(restored.findings, opening.findings);
+}
