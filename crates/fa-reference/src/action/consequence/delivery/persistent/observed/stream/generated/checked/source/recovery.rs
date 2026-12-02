@@ -1,5 +1,9 @@
 //! Cooperative reconstruction of the original source-bound native text owner.
 //! Each event uses the original reducer; no partial owner or role escapes.
+use crate::action::consequence::delivery::persistent::{
+    abandonment::FileAbandonRequest,
+    observed::{driver::topology::checkpoint::TopologyCheckpoint, guarded::recovery::FileAbandonedHistory},
+};
 use super::{
     BaseEvent, ByteBpe, Event, FileDecoderConfig, FileHumanReviewer, FileOversight,
     FileHistoryAnchor, FileOversightProfile, GeneratedSourceProfile, JournalError,
@@ -324,6 +328,25 @@ impl FileGeneratedSourceRecovery {
             return Err(Error::Binding.into());
         }
         Ok(self)
+    }
+
+    // Called only by a sealed topology cursor after its complete guards and
+    // accounting contract pass. The independent checkpoint must cover the
+    // current cut or its one exact, already acknowledged abandonment.
+    pub(in crate::action::consequence::delivery::persistent::observed)
+    fn finish_topology_abandonment(
+        self,
+        request: FileAbandonRequest,
+        saved: &TopologyCheckpoint,
+    ) -> Result<FileAbandonedHistory, JournalError> {
+        self.check_ready()?;
+        saved.check_abandoned_start(
+            &self.profile, self.store.identity(), &self.events,
+            &self.machine.snapshot(self.events.len()), request,
+        )?;
+        FileAbandonedHistory::finish_verified(
+            self.profile, self.store, self.canonical, self.events, self.machine, request,
+        )
     }
 
     /// Compare every retained current-policy case on the completed numerical

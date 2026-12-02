@@ -282,3 +282,9 @@ qualification or Beads gate is closed by this increment.
 ## Compare candidate policies on a recovered cut
 
 Both sealed native topology recovery cursors expose `finish_policy_replay`. It consumes a Ready cursor and returns the historical publication snapshot and the candidate policy comparison across the full retained current-policy corpus. The cursor checks the selected topology and accounting contracts and confirms the canonical bytes again before releasing the store. The comparison preserves the original effects, charges, staging file and approval state. It issues no recovery Fence or live roles.
+
+## Record an irrecoverably unknown delivery
+
+Both sealed native topology recovery cursors expose `finish_abandoned_with_checkpoint(request, &saved)`. The original attempt must already be `Unknown`. Supply its operation, attempt, expected control sequence and authority epoch, and the independently retained topology checkpoint. Complete numerical replay and the selected guard and evaluation contracts precede the disposition.
+
+A new disposition appends one ordinary journal event. The original amount stays charged. The returned history contains its acknowledged receipt and anchor. `saved.after_abandoned_history` derives the corresponding source checkpoint with unchanged checks, reserved bytes and operation counter. Retrying against the original cut accepts only its single matching abandonment event. An unrelated suffix refuses before staging cleanup.

@@ -1,5 +1,9 @@
 //! Exact native numerical, evaluation, Andon and topology recovery together.
 //! One original replay and finalizer; no summaries, replacement owner or grants.
+use crate::action::consequence::delivery::persistent::{
+    abandonment::FileAbandonRequest,
+    observed::{driver::topology::checkpoint::TopologyCheckpoint, guarded::recovery::FileAbandonedHistory},
+};
 use crate::action::consequence::{
     delivery::persistent::FileDeliverySnapshot,
     gate::containment::session::policy::Policy,
@@ -193,6 +197,19 @@ impl FileMediatedAndonGeneratedSourceRecovery {
             &self.protocol, None, Some(&self.topology),
         )?;
         Ok(())
+    }
+
+    /// Record an explicit Unknown disposition on the original verified native
+    /// history. The exact saved topology cut or its single matching retry is
+    /// required. No Fence, live roles, numerical resume or endpoint send occurs.
+    /// The returned receipt retains the charged units and acknowledged anchor.
+    pub fn finish_abandoned_with_checkpoint(
+        self,
+        request: FileAbandonRequest,
+        saved: &TopologyCheckpoint,
+    ) -> Result<FileAbandonedHistory, JournalError> {
+        self.check_ready()?;
+        self.inner.finish_topology_abandonment(request, saved)
     }
 
     /// Compare the entire retained current-policy corpus after the selected

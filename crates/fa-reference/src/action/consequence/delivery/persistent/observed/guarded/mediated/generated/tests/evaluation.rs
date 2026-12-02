@@ -465,3 +465,83 @@ fn marginal_evaluator_without_andon_uses_its_exact_original_mediated_recovery_co
     assert!(host.decoder_inspection().unwrap().paused);
     assert_eq!(host.inspect().executions, 0);
 }
+
+#[test]
+fn native_abandonment_requires_exact_topology_and_retains_the_original_charged_attempt() {
+    use crate::action::consequence::delivery::persistent::{
+        abandonment::FileAbandonRequest,
+        observed::driver::topology::{FileDriverTopology, checkpoint::TopologyCheckpoint},
+    };
+    const GRAPH: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/authority_topology.json"));
+    const INVENTORY: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/authority_topology_inventory.json"));
+    for accounted in [false, true] {
+        let root = Directory::new();
+        let (mut host, roles) = if accounted { create(&root, false, true) }
+            else { super::create(&root, false) };
+        let captured = host.refresh_file_source(host.revision(), &mut source(&root), ElapsedTick(1)).unwrap();
+        let graph_path = root.store().with_file_name("graph.json");
+        let inventory_path = root.store().with_file_name("inventory.json");
+        fs::write(&graph_path, GRAPH).unwrap();
+        fs::write(&inventory_path, INVENTORY).unwrap();
+        let mut bound = roles.topology_observer.bind_topology_source(&host, host.revision(),
+            graph_path.clone(), inventory_path.clone(),
+            LoadedAuthorityTopology::from_json_bytes(GRAPH, INVENTORY).unwrap()).unwrap();
+        let revision = host.revision();
+        let refreshed = bound.refresh(&mut host, revision, 1).unwrap();
+        assert!(matches!(refreshed.checked, Some(Ok(CutCheck::Verified(_)))));
+        let custodian = FileDriverTopology::new(bound);
+        let earlier = custodian.checkpoint(&host, GRAPH, INVENTORY).unwrap();
+        let intent = command(&host, 7, request(b"ab", 2));
+        host.generate_decoder_text(host.revision(), intent).unwrap();
+        let attempt = submit(&mut host, captured.snapshot().clone());
+        let keys = review(&mut host, &roles.oversight.human, &captured, attempt);
+        if let Some(evaluator) = roles.evaluator.as_ref() { assess(&mut host, evaluator, GroundTruth::Censored); }
+        host.dispatch(host.revision(), &keys.automatic, &keys.human, &keys.action, &keys.inputs,
+            captured.snapshot().clone()).unwrap();
+        assert_eq!(host.reconcile(host.revision(), attempt).unwrap(), Reconciliation::AwaitingResolution);
+        let before = host.inspect();
+        let saved = custodian.checkpoint(&host, GRAPH, INVENTORY).unwrap();
+        let oversight = super::expected(&host, false);
+        let evaluation = accounted.then(|| requirements(&host, false, true));
+        let request = FileAbandonRequest { attempt, operation: 733, expected_control_sequence: before.control.sequence,
+            expected_authority_epoch: before.control.ledger.epoch };
+        drop(host);
+        fs::remove_file(graph_path).unwrap();
+        fs::remove_file(inventory_path).unwrap();
+        let finish = |intent, checkpoint: &TopologyCheckpoint, ready_now: bool| {
+            if let Some((expected, graph)) = &evaluation {
+                let mut run = begin(&root, false, expected, graph, saved.history_anchor()).unwrap();
+                if ready_now { ready(&mut run); }
+                run.finish_abandoned_with_checkpoint(intent, checkpoint)
+            } else {
+                let mut run = super::begin(&root, false, &oversight, saved.history_anchor()).unwrap();
+                if ready_now { super::advance(&mut run); }
+                run.finish_abandoned_with_checkpoint(intent, checkpoint)
+            }
+        };
+        let bytes = fs::read(root.store().join(storage::CANONICAL)).unwrap();
+        let staging = root.store().join("delivery.pending");
+        fs::write(&staging, b"untouched before disposition").unwrap();
+        assert!(finish(request, &saved, false).is_err());
+        assert!(finish(request, &earlier, true).is_err());
+        assert!(finish(FileAbandonRequest { expected_control_sequence: u64::MAX, ..request }, &saved, true).is_err());
+        assert_eq!(fs::read(root.store().join(storage::CANONICAL)).unwrap(), bytes);
+        assert_eq!(fs::read(staging).unwrap(), b"untouched before disposition");
+        let history = finish(request, &saved, true).unwrap();
+        assert_eq!(history.snapshot().revision, before.revision + 1);
+        assert_eq!(history.snapshot().control.ledger.stages[&attempt], ActionState::IrrecoverablyUnknown);
+        assert_eq!(history.snapshot().control.ledger.charged, before.control.ledger.charged);
+        assert_eq!(history.snapshot().executions, before.executions);
+        assert_eq!(history.snapshot().payload, before.payload);
+        assert!(history.receipt().charged_units() > 0);
+        let newer = saved.after_abandoned_history(&profile(), &root.store(), &history).unwrap();
+        assert_eq!(newer.history_anchor(), history.history_anchor());
+        assert_eq!(newer.work(), saved.work());
+        assert_eq!(newer.last_operation(), saved.last_operation());
+        assert_eq!(finish(request, &saved, true).unwrap(), history);
+        assert_eq!(finish(request, &newer, true).unwrap(), history);
+        assert!(finish(FileAbandonRequest { operation: 734, ..request }, &saved, true).is_err());
+    }
+}
