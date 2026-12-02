@@ -39,7 +39,7 @@ const ROADMAP: &[u8] = include_bytes!("../../registry/roadmap.json");
 const SOURCES: &[u8] = include_bytes!("../../registry/sources.json");
 const VOCABULARY: &[u8] = include_bytes!("../../registry/vocabulary.json");
 
-const EMBEDDED_INPUTS: &[&str] = &[
+const REGISTRY_INPUTS: &[&str] = &[
     "registry/claims.json",
     "registry/founding_concordance.json",
     "registry/invariants.json",
@@ -62,6 +62,7 @@ const SNAPSHOT_PATHS: &[&str] = &[
     "crates/fa-reference/fixtures/publication.json",
     "crates/fa-reference/src/lib.rs",
     "crates/fa-reference/tests/reference.rs",
+    "examples/standing_oversight_dependency.json",
     "registry/claims.json",
     "registry/founding_concordance.json",
     "registry/invariants.json",
@@ -155,6 +156,10 @@ impl Sandbox {
             self.write(path, contents);
         }
         for (path, contents) in [
+            (
+                "examples/standing_oversight_dependency.json",
+                include_bytes!("../../examples/standing_oversight_dependency.json").as_slice(),
+            ),
             ("registry/claims.json", CLAIMS),
             ("registry/founding_concordance.json", FOUNDING_CONCORDANCE),
             ("registry/invariants.json", INVARIANTS),
@@ -295,6 +300,24 @@ fn checked_in_snapshot_binds_the_complete_current_workspace() {
     let root = crate::workspace_root().expect("actual invocation workspace");
     crate::check_source_snapshot(&root)
         .expect("the checked-in reviewed snapshot and policy must verify the frozen source tree");
+}
+
+#[test]
+fn embedded_standing_replay_requires_its_reviewed_path_and_exact_bytes() {
+    let sandbox = Sandbox::new();
+    let relative = "examples/standing_oversight_dependency.json";
+    let manifest = sandbox.manifest_bytes();
+    assert!(verify_sandbox(&sandbox, &manifest).is_verified());
+
+    let digest = operator_sha256(&sandbox.root.join(relative));
+    let entry = format!(r#""{relative}":"{digest}","#);
+    let original = std::str::from_utf8(&manifest).unwrap();
+    let omitted = original.replace(&entry, "");
+    assert_ne!(omitted, original);
+    assert_refusal(&verify_sandbox(&sandbox, omitted.as_bytes()), "unlisted_file", relative);
+
+    sandbox.write(relative, "{}\n");
+    assert_refusal(&verify_sandbox(&sandbox, &manifest), "digest_mismatch", relative);
 }
 
 #[test]
@@ -466,7 +489,7 @@ fn parent_symlink_to_identical_registry_bytes_refuses_every_embedded_input() {
 
     let report = verify_sandbox(&sandbox, &manifest);
 
-    for path in EMBEDDED_INPUTS {
+    for path in REGISTRY_INPUTS {
         assert_refusal(&report, "symlink_rejected", path);
     }
     assert!(

@@ -9,8 +9,7 @@
 //! What a clean report establishes:
 //!
 //! * every regular file under the reviewed scan roots, plus the named
-//!   build-input files, plus the registry files the crate embeds at compile
-//!   time with `include_bytes!`, is present, is a regular file, lies inside the
+//!   build-input files, plus explicitly named embedded inputs outside the scan roots, is present, is a regular file, lies inside the
 //!   root, and hashes to the digest the manifest records;
 //! * the discovered set and the manifest set are **equal in both directions**,
 //!   so a new unlisted file is a refusal rather than a silent pass.
@@ -61,7 +60,7 @@ pub const EXPLICIT_FILES: [&str; 8] = [
     "COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENALIGNMENT.md",
 ];
 
-/// Registry files embedded into the crate at compile time by `include_bytes!`.
+/// Compile-time inputs embedded from outside the scan roots.
 ///
 /// These are real compile inputs: their bytes are baked into the test binary,
 /// so a change to any of them changes what was compiled. They belong in the
@@ -69,13 +68,15 @@ pub const EXPLICIT_FILES: [&str; 8] = [
 ///
 /// Sites, verified in source: `registry_negative_tests.rs` embeds `invariants`,
 /// `roadmap`, `claims`, `sources` and `founding_concordance`; `json_tests.rs`
-/// embeds `vocabulary`.
+/// embeds `vocabulary`. The standing oversight replay example tests also embed
+/// the operator-facing dependency history from the top-level examples directory.
 ///
 /// `registry/dependency_policy.json` is deliberately **not** here and is not
 /// embedded anywhere: `main.rs` reads it at run time with `fs::read`, so it is
 /// operator input rather than a compile input. Excluding it, and the manifest
 /// itself, is what keeps this verifier free of self-reference.
-pub const EMBEDDED_INPUTS: [&str; 6] = [
+pub const EMBEDDED_INPUTS: [&str; 7] = [
+    "examples/standing_oversight_dependency.json",
     "registry/invariants.json",
     "registry/roadmap.json",
     "registry/claims.json",
@@ -1483,8 +1484,9 @@ mod tests {
 
     #[test]
     fn embedded_compile_inputs_are_required_and_exclude_operator_data() {
-        assert_eq!(EMBEDDED_INPUTS.len(), 6);
+        assert_eq!(EMBEDDED_INPUTS.len(), 7);
         for expected in [
+            "examples/standing_oversight_dependency.json",
             "registry/invariants.json",
             "registry/roadmap.json",
             "registry/claims.json",
