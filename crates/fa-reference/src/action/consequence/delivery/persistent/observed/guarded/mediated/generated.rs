@@ -13,7 +13,7 @@ use super::{
     AuthorityGraph, FileMediatedRequirements, FileMediatedRoles, FileOversight,
     FileOversightProfile, FileOversightRoles, JournalError,
 };
-use super::super::anchored::FileHistoryAnchor;
+use super::super::{FileCampaignRequirement, anchored::FileHistoryAnchor};
 use crate::Error;
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
     text::TextGenerationRequest, tokenizer::ByteBpe,
@@ -23,6 +23,7 @@ use crate::action::consequence::delivery::persistent::{MAX_JOURNAL_EVENTS, Recov
 use crate::action::consequence::delivery::persistent::observed::{
     BaseEvent, Event, consistency::ConsistencyEvent, credibility::CredibilityEvent,
     decoder::FileDecoderConfig,
+    governance::campaigns::CampaignEvent,
     shutdown::recovery::FileAdmissionStoppedHistory,
     stream::generated::checked::source::{
         self, FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
@@ -95,14 +96,41 @@ impl FileOversight {
         Ok((host, roles))
     }
 
+    /// Atomically compose native source-bound generation, the exact policy
+    /// campaign contract and an UNCERTIFIED topology. The original campaign
+    /// reducer and its independently held governor are selected in the same
+    /// first image; no owner or role exists before its acknowledgment.
+    ///
+    /// Campaign approval supplies no publication authority. Promotion still
+    /// invalidates old approvals and topology coverage, and every Message and
+    /// Finish must satisfy the original full-input publication checks.
+    pub fn create_mediated_generated_text_stream_from_source_governed(
+        directory: impl AsRef<Path>,
+        profile: FileOversightProfile,
+        decoder: FileDecoderConfig,
+        tokenizer: ByteBpe,
+        selected: GeneratedSourceProfile,
+        campaigns: FileCampaignRequirement,
+        topology: AuthorityGraph,
+    ) -> Result<(Self, FileMediatedRoles), JournalError> {
+        check_publication(selected)?;
+        let (host, human) = source::create_mediated_source_governed(
+            directory.as_ref(), profile, decoder, &tokenizer, selected, campaigns, topology,
+        )?;
+        let oversight = FileOversightRoles::provision(&host, human);
+        let roles = FileMediatedRoles::provision(&host, oversight, false, false);
+        Ok((host, roles))
+    }
+
     /// Atomically compose original native generation, independently held
     /// evaluation, optional marginal/joint Andon accounting and UNCERTIFIED
     /// topology. The complete first image and original terminal reserve pass
     /// native capacity admission before any role or storage can be returned.
     ///
     /// A marginal evaluator may be selected without Andon. Joint evaluation
-    /// requires explicit Andon custody in this composition. Campaigns,
-    /// prediction, identity and credential guards use their separate complete
+    /// requires explicit Andon custody in this composition. An explicitly
+    /// selected campaign contract also provisions its independent governor.
+    /// Prediction, identity and credential guards use their separate complete
     /// profiles; this entry point does not silently omit a selected guard.
     pub fn create_mediated_generated_text_stream_from_source_evaluated(
         directory: impl AsRef<Path>,
@@ -114,9 +142,7 @@ impl FileOversight {
         topology: AuthorityGraph,
     ) -> Result<(Self, FileMediatedRoles), JournalError> {
         check_publication(selected)?;
-        if evaluation.campaign_requirement().is_some()
-            || (evaluation.joint_policy().is_some() && evaluation.andon().is_none())
-        {
+        if evaluation.joint_policy().is_some() && evaluation.andon().is_none() {
             return Err(Error::Binding.into());
         }
         let (host, human) = source::evaluation::create_mediated_source_evaluated(
@@ -158,7 +184,6 @@ impl FileOversight {
             || expected.prediction.is_some()
             || guards.decoder_stop.is_some()
             || guards.identity.is_some()
-            || guards.campaigns.is_some()
             || guards.credential.is_some()
             || expected.oversight.credential_epoch.is_some()
         {
@@ -177,11 +202,11 @@ impl FileOversight {
                 | CredibilityEvent::EnableAndon(_))
                 | Event::Consistency(ConsistencyEvent::EnableLearned(_))
                 | Event::Identity(_)
-                | Event::Campaign(_)
                 | Event::CredentialGuard(_)
         )) {
             return Err(Error::Binding.into());
         }
+        check_campaigns(events, guards.campaigns)?;
         super::check_history(events, expected)?;
         Ok(FileMediatedGeneratedSourceRecovery {
             inner, expected: expected.clone(), failure: None,
@@ -215,6 +240,25 @@ pub(in super::super) fn check_publication(selected: GeneratedSourceProfile) -> R
         || matches!(selected.publication, GeneratedSourcePublication::Checked(publication)
             if publication.feed.is_some())
     {
+        return Err(Error::Binding);
+    }
+    Ok(())
+}
+
+// Pin the exact original campaign activation before numerical replay. This is
+// only an inventory check: the original reducer still validates every campaign,
+// approval, promotion and effective policy before Ready or any finalizer.
+pub(in super::super) fn check_campaigns(
+    events: &[Event],
+    expected: Option<FileCampaignRequirement>,
+) -> Result<(), Error> {
+    let mut configured = events.iter().filter_map(|event| match event {
+        Event::Campaign(CampaignEvent::Enable(limits, max_campaigns)) => {
+            Some(FileCampaignRequirement { limits: *limits, max_campaigns: *max_campaigns })
+        }
+        _ => None,
+    });
+    if configured.next() != expected || configured.next().is_some() {
         return Err(Error::Binding);
     }
     Ok(())
@@ -337,8 +381,8 @@ impl FileMediatedGeneratedSourceRecovery {
         self.inner.recorded_finish(after_request, request, generation, expected)
     }
 
-    /// Acknowledge the ONE original Fence before issuing separate human and
-    /// topology roles. Historical numerical work
+    /// Acknowledge the ONE original Fence before issuing separate human,
+    /// topology and explicitly selected governor/evaluator roles. Numerical work
     /// is never rerun by finalization, and old cuts and keys stay withdrawn.
     pub fn finish(self) -> Result<(FileOversight, FileMediatedRoles), JournalError> {
         self.check_ready()?;

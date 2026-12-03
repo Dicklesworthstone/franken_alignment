@@ -26,14 +26,16 @@ The public module is
 | `FileOversight::create_mediated_generated_text_stream_from_source` | Extends the original private native bootstrap before its single initial replacement; returns the acknowledged owner and `FileMediatedRoles`. The graph is installed without a certificate. |
 | `FileOversight::begin_open_mediated_generated_text_stream_from_source_anchored` | Returns a sealed `FileMediatedGeneratedSourceRecovery` over the original source-bound numerical recovery cursor. A separately retained history anchor and complete `FileMediatedRequirements` are mandatory. |
 | `FileOversight::open_mediated_generated_text_stream_from_source_anchored` | Completes that same cursor synchronously and uses the same finalizer. It does not run a second reconstruction. |
+| `FileOversight::create_mediated_generated_text_stream_from_source_governed` | Installs the exact original campaign requirement alongside native generation and topology in the first acknowledged image; returns the separate governor through `FileMediatedRoles.oversight`. |
 | `FileOversight::create_mediated_generated_text_stream_from_source_evaluated` | Binds the original evaluation protocol, optional Andon and joint accounting, native generation and topology in the same first image; returns the original separate evaluator, human and topology roles. |
 | `FileOversight::begin_open_mediated_andon_guarded_generated_text_stream_from_source_anchored` | Returns `FileMediatedAndonGeneratedSourceRecovery`, checking complete independent accounting and topology requirements over the same native numerical cursor. Its corresponding `open_...` method completes that cursor synchronously. |
 
 The selection supports an ordinary generated stream or simple checked
-publication, with exact reserve presence and value. Independent evaluation and
-Andon use the explicit complete contracts below. Checked change-feed or snapshot
-fallback, held-out joint publication, prediction, identity, credential, campaign
-and hosted decoder-stop compositions remain outside this profile. A supplied or
+publication, with exact reserve presence and value. Independent evaluation,
+Andon and policy campaigns use the explicit complete contracts below. Checked
+change-feed or snapshot fallback, held-out joint publication, prediction,
+identity, credential and hosted decoder-stop compositions remain outside this
+profile. A supplied or
 recorded unsupported gate refuses; an omitted gate means required absence.
 Those compositions cannot acquire support by omitting their requirements.
 
@@ -82,6 +84,38 @@ contains the original stop occurrence, not the later confirmation time. Neither
 assessment nor its exact retry certifies topology, resumes inference, changes
 effect outcomes or restores an old human approval. Source-checkpoint work and
 operation floors remain separately retained custody.
+
+## Retain independent policy governance
+
+`create_mediated_generated_text_stream_from_source_governed` accepts the exact
+`FileCampaignRequirement` before the original first-image replacement. The
+returned `FileMediatedRoles.oversight.policy_governor` has separate custody from
+the human reviewer and topology observer. Evaluated creation accepts the same
+campaign requirement through the original `FileGeneratedEvaluationConfig`,
+including optional marginal or joint Andon accounting. These paths reuse the
+existing campaign, numerical, source and mediation implementations without a
+new journal format or a second bootstrap.
+
+Both sealed native topology recovery cursors accept campaigns only when the
+independent `FileRecoveryRequirements.guards.campaigns` matches the original
+history exactly. An absent requirement requires absence. A different campaign
+bound, effective policy, source/model contract or topology still refuses; the
+accounted cursor also retains the independently selected evaluator protocol,
+window inventory and floors. Complete verification precedes Ready, and the
+original acknowledged recovery Fence provisions the fresh roles together.
+
+The governor requests and independently approves a paid replay of the retained
+policy corpus. Promotion preserves original numerical spending, source work,
+confirmed message history, evaluator cases and charged Unknown effects. It does
+not supply a human approval or a topology certificate. A later publication needs
+fresh evidence and the original final topology check. Recovery withdraws old
+governor, evaluator, human and observer handles without renewing any finite work
+allowance or reinterpreting a prior case under the new policy.
+
+This composition follows plan sections 8.7, 15.2, 16.4 and 22.7 and the existing
+FA-073/FA-130 contracts. Authored positive and causal-negative regressions cover
+original generated publication, paid governance, exact recovery and separate
+role custody. Required RCH compilation and execution remain pending.
 
 ## Replay, publication and Stop
 

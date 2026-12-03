@@ -18,8 +18,10 @@ fn graph() -> AuthorityGraph {
 fn prepared(selected: GeneratedSourceProfile, evaluation: FileGeneratedEvaluationConfig)
     -> PreparedEvaluation
 {
-    Prepared::new(profile(), fixtures::config(3.0, 65), &fixtures::tokenizer(false), selected)
-        .unwrap().mediated(graph()).unwrap().evaluated(evaluation).unwrap()
+    Prepared::with_campaigns(
+        profile(), fixtures::config(3.0, 65), &fixtures::tokenizer(false), selected,
+        evaluation.campaign_requirement(),
+    ).unwrap().mediated(graph()).unwrap().evaluated(evaluation).unwrap()
 }
 
 #[test]
@@ -92,17 +94,11 @@ fn every_first_replacement_barrier_keeps_native_evaluation_and_graph_in_one_imag
 }
 
 #[test]
-fn unselected_joint_campaign_and_richer_publication_contracts_refuse_before_storage() {
-    use crate::action::consequence::policy_campaign::ReplayLimits;
-    for changed in 0..4 {
+fn unselected_joint_and_richer_publication_contracts_refuse_before_storage() {
+    for changed in 0..3 {
         let root = Directory::new();
-        let mut evaluation = evaluation(if changed == 0 { 1 } else { 3 });
-        let selected = selection(match changed { 2 => 3, 3 => 5, _ => 2 });
-        if changed == 1 {
-            evaluation = evaluation.with_campaigns(FileCampaignRequirement {
-                limits: ReplayLimits { cases: 16, input_bytes: 65536 }, max_campaigns: 4,
-            }).unwrap();
-        }
+        let evaluation = evaluation(if changed == 0 { 1 } else { 3 });
+        let selected = selection(match changed { 1 => 3, 2 => 5, _ => 2 });
         assert!(matches!(FileOversight::create_mediated_generated_text_stream_from_source_evaluated(
             root.store(), profile(), fixtures::config(3.0, 65), fixtures::tokenizer(false),
             selected, evaluation, graph(),
@@ -115,5 +111,80 @@ fn unselected_joint_campaign_and_richer_publication_contracts_refuse_before_stor
         assert_eq!(roles.evaluator.as_ref().unwrap().check_owner(&host), Ok(()));
         assert_eq!(host.andon_config().unwrap(), Some(&accounting::config()));
         assert!(host.mediation_snapshot().unwrap().accepted.is_none());
+    }
+}
+
+fn campaigns() -> FileCampaignRequirement {
+    use crate::action::consequence::policy_campaign::ReplayLimits;
+    FileCampaignRequirement {
+        limits: ReplayLimits { cases: 16, input_bytes: 65536 }, max_campaigns: 4,
+    }
+}
+
+#[test]
+fn governed_evaluated_topology_counts_the_whole_first_image_before_storage() {
+    for mode in [1, 2] {
+        for ledger in [0, 2, 3] {
+            let root = Directory::new();
+            let selected = selection(mode);
+            let evaluation = evaluation(ledger).with_campaigns(campaigns()).unwrap();
+            let complete = prepared(selected, evaluation.clone()).prepared.events.len();
+            let mut limited = profile();
+            limited.delivery.limits.events = complete + RecoveryReserve::terminal().events - 1;
+            assert!(matches!(FileOversight::create_mediated_generated_text_stream_from_source_evaluated(
+                root.store(), limited, fixtures::config(3.0, 65), fixtures::tokenizer(false),
+                selected, evaluation.clone(), graph(),
+            ), Err(JournalError::Contract(Error::Limit))));
+            assert!(!root.store().exists());
+            let mut sufficient = profile();
+            sufficient.delivery.limits.events = complete + RecoveryReserve::terminal().events;
+            let (host, roles) = FileOversight::create_mediated_generated_text_stream_from_source_evaluated(
+                root.store(), sufficient, fixtures::config(3.0, 65), fixtures::tokenizer(false),
+                selected, evaluation.clone(), graph(),
+            ).unwrap();
+            assert_eq!(host.revision() as usize, complete);
+            assert_eq!(host.journal_capacity().unwrap().ordinary_remaining().events, 0);
+            assert!(host.policy_campaigns_required());
+            assert!(roles.oversight.policy_governor.is_some());
+            assert_eq!(roles.evaluator.as_ref().unwrap().check_owner(&host), Ok(()));
+            assert_eq!(host.machine.credibility_contract(), Some(evaluation.protocol()));
+            assert_eq!(host.machine.broker.joint_credibility_policy(), evaluation.joint_policy());
+            assert_eq!(host.andon_config().unwrap(), evaluation.andon());
+            assert!(host.mediation_snapshot().unwrap().accepted.is_none());
+            assert_eq!(host.decoder_inspection().unwrap().numerical.sampled_draws, 0);
+            assert_eq!(host.inspect().executions, 0);
+        }
+    }
+}
+
+#[test]
+fn governed_evaluated_topology_never_exposes_an_incomplete_first_image() {
+    for mode in [1, 2] {
+        for stage in accounting::BARRIERS {
+            let root = Directory::new();
+            let prepared = prepared(selection(mode), evaluation(3).with_campaigns(campaigns()).unwrap());
+            let store = storage::Store::create(&root.store()).unwrap();
+            let expected = journal::encode(&prepared.prepared.profile, store.identity(),
+                &prepared.prepared.events).unwrap();
+            store.fail_once(stage);
+            assert!(matches!(prepared.publish_evaluated(InitialStore::Injected(store)),
+                Err(JournalError::Io(failure)) if failure.operation == stage));
+            let canonical = root.store().join(storage::CANONICAL);
+            if stage == JournalIo::DirectorySync {
+                assert_eq!(std::fs::read(&canonical).unwrap(), expected);
+                let identity = storage::identity(&root.store()).unwrap();
+                let events = journal::decode(&profile(), &identity, &expected).unwrap();
+                let machine = super::super::super::Machine::replay(&profile(), &events).unwrap();
+                assert!(machine.broker.policy_campaigns_required());
+                assert_eq!(machine.credibility_contract(), Some(&accounting::protocol()));
+                assert_eq!(machine.andon_contract(), Some(&accounting::config()));
+                assert_eq!(machine.broker.joint_credibility_policy(), Some(joint()));
+                let topology = machine.mediation_snapshot(events.len() as u64).unwrap();
+                assert_eq!(topology.graph, graph());
+                assert!(topology.available && topology.accepted.is_none());
+            } else {
+                assert!(!canonical.exists(), "{stage:?}");
+            }
+        }
     }
 }

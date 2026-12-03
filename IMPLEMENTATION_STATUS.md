@@ -1,5 +1,22 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-03 · Retain policy governance with original native topology
+
+Native source-bound generation can install its original campaign requirement,
+independently held topology and optional marginal/joint evaluation accounting
+in one acknowledged first image. Both sealed topology recovery cursors retain
+the exact independently selected campaign, effective policy, source/model,
+accounting and topology contracts before issuing fresh roles at the original
+Fence. Original numerical work, source spending, cases and uncertain effect
+charges survive; policy promotion still needs an independent paid campaign and
+publication still needs fresh evidence, topology and human approval.
+
+Positive and causal-negative regression definitions accompany the native APIs.
+The required `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check`
+was attempted but exited 127 because `rch` is unavailable. Compilation, runtime
+tests, rustfmt, Clippy and the complete gate remain unexecuted. No bead or
+qualification gate closes. See [native topology governance](docs/NATIVE_GENERATED_TOPOLOGY.md#retain-independent-policy-governance).
+
 ## 2026-12-02 · Evaluate an original native case after policy replacement
 
 Historical evaluate-only recovery can bind an independently selected effective policy together with the original topology checkpoint and evaluator floors. A delayed label remains attached to the original request, round and policy generation. The shared evaluator loader now receives its configuration explicitly. A regression covers the original held case, a different policy at the same generation, and retained numerical and source spending. Remote compilation and execution remain pending.

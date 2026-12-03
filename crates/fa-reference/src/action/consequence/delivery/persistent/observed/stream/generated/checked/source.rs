@@ -315,6 +315,23 @@ fn create_mediated_source(
         .publish(InitialStore::Create(directory))
 }
 
+// The same atomic native image also carries the explicitly selected campaign
+// contract. Complete mediated roles are provisioned only by the guarded caller.
+pub(in crate::action::consequence::delivery::persistent::observed)
+fn create_mediated_source_governed(
+    directory: &Path,
+    profile: FileOversightProfile,
+    decoder: FileDecoderConfig,
+    tokenizer: &ByteBpe,
+    selected: GeneratedSourceProfile,
+    campaigns: FileCampaignRequirement,
+    topology: crate::action::consequence::mediation::AuthorityGraph,
+) -> Result<(FileOversight, FileHumanReviewer), JournalError> {
+    Prepared::with_campaigns(profile, decoder, tokenizer, selected, Some(campaigns))?
+        .mediated(topology)?
+        .publish(InitialStore::Create(directory))
+}
+
 impl FileOversight {
     /// Publish native provenance, model, tokenizer, file-source requirement,
     /// optional reserve and exact witness/joint selection in ONE first image.

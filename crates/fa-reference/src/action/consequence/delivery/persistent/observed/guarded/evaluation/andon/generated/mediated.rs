@@ -21,7 +21,9 @@ use crate::action::consequence::delivery::persistent::RecoveryReserve;
 use crate::action::consequence::delivery::persistent::observed::{
     BaseEvent, Event,
     consistency::ConsistencyEvent,
-    guarded::mediated::{FileMediatedRoles, FileTopologyRequirement, generated::check_publication},
+    guarded::mediated::{
+        FileMediatedRoles, FileTopologyRequirement, generated::{check_campaigns, check_publication},
+    },
 };
 
 /// Sealed original generated-source reconstruction with independently selected
@@ -87,7 +89,6 @@ impl FileOversight {
             || expected.publication() != publication
             || guards.decoder_stop.is_some()
             || guards.identity.is_some()
-            || guards.campaigns.is_some()
             || guards.credential.is_some()
             || expected.base().credential_epoch.is_some()
         {
@@ -99,10 +100,11 @@ impl FileOversight {
         let (_, events, _) = inner.guarded_history();
         if events.iter().any(|event| matches!(event,
             Event::Consistency(ConsistencyEvent::EnableLearned(_))
-                | Event::Identity(_) | Event::Campaign(_) | Event::CredentialGuard(_)
+                | Event::Identity(_) | Event::CredentialGuard(_)
         )) {
             return Err(Error::Binding.into());
         }
+        check_campaigns(events, guards.campaigns)?;
         expected.preflight_evaluated_with_topology(events, protocol, None, Some(topology))?;
         Ok(FileMediatedAndonGeneratedSourceRecovery {
             inner, expected: expected.clone(), topology: topology.clone(),

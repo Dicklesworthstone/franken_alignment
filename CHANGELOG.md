@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-03 · Compose native topology with independent policy governance
+
+- Install the original campaign requirement alongside native generation,
+  topology and optional evaluation/Andon accounting in one first image.
+- Recover the exact selected campaign and current policy through the existing
+  sealed topology cursors, retaining original costs, cases and separate roles.
+- Add positive and causal-negative native regressions. Required RCH compilation
+  and runtime verification remain pending because the launcher is unavailable.
+
 ## 2026-12-02 · Evaluate an original native case after policy replacement
 
 Historical evaluate-only recovery can bind an independently selected effective policy together with the original topology checkpoint and evaluator floors. A delayed label remains attached to the original request, round and policy generation. The shared evaluator loader now receives its configuration explicitly. A regression covers the original held case, a different policy at the same generation, and retained numerical and source spending. Remote compilation and execution remain pending.
