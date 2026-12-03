@@ -9,10 +9,12 @@ mod route;
 use fa_reference::observation_algebra::{
     Basis, BasisIdentity, ClaimClass, Knowledge, ProofStates, ScopedProof,
 };
+use fa_reference::product_frontier::ProjectionKey;
 use fa_reference::standing_oversight::{
-    FindingEvaluation, IncrementalOversightEngine, SupportPrecision,
+    FindingEvaluation, IncrementalOversightEngine, SemanticGenerationVector,
+    StandingQueryFamily, SupportPrecision,
 };
-use input::{MAX_INPUT_BYTES, Replay};
+use input::MAX_INPUT_BYTES;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write};
 use std::io::{self, Read, Write as IoWrite};
@@ -35,9 +37,11 @@ impl Write for Report {
     }
 }
 
-fn declared_basis(replay: &Replay) -> Basis {
-    let p = replay.projection;
-    let g = replay.cuts[0].generations;
+fn declared_basis(
+    p: ProjectionKey,
+    query: StandingQueryFamily,
+    g: SemanticGenerationVector,
+) -> Basis {
     let declared = ScopedProof::Declared {
         scope_id: p.projection,
         generation: p.source_epoch,
@@ -45,7 +49,7 @@ fn declared_basis(replay: &Replay) -> Basis {
     Basis::new(
         BasisIdentity {
             subject_id: p.source,
-            question_id: replay.query as u64,
+            question_id: query as u64,
             profile_id: p.projection,
             semantic_generation: g.monitor_generation,
             policy_epoch: g.policy_generation,
@@ -113,7 +117,8 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
     };
     let p = input.projection;
     let mut engine = IncrementalOversightEngine::new(
-        declared_basis(&input), input.query, input.cuts[0].generations, p, input.width, input.overflow,
+        declared_basis(p, input.query, input.cuts[0].generations),
+        input.query, input.cuts[0].generations, p, input.width, input.overflow,
     ).map_err(|e| format!("engine: {e:?}"))?;
     let mut out = Report::default();
     let too_large = |_: fmt::Error| "report exceeds 4 MiB";
@@ -124,9 +129,10 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
     for cut in input.cuts {
         let g = cut.generations;
         let rebuilt = engine.generations() != g;
-        engine.advance_semantic_generations(g)
-            .map_err(|e| format!("cut {}: {e:?}", cut.sequence))?;
-        let observation = engine.apply_delta_and_close_frontier(
+        // Each input cut explicitly declares its own source completeness and
+        // semantics. Its source sequence is never an authority control clock.
+        let observation = engine.apply_delta_and_close_frontier_with_basis(
+            declared_basis(p, input.query, g),
             g, &cut.deltas, cut.sequence, cut.negative_closed, cut.closed,
         ).map_err(|e| format!("cut {}: {e:?}", cut.sequence))?;
         let Knowledge::Known { value: receipt, .. } = observation else {

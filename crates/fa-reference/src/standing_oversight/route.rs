@@ -44,6 +44,7 @@ pub struct RouteMonitor {
     snapshot: OversightSnapshot,
     source: u64,
     sink: u64,
+    control_seq: u64,
 }
 
 impl RouteMonitor {
@@ -68,9 +69,12 @@ impl RouteMonitor {
             snapshot: OversightSnapshot::new(generations, true, frontiers, required),
             source,
             sink,
+            control_seq: 0,
         })
     }
 
+    /// Observe evidence at the previously supplied authority cut (initially
+    /// zero). A source sequence never advances the independent control clock.
     pub fn observe_cut(
         &mut self,
         sequence: u64,
@@ -79,6 +83,31 @@ impl RouteMonitor {
         closed: bool,
         negative_domain_closed: bool,
     ) -> Result<Knowledge<RouteObservation>, StandingOversightError> {
+        self.observe_cut_at_control_seq(
+            self.control_seq,
+            sequence,
+            generations,
+            deltas,
+            closed,
+            negative_domain_closed,
+        )
+    }
+
+    /// Explicitly select the independent authority context for this source cut.
+    /// It remains caller-declared and grants no effect authority. Both clocks
+    /// and the snapshot commit together only after the route oracle succeeds.
+    pub fn observe_cut_at_control_seq(
+        &mut self,
+        control_seq: u64,
+        sequence: u64,
+        generations: SemanticGenerationVector,
+        deltas: &[SignedFactDelta],
+        closed: bool,
+        negative_domain_closed: bool,
+    ) -> Result<Knowledge<RouteObservation>, StandingOversightError> {
+        if control_seq < self.control_seq {
+            return Err(StandingOversightError::BasisMismatch);
+        }
         if !closed || self.snapshot.required_frontier.through.checked_add(1) != Some(sequence) {
             return Err(StandingOversightError::IncompleteProductFrontier);
         }
@@ -110,6 +139,7 @@ impl RouteMonitor {
         }
         let state = measure(&next, self.source, self.sink)?;
         self.snapshot = next;
+        self.control_seq = control_seq;
         let declared = ScopedProof::Declared {
             scope_id: projection.projection,
             generation: projection.source_epoch,
@@ -124,7 +154,7 @@ impl RouteMonitor {
                 model_epoch: generations.model_generation,
                 tokenizer_epoch: 0,
                 codec_epoch: generations.codec_generation,
-                control_seq: sequence,
+                control_seq,
             },
             ClaimClass::BoundedModel,
             ProofStates {

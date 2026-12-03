@@ -48,6 +48,48 @@ Semantic-generation advancement stages the new generation and support rebuild
 together. A failed rebuild retains the original generation and rebuild count;
 an unchanged generation is an idempotent observation rather than a new rebuild.
 
+## Evidence basis across semantic changes
+
+The enclosing `Knowledge` basis names the same model, codec, monitor and policy
+epochs as its receipt. Construction rejects a basis that disagrees with the
+initial semantic vector. A semantic rebuild updates those four identity fields
+and expires prior `Declared` completeness and semantic-validity predicates,
+retaining each declaration's original scope and generation. A calibration-only
+change also expires those predicates. `Gapped`, `Unsupported` and already
+`Expired` states remain unchanged. Origin and replay-availability evidence are
+independent predicates and retain their original values.
+
+A rebuild does not change the subject, question, profile, tokenizer, claim class
+or authority control sequence. In particular, a source cut numbered two does
+not turn an independently supplied control sequence of 400 into two. Receipt
+frontier fields carry evidence progress; the basis carries its separately
+selected authority context.
+
+`apply_delta_and_close_frontier_with_basis` accepts an explicitly supplied
+current basis alongside a closed cut. It requires the same subject, question,
+profile, tokenizer and claim class, exact vector-backed epochs, and a
+nondecreasing authority control sequence. It preserves all four supplied proof
+states without authenticating or strengthening them. The optional semantic
+rebuild, refreshed basis, exact deltas and oracle comparison form one candidate
+transaction. A refusal retains the prior basis, generations, supports and next
+source position; a corrected call can retry that same cut.
+
+The declared-history command uses this explicit API for each input cut. Its
+basis remains caller-declared with unsupported origin authentication and control
+sequence zero; it does not manufacture an authority clock from file order.
+Nine additional public regression definitions in
+`standing_oversight_basis.rs` cover independent clocks, all five generation
+changes, proof degradation and explicit refresh, changed identities, epoch
+mismatches, rollback and atomic support replacement. These definitions await
+required RCH compilation and execution.
+
+Named-route observations likewise retain an independent control cut, initially
+zero. `observe_cut_at_control_seq` explicitly selects a nondecreasing authority
+context; `observe_cut` keeps the last selected one. Rejected topology deltas do
+not advance either clock. The long-route regression now checks its separate
+source sequence and zero default control cut; a new public regression supplies
+distinct control cuts and checks both successful updates and atomic refusals.
+
 ## Indexed maintenance at the final cut
 
 Exact tuple indexes select finding keys affected by each delta before and after

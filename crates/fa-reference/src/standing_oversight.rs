@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::mem::size_of;
 
 use crate::{
-    observation_algebra::{Basis, Knowledge, UncertaintyClass},
+    observation_algebra::{Basis, Knowledge, ScopedProof, UncertaintyClass},
     product_frontier::{FrontierRequirement, FrontierStage, ProductFrontiers, ProjectionKey},
 };
 
@@ -38,6 +38,13 @@ pub struct SemanticGenerationVector {
 }
 
 impl SemanticGenerationVector {
+    fn matches_basis(self, basis: Basis) -> bool {
+        basis.model_epoch() == self.model_generation
+            && basis.codec_epoch() == self.codec_generation
+            && basis.semantic_generation() == self.monitor_generation
+            && basis.policy_epoch() == self.policy_generation
+    }
+
     fn check_successor(self, next: Self) -> Result<(), StandingOversightError> {
         if next.model_generation < self.model_generation
             || next.codec_generation < self.codec_generation
@@ -329,6 +336,7 @@ pub enum StandingOversightError {
     FactIdentityMismatch,
     NonPositiveSnapshotWeight,
     GenerationRebuildOverflow,
+    BasisMismatch,
     UnclosedNegativeDomain,
     IncompleteProductFrontier,
     SnapshotLimitExceeded,
@@ -971,6 +979,9 @@ impl IncrementalOversightEngine {
         if max_antichain_width == 0 || max_antichain_width > MAX_SNAPSHOT_FACTS {
             return Err(StandingOversightError::InvalidAntichainLimit);
         }
+        if !initial_generations.matches_basis(basis) {
+            return Err(StandingOversightError::BasisMismatch);
+        }
         let frontiers = ProductFrontiers::new(4, 16)
             .map_err(|_| StandingOversightError::IncompleteProductFrontier)?;
 
@@ -1008,7 +1019,9 @@ impl IncrementalOversightEngine {
 
     /// Explicitly updates the semantic generation vector (model, codec, monitor,
     /// policy, or calibration epoch) and rebuilds all standing findings from the
-    /// base snapshot (`FA-080`).
+    /// base snapshot (`FA-080`). Existing completeness and semantic declarations
+    /// expire; rebuilding findings does not renew the caller's evidence. Origin,
+    /// replay availability and the independent authority control cut are retained.
     pub fn advance_semantic_generations(
         &mut self,
         new_generations: SemanticGenerationVector,
@@ -1030,8 +1043,73 @@ impl IncrementalOversightEngine {
             candidate.collect_affected(fact.kind, &mut affected, &mut work);
         }
         candidate.refresh_findings(&affected, &mut work)?;
+        candidate.basis = candidate.basis_after_rebuild(new_generations);
         *self = candidate;
         Ok(())
+    }
+
+    fn basis_after_rebuild(&self, generations: SemanticGenerationVector) -> Basis {
+        let mut identity = self.basis.identity();
+        identity.model_epoch = generations.model_generation;
+        identity.codec_epoch = generations.codec_generation;
+        identity.semantic_generation = generations.monitor_generation;
+        identity.policy_epoch = generations.policy_generation;
+        let expire = |proof| match proof {
+            ScopedProof::Declared {
+                scope_id,
+                generation,
+            } => ScopedProof::Expired {
+                scope_id,
+                generation,
+            },
+            other => other,
+        };
+        let mut proofs = self.basis.proofs();
+        proofs.complete_for_contract = expire(proofs.complete_for_contract);
+        proofs.semantically_valid = expire(proofs.semantically_valid);
+        Basis::new(identity, self.basis.claim_class(), proofs)
+    }
+
+    /// Atomically applies a closed cut with an explicitly supplied current basis.
+    /// The basis must retain this query's subject/profile/tokenizer and claim
+    /// class, match the selected semantic epochs, and not roll back its independent
+    /// authority control sequence. Proof states remain exactly caller-supplied;
+    /// source-frontier progress never manufactures an authority clock or proof.
+    /// A generation rebuild, refreshed basis and deltas commit together only
+    /// after the same independent batch comparison as the ordinary cut API.
+    pub fn apply_delta_and_close_frontier_with_basis(
+        &mut self,
+        basis: Basis,
+        delta_generations: SemanticGenerationVector,
+        deltas: &[SignedFactDelta],
+        next_frontier_seq: u64,
+        negative_domain_closed: bool,
+        frontier_closed: bool,
+    ) -> Result<Knowledge<ViewReceipt>, StandingOversightError> {
+        let previous = self.basis.identity();
+        let current = basis.identity();
+        if !delta_generations.matches_basis(basis)
+            || current.subject_id != previous.subject_id
+            || current.question_id != previous.question_id
+            || current.profile_id != previous.profile_id
+            || current.tokenizer_epoch != previous.tokenizer_epoch
+            || current.control_seq < previous.control_seq
+            || basis.claim_class() != self.basis.claim_class()
+        {
+            return Err(StandingOversightError::BasisMismatch);
+        }
+        let mut candidate = self.clone();
+        candidate.advance_semantic_generations(delta_generations)?;
+        candidate.basis = basis;
+        let receipt = candidate.apply_delta_and_close_frontier(
+            delta_generations,
+            deltas,
+            next_frontier_seq,
+            negative_domain_closed,
+            frontier_closed,
+        )?;
+        *self = candidate;
+        Ok(receipt)
     }
 
     /// Applies the next canonical delta batch at `next_frontier_seq`, verifies against

@@ -746,7 +746,8 @@ fn named_route_proves_long_paths_and_separates_gate_coverage_from_disconnection(
     let observe = |monitor: &mut RouteMonitor, seq, deltas: &[SignedFactDelta]| {
         let Knowledge::Known { value, basis } = monitor.observe_cut(seq, genv, deltas, true, true).unwrap()
             else { panic!("closed exact graph"); };
-        assert_eq!(basis.control_seq(), seq);
+        assert_eq!(basis.control_seq(), 0);
+        assert_eq!(value.sequence, seq);
         assert_eq!(value.projection, projection);
         value.state
     };

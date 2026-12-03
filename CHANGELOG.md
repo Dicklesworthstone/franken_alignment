@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-03 · Keep standing findings bound to their current semantic evidence
+
+Standing-oversight receipts now keep their enclosing basis aligned with the
+explicit model, codec, monitor and policy vector. Semantic rebuilds expire old
+completeness and semantic-validity declarations while preserving proof provenance,
+independent origin/replay predicates and the separately supplied authority clock.
+Construction rejects mismatched initial epochs.
+
+A new explicit-basis cut API commits refreshed caller evidence, an optional
+generation rebuild and the original bounded delta/oracle work atomically. It
+refuses context substitution, changed claim class and control rollback. The
+declared-history command uses this path without converting source positions into
+authority time. Named-route observations also retain a separate, explicitly
+selected control context rather than copying their source sequence. Nine regression definitions cover permitted refresh and causal
+failure cases. Source review is distinct from execution: the local environment
+became unavailable, and RCH compilation, formatting, runtime tests, Clippy and the
+full gate remain pending. No bead or production gate closes. See
+[standing evidence basis](docs/STANDING_OVERSIGHT_REFERENCE.md#evidence-basis-across-semantic-changes).
+
 ## 2026-12-03 · Compose native topology with independent policy governance
 
 - Install the original campaign requirement alongside native generation,
