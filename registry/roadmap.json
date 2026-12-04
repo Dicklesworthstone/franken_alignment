@@ -2160,7 +2160,15 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governance.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governed_recovery.rs",
         "docs/NATIVE_RESIDENT_TOPOLOGY.md",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/governor/requirements.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/governor/requirements.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/publication.rs",
+        "crates/fa-reference/tests/credibility_delivery/mediation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/series/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/topology/tests/recovery/sequence/qualification.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/qualification.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/qualification.rs",
+        "docs/NATIVE_GENERATED_TOPOLOGY.md"
       ]
     },
     {
@@ -2957,7 +2965,15 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governance.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governed_recovery.rs",
         "docs/NATIVE_RESIDENT_TOPOLOGY.md",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/governor/requirements.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/governor/requirements.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/publication.rs",
+        "crates/fa-reference/tests/credibility_delivery/mediation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/series/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/topology/tests/recovery/sequence/qualification.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/qualification.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/qualification.rs",
+        "docs/NATIVE_GENERATED_TOPOLOGY.md"
       ],
       "founding_ideas": [
         "FI-A08",
@@ -3926,7 +3942,15 @@
         "docs/LIVE_TOPOLOGY_CONTROL.md",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governance.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governed_recovery.rs",
-        "docs/NATIVE_RESIDENT_TOPOLOGY.md"
+        "docs/NATIVE_RESIDENT_TOPOLOGY.md",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/publication.rs",
+        "crates/fa-reference/tests/credibility_delivery/mediation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/series/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/topology/tests/recovery/sequence/qualification.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/qualification.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/qualification.rs",
+        "docs/NATIVE_GENERATED_TOPOLOGY.md"
       ],
       "founding_ideas": [
         "FI-A14",

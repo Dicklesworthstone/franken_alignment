@@ -464,7 +464,10 @@ with `--publication-profile`; recovery must preserve its exact original witness
 and held-out joint contracts. The separately selected
 [topology composition](NATIVE_RESIDENT_TOPOLOGY.md#independent-policy-governance)
 uses its paired source/history custody and supports plain or simple-witness
-publication. The single-release command family retains its own grammar.
+publication with live evaluation. Original and campaign-governed topology also
+retain the complete publication profile and support
+[explicit held-out recovery qualification](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification).
+The single-release command family retains its own grammar.
 
 ### Resume interrupted governed generation
 

@@ -1,5 +1,35 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-03 · Requalify original resident native publication under retained topology
+
+The native resident topology command now retains full publication feeds,
+snapshot-fallback and held-out joint policy through baseline creation and exact
+anchored recovery. An explicit confirmed-Message suffix can consume one
+independently supplied credibility capsule through the original qualification
+reader and reducer. Optional policy governance keeps its original campaign
+contract and independent governor. Creation does not fabricate qualification;
+fresh activation remains unavailable to creation, interrupted-generation
+continuation and the separate live-evaluator/Andon composition.
+
+After successful activation retires the old cut, the service pays for fresh
+certification of its retained original source before numerical work or reference
+output. The original Stop, deadline, finite source allowance and independent
+final check after human approval remain active. Later handoffs retain
+qualification without rereading the capsule. Exact publication contracts and
+independent capsule custody are checked before live startup, including direct
+callers and either governor/capsule selection order.
+
+Regression definitions start from actual joint/feed Message prefixes and
+recover a Finish without new sampling. They cover a separately authenticated
+governor inspecting while the human key is withheld, approval and rejection,
+source loss immediately after activation or at final publication, stale and
+insufficient capsules, exact joint/feed/fallback refusals before Fence, and
+archive/input/endpoint custody. Acknowledged transitions, source work and effect
+charges remain retained after later refusal. Source review and syntax parsing
+are distinct from execution; required RCH compilation, runtime tests, Clippy and
+the complete gate remain pending. No bead or production gate closes. See
+[native topology qualification](docs/NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification).
+
 ## 2026-12-03 · Preserve complete native publication contracts under topology
 
 The original and campaign-governed mediated native APIs now accept the complete

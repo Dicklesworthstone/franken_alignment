@@ -146,9 +146,81 @@ successor continues with its spent source allowance, original numerical
 progress and retained evaluator cases. The new evaluator can assess an earlier
 undecided case while a later Message or Finish still requires human approval.
 
-Both publication modes support the ordinary stream and simple witness files.
-Governance requires its paired governor and promotion operator selections.
-Standalone numerical operator, precheck, credential-activation and held-out
-joint-publication selections remain outside this topology composition.
+The independently evaluated modes support ordinary streams and simple witness
+files. Original and campaign-governed publication also retain the full feed,
+snapshot-fallback and held-out joint contracts described below. Governance
+requires its paired governor and promotion operator selections. Standalone
+numerical operator and precheck selections remain outside this composition.
 
 The service regressions exercise three real actor/reviewer exchanges, loss of the topology source during the second review, retained-prefix Finish recovery, missing next source, a future socket collision, the evaluated prefix and Finish, continued pending generation and authenticated Stop during evaluated recovery. They use fixture weights and helper programs. Required remote execution remains pending.
+
+## Recover with held-out joint qualification
+
+An original native resident sequence can retain its complete publication profile
+alongside topology and optional independent policy governance. This includes the
+producer change feed, freshness policy, exact-snapshot fallback and the full
+`fa.supervised-joint-publication/1` envelope:
+
+```sh
+supervise_publication serve-native-generated CONFIG SEQUENCE REVIEWER_PROFILE \
+  --publication-profile JOINT_PUBLICATION \
+  --topology-profile CREATE_TOPOLOGY --retain-history-anchor history-1.bin \
+  --governor-profile GOVERNOR --operator-profile OPERATOR --tower-generation 61
+```
+
+Creation installs the joint guard in the same acknowledged image as the original
+source, decoder, optional campaign inventory and uncertified graph. It retains
+the lawful baseline committee. Fresh held-out activation requires real prior
+history and remains an explicit recovery operation.
+
+After confirmed Messages, a remaining suffix can consume one independently
+selected capsule through the original bounded qualification reader:
+
+```sh
+supervise_publication serve-native-generated CONFIG SUFFIX REVIEWER_PROFILE \
+  --after-message 92 --publication-profile JOINT_PUBLICATION \
+  --topology-profile RECOVER_TOPOLOGY \
+  --history-anchor history-1.bin --retain-history-anchor history-2.bin \
+  --governor-profile GOVERNOR --operator-profile OPERATOR --tower-generation 62 \
+  --recovery-requirements RECOVERY_REQUIREMENTS \
+  --credibility-activation QUALIFICATION_CAPSULE
+```
+
+The governor, operator and recovery-inventory flags are required together when
+the original owner selected campaigns. The ungoverned route omits that group.
+Both routes require the exact original publication profile and paired topology
+and history custody. A changed or omitted joint policy, feed policy, fallback or
+witness limit refuses before the recovery Fence. The existing
+[qualification format and independent evidence rules](RESIDENT_NATIVE_PUBLICATION.md#requalify-the-original-helper-congress-after-recovery)
+apply without importing scores, authority or new spending allowances.
+
+The original recovered owner consumes the capsule once before the first new
+release. Successful activation advances authority once and withdraws the old
+topology certificate. The service then pays for fresh certification of the same
+retained source before generating or emitting a reference. Independent Stop and
+the original deadline cover the read, activation and source check. The final
+topology check after fresh human approval remains separately required. Source
+limits must fund the additional check; activation does not replenish them.
+
+Later handoffs use the retained qualification without reopening the capsule.
+Finish confirms the original published prefix without sampling new text.
+Human rejection, stale or insufficient evidence, and source loss after
+activation cannot publish. An acknowledged activation or recovery Fence remains
+in history when later work refuses, and the retained successor source/history
+pair describes that actual state. Existing numerical work and effect charges
+survive every branch.
+
+Capsule paths must be independent of the current store, evidence source,
+topology inputs/outputs, history archives, publication inputs and all future
+service endpoints. These checks apply in either governor/capsule selection order
+and before live startup. Fresh activation during creation or
+`--continue-generation` remains refused. Independent live evaluation and Andon
+retain their separate supported composition and cannot be selected with this
+held-out activation route.
+
+Additional regression definitions cover actual joint/feed Message prefixes,
+qualified Finish with independent governor inspection and fresh human approval
+or rejection, source loss after activation or after the human decision, exact
+contract recovery, insufficient/stale capsules and custody conflicts. Source
+review and syntax parsing are distinct from execution; required RCH compilation
+and runtime qualification remain pending.

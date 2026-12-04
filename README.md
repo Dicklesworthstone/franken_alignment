@@ -227,8 +227,9 @@ recovery Stop retain the exact acknowledged pair. Atomic creation and sealed
 anchored recovery retain the same decoder, tokenizer, source, publication
 witnesses and numerical spending. The original driver still performs its final
 topology refresh after independent human approval; recovery withdraws old cuts
-and keys while retaining unresolved effect charges. Plain and simple checked
-profiles are supported; stronger guard combinations remain explicit refusals.
+and keys while retaining unresolved effect charges. Original publication retains
+the complete selected feed, snapshot-fallback and held-out joint contract.
+Independent live evaluation keeps its explicit plain/simple-witness composition.
 Source and regression definitions are present; required RCH compilation and
 runtime qualification remain pending.
 
@@ -262,6 +263,17 @@ source spending, numerical progress and separate governor, evaluator and human
 roles across Message/Finish releases. The final topology check still follows
 human approval. Source and regression definitions are present; required RCH
 compilation and execution remain pending.
+
+Resident native topology can also retain
+[held-out joint publication and explicit recovery qualification](docs/NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification).
+Creation installs the original full publication contract with the baseline
+committee. A confirmed-Message suffix can consume one independently selected
+qualification capsule, obtain a fresh check of its retained topology, and
+publish only after its own helper and human review. Optional policy governance
+keeps its separate role and campaign inventory. Numerical work, source allowance
+and effect charges remain on the original owner. Regression definitions include
+qualified Finish, human rejection, changed evidence and exact recovery contracts;
+required remote compilation and runtime qualification remain pending.
 
 Newly created governed native sequences can select
 [original-source topology control](docs/LIVE_TOPOLOGY_CONTROL.md#select-the-live-native-resident-service)

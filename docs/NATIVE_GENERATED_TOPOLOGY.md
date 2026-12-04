@@ -272,7 +272,8 @@ predecessor and spent work. Finish uses `--finish-after-message PREVIOUS_REQUEST
 with the preceding Message's exact recipe, a fresh request ID and another
 explicit successor topology/source pair. Finish performs no new sampling. The
 checked forms also require the original `WITNESS_PROFILE` positional argument;
-only simple witness publication is admitted by this composition.
+the original publication route retains its complete feed, fallback and held-out
+joint selection. Evaluated routes continue to require simple witness publication.
 
 ### Recovery outcomes and retained custody
 
@@ -322,9 +323,10 @@ leaves the canonical history untouched. After Fence both archive destinations
 are attempted even when evaluator startup or one export fails. Supply the
 successor pair for a later recovery.
 
-This single-request composition excludes governor, operator,
-precheck and resident-sequence selections, held-out joint publication, change
-feeds and snapshot fallback. The complete grammar rejects unsupported selections
+This single-request composition excludes governor, operator, precheck,
+resident-sequence selections and fresh credibility activation. The resident
+[held-out recovery command](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification)
+supplies that explicit qualification lifecycle. The complete grammar rejects unsupported selections
 before opening configuration, sockets or a durable owner. The original native
 services retain their independently supported combinations when topology is not
 selected.

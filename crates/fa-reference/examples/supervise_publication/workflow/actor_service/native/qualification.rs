@@ -33,6 +33,13 @@ where
     if control.checkpoint(driver, reviewer, deadline, time)? {
         return Ok(false);
     }
+    // A newly accepted activation advances authority and withdraws its old cut.
+    // Pay for fresh certification of the same retained source before a native
+    // reference or numerical work; the final post-human check remains separate.
+    // Historical activation requests already refused above cannot reach here.
+    if source.is_some() && !super::topology::certify(driver, control, reviewer, deadline, time)? {
+        return Ok(false);
+    }
     Ok(true)
 }
 

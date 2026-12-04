@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-03 · Requalify resident native publication without releasing topology custody
+
+- Admit complete publication profiles and one explicit held-out capsule during
+  anchored native Message-suffix recovery, with optional original policy
+  governance and exact paired source/history retention.
+- Certify the same source after accepted activation and before new native
+  reference or numerical work, under the original Stop, deadline and allowance.
+- Add actual joint/feed prefixes and recovered Finish, independent governor
+  inspection, human refusal, changed sources, exact contracts and capsule
+  custody cases. Preserve creation/continuation and evaluator exclusions.
+  Required remote compilation and runtime qualification remain pending.
+
 ## 2026-12-03 · Compose complete native publication contracts with original topology
 
 - Retain full publication feeds, snapshot fallback and held-out joint baseline

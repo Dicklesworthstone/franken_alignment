@@ -30,6 +30,11 @@ pub(super) fn checkpoint(root: &Root, cut: u64) -> TopologyCheckpoint {
 }
 
 pub(super) fn selection(root: &Root, config: &Config, mode: Mode, available: bool) -> mediated::Selection {
+    selection_with_publication(root, config, mode, available, None)
+}
+
+pub(super) fn selection_with_publication(root: &Root, config: &Config, mode: Mode,
+    available: bool, publication: Option<&PublicationProfile>) -> mediated::Selection {
     let open = mode.is_recovery();
     let cut = if open { 2 } else { 1 };
     let graph_path = root.0.join(format!("graph-{cut}.json"));
@@ -55,7 +60,7 @@ pub(super) fn selection(root: &Root, config: &Config, mode: Mode, available: boo
         open.then(|| root.0.join("history-1").display().to_string()),
         Some(root.0.join(format!("history-{cut}")).display().to_string()),
     ).unwrap().admit(config, open).unwrap().unwrap();
-    mediated::Selection::read(config, &path, mode, history, None).unwrap()
+    mediated::Selection::read(config, &path, mode, history, publication).unwrap()
 }
 
 #[test]
@@ -165,3 +170,6 @@ mod accounting;
 
 #[path = "mediated/governance.rs"]
 mod governance;
+
+#[path = "mediated/qualification.rs"]
+mod qualification;

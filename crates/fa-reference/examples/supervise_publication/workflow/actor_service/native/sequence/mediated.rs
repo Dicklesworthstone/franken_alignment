@@ -8,7 +8,7 @@ use super::super::{anchors as native_history, evaluation as native_evaluation, o
 use fa_reference::action::ElapsedTick;
 use std::{collections::BTreeSet, io::Write, path::{Path, PathBuf}};
 
-pub(super) const USAGE: &str = "resident native topology requires --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; recovery also requires --history-anchor INPUT and exactly one of --continue-generation or --after-message REQUEST; optional --andon SETTINGS and --evaluator-profile PEER require --evaluation-recovery FLOORS on recovery; independent governance requires --governor-profile GOVERNOR, --operator-profile OPERATOR and --tower-generation NONZERO, plus --recovery-requirements COMPLETE_INVENTORY on recovery; plain or simple witness publication only";
+pub(super) const USAGE: &str = "resident native topology requires --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; recovery also requires --history-anchor INPUT and exactly one of --continue-generation or --after-message REQUEST; complete native publication profiles are retained; optional --credibility-activation CAPSULE requires --after-message and excludes live evaluation; optional --andon SETTINGS and --evaluator-profile PEER require plain or simple-witness publication and --evaluation-recovery FLOORS on recovery; independent governance requires --governor-profile GOVERNOR, --operator-profile OPERATOR and --tower-generation NONZERO, plus --recovery-requirements COMPLETE_INVENTORY on recovery";
 
 struct Options {
     profile: PathBuf,
@@ -20,7 +20,7 @@ struct Options {
 }
 
 fn options(args: &[String], credibility: Option<&Path>) -> Result<Options, String> {
-    if credibility.is_some() || args.len() < 8 || args.len() > 28
+    if args.len() < 8 || args.len() > 28
         || args.first().map(String::as_str) != Some("serve-native-generated")
         || args[1..4].iter().any(|value| value.is_empty() || value.starts_with("--"))
     {
@@ -66,6 +66,7 @@ fn options(args: &[String], credibility: Option<&Path>) -> Result<Options, Strin
         if after.is_some() { return Err(USAGE.into()); }
         Mode::ContinueGeneration
     } else { Mode::from_after(after) };
+    super::requalification::check_mode(mode.after(), credibility)?;
     if mode.is_recovery() != input.is_some() || output.is_none() { return Err(USAGE.into()); }
     let evaluation = match (accounting, evaluator) {
         (Some(settings), Some(peer)) if recovery.is_some() == mode.is_recovery() => {
@@ -74,6 +75,7 @@ fn options(args: &[String], credibility: Option<&Path>) -> Result<Options, Strin
         (None, None) if recovery.is_none() => None,
         _ => return Err(USAGE.into()),
     };
+    if credibility.is_some() && evaluation.is_some() { return Err(USAGE.into()); }
     let governance = match (governor, operator, generation) {
         (Some(governor), Some(operator), Some(generation))
             if requirements.is_some() == mode.is_recovery() =>
@@ -92,6 +94,7 @@ pub(super) struct Selection {
     history: native_history::Selection,
     evaluation: Option<native_evaluation::Selection>,
     governance: Option<governance::Selection>,
+    credibility: Option<PathBuf>,
 }
 
 impl Selection {
@@ -100,7 +103,30 @@ impl Selection {
     {
         let topology = topology::Selection::read(config, path, mode.is_recovery(),
             Some(&history), publication)?;
-        Ok(Self { topology, history, evaluation: None, governance: None })
+        Ok(Self { topology, history, evaluation: None, governance: None, credibility: None })
+    }
+
+    /// Reserve the independently selected capsule without reading its evidence.
+    /// Only the original recovered owner may consume it at the controlled
+    /// qualification boundary, never creation, continuation or a later handoff.
+    pub(super) fn select_qualification(&mut self, config: &Config, mode: Mode, source: &Path)
+        -> Result<(), String>
+    {
+        super::requalification::check_mode(mode.after(), Some(source))?;
+        self.topology.check_mode(true)?;
+        if self.credibility.is_some() || self.evaluation.is_some() {
+            return Err("native topology qualification requires one independent capsule and no live evaluation".into());
+        }
+        self.check_files(&[source])?;
+        let mut protected = self.topology.custody_paths();
+        protected.extend([config.store.as_path(), config.source.path()]);
+        if let Some(governance) = &self.governance {
+            protected.extend([governance.paths.governor.as_path(), governance.paths.operator.as_path()]);
+            protected.extend(governance.paths.requirements.as_deref());
+        }
+        check_capsule_paths(source, &protected)?;
+        self.credibility = Some(source.to_path_buf());
+        Ok(())
     }
 
     pub(super) fn select_governance(&mut self, config: &Config, paths: GovernancePaths)
@@ -114,6 +140,9 @@ impl Selection {
     pub(super) fn select_evaluation(&mut self, config: &Config, options: native_evaluation::Options)
         -> Result<(), String>
     {
+        if self.credibility.is_some() {
+            return Err("native topology qualification does not compose live evaluation".into());
+        }
         let evaluation = options.load(config, |peer, inputs| {
             let mut forbidden = vec![operator::resolve(&config.store)?, operator::resolve(config.source.path())?,
                 operator::resolve(peer.socket_path())?];
@@ -139,6 +168,7 @@ impl Selection {
     }
 
     pub(super) fn check_files(&self, paths: &[&Path]) -> Result<(), String> {
+        if let Some(source) = &self.credibility { check_capsule_paths(source, paths)?; }
         if let Some(governance) = &self.governance { governance.check_files(paths)?; }
         if let Some(evaluation) = &self.evaluation {
             evaluation.check_topology_paths(paths)?;
@@ -180,8 +210,19 @@ impl Selection {
                 return Err("native topology input overlaps a resident service endpoint".into());
             }
         }
-        self.history.check_files(&endpoints)
+        self.check_files(&endpoints.iter().map(PathBuf::as_path).collect::<Vec<_>>())
     }
+}
+
+fn check_capsule_paths(source: &Path, paths: &[&Path]) -> Result<(), String> {
+    let source = operator::resolve(source)?;
+    for path in paths {
+        let path = operator::resolve(path)?;
+        if source.starts_with(&path) || path.starts_with(&source) {
+            return Err("native topology credibility capsule requires independent source, archive, input and endpoint custody".into());
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn command<F>(args: &[String], credibility: Option<&Path>, time: F, output: &mut impl Write)
@@ -203,6 +244,9 @@ where F: FnMut() -> ElapsedTick {
     if let Some(evaluation) = options.evaluation {
         selected.select_evaluation(&config, evaluation)?;
     }
+    if let Some(source) = credibility {
+        selected.select_qualification(&config, options.mode, source)?;
+    }
     selected.check_files(&files)?;
     if let Some(publication) = &publication {
         let inputs = publication.input_paths().iter().map(PathBuf::as_path).collect::<Vec<_>>();
@@ -211,7 +255,7 @@ where F: FnMut() -> ElapsedTick {
     let governance = selected.governance.as_ref();
     let (entries, _) = profile::load_selected_services(
         Path::new(&args[2]), &config, &peers, options.mode,
-        governance.map(|selected| &selected.operator), None, None,
+        governance.map(|selected| &selected.operator), selected.credibility.as_deref(), None,
         governance.map(|selected| &selected.governor),
         governance.and_then(|selected| selected.paths.requirements.as_deref()), None,
         &[], Some(&selected),
@@ -224,7 +268,17 @@ pub(super) fn run<F>(config: Config, entries: Vec<Entry>, peers: &PeerProfile,
     time: F, output: &mut impl Write) -> Result<(), String>
 where F: FnMut() -> ElapsedTick {
     selected.topology.check_mode(mode.is_recovery())?;
-    publication.map(PublicationProfile::simple_limits).transpose()?;
+    super::requalification::check_mode(mode.after(), selected.credibility.as_deref())?;
+    if let Some(source) = &selected.credibility {
+        check_capsule_paths(source, &[config.store.as_path(), config.source.path()])?;
+    }
+    if selected.evaluation.is_some() {
+        publication.map(PublicationProfile::simple_limits).transpose()?;
+        if selected.credibility.is_some() { return Err(USAGE.into()); }
+    }
+    if let Some(publication) = publication {
+        selected.check_files(&publication.input_paths().iter().map(PathBuf::as_path).collect::<Vec<_>>())?;
+    }
     for entry in &entries {
         if entry.precheck.is_some() { return Err(USAGE.into()); }
         selected.check_actor(&config, &entry.actor, peers, mode, publication)?;
@@ -236,7 +290,7 @@ where F: FnMut() -> ElapsedTick {
     let mut retention = selected.retention(&config)?;
     let result = super::run_retained(
         config, entries, peers, publication,
-        (mode, governance.map(|selected| &selected.operator)), None, None,
+        (mode, governance.map(|selected| &selected.operator)), selected.credibility.as_deref(), None,
         governance.map(|selected| &selected.governor), requirements.as_ref(), None,
         &mut retention, time, output,
     );
@@ -340,5 +394,29 @@ mod tests {
         }
         evaluated.extend(["--evaluation-recovery", "unexpected"].map(str::to_owned));
         assert!(options(&evaluated, None).is_err());
+    }
+
+    #[test]
+    fn topology_capsule_requires_explicit_message_recovery_and_excludes_evaluation() {
+        let args = ["serve-native-generated", "config", "sequence", "reviewer",
+            "--topology-profile", "source", "--retain-history-anchor", "new-history"]
+            .map(str::to_owned).to_vec();
+        let capsule = Some(Path::new("held-out-capsule"));
+        assert!(options(&args, capsule).is_err());
+        let mut recovery = args.clone();
+        recovery.extend(["--history-anchor", "previous", "--after-message", "92",
+            "--publication-profile", "full-joint"].map(str::to_owned));
+        assert_eq!(options(&recovery, capsule).unwrap().mode, Mode::AfterMessage(92));
+        recovery.extend(["--governor-profile", "governor", "--operator-profile", "operator",
+            "--tower-generation", "61", "--recovery-requirements", "complete-inventory"]
+            .map(str::to_owned));
+        assert!(options(&recovery, capsule).unwrap().governance.is_some());
+        recovery.extend(["--andon", "accounting", "--evaluator-profile", "auditor",
+            "--evaluation-recovery", "floors"].map(str::to_owned));
+        assert!(options(&recovery, capsule).is_err());
+        let mut continuing = args;
+        continuing.extend(["--history-anchor", "previous", "--continue-generation"]
+            .map(str::to_owned));
+        assert!(options(&continuing, capsule).is_err());
     }
 }
