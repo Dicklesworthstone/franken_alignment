@@ -1,5 +1,30 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-03 · Govern native resident publication under original topology
+
+The resident native command now connects its independent policy governor and
+paid promotion operator to the original topology custodian. Creation installs
+the selected campaign requirement atomically with source/model and optional
+evaluation/Andon contracts. Anchored suffix or interrupted-generation recovery
+requires the complete independently selected effective policy, campaign
+inventory and floors alongside the paired source/history checkpoint. The same
+sealed recovery returns fresh separate roles after one Fence and retains
+numerical work, source spending, prior output and uncertain-effect charges.
+
+Admission checks all selected endpoints and contract/archive paths, including
+the independent evaluator when configured. Later publication still requires
+fresh native review, a separate human key and the original topology check after
+that approval. Positive and causal-negative service, recovery and grammar regression
+definitions cover governed topology. The additional governed topology/evaluator
+composition has source review only. After recovering a temporary checkout,
+syntax-only parsing passed for all 16 Rust files changed across this session's
+two increments using the cached 2026-08-30 nightly formatter. This is not a
+qualified formatting or compilation result. The required remote gate attempt
+exited 127 because `rch` is unavailable; compilation, qualified formatting,
+runtime tests, Clippy and full qualification remain pending. No bead or gate
+closes. See
+[native resident topology governance](docs/NATIVE_RESIDENT_TOPOLOGY.md#independent-policy-governance).
+
 ## 2026-12-03 · Retain owned forecasts through governed prompt reset
 
 The resident learned service can retain its original owned K/V predictor and

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-03 · Connect resident native topology and policy governance
+
+- Compose original topology custody with the independent governor and paid
+  promotion operator during creation and exact anchored recovery.
+- Preserve optional independent evaluation/Andon accounting in the same
+  constructor and guarded recovery, with separate credentials and complete
+  current-policy/campaign expectations.
+- Retain original numerical/source spending, one recovery Fence and the final
+  post-human topology check; add service and grammar regression definitions.
+  Required compilation and runtime verification remain pending.
+
 ## 2026-12-03 · Compose owned prompt reset with independent governance
 
 - Admit an original owned K/V prompt-audit predictor alongside the resident

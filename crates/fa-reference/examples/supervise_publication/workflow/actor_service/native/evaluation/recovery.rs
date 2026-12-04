@@ -279,11 +279,34 @@ impl Selection {
         source: &crate::workflow::continuation::guarded::mediated::profile::History,
         anchor: &FileHistoryAnchor,
     ) -> Result<FileMediatedAndonGeneratedSourceRecovery, String> {
-        let inventory = self.policy_requirements.as_ref()
+        self.begin_mediated_selected(config, inputs, selected, source, anchor, None)
+    }
+
+    /// Live governance pins the full native guard inventory independently of
+    /// both the evaluator's floors and the paired topology/history checkpoint.
+    pub(in super::super) fn begin_mediated_selected(
+        &self,
+        config: &Config,
+        inputs: &Inputs,
+        selected: GeneratedSourceProfile,
+        source: &crate::workflow::continuation::guarded::mediated::profile::History,
+        anchor: &FileHistoryAnchor,
+        inventory: Option<&FileRecoveryRequirements>,
+    ) -> Result<FileMediatedAndonGeneratedSourceRecovery, String> {
+        let historical = self.policy_requirements.as_ref()
             .map(|requirements| requirements.requirements(config, inputs));
-        self.recovery.as_ref().ok_or(super::USAGE)?.begin_mediated_with_inventory(
-            &self.settings, config, inputs, selected, source, anchor, inventory.as_ref(),
-        )
+        if let (Some(selected), Some(historical)) = (inventory, historical.as_ref())
+            && selected != historical
+        {
+            return Err("native evaluation recovery policy selections disagree".into());
+        }
+        let recovery = self.recovery.as_ref().ok_or(super::USAGE)?;
+        match inventory.or(historical.as_ref()) {
+            Some(inventory) => recovery.begin_mediated_with_inventory(
+                &self.settings, config, inputs, selected, source, anchor, Some(inventory),
+            ),
+            None => recovery.begin_mediated(&self.settings, config, inputs, selected, source, anchor),
+        }
     }
 
     /// The same locked original source replay checks the independent anchor,

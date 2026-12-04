@@ -11,7 +11,8 @@ use crate::workflow::continuation::{
 use fa_reference::action::consequence::delivery::persistent::observed::{
     credibility::FileIndependentEvaluator,
     driver::topology::{FileDriverTopology, checkpoint::TopologyCheckpoint},
-    guarded::anchored::FileHistoryAnchor,
+    governance::campaigns::FilePolicyGovernor,
+    guarded::{FileCampaignRequirement, FileRecoveryRequirements, anchored::FileHistoryAnchor},
     mediation::FileMediationObserver,
     stream::generated::checked::source::GeneratedSourceProfile,
 };
@@ -146,6 +147,13 @@ impl Selection {
         paths
     }
 
+    /// Include the independently retained output when reserving new services.
+    pub(super) fn custody_paths(&self) -> Vec<&Path> {
+        let mut paths = self.input_paths();
+        paths.push(&self.output);
+        paths
+    }
+
     pub(super) fn check_evaluation(&self, evaluation: &evaluation::Selection) -> Result<(), String> {
         let mut paths = self.input_paths();
         paths.push(&self.output);
@@ -236,10 +244,35 @@ impl<'a> Custody<'a> {
             output: None, source: None, observer: None, fence: None })
     }
 
+    pub(super) fn input_history(&self) -> Option<&FileHistoryAnchor> {
+        self.history.input()
+    }
+
     pub(super) fn start<F>(&mut self, config: &Config, inputs: &Inputs,
         selected: GeneratedSourceProfile, evaluation: Option<&evaluation::Selection>, control: &mut Control,
         deadline: &Deadline, time: &mut F) -> Result<(FileOversight, FileHumanReviewer, Option<FileIndependentEvaluator>), String>
     where F: FnMut() -> ElapsedTick {
+        self.start_governed(config, inputs, selected, evaluation, None, None,
+            control, deadline, time).map(|(host, human, _, evaluator)| (host, human, evaluator))
+    }
+
+    /// Keep the original campaign, source and optional evaluator in the same
+    /// acknowledged native owner. Recovery uses independently selected complete
+    /// requirements; no contract is inferred from the stored journal.
+    pub(super) fn start_governed<F>(
+        &mut self, config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile,
+        evaluation: Option<&evaluation::Selection>, campaigns: Option<FileCampaignRequirement>,
+        requirements: Option<&FileRecoveryRequirements>, control: &mut Control,
+        deadline: &Deadline, time: &mut F,
+    ) -> Result<(FileOversight, FileHumanReviewer, Option<FilePolicyGovernor>, Option<FileIndependentEvaluator>), String>
+    where F: FnMut() -> ElapsedTick {
+        if requirements.is_some_and(|expected| expected.guards.campaigns != campaigns)
+            || (requirements.is_some() && matches!(&self.selection.kind, Kind::Create(_)))
+            || (campaigns.is_some()
+                && (requirements.is_some() != matches!(&self.selection.kind, Kind::Recover { .. })))
+        {
+            return Err("native topology governance requires its exact selected creation or recovery contract".into());
+        }
         match &self.selection.kind {
             Kind::Create(selection) => {
                 let mut checkpoint = || {
@@ -252,12 +285,22 @@ impl<'a> Custody<'a> {
                 let mut prepared = selection.clone().prepare(config, &mut checkpoint)?;
                 let output = prepared.take_output().ok_or(USAGE)?;
                 let graph = prepared.loaded().graph().clone();
-                let (host, roles) = match evaluation {
-                    Some(evaluation) => FileOversight::create_mediated_generated_text_stream_from_source_evaluated(
+                let (host, roles) = match (evaluation, campaigns) {
+                    (Some(evaluation), campaigns) => {
+                        let mut complete = evaluation.creation_config()?;
+                        if let Some(campaigns) = campaigns {
+                            complete = complete.with_campaigns(campaigns).map_err(debug)?;
+                        }
+                        FileOversight::create_mediated_generated_text_stream_from_source_evaluated(
+                            &config.store, config.profile.clone(), inputs.decoder.clone(),
+                            inputs.tokenizer.clone(), selected, complete, graph,
+                        )
+                    }
+                    (None, Some(campaigns)) => FileOversight::create_mediated_generated_text_stream_from_source_governed(
                         &config.store, config.profile.clone(), inputs.decoder.clone(),
-                        inputs.tokenizer.clone(), selected, evaluation.creation_config()?, graph,
+                        inputs.tokenizer.clone(), selected, campaigns, graph,
                     ),
-                    None => FileOversight::create_mediated_generated_text_stream_from_source(
+                    (None, None) => FileOversight::create_mediated_generated_text_stream_from_source(
                         &config.store, config.profile.clone(), inputs.decoder.clone(),
                         inputs.tokenizer.clone(), selected, graph,
                     ),
@@ -268,10 +311,10 @@ impl<'a> Custody<'a> {
                         "{error}; original topology source could not be bound; no complete source checkpoint retained"))),
                 });
                 self.output = Some(output);
-                Ok((host, roles.oversight.human, roles.evaluator))
+                Ok((host, roles.oversight.human, roles.oversight.policy_governor, roles.evaluator))
             }
-            Kind::Recover { .. } => self.recover(config, inputs, selected, evaluation, None,
-                control, deadline, time),
+            Kind::Recover { .. } => self.recover_governed(config, inputs, selected, evaluation,
+                requirements, None, control, deadline, time),
         }
     }
 
@@ -280,20 +323,31 @@ impl<'a> Custody<'a> {
         recorded: Option<(u64, Option<u64>)>, control: &mut Control, deadline: &Deadline,
         time: &mut F) -> Result<(FileOversight, FileHumanReviewer, Option<FileIndependentEvaluator>), String>
     where F: FnMut() -> ElapsedTick {
+        self.recover_governed(config, inputs, selected, evaluation, None, recorded,
+            control, deadline, time).map(|(host, human, _, evaluator)| (host, human, evaluator))
+    }
+
+    fn recover_governed<F>(
+        &mut self, config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile,
+        evaluation: Option<&evaluation::Selection>, requirements: Option<&FileRecoveryRequirements>,
+        recorded: Option<(u64, Option<u64>)>, control: &mut Control, deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<(FileOversight, FileHumanReviewer, Option<FilePolicyGovernor>, Option<FileIndependentEvaluator>), String>
+    where F: FnMut() -> ElapsedTick {
         let Kind::Recover { history, .. } = &self.selection.kind else { return Err(USAGE.into()); };
         if recorded.is_some() != evaluation.is_some_and(evaluation::Selection::evaluate_only) {
             return Err("historical native evaluation requires one exact recorded request".into());
         }
         let saved = history.checkpoint().ok_or(USAGE)?;
-        let (host, roles) = recovery::open(config, inputs, selected, evaluation, recorded,
-            history, self.history, &self.archive, control, deadline, time)?;
+        let (host, roles) = recovery::open_selected(config, inputs, selected, evaluation,
+            requirements, recorded, history, self.history, &self.archive, control, deadline, time)?;
         self.fence = Some(match roles.topology_observer.recovered_topology_checkpoint(&host, saved) {
             Ok(checkpoint) => checkpoint,
             Err(error) => return self.history.retain(&host, Err(format!(
                 "{}; acknowledged recovery Fence lacks a complete source checkpoint", debug(error)))),
         });
         self.observer = Some(roles.topology_observer);
-        Ok((host, roles.oversight.human, roles.evaluator))
+        Ok((host, roles.oversight.human, roles.oversight.policy_governor, roles.evaluator))
     }
 
     /// The observer stays unbound for this entire historical session. Its

@@ -461,8 +461,10 @@ selection. Interrupted-generation continuation requires both input and new
 output anchors; evaluated recovery requires both anchors under either mode.
 The other recovery selections above are required together. An original checked-publication profile can also be selected
 with `--publication-profile`; recovery must preserve its exact original witness
-and held-out joint contracts. Topology selection and the single-release command
-family remain outside this mode.
+and held-out joint contracts. The separately selected
+[topology composition](NATIVE_RESIDENT_TOPOLOGY.md#independent-policy-governance)
+uses its paired source/history custody and supports plain or simple-witness
+publication. The single-release command family retains its own grammar.
 
 ### Resume interrupted governed generation
 
@@ -1111,9 +1113,12 @@ paired regression cases use real native Message/Message/Finish publication
 around an independent policy campaign, and require a human rejection to
 preserve only the confirmed prefix.
 
-This creation selection refuses `--after-message`, `--history-anchor`, topology
-selection and single-release commands. Retaining an archive does not select or
-authorize governed native recovery. Select the complete independently supplied
+The ordinary creation grammar refuses `--after-message`, `--history-anchor`
+and single-release commands. Explicit `--topology-profile` selection instead
+uses the [governed topology service](NATIVE_RESIDENT_TOPOLOGY.md#independent-policy-governance),
+which requires paired source/history outputs and preserves its narrower
+plain/simple-witness publication contract. Retaining an archive alone does not
+select or authorize governed native recovery. Select the complete independently supplied
 current policy and campaign contract through the
 [governed recovery command](#recover-a-governed-native-sequence).
 

@@ -20,7 +20,7 @@ fn graph(generation: u64) -> String {
             &format!("\"checks\": 32, \"read_bytes\": {}", 32 * TOPOLOGY_REFRESH_READ_BYTES))
 }
 
-fn checkpoint(root: &Root, cut: u64) -> TopologyCheckpoint {
+pub(super) fn checkpoint(root: &Root, cut: u64) -> TopologyCheckpoint {
     let path = root.0.join(format!("source-{cut}"));
     let source = TopologyCheckpoint::read_trusted(&mut fs::File::open(path).unwrap(),
         MAX_TOPOLOGY_CHECKPOINT_BYTES).unwrap();
@@ -29,7 +29,7 @@ fn checkpoint(root: &Root, cut: u64) -> TopologyCheckpoint {
     source
 }
 
-fn selection(root: &Root, config: &Config, mode: Mode, available: bool) -> mediated::Selection {
+pub(super) fn selection(root: &Root, config: &Config, mode: Mode, available: bool) -> mediated::Selection {
     let open = mode.is_recovery();
     let cut = if open { 2 } else { 1 };
     let graph_path = root.0.join(format!("graph-{cut}.json"));

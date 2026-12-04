@@ -264,6 +264,40 @@ impl Selection {
         history.check_files(&paths)
     }
 
+    /// The resident topology service already checks its evaluator against every
+    /// actor and human key. Adding governance also checks the separately paid
+    /// operator and governor; neither may hold the independent evaluator role.
+    pub(super) fn check_governed_services(
+        &self,
+        config: &Config,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        selected_operator: &operator::Selection,
+        governor: &super::super::governor::Settings,
+    ) -> Result<(), String> {
+        if !selected_operator.is_governed()
+            || (selected_operator.settings.credibility_promotion.is_some()
+                && self.settings.joint.is_none())
+        {
+            return Err("native governed evaluation requires its original numerical operator and joint promotion contract".into());
+        }
+        self.peer.check_host(config, actor, reviewer, Some(&selected_operator.settings),
+            &[actor.request], self.settings.config.identity())?;
+        let evaluator = self.peer.evaluator.policy()?;
+        let peer = governor.governor;
+        if evaluator.uid() == peer.uid()
+            && evaluator.gid() == peer.gid()
+            && !matches!((evaluator.pid(), peer.pid()), (Some(a), Some(b)) if a != b)
+        {
+            return Err("native evaluator and policy governor require disjoint credential sets".into());
+        }
+        let mut paths = self.inputs.iter().map(PathBuf::as_path).collect::<Vec<_>>();
+        paths.push(self.peer.socket_path());
+        governor.check_custody_paths(&paths)?;
+        self.check_topology_paths(&[governor.socket.as_path(),
+            selected_operator.settings.socket.as_path()])
+    }
+
     pub(super) fn check_inputs(&self, paths: &[&Path]) -> Result<(), String> {
         self.peer.check_custody_paths(paths)?;
         let contracts = self.inputs.iter().map(|path| operator::resolve(path))

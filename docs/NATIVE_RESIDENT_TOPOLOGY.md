@@ -15,6 +15,58 @@ Use the same [native topology profile formats](NATIVE_GENERATED_TOPOLOGY.md) as 
 
 The service preflights all scheduled endpoints and recipe/asset paths against archive destinations. A source failure after the recovery Fence retains the acknowledged history and source checkpoint for a corrected invocation. Terminal Stop takes the same sealed recovery path. Healthy completion or refusal retains the pair after the last action. Uncertain storage cannot export a stale checkpoint.
 
+## Independent policy governance
+
+The same resident service can retain its independent policy governor alongside
+the original topology custodian. Select both the governor and its separately
+budgeted promotion operator:
+
+```sh
+supervise_publication serve-native-generated CONFIG SEQUENCE REVIEWER \
+  --topology-profile CREATE_TOPOLOGY --retain-history-anchor history-1.bin \
+  --governor-profile GOVERNOR --operator-profile OPERATOR --tower-generation 41
+```
+
+The governor's exact campaign requirement is installed with the source, decoder
+and topology in the first acknowledged image. The operator does not supply
+campaign approval, and neither role supplies the human publication key. A paid
+policy promotion retains the source allowance and original numerical work.
+Every later release still needs fresh source evidence, helper review, a separate
+human decision and the original final topology check after that decision.
+
+Recovery also requires the complete independently selected current policy,
+campaign inventory and history floors:
+
+```sh
+supervise_publication serve-native-generated CONFIG SUFFIX REVIEWER \
+  --after-message 92 --topology-profile RECOVER_TOPOLOGY \
+  --history-anchor history-1.bin --retain-history-anchor history-2.bin \
+  --governor-profile GOVERNOR --operator-profile OPERATOR --tower-generation 42 \
+  --recovery-requirements RECOVERY_REQUIREMENTS
+```
+
+Use `--continue-generation` instead of `--after-message` for an original
+unsubmitted generation. The existing
+[`fa.native-recovery-requirements/1` format](RESIDENT_NATIVE_PUBLICATION.md#independently-retained-recovery-requirements)
+must match the selected governor and exact effective policy. The original
+bootstrap policy remains in `CONFIG`. Recovery checks this inventory and the
+paired source/history checkpoint before its sole Fence returns fresh governor,
+human and topology roles. Missing or changed requirements cannot select an
+unguarded opener. Confirmed output, numerical work, source spending and
+uncertain effects remain retained.
+
+Governance can also retain the independent evaluator described below. Creation
+installs all selected contracts together; recovery additionally requires its
+original `--evaluation-recovery` floors. Evaluator, governor, operator and
+publication credentials remain independently checked. All selected contract,
+archive and scheduled service paths are checked for overlap before live startup.
+Authenticated Stop retains priority during recovery and throughout the sequence.
+
+The new service regression definitions cover governed topology creation,
+promotion and recovery. The additional governed topology/evaluator combination
+has received source review only. Compilation and execution remain pending for
+all of these changes.
+
 ### Independent evaluation and Andon accounting
 
 Select the evaluator when creating the original store. The following invocation
@@ -47,7 +99,8 @@ progress and retained evaluator cases. The new evaluator can assess an earlier
 undecided case while a later Message or Finish still requires human approval.
 
 Both publication modes support the ordinary stream and simple witness files.
-Governor, numerical operator, precheck and credential-activation selections
-remain outside this composition.
+Governance requires its paired governor and promotion operator selections.
+Standalone numerical operator, precheck, credential-activation and held-out
+joint-publication selections remain outside this topology composition.
 
 The service regressions exercise three real actor/reviewer exchanges, loss of the topology source during the second review, retained-prefix Finish recovery, missing next source, a future socket collision, the evaluated prefix and Finish, continued pending generation and authenticated Stop during evaluated recovery. They use fixture weights and helper programs. Required remote execution remains pending.

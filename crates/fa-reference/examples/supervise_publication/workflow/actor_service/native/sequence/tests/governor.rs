@@ -7,6 +7,8 @@ mod continuation_tests;
 mod recovery_tests;
 #[path = "governor/andon.rs"]
 mod andon_tests;
+#[path = "governor/topology.rs"]
+mod topology_tests;
 
 use super::*;
 use crate::workflow::actor_service::{governor as live_governor, operator as live_operator};
@@ -354,6 +356,7 @@ fn selections(
         r#"{{"schema":"fa.tower-operator-service/1","scope":{scope},"socket":{},"supervisor":{principal},"operator":{principal},"candidate_limit":1,"connection_limit":1,"exchange_limit":8,"runtime_ms":15000,"poll_ms":1,"inspection_queries":0,"explanation_queries":0,"explanation_replay_events":0,"explanation_disclosure":"none","policy_promotion":{{"queries":2,"max_replay_events":4096,"numerical_replay_events":4096,"authority":"promote_approved_policy"}}}}"#,
         live_governor::protocol::quote(root.0.join("operator.sock").to_str().unwrap()),
     );
+    fs::write(root.0.join("operator.json"), &operator).unwrap();
     (
         live_governor::Settings::decode(governor.as_bytes()).unwrap(),
         operator::Selection::new_governed(

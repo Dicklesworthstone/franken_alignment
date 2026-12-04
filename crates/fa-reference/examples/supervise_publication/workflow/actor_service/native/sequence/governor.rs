@@ -8,7 +8,9 @@ pub(super) mod requirements;
 use super::super::{Config, PeerProfile, Profile, PublicationProfile, exact_precheck, operator};
 use super::{Inputs, Mode, anchors};
 pub(super) use crate::workflow::actor_service::governor::Settings;
-use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileRecoveryRequirements;
+use fa_reference::action::consequence::delivery::persistent::observed::guarded::{
+    FileRecoveryRequirements, anchored::FileHistoryAnchor,
+};
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
@@ -154,12 +156,13 @@ pub(super) fn check_selected(
     Ok(())
 }
 
-/// Expectations are selected data. Validate the service's entire supported
-/// inventory, including absent roles, before time, sockets or numerical replay.
-pub(super) fn check_recovery(
+/// Validate every selected guard before time, sockets or numerical replay.
+/// A mediated owner holds the same independent anchor beside its topology
+/// checkpoint; the representation of custody never changes the inventory.
+pub(super) fn check_recovery_anchored(
     governor: Option<&Settings>,
     expected: Option<&FileRecoveryRequirements>,
-    history: Option<&anchors::Selection>,
+    history: Option<&FileHistoryAnchor>,
     config: &Config,
     inputs: &Inputs,
 ) -> Result<(), String> {
@@ -167,7 +170,7 @@ pub(super) fn check_recovery(
         return Ok(());
     };
     let governor = governor.ok_or("native recovery requirements lack governor custody")?;
-    if history.and_then(anchors::Selection::input).is_none() {
+    if history.is_none() {
         return Err(
             "native governed recovery requires an independently selected history anchor".into(),
         );

@@ -59,9 +59,9 @@ pub(in super::super) fn begin_original(
     begin_original_with_inventory(config, inputs, selected, source, anchor, None)
 }
 
-/// A historical disposition can independently pin a directly replaced policy
-/// and additional rollback floors. The original sealed cursor checks every
-/// guard, including the absence of campaigns for this mediated profile.
+/// The independent inventory pins the exact effective policy, campaigns and
+/// rollback floors. The original sealed cursor checks every guard; ungoverned
+/// selection continues to require the absence of campaigns.
 pub(in super::super) fn begin_original_with_inventory(
     config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile, source: &History,
     anchor: &fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor,
@@ -87,8 +87,9 @@ pub(in super::super) fn begin_original_with_inventory(
     ).and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal())).map_err(debug)
 }
 
-pub(super) fn open<F>(config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile,
-    evaluation: Option<&evaluation::Selection>, recorded: Option<(u64, Option<u64>)>,
+pub(super) fn open_selected<F>(config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile,
+    evaluation: Option<&evaluation::Selection>, inventory: Option<&FileRecoveryRequirements>,
+    recorded: Option<(u64, Option<u64>)>,
     source: &History, history: &anchors::Selection,
     output: &AcknowledgedOutput, control: &mut Control, deadline: &Deadline, time: &mut F)
     -> Result<(FileOversight, FileMediatedRoles), String>
@@ -98,8 +99,13 @@ where F: FnMut() -> ElapsedTick {
     let saved = source.checkpoint().ok_or("native topology recovery requires an exact source checkpoint")?;
     let identity = std::fs::canonicalize(&config.store).map_err(debug)?;
     let mut recovery = match evaluation {
-        Some(evaluation) => Cursor::Evaluated(evaluation.begin_mediated(config, inputs, selected, source, anchor)?),
-        None => Cursor::Original(begin_original(config, inputs, selected, source, anchor)?),
+        Some(evaluation) => Cursor::Evaluated(match inventory {
+            Some(inventory) => evaluation.begin_mediated_selected(
+                config, inputs, selected, source, anchor, Some(inventory))?,
+            None => evaluation.begin_mediated(config, inputs, selected, source, anchor)?,
+        }),
+        None => Cursor::Original(begin_original_with_inventory(
+            config, inputs, selected, source, anchor, inventory.cloned())?),
     };
     let total = recovery.progress().total_events;
     // A genuine later journal may include more source work. The retained pair

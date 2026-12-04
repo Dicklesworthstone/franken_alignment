@@ -582,10 +582,12 @@ where
             history.check_files(&files)?;
         }
     }
-    governor::check_recovery(
+    governor::check_recovery_anchored(
         selected_governor,
         requirements,
-        history,
+        history.and_then(anchors::Selection::input).or_else(|| {
+            retention.topology.as_ref().and_then(topology::Custody::input_history)
+        }),
         &config,
         &entries[0].inputs,
     )?;
@@ -666,10 +668,11 @@ where
     let evaluator_peer = accounting.map(|selected| selected.evaluator)
         .or_else(|| retention.evaluation.map(|selected| &selected.peer));
     let (mut host, reviewer, governor_role, evaluator_role) = if let Some(custody) = &mut retention.topology {
-        let (host, reviewer, evaluator) = custody.start(
-            &config, &first.inputs, selected, retention.evaluation, &mut control, &first_deadline, &mut time,
-        )?;
-        (host, reviewer, None, evaluator)
+        custody.start_governed(
+            &config, &first.inputs, selected, retention.evaluation,
+            selected_governor.map(governor::Settings::campaign_requirement), requirements,
+            &mut control, &first_deadline, &mut time,
+        )?
     } else if let Some(accounting) = accounting {
         let (host, reviewer, governor, evaluator) = match accounting.recovery {
             Some(recovery) => {

@@ -253,6 +253,16 @@ new inference; Stop is live before recovery grants live custody. Regression sour
 actual fixture inference, cumulative frames, later rejection, Stop, source loss
 and final witness changes; required RCH execution qualification remains pending.
 
+Resident native publication also combines [topology checks with independent
+policy governance](docs/NATIVE_RESIDENT_TOPOLOGY.md#independent-policy-governance).
+Creation installs the exact campaign and optional evaluation accounting with the
+original source and decoder; anchored recovery requires the complete selected
+policy/campaign inventory plus paired source/history custody. One owner retains
+source spending, numerical progress and separate governor, evaluator and human
+roles across Message/Finish releases. The final topology check still follows
+human approval. Source and regression definitions are present; required RCH
+compilation and execution remain pending.
+
 Native creation and explicitly anchored remaining sequences can select [live independent evaluation and Andon
 accounting](docs/RESIDENT_NATIVE_PUBLICATION.md#independent-live-evaluation-and-andon-accounting)
 with paired `--andon` and `--evaluator-profile` profiles and a new
