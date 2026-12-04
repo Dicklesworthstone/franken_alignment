@@ -1,8 +1,10 @@
 //! One original-source opportunity before the first selected native Message.
 //! Admission and the live owner are checked separately; no source or work is replaced.
-use super::{Entry, FileOversight, FileSupervisedDriver, Mode, Release, operator, debug};
+use super::{Entry, Error, FileOversight, FileSupervisedDriver, FileTextGenerationCommand,
+    JournalError, Mode, Release, operator, debug};
 use fa_reference::action::consequence::activation::monitor::decoder::MonitoringStatus;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::FileDriverPhase;
+use fa_reference::action::consequence::oversight::decoder_host::HostedDecoderInspection;
 
 pub(super) fn check_selection(
     mode: Mode, first: Release, has_topology: bool,
@@ -31,18 +33,79 @@ pub(super) fn check_selection(
 pub(super) fn check_recovered_boundary(
     selected: Option<&operator::Selection>, host: &FileOversight,
     first: &Entry, mode: Mode,
-) -> Result<(), String> {
+) -> Result<Option<RecoveryBoundary>, String> {
     let Some(control) = selected.and_then(|operator| operator.settings.topology_control.as_ref())
-        else { return Ok(()); };
-    if !mode.is_recovery() { return Ok(()); }
+        else { return Ok(None); };
+    if !mode.is_recovery() { return Ok(None); }
     let Mode::AfterMessage(after) = mode else {
         return Err("native recovered topology control requires an explicit confirmed Message".into());
     };
     if first.release != Release::Message || after == 0 {
         return Err("native recovered topology control requires a new Message after its confirmed predecessor".into());
     }
-    super::super::continuation::prepare(host, first.actor.request, &first.inputs, after)?;
-    check_decoder_boundary(host, control.pause_after_sampled_draws, true)
+    let (_, command) = super::super::continuation::prepare(host, first.actor.request, &first.inputs, after)?;
+    check_decoder_boundary(host, control.pause_after_sampled_draws, true)?;
+    let boundary = RecoveryBoundary { after, request: first.actor.request, command,
+        numerical: host.decoder_inspection().map_err(debug)?.numerical };
+    boundary.check_host(host)?;
+    Ok(Some(boundary))
+}
+
+/// Retain the same original continuation across source binding, certification
+/// and the quiet control opportunity. Source/journal epochs may advance; the
+/// numerical owner, complete work counters and prepared command must not.
+pub(in super::super) struct RecoveryBoundary {
+    after: u64,
+    request: u64,
+    command: FileTextGenerationCommand,
+    numerical: HostedDecoderInspection,
+}
+
+impl RecoveryBoundary {
+    fn check_host(&self, host: &FileOversight) -> Result<(), String> {
+        check_decoder_boundary(host, self.numerical.sampled_draws, true)?;
+        if host.decoder_inspection().map_err(debug)?.numerical != self.numerical {
+            return Err("native recovered topology control changed its original numerical predecessor".into());
+        }
+        match host.request_status(self.request) {
+            Err(JournalError::Contract(Error::Missing)) => {}
+            Ok(_) => return Err("native recovered topology control cannot reuse a recorded actor request".into()),
+            Err(error) => return Err(debug(error)),
+        }
+        let current = host.prepare_decoder_text_continuation(
+            self.after, self.command.id(), self.command.request().clone(),
+        ).map_err(debug)?;
+        if current != self.command {
+            return Err("native recovered topology control changed the original confirmed continuation".into());
+        }
+        Ok(())
+    }
+
+    pub(in super::super) fn check_owner(
+        &self, driver: &FileSupervisedDriver, sampled_draws: u64, mode: Mode,
+    ) -> Result<(), String> {
+        check_owner(driver, sampled_draws, mode)?;
+        if mode != Mode::AfterMessage(self.after) || sampled_draws != self.numerical.sampled_draws {
+            return Err("native recovered topology control belongs to another original boundary".into());
+        }
+        let host = driver.supervisor().host().map_err(debug)?;
+        self.check_host(&host)
+    }
+
+    /// The original continuation rechecks this SAME command before committing
+    /// its intent. Stop, fresh evidence and explicit resume still precede work.
+    pub(super) fn prepared(
+        &self, host: &FileOversight, entry: &Entry, previous: Option<u64>,
+    ) -> Result<(u64, FileTextGenerationCommand), String> {
+        if previous != Some(self.after) || entry.release != Release::Message
+            || entry.actor.request != self.request || entry.inputs.generation != self.command.id()
+            || &entry.inputs.request != self.command.request()
+        {
+            return Err("native recovered topology boundary belongs to a different original continuation".into());
+        }
+        self.check_host(host)?;
+        Ok((self.after, self.command.clone()))
+    }
 }
 
 /// The driver has not accepted the next actor request. Creation retains an

@@ -295,6 +295,25 @@ impl Settings {
         self.check_host_roles(config, actor, reviewer, operator, requests, 2)
     }
 
+    /// An explicitly anchored native Message suffix keeps its independently
+    /// funded governor and full remaining schedule beside the original source.
+    pub(crate) fn check_generated_topology_recovery_host(
+        &self,
+        config: &Config,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        operator: &operator::Settings,
+        requests: &[u64],
+    ) -> Result<(), String> {
+        if self.numerical_replay.is_none() {
+            return Err(
+                "native governor requires its own explicit numerical replay allowance".into(),
+            );
+        }
+        operator.check_governed_generated_topology_operator()?;
+        self.check_host_roles(config, actor, reviewer, operator, requests, 1)
+    }
+
     /// An explicitly recovered native owner may retain only one new Message or
     /// Finish. Its role separation, scope and finite numerical work stay exact.
     pub(crate) fn check_generated_recovery_host(

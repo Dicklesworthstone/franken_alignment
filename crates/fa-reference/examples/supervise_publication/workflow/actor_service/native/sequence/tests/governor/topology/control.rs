@@ -11,6 +11,9 @@ use fa_reference::action::consequence::delivery::persistent::{
 };
 use std::sync::atomic::AtomicU64;
 
+#[path = "control/recovered.rs"]
+mod recovered;
+
 const SOURCE_OPERATION: u64 = 1801;
 const SUCCESSOR: u64 = 7;
 const CONTROL_CHILD_ROOT: &str = "FA_NATIVE_TOPOLOGY_GOVERNOR_ROOT";
@@ -177,7 +180,7 @@ fn native_topology_refresh_and_frozen_rebind_publish_only_after_current_source_a
         });
         let governor_pid = child.as_ref().map_or_else(
             || std::process::id().checked_add(10_000).unwrap(), |child| child.0.id());
-        let (_, _, selected_operator) = selected_control_for(&root, &config, &entries[0].actor, governor_pid);
+        let _ = selected_control_for(&root, &config, &entries[0].actor, governor_pid);
         let reader = Reader::new(&config, &entries[0]);
         let args = command_arguments(&root, &config, &entries, Mode::Create, u64::from(rebound));
         let mut output = Output::new(&entries);
@@ -195,7 +198,8 @@ fn native_topology_refresh_and_frozen_rebind_publish_only_after_current_source_a
         let human_socket = peers.socket(REQUESTS[0]);
         let check_governor = child.is_some();
         let peer = thread::spawn(move || {
-            let mut socket = operator_tests::connect(&selected_operator.settings);
+            let settings = live_operator::Settings::read(&directory.join("operator.json")).unwrap();
+            let mut socket = operator_tests::connect(&settings);
             let requested = if rebound { FileTopologyAction::Rebind { selection: SUCCESSOR } }
                 else { FileTopologyAction::Refresh };
             let (action, before) = await_window(&mut socket, scope, requested);
@@ -295,7 +299,7 @@ fn native_topology_stop_or_missing_source_after_rebind_prevents_sampling_and_ret
         let root = Root::new();
         let (mut config, entries, peers) = selected(&root, true);
         config.profile.delivery.total = 4096;
-        let (_, _, selected_operator) = selected_control(&root, &config, &entries[0].actor);
+        let _ = selected_control(&root, &config, &entries[0].actor);
         let reader = Reader::new(&config, &entries[0]);
         let profiles = entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
         let args = command_arguments(&root, &config, &entries, Mode::Create, 1);
@@ -308,7 +312,8 @@ fn native_topology_stop_or_missing_source_after_rebind_prevents_sampling_and_ret
         let directory = root.0.clone();
         let scope = entries[0].actor.scope;
         let peer = thread::spawn(move || {
-            let mut socket = operator_tests::connect(&selected_operator.settings);
+            let settings = live_operator::Settings::read(&directory.join("operator.json")).unwrap();
+            let mut socket = operator_tests::connect(&settings);
             let (action, before) = await_window(&mut socket, scope,
                 FileTopologyAction::Rebind { selection: SUCCESSOR });
             epoch.store(before.authority_epoch, Ordering::Release);

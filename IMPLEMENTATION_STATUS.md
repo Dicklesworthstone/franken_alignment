@@ -1,5 +1,36 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-04 · Make governed native topology recovery reachable and retain its exact continuation
+
+The confirmed-Message topology recovery path now passes the governor's actual
+CLI and direct-call admission. A leftover creation-only condition rejected all
+such recovery, and the shared creation schedule check also required two requests.
+The recovery-specific check accepts an explicit singleton Message suffix with
+complete current recovery requirements while retaining the original independent
+credentials, numerical replay allowance, audience and unique request schedule.
+
+The service captures the original prepared continuation and complete numerical
+inspection before source binding or live role startup. It checks that same
+witness before opening the source opportunity and passes the same command into
+the original continuation. The existing confirmed/open stream, no-pending-work
+and exact draw-count checks remain. Governor and evaluator callbacks are quiet
+while the initial opportunity is Armed and Open; Stop and finite transport remain
+live. No source change can replace the confirmed prefix or replenish its work.
+
+All concurrently added native recovery regressions remain. Additional cases
+exercise recovered Message/Finish with real separate governor/evaluator
+processes, unchanged listener identities and finite grants, fresh human sessions,
+original numerical/source spending and paired successor retention. Refusals cover
+wrong frontiers, old Message predecessors, changed policy, human rejection and
+Stop/source loss between withdrawal and verification. The shared admission test
+pairs the singleton success with invalid schedules, missing work and overlapping
+credentials. Existing assertions have not been weakened.
+
+Independent source review and whitespace checks passed. All ten changed Rust
+files passed syntax-only parsing. The exact-revision remote gate remains blocked
+by missing RCH; compilation, qualified formatting, runtime tests and Clippy remain
+pending. No bead or production gate closes.
+
 ## 2026-12-04 · Restore transfer of complete frozen operator settings
 
 Prepared topology configuration made the enclosing operator settings non-`Send`

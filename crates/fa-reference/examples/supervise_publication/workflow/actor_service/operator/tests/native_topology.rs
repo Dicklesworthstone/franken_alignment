@@ -137,3 +137,40 @@ fn native_topology_governor_keeps_independent_work_credentials_and_resident_sche
     assert_eq!(fixture.files(), files);
     assert!(!governor.socket.exists() && !operator.socket.exists());
 }
+
+#[test]
+fn recovered_native_topology_governor_keeps_independent_work_and_exact_remaining_schedule() {
+    let fixture = Fixture::new(1, 0);
+    let mut operator = selected(&fixture);
+    operator.topology_control.as_mut().unwrap().pause_after_sampled_draws = 2;
+    let governor = governor(&fixture);
+    let files = fixture.files();
+    let requests = [fixture.actor.request];
+    governor.check_generated_topology_recovery_host(
+        &fixture.config, &fixture.actor, &fixture.reviewer, &operator, &requests,
+    ).unwrap();
+    assert!(governor.check_generated_topology_host(
+        &fixture.config, &fixture.actor, &fixture.reviewer, &operator, &requests,
+    ).is_err());
+    assert!(governor.check_generated_recovery_host(
+        &fixture.config, &fixture.actor, &fixture.reviewer, &operator, &requests,
+    ).is_err());
+    for schedule in [vec![], vec![0], vec![fixture.actor.request + 1],
+        vec![fixture.actor.request, fixture.actor.request]] {
+        assert!(governor.check_generated_topology_recovery_host(
+            &fixture.config, &fixture.actor, &fixture.reviewer, &operator, &schedule,
+        ).is_err());
+    }
+    let mut unpaid = governor.clone();
+    unpaid.numerical_replay = None;
+    assert!(unpaid.check_generated_topology_recovery_host(
+        &fixture.config, &fixture.actor, &fixture.reviewer, &operator, &requests,
+    ).is_err());
+    let mut overlapping = governor.clone();
+    overlapping.governor = operator.operator;
+    assert!(overlapping.check_generated_topology_recovery_host(
+        &fixture.config, &fixture.actor, &fixture.reviewer, &operator, &requests,
+    ).is_err());
+    assert_eq!(fixture.files(), files);
+    assert!(!governor.socket.exists() && !operator.socket.exists());
+}

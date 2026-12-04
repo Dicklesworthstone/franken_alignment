@@ -420,6 +420,9 @@ recovered decoder's actual cumulative sampled draws, rather than restarting the
 count at zero. The complete original/current policy and campaign expectations
 remain mandatory. The grant funds one operation and its own finite queries;
 it does not add source checks, numerical work, effect units or invocation time.
+The remaining schedule may contain a single Message. Recovery uses its own
+minimum schedule length while retaining the governor's independent numerical
+allowance, credentials and complete unique request inventory.
 
 Before next-source acquisition or live role startup, the original confirmed
 Message continuation verifies the predecessor receipt, stream and numerical
@@ -428,12 +431,17 @@ without a pending generation or reservation. The stream must remain open with
 equal confirmed and published prefixes and no unresolved release. A mismatch
 retains the acknowledged recovery Fence pair without reading the next source
 or sampling output. The live opportunity checks the same boundary again.
+The service retains the actual prepared continuation command and complete
+numerical inspection across source binding and certification. After control it
+checks that same witness and submits that original command to continuation;
+another preparation cannot substitute a changed numerical predecessor.
 
 Refresh or Rebind then uses the already retained source custodian. A successful
 rebind withdraws the old cut and yields before fresh successor certification;
 Stop remains live between the two. The operator, governor and optional evaluator
 retain their original finite lifetimes, with other journal-changing role work
-deferred during the quiet window. Frozen successor declarations are retained
+deferred while the initial opportunity is Armed and while its quiet window is
+Open. Frozen successor declarations are retained
 from admission, and later export records the actual acknowledged successor.
 After completion, the remaining Message still needs new native/helper review,
 its independent human decision and the final source check. Later releases do
@@ -447,6 +455,12 @@ cases cover a lost source after approval, exact draw mismatches, unsupported
 modes, Stop and source loss between rebind and certification, and exhaustion of
 the original five-check allowance without starting another generation. A cached
 operation retry preserves the canonical journal and spent work.
+
+Additional regressions recover a Message and Finish with separate governor and
+evaluator processes. They withhold each fresh human key, retain listener identity
+and original grants, and read back the original numerical work, source allowance,
+confirmed prefix and all independent labels. The singleton admission regression
+also preserves schedule, credential and separately funded replay requirements.
 
 This native service composition is subject to the same source, authority and
 verification limits stated above. Source review and dated formatter syntax

@@ -769,8 +769,13 @@ where
         // Inspect the complete suffix before a source read, fresh qualification,
         // reference output or numerical command can start new work.
         recovered::preflight(&host, &entries, mode, first_deadline.logical)?;
-        live_topology::check_recovered_boundary(selected_operator, &host, first, mode)?;
     }
+    // Retain the original continuation and complete numerical work across
+    // source binding/control; a later preparation cannot substitute another
+    // numerical predecessor after this acknowledged recovery Fence.
+    let recovered_topology = live_topology::check_recovered_boundary(
+        selected_operator, &host, first, mode,
+    )?;
     requalification::check_epoch(first.precheck.as_ref(), &host, credibility.is_some())?;
     if credibility.is_none() {
         host.check_credibility().map_err(debug)?;
@@ -882,7 +887,7 @@ where
             }
             if index == 0
                 && !control.topology_opportunity(&mut driver, &reviewer, &deadline,
-                    config.timing.poll_ms, mode, &mut time)?
+                    config.timing.poll_ms, (mode, recovered_topology.as_ref()), &mut time)?
             {
                 return Ok(());
             }
@@ -915,6 +920,7 @@ where
                 entry,
                 previous,
                 index == 0 && mode == Mode::ContinueGeneration,
+                if index == 0 { recovered_topology.as_ref() } else { None },
                 if index == 0 { credibility } else { None },
                 EntryServices {
                     control: &mut control,
@@ -1105,6 +1111,7 @@ where
         entry,
         previous,
         false,
+        None,
         credibility,
         services,
         time,
@@ -1118,6 +1125,7 @@ fn execute_entry_selected<F>(
     entry: &Entry,
     previous: Option<u64>,
     resume_generation: bool,
+    recovered_topology: Option<&live_topology::RecoveryBoundary>,
     credibility: Option<&Path>,
     services: EntryServices<'_>,
     time: &mut F,
@@ -1140,7 +1148,9 @@ where
         // A selected activation has one checked successor epoch. Every other
         // handoff uses the actual retained epoch; neither rewrites a disclosure.
         requalification::check_epoch(entry.precheck.as_ref(), &host, credibility.is_some())?;
-        match (entry.release, previous) {
+        if let Some(recovered) = recovered_topology {
+            Some(recovered.prepared(&host, entry, previous)?)
+        } else { match (entry.release, previous) {
             (Release::Message, Some(after)) => Some(continuation::prepare(
                 &host,
                 entry.actor.request,
@@ -1165,7 +1175,7 @@ where
             (Release::Finish, None) => {
                 return Err("native sequence Finish needs its original Message".into());
             }
-        }
+        } }
     };
     if !qualification::prepare(
         driver,

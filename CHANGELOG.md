@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-04 · Admit governed native topology recovery with exact continuation custody
+
+- Fix the remaining governor admission check that rejected every recovered
+  topology-control sequence. Admit a complete confirmed-Message recovery with
+  even one remaining Message while retaining independent roles and work limits.
+- Carry the original continuation command and complete numerical inspection
+  through source binding, certification and control. Defer governor/evaluator
+  callbacks while the initial boundary is Armed as well as Open.
+- Preserve all upstream recovery cases and add recovered Message/Finish with
+  real independent governor/evaluator sessions, fresh human keys and exact
+  failure retention. Required remote compilation and runtime remain pending.
+
 ## 2026-12-04 · Preserve frozen topology configuration across service threads
 
 - Share immutable graph declarations through `Arc` so complete prepared operator

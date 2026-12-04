@@ -68,7 +68,9 @@ impl Control {
     pub(super) fn checkpoint_evaluator(&mut self, driver: &mut FileSupervisedDriver) {
         // A queued source-control operation owns an exact predecessor until its
         // separate fresh certification turn. Keep the same evaluator quiet.
-        if self.operator.as_ref().is_some_and(Service::topology_control_open) {
+        if self.operator.as_ref().is_some_and(|service|
+            service.topology_control_boundary().is_some() || service.topology_control_open())
+        {
             return;
         }
         if let Some(evaluator) = &mut self.evaluator {
@@ -81,12 +83,22 @@ impl Control {
     /// operations run here; deadline observations never stamp the owner.
     pub(super) fn topology_opportunity<F>(
         &mut self, driver: &mut FileSupervisedDriver, reviewer: &FileHumanReviewer,
-        deadline: &Deadline, poll_ms: u64, mode: super::sequence::Mode, time: &mut F,
+        deadline: &Deadline, poll_ms: u64,
+        frontier: (super::sequence::Mode, Option<&super::sequence::live_topology::RecoveryBoundary>),
+        time: &mut F,
     ) -> Result<bool, String>
     where F: FnMut() -> ElapsedTick {
         let Some(boundary) = self.operator.as_ref().and_then(Service::topology_control_boundary)
             else { return Ok(true); };
-        super::sequence::live_topology::check_owner(driver, boundary, mode)?;
+        let (mode, recovered) = frontier;
+        if let Some(recovered) = recovered {
+            recovered.check_owner(driver, boundary, mode)?;
+        } else {
+            if mode.is_recovery() {
+                return Err("native recovered topology control lost its original continuation witness".into());
+            }
+            super::sequence::live_topology::check_owner(driver, boundary, mode)?;
+        }
         self.operator.as_mut().ok_or("native topology operator is missing")?
             .open_topology_control(driver)?;
         loop {
@@ -142,7 +154,14 @@ impl Control {
             return Ok(true);
         }
         if let Some(operator) = &mut self.operator {
-            operator.checkpoint_driver(driver);
+            // Native source control opens immediately after initial source
+            // certification. Keep the same governor quiet during Armed as
+            // well as Open, preserving its finite service and current roles.
+            if operator.topology_control_boundary().is_some() {
+                operator.checkpoint();
+            } else {
+                operator.checkpoint_driver(driver);
+            }
         }
         if self.stop.native_stop(driver, time)? {
             if let Some(evaluator) = &mut self.evaluator {

@@ -277,12 +277,18 @@ pub(super) fn check_with_recovery(
     }
     for (actor, precheck) in entries {
         if operator.is_topology_control() {
-            if mode != Mode::Create {
-                return Err("native topology control requires governed resident creation".into());
+            if mode.is_recovery() {
+                if !recovery || !matches!(mode, Mode::AfterMessage(after) if after != 0) {
+                    return Err("native topology recovery requires complete governed confirmed-Message custody".into());
+                }
+                governor.check_generated_topology_recovery_host(
+                    config, actor, peers, &operator.settings, &requests,
+                )?;
+            } else {
+                governor.check_generated_topology_host(
+                    config, actor, peers, &operator.settings, &requests,
+                )?;
             }
-            governor.check_generated_topology_host(
-                config, actor, peers, &operator.settings, &requests,
-            )?;
         } else if recovery {
             governor.check_generated_recovery_host(
                 config,

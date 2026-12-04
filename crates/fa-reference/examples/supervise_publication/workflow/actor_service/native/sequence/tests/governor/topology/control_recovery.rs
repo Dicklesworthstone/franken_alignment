@@ -208,7 +208,7 @@ fn recovered_native_source_refresh_and_rebind_keep_spending_and_require_fresh_hu
         let old = reader.publication();
         let old_progress = reader.progress(8);
         let old_numerical = old_progress.numerical.numerical.clone();
-        let selected = recovered_settings(&root, &config, &suffix[0], &before, 4);
+        let _ = recovered_settings(&root, &config, &suffix[0], &before, 4);
         let args = command_arguments(
             &root,
             &config,
@@ -229,7 +229,8 @@ fn recovered_native_source_refresh_and_rebind_keep_spending_and_require_fresh_hu
         let scope = suffix[0].actor.scope;
         let human_socket = peers.socket(REQUESTS[2]);
         let peer = thread::spawn(move || {
-            let mut socket = operator_tests::connect(&selected.settings);
+            let settings = live_operator::Settings::read(&directory.join("operator.json")).unwrap();
+            let mut socket = operator_tests::connect(&settings);
             let kind = if rebound {
                 FileTopologyAction::Rebind {
                     selection: SUCCESSOR,
@@ -502,7 +503,7 @@ fn recovered_native_rebind_yields_to_stop_or_source_loss_before_new_sampling() {
         let before = mediation::checkpoint(&root, 1);
         let old = reader.publication();
         let numerical = reader.progress(8).numerical.numerical;
-        let selected = recovered_settings(&root, &config, &suffix[0], &before, 4);
+        let _ = recovered_settings(&root, &config, &suffix[0], &before, 4);
         let args = command_arguments(
             &root,
             &config,
@@ -521,7 +522,8 @@ fn recovered_native_rebind_yields_to_stop_or_source_loss_before_new_sampling() {
         let directory = root.0.clone();
         let scope = suffix[0].actor.scope;
         let peer = thread::spawn(move || {
-            let mut socket = operator_tests::connect(&selected.settings);
+            let settings = live_operator::Settings::read(&directory.join("operator.json")).unwrap();
+            let mut socket = operator_tests::connect(&settings);
             let response = await_window(
                 &mut socket,
                 scope,
@@ -622,7 +624,7 @@ fn recovered_native_source_opportunity_cannot_refill_the_original_lifetime_allow
     assert_eq!(before.work().checks, 4);
     let old = reader.publication();
     let numerical = reader.progress(8).numerical.numerical;
-    let selected = recovered_settings(&root, &config, &suffix[0], &before, 4);
+    let _ = recovered_settings(&root, &config, &suffix[0], &before, 4);
     let args = command_arguments(
         &root,
         &config,
@@ -633,9 +635,11 @@ fn recovered_native_source_opportunity_cannot_refill_the_original_lifetime_allow
     let exhausted = Arc::new(AtomicBool::new(false));
     let finished = Arc::new(AtomicBool::new(false));
     let (seen, done) = (Arc::clone(&exhausted), Arc::clone(&finished));
+    let directory = root.0.clone();
     let scope = suffix[0].actor.scope;
     let peer = thread::spawn(move || {
-        let mut socket = operator_tests::connect(&selected.settings);
+        let settings = live_operator::Settings::read(&directory.join("operator.json")).unwrap();
+        let mut socket = operator_tests::connect(&settings);
         let response = await_window(&mut socket, scope, FileTopologyAction::Refresh);
         let value = operator_known(&response, "topology-next");
         assert_eq!(field(value, "can_apply").as_bool(), Some(false));
