@@ -305,7 +305,7 @@ fn campaign_promotion_withdraws_preexisting_native_review_and_topology_authority
         let revision = host.revision();
         let permit = roles.oversight.policy_governor.as_ref().unwrap()
             .approve(&mut host, revision, &campaign, false).unwrap();
-        host.promote_policy_campaign(host.revision(), &permit).unwrap();
+        let receipt = host.promote_policy_campaign(host.revision(), &permit).unwrap();
         assert!(host.mediation_snapshot().unwrap().accepted.is_none());
         assert!(host.dispatch(host.revision(), &keys.automatic, &keys.human, &keys.action,
             &keys.inputs, captured.snapshot().clone()).is_err());
@@ -313,5 +313,18 @@ fn campaign_promotion_withdraws_preexisting_native_review_and_topology_authority
         assert_eq!(host.inspect().control.ledger.charged, charged);
         assert_eq!(host.inspect().executions, 0);
         assert_eq!(host.stream_snapshot().unwrap().published.message_count(), 0);
+
+        // The historical promotion retry cannot withdraw a subsequently
+        // certified cut, advance authority again or repeat its original refund.
+        certify(&mut host, &roles.topology_observer, graph(1));
+        let fresh = host.mediation_snapshot().unwrap();
+        assert!(fresh.accepted.is_some());
+        let canonical = bytes(&host);
+        let inspection = host.inspect();
+        assert_eq!(host.promote_policy_campaign(0, &permit).unwrap(), receipt);
+        assert_eq!(host.mediation_snapshot().unwrap(), fresh);
+        assert_eq!(host.inspect(), inspection);
+        assert_eq!(bytes(&host), canonical);
+        assert_eq!(host.decoder_inspection().unwrap().numerical, numerical);
     }
 }

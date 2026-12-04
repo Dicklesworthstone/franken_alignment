@@ -692,7 +692,13 @@ impl DeliveryBroker {
         epoch: u64,
         next: Policy,
     ) -> Result<PolicyChange, Error> {
-        self.controller.replace_policy(sequence, epoch, next)
+        let change = self.controller.replace_policy(sequence, epoch, next)?;
+        // A successful policy replacement advances authority exactly once.
+        // Keep the original graph and historical dispatch cuts, but require
+        // fresh certification before this new epoch can admit another effect.
+        // Failed replacements must leave the current certificate untouched.
+        self.invalidate_mediation_cut();
+        Ok(change)
     }
 
     pub fn capture_checkpoint(

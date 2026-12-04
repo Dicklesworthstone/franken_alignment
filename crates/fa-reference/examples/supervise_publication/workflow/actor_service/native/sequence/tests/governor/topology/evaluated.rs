@@ -120,10 +120,9 @@ fn promoted_with_evaluation(joint: bool, withdraw_graph: bool) {
         assert_eq!(field(plan, "can_promote").as_bool(), Some(true));
         let command = live_governor::protocol::json(field(plan, "action"));
         let promoted = operator_exchange(&mut socket, &command);
-        operator_known(&promoted, "policy-promotion");
+        assert_promotion_cut(&promoted, &approved);
         let after = inspect();
         assert_eq!(after.control.ledger.epoch, 1);
-        assert_eq!(after.revision, approved.revision + 1);
         assert_eq!((after.executions, after.control.ledger.charged),
             (before.executions, before.control.ledger.charged));
         assert!(!source.exists(), "promotion must not refresh actor evidence");
@@ -171,7 +170,7 @@ fn promoted_with_evaluation(joint: bool, withdraw_graph: bool) {
     peer.join().unwrap();
     governor_peer.finish();
     let source = mediation::checkpoint(&root, 1);
-    assert!(source.work().checks >= 4);
+    assert!(source.work().checks >= 5);
     let packets = humans.join();
     let references = output.inner.documents.iter().filter_map(|document| {
         match decode_command(document).unwrap() {
@@ -208,12 +207,12 @@ fn promoted_with_evaluation(joint: bool, withdraw_graph: bool) {
         assert_eq!(stream.publication.executions, 3);
         assert_eq!(stream.publication.payload, b"AA");
         assert!(stream.confirmed.finished());
-        assert!(source.work().checks >= 6);
+        assert!(source.work().checks >= 7);
         assert_eq!(stream.publication.control.ledger.charged,
             packets.iter().flatten().map(|packet| packet.action().spec().units).sum::<u64>());
         assert_eq!(packets[2].as_ref().unwrap().policy_generation(), 2);
     }
-    assert_eq!(stream.publication.control.ledger.epoch, 1);
+    assert_eq!(stream.publication.control.ledger.epoch, if withdraw_graph { 2 } else { 1 });
     assert_eq!(stream.publication.control.ledger.reserved, 0);
     assert_eq!(stream.publication.control.ledger.available
         + stream.publication.control.ledger.charged, reader.profile.delivery.total);

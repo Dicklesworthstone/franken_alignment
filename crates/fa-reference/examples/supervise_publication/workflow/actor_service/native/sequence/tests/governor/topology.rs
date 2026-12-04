@@ -2,6 +2,7 @@
 //! numerical work and both publication keys across a real policy promotion.
 use super::*;
 use super::super::mediated_tests as mediation;
+use fa_reference::action::consequence::delivery::persistent::FileDeliverySnapshot;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::topology::checkpoint::TopologyCheckpoint;
 
 #[path = "topology/evaluated.rs"]
@@ -10,6 +11,35 @@ mod evaluated;
 mod control;
 #[path = "topology/control_refusals.rs"]
 mod control_refusals;
+
+/// The promotion receipt records its exact atomic journal transition. The
+/// resident loop may already have paid for a fresh topology check by the time
+/// a peer next inspects the live owner, so that later cut is not this receipt.
+fn assert_promotion_cut(response: &Json, approved: &FileDeliverySnapshot) {
+    let receipt = operator_known(response, "policy-promotion");
+    let before = field(receipt, "before");
+    let knowledge = field(field(field(response, "result"), "value"), "knowledge");
+    let after = field(knowledge, "basis");
+    let number = |value: &Json, key: &str| {
+        field(value, key).as_str().unwrap().parse::<u64>().unwrap()
+    };
+    for (coordinate, original) in [
+        ("journal_revision", approved.revision),
+        ("control_sequence", approved.control.sequence),
+        ("authority_epoch", approved.control.ledger.epoch),
+    ] {
+        assert_eq!(number(before, coordinate), original);
+        assert_eq!(number(after, coordinate), original + 1);
+    }
+    assert_eq!(number(before, "campaign"), CAMPAIGN);
+    assert_eq!(number(after, "campaign"), CAMPAIGN);
+    assert_eq!(number(before, "policy_generation"), 1);
+    assert_eq!(number(after, "policy_generation"), 2);
+    assert_eq!(number(receipt, "candidate_policy_generation"), 2);
+    assert_eq!(field(before, "recorded_at"), field(after, "recorded_at"));
+    assert!(field(receipt, "cancelled").as_array().unwrap().is_empty());
+    assert_eq!(number(receipt, "refunded_units"), 0);
+}
 
 /// The complete original reference, rather than a private precheck service,
 /// signals the test peer that the second native generation is ready.
@@ -152,10 +182,10 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
         let plan = operator_known(&plan, "policy-promotion-next");
         assert_eq!(field(plan, "can_promote").as_bool(), Some(true));
         let command = live_governor::protocol::json(field(plan, "action"));
-        operator_known(&operator_exchange(&mut socket, &command), "policy-promotion");
+        let promoted = operator_exchange(&mut socket, &command);
+        assert_promotion_cut(&promoted, &approved);
         let after = inspect();
         assert_eq!(after.control.ledger.epoch, 1);
-        assert_eq!(after.revision, approved.revision + 1);
         assert_eq!((after.executions, after.control.ledger.charged),
             (before.executions, before.control.ledger.charged));
         assert!(!source.exists(), "promotion must not refresh actor evidence");
@@ -209,7 +239,7 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
         assert_eq!(reader.publication().payload, b"AA");
         assert_eq!(reader.publication().executions, 3);
         assert!(reader.stream().confirmed.finished());
-        assert!(source.work().checks >= 6);
+        assert!(source.work().checks >= 7);
     } else {
         assert!(result.is_err());
         assert_eq!(replies.len(), 2);
@@ -219,10 +249,11 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
         assert_eq!(reader.publication().executions, 1);
         assert_eq!(reader.publication().control.ledger.charged,
             packets[0].as_ref().unwrap().action().spec().units);
+        assert!(source.work().checks >= if withdraw_graph { 5 } else { 4 });
         if withdraw_graph { assert!(!source.available()); }
     }
     let stream = reader.stream();
-    assert_eq!(stream.publication.control.ledger.epoch, 1);
+    assert_eq!(stream.publication.control.ledger.epoch, if withdraw_graph { 2 } else { 1 });
     assert_eq!(stream.publication.control.ledger.reserved, 0);
     assert_eq!(stream.publication.control.ledger.available
         + stream.publication.control.ledger.charged, reader.profile.delivery.total);

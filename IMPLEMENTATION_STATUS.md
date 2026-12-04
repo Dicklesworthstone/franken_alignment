@@ -1,5 +1,36 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-03 · Bind promoted native references to fresh original topology
+
+Successful policy replacement now withdraws the delivery broker's current
+topology certificate after the original controller transition succeeds.
+Independent campaign promotion uses the same boundary. The original graph,
+historical dispatch cuts, cumulative work and charged Unknown effects remain
+intact. Pending reservations are cancelled and refunded by the single original
+authority transition. Validation refusals preserve the current certificate;
+exact durable promotion retries preserve a subsequently certified cut and
+canonical journal bytes.
+
+The resident native service now pays for fresh certification of its original
+topology source before emitting a reference under a newly promoted policy.
+The check retains the original Stop/deadline boundaries and finite source
+allowance. Every publication still performs its independent final source check
+after human approval. This completes the authority transition required by the
+governed topology service already on main.
+
+Regressions cover one-key/two-key publication after recertification, preserved
+Unknown charges, failed changes, pending cancellation and exact durable retry.
+The service assertions use the acknowledged promotion receipt for the exact
+one-event/one-epoch mutation, independently of concurrent paid topology checks;
+the graph-loss branch checks its additional revocation epoch precisely.
+
+Semantic replay enforces the same boundary. A historical journal that admitted a
+new mediated effect after replacement through the previous certificate can now
+fail closed; no missing certificate is invented or migrated. Source review and
+whitespace checks are distinct from execution. The RCH runner and Rust toolchain
+are unavailable here; final formatting, compilation, runtime tests, Clippy and
+full qualification remain pending. No bead or production gate closes.
+
 ## 2026-12-03 · Control the original native topology before first generation
 
 The governed native resident command can now select one original-source topology

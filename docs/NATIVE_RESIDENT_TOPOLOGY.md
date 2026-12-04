@@ -31,6 +31,12 @@ The governor's exact campaign requirement is installed with the source, decoder
 and topology in the first acknowledged image. The operator does not supply
 campaign approval, and neither role supplies the human publication key. A paid
 policy promotion retains the source allowance and original numerical work.
+Successful replacement withdraws the previous topology certificate. Before the
+resident service emits a reference under the promoted policy, the same custodian
+pays for a fresh check of its original source under the existing Stop and deadline
+boundaries. The original source allowance must cover this additional check;
+policy replacement does not replenish it. Exact historical promotion retries
+preserve a subsequently acquired certificate.
 Every later release still needs fresh source evidence, helper review, a separate
 human decision and the original final topology check after that decision.
 

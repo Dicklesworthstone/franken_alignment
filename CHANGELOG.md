@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-03 · Revalidate original topology after policy promotion
+
+- Withdraw the current topology certificate only after successful policy
+  replacement, preserving the graph, historical dispatch cuts and Unknown
+  charges; exact historical retries preserve subsequently acquired cuts.
+- Pay for fresh original-source certification before emitting a resident native
+  reference under the promoted policy, within the same Stop/deadline and source
+  allowance. Keep the independent final check after human approval.
+- Add one-key/two-key and durable-retry regressions; bind promotion assertions to
+  the exact acknowledged receipt and check the graph-loss authority transition.
+  Required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-03 · Drive native topology control through the original governed owner
 
 - Connect authenticated Refresh/Rebind to the first created native Message before

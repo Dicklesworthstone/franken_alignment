@@ -117,7 +117,11 @@ where
             // An independently selected disclosure is never rebound or renewed
             // after promotion. The actor may use a newly emitted source intent,
             // but any old exact-precheck grant has ended at its declared epoch.
-            refresh.update(driver, entry, previous, deadline, proposal, action)?;
+            if refresh.update(driver, entry, previous, deadline, proposal, action)?
+                && !super::super::topology::certify(driver, control, reviewer, deadline, time)?
+            {
+                return Ok(false);
+            }
             if !refresh.used {
                 service = Some(shared::Service::start_generated(
                 &selected.settings,
@@ -141,6 +145,12 @@ where
                 if let Some(mut stale) = service.take() {
                     stale.retire();
                 }
+                // A new policy reference on a mediated owner first pays for a
+                // fresh check of its ORIGINAL source. Final publication still
+                // rechecks after human approval; neither check renews work.
+                if !super::super::topology::certify(driver, control, reviewer, deadline, time)? {
+                    return Ok(false);
+                }
                 emit(entry.actor.request, proposal, output)?;
             }
             if let Some(service) = &mut service {
@@ -155,6 +165,9 @@ where
             if refresh.update(driver, entry, previous, deadline, proposal, action)? {
                 if let Some(mut stale) = service.take() {
                     stale.retire();
+                }
+                if !super::super::topology::certify(driver, control, reviewer, deadline, time)? {
+                    return Ok(false);
                 }
                 emit(entry.actor.request, proposal, output)?;
             }

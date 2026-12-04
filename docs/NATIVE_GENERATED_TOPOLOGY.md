@@ -112,6 +112,16 @@ fresh evidence and the original final topology check. Recovery withdraws old
 governor, evaluator, human and observer handles without renewing any finite work
 allowance or reinterpreting a prior case under the new policy.
 
+A successful policy replacement or independently approved campaign promotion
+withdraws the current topology certificate in the same authority transition.
+The original graph, source allowance, historical dispatch cuts and charged
+Unknown effects remain intact; a new effect requires fresh certification at the
+new epoch. A validation refusal preserves the current certificate. An exact
+historical promotion retry preserves a certificate obtained afterward and leaves
+the canonical bytes unchanged. Original semantic replay enforces this boundary
+too: a journal that used an old certificate for a new effect after replacement
+fails closed instead of acquiring invented certification.
+
 This composition follows plan sections 8.7, 15.2, 16.4 and 22.7 and the existing
 FA-073/FA-130 contracts. Authored positive and causal-negative regressions cover
 original generated publication, paid governance, exact recovery and separate
