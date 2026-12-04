@@ -12,7 +12,7 @@ const INVENTORY: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"),
 const GRAPH: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/authority_topology.json"));
 
-fn graph(generation: u64) -> String {
+pub(super) fn graph(generation: u64) -> String {
     // Target and enforcer generations stay pinned across graph replacement.
     GRAPH.replacen("\"generation\": 1", &format!("\"generation\": {generation}"), 1)
         .replace("generation\": 1,\n", &format!("generation\": {generation},\n"))

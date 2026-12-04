@@ -69,6 +69,22 @@ old and current policy cases, source withdrawal before publication and refusal
 of overlapping evaluator/governor credentials. Independent source review and
 syntax parsing are complete; compilation and execution remain pending.
 
+### Control the original source before generation
+
+A newly created governed sequence may select one zero-draw `topology_control`
+opportunity in its original operator profile. After initial certification and
+before the first Message starts generation, the same operator can request a
+Refresh or select an independently frozen successor. Rebind and fresh
+certification occur on separate turns with independent Stop between them.
+Only verified completion releases generation. Later Message/Finish entries
+retain the consumed opportunity, numerical owner and original source spending.
+
+The paired checkpoint retains the actual frozen successor after success,
+refusal or Stop. Optional evaluator and governor callbacks wait during the quiet
+window, retaining their original finite services. Every later publication still
+needs its own helper/human review and final source check. See the
+[native live-control command and contract](LIVE_TOPOLOGY_CONTROL.md#select-the-live-native-resident-service).
+
 ### Independent evaluation and Andon accounting
 
 Select the evaluator when creating the original store. The following invocation

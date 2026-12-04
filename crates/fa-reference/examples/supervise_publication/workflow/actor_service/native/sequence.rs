@@ -15,6 +15,8 @@ mod governor;
 mod profile;
 #[path = "sequence/mediated.rs"]
 mod mediated;
+#[path = "sequence/live_topology.rs"]
+pub(super) mod live_topology;
 #[path = "sequence/recovery.rs"]
 mod recovered;
 #[path = "sequence/qualification.rs"]
@@ -527,6 +529,10 @@ where
     F: FnMut() -> ElapsedTick,
 {
     let (mode, selected_operator) = selection;
+    if let Some(first) = entries.first() {
+        live_topology::check_selection(mode, first.release, retention.topology.is_some(),
+            selected_operator, selected_governor.is_some())?;
+    }
     if mode == Mode::ContinueGeneration
         && retention.topology.is_none()
         && accounting.is_none()
@@ -870,6 +876,12 @@ where
             {
                 return Ok(());
             }
+            if index == 0
+                && !control.topology_opportunity(&mut driver, &reviewer, &deadline,
+                    config.timing.poll_ms, &mut time)?
+            {
+                return Ok(());
+            }
             let socket = match first_socket.take() {
                 Some(socket) => socket,
                 None => {
@@ -1016,7 +1028,7 @@ where
     }
     // Capture only this owner's acknowledged prefix before helper cleanup
     // consumes it. A poisoned owner cannot turn an ambiguous result into export.
-    retention.observe_driver(&driver);
+    retention.observe_driver_selected(&driver, selected_operator);
     // The original driver is consumed exactly once. No sequence entry can
     // detach the owner while its direct children still require cleanup.
     let pending = cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms);

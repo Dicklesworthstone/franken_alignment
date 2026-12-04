@@ -396,9 +396,22 @@ impl<'a> Custody<'a> {
     }
 
     pub(super) fn capture(&self, host: &FileOversight, source: Option<&FileDriverTopology>) -> Captured {
+        self.capture_selected(host, source, None)
+    }
+
+    /// The original live source may now expect a frozen successor selected
+    /// before creation. Retain its actual declaration bytes without rereading
+    /// either watched files or successor inputs, including after Stop/failure.
+    pub(super) fn capture_selected(&self, host: &FileOversight,
+        source: Option<&FileDriverTopology>, selected: Option<&super::operator::Selection>) -> Captured {
         let history = self.history.capture(host).and_then(|saved| saved.ok_or(USAGE.into()));
         let topology = match (&self.output, source.or(self.source.as_ref())) {
-            (Some(output), Some(source)) => output.capture(host, Some(source)),
+            (Some(output), Some(source)) => match selected
+                .and_then(|selected| selected.settings.topology_control.as_ref())
+                .and_then(|control| control.retained_inputs(source.source().expected())) {
+                Some((topology, inventory)) => source.checkpoint(host, topology, inventory).map_err(debug),
+                None => output.capture(host, Some(source)),
+            },
             _ => self.fence.as_ref().ok_or("missing retained native topology custody".into())
                 .and_then(|saved| {
                     let now = host.history_anchor_after(saved.history_anchor()).map_err(debug)?;

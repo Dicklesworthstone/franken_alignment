@@ -276,7 +276,14 @@ pub(super) fn check_with_recovery(
         governor.check_custody_paths(&[credibility])?;
     }
     for (actor, precheck) in entries {
-        if recovery {
+        if operator.is_topology_control() {
+            if mode != Mode::Create {
+                return Err("native topology control requires governed resident creation".into());
+            }
+            governor.check_generated_topology_host(
+                config, actor, peers, &operator.settings, &requests,
+            )?;
+        } else if recovery {
             governor.check_generated_recovery_host(
                 config,
                 actor,

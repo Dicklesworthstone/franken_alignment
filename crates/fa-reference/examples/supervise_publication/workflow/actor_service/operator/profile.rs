@@ -1233,9 +1233,37 @@ impl Settings {
         self.check_numerical_operator("native text", true)
     }
 
+    /// Only the resident mediated creation path can consume this explicit
+    /// opportunity. It opens before the first native generation, with the
+    /// original governor and separately funded numerical controls intact.
+    pub(crate) fn check_governed_generated_topology_operator(&self) -> Result<(), String> {
+        let topology = self.topology_control.as_ref()
+            .ok_or("native topology control requires an explicitly selected opportunity")?;
+        if topology.pause_after_sampled_draws != 0 {
+            return Err("native topology control must precede the first sampled draw".into());
+        }
+        if self.policy_promotion.as_ref()
+            .is_none_or(|selected| selected.numerical_replay_events.is_none())
+        {
+            return Err(
+                "governed native topology control requires an explicit numerical promotion budget".into(),
+            );
+        }
+        self.check_numerical_operator_selected("native text", true, true)
+    }
+
     fn check_numerical_operator(&self, profile: &str, governed: bool) -> Result<(), String> {
+        self.check_numerical_operator_selected(profile, governed, profile == "learned")
+    }
+
+    fn check_numerical_operator_selected(
+        &self,
+        profile: &str,
+        governed: bool,
+        topology_selected: bool,
+    ) -> Result<(), String> {
         self.validate()?;
-        if self.topology_control.is_some() && profile != "learned" {
+        if self.topology_control.is_some() && !topology_selected {
             return Err("live topology control requires an explicitly selected learned owner".into());
         }
         if self.stream_reset.is_some() && profile != "learned" {
@@ -1365,6 +1393,20 @@ impl Settings {
         reviewer: &PeerProfile,
         additional_sockets: &[&Path],
     ) -> Result<(), String> {
+        self.check_host_selected(config, actor, reviewer, additional_sockets)
+    }
+
+    /// The native resident caller separately proves new mediated first-Message
+    /// custody. Reuse every original audience, credential and endpoint check;
+    /// ordinary and recovered host admission keep their existing refusal.
+    pub(crate) fn check_generated_topology_host(
+        &self,
+        config: &Config,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        additional_sockets: &[&Path],
+    ) -> Result<(), String> {
+        self.check_governed_generated_topology_operator()?;
         self.check_host_selected(config, actor, reviewer, additional_sockets)
     }
 

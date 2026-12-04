@@ -359,9 +359,14 @@ impl<'a> Retention<'a> {
     }
 
     pub(super) fn observe_driver(&mut self, driver: &FileSupervisedDriver) {
+        self.observe_driver_selected(driver, None);
+    }
+
+    pub(super) fn observe_driver_selected(&mut self, driver: &FileSupervisedDriver,
+        selected: Option<&operator::Selection>) {
         if let Some(custody) = &self.topology {
             self.pair = Some(driver.supervisor().host().map_err(debug)
-                .map(|host| custody.capture(&host, driver.topology())));
+                .map(|host| custody.capture_selected(&host, driver.topology(), selected)));
             return;
         }
         if !self.requested() {

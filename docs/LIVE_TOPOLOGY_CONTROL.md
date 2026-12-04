@@ -345,3 +345,53 @@ The canonical qualified gate availability attempt stopped before Cargo with
 `rch: command not found` (exit 127). These definitions are unexecuted: there is
 no type-check, runtime, Clippy or qualified-formatting pass, and no deployment
 gate or bead is closed.
+
+## Select the live native resident service
+
+A newly created governed native resident sequence can select the same original
+source-control protocol before its first Message generates output. Use the
+`topology_control` operator block and explicit Next/Propose documents above,
+with `pause_after_sampled_draws: 0` and one operation. The sequence retains its
+independent governor and separately funded promotion operator:
+
+```text
+supervise_publication serve-native-generated CONFIG SEQUENCE REVIEWER_PROFILE \
+  --topology-profile ORIGINAL_TOPOLOGY_PROFILE \
+  --retain-history-anchor NEW_HISTORY_OUTPUT \
+  --governor-profile GOVERNOR_PROFILE \
+  --operator-profile OPERATOR_PROFILE --tower-generation 41
+```
+
+The original topology profile also selects a new paired source-checkpoint
+output. Admission requires creation, a first Message, the original topology
+custodian and the zero-draw opportunity. Recovery, a first Finish, nonzero
+sampled-draw boundaries and reset selections do not acquire this capability.
+Existing ordinary native operator paths retain their own narrower contracts.
+
+After initial source certification, the trusted scheduler opens the one quiet
+window before native generation or acceptance of actor submissions. It keeps the same operator,
+governor and optional evaluator. Governor and evaluator callbacks wait while the
+window is open; independent Stop, the invocation deadline and the original
+finite transport lifetime remain in force. Refresh checks the current declared
+source. Rebind first withdraws the old cut, then yields before the separate fresh
+check of the independently frozen successor. A Rebound receipt cannot release
+generation. Only acknowledged, verified completion permits the first Message to
+continue, followed by its original helper review and separate human approval.
+
+Every later Message and Finish retains the consumed opportunity and original
+source spending. Publication still checks the current topology after the human
+decision. Neither policy promotion nor the topology operator supplies that key.
+Optional marginal or joint evaluation keeps its original accounting contract,
+listener and candidate allowance.
+
+Paired source/history export selects frozen declaration bytes by the actual
+complete source expectation. A successful successor, failed successor check,
+or Stop after Rebound therefore retains the acknowledged successor and spent
+source work. Export does not reread mutable declaration files or substitute the
+initial graph. A mismatched expectation refuses export through the original
+checkpoint validator. Source limits must fund initial certification, explicit
+control work and all later publication checks; the control grant adds no budget.
+
+This native service composition is subject to the same source, authority and
+verification limits stated above. Its regression definitions require remote
+compilation and runtime qualification before their execution can be claimed.

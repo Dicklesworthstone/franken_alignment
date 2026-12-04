@@ -1,5 +1,38 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-03 · Control the original native topology before first generation
+
+The governed native resident command can now select one original-source topology
+opportunity before its first created Message starts numerical generation. The
+operator can request a Refresh or a separately frozen successor Rebind through
+the existing authenticated protocol. Explicit admission requires the original
+topology custodian, a new paired history/source output, the independent governor,
+separately funded numerical promotion and a zero-draw boundary. Ordinary native
+and recovery selections keep their existing refusals.
+
+Initial source certification precedes the quiet window. The same governor and
+optional evaluator defer their callbacks while the trusted scheduler drives the
+original source operations; Stop and the original finite service/deadline remain
+live. Rebind withdraws the old cut and yields before separate fresh certification.
+Only acknowledged verified completion permits generation. Later Message/Finish
+entries retain the consumed opportunity and original numerical/source spending,
+and every effect still needs fresh helper review, human approval and final
+source checking.
+
+Final paired export selects independently frozen declaration bytes matching the
+actual complete source expectation and validates them through the original
+checkpoint API. Successful succession, refused certification and Stop retain the
+actual successor and spent source work without rereading declaration files or
+substituting the initial graph.
+
+Ten new regression functions and a separate governor-process helper cover live
+publication, interruption, human refusal and causal context/custody boundaries.
+Independent source review is complete, and syntax-only parsing with Tree-sitter
+Rust passed for all 20 changed Rust files. These checks do not compile or execute
+the code. This composes the existing FA-073, FA-130 and FA-138 contracts; required
+RCH compilation, qualified formatting, runtime tests and Clippy remain pending.
+No bead or qualification gate closes. See [native live topology control](docs/LIVE_TOPOLOGY_CONTROL.md#select-the-live-native-resident-service).
+
 ## 2026-12-03 · Govern native resident publication under original topology
 
 The resident native command now connects its independent policy governor and

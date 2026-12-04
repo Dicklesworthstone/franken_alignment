@@ -23,7 +23,10 @@ impl Selection {
         -> Result<Self, String>
     {
         let governor = governor::Settings::read(&paths.governor)?;
-        let operator = operator::Selection::read_governed(&paths.operator, paths.generation)?;
+        let operator = operator::Selection::read_mediated_governed(&paths.operator, paths.generation)?;
+        if operator.is_topology_control() {
+            source.topology.check_mode(false)?;
+        }
         let files = [paths.governor.as_path(), paths.operator.as_path()];
         source.check_files(&files)?;
         if let Some(path) = &paths.requirements {
@@ -41,6 +44,17 @@ impl Selection {
         selected.check_files(&source.topology.custody_paths())?;
         selected.check_files(&[config.source.path()])?;
         selected.check_files(&selected.input_paths())?;
+        if let Some(control) = &selected.operator.settings.topology_control {
+            source.history.check_files(&control.input_paths().iter()
+                .map(|path| path.to_path_buf()).collect::<Vec<_>>())?;
+            let mut protected = source.topology.custody_paths();
+            protected.extend(selected.input_paths());
+            protected.extend([config.source.path(), selected.governor.socket.as_path(),
+                selected.operator.settings.socket.as_path()]);
+            protected.extend(source.history.output());
+            selected.operator.check_topology_paths(&protected)?;
+            control.prepare(config, &protected)?;
+        }
         if let Some(evaluation) = &source.evaluation {
             selected.check_evaluation(evaluation)?;
         }
@@ -56,6 +70,7 @@ impl Selection {
     /// A later scheduled input cannot be replaced by an already bound service
     /// socket, including an ancestor/descendant alias resolved before startup.
     pub(super) fn check_files(&self, paths: &[&Path]) -> Result<(), String> {
+        self.operator.check_topology_paths(paths)?;
         self.governor.check_custody_paths(paths)?;
         let endpoints = [
             operator::resolve(&self.governor.socket)?,
@@ -77,6 +92,9 @@ impl Selection {
     {
         let mut paths = self.input_paths();
         paths.extend([self.governor.socket.as_path(), self.operator.settings.socket.as_path()]);
+        if let Some(control) = &self.operator.settings.topology_control {
+            paths.extend(control.input_paths());
+        }
         evaluation.check_topology_paths(&paths)
     }
 
@@ -84,6 +102,9 @@ impl Selection {
         &self, config: &Config, actor: &Profile, peers: &PeerProfile,
         mode: Mode, source: &super::Selection,
     ) -> Result<(), String> {
+        if self.operator.is_topology_control() && mode != Mode::Create {
+            return Err("native topology control requires a newly created resident Message".into());
+        }
         governor::check_selected(Some(&self.governor), Some(&self.operator),
             mode, None, self.requirements.is_some())?;
         self.operator.check(config, actor, peers)?;

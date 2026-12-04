@@ -263,6 +263,15 @@ roles across Message/Finish releases. The final topology check still follows
 human approval. Source and regression definitions are present; required RCH
 compilation and execution remain pending.
 
+Newly created governed native sequences can select
+[original-source topology control](docs/LIVE_TOPOLOGY_CONTROL.md#select-the-live-native-resident-service)
+before the first Message draws output. A separately selected operator can request
+a refresh or rebind to a frozen successor. The original checker verifies the
+selected source before generation starts. Stop remains live between those stages; the same
+source budget, governor, optional evaluator and later human publication keys
+remain in force. Paired export retains the actual successor and spent work even
+after refusal or Stop. Required remote qualification remains pending.
+
 Native creation and explicitly anchored remaining sequences can select [live independent evaluation and Andon
 accounting](docs/RESIDENT_NATIVE_PUBLICATION.md#independent-live-evaluation-and-andon-accounting)
 with paired `--andon` and `--evaluator-profile` profiles and a new

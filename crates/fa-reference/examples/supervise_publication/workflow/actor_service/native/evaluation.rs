@@ -293,6 +293,7 @@ impl Selection {
         }
         let mut paths = self.inputs.iter().map(PathBuf::as_path).collect::<Vec<_>>();
         paths.push(self.peer.socket_path());
+        selected_operator.check_topology_paths(&paths)?;
         governor.check_custody_paths(&paths)?;
         self.check_topology_paths(&[governor.socket.as_path(),
             selected_operator.settings.socket.as_path()])

@@ -22,6 +22,8 @@ mod journal_tail;
 mod mediation_verification;
 #[path = "tests/narrowing.rs"]
 mod narrowing;
+#[path = "tests/native_topology.rs"]
+mod native_topology;
 #[path = "tests/numerical_explanation.rs"]
 mod numerical_explanation;
 #[path = "tests/policy_promotion.rs"]

@@ -5,6 +5,7 @@
 use super::super::operator as shared;
 use super::{Config, Deadline, FileGeneratedTextActorPort, FileSupervisedDriver, PeerProfile, Profile};
 use std::path::{Path, PathBuf};
+use std::os::unix::fs::MetadataExt;
 
 const USAGE: &str = "native text operator selection requires paired --operator-profile PATH --tower-generation NONZERO alongside --native-text RECIPE; only native create/open, checked forms and explicit open continuation/finish are supported";
 
@@ -73,6 +74,7 @@ pub(super) struct Selection {
     pub(super) settings: shared::Settings,
     pub(super) generation: u64,
     governed: bool,
+    topology_control: bool,
 }
 
 impl Selection {
@@ -85,6 +87,7 @@ impl Selection {
             settings,
             generation,
             governed: false,
+            topology_control: false,
         })
     }
 
@@ -100,8 +103,24 @@ impl Selection {
             settings,
             generation,
             governed: true,
+            topology_control: false,
         })
     }
+
+    /// Only the resident mediated creation path selects this quiet opportunity.
+    /// Ordinary native constructors continue to reject topology-control grants.
+    pub(super) fn new_governed_topology(
+        settings: shared::Settings,
+        generation: u64,
+    ) -> Result<Self, String> {
+        if generation == 0 || settings.topology_control.is_none() {
+            return Err("native topology control requires its complete explicit selection".into());
+        }
+        settings.check_governed_generated_topology_operator()?;
+        Ok(Self { settings, generation, governed: true, topology_control: true })
+    }
+
+    pub(super) fn is_topology_control(&self) -> bool { self.topology_control }
 
     pub(super) fn is_governed(&self) -> bool {
         self.governed
@@ -115,6 +134,35 @@ impl Selection {
         Self::new_governed(shared::Settings::read(path)?, generation)
     }
 
+    pub(super) fn read_mediated_governed(path: &Path, generation: u64) -> Result<Self, String> {
+        let settings = shared::Settings::read(path)?;
+        if settings.topology_control.is_some() {
+            Self::new_governed_topology(settings, generation)
+        } else {
+            Self::new_governed(settings, generation)
+        }
+    }
+
+    /// Delayed numerical/configuration inputs must remain separate from every
+    /// frozen successor, including hard links and future endpoint aliases.
+    pub(super) fn check_topology_paths(&self, paths: &[&Path]) -> Result<(), String> {
+        let Some(control) = &self.settings.topology_control else { return Ok(()); };
+        for input in control.input_paths() {
+            let input = resolve(input)?;
+            let metadata = std::fs::metadata(&input).map_err(super::debug)?;
+            for path in paths {
+                let path = resolve(path)?;
+                if input.starts_with(&path) || path.starts_with(&input)
+                    || std::fs::metadata(&path).is_ok_and(|other|
+                        (metadata.dev(), metadata.ino()) == (other.dev(), other.ino()))
+                {
+                    return Err("native topology successor input aliases selected source, input, archive or endpoint custody".into());
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Check audience and all endpoint/source/store aliases before the first
     /// clock, numerical asset loading, socket claim or durable owner startup.
     pub(super) fn check(
@@ -126,18 +174,29 @@ impl Selection {
         if self.generation == 0 {
             return Err(USAGE.into());
         }
-        if self.governed {
+        if self.topology_control {
+            self.settings.check_governed_generated_topology_operator()?;
+            self.settings.check_generated_topology_host(config, actor, reviewer, &[])?;
+        } else if self.governed {
             self.settings.check_governed_generated_operator()?;
         } else {
             self.settings.check_generated_operator()?;
         }
-        self.settings.check_host(config, actor, reviewer, &[])?;
+        if !self.topology_control {
+            self.settings.check_host(config, actor, reviewer, &[])?;
+        }
         let socket = resolve(&self.settings.socket)?;
         if socket.starts_with(resolve(&config.store)?) {
             return Err("native operator socket must be outside the original authority store".into());
         }
         let review = reviewer.socket(actor.request);
         let stop = crate::workflow::control::socket_path(reviewer, actor.request);
+        if let Some(control) = &self.settings.topology_control {
+            let protected = [actor.socket.as_path(), review.as_path(), stop.as_path(),
+                config.source.path(), self.settings.socket.as_path()];
+            self.check_topology_paths(&protected)?;
+            control.prepare(config, &protected)?;
+        }
         for path in [actor.socket.as_path(), review.as_path(), stop.as_path(), config.source.path()] {
             if socket == resolve(path)? {
                 return Err("native operator socket conflicts with original transport or source custody".into());
@@ -159,6 +218,7 @@ impl Selection {
             || self.settings.policy_promotion.is_some()
             || self.settings.credibility_promotion.is_some()
             || self.settings.andon_window.is_some()
+            || self.settings.topology_control.is_some()
         {
             return Err("recorded native receipt recovery accepts only observation operator grants".into());
         }
@@ -172,7 +232,11 @@ impl Selection {
         driver: &FileSupervisedDriver,
         deadline: &Deadline,
     ) -> Result<shared::Service, String> {
-        if self.governed {
+        if self.topology_control {
+            shared::Service::start_generated_governed_topology(
+                &self.settings, actor, port, driver, self.generation, deadline,
+            )
+        } else if self.governed {
             shared::Service::start_generated_governed(
                 &self.settings,
                 actor,

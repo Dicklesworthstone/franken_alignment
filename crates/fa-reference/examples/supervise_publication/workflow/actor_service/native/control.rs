@@ -66,8 +66,45 @@ impl Control {
     }
 
     pub(super) fn checkpoint_evaluator(&mut self, driver: &mut FileSupervisedDriver) {
+        // A queued source-control operation owns an exact predecessor until its
+        // separate fresh certification turn. Keep the same evaluator quiet.
+        if self.operator.as_ref().is_some_and(Service::topology_control_open) {
+            return;
+        }
         if let Some(evaluator) = &mut self.evaluator {
             evaluator.checkpoint_driver(driver);
+        }
+    }
+
+    /// Enter one explicit opportunity after initial certification and before
+    /// native intent, numerical work or actor intake. Only original source
+    /// operations run here; deadline observations never stamp the owner.
+    pub(super) fn topology_opportunity<F>(
+        &mut self, driver: &mut FileSupervisedDriver, reviewer: &FileHumanReviewer,
+        deadline: &Deadline, poll_ms: u64, time: &mut F,
+    ) -> Result<bool, String>
+    where F: FnMut() -> ElapsedTick {
+        let Some(boundary) = self.operator.as_ref().and_then(Service::topology_control_boundary)
+            else { return Ok(true); };
+        if boundary != 0 {
+            return Err("native topology control requires its initial unsampled boundary".into());
+        }
+        super::sequence::live_topology::check_owner(driver)?;
+        self.operator.as_mut().ok_or("native topology operator is missing")?
+            .open_topology_control(driver)?;
+        loop {
+            deadline.check(time())?;
+            // The same independent Stop precedes acceptance, rebind and fresh
+            // certification. Governor and evaluator work remains deferred.
+            if self.checkpoint(driver, reviewer, deadline, time)? { return Ok(false); }
+            let completed = self.operator.as_mut().ok_or("native topology operator is missing")?
+                .advance_topology_control(driver)?;
+            if completed {
+                // Resume ordinary work only after another independent Stop
+                // checkpoint; a Rebound receipt never reaches this branch.
+                return self.checkpoint(driver, reviewer, deadline, time).map(|stopped| !stopped);
+            }
+            crate::workflow::pause(poll_ms.clamp(1, 50));
         }
     }
 

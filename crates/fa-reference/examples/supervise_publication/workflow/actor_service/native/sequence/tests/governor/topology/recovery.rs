@@ -7,7 +7,7 @@ use crate::workflow::actor_service::native::topology as native_topology;
 // Reconstruct the operator's actual files, including the same synthetic helper
 // executables and their post-Fence policy epoch. All releases enter the CLI
 // profile and recipe loader before their independent publication exchanges.
-fn command_arguments(root: &Root, config: &Config, entries: &[Entry], mode: Mode,
+pub(super) fn command_arguments(root: &Root, config: &Config, entries: &[Entry], mode: Mode,
     epoch: u64) -> Vec<String> {
     let template = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/supervised_publication.json"));
     let executable = std::env::current_exe().unwrap();

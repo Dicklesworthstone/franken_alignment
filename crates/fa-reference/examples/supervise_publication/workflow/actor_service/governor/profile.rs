@@ -275,6 +275,26 @@ impl Settings {
         self.check_generated_host_roles(config, actor, reviewer, operator, requests, 2)
     }
 
+    /// The explicitly selected native topology opportunity belongs to a newly
+    /// created resident owner. Preserve independent role separation, the full
+    /// request schedule and the governor's own numerical work allowance.
+    pub(crate) fn check_generated_topology_host(
+        &self,
+        config: &Config,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        operator: &operator::Settings,
+        requests: &[u64],
+    ) -> Result<(), String> {
+        if self.numerical_replay.is_none() {
+            return Err(
+                "native governor requires its own explicit numerical replay allowance".into(),
+            );
+        }
+        operator.check_governed_generated_topology_operator()?;
+        self.check_host_roles(config, actor, reviewer, operator, requests, 2)
+    }
+
     /// An explicitly recovered native owner may retain only one new Message or
     /// Finish. Its role separation, scope and finite numerical work stay exact.
     pub(crate) fn check_generated_recovery_host(

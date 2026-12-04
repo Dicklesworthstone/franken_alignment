@@ -6,6 +6,10 @@ use fa_reference::action::consequence::delivery::persistent::observed::driver::t
 
 #[path = "topology/evaluated.rs"]
 mod evaluated;
+#[path = "topology/control.rs"]
+mod control;
+#[path = "topology/control_refusals.rs"]
+mod control_refusals;
 
 /// The complete original reference, rather than a private precheck service,
 /// signals the test peer that the second native generation is ready.

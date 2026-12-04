@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-03 · Drive native topology control through the original governed owner
+
+- Connect authenticated Refresh/Rebind to the first created native Message before
+  numerical work, retaining the original source, governor and optional evaluator.
+- Keep revocation and fresh certification on separate turns with independent Stop,
+  finite service lifetimes and the original source-work allowance.
+- Retain the actual frozen successor and paired source/history after success,
+  refusal or Stop; preserve ordinary/recovery admission boundaries and future
+  input/endpoint custody checks.
+- Add live service and causal admission regression definitions. Required remote
+  compilation and runtime qualification remain pending.
+
 ## 2026-12-03 · Connect resident native topology and policy governance
 
 - Compose original topology custody with the independent governor and paid
