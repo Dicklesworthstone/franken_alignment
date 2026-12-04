@@ -161,7 +161,7 @@ impl Selection {
                 credential::check_creation(loaded)?;
             }
             if let Some(publication) = &loaded.publication {
-                publication.simple_limits()?;
+                publication.learned_profile(&config.profile)?;
                 self.check_sequence_inputs(
                     history,
                     &publication

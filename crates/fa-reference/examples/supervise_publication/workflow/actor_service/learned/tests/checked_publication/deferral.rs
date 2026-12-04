@@ -19,6 +19,9 @@ use fa_reference::witness::refinement::index::routing::WitnessChange;
 use std::{collections::BTreeMap, os::unix::net::UnixStream,
     sync::{Arc, atomic::{AtomicBool, Ordering}}, thread};
 
+#[path = "deferral/evaluated.rs"]
+mod evaluated;
+
 #[derive(Clone, Copy, Debug)]
 enum Review { Native, Process }
 

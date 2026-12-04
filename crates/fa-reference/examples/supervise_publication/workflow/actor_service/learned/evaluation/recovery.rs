@@ -16,6 +16,7 @@ impl Selection {
         config: &Config,
         loaded: &Loaded,
     ) -> Result<FileAndonRecoveryRequirements, String> {
+        super::super::checked::check_selection(config, loaded)?;
         // Ordinary source-only requirements omit the original learned stream,
         // computed identity and credential guards. Bind the complete recipe's
         // expectations, including required absence, to the supplied inventory.
@@ -32,8 +33,12 @@ impl Selection {
             expected = expected.require_joint(joint).map_err(debug)?;
         }
         if let Some(publication) = &loaded.publication {
+            // The independent complete learned recipe is checked before native
+            // numerical replay, including producer changes, freshness and exact
+            // snapshot fallback. This accounting slot additionally pins the
+            // original witness limits; it does not strip the recipe's contract.
             expected = expected
-                .require_publication(publication.simple_limits()?)
+                .require_publication(publication.learned_profile(&config.profile)?.limits)
                 .map_err(debug)?;
         }
         Ok(expected)

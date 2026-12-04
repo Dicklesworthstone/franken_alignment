@@ -1,5 +1,36 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-04 · Preserve complete learned publication with independent evaluation
+
+Independently evaluated learned services now accept the original producer feed,
+freshness and exact-snapshot fallback contract, including bounded producer
+catch-up. Ordinary and governed resident admission use the canonical learned
+publication profile. The original atomic constructor already installs these
+guards with the numerical recipe and accounting; no alternate owner or reducer
+is introduced. Held-out committee qualification remains explicitly excluded
+from the live evaluator composition.
+
+Accounted recovery checks that the selected publication profile equals the
+complete original numerical recipe before its sealed cursor starts. That cursor
+compares the entire recipe before replay and Fence; the accounting requirement
+also retains the original witness limits. A changed feed identity, initial
+cursor, freshness, fallback or omitted guard cannot silently downgrade recovery.
+
+Five new regression definitions exercise actual producer-backed Messages and
+Finish, a PID-separated evaluator while the human key is withheld, harmless
+versus invalidating final source changes, and exact anchored Finish without new
+sampling. Bounded catch-up covers both native and process helpers with the
+original one-retry allowance. Independent labels cannot replace current witness
+validation or human approval; a failed later release retains earlier effects,
+their charges, numerical work and evaluator history. Required owned prediction
+retains its original forecast observations in the selected positive case.
+
+Independent source review and whitespace checks are complete. All nine changed
+Rust files passed syntax-only parsing; compilation, qualified formatting,
+runtime regressions, Clippy and the complete RCH gate remain pending because
+the required remote runner is unavailable. No bead or production gate closes.
+See [complete evaluated learned publication](docs/LIVE_ANDON_EVALUATION.md#retain-complete-learned-publication-contracts).
+
 ## 2026-12-04 · Continue recovered native Messages through original topology control
 
 An explicitly anchored governed native sequence can select one live topology

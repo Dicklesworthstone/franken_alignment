@@ -29,6 +29,8 @@ mod predictive;
 mod live;
 #[path = "evaluation/predictive_promotion.rs"]
 mod predictive_promotion;
+#[path = "evaluation/publication.rs"]
+mod publication;
 
 const CHILD: &str =
     "workflow::actor_service::learned::tests::resident_sequence::evaluation::evaluator_process";
@@ -210,7 +212,9 @@ fn evaluator_process() {
     let mode = std::env::var(CHILD_MODE).unwrap();
     let first = matches!(mode.as_str(), "exhausted" | "recovered-exhausted");
     let early = matches!(mode.as_str(), "transport" | "early-hold");
-    wait_for(&root.join(if matches!(mode.as_str(), "recovered-exhausted" | "messages") {
+    wait_for(&root.join(if mode == "publication" {
+        "publication-label-ready"
+    } else if matches!(mode.as_str(), "recovered-exhausted" | "messages") {
         "actor-2.finished"
     } else if first || early {
         "actor-1.finished"
@@ -220,7 +224,12 @@ fn evaluator_process() {
     let settings = evaluator::Settings::read(&root.join("evaluator.json")).unwrap();
     assert_eq!(settings.evaluator.pid, Some(std::process::id()));
     assert_ne!(settings.supervisor.pid, Some(std::process::id()));
-    if mode == "messages" {
+    if mode == "publication" {
+        // The final helper case exists, but its independent human key is still
+        // withheld. Labels must not publish it or replace its current witnesses.
+        label(&root, 1, "first");
+        label(&root, 33, "final");
+    } else if mode == "messages" {
         label(&root, 23, "messages");
     } else if first {
         // Discovery does not race a moving evaluation predecessor. Both reads

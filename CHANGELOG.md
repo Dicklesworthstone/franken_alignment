@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-04 · Retain complete learned publication through independent evaluation
+
+- Admit original producer feeds, freshness, exact-snapshot fallback and bounded
+  catch-up in independently evaluated learned creation and resident sequences,
+  including the existing governed and anchored recovery paths.
+- Check the complete selected publication contract against the original learned
+  recipe before accounted recovery. Keep separate evaluator, predictor and
+  human custody, finite retries and the held-out qualification exclusion.
+- Add real producer-backed publication, independent labels during human waits,
+  final negative-domain changes, exact no-write recovery refusals and native/
+  process catch-up regressions. Required remote execution remains pending.
+
 ## 2026-12-04 · Recover native topology control at an exact Message boundary
 
 - Admit one original-source Refresh/Rebind opportunity during independently

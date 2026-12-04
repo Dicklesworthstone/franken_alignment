@@ -101,8 +101,9 @@ survive the restart. The new evaluator can assess historical and final cases
 within its single invocation allowance.
 
 Creation and recovery admit the existing optional operator/generation
-pair and per-entry version-two prechecks. Plain and simple checked publication
-retain their existing guards. All scheduled role/socket/profile/recipe paths
+pair and per-entry version-two prechecks. Plain and checked publication retain
+their exact original producer-feed, freshness and snapshot-fallback guards,
+including the existing bounded catch-up allowance. All scheduled role/socket/profile/recipe paths
 are checked before numerical assets are loaded, including future entry paths;
 recursive assets and delayed witness, identity and credential inputs cannot
 overlap endpoints, authority storage or the retained output. An archive or
@@ -638,6 +639,14 @@ authorization, dispatch and publication boundaries. Per-attempt source paths and
 witness requests may differ. A failed later basis preserves the prior confirmed
 message and its charge; no prior capture, review or human key supplies the next
 entry's permission.
+
+The same complete envelope is available with independent live evaluation and
+Andon accounting, including governed resident sequences and exact anchored
+recovery. Labels can progress while a human key or producer catch-up is pending,
+using the original evaluator lifetime. They supply neither a publication key
+nor a substitute for a current negative-domain witness. Recovery pins the full
+recipe before Fence and preserves original numerical and forecast spending.
+Held-out publication qualification retains its separate admission contract.
 
 The invocation creates or recovers one original host and releases one actor
 gateway, driver, human reviewer and, when required, forecast observer. Its

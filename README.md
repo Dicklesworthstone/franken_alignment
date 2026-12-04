@@ -158,6 +158,14 @@ checked first. Regression definitions cover queued queries, a human decision
 waiting for a prior label, and Stop during an incomplete frame; execution
 qualification remains pending.
 
+Independently evaluated learned runs also retain
+[producer-backed publication and bounded catch-up](docs/LIVE_ANDON_EVALUATION.md#retain-complete-learned-publication-contracts).
+Message/Finish sequences keep the exact feed, freshness and snapshot-fallback
+contract through creation and anchored recovery. The original evaluator can
+label a case while human approval is withheld; publication still checks current
+witnesses at its final boundary. A changed negative-domain witness blocks the
+new effect while preserving earlier published Messages and their charges.
+
 Learned services can now retain [required raw or owned prediction with
 independent evaluation and Andon accounting](docs/LIVE_ANDON_EVALUATION.md#keep-required-prediction-with-learned-evaluation).
 Atomic creation and anchored recovery preserve separate predictor, evaluator

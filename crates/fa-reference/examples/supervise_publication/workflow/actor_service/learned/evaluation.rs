@@ -268,7 +268,10 @@ impl Selection {
                 super::credential::check_creation(loaded)?;
             }
             if let Some(publication) = &loaded.publication {
-                publication.simple_limits()?;
+                // The original learned recipe binds the complete producer,
+                // freshness and fallback contract before this evaluated owner
+                // is created. Keep that contract through every resident entry.
+                publication.learned_profile(&config.profile)?;
                 self.check_sequence_inputs(history, &publication.input_paths()
                     .iter().map(PathBuf::as_path).collect::<Vec<_>>())?;
                 inputs.extend(publication.input_paths().iter().cloned());
@@ -493,7 +496,7 @@ impl Selection {
             super::credential::check_creation(loaded)?;
         }
         if let Some(publication) = &loaded.publication {
-            publication.simple_limits()?;
+            publication.learned_profile(&config.profile)?;
         }
         let (operator, precheck) = services;
         self.peer.check_host(

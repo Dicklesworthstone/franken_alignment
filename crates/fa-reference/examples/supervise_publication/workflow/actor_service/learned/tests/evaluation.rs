@@ -58,9 +58,9 @@ pub(super) fn wait_for(path: &Path) {
     }
 }
 
-struct EvaluatorChild(Child);
+pub(super) struct EvaluatorChild(Child);
 impl EvaluatorChild {
-    fn start(root: &Root, mode: &str) -> Self {
+    pub(super) fn start(root: &Root, mode: &str) -> Self {
         Self(
             ProcessCommand::new(std::env::current_exe().unwrap())
                 .args(["--exact", CHILD, "--nocapture"])
@@ -74,7 +74,11 @@ impl EvaluatorChild {
         )
     }
 
-    fn finish(&mut self) {
+    pub(super) fn id(&self) -> u32 {
+        self.0.id()
+    }
+
+    pub(super) fn finish(&mut self) {
         let started = Instant::now();
         loop {
             if let Some(status) = self.0.try_wait().unwrap() {
@@ -193,7 +197,7 @@ fn selected(
     selected_profile(root, config, loaded, actor, evaluator_pid, false)
 }
 
-fn selected_profile(
+pub(super) fn selected_profile(
     root: &Root,
     config: &Config,
     loaded: &mut Loaded,
@@ -221,22 +225,30 @@ fn evaluator_process() {
         return;
     };
     let root = PathBuf::from(root);
-    wait_for(&root.join("actor.finished"));
+    let mode = std::env::var(CHILD_MODE).unwrap();
+    let publication_wait = mode == "publication-wait";
+    wait_for(&root.join(if publication_wait {
+        "publication-wait-ready"
+    } else {
+        "actor.finished"
+    }));
     let profile = root.join("evaluator.json");
     let settings = evaluator::Settings::read(&profile).unwrap();
     assert_eq!(settings.evaluator.pid, Some(std::process::id()));
     assert_ne!(settings.supervisor.pid, Some(std::process::id()));
     // Complete original review owns its evidence. Delayed truth cannot reopen
     // the source, generation inputs or native helper roster after this cut.
-    for path in [
-        "evidence.json",
-        "model.json",
-        "weights.safetensors",
-        "native-roster.json",
-    ] {
-        fs::remove_file(root.join(path)).unwrap();
+    if !publication_wait {
+        for path in [
+            "evidence.json",
+            "model.json",
+            "weights.safetensors",
+            "native-roster.json",
+        ] {
+            fs::remove_file(root.join(path)).unwrap();
+        }
     }
-    if std::env::var(CHILD_MODE).unwrap() == "partial" {
+    if mode == "partial" {
         let mut socket = UnixStream::connect(settings.socket_path()).unwrap();
         settings
             .supervisor
@@ -332,7 +344,7 @@ fn evaluator_process() {
 /// Retain the production RequestCycle instead of reopening an evaluated owner.
 /// The same native startup and request executor run normally; only final cleanup
 /// waits until this test has inspected the original acknowledged live state.
-fn run_retained<F>(
+pub(super) fn run_retained<F>(
     config: Config,
     loaded: &Loaded,
     reviewer: &PeerProfile,

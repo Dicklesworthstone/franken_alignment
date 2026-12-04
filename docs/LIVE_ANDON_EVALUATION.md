@@ -376,7 +376,9 @@ supervise_publication create-learned-generated CONFIG LEARNED_RECIPE REVIEWER_PR
 
 This is fresh single-request creation with the original learned numerical recipe,
 native or explicitly selected process helpers, actor ingress and independent
-human reviewer. Plain and simple checked publication are supported. Both
+human reviewer. Plain and complete learned checked publication are supported,
+including original producer feeds, freshness, exact-snapshot fallback and bounded
+catch-up. Both
 accounting and evaluator profiles, the actor profile and a new independent
 history output are required together. Select `fa.native-andon-operator/1` for
 the existing marginal profile, or `fa.native-andon-operator/2` to retain an
@@ -391,11 +393,13 @@ stays with that same owner. Role separation, audience, profile/source/witness
 paths, endpoint aliases and retained-history custody are checked before clocks,
 listeners or owner work. No provisional unaccounted store is created.
 
-**Evaluation is scheduled after the original request workflow.** The evaluator
-socket is bound before generation, and its original finite lifetime includes
-generation, helper review and human review. Case discovery and assessment are
-served only after those operations end, using the remaining allowance. If the
-allowance expires during the original work, the case remains pending. A final
+The evaluator socket is bound before generation. Its original finite lifetime
+covers generation, helper review, human review and declared producer waiting.
+The cooperative scheduler serves case discovery and assessment at bounded
+turns, checking independent Stop first. An already completed case can be
+labeled while human approval remains withheld. Later evaluation uses the same
+remaining allowance; no handoff or producer wait renews it. If that allowance
+expires, the case remains pending. A final
 native Hold can be discovered and independently labeled without rerunning
 generation or helpers. A benign Hold charges the original Andon window; a label
 cannot approve publication, resample output or release a held effect.
@@ -561,7 +565,7 @@ evaluation revision. A version-two profile additionally pins the complete
 original joint policy, including both rational thresholds and replay-work
 ceilings. Version one requires joint-policy absence; it cannot reopen a
 version-two history under marginal qualification. The original numerical recipe, complete learned guards,
-current policy/floors, simple publication requirements and exact history prefix
+current policy/floors, complete publication requirements and exact history prefix
 must also match. These expectations come from the supplied profiles and archive;
 recovery never learns a more permissive contract from the journal being checked.
 Input/output archives remain distinct, and evaluator custody covers the retained
@@ -667,8 +671,9 @@ selected, resume an interrupted generation, or reconcile or resend an effect.
 The same [accounted learned recovery](LEARNED_ANDON_RECOVERY.md) verifies the
 independent input anchor, original numerical recipe and model, complete current
 guards, policy and counter floors, evaluation protocol, accounting identity and
-all current windows. The marginal accounting profile and plain or simple checked
-publication remain supported. Original model/codec inputs must still be available
+all current windows. The marginal accounting profile and plain or complete
+learned checked publication remain supported, including the exact original feed
+and snapshot-fallback requirements. Original model/codec inputs must still be available
 for verified replay; current source evidence, helper-model assets and human
 approval inputs are not opened for assessment. An evaluator's label does not
 relax those requirements for any later publication.
@@ -784,6 +789,42 @@ Old-policy labels remain assessable after promotion and retain their historical
 charges; they do not count toward current-policy credibility. Each new effect
 still needs fresh native and human review. Historical-only evaluation continues
 to discard live governor authority.
+
+## Retain complete learned publication contracts
+
+Wrap each independently selected recipe in the existing
+[`fa.learned-checked-publication/1` envelope](LEARNED_CHECKED_PUBLICATION.md).
+The referenced publication profile can select a producer feed, freshness policy,
+exact current snapshot fallback and the existing finite catch-up allowance.
+Every resident entry must retain the same complete native validation contract;
+its current witness files and requests remain independently selected per effect.
+
+This composes with original marginal or joint Andon accounting, optional raw or
+owned prediction, the existing topology selection and separately selected
+resident policy governance. The held-out publication-qualification guard remains
+outside live evaluation. Joint accounting does not activate that guard.
+
+The original learned constructor installs the complete publication contract
+atomically with the numerical recipe and evaluation. Recovery requires the same
+canonical recipe, accounting and independent history anchor before replay or
+Fence. Supplying only equal witness limits cannot replace a missing or changed
+feed, freshness, cursor or snapshot requirement. Historical assessment verifies
+that original contract without opening live witness inputs.
+
+During publication, the same prepared request acquires current evidence at the
+original review, authorization, dispatch and final sealing boundaries. Bounded
+producer waiting keeps the original action, human key, evaluator and retry
+allowance; it neither restarts generation nor creates another service lifetime.
+Independent labels can be recorded while human approval is withheld. Neither
+labels nor approval can override a later invalidating source change.
+
+Five regression definitions cover resident publication, owned forecasting,
+recovery, and native/process catch-up. A harmless producer change is paired with
+a new member of a previously empty range. The latter blocks the new publication
+while preserving earlier confirmed Messages and their charges. Corrected exact
+recovery finishes the original prefix without another sampled draw. These are
+source-reviewed definitions; required RCH compilation and runtime qualification
+remain pending.
 
 ## Discover the original case before labeling
 

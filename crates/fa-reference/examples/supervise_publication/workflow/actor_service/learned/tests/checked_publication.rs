@@ -26,7 +26,7 @@ use std::path::PathBuf;
 #[path = "checked_publication/deferral.rs"] mod deferral_tests;
 #[path = "checked_publication/credential.rs"] mod credential_tests;
 
-fn structured(scope: Scope, revision: u64, keys: &[u64]) -> FilePublicationInputs {
+pub(super) fn structured(scope: Scope, revision: u64, keys: &[u64]) -> FilePublicationInputs {
     let key = ProjectionKey { source: 40, branch: scope.branch, projection: 7, source_epoch: 1 };
     let close = TrustedClosingMarker { key, final_sequence: 1, marker_generation: 1 };
     let mut frontiers = ProductFrontiers::new(1, 4).unwrap();
@@ -62,12 +62,12 @@ fn profile(root: &Root, config: &Config, fallback: bool, whole: bool) -> String 
         root.0.display(), scope.tenant, scope.principal, scope.run, scope.branch, scope.authority)
 }
 
-fn envelope(root: &Root, inner: &str) -> String {
+pub(super) fn envelope(root: &Root, inner: &str) -> String {
     format!(r#"{{"schema":"fa.learned-checked-publication/1","publication":"{}/publication.json","recipe":{inner}}}"#,
         root.0.display())
 }
 
-fn provision(root: &Root, config: &Config, path: &Path, fallback: bool, whole: bool)
+pub(super) fn provision(root: &Root, config: &Config, path: &Path, fallback: bool, whole: bool)
     -> FilePublicationProducer
 {
     fs::write(root.0.join("publication.json"), profile(root, config, fallback, whole)).unwrap();
