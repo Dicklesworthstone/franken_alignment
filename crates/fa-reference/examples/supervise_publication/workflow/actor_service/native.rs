@@ -535,7 +535,7 @@ where
         history: history_selection, evaluation: evaluation_selection,
     } = services;
     if operator_selection.is_some_and(operator::Selection::is_topology_control) {
-        return Err("native topology control requires governed resident creation".into());
+        return Err("native topology control requires an explicitly selected governed resident Message".into());
     }
     let (open, publication, credibility, mode) = deployment;
     mode.check(open, actor.request)?;

@@ -11,6 +11,8 @@ mod evaluated;
 mod control;
 #[path = "topology/control_refusals.rs"]
 mod control_refusals;
+#[path = "topology/control_recovery.rs"]
+mod control_recovery;
 
 /// The promotion receipt records its exact atomic journal transition. The
 /// resident loop may already have paid for a fresh topology check by the time

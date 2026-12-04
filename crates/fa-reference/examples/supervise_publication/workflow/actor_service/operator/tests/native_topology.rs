@@ -28,7 +28,7 @@ fn governor(fixture: &Fixture) -> GovernorSettings {
 }
 
 #[test]
-fn native_topology_selection_requires_its_explicit_first_prompt_admission() {
+fn native_topology_selection_requires_its_explicit_finite_boundary_admission() {
     let fixture = Fixture::new(1, 0);
     let settings = selected(&fixture);
     let files = fixture.files();
@@ -52,6 +52,10 @@ fn native_topology_selection_requires_its_explicit_first_prompt_admission() {
     assert!(absent.check_governed_generated_topology_operator().is_err());
     let mut late = settings.clone();
     late.topology_control.as_mut().unwrap().pause_after_sampled_draws = 1;
+    // Nonzero boundaries belong to explicitly recovered resident Messages.
+    // The actual creation path separately rejects this otherwise valid grant.
+    late.check_governed_generated_topology_operator().unwrap();
+    late.topology_control.as_mut().unwrap().pause_after_sampled_draws = u64::MAX;
     assert!(late.check_governed_generated_topology_operator().is_err());
     let mut ungoverned = settings.clone();
     ungoverned.policy_promotion = None;

@@ -231,7 +231,7 @@ impl Service {
         Self::start_generated_with(settings, actor, port, driver, generation, deadline)
     }
 
-    /// The explicit native resident creation path retains the already installed
+    /// The explicit native resident Message path retains the already installed
     /// source and its one-shot control grant. This does not open the opportunity;
     /// the original scheduler still checks its quiet frontier and independent Stop.
     pub(super) fn start_generated_governed_topology(

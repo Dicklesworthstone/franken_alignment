@@ -1,5 +1,34 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-04 · Continue recovered native Messages through original topology control
+
+An explicitly anchored governed native sequence can select one live topology
+opportunity before its first remaining Message. The operator's configured
+cumulative draw count must match the original recovered decoder. The existing
+confirmed-Message continuation binds the predecessor receipt, stream and
+numerical state; additional checks require a paused Ready decoder, an open fully
+confirmed stream, no pending generation and no reservation. This read-only
+admission precedes next-source binding and live role startup, and the actual
+opportunity checks the same boundary again.
+
+The original source and its spent allowance survive Refresh or Rebind. Rebind
+withdraws the old cut and yields before a separate fresh certification turn,
+with Stop retaining priority. Governor/evaluator journal work waits during the
+quiet window; the original finite operator window, invocation deadline and later
+handoffs remain intact. A fresh human decision and final source check are still
+required for the new Message. Creation retains its zero-draw contract;
+interrupted-generation continuation and Finish-only suffixes remain excluded.
+
+Five regression definitions use real two-Message prefixes before recovered
+Refresh/Rebind and a third Message, pairing approval with human refusal and final
+source loss. Additional cases cover exact draw mismatch before source reads,
+pre-clock mode rejection, Stop/source loss between rebind and certification,
+frozen successor declarations and cached retries, and exhaustion of the original
+five-check allowance without new generation. Independent source review found no
+blocker; source parsing remains distinct from required remote compilation,
+runtime tests, Clippy and complete qualification. No bead or acceptance gate
+closes. See [recovered native topology control](docs/LIVE_TOPOLOGY_CONTROL.md#recover-a-native-message-boundary).
+
 ## 2026-12-04 · Retain producer feeds through independently evaluated native topology
 
 The original native evaluated bootstrap and both sealed topology recovery

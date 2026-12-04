@@ -158,6 +158,18 @@ numerical operator and precheck selections remain outside this composition.
 
 The service regressions exercise three real actor/reviewer exchanges, loss of the topology source during the second review, retained-prefix Finish recovery, missing next source, a future socket collision, the evaluated prefix and Finish, continued pending generation and authenticated Stop during evaluated recovery. They use fixture weights and helper programs. Required remote execution remains pending.
 
+## Refresh or rebind topology after a confirmed Message
+
+An independently governed recovered suffix can select one original-source
+control opportunity at its first remaining Message. The configured cumulative
+sampled-draw boundary must exactly match the paused original decoder after its
+confirmed predecessor. Complete policy/campaign recovery requirements and paired
+v2 source/history custody remain mandatory. Creation still selects draw zero;
+Finish-only suffixes and interrupted-generation continuation do not select this
+window. See [the recovered native topology command](LIVE_TOPOLOGY_CONTROL.md#recover-a-native-message-boundary)
+for admission, retained spending and Stop behavior. Fresh source certification
+never replaces the separate human effect key.
+
 ## Recover with held-out joint qualification
 
 An original native resident sequence can retain its complete publication profile

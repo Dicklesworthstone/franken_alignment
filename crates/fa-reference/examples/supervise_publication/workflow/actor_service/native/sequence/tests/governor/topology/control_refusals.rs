@@ -1,5 +1,5 @@
-//! The one native source opportunity cannot migrate to recovered custody,
-//! another release frontier, or a future actor/model input. These checks run
+//! The one native source opportunity cannot migrate to an unselected recovery
+//! or release frontier, or a future actor/model input. These checks run
 //! through the same resident admission paths before the original clock.
 use super::*;
 use super::control::selected_control;
@@ -26,22 +26,27 @@ fn untouched(root: &Root, store: &Path, profiles: &[Profile], peers: &PeerProfil
 }
 
 #[test]
-fn native_topology_control_requires_new_first_message_and_original_governed_source_before_clock() {
-    for refused in 0..5 {
+fn native_topology_control_requires_selected_first_message_and_original_governed_source_before_clock() {
+    for refused in 0..6 {
         let root = Root::new();
         let (mut config, mut entries, peers) = selected(&root, true);
         config.profile.delivery.total = 4096;
         let profiles = entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
-        let (custody, governor, operator) = selected_control(&root, &config, &entries[0].actor);
+        let (custody, governor, mut operator) = selected_control(&root, &config, &entries[0].actor);
         // This exact finite selection is admitted at its intended frontier.
         live_topology::check_selection(Mode::Create, Release::Message, true,
             Some(&operator), true).unwrap();
+        live_topology::check_selection(Mode::AfterMessage(REQUESTS[0]), Release::Message, true,
+            Some(&operator), true).unwrap();
+        if refused == 5 {
+            operator.settings.topology_control.as_mut().unwrap().pause_after_sampled_draws = 1;
+        }
         let frozen = declarations(&operator);
         let evidence_path = config.source.path().to_path_buf();
         let evidence = fs::read(&evidence_path).unwrap();
         let store = config.store.clone();
         let mode = match refused {
-            1 => Mode::AfterMessage(REQUESTS[0]),
+            1 => Mode::AfterMessage(0),
             2 => Mode::ContinueGeneration,
             _ => Mode::Create,
         };
@@ -87,7 +92,7 @@ fn resident_topology_control_cannot_enter_the_single_request_owner_before_clock(
         || panic!("resident topology grant reached a single-request owner clock"),
         &mut output,
     ).unwrap_err();
-    assert!(error.contains("governed resident creation"), "{error}");
+    assert!(error.contains("governed resident Message"), "{error}");
     assert_eq!(fs::read(evidence_path).unwrap(), evidence);
     untouched(&root, &store, &profiles, &peers, &output, &frozen);
 }

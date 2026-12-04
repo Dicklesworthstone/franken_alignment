@@ -363,9 +363,11 @@ supervise_publication serve-native-generated CONFIG SEQUENCE REVIEWER_PROFILE \
 ```
 
 The original topology profile also selects a new paired source-checkpoint
-output. Admission requires creation, a first Message, the original topology
-custodian and the zero-draw opportunity. Recovery, a first Finish, nonzero
-sampled-draw boundaries and reset selections do not acquire this capability.
+output. Creation requires a first Message, the original topology custodian and
+the zero-draw opportunity. Explicitly anchored confirmed-Message recovery can
+select its retained cumulative draw boundary as described below. A first Finish,
+interrupted-generation continuation and reset selections do not acquire this
+capability.
 Existing ordinary native operator paths retain their own narrower contracts.
 
 After initial source certification, the trusted scheduler opens the one quiet
@@ -392,6 +394,55 @@ initial graph. A mismatched expectation refuses export through the original
 checkpoint validator. Source limits must fund initial certification, explicit
 control work and all later publication checks; the control grant adds no budget.
 
+### Recover a native Message boundary
+
+An explicitly recovered governed native sequence can select the same source
+control window before its first remaining Message:
+
+```text
+supervise_publication serve-native-generated CONFIG REMAINING_SEQUENCE REVIEWER_PROFILE \
+  --after-message PREVIOUS_MESSAGE --topology-profile RECOVER_TOPOLOGY \
+  --history-anchor PREVIOUS_HISTORY --retain-history-anchor NEW_HISTORY \
+  --governor-profile GOVERNOR_PROFILE \
+  --operator-profile OPERATOR_PROFILE --tower-generation 42 \
+  --recovery-requirements COMPLETE_CURRENT_INVENTORY
+```
+
+The recovery topology profile must retain its existing v2 paired source/history
+custody. Select `topology_control.pause_after_sampled_draws` equal to the
+recovered decoder's actual cumulative sampled draws, rather than restarting the
+count at zero. The complete original/current policy and campaign expectations
+remain mandatory. The grant funds one operation and its own finite queries;
+it does not add source checks, numerical work, effect units or invocation time.
+
+Before next-source acquisition or live role startup, the original confirmed
+Message continuation verifies the predecessor receipt, stream and numerical
+state. The decoder must remain paused and Ready at that exact draw count,
+without a pending generation or reservation. The stream must remain open with
+equal confirmed and published prefixes and no unresolved release. A mismatch
+retains the acknowledged recovery Fence pair without reading the next source
+or sampling output. The live opportunity checks the same boundary again.
+
+Refresh or Rebind then uses the already retained source custodian. A successful
+rebind withdraws the old cut and yields before fresh successor certification;
+Stop remains live between the two. The operator, governor and optional evaluator
+retain their original finite lifetimes, with other journal-changing role work
+deferred during the quiet window. Frozen successor declarations are retained
+from admission, and later export records the actual acknowledged successor.
+After completion, the remaining Message still needs new native/helper review,
+its independent human decision and the final source check. Later releases do
+not acquire another opportunity.
+
+Regression definitions begin with two actual published Messages, retain four
+sampled draws and four source checks, then recover at draw four. Recovery pays
+one source check; Refresh or Rebind pays another; approved publication pays the
+independent final check. Human refusal stops before that final check. Paired
+cases cover a lost source after approval, exact draw mismatches, unsupported
+modes, Stop and source loss between rebind and certification, and exhaustion of
+the original five-check allowance without starting another generation. A cached
+operation retry preserves the canonical journal and spent work.
+
 This native service composition is subject to the same source, authority and
-verification limits stated above. Its regression definitions require remote
-compilation and runtime qualification before their execution can be claimed.
+verification limits stated above. Source review and dated formatter syntax
+parsing do not replace required RCH compilation and runtime qualification.
+No new production qualification or acceptance closure is claimed.

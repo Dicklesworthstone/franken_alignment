@@ -81,15 +81,12 @@ impl Control {
     /// operations run here; deadline observations never stamp the owner.
     pub(super) fn topology_opportunity<F>(
         &mut self, driver: &mut FileSupervisedDriver, reviewer: &FileHumanReviewer,
-        deadline: &Deadline, poll_ms: u64, time: &mut F,
+        deadline: &Deadline, poll_ms: u64, mode: super::sequence::Mode, time: &mut F,
     ) -> Result<bool, String>
     where F: FnMut() -> ElapsedTick {
         let Some(boundary) = self.operator.as_ref().and_then(Service::topology_control_boundary)
             else { return Ok(true); };
-        if boundary != 0 {
-            return Err("native topology control requires its initial unsampled boundary".into());
-        }
-        super::sequence::live_topology::check_owner(driver)?;
+        super::sequence::live_topology::check_owner(driver, boundary, mode)?;
         self.operator.as_mut().ok_or("native topology operator is missing")?
             .open_topology_control(driver)?;
         loop {

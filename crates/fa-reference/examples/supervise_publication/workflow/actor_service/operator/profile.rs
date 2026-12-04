@@ -1233,15 +1233,12 @@ impl Settings {
         self.check_numerical_operator("native text", true)
     }
 
-    /// Only the resident mediated creation path can consume this explicit
-    /// opportunity. It opens before the first native generation, with the
-    /// original governor and separately funded numerical controls intact.
+    /// Only the resident mediated path can consume this explicit opportunity.
+    /// Creation selects draw zero; anchored confirmed-Message recovery checks
+    /// its exact retained boundary before source work and live role startup.
     pub(crate) fn check_governed_generated_topology_operator(&self) -> Result<(), String> {
-        let topology = self.topology_control.as_ref()
+        self.topology_control.as_ref()
             .ok_or("native topology control requires an explicitly selected opportunity")?;
-        if topology.pause_after_sampled_draws != 0 {
-            return Err("native topology control must precede the first sampled draw".into());
-        }
         if self.policy_promotion.as_ref()
             .is_none_or(|selected| selected.numerical_replay_events.is_none())
         {

@@ -769,6 +769,7 @@ where
         // Inspect the complete suffix before a source read, fresh qualification,
         // reference output or numerical command can start new work.
         recovered::preflight(&host, &entries, mode, first_deadline.logical)?;
+        live_topology::check_recovered_boundary(selected_operator, &host, first, mode)?;
     }
     requalification::check_epoch(first.precheck.as_ref(), &host, credibility.is_some())?;
     if credibility.is_none() {
@@ -881,7 +882,7 @@ where
             }
             if index == 0
                 && !control.topology_opportunity(&mut driver, &reviewer, &deadline,
-                    config.timing.poll_ms, &mut time)?
+                    config.timing.poll_ms, mode, &mut time)?
             {
                 return Ok(());
             }

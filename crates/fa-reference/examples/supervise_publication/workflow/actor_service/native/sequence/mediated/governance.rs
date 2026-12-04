@@ -24,9 +24,6 @@ impl Selection {
     {
         let governor = governor::Settings::read(&paths.governor)?;
         let operator = operator::Selection::read_mediated_governed(&paths.operator, paths.generation)?;
-        if operator.is_topology_control() {
-            source.topology.check_mode(false)?;
-        }
         let files = [paths.governor.as_path(), paths.operator.as_path()];
         source.check_files(&files)?;
         if let Some(path) = &paths.requirements {
@@ -102,8 +99,8 @@ impl Selection {
         &self, config: &Config, actor: &Profile, peers: &PeerProfile,
         mode: Mode, source: &super::Selection,
     ) -> Result<(), String> {
-        if self.operator.is_topology_control() && mode != Mode::Create {
-            return Err("native topology control requires a newly created resident Message".into());
+        if self.operator.is_topology_control() && mode == Mode::ContinueGeneration {
+            return Err("native topology control requires creation or an explicit confirmed-Message recovery boundary".into());
         }
         governor::check_selected(Some(&self.governor), Some(&self.operator),
             mode, None, self.requirements.is_some())?;

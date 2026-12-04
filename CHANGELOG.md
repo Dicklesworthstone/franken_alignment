@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-04 · Recover native topology control at an exact Message boundary
+
+- Admit one original-source Refresh/Rebind opportunity during independently
+  governed confirmed-Message recovery, preserving exact decoder/stream custody,
+  spent source work, current campaign requirements and separate human approval.
+- Check the retained draw boundary before source acquisition and again at the
+  live window. Add real prefix/continuation, rejection, source-loss, Stop and
+  exhausted-budget regressions. Required remote qualification remains pending.
+
 ## 2026-12-04 · Compose evaluated native topology with producer-backed publication
 
 - Retain full checked feed, freshness and exact-snapshot fallback contracts in

@@ -107,7 +107,7 @@ impl Selection {
         })
     }
 
-    /// Only the resident mediated creation path selects this quiet opportunity.
+    /// Only the explicitly selected resident mediated Message opens this opportunity.
     /// Ordinary native constructors continue to reject topology-control grants.
     pub(super) fn new_governed_topology(
         settings: shared::Settings,
