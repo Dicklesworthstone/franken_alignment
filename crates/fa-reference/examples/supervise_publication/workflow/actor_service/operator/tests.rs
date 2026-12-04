@@ -36,6 +36,8 @@ mod request_history;
 mod resolution;
 #[path = "tests/review_explanation.rs"]
 mod review_explanation;
+#[path = "tests/settings_transfer.rs"]
+mod settings_transfer;
 #[path = "tests/tail_composition.rs"]
 mod tail_composition;
 

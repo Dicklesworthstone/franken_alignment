@@ -138,6 +138,12 @@ owner or listener. Later resident entries recheck custody without replacing
 the frozen selection. The operator client only decodes this profile; it never
 opens host-only successor files.
 
+Complete frozen settings can move to an independently owned peer thread. Graph
+declarations share immutable data; live source, owner and issuer custody remain
+separate. Moving the settings does not reread removed or changed successor files,
+and matching only the graph cannot substitute different source/checker budgets
+or inventory metadata at retention.
+
 ```text
 supervise_publication create-learned-generated CONFIG LEARNED_RECIPE REVIEWER_PROFILE \
   --actor-profile ACTOR_PROFILE \

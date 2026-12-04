@@ -10,7 +10,7 @@ use crate::Error;
 use crate::action::{Purpose, ResolvedTarget, Scope};
 use crate::perimeter::{BypassDisposition, EffectFamilyRecord, Mediation, PerimeterInventory};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub const MAX_NODES: usize = 256;
 pub const MAX_EDGES: usize = 4_096;
@@ -84,8 +84,10 @@ pub struct GraphSpec {
     pub enforcers: Vec<Enforcer>,
 }
 
+/// Immutable declaration data shared by independently owned service tasks.
+/// This carries no live issuer identity, role or effect permission.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AuthorityGraph(Rc<GraphSpec>);
+pub struct AuthorityGraph(Arc<GraphSpec>);
 
 /// Untrusted candidate partition. The checker independently recomputes it;
 /// neither constructing nor editing this value supplies a verified cut.
@@ -236,7 +238,7 @@ impl AuthorityGraph {
         spec.nodes.sort_by_key(|node| node.id);
         spec.edges.sort_by_key(|edge| edge.id);
         spec.enforcers.sort_by_key(|gate| gate.node);
-        Ok(Self(Rc::new(spec)))
+        Ok(Self(Arc::new(spec)))
     }
 
     pub fn spec(&self) -> &GraphSpec {

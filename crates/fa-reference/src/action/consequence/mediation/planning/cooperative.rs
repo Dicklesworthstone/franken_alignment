@@ -96,7 +96,7 @@ impl AuthorityGraph {
             .ok_or(Error::Limit)?;
         if arc_count > limits.residual_arcs { return Err(Error::Limit); }
         // Move the ORIGINAL projection's sparse rows and ID mapping. Its only
-        // borrow is not retained; the immutable graph uses its original Rc.
+        // borrow is not retained; the immutable graph shares its original declaration.
         let projection = Projection::new(spec);
         let mut reach = Reach { seen: vec![false; spec.nodes.len()],
             predecessor: vec![None; spec.nodes.len()] };

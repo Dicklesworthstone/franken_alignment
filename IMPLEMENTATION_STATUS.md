@@ -1,5 +1,27 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-04 · Restore transfer of complete frozen operator settings
+
+Prepared topology configuration made the enclosing operator settings non-`Send`
+through the graph declaration's private `Rc`. This also affected configurations
+without selected topology control and conflicted with existing independent peer
+threads that transfer the complete selection. Immutable `AuthorityGraph`
+declarations now use `Arc`; their contents, equality and encoded contracts are
+unchanged. Live owner, observer, planning and driver issuer brands retain their
+separate `Rc` custody.
+
+The new regression transfers and returns complete prepared settings after both
+successor files are removed. It checks independently decoded declaration
+equality, original retained bytes and refusals for same-graph declarations with
+different source limits, checker budgets or inventory metadata. Compile-time
+bounds require graph declarations to be `Send + Sync` and complete settings to
+be `Send`. No new dependency, repeated asset read or production role is added.
+
+Independent source review and whitespace checks passed. All four changed Rust
+files passed syntax-only parsing. Required remote compilation, runtime tests,
+qualified formatting, Clippy and the full gate remain pending because RCH is
+unavailable. No bead or production gate closes.
+
 ## 2026-12-04 · Preserve complete learned publication with independent evaluation
 
 Independently evaluated learned services now accept the original producer feed,

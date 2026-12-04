@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-04 · Preserve frozen topology configuration across service threads
+
+- Share immutable graph declarations through `Arc` so complete prepared operator
+  settings can move to independent peer threads. Keep live owner, observer and
+  planning issuer brands unchanged.
+- Add whole-settings transfer and return after successor files are removed,
+  complete-declaration equality and changed-budget/inventory rejection coverage.
+  Source review and syntax parsing passed; required remote execution is pending.
+
 ## 2026-12-04 · Retain complete learned publication through independent evaluation
 
 - Admit original producer feeds, freshness, exact-snapshot fallback and bounded
