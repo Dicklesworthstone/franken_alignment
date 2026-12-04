@@ -238,11 +238,18 @@ impl Selection {
             );
         }
         if let Some(reset) = &self.settings.stream_reset {
+            // The same original observer can survive prompt containment and a
+            // later governed policy change only when every permitted policy
+            // was selected in its immutable forecast domain. Check direct
+            // service callers as well as the resident command preflight.
+            if governed {
+                super::recovery::check_governed_prediction(loaded, Some(config))?;
+            }
             if loaded.generation.required_pre_output_forecast().is_some()
                 || (loaded.generation.required_owned_pre_output_forecast().is_some()
-                    && (governed || !loaded.generation.requires_owned_forecast_stream_restart_audit()))
+                    && !loaded.generation.requires_owned_forecast_stream_restart_audit())
             {
-                return Err("live stream reset requires no predictor, or the original owned prompt-audit recipe without a governor".into());
+                return Err("live stream reset requires no predictor, or the original owned prompt-audit recipe".into());
             }
             if loaded.generation.requires_owned_forecast_stream_restart_audit()
                 && reset.pause_after_sampled_draws != 0

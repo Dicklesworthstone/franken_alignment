@@ -2,6 +2,7 @@
 //! during the original quiet reset window and separate later human decisions.
 use super::*;
 use fa_reference::action::consequence::oversight::policy_governance::CampaignDisposition;
+use fa_reference::action::consequence::delivery::persistent::observed::decoder::learned::checkpoint::FileLearnedResetRecord;
 
 #[test]
 fn independent_governor_after_live_reset() {
@@ -95,12 +96,25 @@ fn independent_governor_after_live_reset() {
 
 #[test]
 fn governed_live_reset_keeps_one_owner_then_requires_separate_promotion_and_human_keys() {
+    governed_reset_command(false);
+}
+
+#[test]
+fn governed_owned_prompt_reset_retains_forecasts_across_promotion_and_both_human_outcomes() {
+    governed_reset_command(true);
+}
+
+fn governed_reset_command(predictive: bool) {
     for decision in [ReviewDecision::Approve, ReviewDecision::Reject] {
         let root = Root::new();
-        let (config, paths, entries) = reset_selected(&root);
+        let (config, paths, entries) = if predictive {
+            predictive_reset_selected(&root)
+        } else { reset_selected(&root) };
         let mut peers = Peers::new(&root, &config, &entries);
         let mut child = reset_child(&root);
-        let (governor_path, operator_path, _) = reset_settings(&root, &entries[0].actor, child.0.id());
+        let (governor_path, operator_path, _) = if predictive {
+            predictive_reset_settings(&root, &entries[0].actor, child.0.id())
+        } else { reset_settings(&root, &entries[0].actor, child.0.id()) };
         assert_ne!(child.0.id(), std::process::id());
         let governor = live_governor::Settings::read(&governor_path).unwrap();
         let selected_operator = learned_operator::Selection::read_governed(&operator_path, GENERATION).unwrap();
@@ -108,7 +122,19 @@ fn governed_live_reset_keeps_one_owner_then_requires_separate_promotion_and_huma
         let precheck = root.0.join("reset-draft.json");
         fs::write(&precheck, format!(r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":2,"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
             quote(barrier.to_str().unwrap()))).unwrap();
-        let args = reset_inputs(&root, &config, &paths, &entries, Some(&precheck));
+        let args = reset_inputs(&root, &config, &paths, &entries,
+            (!predictive).then_some(precheck.as_path()));
+        let barrier = if predictive {
+            // Promotion must occur after the first settled forecast and before
+            // the next observer job pins the old policy. Keep the original
+            // actor's finite response window open for this paid governance.
+            let path = root.0.join("actor-1.json");
+            let profile = fs::read_to_string(&path).unwrap();
+            let changed = profile.replace(r#""reply_ms":500"#, r#""reply_ms":5000"#);
+            assert_ne!(changed, profile);
+            fs::write(path, changed).unwrap();
+            root.0.join("reset-forecast-settled")
+        } else { barrier };
         let mut reader = Reader {
             config: Config::read_learned_generation(&root.0.join("command-host.json")).unwrap(),
             loaded: recipe::load(&paths[0], &config, false).unwrap(),
@@ -138,7 +164,7 @@ fn governed_live_reset_keeps_one_owner_then_requires_separate_promotion_and_huma
             assert_eq!(restored.control.ledger.epoch, 2);
             release_first.store(true, Ordering::Release);
             wait(&directory.join("governor-resumed"));
-            wait(&barrier); // Second Message has actually completed generation.
+            wait(&barrier); // Settled first forecast, or the original second-Message disclosure.
             let before = source_reader.snapshot();
             assert_eq!(before.executions, 1);
             assert_eq!(before.payload, b"A");
@@ -186,6 +212,11 @@ fn governed_live_reset_keeps_one_owner_then_requires_separate_promotion_and_huma
             release_human.store(true, Ordering::Release);
         });
         let outcome = resident::command_with_clock(&args, None, || {
+            if predictive && peers.actors[0].as_ref().is_some_and(|actor| actor.is_finished())
+                && !root.0.join("reset-forecast-settled").exists()
+            {
+                write_complete(&root.0.join("reset-forecast-settled"), b"first original forecast settled");
+            }
             let first = reset_done.load(Ordering::Acquire);
             let later = promoted.load(Ordering::Acquire);
             peers.poll([first.then_some(Actor::Observe), later.then_some(Actor::Observe), later.then_some(Actor::Observe)],
@@ -230,11 +261,20 @@ fn governed_live_reset_keeps_one_owner_then_requires_separate_promotion_and_huma
         reader.loaded.expected_campaigns = Some(governor.campaign_requirement());
         reader.loaded.recovery_anchor = Some(super::super::super::super::super::anchors::load(
             &root.0.join("final.anchor")).unwrap());
-        let (host, _, _, _) = recovery::open_selected(&reader.config, &reader.loaded).unwrap();
+        if predictive {
+            let receipt = FileOversight::read_learned_reset_result(&config.store,
+                &reader.config.profile, &reader.loaded.generation, RESET_OPERATION).unwrap();
+            let FileLearnedResetRecord::Completed { result: Ok(receipt), .. } = receipt.record()
+                else { panic!("original reset completion was not retained"); };
+            assert!(receipt.restored_forecast_audit.is_some(),
+                "the restored successor must supply its own fresh owned K/V audit");
+        }
+        let (host, _, observer, _) = recovery::open_selected(&reader.config, &reader.loaded).unwrap();
+        assert_eq!(observer.is_some(), predictive);
         let numerical = host.learned_generation_inspection().unwrap().numerical;
         assert_eq!((numerical.position, numerical.sampled_draws), (6, 4));
-        assert_eq!(numerical.cumulative_work.sampling_attempts, 5,
-            "the discarded pre-reset draw and both later Messages remain paid");
+        assert_eq!(numerical.cumulative_work.sampling_attempts, if predictive { 4 } else { 5 },
+            "reset cannot refund sampled work or grant another generation lifetime");
         assert_eq!(host.current_policy().unwrap(), &policy());
         assert!(host.policy_campaigns_required());
         assert_eq!(host.policy_campaign(CAMPAIGN).unwrap().observed_disposition(), CampaignDisposition::Promoted);
@@ -242,19 +282,49 @@ fn governed_live_reset_keeps_one_owner_then_requires_separate_promotion_and_huma
         let usage = host.learned_recovery_usage().unwrap();
         assert_eq!(usage.restart_attempts, 1);
         assert_eq!(usage.reserved_cache_values, MAX_MODEL_KV_VALUES as u64);
-        assert_eq!(usage.reserved_audit.monitor_encoded_bytes, 65_536);
+        assert_eq!(usage.reserved_audit.monitor_encoded_bytes,
+            if predictive { 2 * 65_536 } else { 65_536 });
         assert!(usage.completed_audit.monitor_encoded_bytes > 0);
+        if predictive {
+            let expected = if decision == ReviewDecision::Approve { 3 } else { 2 };
+            let evidence = host.action_consistency_snapshot().unwrap();
+            assert_eq!(evidence.evidence.samples(),
+                if decision == ReviewDecision::Approve { 3 } else { 2 });
+            assert!(!evidence.coverage_lost && evidence.pending_attempt.is_none());
+            for request in 1..=expected {
+                use fa_reference::action::consequence::delivery::persistent::requests::FileRequestDisposition;
+                let FileRequestDisposition::Admitted { attempt, .. } =
+                    host.request_status(request).unwrap().disposition
+                    else { panic!("reviewed request lost its original forecast"); };
+                let observation = host.learned_action_consistency_observation(attempt).unwrap();
+                assert_eq!((observation.policy_epoch(), observation.prediction().policy_generation()),
+                    if request == 1 { (2, 1) } else { (3, 2) });
+            }
+        }
         quiescent(&root);
     }
 }
 
 #[test]
 fn independent_stop_contains_governed_reset_window_with_pending_governor_and_partial_operator_input() {
+    governed_reset_stop(false);
+}
+
+#[test]
+fn independent_stop_contains_governed_owned_prompt_before_forecast_or_reset_work() {
+    governed_reset_stop(true);
+}
+
+fn governed_reset_stop(predictive: bool) {
     let root = Root::new();
-    let (config, paths, entries) = reset_selected(&root);
+    let (config, paths, entries) = if predictive {
+        predictive_reset_selected(&root)
+    } else { reset_selected(&root) };
     write_complete(&root.0.join("stop-only"), b"independent Stop case");
     let mut child = reset_child(&root);
-    let (governor_path, operator_path, _) = reset_settings(&root, &entries[0].actor, child.0.id());
+    let (governor_path, operator_path, _) = if predictive {
+        predictive_reset_settings(&root, &entries[0].actor, child.0.id())
+    } else { reset_settings(&root, &entries[0].actor, child.0.id()) };
     let governor = live_governor::Settings::read(&governor_path).unwrap();
     let selected = learned_operator::Selection::read_governed(&operator_path, GENERATION).unwrap();
     let args = reset_inputs(&root, &config, &paths, &entries, None);
@@ -287,8 +357,13 @@ fn independent_stop_contains_governed_reset_window_with_pending_governor_and_par
     child.finish();
     assert!(outcome.is_err(), "stopped generation cannot report a confirmed Message");
     let loaded = recipe::load(&paths[0], &config, false).unwrap();
-    let state = FileOversight::read_publication_with_learned_generation(
-        &config.store, &config.profile, &loaded.generation).unwrap();
+    let state = if let Some(predictor) = loaded.generation.required_owned_pre_output_forecast() {
+        FileOversight::read_publication_with_owned_learned_consistency(
+            &config.store, &config.profile, &loaded.generation, predictor).unwrap().publication
+    } else {
+        FileOversight::read_publication_with_learned_generation(
+            &config.store, &config.profile, &loaded.generation).unwrap()
+    };
     assert!(state.stop.is_some());
     assert_eq!((state.executions, state.control.ledger.charged, state.control.ledger.reserved), (0, 0, 0));
     assert!(state.control.ledger.stages.is_empty());
@@ -298,8 +373,13 @@ fn independent_stop_contains_governed_reset_window_with_pending_governor_and_par
         &root.0.join("final.anchor")).unwrap());
     let (host, _, _, _) = recovery::open_selected(&config, &loaded).unwrap();
     let numerical = host.learned_generation_inspection().unwrap().numerical;
-    assert_eq!(numerical.sampled_draws, 1);
-    assert_eq!(numerical.cumulative_work.sampling_attempts, 1);
+    assert_eq!(numerical.sampled_draws, if predictive { 0 } else { 1 });
+    assert_eq!(numerical.cumulative_work.sampling_attempts, if predictive { 0 } else { 1 });
+    if predictive {
+        let evidence = host.action_consistency_snapshot().unwrap();
+        assert_eq!(evidence.evidence.samples(), 0);
+        assert!(evidence.pending_attempt.is_none());
+    }
     assert_eq!(host.learned_recovery_usage().unwrap().restart_attempts, 0);
     assert_eq!(host.current_policy().unwrap(), &loaded.expected_policy);
     assert!(host.policy_campaign(CAMPAIGN).is_err());

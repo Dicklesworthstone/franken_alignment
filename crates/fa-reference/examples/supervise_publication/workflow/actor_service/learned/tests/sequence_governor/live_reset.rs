@@ -51,6 +51,32 @@ fn reset_selected(root: &Root) -> (Config, Vec<PathBuf>, Vec<resident::Entry>) {
     (config, paths, entries)
 }
 
+/// The predictive profile cannot discard a sampled draw. It keeps the same
+/// complete prompt, exact policy domain and three lifetime forecast jobs for
+/// Message/Message/Finish, with a fresh audit of the restored successor cache.
+fn predictive_reset_selected(root: &Root) -> (Config, Vec<PathBuf>, Vec<resident::Entry>) {
+    let (mut config, paths, mut entries) = selected(root, Some(true), Some(3));
+    let original = &config.profile.delivery.actor;
+    let mut profile = original.profile();
+    profile.grade = RestartGrade::FunctionalRestart;
+    config.profile.delivery.actor = ActorState::new(profile, original.tokens().to_vec(),
+        original.cache().to_vec(), original.sampler().to_vec(), original.next_position()).unwrap();
+    let monitor = root.0.join("learned-monitor.json");
+    let original = fs::read_to_string(&monitor).unwrap();
+    assert!(original.contains("\"rows\":2"));
+    fs::write(monitor, original.replacen("\"rows\":2", "\"rows\":4", 1)).unwrap();
+    let forecast = root.0.join("forecast.json");
+    let original = fs::read_to_string(&forecast).unwrap();
+    let selected = declared_forecast(&original, 256)
+        .replacen("\"reset\":\"disabled\"", "\"reset\":\"owned_prompt_audit\"", 1);
+    fs::write(forecast, selected).unwrap();
+    for (path, entry) in paths.iter().zip(&mut entries) {
+        entry.loaded = recipe::load(path, &config, true).unwrap();
+        assert!(entry.loaded.generation.requires_owned_forecast_stream_restart_audit());
+    }
+    (config, paths, entries)
+}
+
 fn reset_budget() -> KvRestartBudget {
     KvRestartBudget {
         cache_values: MAX_MODEL_KV_VALUES,
@@ -90,6 +116,17 @@ fn reset_settings(root: &Root, actor: &Profile, governor_pid: u32)
             r#"{{"stream_reset":{{"checkpoint":1,"pause_after_sampled_draws":1,"queries":128,"operations":1,"max_replay_events":{MAX_STREAM_RESET_REPLAY_EVENTS},"numerical_replay_events":{numerical},"authority":"reset_original_learned_stream","max_reset_budget":{{"cache_values":{MAX_MODEL_KV_VALUES},"audit":{{"preparation":{{"compression":{{"source_values":1000,"encoded_bytes":65536,"work_units":1000000}},"source_check":{{"source_values":1000,"encoded_bytes":65536,"reconstruction_products":1000000}}}},"monitoring":{{"encoded_bytes":65536,"probe_coordinates":10000,"reconstruction_products":1000000,"materialized_values":256,"refinements":64}}}}}}}},"narrowing":{{"queries":4,"operations":1,"max_replay_events":{MAX_NARROW_REPLAY_EVENTS},"numerical_replay_events":{MAX_NARROW_REPLAY_EVENTS},"authority":"narrow_original_targets"}},"#,
         ), 1);
     fs::write(&paths.1, selected).unwrap();
+    paths
+}
+
+fn predictive_reset_settings(root: &Root, actor: &Profile, governor_pid: u32)
+    -> (PathBuf, PathBuf, PathBuf)
+{
+    let paths = reset_settings(root, actor, governor_pid);
+    let original = fs::read_to_string(&paths.1).unwrap();
+    assert!(original.contains("\"pause_after_sampled_draws\":1"));
+    fs::write(&paths.1, original.replacen("\"pause_after_sampled_draws\":1",
+        "\"pause_after_sampled_draws\":0", 1)).unwrap();
     paths
 }
 

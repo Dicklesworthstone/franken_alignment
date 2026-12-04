@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-03 · Compose owned prompt reset with independent governance
+
+- Admit an original owned K/V prompt-audit predictor alongside the resident
+  policy governor only under its exact predeclared bootstrap/effective policy
+  domain.
+- Retain the original observer and spent limits across reset and later paid
+  promotion; keep raw/legacy prediction, sampled reset and replacement capture
+  refusals.
+- Add real service regression definitions for continued forecasts/publication,
+  independent human rejection, Stop and incompatible admission. Source review
+  completed; compilation and required remote execution remain pending.
+
 ## 2026-12-03 · Keep standing findings bound to their current semantic evidence
 
 Standing-oversight receipts now keep their enclosing basis aligned with the

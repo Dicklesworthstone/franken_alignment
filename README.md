@@ -90,7 +90,10 @@ prompt-audit prediction are supported; the predictive opportunity is restricted
 to the original unsampled prompt and retains the same forecast observer.
 Nonpredictive resident sequences can retain their independent governor through
 this reset at creation or through explicitly anchored recovery with complete
-current policy/campaign expectations. Recovery requires a fresh checkpoint
+current policy/campaign expectations. New resident sequences can also combine
+the governor with owned prompt-audit prediction under an exact predeclared
+policy domain; the original observer survives reset and later paid promotion
+without renewed forecast allowance. Recovery requires a fresh checkpoint
 captured by that owner; old checkpoint IDs and crossed cuts refuse. Governor
 callbacks wait during the quiet window while policy, campaign history, custody
 and finite invocation allowances remain intact. Native, Tower, service and client regression definitions

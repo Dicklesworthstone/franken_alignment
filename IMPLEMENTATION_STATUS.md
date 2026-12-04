@@ -1,5 +1,23 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-03 · Retain owned forecasts through governed prompt reset
+
+The resident learned service can retain its original owned K/V predictor and
+independent policy governor through a first-Message prompt reset. Admission
+requires the original explicit prompt-audit recipe and an exact predeclared
+policy domain containing the configured bootstrap and effective policies.
+The original observer, governor, finite budgets and history survive restoration;
+later paid promotion still requires independent review and each release needs
+a fresh forecast, helper review and human approval.
+
+Regression definitions exercise restored generation, a settled forecast,
+independent policy promotion, later Message/Finish publication, human rejection,
+Stop during reset and incompatible domain/reset selections. Independent source
+review is distinct from execution. The local executor failed before process
+creation and RCH is unavailable; compilation, rustfmt, runtime tests, Clippy and
+the required gate remain pending. Existing beads and qualification gates remain
+open. See [governed prompt containment](docs/LIVE_LEARNED_STREAM_RESET.md#keep-owned-forecasting-through-governed-prompt-containment).
+
 ## 2026-12-03 · Keep standing findings bound to their current semantic evidence
 
 Standing-oversight receipts now keep their enclosing basis aligned with the

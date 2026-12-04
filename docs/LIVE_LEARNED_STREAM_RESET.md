@@ -142,10 +142,12 @@ Those coordinates describe that fixture, not an arbitrary model or history.
 Select the actual original quiet boundary for the chosen recipe. Existing
 source, actor, reviewer, optional topology and independent archive requirements
 still apply. Required owned prediction is supported only by the explicit fresh
-prompt-audit mode described below. Nonpredictive governed resident sequences can
-retain their governor at creation or through the independently anchored recovery
-described below. Required raw prediction, legacy or disabled owned reset, and
-receipt-only historical service remain unsupported. Loaded-dependent
+prompt-audit mode described below. Newly created governed resident sequences can
+retain their governor with either no predictor or an explicitly selected owned
+prompt-audit predictor whose immutable policy domain covers the bootstrap and
+effective policies. Nonpredictive sequences also support independently anchored
+recovery as described below. Required raw prediction, legacy or disabled owned
+reset, and receipt-only historical service remain unsupported. Loaded-dependent
 admission rejects incompatible selections before clock, source, listener or
 store startup. Recipe and asset loading may precede those checks.
 
@@ -221,13 +223,14 @@ they cannot select another capture or reset grant.
 
 ### Keep the original governor through containment
 
-A newly created nonpredictive resident sequence can combine this original
-first-Message checkpoint and one reset opportunity with the existing
-`--campaign-profile`, `--governor-profile`, and independently budgeted operator
-`policy_promotion` selection. All original campaign, credential, endpoint and
-output custody checks still apply. Required predictors remain outside this
-governed composition. Independently anchored recovery selects a fresh capture
-as described below; it never imports an old campaign approval into a reset window.
+A newly created resident sequence can combine this original first-Message
+checkpoint and one reset opportunity with the existing `--campaign-profile`,
+`--governor-profile`, and independently budgeted operator `policy_promotion`
+selection. It may use no predictor, or the original owned K/V prompt-audit
+predictor under a predeclared exact policy domain. All original campaign,
+credential, endpoint and output custody checks still apply. Independently
+anchored nonpredictive recovery selects a fresh capture as described below;
+it never imports an old campaign approval into a reset window.
 
 ```text
 supervise_publication serve-learned-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE \
@@ -258,6 +261,37 @@ paid Promote action at the exact current cut. That policy approval supplies no
 human publication key. Later Messages and Finish keep the original governor,
 campaign expenditure and consumed reset window, and every publication requires
 fresh native review and its own independent human decision.
+
+### Keep owned forecasting through governed prompt containment
+
+For the predictive composition, every resident recipe selects
+`fa.learned-forecast/5` with `source.kind: "owned_learned_kv"`,
+`reset: "owned_prompt_audit"`, and the same complete, non-null `policy_domain`.
+Its first policy must equal the configured bootstrap policy, and its members
+must include the independently selected effective policy. Direct service
+admission applies the same checks as command preflight; a missing domain or a
+different policy at the same generation cannot borrow governance authority.
+
+Both the captured checkpoint and the reset opportunity must have zero sampled
+draws at the complete original prompt. The existing scheduler retains the
+original forecast observer without acquiring a Message handle until reset
+completes. It does not grant another prediction, replay allowance or sampling
+attempt. A raw predictor, a legacy or disabled owned reset, a pause after
+sampling, or a later entry selecting another checkpoint still refuses.
+
+After restoration, the first required forecast uses the restored actor revision.
+A subsequent paid policy promotion must select a policy from the original
+domain. Later Messages use fresh forecasts under that effective policy while
+earlier forecast receipts retain their original policy identity. Each release
+still needs new helper review and its independent human key; a rejected later
+Message cannot be converted into Finish or a retry by resetting the observer.
+Stop remains live during the quiet reset window, including partial operator
+frames.
+
+The service regression definitions cover reset followed by a settled forecast,
+independent policy promotion, a later forecast and separately approved Finish,
+plus human rejection, Stop and exact-domain admission controls. They have not
+been compiled or executed in this environment.
 
 ### Reset a governed recovered Message from a fresh capture
 
