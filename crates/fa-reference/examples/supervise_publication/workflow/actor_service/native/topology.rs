@@ -23,7 +23,7 @@ use std::{collections::BTreeSet, path::{Path, PathBuf}};
 mod recovery;
 pub(super) use recovery::{begin_original, begin_original_with_inventory};
 
-const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; complete native publication profiles are retained, while independent evaluation requires plain or simple-witness publication";
+const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; complete native publication profiles are retained, while independent evaluation excludes held-out joint qualification and publication wait/retry";
 
 /// Own the complete composition before another parser can consume an option.
 /// Unsupported governor, operator, precheck and sequence selections
@@ -95,7 +95,7 @@ pub(super) struct Selection {
     kind: Kind,
     profile: PathBuf,
     output: PathBuf,
-    simple_publication: bool,
+    evaluation_compatible: bool,
 }
 
 impl Selection {
@@ -104,9 +104,12 @@ impl Selection {
         -> Result<Self, String>
     {
         // The original native bootstrap retains the COMPLETE feed and held-out
-        // joint selection. Independent live evaluation keeps its narrower lane;
-        // remember that admission before any evaluator files can be selected.
-        let simple_publication = publication.is_none_or(|selected| selected.simple_limits().is_ok());
+        // joint selection. Independent live evaluation retains feeds and exact
+        // snapshot fallback, while its separate qualification lane excludes a
+        // held-out capsule and publication waiting. Remember that admission
+        // before any evaluator files can be selected.
+        let evaluation_compatible = publication
+            .is_none_or(|selected| selected.check_native_evaluation().is_ok());
         let history = history.ok_or(USAGE)?;
         if history.output().is_none() || open != history.input().is_some() {
             return Err(USAGE.into());
@@ -132,7 +135,7 @@ impl Selection {
             Kind::Recover { selection, .. } => selection.acknowledged_output(),
         }.ok_or(USAGE)?;
         let output = AcknowledgedOutput::admit(config, output)?.path().to_path_buf();
-        let selected = Self { kind, profile: path.to_path_buf(), output, simple_publication };
+        let selected = Self { kind, profile: path.to_path_buf(), output, evaluation_compatible };
         if let Some(publication) = publication {
             let paths: Vec<_> = publication.input_paths().iter().map(PathBuf::as_path).collect();
             selected.check_files(&paths)?;
@@ -158,8 +161,8 @@ impl Selection {
     }
 
     pub(super) fn check_evaluation(&self, evaluation: &evaluation::Selection) -> Result<(), String> {
-        if !self.simple_publication {
-            return Err("native topology evaluation requires plain or simple-witness publication; full feed and held-out joint contracts cannot be downgraded".into());
+        if !self.evaluation_compatible {
+            return Err("native topology evaluation cannot compose held-out joint qualification or publication wait/retry".into());
         }
         let mut paths = self.input_paths();
         paths.push(&self.output);

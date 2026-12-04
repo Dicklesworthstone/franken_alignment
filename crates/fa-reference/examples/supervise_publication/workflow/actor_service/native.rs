@@ -546,9 +546,9 @@ where
         {
             return Err("native topology cannot omit an independently selected unsupported guard or service".into());
         }
-        publication.map(PublicationProfile::simple_limits).transpose()?;
         selected.check_mode(open)?;
         if let Some(evaluation) = evaluation_selection {
+            publication.map(PublicationProfile::check_native_evaluation).transpose()?;
             selected.check_evaluation(evaluation)?;
         }
         selected.check(&config, actor, reviewer_profile, history_selection)?;

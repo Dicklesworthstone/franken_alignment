@@ -8,7 +8,14 @@ use fa_reference::strict_json::{self, Limits};
 fn accounted(
     root: &Root, config: &Config, mode: Mode, peer_root: &Root, minimum: Option<u64>,
 ) -> mediated::Selection {
-    let mut selected = selection(root, config, mode, true);
+    accounted_with_publication(root, config, mode, peer_root, minimum, None)
+}
+
+fn accounted_with_publication(
+    root: &Root, config: &Config, mode: Mode, peer_root: &Root, minimum: Option<u64>,
+    publication: Option<&PublicationProfile>,
+) -> mediated::Selection {
+    let mut selected = selection_with_publication(root, config, mode, true, publication);
     let settings = root.0.join("andon.json");
     fs::write(&settings, include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"),
         "/fixtures/native_andon_operator.json"))).unwrap();
@@ -83,7 +90,19 @@ fn reviewed(
     root: &Root, config: Config, entries: Vec<Entry>, peers: &PeerProfile, reader: &Reader,
     mode: Mode, epoch: u64, evaluator: EvaluatorProcess, label: u64,
 ) {
-    let args = command_arguments(root, &config, &entries, mode, &evaluator, epoch);
+    reviewed_with_publication(root, config, entries, peers, reader, mode, epoch,
+        evaluator, label, None)
+}
+
+fn reviewed_with_publication(
+    root: &Root, config: Config, entries: Vec<Entry>, peers: &PeerProfile, reader: &Reader,
+    mode: Mode, epoch: u64, evaluator: EvaluatorProcess, label: u64,
+    publication: Option<&std::path::Path>,
+) {
+    let mut args = command_arguments(root, &config, &entries, mode, &evaluator, epoch);
+    if let Some(publication) = publication {
+        args.extend(["--publication-profile".into(), publication.display().to_string()]);
+    }
     drop(config);
     let socket = evaluator.selected.socket_path().to_owned();
     let boundary = peers.socket(entries.last().unwrap().actor.request);
@@ -157,6 +176,89 @@ fn evaluated_resident_prefix_and_fresh_finish_evaluator_retain_the_same_source_w
     assert_eq!(reader.progress(8).numerical.numerical.sampled_draws, 4);
     assert_eq!(reader.publication().executions, 3);
     assert!(reader.stream().confirmed.finished());
+}
+
+#[test]
+fn evaluated_resident_feed_and_snapshot_recovery_keep_exact_contracts_and_original_spending() {
+    use super::super::checked;
+
+    for fallback in [false, true] {
+        let root = Root::new();
+        let (mut config, mut entries, peers) = selected(&root, true);
+        config.profile.delivery.total = 4096;
+        let reader = Reader::new(&config, &entries[0]);
+        let (_, producer) = checked::publication(&root, &reader);
+        let document = checked::witness_document(
+            &root.0.join("producer/delivery.bin"), &reader, fallback, 5000,
+        );
+        let publication = PublicationProfile::decode(document.as_bytes()).unwrap();
+        let path = root.0.join("publication.json");
+        fs::write(&path, &document).unwrap();
+        let finish = entries.split_off(2);
+        let peer_root = Root::new();
+        let peer = EvaluatorProcess::start(&peer_root, &entries[0].actor, 2);
+        accounted_with_publication(&root, &config, Mode::Create, &peer_root, None,
+            Some(&publication));
+        reviewed_with_publication(&root, config, entries, &peers, &reader,
+            Mode::Create, 0, peer, REQUESTS[0], Some(&path));
+        let before = checkpoint(&root, 1);
+        let numerical = reader.progress(8).numerical.numerical;
+        assert_eq!(before.work().checks, 4);
+        assert_eq!(reader.publication().executions, 2);
+
+        let mode = Mode::AfterMessage(REQUESTS[1]);
+        let peer_root = Root::new();
+        let peer = EvaluatorProcess::start(&peer_root, &finish[0].actor, 2);
+        let reopen = || {
+            let mut config = fixture::configured(&root);
+            config.profile.delivery.total = 4096;
+            config.programs = fixture::native_programs_at_epoch(
+                &root, before.minimum().authority_epoch + 3,
+            );
+            config
+        };
+        // Each independent contract mismatch must refuse before Fence or
+        // unacknowledged staging cleanup, without consuming the original peer.
+        let canonical = fs::read(reader.store.join("delivery.bin")).unwrap();
+        let pending = reader.store.join("delivery.pending");
+        fs::write(&pending, b"independently retained staging").unwrap();
+        for changed in [
+            document.replace(r#""after":0"#, r#""after":1"#),
+            document.replace(r#""max_age_ms":5000"#, r#""max_age_ms":5001"#),
+            checked::witness_document(&root.0.join("producer/delivery.bin"),
+                &reader, !fallback, 5000),
+        ] {
+            assert_ne!(changed, document);
+            let wrong = PublicationProfile::decode(changed.as_bytes()).unwrap();
+            let config = reopen();
+            let active = accounted_with_publication(&root, &config, mode, &peer_root,
+                Some(before.history_anchor().revision()), Some(&wrong));
+            let (_, mut retry, _) = selected(&root, true);
+            let mut output = Vec::new();
+            assert!(mediated::run(config, retry.split_off(2), &peers, Some(&wrong), mode,
+                &active, || ElapsedTick(1001), &mut output).is_err());
+            assert!(output.is_empty());
+            assert_eq!(fs::read(reader.store.join("delivery.bin")).unwrap(), canonical);
+            assert_eq!(fs::read(&pending).unwrap(), b"independently retained staging");
+            assert_eq!(checkpoint(&root, 1), before);
+            assert!(!root.0.join("source-2").exists());
+            assert!(!root.0.join("history-2").exists());
+            assert!(!peer.selected.socket_path().exists());
+        }
+        fs::remove_file(&pending).unwrap();
+        let config = reopen();
+        accounted_with_publication(&root, &config, mode, &peer_root,
+            Some(before.history_anchor().revision()), Some(&publication));
+        reviewed_with_publication(&root, config, finish, &peers, &reader, mode,
+            before.minimum().authority_epoch + 3, peer, REQUESTS[1], Some(&path));
+        let after = checkpoint(&root, 2);
+        assert_eq!(after.work().checks, before.work().checks + 2);
+        assert_eq!(checkpoint(&root, 1), before);
+        assert_eq!(reader.progress(8).numerical.numerical, numerical);
+        assert_eq!(reader.publication().executions, 3);
+        assert!(reader.stream().confirmed.finished());
+        drop(producer);
+    }
 }
 
 fn retain_partial(config: &mut Config, entry: &Entry, active: &mediated::Selection) {

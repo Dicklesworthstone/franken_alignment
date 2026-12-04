@@ -146,9 +146,13 @@ successor continues with its spent source allowance, original numerical
 progress and retained evaluator cases. The new evaluator can assess an earlier
 undecided case while a later Message or Finish still requires human approval.
 
-The independently evaluated modes support ordinary streams and simple witness
-files. Original and campaign-governed publication also retain the full feed,
-snapshot-fallback and held-out joint contracts described below. Governance
+The independently evaluated modes support ordinary streams and complete checked
+publication, including producer change feeds, freshness and explicit
+exact-snapshot fallback. Recovery pins every original field before replay;
+there is no downgrade to simple witnesses. The live evaluator excludes held-out
+publication qualification and publication wait/retry. Original and
+campaign-governed publication additionally retain the held-out joint contracts
+described below. Governance
 requires its paired governor and promotion operator selections. Standalone
 numerical operator and precheck selections remain outside this composition.
 

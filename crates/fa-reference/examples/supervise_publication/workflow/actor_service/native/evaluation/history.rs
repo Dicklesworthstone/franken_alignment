@@ -79,7 +79,7 @@ impl Selection {
         }
         let selected = bootstrap::selection(&config, &inputs, publication)?;
         let mut custody = if let Some(source) = topology {
-            publication.map(PublicationProfile::simple_limits).transpose()?;
+            publication.map(PublicationProfile::check_native_evaluation).transpose()?;
             source.check_mode(true)?;
             source.check(&config, actor, reviewer_profile, Some(history))?;
             source.check_evaluation(self)?;

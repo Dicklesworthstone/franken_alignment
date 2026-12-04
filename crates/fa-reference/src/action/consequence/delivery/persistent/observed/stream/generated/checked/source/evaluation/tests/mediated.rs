@@ -26,7 +26,7 @@ fn prepared(selected: GeneratedSourceProfile, evaluation: FileGeneratedEvaluatio
 
 #[test]
 fn exact_first_image_capacity_includes_native_accounting_and_topology_with_its_original_reserve() {
-    for mode in [1, 2] {
+    for mode in [1, 2, 3, 4] {
         for ledger in [0, 2, 3] {
             let root = Directory::new();
             let selected = selection(mode);
@@ -64,7 +64,7 @@ fn exact_first_image_capacity_includes_native_accounting_and_topology_with_its_o
 
 #[test]
 fn every_first_replacement_barrier_keeps_native_evaluation_and_graph_in_one_image_without_roles() {
-    for mode in [1, 2] {
+    for mode in [1, 2, 3, 4] {
         for stage in accounting::BARRIERS {
             let root = Directory::new();
             let prepared = prepared(selection(mode), evaluation(3));
@@ -94,11 +94,11 @@ fn every_first_replacement_barrier_keeps_native_evaluation_and_graph_in_one_imag
 }
 
 #[test]
-fn unselected_joint_and_richer_publication_contracts_refuse_before_storage() {
-    for changed in 0..3 {
+fn unselected_joint_accounting_and_held_out_qualification_refuse_before_storage() {
+    for changed in 0..2 {
         let root = Directory::new();
         let evaluation = evaluation(if changed == 0 { 1 } else { 3 });
-        let selected = selection(match changed { 1 => 3, 2 => 5, _ => 2 });
+        let selected = selection(if changed == 0 { 2 } else { 5 });
         assert!(matches!(FileOversight::create_mediated_generated_text_stream_from_source_evaluated(
             root.store(), profile(), fixtures::config(3.0, 65), fixtures::tokenizer(false),
             selected, evaluation, graph(),
@@ -123,7 +123,7 @@ fn campaigns() -> FileCampaignRequirement {
 
 #[test]
 fn governed_evaluated_topology_counts_the_whole_first_image_before_storage() {
-    for mode in [1, 2] {
+    for mode in [1, 2, 3, 4] {
         for ledger in [0, 2, 3] {
             let root = Directory::new();
             let selected = selection(mode);
@@ -159,7 +159,7 @@ fn governed_evaluated_topology_counts_the_whole_first_image_before_storage() {
 
 #[test]
 fn governed_evaluated_topology_never_exposes_an_incomplete_first_image() {
-    for mode in [1, 2] {
+    for mode in [1, 2, 3, 4] {
         for stage in accounting::BARRIERS {
             let root = Directory::new();
             let prepared = prepared(selection(mode), evaluation(3).with_campaigns(campaigns()).unwrap());

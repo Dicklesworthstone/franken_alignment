@@ -24,6 +24,9 @@ use crate::witness::{
     AdapterDomainInput, DomainClosure, DomainProjection, QueryRole, SnapshotEntry, WitnessRequest,
 };
 
+#[path = "publication/evaluation.rs"]
+mod evaluation;
+
 fn joint(generation: u64) -> HeldOutJointPolicy {
     HeldOutJointPolicy::new(
         70,
@@ -550,8 +553,8 @@ fn full_publication_recovery_storage_failures_never_return_partial_roles_or_clea
 }
 
 #[test]
-fn evaluated_topology_retains_its_separate_publication_contract() {
-    for held_out in [false, true] {
+fn evaluated_topology_rejects_held_out_qualification_without_downgrading_checked_publication() {
+    for fallback in [false, true] {
         let root = Directory::new();
         let evaluation = FileGeneratedEvaluationConfig::new(accounting::protocol());
         for evaluation in [
@@ -564,7 +567,7 @@ fn evaluated_topology_retains_its_separate_publication_contract() {
                     profile(),
                     fixtures::stopped_config(),
                     tokenizer(false),
-                    selection(held_out, true),
+                    selection(true, fallback),
                     evaluation,
                     graph(1),
                 )
@@ -589,7 +592,7 @@ fn evaluated_topology_retains_its_separate_publication_contract() {
         let anchor = host.history_anchor().unwrap();
         let canonical = bytes(&host);
         drop(host);
-        assert!(begin(&root, selection(held_out, true), &expected, &anchor).is_err());
+        assert!(begin(&root, selection(true, fallback), &expected, &anchor).is_err());
         assert_eq!(
             fs::read(root.store().join(storage::CANONICAL)).unwrap(),
             canonical

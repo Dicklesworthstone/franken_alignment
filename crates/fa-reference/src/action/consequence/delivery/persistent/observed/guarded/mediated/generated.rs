@@ -130,6 +130,9 @@ impl FileOversight {
     /// A marginal evaluator may be selected without Andon. Joint evaluation
     /// requires explicit Andon custody in this composition. An explicitly
     /// selected campaign contract also provisions its independent governor.
+    /// Checked publication retains the complete producer feed, freshness and
+    /// exact-snapshot fallback contract. Held-out qualification remains a
+    /// separate lane and cannot be combined with the live evaluator.
     /// Prediction, identity and credential guards use their separate complete
     /// profiles; this entry point does not silently omit a selected guard.
     pub fn create_mediated_generated_text_stream_from_source_evaluated(
@@ -172,7 +175,8 @@ impl FileOversight {
     ) -> Result<FileMediatedGeneratedSourceRecovery, JournalError> {
         expected.oversight.guards.validate()?;
         // The original evaluator lane remains distinct from held-out
-        // qualification and retains its current plain-witness composition.
+        // qualification. The original source cursor pins the complete checked
+        // publication contract, including producer feeds and snapshot fallback.
         if expected.evaluation.is_some() {
             check_publication(selected)?;
         }
@@ -240,13 +244,11 @@ impl FileOversight {
     }
 }
 
-// Evaluated/Andon mediation keeps its separately qualified publication lane.
-// Ordinary and campaign-governed mediation use the complete source contract.
+// Live evaluation and held-out qualification have distinct native provenance.
+// The same original source cursor pins complete checked publication contracts
+// for marginal, Andon and jointly accounted evaluation, including feed/fallback.
 pub(in super::super) fn check_publication(selected: GeneratedSourceProfile) -> Result<(), Error> {
-    if matches!(selected.publication, GeneratedSourcePublication::Joint { .. })
-        || matches!(selected.publication, GeneratedSourcePublication::Checked(publication)
-            if publication.feed.is_some())
-    {
+    if matches!(selected.publication, GeneratedSourcePublication::Joint { .. }) {
         return Err(Error::Binding);
     }
     Ok(())

@@ -463,8 +463,9 @@ The other recovery selections above are required together. An original checked-p
 with `--publication-profile`; recovery must preserve its exact original witness
 and held-out joint contracts. The separately selected
 [topology composition](NATIVE_RESIDENT_TOPOLOGY.md#independent-policy-governance)
-uses its paired source/history custody and supports plain or simple-witness
-publication with live evaluation. Original and campaign-governed topology also
+uses its paired source/history custody and retains complete checked publication,
+including producer feeds and snapshot fallback, with live evaluation. Original
+and campaign-governed topology also
 retain the complete publication profile and support
 [explicit held-out recovery qualification](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification).
 The single-release command family retains its own grammar.
@@ -1119,8 +1120,8 @@ preserve only the confirmed prefix.
 The ordinary creation grammar refuses `--after-message`, `--history-anchor`
 and single-release commands. Explicit `--topology-profile` selection instead
 uses the [governed topology service](NATIVE_RESIDENT_TOPOLOGY.md#independent-policy-governance),
-which requires paired source/history outputs and preserves its narrower
-plain/simple-witness publication contract. Retaining an archive alone does not
+which requires paired source/history outputs and preserves the complete selected
+native publication contract. Retaining an archive alone does not
 select or authorize governed native recovery. Select the complete independently supplied
 current policy and campaign contract through the
 [governed recovery command](#recover-a-governed-native-sequence).

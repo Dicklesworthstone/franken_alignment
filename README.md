@@ -229,7 +229,8 @@ witnesses and numerical spending. The original driver still performs its final
 topology refresh after independent human approval; recovery withdraws old cuts
 and keys while retaining unresolved effect charges. Original publication retains
 the complete selected feed, snapshot-fallback and held-out joint contract.
-Independent live evaluation keeps its explicit plain/simple-witness composition.
+Independent live evaluation retains checked producer feeds and exact-snapshot
+fallback while keeping held-out qualification and publication wait/retry separate.
 Source and regression definitions are present; required RCH compilation and
 runtime qualification remain pending.
 

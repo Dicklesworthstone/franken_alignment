@@ -1,5 +1,35 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-04 · Retain producer feeds through independently evaluated native topology
+
+The original native evaluated bootstrap and both sealed topology recovery
+cursors now retain checked producer change feeds, freshness and explicit
+exact-snapshot fallback. Marginal evaluation, marginal Andon and jointly
+accounted Andon keep separate evaluator and human custody, with optional original
+policy campaigns. Complete first-image capacity and every replacement barrier
+include the selected contract and terminal reserve. The original source cursor
+rejects missing or changed publication fields before replay or staging cleanup.
+Held-out publication qualification remains a separate lane.
+
+Single-request and resident native services now carry those complete contracts
+through live publication and anchored Message/Finish recovery. The single-request
+ordinary topology path also removes its leftover simple-only check, allowing the
+full original publication contract already retained by its native constructor.
+Explicit historical evaluation retains producer contracts without acquiring the
+live producer, source, helper programs or numerical work. Existing independent
+history/source archives, numerical spending, evaluator allowances and effect
+charges remain on the same owner; live publication still requires fresh helper
+review, independent human approval and the final source/witness checks.
+
+Regression definitions include real producer suffix eviction and snapshot
+reacquisition at each publication boundary, both final vetoes, human refusal,
+delayed labels for an actual Hold, exact contract substitutions, cumulative
+resident spending, Unknown liabilities, paired archive custody and original
+storage barriers. They use original native owners and independent service peers.
+Source review and dated formatter syntax parsing do not establish compilation
+or execution; required RCH runtime, Clippy and the complete gate remain pending.
+No bead or acceptance gate closes. See [native evaluated topology](docs/NATIVE_GENERATED_TOPOLOGY.md#retain-independent-evaluation-and-andon-accounting).
+
 ## 2026-12-03 · Requalify original resident native publication under retained topology
 
 The native resident topology command now retains full publication feeds,

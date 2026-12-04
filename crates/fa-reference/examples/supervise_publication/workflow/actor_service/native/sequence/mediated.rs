@@ -8,7 +8,7 @@ use super::super::{anchors as native_history, evaluation as native_evaluation, o
 use fa_reference::action::ElapsedTick;
 use std::{collections::BTreeSet, io::Write, path::{Path, PathBuf}};
 
-pub(super) const USAGE: &str = "resident native topology requires --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; recovery also requires --history-anchor INPUT and exactly one of --continue-generation or --after-message REQUEST; complete native publication profiles are retained; optional --credibility-activation CAPSULE requires --after-message and excludes live evaluation; optional --andon SETTINGS and --evaluator-profile PEER require plain or simple-witness publication and --evaluation-recovery FLOORS on recovery; independent governance requires --governor-profile GOVERNOR, --operator-profile OPERATOR and --tower-generation NONZERO, plus --recovery-requirements COMPLETE_INVENTORY on recovery";
+pub(super) const USAGE: &str = "resident native topology requires --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; recovery also requires --history-anchor INPUT and exactly one of --continue-generation or --after-message REQUEST; complete native publication profiles are retained; optional --credibility-activation CAPSULE requires --after-message and excludes live evaluation; optional --andon SETTINGS and --evaluator-profile PEER retain feed and snapshot contracts, exclude held-out qualification and publication wait/retry, and require --evaluation-recovery FLOORS on recovery; independent governance requires --governor-profile GOVERNOR, --operator-profile OPERATOR and --tower-generation NONZERO, plus --recovery-requirements COMPLETE_INVENTORY on recovery";
 
 struct Options {
     profile: PathBuf,
@@ -273,7 +273,7 @@ where F: FnMut() -> ElapsedTick {
         check_capsule_paths(source, &[config.store.as_path(), config.source.path()])?;
     }
     if selected.evaluation.is_some() {
-        publication.map(PublicationProfile::simple_limits).transpose()?;
+        publication.map(PublicationProfile::check_native_evaluation).transpose()?;
         if selected.credibility.is_some() { return Err(USAGE.into()); }
     }
     if let Some(publication) = publication {

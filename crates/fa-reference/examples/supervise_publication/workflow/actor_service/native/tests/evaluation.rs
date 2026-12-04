@@ -275,7 +275,11 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
     let root = Root::new();
     let mut config = configured(&root);
     if mediated { config.profile.delivery.total = 4096; }
-    let replay_config = (mediated && approve).then(|| topology_tests::configured_at(&root, 0));
+    // The separate historical policy-replay command still selects its original
+    // simple publication contract. Full-feed live evaluation does not opt into
+    // that maintenance workflow.
+    let replay_config = (mediated && approve && snapshot_fallback.is_none())
+        .then(|| topology_tests::configured_at(&root, 0));
     if hold { hold_program(&mut config, &root); }
     let native = inputs(&root, &config);
     let (actor, reviewer) = profiles(&root, &config);
@@ -454,6 +458,15 @@ fn original_stop_preempts_a_partial_evaluator_frame_after_generated_hold() {
 fn mediated_generation_preserves_final_review_and_accounts_for_a_delayed_benign_hold() {
     run_assessed(false, true, false, None, true);
     run_assessed(true, false, false, None, true);
+}
+
+#[test]
+fn mediated_feed_and_snapshot_publication_retain_human_veto_and_independent_hold_accounting() {
+    for fallback in [false, true] {
+        for (hold, approve) in [(false, false), (false, true), (true, false)] {
+            run_assessed(hold, approve, false, Some(fallback), true);
+        }
+    }
 }
 
 #[test]

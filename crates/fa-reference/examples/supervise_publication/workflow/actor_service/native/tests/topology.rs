@@ -113,6 +113,15 @@ fn run<F>(root: &Root, config: Config, native: Inputs, request: u64,
     history: &anchors::Selection, topology: &mediated::Selection, mode: finish::Intent,
     decision: ReviewDecision, time: F) -> (Result<(), String>, WireResponse, ReviewPacket, Vec<u8>)
 where F: FnMut() -> ElapsedTick {
+    run_with_publication(root, config, native, request, history, topology, None,
+        mode, decision, time)
+}
+
+fn run_with_publication<F>(root: &Root, config: Config, native: Inputs, request: u64,
+    history: &anchors::Selection, topology: &mediated::Selection,
+    publication: Option<&PublicationProfile>, mode: finish::Intent,
+    decision: ReviewDecision, time: F) -> (Result<(), String>, WireResponse, ReviewPacket, Vec<u8>)
+where F: FnMut() -> ElapsedTick {
     let (mut actor, reviewer) = profiles(root, &config);
     actor.request = request;
     let (sender, receiver) = mpsc::channel();
@@ -121,7 +130,7 @@ where F: FnMut() -> ElapsedTick {
     let mut output = ReferenceOutput { bytes: Vec::new(), sender: Some(sender) };
     let result = serve_lifecycle_with_topology(
         config, (&actor, &reviewer), native,
-        (history.input().is_some(), None, None, mode),
+        (history.input().is_some(), publication, None, mode),
         Services { operator: None, precheck: None, history: Some(history), evaluation: None },
         Some(topology), time, &mut output,
     );
@@ -548,6 +557,9 @@ fn topology_grammar_refuses_missing_custody_and_unsupported_compositions_before_
 
 #[path = "topology/policy_replay.rs"]
 pub(super) mod policy_replay;
+
+#[path = "topology/publication.rs"]
+mod publication;
 
 #[path = "topology/abandonment.rs"]
 mod abandonment;

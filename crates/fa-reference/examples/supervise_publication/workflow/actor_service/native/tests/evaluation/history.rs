@@ -228,7 +228,8 @@ fn reviewing_at(
 /// Seed each retained case through actual source admission, monitored generation,
 /// helper processes, actor transport and (unless held) independent human review.
 /// The optional second invocation is the existing exact Finish path.
-fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: bool) -> Original {
+fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: bool,
+    publication: Option<&PublicationProfile>) -> Original {
     let finishing = previous.is_some();
     let request = if finishing { 92 } else { 91 };
     let mode = if finishing {
@@ -313,7 +314,7 @@ fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: b
     let topology = mediated.then(|| {
         let path = if finishing { topology_tests::recovery_profile(root, 1, 2, 2, true) }
             else { topology_tests::creation(root) };
-        topology::Selection::read(&config, &path, finishing, Some(&history), None).unwrap()
+        topology::Selection::read(&config, &path, finishing, Some(&history), publication).unwrap()
     });
     let result = serve_lifecycle_with_topology(
         config,
@@ -321,7 +322,7 @@ fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: b
         native,
         (
             finishing,
-            None,
+            publication,
             None,
             if finishing {
                 finish::Intent::Finish(91)
@@ -399,20 +400,34 @@ fn historical_args(root: &Root, original: &Original, pid: u32, finishing: bool) 
 
 #[test]
 fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed_labels() {
-    // The final arm queries an earlier Message after a later Finish; the latest
+    // An earlier Message remains queryable after a later Finish; the latest
     // native generation is not authority to erase an older retained case.
-    for (hold, completed_finish, select_finish, mediated) in [
-        (false, false, false, false),
-        (true, false, false, false),
-        (false, true, true, false),
-        (false, true, false, false),
-        (true, false, false, true),
-        (false, true, true, true),
+    // Full-feed arms retain the same producer contract through live release
+    // and historical assessment with every live source removed.
+    for (hold, completed_finish, select_finish, mediated, fallback) in [
+        (false, false, false, false, None),
+        (true, false, false, false, None),
+        (false, true, true, false, None),
+        (false, true, false, false, None),
+        (true, false, false, true, None),
+        (false, true, true, true, None),
+        (true, false, false, true, Some(false)),
+        (false, true, true, true, Some(true)),
     ] {
         let root = Root::new();
-        let mut original = seed_release(&root, None, hold, mediated);
+        let witness = fallback.map(|fallback| {
+            let config = configured(&root);
+            let (_, producer) = checked_tests::publication_at(
+                &root, &config, fallback, crate::workflow::clock(),
+            );
+            let document = checked_tests::profile_json(&root, &config, fallback)
+                .replace(r#""max_age_ms":5000"#, r#""max_age_ms":120000"#);
+            (PublicationProfile::decode(document.as_bytes()).unwrap(), producer)
+        });
+        let publication = witness.as_ref().map(|(publication, _)| publication);
+        let mut original = seed_release(&root, None, hold, mediated, publication);
         if completed_finish {
-            original = seed_release(&root, Some(original), false, mediated);
+            original = seed_release(&root, Some(original), false, mediated, publication);
         }
         let request = if select_finish { 92 } else { 91 };
         let mut child = pending_peer(&root, select_finish);
@@ -427,7 +442,7 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
         let (mut actor, reviewer) = profiles(&root, &original.config);
         actor.request = request;
         let (evaluation, history) = admit(&original.config, &actor, &reviewer, &arguments, true);
-        let selected = bootstrap::selection(&original.config, &original.native, None).unwrap();
+        let selected = bootstrap::selection(&original.config, &original.native, publication).unwrap();
         let expected = evaluation
             .recovery_requirements(&original.config, &original.native, &selected)
             .unwrap();
@@ -440,7 +455,7 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
             FileOversight::read_decoder_text_progress(&store, &profile, &decoder, &tokenizer, 7)
                 .unwrap();
         let topology = source_profile.map(|path| topology::Selection::read(
-            &original.config, &path, true, Some(&history), None,
+            &original.config, &path, true, Some(&history), publication,
         ).unwrap());
         let old_archive = fs::read(&original.anchor).unwrap();
         let old_case = read_json(&root.0.join(if select_finish {
@@ -450,6 +465,9 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
         }));
         fs::remove_file(original.config.source.path()).unwrap();
         fs::remove_file(root.0.join("model.safetensors")).unwrap();
+        if publication.is_some() {
+            fs::remove_file(root.0.join("producer/delivery.bin")).unwrap();
+        }
         assert!(original.config.programs.is_empty());
         let evaluator_socket = evaluation.peer.socket_path().to_path_buf();
         let ready = root.0.join("history.ready");
@@ -457,7 +475,7 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
             original.config,
             (&actor, &reviewer),
             original.native,
-            None,
+            publication,
             &history,
             topology.as_ref(),
             select_finish.then_some(91),
@@ -583,6 +601,9 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
         assert!(!crate::workflow::control::socket_path(&reviewer, request).exists());
         assert!(!root.0.join("evidence.json").exists());
         assert!(!root.0.join("model.safetensors").exists());
+        if publication.is_some() {
+            assert!(!root.0.join("producer/delivery.bin").exists());
+        }
     }
 }
 

@@ -33,8 +33,10 @@ The public module is
 The original and campaign-governed native APIs retain the complete publication
 selection: an ordinary stream, checked witnesses with a producer change feed or
 exact-snapshot fallback, or a held-out joint publication policy. Reserve presence
-and value remain exact. Independent evaluation and Andon keep their separate
-plain-stream/simple-witness contracts below. Prediction, identity, credential
+and value remain exact. Independent evaluation and Andon retain the same complete
+checked witness, producer-feed, freshness and snapshot-fallback contract. Their
+live evaluation lane excludes held-out qualification and publication wait/retry.
+Prediction, identity, credential
 and hosted decoder-stop compositions remain outside this profile. A supplied or
 recorded unsupported gate refuses; an omitted gate means required absence.
 Those compositions cannot acquire support by omitting their requirements.
@@ -99,6 +101,23 @@ the sealed `FileMediatedAndonGeneratedSourceRecovery` exported from
 tokenizer/publication selection and independent history anchor. Joint evaluation
 requires explicit Andon custody in this composition; it cannot fall back to
 marginal accounting or be confused with a held-out publication guard.
+
+Checked publication can retain producer change feeds, freshness policy and
+explicit exact-snapshot fallback in that same atomic owner, with or without
+independent campaigns. The original source cursor pins every field before
+replay. A missing or changed feed, fallback choice or reserve cannot reopen the
+history through a weaker contract, and no live file is read to repair an
+incorrect recovery selection. Capacity admission includes all selected guards
+and the original terminal reserve before the first canonical image is created.
+
+The single-request, resident and explicit evaluation-only services preserve
+those complete selections. Live publication continues through the original
+witness refresh, source certification, helper review and human decision. A
+historical assessment keeps the decoder paused and the topology source unbound;
+it neither obtains fresh evidence nor retries an uncertain publication. Feed
+paths and coupled producer bundles remain protected from all selected input,
+archive and role-endpoint aliases. Held-out publication qualification and the
+bounded wait/retry profile retain their separate admission rules.
 
 Before event zero, recovery pins the original accounting identity, complete
 current window inventory, optional exact joint policy, source and publication
@@ -273,7 +292,8 @@ with the preceding Message's exact recipe, a fresh request ID and another
 explicit successor topology/source pair. Finish performs no new sampling. The
 checked forms also require the original `WITNESS_PROFILE` positional argument;
 the original publication route retains its complete feed, fallback and held-out
-joint selection. Evaluated routes continue to require simple witness publication.
+joint selection. Evaluated routes also retain producer feeds and exact-snapshot
+fallback; they exclude held-out qualification and publication wait/retry.
 
 ### Recovery outcomes and retained custody
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-04 · Compose evaluated native topology with producer-backed publication
+
+- Retain full checked feed, freshness and exact-snapshot fallback contracts in
+  atomic evaluated topology creation, anchored recovery, resident continuation
+  and historical assessment. Preserve separate held-out qualification rules.
+- Remove the leftover simple-only single-request topology gate. Add original
+  owner, producer-gap, final-veto, accounting, recovery-custody and storage-barrier
+  regressions. Required remote compilation and execution remain pending.
+
 ## 2026-12-03 · Requalify resident native publication without releasing topology custody
 
 - Admit complete publication profiles and one explicit held-out capsule during
