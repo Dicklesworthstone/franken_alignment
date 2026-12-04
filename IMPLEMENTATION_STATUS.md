@@ -1,5 +1,36 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-03 · Preserve original custody during promoted and evaluated native recovery
+
+Governed topology recovery now validates the topology custodian's own frozen
+history anchor even when a caller supplies another history selection. Recovery
+inventory presence must exactly match explicitly selected governed recovery;
+an unselected inventory refuses before any clock or replay. The existing sealed
+cursor, evaluator contracts and historical recovery interfaces remain in place.
+Canonical requirements paths cannot be ancestors or descendants of the store,
+evidence source or any future service endpoint in the complete finite schedule.
+
+Additional service regressions start from two published native Messages and a
+real independently approved policy promotion to generation two. Recovery obtains
+a fresh human key while a separate governor process inspects the original owner;
+marginal and joint evaluators assess the recovered Finish without new sampling.
+Same-generation policy changes, campaign omissions/limits, independent journal,
+control and authority floors, and changed evaluation protocol/windows refuse
+before the Fence. Canonical/staging bytes, old archives and spending remain
+intact, and the corrected contract then succeeds at that original cut.
+
+The additional Stop case uses a promoted joint-accounted prefix with unavailable
+future graph and evidence files. It retains the terminal source/history pair
+and original numerical, source and effect work before live roles appear.
+Readable requirements files beneath future listener directories refuse while an
+independent sibling file succeeds. Existing upstream creation, continuation,
+evaluator-listener and guarded accounting regressions remain present.
+
+Source review and whitespace checks are distinct from execution. The required
+RCH runner and Rust toolchain are unavailable here; final formatting, compilation,
+runtime tests, Clippy and full qualification remain pending. No bead or production
+gate closes. See [governed resident topology](docs/NATIVE_RESIDENT_TOPOLOGY.md#independent-policy-governance).
+
 ## 2026-12-03 · Bind promoted native references to fresh original topology
 
 Successful policy replacement now withdraws the delivery broker's current

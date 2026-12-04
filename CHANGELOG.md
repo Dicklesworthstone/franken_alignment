@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-03 · Preserve exact custody through promoted native recovery
+
+- Validate governed topology recovery against its own frozen history anchor and
+  require an inventory exactly when governed recovery is selected. Reject
+  ancestor/descendant overlaps between requirements and future service paths.
+- Add recovery from actually promoted native Messages with separate live
+  governor and marginal/joint evaluators, exact corrected-contract retries,
+  preserved spending and Stop with unavailable future sources.
+- Retain upstream creation, continuation and evaluator coverage. Required RCH
+  compilation and runtime qualification remain pending.
+
 ## 2026-12-03 · Revalidate original topology after policy promotion
 
 - Withdraw the current topology certificate only after successful policy

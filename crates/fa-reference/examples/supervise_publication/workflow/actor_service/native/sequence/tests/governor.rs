@@ -35,19 +35,19 @@ use std::{
     },
 };
 
-const GENERATION: u64 = 61;
-const CAMPAIGN: u64 = 701;
-const OPERATION: u64 = 702;
+pub(super) const GENERATION: u64 = 61;
+pub(super) const CAMPAIGN: u64 = 701;
+pub(super) const OPERATION: u64 = 702;
 const CHILD_ROOT: &str = "FA_NATIVE_LIVE_GOVERNOR_ROOT";
 const CHILD_TEST: &str = "workflow::actor_service::native::sequence::tests::governor_tests::independent_native_governor_process";
 const HELPER_ROOT: &str = "FA_NATIVE_LIVE_HELPER_ROOT";
 const HELPER_MEMBER: &str = "FA_NATIVE_LIVE_HELPER_MEMBER";
 const HELPER_TEST: &str = "workflow::actor_service::native::sequence::tests::governor_tests::independent_native_helper_process";
-const FRESH_SOURCE: &str = "fresh evidence after acknowledged native policy promotion";
+pub(super) const FRESH_SOURCE: &str = "fresh evidence after acknowledged native policy promotion";
 
-struct GovernorChild(Child);
+pub(super) struct GovernorChild(pub(super) Child);
 impl GovernorChild {
-    fn start(root: &Root) -> Self {
+    pub(super) fn start(root: &Root) -> Self {
         Self(
             ProcessCommand::new(std::env::current_exe().unwrap())
                 .args(["--exact", CHILD_TEST, "--nocapture"])
@@ -57,7 +57,7 @@ impl GovernorChild {
         )
     }
 
-    fn finish(&mut self) {
+    pub(super) fn finish(&mut self) {
         let started = Instant::now();
         loop {
             if let Some(status) = self.0.try_wait().unwrap() {
@@ -78,7 +78,7 @@ impl Drop for GovernorChild {
     }
 }
 
-fn wait(path: &Path) {
+pub(super) fn wait(path: &Path) {
     let started = Instant::now();
     while !path.exists() {
         assert!(
@@ -90,13 +90,13 @@ fn wait(path: &Path) {
     }
 }
 
-fn write_complete(path: &Path, bytes: impl AsRef<[u8]>) {
+pub(super) fn write_complete(path: &Path, bytes: impl AsRef<[u8]>) {
     let staging = path.with_extension("pending");
     fs::write(&staging, bytes).unwrap();
     fs::rename(staging, path).unwrap();
 }
 
-fn json(bytes: &[u8]) -> Json {
+pub(super) fn json(bytes: &[u8]) -> Json {
     strict_json::parse(
         bytes,
         Limits {
@@ -109,7 +109,7 @@ fn json(bytes: &[u8]) -> Json {
     .unwrap()
 }
 
-fn field<'a>(value: &'a Json, key: &str) -> &'a Json {
+pub(super) fn field<'a>(value: &'a Json, key: &str) -> &'a Json {
     value.get(key).unwrap()
 }
 
@@ -307,7 +307,7 @@ fn independent_native_helper_process() {
     }
 }
 
-fn helper_programs(root: &Root) -> BTreeMap<String, HelperProgram> {
+pub(super) fn helper_programs(root: &Root) -> BTreeMap<String, HelperProgram> {
     ["alpha", "beta"]
         .into_iter()
         .map(|member| {
@@ -328,7 +328,7 @@ fn helper_programs(root: &Root) -> BTreeMap<String, HelperProgram> {
         .collect()
 }
 
-fn selections(
+pub(super) fn selections(
     root: &Root,
     actor: &Profile,
     governor_pid: u32,
@@ -393,19 +393,20 @@ enum FreshChange {
     EarlierDeadline,
 }
 
-struct GovernedOutput {
-    profiles: Vec<Profile>,
+pub(super) struct GovernedOutput {
+    pub(super) profiles: Vec<Profile>,
     pending: Vec<u8>,
-    documents: Vec<Vec<u8>>,
+    pub(super) documents: Vec<Vec<u8>>,
     submitted: BTreeSet<u64>,
     clients: Vec<JoinHandle<WireResponse>>,
-    released: Arc<AtomicBool>,
+    pub(super) released: Arc<AtomicBool>,
     change: FreshChange,
-    refreshed: Arc<AtomicBool>,
+    pub(super) refreshed: Arc<AtomicBool>,
+    pub(super) ready: Arc<AtomicBool>,
 }
 
 impl GovernedOutput {
-    fn new(entries: &[Entry]) -> Self {
+    pub(super) fn new(entries: &[Entry]) -> Self {
         Self {
             profiles: entries.iter().map(|entry| entry.actor.clone()).collect(),
             pending: Vec::new(),
@@ -415,10 +416,11 @@ impl GovernedOutput {
             released: Arc::new(AtomicBool::new(false)),
             change: FreshChange::Exact,
             refreshed: Arc::new(AtomicBool::new(false)),
+            ready: Arc::new(AtomicBool::new(false)),
         }
     }
 
-    fn join(self) -> Vec<WireResponse> {
+    pub(super) fn join(self) -> Vec<WireResponse> {
         assert!(self.pending.is_empty());
         self.clients
             .into_iter()
@@ -451,6 +453,7 @@ impl Write for GovernedOutput {
         );
         if index == 1 && proposal.expected_policy_epoch == 0 {
             assert!(!self.submitted.contains(&request));
+            self.ready.store(true, Ordering::Release);
         } else {
             assert_eq!(proposal.expected_policy_epoch, u64::from(index != 0));
             assert!(
@@ -508,7 +511,7 @@ impl Write for GovernedOutput {
     }
 }
 
-fn operator_exchange(socket: &mut UnixStream, request: &str) -> Json {
+pub(super) fn operator_exchange(socket: &mut UnixStream, request: &str) -> Json {
     socket.write_all(request.as_bytes()).unwrap();
     if !request.ends_with('\n') {
         socket.write_all(b"\n").unwrap();
@@ -526,7 +529,7 @@ fn operator_exchange(socket: &mut UnixStream, request: &str) -> Json {
     }
 }
 
-fn operator_known<'a>(response: &'a Json, kind: &str) -> &'a Json {
+pub(super) fn operator_known<'a>(response: &'a Json, kind: &str) -> &'a Json {
     let result = field(response, "result");
     assert_eq!(field(result, "kind").as_str(), Some(kind));
     let knowledge = field(field(result, "value"), "knowledge");

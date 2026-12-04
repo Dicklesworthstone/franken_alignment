@@ -15,8 +15,9 @@ pub(in super::super) fn check_path(
     governor: Option<&super::Settings>,
 ) -> Result<(), String> {
     let selected = operator::resolve(path)?;
-    if selected.starts_with(operator::resolve(&config.store)?)
-        || selected == operator::resolve(config.source.path())?
+    let overlaps = |other: &Path| selected.starts_with(other) || other.starts_with(&selected);
+    if overlaps(&operator::resolve(&config.store)?)
+        || overlaps(&operator::resolve(config.source.path())?)
     {
         return Err("native recovery requirements need independent custody outside the authority store and evidence source".into());
     }
@@ -38,7 +39,7 @@ pub(in super::super) fn check_path(
         endpoints.push(governor.socket.clone());
     }
     for endpoint in endpoints {
-        if selected == operator::resolve(&endpoint)? {
+        if overlaps(&operator::resolve(&endpoint)?) {
             return Err(
                 "native recovery requirements conflict with a selected service endpoint".into(),
             );

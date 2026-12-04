@@ -591,9 +591,12 @@ where
     governor::check_recovery_anchored(
         selected_governor,
         requirements,
-        history.and_then(anchors::Selection::input).or_else(|| {
-            retention.topology.as_ref().and_then(topology::Custody::input_history)
-        }),
+        // A mediated owner must validate its own frozen anchor. Another
+        // selected archive cannot replace missing or different source custody.
+        match &retention.topology {
+            Some(custody) => custody.input_history(),
+            None => history.and_then(anchors::Selection::input),
+        },
         &config,
         &entries[0].inputs,
     )?;

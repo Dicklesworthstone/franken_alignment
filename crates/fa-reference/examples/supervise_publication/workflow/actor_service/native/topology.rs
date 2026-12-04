@@ -266,10 +266,9 @@ impl<'a> Custody<'a> {
         deadline: &Deadline, time: &mut F,
     ) -> Result<(FileOversight, FileHumanReviewer, Option<FilePolicyGovernor>, Option<FileIndependentEvaluator>), String>
     where F: FnMut() -> ElapsedTick {
+        let recovering = matches!(&self.selection.kind, Kind::Recover { .. });
         if requirements.is_some_and(|expected| expected.guards.campaigns != campaigns)
-            || (requirements.is_some() && matches!(&self.selection.kind, Kind::Create(_)))
-            || (campaigns.is_some()
-                && (requirements.is_some() != matches!(&self.selection.kind, Kind::Recover { .. })))
+            || requirements.is_some() != (campaigns.is_some() && recovering)
         {
             return Err("native topology governance requires its exact selected creation or recovery contract".into());
         }

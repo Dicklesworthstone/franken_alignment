@@ -2156,7 +2156,11 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/command.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/stop.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/admission.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/stale.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/stale.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governance.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governed_recovery.rs",
+        "docs/NATIVE_RESIDENT_TOPOLOGY.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/governor/requirements.rs"
       ]
     },
     {
@@ -2949,7 +2953,11 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/evaluation/predictive.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/evaluation/predictive.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence/evaluation/predictive.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence/evaluated_governed/promotions.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence/evaluated_governed/promotions.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governance.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governed_recovery.rs",
+        "docs/NATIVE_RESIDENT_TOPOLOGY.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/governor/requirements.rs"
       ],
       "founding_ideas": [
         "FI-A08",
@@ -3915,7 +3923,10 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/admission.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/stale.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/operator.rs",
-        "docs/LIVE_TOPOLOGY_CONTROL.md"
+        "docs/LIVE_TOPOLOGY_CONTROL.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governance.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/governed_recovery.rs",
+        "docs/NATIVE_RESIDENT_TOPOLOGY.md"
       ],
       "founding_ideas": [
         "FI-A14",

@@ -162,3 +162,6 @@ fn later_actor_cannot_bind_a_retained_checkpoint_destination() {
 
 #[path = "mediated/accounting.rs"]
 mod accounting;
+
+#[path = "mediated/governance.rs"]
+mod governance;

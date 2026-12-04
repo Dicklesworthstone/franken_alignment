@@ -68,12 +68,36 @@ publication credentials remain independently checked. All selected contract,
 archive and scheduled service paths are checked for overlap before live startup.
 Authenticated Stop retains priority during recovery and throughout the sequence.
 
+Validation uses the topology custodian's own frozen history anchor. Another
+supplied history selection cannot replace it. A recovery inventory is accepted
+exactly with explicitly selected governed recovery; creation and ungoverned
+opening refuse an unselected inventory before any clock or replay. Requirements
+files need independent custody from every future listener path, including a
+readable file beneath an existing directory selected as a future socket.
+
+For a previously promoted owner, independently select the full effective policy
+and original campaign limits while keeping the bootstrap policy in `CONFIG`.
+Matching only the policy generation is insufficient. When Andon is selected,
+retain its exact original protocol, windows, joint selection and current floors.
+Contract refusals before the Fence preserve the canonical and staging bytes and
+old source/history pair, so corrected requirements can retry that same cut.
+After an acknowledged Fence or Stop, the existing successor-pair rules apply.
+Fresh governor, evaluator and human roles do not renew numerical, source or
+effect spending. A recovered Finish confirms the original published prefix
+without sampling again.
+
 The new service regression definitions cover governed topology creation,
 promotion and recovery. Dedicated evaluator regressions cover both marginal
 and joint accounting, original-listener retention across promotion, labels for
 old and current policy cases, source withdrawal before publication and refusal
 of overlapping evaluator/governor credentials. Independent source review and
 syntax parsing are complete; compilation and execution remain pending.
+
+Additional regression definitions recover an actually promoted prefix with a
+live independent governor and marginal/joint evaluators, exercise complete
+policy/campaign/floor refusals followed by exact correction, and acknowledge Stop
+with future source files unavailable. These additions have source review;
+compilation, syntax/format qualification and execution remain pending.
 
 ### Control the original source before generation
 
