@@ -338,6 +338,10 @@ impl DeliveryBroker {
         let change = self.controller.activate_credibility(request)?;
         self.epoch = epoch;
         self.fenced = false;
+        // Qualification advances authority once. Its new epoch needs a fresh
+        // original topology certificate; historical retries returned above
+        // must preserve any certificate acquired after the original event.
+        self.invalidate_mediation_cut();
         Ok(change)
     }
 
@@ -363,6 +367,7 @@ impl DeliveryBroker {
         let receipt = self.controller.withdraw_credibility(request)?;
         self.epoch = epoch;
         self.fenced = false;
+        self.invalidate_mediation_cut();
         Ok(receipt)
     }
 

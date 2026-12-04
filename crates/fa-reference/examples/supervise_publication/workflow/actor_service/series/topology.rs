@@ -68,17 +68,35 @@ pub(super) fn install<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
+    let Some(source) = source else {
+        return control.map_or(Ok(false), |control| {
+            control.checkpoint(driver, reviewer, deadline, time)
+        });
+    };
+    let revision = driver.supervisor().host().map_err(debug)?.revision();
+    driver.require_topology(revision, source).map_err(debug)?;
+    certify(driver, deadline, time, control, reviewer)
+}
+
+/// Recheck the same retained source after an authority transition. A held-out
+/// activation retires its earlier cut without replacing the source or renewing
+/// its allowance. Stop and the original deadline still precede new admission.
+pub(super) fn certify<F>(
+    driver: &mut FileSupervisedDriver,
+    deadline: &Deadline,
+    time: &mut F,
+    control: Option<&mut super::super::super::control::Control>,
+    reviewer: &super::super::super::FileHumanReviewer,
+) -> Result<bool, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
     let mut control = control;
     let mut stopped = |driver: &mut FileSupervisedDriver, time: &mut F| {
         control.as_mut().map_or(Ok(false), |control| {
             control.checkpoint(driver, reviewer, deadline, time)
         })
     };
-    let Some(source) = source else {
-        return stopped(driver, time);
-    };
-    let revision = driver.supervisor().host().map_err(debug)?.revision();
-    driver.require_topology(revision, source).map_err(debug)?;
     if stopped(driver, time)? { return Ok(true); }
     deadline.check(time())?;
     if stopped(driver, time)? { return Ok(true); }

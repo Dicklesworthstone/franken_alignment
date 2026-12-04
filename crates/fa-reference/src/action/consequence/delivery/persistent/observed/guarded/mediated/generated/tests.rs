@@ -39,6 +39,8 @@ mod recovery;
 mod evaluation;
 #[path = "tests/governed.rs"]
 mod governed;
+#[path = "tests/publication.rs"]
+mod publication;
 #[path = "tests/unmediated_abandonment.rs"]
 mod unmediated_abandonment;
 

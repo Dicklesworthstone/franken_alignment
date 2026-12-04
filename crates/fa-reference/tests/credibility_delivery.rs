@@ -1,4 +1,7 @@
 //! Public API composition with the original receipt-producing endpoints.
+#[path = "credibility_delivery/mediation.rs"]
+mod mediation;
+
 use fa_reference::action::consequence::delivery::{
     DeliveryBroker, DispatchEnvelope, EndpointOutcome, EndpointStatus, NonExecutionReason,
     PublicationEndpoint,

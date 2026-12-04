@@ -1,5 +1,37 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-03 · Preserve complete native publication contracts under topology
+
+The original and campaign-governed mediated native APIs now accept the complete
+source-bound publication selection, including producer feeds, exact-snapshot
+fallback and held-out joint baseline policy. The same original first-image
+constructor installs these contracts with the decoder, tokenizer, source and
+uncertified graph. The sealed anchored opener checks their exact presence and
+value before replay. No new decoder, journal format or alternative reducer is
+introduced. Baseline creation does not fabricate held-out qualification.
+
+Fresh credibility activation and withdrawal now retire the topology certificate
+after their original authority transition succeeds. The graph, historical
+dispatch cuts and uncertain-effect charges survive; only pending reservations
+follow the existing cancellation/refund transition. Exact historical retries
+preserve later qualification and certification. New publication needs both
+current credibility and fresh original topology. The live evaluator/Andon route
+retains its separately admitted publication contract.
+
+Recovered Tower schedules now pay for certification of their retained source
+after the first fresh activation and before actor intake. The same Stop service,
+deadline and source allowance remain in force. A real published prefix followed
+by qualification and two more effects is paired with source loss immediately
+after activation, preserving the acknowledged prefix and original charges.
+
+Regression definitions cover real generated publication and anchored recovery
+with the full contract, changed or omitted guards, and activation/retry/effect
+conservation. Source review and syntax parsing are distinct from compilation and
+runtime evidence. The required RCH runner remains unavailable; compilation,
+runtime regressions, Clippy and the full qualification gate remain pending. No
+bead or production gate closes. See
+[full native publication contracts](docs/NATIVE_GENERATED_TOPOLOGY.md#retain-full-publication-and-held-out-joint-contracts).
+
 ## 2026-12-03 · Preserve original custody during promoted and evaluated native recovery
 
 Governed topology recovery now validates the topology custodian's own frozen

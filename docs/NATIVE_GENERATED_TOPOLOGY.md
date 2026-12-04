@@ -30,12 +30,12 @@ The public module is
 | `FileOversight::create_mediated_generated_text_stream_from_source_evaluated` | Binds the original evaluation protocol, optional Andon and joint accounting, native generation and topology in the same first image; returns the original separate evaluator, human and topology roles. |
 | `FileOversight::begin_open_mediated_andon_guarded_generated_text_stream_from_source_anchored` | Returns `FileMediatedAndonGeneratedSourceRecovery`, checking complete independent accounting and topology requirements over the same native numerical cursor. Its corresponding `open_...` method completes that cursor synchronously. |
 
-The selection supports an ordinary generated stream or simple checked
-publication, with exact reserve presence and value. Independent evaluation,
-Andon and policy campaigns use the explicit complete contracts below. Checked
-change-feed or snapshot fallback, held-out joint publication, prediction,
-identity, credential and hosted decoder-stop compositions remain outside this
-profile. A supplied or
+The original and campaign-governed native APIs retain the complete publication
+selection: an ordinary stream, checked witnesses with a producer change feed or
+exact-snapshot fallback, or a held-out joint publication policy. Reserve presence
+and value remain exact. Independent evaluation and Andon keep their separate
+plain-stream/simple-witness contracts below. Prediction, identity, credential
+and hosted decoder-stop compositions remain outside this profile. A supplied or
 recorded unsupported gate refuses; an omitted gate means required absence.
 Those compositions cannot acquire support by omitting their requirements.
 
@@ -46,6 +46,38 @@ The original native cursor additionally checks generated provenance, reserve
 and publication witnesses. Structural contract checks precede historical
 numerical work; complete original semantic replay and the selected requirements
 must both succeed before the wrapper reports Ready.
+
+## Retain full publication and held-out joint contracts
+
+`GeneratedSourcePublication::Joint` retains its complete
+`GeneratedPublicationProfile` and `HeldOutJointPolicy` in the same first image
+as the original decoder, source, campaign requirement when selected, and
+uncertified graph. Installing the guard preserves the original baseline
+committee. It does not invent earlier reviews, labels or fresh credibility
+qualification at creation.
+
+The original sealed recovery cursor checks the exact selected publication
+witnesses, feed policy, reserve and held-out joint policy before replay. Omission
+or alteration cannot reopen a stronger original owner through a weaker profile.
+The independently selected graph, current policy, campaign inventory and history
+floors still have to match. Recovery preserves numerical state, source spending,
+confirmed output and charged uncertain effects through the same original Fence.
+
+A later explicit held-out activation uses the existing original joint reducer.
+Successful new activation or credibility withdrawal advances authority once and
+withdraws the current topology certificate. The graph and historical dispatch
+cuts remain available. Fresh publication requires both current qualification
+and certification at the new epoch; recertifying topology alone cannot repair
+lost credibility evidence. Validation failures preserve the current cut. Exact
+historical retries return the original receipt and preserve any later certificate
+and qualification. Semantic replay applies the same boundary without inventing
+a certificate missing from a historical journal.
+
+Held-out qualification remains separate from the live evaluator and Andon
+accounting composition. Those constructors and recovery cursors retain their
+explicit restrictions; a missing evaluation requirement cannot remove an
+original evaluator. Service commands additionally enforce their own documented
+admission and lifecycle contracts.
 
 ## Retain independent evaluation and Andon accounting
 

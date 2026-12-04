@@ -1034,16 +1034,29 @@ where
                     }
                 } else {
                     observational = false;
+                    let mut activated_now = false;
                     {
                         let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
                         if !activated && let Some(path) = credibility {
                             qualification::activate(&mut host, &config, path)?;
                             activated = true;
+                            activated_now = true;
                             deadline.check(time())?;
                         }
                         // Later expiry cannot trigger an implicit reactivation or a
                         // fallback to unqualified weights. Historical retries skip it.
                         host.check_credibility().map_err(debug)?;
+                    }
+                    if activated_now && driver.topology().is_some()
+                        && topology::certify(
+                            &mut driver,
+                            &deadline,
+                            &mut time,
+                            early_control.as_mut(),
+                            &reviewer,
+                        )?
+                    {
+                        return Ok(());
                     }
                     if let Some(settings) =
                         prechecks.and_then(|schedule| schedule.selected(request))

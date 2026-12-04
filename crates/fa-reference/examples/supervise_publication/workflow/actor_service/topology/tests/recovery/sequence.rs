@@ -4,6 +4,8 @@ use super::*;
 
 #[path = "sequence/precheck.rs"]
 mod precheck;
+#[path = "sequence/qualification.rs"]
+mod qualification;
 
 fn scheduled_arguments(root: &Root, checked: bool, requests: &str) -> Vec<String> {
     let mut args = arguments(root, checked, true, false);
@@ -131,10 +133,16 @@ fn continuation_after(root: &Root, checkpoint: &TopologyCheckpoint, source: &str
 }
 
 fn publish_pair(root: &Root, checked: bool) -> (Config, PeerProfile, TopologyCheckpoint) {
-    let (_, reviewer, before) = seed(root, checked, 32);
+    publish_pair_with_checks(root, checked, 32)
+}
+
+fn publish_pair_with_checks(root: &Root, checked: bool, checks: u64)
+    -> (Config, PeerProfile, TopologyCheckpoint)
+{
+    let (_, reviewer, before) = seed(root, checked, checks);
     let config = helper_epoch(root, 3);
     let actor = scheduled_actor(root);
-    next_graph(root, 2, 32);
+    next_graph(root, 2, checks);
     let third = if checked {
         second_captures(root, &config);
         Some(third_capture(&config).to_bytes().unwrap())

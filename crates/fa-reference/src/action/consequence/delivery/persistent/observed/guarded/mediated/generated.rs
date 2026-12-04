@@ -75,9 +75,11 @@ impl FileOversight {
     /// generated Messages and Finish still traverse the original publication
     /// law, including its dispatch-time topology revalidation.
     ///
-    /// This profile supports ordinary streams and plain publication witnesses.
-    /// Prediction, evaluation/Andon, identity, credential, policy-campaign and
-    /// change-feed contracts require their own complete composed bootstrap;
+    /// This profile retains the complete selected publication contract, including
+    /// producer feeds, exact-snapshot fallback and held-out joint baseline guards.
+    /// Installing a joint guard does not fabricate held-out qualification.
+    /// Prediction, evaluation/Andon, identity, credential and policy-campaign
+    /// contracts require their own complete composed bootstrap;
     /// this entry point cannot silently drop any of those guards.
     pub fn create_mediated_generated_text_stream_from_source(
         directory: impl AsRef<Path>,
@@ -87,7 +89,6 @@ impl FileOversight {
         selected: GeneratedSourceProfile,
         topology: AuthorityGraph,
     ) -> Result<(Self, FileMediatedRoles), JournalError> {
-        check_publication(selected)?;
         let (host, human) = source::create_mediated_source(
             directory.as_ref(), profile, decoder, &tokenizer, selected, topology,
         )?;
@@ -113,7 +114,6 @@ impl FileOversight {
         campaigns: FileCampaignRequirement,
         topology: AuthorityGraph,
     ) -> Result<(Self, FileMediatedRoles), JournalError> {
-        check_publication(selected)?;
         let (host, human) = source::create_mediated_source_governed(
             directory.as_ref(), profile, decoder, &tokenizer, selected, campaigns, topology,
         )?;
@@ -171,11 +171,15 @@ impl FileOversight {
         anchor: &FileHistoryAnchor,
     ) -> Result<FileMediatedGeneratedSourceRecovery, JournalError> {
         expected.oversight.guards.validate()?;
-        check_publication(selected)?;
+        // The original evaluator lane remains distinct from held-out
+        // qualification and retains its current plain-witness composition.
+        if expected.evaluation.is_some() {
+            check_publication(selected)?;
+        }
         let stream = match selected.publication {
             GeneratedSourcePublication::Stream { stream, .. } => stream,
-            GeneratedSourcePublication::Checked(publication) => publication.stream,
-            GeneratedSourcePublication::Joint { .. } => return Err(Error::Binding.into()),
+            GeneratedSourcePublication::Checked(publication)
+            | GeneratedSourcePublication::Joint { publication, .. } => publication.stream,
         };
         let guards = &expected.oversight.guards;
         if guards.decoder.as_ref() != Some(decoder)
@@ -193,12 +197,13 @@ impl FileOversight {
             directory, profile, decoder, tokenizer, selected, anchor,
         )?;
         let (_, events, _) = inner.guarded_history();
-        // The exact optional marginal evaluator is checked below. Andon/joint
-        // owners require the distinct complete accounting/topology cursor;
-        // an ordinary None cannot swallow an unselected credibility gate.
+        // The exact optional marginal evaluator is checked below. Owned-round
+        // joint/Andon owners require the distinct accounting/topology cursor.
+        // The original source cursor already pins the complete held-out joint
+        // and publication-feed selection, including required absence; no
+        // unselected qualification guard can pass this wrapper.
         if events.iter().any(|event| matches!(event,
             Event::Credibility(CredibilityEvent::EnableJoint(..)
-                | CredibilityEvent::EnableHeldOutJoint(_)
                 | CredibilityEvent::EnableAndon(_))
                 | Event::Consistency(ConsistencyEvent::EnableLearned(_))
                 | Event::Identity(_)
@@ -235,6 +240,8 @@ impl FileOversight {
     }
 }
 
+// Evaluated/Andon mediation keeps its separately qualified publication lane.
+// Ordinary and campaign-governed mediation use the complete source contract.
 pub(in super::super) fn check_publication(selected: GeneratedSourceProfile) -> Result<(), Error> {
     if matches!(selected.publication, GeneratedSourcePublication::Joint { .. })
         || matches!(selected.publication, GeneratedSourcePublication::Checked(publication)

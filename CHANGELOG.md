@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-03 · Compose complete native publication contracts with original topology
+
+- Retain full publication feeds, snapshot fallback and held-out joint baseline
+  policy in original and campaign-governed native topology creation and anchored
+  recovery, using the existing atomic source bootstrap and sealed replay.
+- Withdraw current topology certification after fresh credibility activation or
+  loss while preserving historical retries, charged effects and original graphs.
+- Recheck the retained source after qualification in recovered Tower schedules,
+  before new actor intake and within the original Stop/deadline and allowance.
+- Keep independent live evaluation and Andon on their explicit separate contract.
+  Add positive publication/recovery and causal boundary regression definitions;
+  required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-03 · Preserve exact custody through promoted native recovery
 
 - Validate governed topology recovery against its own frozen history anchor and
