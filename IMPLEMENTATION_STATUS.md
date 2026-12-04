@@ -15,10 +15,12 @@ Admission checks all selected endpoints and contract/archive paths, including
 the independent evaluator when configured. Later publication still requires
 fresh native review, a separate human key and the original topology check after
 that approval. Positive and causal-negative service, recovery and grammar regression
-definitions cover governed topology. The additional governed topology/evaluator
-composition has source review only. After recovering a temporary checkout,
-syntax-only parsing passed for all 16 Rust files changed across this session's
-two increments using the cached 2026-08-30 nightly formatter. This is not a
+definitions cover governed topology. Three additional regressions cover the
+governed topology/evaluator combination under marginal and joint accounting,
+retention of the original evaluator through promotion, source withdrawal before
+publication and overlapping evaluator/governor credentials. Independent source
+review is complete. Syntax-only parsing passed for all 17 Rust files changed in
+this session using the cached 2026-08-30 nightly formatter. This is not a
 qualified formatting or compilation result. The required remote gate attempt
 exited 127 because `rch` is unavailable; compilation, qualified formatting,
 runtime tests, Clippy and full qualification remain pending. No bead or gate

@@ -4,6 +4,9 @@ use super::*;
 use super::super::mediated_tests as mediation;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::topology::checkpoint::TopologyCheckpoint;
 
+#[path = "topology/evaluated.rs"]
+mod evaluated;
+
 /// The complete original reference, rather than a private precheck service,
 /// signals the test peer that the second native generation is ready.
 struct DraftOutput {

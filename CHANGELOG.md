@@ -9,7 +9,10 @@
   current-policy/campaign expectations.
 - Retain original numerical/source spending, one recovery Fence and the final
   post-human topology check; add service and grammar regression definitions.
-  Required compilation and runtime verification remain pending.
+- Add dedicated marginal/joint evaluation regressions with the original
+  evaluator, old/current-policy labels, source withdrawal and evaluator/governor
+  credential collision. Required compilation and runtime verification remain
+  pending.
 
 ## 2026-12-03 · Compose owned prompt reset with independent governance
 

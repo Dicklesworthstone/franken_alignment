@@ -63,9 +63,11 @@ archive and scheduled service paths are checked for overlap before live startup.
 Authenticated Stop retains priority during recovery and throughout the sequence.
 
 The new service regression definitions cover governed topology creation,
-promotion and recovery. The additional governed topology/evaluator combination
-has received source review only. Compilation and execution remain pending for
-all of these changes.
+promotion and recovery. Dedicated evaluator regressions cover both marginal
+and joint accounting, original-listener retention across promotion, labels for
+old and current policy cases, source withdrawal before publication and refusal
+of overlapping evaluator/governor credentials. Independent source review and
+syntax parsing are complete; compilation and execution remain pending.
 
 ### Independent evaluation and Andon accounting
 
