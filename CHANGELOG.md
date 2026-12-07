@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-06 · Bind forecast Stop receipts to the captured control state
+
+A learned forecast incident can report an accepted Stop only when the same captured owner records that Stop and covers its acknowledged control sequence and authority epoch. Historical receipts survive later control changes. Tests cover accepted, contradictory and retried receipts.
+
 ## 2026-12-06 · Let Tower operators stop after every unresolved liability is visible
 
 Add --through-unresolved to tower-situation. The client follows the original captured pages until it has validated every unresolved attempt, then releases the connection without spending further disclosure queries. The selected page retains its original full-ledger completion flag. Socket regressions cover finite grants, linked requests and a liability group spanning multiple pages.

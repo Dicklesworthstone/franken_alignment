@@ -379,3 +379,49 @@ fn coverage_incident_preserves_its_own_observed_jobs_and_loss_at_the_trigger() {
         }
     }
 }
+
+#[test]
+fn incident_receipt_must_fit_its_enclosing_cut_after_an_exact_stop_retry() {
+    for links in [false, true] {
+        let (mut fixture, observer) = fixture(0, 1);
+        phase(&mut fixture, &observer, Phase::EarlierStop);
+        {
+            let mut host = fixture.supervisor.as_mut().unwrap().host_mut().unwrap();
+            let receipt = host.inspect().stop.unwrap();
+            let revision = host.revision();
+            assert_eq!(host.request_stop(revision, receipt.request()).unwrap(), receipt);
+        }
+        let (_, original) = checked(&mut fixture, &selected_request(1, None, links));
+        let mut reader = capture(1, links);
+        let knowledge = &["result", "value", "knowledge"];
+        for path in [vec!["basis", "control_sequence"], vec!["value", "summary", "dispatcher_epoch"],
+            vec!["value", "summary", "policy_epoch"], vec!["value", "summary", "stop_recorded"]]
+        {
+            let mut changed = original.clone();
+            *at_mut(at_mut(&mut changed, knowledge), &path) = if path.last() == Some(&"stop_recorded") {
+                Json::Bool(false)
+            } else {
+                Json::String("0".into())
+            };
+            assert!(reader.accept(&changed).is_err(), "accepted {path:?}");
+        }
+        for field in ["expected_control_sequence", "expected_authority_epoch"] {
+            let mut changed = original.clone();
+            *at_mut(forecast_mut(&mut changed), &["terminal_stop_incident", "receipt", field]) =
+                Json::String(u64::MAX.to_string());
+            assert!(reader.accept(&changed).is_err(), "accepted {field}");
+        }
+        assert!(matches!(reader.accept(&original), Ok(Progress::Complete)));
+
+        // A receipt is historical. Model a later cut for the wire check; the
+        // original Stop and operation can persist when recovery raises epochs.
+        let mut later = original.clone();
+        for path in [vec!["basis", "control_sequence"], vec!["value", "summary", "dispatcher_epoch"],
+            vec!["value", "summary", "policy_epoch"]]
+        {
+            let counter = at_mut(at_mut(&mut later, knowledge), &path);
+            *counter = Json::String((number(counter).unwrap() + 1).to_string());
+        }
+        assert!(matches!(capture(1, links).accept(&later), Ok(Progress::Complete)));
+    }
+}

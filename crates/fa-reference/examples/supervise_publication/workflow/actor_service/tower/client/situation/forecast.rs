@@ -5,13 +5,13 @@ use fa_reference::action::consequence::activation::consistency::{
     ErrorBudget, LIKELIHOOD_WORDS, LikelihoodEvidence, MAX_SAMPLES,
 };
 
-pub(super) fn check(value: &Json, revision: u64) -> Result<(), String> {
+pub(super) fn check(value: &Json, basis: &Json, summary: &Json) -> Result<(), String> {
     let forecast = object(value, &[
         "journal_revision", "event_domain", "evidence", "prediction_jobs", "max_predictions",
         "pending_attempt", "pending_request", "coverage_lost", "terminal_stop_policy",
         "terminal_stop_incident",
     ])?;
-    if number(&forecast["journal_revision"])? != revision {
+    if number(&forecast["journal_revision"])? != number(basis.get("journal_revision").ok_or(INVALID)?)? {
         return Err(INVALID.into());
     }
     domain(&forecast["event_domain"])?;
@@ -96,8 +96,21 @@ pub(super) fn check(value: &Json, revision: u64) -> Result<(), String> {
             ])?;
             for value in receipt.values() { number(value)?; }
             nonzero(&receipt["operation"])?;
-            // An earlier independently issued Stop keeps ITS operation. Do not
-            // require equality with the forecast policy's configured operation.
+            // Recovery may advance the enclosing sequences and epochs. The
+            // original local Stop must still be visible in this captured cut,
+            // including when an earlier independent Stop supplied the receipt.
+            let sequence = number(&receipt["control_sequence"])?;
+            let floor = number(&receipt["revocation_floor"])?;
+            let dispatcher = nonzero(&receipt["dispatcher_epoch"])?;
+            if summary.get("stop_recorded").and_then(Json::as_bool) != Some(true)
+                || number(&receipt["expected_control_sequence"])?.checked_add(1) != Some(sequence)
+                || number(&receipt["expected_authority_epoch"])? >= floor
+                || sequence > number(basis.get("control_sequence").ok_or(INVALID)?)?
+                || floor > number(summary.get("policy_epoch").ok_or(INVALID)?)?
+                || dispatcher > number(summary.get("dispatcher_epoch").ok_or(INVALID)?)?
+            {
+                return Err(INVALID.into());
+            }
         }
         let error = &incident["last_stop_error"];
         if receipt_value.is_null() == error.is_null() {

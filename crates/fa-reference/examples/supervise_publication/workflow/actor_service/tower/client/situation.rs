@@ -277,7 +277,7 @@ impl Capture {
         )?;
         let forecast = page.get("forecast");
         if let Some(forecast) = forecast {
-            forecast::check(forecast, number(basis.get("journal_revision").ok_or(INVALID)?)?)?;
+            forecast::check(forecast, basis, &page["summary"])?;
         }
         let summary = &page["summary"];
         let counts = check_summary(summary)?;

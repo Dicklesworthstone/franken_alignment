@@ -88,6 +88,10 @@ A new observer must start at one over one. A crossing on the final sample
 must reach the threshold on that sample, while an earlier crossing remains
 latched if the ratio later falls. The client also checks that incident loss
 remains visible and that each reported Stop attempt has a receipt or an error.
+A receipt must advance its original control sequence, fence its expected
+authority epoch and fit the recorded Stop, control sequence, authority epoch
+and dispatcher epoch at the enclosing cut. Later recovery can advance those
+counters while preserving the original receipt and its operation.
 These checks detect contradictory reports without replaying the original factors.
 
 The projection retains the exact lifetime alpha, likelihood numerator and
