@@ -143,6 +143,10 @@ impl Selection {
     pub(super) fn input(&self) -> Option<&FileHistoryAnchor> { self.input.as_ref() }
     pub(super) fn output(&self) -> Option<&Path> { self.output.as_deref() }
 
+    pub(super) fn custody_paths(&self) -> Vec<&Path> {
+        self.input_path.iter().chain(&self.output).map(PathBuf::as_path).collect()
+    }
+
     /// Recheck direct callers and every future sequence endpoint before clocks
     /// or live custody. The imported bytes and selected output are immutable.
     pub(super) fn check(

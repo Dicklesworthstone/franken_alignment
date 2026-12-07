@@ -150,7 +150,9 @@ initial epoch is zero, so a nonzero first disclosure is refused before recipe
 reads, clocks, listeners or authority-store creation. Correcting that selection
 can therefore retry creation without recovering an accidentally created store.
 Recovery retains its separate original-owner check after any recovery Fence,
-before live gateway setup. When explicit recovery requalification is selected,
+before live gateway setup for unmediated owners. With independently retained
+topology, the first check follows source rebinding and certification and still
+precedes qualification and numerical continuation. When explicit recovery requalification is selected,
 the first disclosure must name its single activation successor epoch; that
 selection is checked before the capsule read and again against the actual owner
 after activation. No selected expectation is rewritten. Each later disclosure is checked when its release begins,
@@ -163,6 +165,10 @@ stale suffix may already include its original recovery Fence.
 The optional independent operator can be selected with either manifest version.
 Its original service, grants and deadline remain resident while each separately
 selected disclosure retires at its own admission boundary.
+These scheduled prechecks also compose with
+[resident native topology](NATIVE_RESIDENT_TOPOLOGY.md#scheduled-prechecks-and-independent-supervision),
+including its paired recovery custody and optional policy governance. Complete
+future disclosure paths are admitted before model loading.
 
 ## One owner, independently approved releases
 
@@ -644,6 +650,12 @@ alongside either of the existing publication and recovery options. The profile
 uses the existing native generated-text operator contract. It must explicitly
 select each observation or control grant; numerical reconciliation, cancellation,
 abandonment, narrowing and Fence retain their original replay allowances.
+
+With [resident topology](NATIVE_RESIDENT_TOPOLOGY.md#scheduled-prechecks-and-independent-supervision),
+the standalone pair admits original observations, explicit admission Stop and
+independently accounted Andon-window registration. A policy governor is required
+only for the separately selected governed composition. Other mutation grants
+retain their own supported workflows.
 
 One authenticated operator service is installed on the original generated-text
 owner. Its native grants, registration, connection and exchange counters, and

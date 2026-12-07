@@ -15,6 +15,57 @@ Use the same [native topology profile formats](NATIVE_GENERATED_TOPOLOGY.md) as 
 
 The service preflights all scheduled endpoints and recipe/asset paths against archive destinations. A source failure after the recovery Fence retains the acknowledged history and source checkpoint for a corrected invocation. Terminal Stop takes the same sealed recovery path. Healthy completion or refusal retains the pair after the last action. Uncertain storage cannot export a stale checkpoint.
 
+## Scheduled prechecks and independent supervision
+
+A version-two native sequence can independently select an exact
+`precheck_profile` for each Message or Finish, using the
+[existing sequence schema](RESIDENT_NATIVE_PUBLICATION.md#exact-policy-prechecks-for-selected-releases).
+The topology service also accepts an operator/profile-generation pair without
+selecting a policy governor:
+
+```sh
+supervise_publication serve-native-generated CONFIG SEQUENCE_V2 REVIEWER \
+  --topology-profile CREATE_TOPOLOGY --retain-history-anchor history-1.bin \
+  --operator-profile OPERATOR --tower-generation 41
+```
+
+That standalone operator may select original observations and an explicitly paid
+admission Stop. An original paid Andon-window grant additionally requires the
+independently selected accounting and evaluator. The same authenticated operator
+listener, disclosure allowances, connection counters and invocation deadline
+remain in force across every release. A new actor precheck does not renew them.
+Policy promotion retains the separate governor and paid operator contract below;
+other unsupported mutation grants refuse before startup.
+
+Each actor precheck starts after its original generated Message or prepared
+Finish is available, and retires before helper/human review. Queries inspect the
+exact original intent without sampling, refreshing evidence or changing history.
+Passing the precheck still requires the actor's original Submit, helper review,
+independent human approval and final topology validation. Independent Stop remains
+available during disclosure and every later handoff.
+
+For recovery, each profile must select the actual epoch at its release boundary.
+The first recovered disclosure is checked after original topology rebinding and
+certification, before qualification or numerical continuation. It must also
+account for a separately selected qualification's checked successor epoch. The
+service never rewrites an expected epoch. A stale selection can leave an already
+acknowledged recovery/source transition, whose actual terminal history and
+checkpoint are retained; it cannot start another generation or emit a new actor
+reference.
+
+Admission reserves every future precheck profile and endpoint against the
+complete schedule, operator/evaluator/governor contracts, original and current
+topology files, source checkpoints and history archives. This includes canonical
+ancestors, future absent paths and existing hard-link aliases. Conflicts refuse
+before numerical assets or live custody are opened. Direct typed callers receive
+the same custody checks before clocks or owner work.
+
+Regression definitions cover full Message/Message/Finish publication, retained
+operator and per-entry disclosure limits, correct and stale recovered epochs,
+human rejection, Stop, deadline expiry, late topology loss and future custody
+conflicts. These additions have independent source review; RCH compilation and
+runtime qualification remain pending.
+
 ## Independent policy governance
 
 The same resident service can retain its independent policy governor alongside
@@ -148,13 +199,14 @@ undecided case while a later Message or Finish still requires human approval.
 
 The independently evaluated modes support ordinary streams and complete checked
 publication, including producer change feeds, freshness and explicit
-exact-snapshot fallback. Recovery pins every original field before replay;
-there is no downgrade to simple witnesses. The live evaluator excludes held-out
-publication qualification and publication wait/retry. Original and
+exact-snapshot fallback and explicitly bounded producer catch-up. Recovery pins
+every original field before replay; there is no downgrade to simple witnesses.
+The live evaluator excludes held-out publication qualification. Original and
 campaign-governed publication additionally retain the held-out joint contracts
 described below. Governance
-requires its paired governor and promotion operator selections. Standalone
-numerical operator and precheck selections remain outside this composition.
+requires its paired governor and promotion operator selections. Scheduled exact
+prechecks and the independently selected observation/admission-Stop operator
+compose under the complete custody and finite-budget rules above.
 
 The service regressions exercise three real actor/reviewer exchanges, loss of the topology source during the second review, retained-prefix Finish recovery, missing next source, a future socket collision, the evaluated prefix and Finish, continued pending generation and authenticated Stop during evaluated recovery. They use fixture weights and helper programs. Required remote execution remains pending.
 

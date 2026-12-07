@@ -756,10 +756,8 @@ pub(super) fn load_selected_services(
     if let Some(selected) = mediated {
         let mut files = vec![path];
         for entry in &plan {
-            if entry.precheck.is_some() {
-                return Err(super::mediated::USAGE.into());
-            }
             files.extend([entry.recipe.as_path(), entry.actor.as_path()]);
+            files.extend(entry.precheck.as_deref());
         }
         selected.check_files(&files)?;
     }
@@ -835,6 +833,18 @@ pub(super) fn load_selected_services(
     // Pending-generation recovery has no confirmed Message predecessor,
     // but still opens an existing owner at its actual post-Fence epoch.
     super::disclosure::check_initial_epoch(prechecks[0].as_ref(), mode.is_recovery())?;
+    let precheck_endpoints = prechecks.iter().flatten()
+        .map(|selected| selected.settings.socket_path().to_path_buf()).collect::<Vec<_>>();
+    if let Some(selected) = mediated {
+        let mut inputs = vec![path];
+        for entry in &plan {
+            inputs.extend([entry.recipe.as_path(), entry.actor.as_path()]);
+            inputs.extend(entry.precheck.as_deref());
+        }
+        selected.check_schedule(config, &actors.iter().zip(&prechecks)
+            .map(|(actor, precheck)| (actor, precheck.as_ref())).collect::<Vec<_>>(),
+            peers, mode, None, &inputs)?;
+    }
     let accounting_endpoints = accounting.map(|accounting| {
         let endpoints = accounting.endpoints_with_prechecks(
             config,
@@ -947,6 +957,7 @@ pub(super) fn load_selected_services(
             |path| {
                 if let Some(selected) = mediated {
                     selected.check_files(&[path])?;
+                    super::mediated::check_endpoint_inputs(&precheck_endpoints, &[path])?;
                 }
                 if let Some(governor) = selected_governor {
                     governor.check_custody_paths(&[path])?;

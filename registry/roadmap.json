@@ -2172,7 +2172,11 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/qualification.rs",
         "docs/NATIVE_GENERATED_TOPOLOGY.md",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology.rs",
+        "docs/RESIDENT_NATIVE_PUBLICATION.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/profile.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated/supervision.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/supervision.rs"
       ]
     },
     {
@@ -4162,7 +4166,11 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/waiting.rs",
         "docs/LIVE_ANDON_WINDOW_REGISTRATION.md",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/topology.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/topology_andon.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/topology_andon.rs",
+        "docs/NATIVE_RESIDENT_TOPOLOGY.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated/supervision.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/supervision.rs"
       ],
       "founding_ideas": [
         "FI-A06"
@@ -4536,7 +4544,13 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/precheck/schedule.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/policy_recovery.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tests/tower_service/series/policy_governor/recovery/plain.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/andon/precheck.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/andon/precheck.rs",
+        "docs/NATIVE_RESIDENT_TOPOLOGY.md",
+        "docs/RESIDENT_NATIVE_PUBLICATION.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/profile.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated/supervision.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/supervision.rs"
       ],
       "founding_ideas": [
         "FI-A13",

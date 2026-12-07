@@ -304,6 +304,13 @@ roles across Message/Finish releases. The final topology check still follows
 human approval. Source and regression definitions are present; required RCH
 compilation and execution remain pending.
 
+Resident native topology now accepts
+[scheduled exact prechecks and an independent observation/Stop operator](docs/NATIVE_RESIDENT_TOPOLOGY.md#scheduled-prechecks-and-independent-supervision).
+Each release retains its own finite disclosure while one operator service and
+global deadline span the whole sequence. Recovered disclosures validate the
+actual epoch after topology certification and before numerical continuation;
+every future endpoint and retained archive is admitted together.
+
 Resident native topology can also retain
 [held-out joint publication and explicit recovery qualification](docs/NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification).
 Creation installs the original full publication contract with the baseline

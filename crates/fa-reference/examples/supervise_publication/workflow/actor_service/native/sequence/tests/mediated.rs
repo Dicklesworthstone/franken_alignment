@@ -173,3 +173,6 @@ mod governance;
 
 #[path = "mediated/qualification.rs"]
 mod qualification;
+
+#[path = "mediated/supervision.rs"]
+mod supervision;

@@ -2,13 +2,16 @@
 #[path = "mediated/governance.rs"]
 mod governance;
 pub(super) use governance::Paths as GovernancePaths;
+#[path = "mediated/supervision.rs"]
+mod supervision;
+pub(super) use supervision::check_endpoint_inputs;
 
 use super::{Config, Entry, Mode, PeerProfile, Profile, PublicationProfile, anchors, profile};
-use super::super::{anchors as native_history, evaluation as native_evaluation, operator, topology};
+use super::super::{anchors as native_history, evaluation as native_evaluation, exact_precheck, operator, topology};
 use fa_reference::action::ElapsedTick;
 use std::{collections::BTreeSet, io::Write, path::{Path, PathBuf}};
 
-pub(super) const USAGE: &str = "resident native topology requires --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; recovery also requires --history-anchor INPUT and exactly one of --continue-generation or --after-message REQUEST; complete native publication profiles are retained; optional --credibility-activation CAPSULE requires --after-message and excludes live evaluation; optional --andon SETTINGS and --evaluator-profile PEER retain feed, snapshot and bounded producer catch-up contracts, exclude held-out qualification, and require --evaluation-recovery FLOORS on recovery; independent governance requires --governor-profile GOVERNOR, --operator-profile OPERATOR and --tower-generation NONZERO, plus --recovery-requirements COMPLETE_INVENTORY on recovery";
+pub(super) const USAGE: &str = "resident native topology requires --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; recovery also requires --history-anchor INPUT and exactly one of --continue-generation or --after-message REQUEST; complete native publication profiles and per-entry exact prechecks are retained; optional --operator-profile OPERATOR and --tower-generation NONZERO select one finite observation/admission-Stop service; optional --credibility-activation CAPSULE requires --after-message and excludes live evaluation; optional --andon SETTINGS and --evaluator-profile PEER retain feed, snapshot and bounded producer catch-up contracts, exclude held-out qualification, and require --evaluation-recovery FLOORS on recovery; independent governance requires --governor-profile GOVERNOR, --operator-profile OPERATOR and --tower-generation NONZERO, plus --recovery-requirements COMPLETE_INVENTORY on recovery";
 
 struct Options {
     profile: PathBuf,
@@ -16,6 +19,7 @@ struct Options {
     history: native_history::Options,
     evaluation: Option<native_evaluation::Options>,
     governance: Option<GovernancePaths>,
+    operator: Option<(PathBuf, u64)>,
     mode: Mode,
 }
 
@@ -76,16 +80,18 @@ fn options(args: &[String], credibility: Option<&Path>) -> Result<Options, Strin
         _ => return Err(USAGE.into()),
     };
     if credibility.is_some() && evaluation.is_some() { return Err(USAGE.into()); }
-    let governance = match (governor, operator, generation) {
+    let (governance, operator) = match (governor, operator, generation) {
         (Some(governor), Some(operator), Some(generation))
             if requirements.is_some() == mode.is_recovery() =>
         {
-            Some(GovernancePaths { governor, operator, generation, requirements })
+            (Some(GovernancePaths { governor, operator, generation, requirements }), None)
         }
-        (None, None, None) if requirements.is_none() => None,
+        (None, Some(operator), Some(generation)) if requirements.is_none() =>
+            (None, Some((operator, generation))),
+        (None, None, None) if requirements.is_none() => (None, None),
         _ => return Err(USAGE.into()),
     };
-    Ok(Options { profile: selected.ok_or(USAGE)?, publication, mode, evaluation, governance,
+    Ok(Options { profile: selected.ok_or(USAGE)?, publication, mode, evaluation, governance, operator,
         history: native_history::Options::from_paths(input, output)? })
 }
 
@@ -94,7 +100,9 @@ pub(super) struct Selection {
     history: native_history::Selection,
     evaluation: Option<native_evaluation::Selection>,
     governance: Option<governance::Selection>,
+    operator: Option<supervision::Standalone>,
     credibility: Option<PathBuf>,
+    inputs: Vec<PathBuf>,
 }
 
 impl Selection {
@@ -103,7 +111,8 @@ impl Selection {
     {
         let topology = topology::Selection::read(config, path, mode.is_recovery(),
             Some(&history), publication)?;
-        Ok(Self { topology, history, evaluation: None, governance: None, credibility: None })
+        Ok(Self { topology, history, evaluation: None, governance: None, operator: None,
+            credibility: None, inputs: Vec::new() })
     }
 
     /// Reserve the independently selected capsule without reading its evidence.
@@ -124,6 +133,9 @@ impl Selection {
             protected.extend([governance.paths.governor.as_path(), governance.paths.operator.as_path()]);
             protected.extend(governance.paths.requirements.as_deref());
         }
+        if let Some(operator) = &self.operator {
+            protected.extend([operator.path.as_path(), operator.selected.settings.socket.as_path()]);
+        }
         check_capsule_paths(source, &protected)?;
         self.credibility = Some(source.to_path_buf());
         Ok(())
@@ -132,8 +144,32 @@ impl Selection {
     pub(super) fn select_governance(&mut self, config: &Config, paths: GovernancePaths)
         -> Result<(), String>
     {
-        if self.governance.is_some() { return Err("native topology governance already selected".into()); }
+        if self.governance.is_some() || self.operator.is_some() {
+            return Err("native topology operator custody is already selected".into());
+        }
         self.governance = Some(governance::Selection::read(paths, config, self)?);
+        Ok(())
+    }
+
+    pub(super) fn select_operator(&mut self, config: &Config, path: &Path, generation: u64)
+        -> Result<(), String>
+    {
+        if self.operator.is_some() || self.governance.is_some() {
+            return Err("native topology operator custody is already selected".into());
+        }
+        let operator = supervision::Standalone::read(config, path, generation, self)?;
+        self.operator = Some(operator);
+        Ok(())
+    }
+
+    fn selected_operator(&self) -> Option<&operator::Selection> {
+        self.operator.as_ref().map(|selected| &selected.selected)
+            .or_else(|| self.governance.as_ref().map(|selected| &selected.operator))
+    }
+
+    fn reserve_inputs(&mut self, paths: &[&Path]) -> Result<(), String> {
+        self.check_files(paths)?;
+        self.inputs.extend(paths.iter().map(|path| path.to_path_buf()));
         Ok(())
     }
 
@@ -143,6 +179,7 @@ impl Selection {
         if self.credibility.is_some() {
             return Err("native topology qualification does not compose live evaluation".into());
         }
+        let mut retained_inputs = Vec::new();
         let evaluation = options.load(config, |peer, inputs| {
             let mut forbidden = vec![operator::resolve(&config.store)?, operator::resolve(config.source.path())?,
                 operator::resolve(peer.socket_path())?];
@@ -157,12 +194,20 @@ impl Selection {
             let mut paths: Vec<_> = inputs.iter().map(PathBuf::as_path).collect();
             paths.push(peer.socket_path());
             if let Some(governance) = &self.governance { governance.check_files(&paths)?; }
-            self.topology.check_files(&paths)
+            if let Some(operator) = &self.operator { operator.check_files(&paths)?; }
+            self.topology.check_files(&paths)?;
+            retained_inputs.extend(inputs.iter().cloned());
+            Ok(())
         })?;
         self.topology.check_evaluation(&evaluation)?;
         if let Some(governance) = &self.governance {
             governance.check_evaluation(&evaluation)?;
         }
+        if let Some(operator) = &self.operator {
+            evaluation.check_topology_paths(&[operator.path.as_path(), operator.selected.settings.socket.as_path()])?;
+            self.topology.check_services(Some(&operator.selected), None, Some(&evaluation))?;
+        }
+        self.inputs.extend(retained_inputs);
         self.evaluation = Some(evaluation);
         Ok(())
     }
@@ -170,6 +215,7 @@ impl Selection {
     pub(super) fn check_files(&self, paths: &[&Path]) -> Result<(), String> {
         if let Some(source) = &self.credibility { check_capsule_paths(source, paths)?; }
         if let Some(governance) = &self.governance { governance.check_files(paths)?; }
+        if let Some(operator) = &self.operator { operator.check_files(paths)?; }
         if let Some(evaluation) = &self.evaluation {
             evaluation.check_topology_paths(paths)?;
         }
@@ -185,16 +231,35 @@ impl Selection {
     pub(super) fn check_actor(&self, config: &Config, actor: &Profile, peers: &PeerProfile, mode: Mode, publication: Option<&PublicationProfile>)
         -> Result<(), String>
     {
+        self.check_actor_services(config, actor, peers, mode, publication, None)
+    }
+
+    fn check_actor_services(&self, config: &Config, actor: &Profile, peers: &PeerProfile,
+        mode: Mode, publication: Option<&PublicationProfile>, precheck: Option<&exact_precheck::Selection>)
+        -> Result<(), String>
+    {
         self.topology.check(config, actor, peers, Some(&self.history))?;
+        self.topology.check_services(self.operator.as_ref().map(|selected| &selected.selected),
+            precheck, self.evaluation.as_ref())?;
+        self.history.check(config, &[(actor, precheck)], peers,
+            self.selected_operator(), mode.is_recovery())?;
         if let Some(governance) = &self.governance {
             governance.check_actor(config, actor, peers, mode, self)?;
         }
+        if let Some(operator) = &self.operator {
+            operator.selected.check(config, actor, peers)?;
+        }
+        if let Some(precheck) = precheck {
+            precheck.check(config, actor, peers, self.selected_operator())?;
+        }
         if let Some(evaluation) = &self.evaluation {
-            evaluation.check(config, actor, peers, (None, None, Some(&self.history)),
+            evaluation.check(config, actor, peers,
+                (self.operator.as_ref().map(|selected| &selected.selected), precheck, Some(&self.history)),
                 (mode.is_recovery(), publication, None))?;
         }
-        let endpoints = [actor.socket.clone(), peers.socket(actor.request),
+        let mut endpoints = vec![actor.socket.clone(), peers.socket(actor.request),
             crate::workflow::control::socket_path(peers, actor.request)];
+        endpoints.extend(precheck.map(|selected| selected.settings.socket_path().to_path_buf()));
         if let Some(evaluation) = &self.evaluation {
             let paths = endpoints.iter().map(PathBuf::as_path).collect::<Vec<_>>();
             evaluation.check_topology_paths(&paths)?;
@@ -244,18 +309,21 @@ where F: FnMut() -> ElapsedTick {
     if let Some(evaluation) = options.evaluation {
         selected.select_evaluation(&config, evaluation)?;
     }
+    if let Some((path, generation)) = options.operator {
+        selected.select_operator(&config, &path, generation)?;
+    }
     if let Some(source) = credibility {
         selected.select_qualification(&config, options.mode, source)?;
     }
-    selected.check_files(&files)?;
+    selected.reserve_inputs(&files)?;
     if let Some(publication) = &publication {
         let inputs = publication.input_paths().iter().map(PathBuf::as_path).collect::<Vec<_>>();
-        selected.check_files(&inputs)?;
+        selected.reserve_inputs(&inputs)?;
     }
     let governance = selected.governance.as_ref();
     let (entries, _) = profile::load_selected_services(
         Path::new(&args[2]), &config, &peers, options.mode,
-        governance.map(|selected| &selected.operator), selected.credibility.as_deref(), None,
+        selected.selected_operator(), selected.credibility.as_deref(), None,
         governance.map(|selected| &selected.governor),
         governance.and_then(|selected| selected.paths.requirements.as_deref()), None,
         &[], Some(&selected),
@@ -279,10 +347,9 @@ where F: FnMut() -> ElapsedTick {
     if let Some(publication) = publication {
         selected.check_files(&publication.input_paths().iter().map(PathBuf::as_path).collect::<Vec<_>>())?;
     }
-    for entry in &entries {
-        if entry.precheck.is_some() { return Err(USAGE.into()); }
-        selected.check_actor(&config, &entry.actor, peers, mode, publication)?;
-    }
+    selected.check_schedule(&config, &entries.iter()
+        .map(|entry| (&entry.actor, entry.precheck.as_ref())).collect::<Vec<_>>(),
+        peers, mode, publication, &[])?;
     let governance = selected.governance.as_ref();
     let first = entries.first().ok_or(USAGE)?;
     let requirements = governance.and_then(|selected| selected.requirements.as_ref())
@@ -290,7 +357,7 @@ where F: FnMut() -> ElapsedTick {
     let mut retention = selected.retention(&config)?;
     let result = super::run_retained(
         config, entries, peers, publication,
-        (mode, governance.map(|selected| &selected.operator)), selected.credibility.as_deref(), None,
+        (mode, selected.selected_operator()), selected.credibility.as_deref(), None,
         governance.map(|selected| &selected.governor), requirements.as_ref(), None,
         &mut retention, time, output,
     );
@@ -331,7 +398,7 @@ mod tests {
             assert!(selected.evaluation.is_some());
             assert!(selected.publication.is_some());
         }
-        for omitted in [0, 2, 4] {
+        for omitted in [2, 4] {
             let mut selected = args.clone();
             selected.extend(role.iter().enumerate()
                 .filter(|(index, _)| *index != omitted && *index != omitted + 1)
@@ -353,6 +420,34 @@ mod tests {
             assert!(options(&selected, None).is_err());
         }
         assert!(options(&create, Some(Path::new("credibility"))).is_err());
+    }
+
+    #[test]
+    fn topology_observation_and_admission_stop_do_not_require_policy_governor_selection() {
+        let mut args = ["serve-native-generated", "config", "sequence", "reviewer",
+            "--topology-profile", "source", "--retain-history-anchor", "new-history",
+            "--operator-profile", "operator", "--tower-generation", "41"]
+            .map(str::to_owned).to_vec();
+        let selected = options(&args, None).unwrap();
+        assert!(selected.governance.is_none());
+        assert_eq!(selected.operator, Some((PathBuf::from("operator"), 41)));
+        for flags in [
+            vec!["--recovery-requirements", "unselected-governance"],
+            vec!["--operator-profile", "duplicate"],
+            vec!["--tower-generation", "42"],
+            vec!["--policy-generation", "1"],
+            vec!["--precheck-profile", "use-per-entry-selection"],
+        ] {
+            let mut invalid = args.clone();
+            invalid.extend(flags.into_iter().map(str::to_owned));
+            assert!(options(&invalid, None).is_err());
+        }
+        args.extend(["--history-anchor", "old-history", "--after-message", "92"].map(str::to_owned));
+        let selected = options(&args, None).unwrap();
+        assert_eq!(selected.mode, Mode::AfterMessage(92));
+        assert!(selected.operator.is_some() && selected.governance.is_none());
+        args.extend(["--governor-profile", "governor"].map(str::to_owned));
+        assert!(options(&args, None).is_err(), "governed recovery still needs its complete inventory");
     }
 
     #[test]

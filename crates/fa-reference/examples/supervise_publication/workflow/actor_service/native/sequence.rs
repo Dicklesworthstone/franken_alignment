@@ -776,7 +776,12 @@ where
     let recovered_topology = live_topology::check_recovered_boundary(
         selected_operator, &host, first, mode,
     )?;
-    requalification::check_epoch(first.precheck.as_ref(), &host, credibility.is_some())?;
+    if retention.topology.is_none() {
+        requalification::check_epoch(first.precheck.as_ref(), &host, credibility.is_some())?;
+    }
+    // Mediated recovery still has to bind and certify its original source,
+    // which can advance the policy epoch. Its per-entry check below runs after
+    // that boundary and before qualification, continuation or generation.
     if credibility.is_none() {
         host.check_credibility().map_err(debug)?;
     }

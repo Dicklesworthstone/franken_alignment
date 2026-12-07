@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-07 · Supervise and precheck complete native topology sequences
+
+Connect scheduled exact actor prechecks and a standalone observation/admission-Stop
+operator to the original resident topology owner. Retain one operator allowance
+and invocation deadline across Message/Finish handoffs, while each selected actor
+disclosure keeps its own finite grant. Validate recovered precheck epochs after
+topology rebinding/certification and before numerical continuation. Admit all
+future endpoints and protected inputs before model reads, including retained
+history/source, publication inputs and evaluator contracts. New causal regression
+definitions cover full sequences, exact recovery, stale epochs, exhausted grants,
+human rejection, source loss, Stop, deadline and custody conflicts. Required RCH
+compilation and runtime qualification remain pending.
+
 ## 2026-12-07 · Repair missing Andon windows on the original native topology owner
 
 Admit the existing paid Andon-window operator grant when the topology-bound

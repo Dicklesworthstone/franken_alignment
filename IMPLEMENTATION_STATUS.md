@@ -1,5 +1,38 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-07 · Retain exact prechecks and independent supervision through native topology sequences
+
+Resident topology now admits per-entry exact actor prechecks and the standalone
+operator/profile-generation pair. Original observations and explicitly funded
+admission Stop do not require policy governance; paid Andon-window registration
+still requires independent accounting/evaluation, and policy promotion retains
+its complete governor/operator and recovery-inventory contract. One original
+operator listener, cumulative allowance and invocation deadline span the full
+sequence. The shared runner retains the same numerical owner, source custodian,
+human approvals and final publication checks.
+
+The initial mediated precheck epoch is now checked after original topology
+rebinding and certification, before qualification, continuation or generation.
+Unmediated startup retains its existing early check. Whole-schedule admission
+reserves future precheck profiles/endpoints, publication inputs, evaluator
+contracts, topology/source files and history archives, including canonical
+ancestor and existing inode aliases, before model loading. Direct typed callers
+repeat the same schedule/custody checks before clocks or live owner work.
+
+Six new scenario functions and a grammar regression define real Message/Finish
+sequences, per-entry disclosure exhaustion, one persistent operator allowance,
+human rejection, original Stop/deadline behavior, changed topology and exact
+anchored recovery. Correct post-certification epochs permit the remaining
+generation; stale epochs preserve prior numerical work and charges and retain
+the actual terminal history/source pair. Custody cases include absent recipe
+files, removed selected inputs and a separately named hard link to live topology.
+
+Independent source review, `git diff --check`, registry JSON and module-path
+checks passed. Required RCH execution is unavailable; formatting, compilation,
+runtime tests, Clippy and the complete gate remain pending. The workspace briefly
+disconnected before integration and reconnected with the reviewed files intact.
+FA-073, FA-134 and FA-142 remain in progress; no production or Beads gate closes.
+
 ## 2026-12-07 · Repair native topology accounting through the original paid operator
 
 The single-request native topology service now admits its original explicit
