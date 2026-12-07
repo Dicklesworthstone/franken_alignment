@@ -82,6 +82,14 @@ jobs and zero samples is a distinct observation. This projection works before
 the first attempt or congress round and for independently bound raw-residual
 and owned learned K/V histories.
 
+On live Tower reads, the client checks the exact lifetime threshold against
+the reported integer likelihood products before emitting a forecast page.
+A new observer must start at one over one. A crossing on the final sample
+must reach the threshold on that sample, while an earlier crossing remains
+latched if the ratio later falls. The client also checks that incident loss
+remains visible and that each reported Stop attempt has a receipt or an error.
+These checks detect contradictory reports without replaying the original factors.
+
 The projection retains the exact lifetime alpha, likelihood numerator and
 denominator, sample count and first crossing; original prediction jobs and
 maximum; registered event domain; pending native attempt and separate external

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-06 · Validate live forecast evidence and containment outcomes before display
+
+The situation client checks the exact likelihood threshold, sample capacity and latched crossing against the native evidence rules. Contradictory forecast incidents or Stop results fail before display. Regression cases cover ordinary and linked pages, equality at the threshold and a prior crossing followed by declining evidence.
+
 ## 2026-12-04 · Admit governed native topology recovery with exact continuation custody
 
 - Fix the remaining governor admission check that rejected every recovered

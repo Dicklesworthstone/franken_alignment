@@ -257,6 +257,39 @@ fn exact_forecast_schema_counters_basis_and_limb_representation_are_required_bef
     }
 }
 
+
+#[test]
+fn single_cut_forecasts_check_exact_likelihood_and_latched_crossing_before_output() {
+    for links in [false, true] {
+        for attempts in [0, 1] {
+            let (mut fixture, _observer) = fixture(attempts, 1);
+            let (_, original) = checked(&mut fixture, &selected_request(1, None, links));
+            let mut reader = capture(1, links);
+            for (limb, value) in [(0, if attempts == 0 { "2" } else { "65536" }), (1, "1")] {
+                let mut damaged = original.clone();
+                let Json::Array(words) = at_mut(forecast_mut(&mut damaged),
+                    &["evidence", "likelihood_ratio", "numerator"]) else { panic!("limbs") };
+                words[limb] = Json::String(value.into());
+                assert!(reader.accept(&damaged).is_err());
+            }
+            if attempts == 1 {
+                // Original one-sample evidence is neutral. Changing the denominator
+                // from 32768 to 8192 puts it exactly at the 1/alpha threshold.
+                let mut hidden_crossing = original.clone();
+                let Json::Array(words) = at_mut(forecast_mut(&mut hidden_crossing),
+                    &["evidence", "likelihood_ratio", "denominator"]) else { panic!("limbs") };
+                words[0] = Json::String("8192".into());
+                assert!(reader.accept(&hidden_crossing).is_err());
+                let mut fabricated_crossing = original.clone();
+                *at_mut(forecast_mut(&mut fabricated_crossing), &["evidence", "first_crossing"]) =
+                    Json::String("1".into());
+                assert!(reader.accept(&fabricated_crossing).is_err());
+            }
+            assert!(matches!(reader.accept(&original), Ok(Progress::Complete)));
+        }
+    }
+}
+
 #[test]
 fn changed_forecast_cannot_join_an_unchanged_basis_summary_or_poison_the_original_cursor() {
     for links in [false, true] {
@@ -323,6 +356,17 @@ fn coverage_incident_preserves_its_own_observed_jobs_and_loss_at_the_trigger() {
         assert_eq!(at(incident, &["cause", "kind"]).as_str(), Some("coverage_lost"));
         assert_eq!(at(incident, &["observed_samples"]).as_str(), Some("1"));
         assert_eq!(at(incident, &["prediction_jobs"]).as_str(), Some("1"));
+        for (path, replacement) in [
+            (vec!["coverage_lost"], Json::Bool(false)),
+            (vec!["terminal_stop_incident", "last_stop_error"], Json::String("stale".into())),
+            (vec!["terminal_stop_incident", "receipt"], Json::Null),
+        ] {
+            let mut changed = original.clone();
+            *at_mut(forecast_mut(&mut changed), &path) = replacement;
+            let mut reader = capture(1, links);
+            assert!(reader.accept(&changed).is_err(), "accepted changed {path:?}");
+            assert!(matches!(reader.accept(&original), Ok(Progress::Complete)));
+        }
         for (field, replacement) in [
             ("coverage_lost", Json::Bool(false)),
             ("prediction_jobs", Json::String("0".into())),

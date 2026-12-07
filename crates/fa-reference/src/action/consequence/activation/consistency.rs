@@ -115,6 +115,20 @@ impl Natural {
         }
         Ok(Self(result))
     }
+    fn fits_product(&self, samples: usize) -> bool {
+        if samples == 0 {
+            return self == &Self::one();
+        }
+        // Each unreduced factor is in 1..65536, so its product is positive
+        // and strictly less than 2^(16 * samples).
+        let Some(top) = self.0.iter().rposition(|word| *word != 0) else {
+            return false;
+        };
+        top * 64 + (64 - self.0[top].leading_zeros() as usize) <= 16 * samples
+    }
+    fn reaches(&self, denominator: &Self, alpha: ErrorBudget) -> Result<bool, Error> {
+        Ok(self.times(alpha.numerator)?.cmp(&denominator.times(alpha.denominator)?) != Ordering::Less)
+    }
     fn cmp(&self, other: &Self) -> Ordering {
         self.0.iter().rev().cmp(other.0.iter().rev())
     }
@@ -161,6 +175,32 @@ impl LikelihoodEvidence {
         &self.denominator.0
     }
 
+    /// Check necessary arithmetic conditions on an external read-only projection.
+    /// This cannot recover the sequence of factors or authenticate an earlier
+    /// crossing. No imported value can initialize an observer or its budget.
+    pub fn check_projection(
+        alpha: ErrorBudget,
+        samples: usize,
+        first_crossing: Option<usize>,
+        numerator: [u64; LIKELIHOOD_WORDS],
+        denominator: [u64; LIKELIHOOD_WORDS],
+    ) -> Result<(), Error> {
+        let numerator = Natural(numerator);
+        let denominator = Natural(denominator);
+        if samples > MAX_SAMPLES
+            || first_crossing.is_some_and(|first| first == 0 || first > samples)
+            || !numerator.fits_product(samples)
+            || !denominator.fits_product(samples)
+        {
+            return Err(Error::InvalidInput);
+        }
+        let reaches = numerator.reaches(&denominator, alpha)?;
+        if (reaches && first_crossing.is_none()) || (!reaches && first_crossing == Some(samples)) {
+            return Err(Error::InvalidInput);
+        }
+        Ok(())
+    }
+
     /// Trusted logical inputs here. The live broker obtains its forecast from
     /// its pre-action predictor and the category from actual proposal bytes.
     /// Refusal is atomic; crossing latches even if subsequent evidence declines.
@@ -175,10 +215,7 @@ impl LikelihoodEvidence {
         let factor = forecast.factor(event);
         let numerator = self.numerator.times(u64::from(factor.numerator))?;
         let denominator = self.denominator.times(u64::from(factor.denominator))?;
-        let crosses = numerator
-            .times(self.alpha.numerator)?
-            .cmp(&denominator.times(self.alpha.denominator)?)
-            != Ordering::Less;
+        let crosses = numerator.reaches(&denominator, self.alpha)?;
         let samples = self.samples + 1;
         self.numerator = numerator;
         self.denominator = denominator;
@@ -422,6 +459,7 @@ mod tests {
         e.observe(BinaryForecast::new(16_384, 32_768).unwrap(), true)
             .unwrap();
         assert_eq!(e.first_crossing(), Some(1));
+        check_observed_projection(&e);
     }
 
     #[test]
@@ -439,6 +477,7 @@ mod tests {
             assert_eq!(e, before);
             assert_eq!(e.numerator_words()[128], 0);
             assert_eq!(e.denominator_words()[128], 0);
+            check_observed_projection(&e);
         }
     }
 
@@ -459,12 +498,23 @@ mod tests {
                     crossed = Some(index + 1);
                 }
                 assert_eq!(e.first_crossing(), crossed);
+                check_observed_projection(&e);
                 assert_eq!(e.numerator_words()[0], n as u64);
                 assert_eq!(e.numerator_words()[1], (n >> 64) as u64);
                 assert_eq!(e.denominator_words()[0], d as u64);
                 assert_eq!(e.denominator_words()[1], (d >> 64) as u64);
             }
         }
+    }
+
+    fn check_observed_projection(evidence: &LikelihoodEvidence) {
+        LikelihoodEvidence::check_projection(
+            evidence.alpha(),
+            evidence.samples(),
+            evidence.first_crossing(),
+            *evidence.numerator_words(),
+            *evidence.denominator_words(),
+        ).unwrap();
     }
 
     #[test]

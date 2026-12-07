@@ -1,7 +1,9 @@
 //! Validate the bounded forecast projection, retaining it under ONE native cut.
 //! Wire validation does not establish calibration or independently replay evidence.
 use super::{INVALID, Json, nonzero, number, object, optional_number};
-use fa_reference::action::consequence::activation::consistency::{LIKELIHOOD_WORDS, MAX_SAMPLES};
+use fa_reference::action::consequence::activation::consistency::{
+    ErrorBudget, LIKELIHOOD_WORDS, LikelihoodEvidence, MAX_SAMPLES,
+};
 
 pub(super) fn check(value: &Json, revision: u64) -> Result<(), String> {
     let forecast = object(value, &[
@@ -22,25 +24,30 @@ pub(super) fn check(value: &Json, revision: u64) -> Result<(), String> {
         "lifetime_alpha", "samples", "first_crossing", "likelihood_ratio", "calibration",
     ])?;
     let alpha = object(&evidence["lifetime_alpha"], &["numerator", "denominator"])?;
-    if nonzero(&alpha["numerator"])? >= nonzero(&alpha["denominator"])?
-        || evidence["calibration"].as_str() != Some("not_established")
-    {
+    let alpha = ErrorBudget::new(number(&alpha["numerator"])?, number(&alpha["denominator"])?)
+        .map_err(|_| INVALID)?;
+    if evidence["calibration"].as_str() != Some("not_established") {
         return Err(INVALID.into());
     }
     let samples = number(&evidence["samples"])?;
     let crossing = optional_positive(&evidence["first_crossing"])?;
-    if samples > jobs || crossing.is_some_and(|first| first > samples) {
+    if samples > jobs {
         return Err(INVALID.into());
     }
     let ratio = object(&evidence["likelihood_ratio"], &["encoding", "numerator", "denominator"])?;
     if ratio["encoding"].as_str() != Some("little_endian_u64_words") {
         return Err(INVALID.into());
     }
-    words(&ratio["numerator"])?;
-    words(&ratio["denominator"])?;
+    LikelihoodEvidence::check_projection(
+        alpha,
+        samples as usize, // bounded above by jobs <= MAX_SAMPLES
+        crossing.map(usize::try_from).transpose().map_err(|_| INVALID)?,
+        words(&ratio["numerator"])?,
+        words(&ratio["denominator"])?,
+    ).map_err(|_| INVALID)?;
     optional_positive(&forecast["pending_attempt"])?;
     optional_positive(&forecast["pending_request"])?;
-    forecast["coverage_lost"].as_bool().ok_or(INVALID)?;
+    let coverage_lost = forecast["coverage_lost"].as_bool().ok_or(INVALID)?;
     let policy_value = &forecast["terminal_stop_policy"];
     if !policy_value.is_null() { policy(policy_value)?; }
     let incident_value = &forecast["terminal_stop_incident"];
@@ -63,6 +70,9 @@ pub(super) fn check(value: &Json, revision: u64) -> Result<(), String> {
         number(&incident["actor_revision"])?;
         optional_positive(&incident["pending_attempt"])?;
         let incident_lost_coverage = incident["coverage_lost"].as_bool().ok_or(INVALID)?;
+        if incident_lost_coverage && !coverage_lost {
+            return Err(INVALID.into());
+        }
         let cause = &incident["cause"];
         match cause.get("kind").and_then(Json::as_str) {
             Some("threshold_crossed") => {
@@ -72,7 +82,10 @@ pub(super) fn check(value: &Json, revision: u64) -> Result<(), String> {
                     return Err(INVALID.into());
                 }
             }
-            Some("coverage_lost") if incident_lost_coverage => { object(cause, &["kind"])?; }
+            Some("coverage_lost") if incident_lost_coverage
+                && crossing.is_none_or(|first| first > incident_samples) => {
+                    object(cause, &["kind"])?;
+                }
             _ => return Err(INVALID.into()),
         }
         let receipt_value = &incident["receipt"];
@@ -87,6 +100,9 @@ pub(super) fn check(value: &Json, revision: u64) -> Result<(), String> {
             // require equality with the forecast policy's configured operation.
         }
         let error = &incident["last_stop_error"];
+        if receipt_value.is_null() == error.is_null() {
+            return Err(INVALID.into());
+        }
         if !error.is_null() && !matches!(error.as_str(), Some(
             "invalid_input" | "incomplete" | "limit" | "overflow" | "duplicate"
                 | "missing" | "wrong_state" | "stale" | "binding"
@@ -103,13 +119,14 @@ fn optional_positive(value: &Json) -> Result<Option<u64>, String> {
     Ok(result)
 }
 
-fn words(value: &Json) -> Result<(), String> {
+fn words(value: &Json) -> Result<[u64; LIKELIHOOD_WORDS], String> {
     let words = value.as_array().ok_or(INVALID)?;
     if words.len() != LIKELIHOOD_WORDS { return Err(INVALID.into()); }
-    let mut positive = false;
-    for word in words { positive |= number(word)? != 0; }
-    if !positive { return Err(INVALID.into()); }
-    Ok(())
+    let mut decoded = [0; LIKELIHOOD_WORDS];
+    for (out, word) in decoded.iter_mut().zip(words) {
+        *out = number(word)?;
+    }
+    Ok(decoded)
 }
 
 fn policy(value: &Json) -> Result<(), String> {
