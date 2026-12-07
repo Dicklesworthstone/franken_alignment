@@ -43,6 +43,33 @@ impl FileOversight {
 }
 
 impl Machine {
+    /// Offline accounting may retain a settled recipe-owned predictor while
+    /// numerical inference stays paused. It cannot forget a pending request,
+    /// repair lost coverage, replace source work or buy another prediction.
+    /// Window registration needs no future prediction allowance; a weight
+    /// promotion additionally keeps the original successor-eligibility check.
+    pub(in super::super) fn check_quiescent_andon_forecast(
+        &self,
+        promotion: bool,
+    ) -> Result<(), Error> {
+        self.check_recipe_forecast_replay()?;
+        if self.consistency_request.is_some()
+            || self.broker.pending_forecast()?.is_some()
+            || self.broker.consistency_coverage_lost()?
+            || self.broker.consistency_evidence()?.crossed()
+        {
+            return Err(Error::Incomplete);
+        }
+        let numerical = self.broker.hosted_learned_generation()?;
+        if numerical.host_failure.is_some() || numerical.availability != LearnedAvailability::Ready {
+            return Err(Error::Incomplete);
+        }
+        if promotion {
+            self.broker.check_consistency_weight_promotion()?;
+        }
+        Ok(())
+    }
+
     fn check_recipe_forecast_replay(&self) -> Result<(), Error> {
         let recipe = self.learned_contract().ok_or(Error::Binding)?;
         match (

@@ -4,7 +4,8 @@
 
 A recovered, numerically quiescent learned owner can register an original Andon
 occurrence window and apply an independently qualified joint helper-weight
-promotion without resuming actor inference. This completes a useful recovery
+promotion without resuming actor inference. This includes the original recipe's
+settled raw-residual or owned learned-KV predictor. This completes a useful recovery
 boundary: delayed accounting maintenance no longer requires making the numerical
 owner eligible for new generation first.
 
@@ -23,10 +24,20 @@ The paused-owner exception requires all of the following:
 - The original owner is learned and has an installed Andon contract.
 - Numerical inference is paused, with no pending native generation, learned step
   or learned reset.
-- No raw, owned or other action-prediction contract is installed or required by
-  the original recipe.
+- Prediction is either absent from both the original recipe and owner, or is
+  the exact raw-residual or owned learned-KV pre-output predictor required by
+  that recipe. A standalone lane or replacement predictor cannot satisfy this
+  match.
 - The owner is neither stopped nor suspended.
 - Promotion additionally has the original immutable joint credibility policy.
+
+For a predictive owner, its original request and forecast must both be settled,
+with no lost coverage or crossed sequential-evidence boundary. The original
+numerical source must remain `Ready` without a host failure. Window registration
+can retain a settled predictor whose finite job allowance is exhausted.
+Promotion additionally checks the original current-policy binding and remaining
+prediction and owned-lane work allowances. Neither operation renews those
+allowances, resets the evidence sequence or changes the predictor.
 
 A plain source-native decoder cannot use this learned exception. A pending step
 or reset remains governed by its original admission rules. The existing rules
@@ -39,7 +50,11 @@ paused.
 Recover with the complete independently retained learned/evaluation/Andon
 contract and exact history anchor through the existing
 [`FileAndonLearnedRecovery`](LEARNED_ANDON_RECOVERY.md) or its separately selected
-mediated composition. A successful recovery still performs its original Fence
+mediated composition. A recipe-required predictor selects the existing sealed
+`FilePredictiveAndonLearnedRecovery` or
+`FilePredictiveMediatedAndonLearnedRecovery` instead. These cursors verify the
+original predictor, complete accounting/guard contract and exact numerical
+history before exposing a recovered owner. A successful recovery still performs its original Fence
 and leaves numerical inference paused. Window registration does not obtain a
 fresh source observation, resume inference or supply a case label.
 
@@ -74,6 +89,11 @@ mutation boundary. A plan spends no mutation and cannot reserve its predecessor;
 entered original replay consumes the separately provisioned allowance. This
 change grants no new port or authority to an actor.
 
+The separately funded live predictive credibility-promotion port retains its
+existing active-owner checks. The paused predictive exception applies to the
+original full-owner accounting operations used by offline maintenance; it does
+not issue that live port or relax its admission.
+
 ## Run an explicit offline maintenance command
 
 The Linux `supervise_publication` executable provides a distinct offline command:
@@ -97,6 +117,9 @@ maintain-learned-andon CONFIG LEARNED_RECIPE ANDON_PROFILE
 It reopens an existing owner through the original historical recipe loader. The
 exact model/codec/recipe assets, original configuration, accounting contract,
 complete current window inventory and independent history remain required.
+Predictive recipes additionally retain their exact original forecast assets.
+Recipes requiring a held-out joint publication guard remain outside this
+offline command's supported accounted recovery composition.
 Current policy, credential epoch, campaign and publication requirements are
 preserved. The command creates no actor, helper, human-review or evaluator
 listener, opens no live evidence, observed identity, live credential material or
@@ -167,6 +190,9 @@ replay or Fence. The recovered observer remains unbound. Existing exact
 checkpoint methods carry only the allowed Fence/window or Fence/Time/promotion
 interval, with unchanged source documents, cumulative work and operation floor.
 Accounting maintenance cannot infer renewed source allowance or certification.
+The predictive mediated cursor preserves the same complete-pair check. It keeps
+the original topology observer unbound for this exact export and discards the
+recovered prediction, human, evaluator and governance roles without using them.
 
 ### Interpret the acknowledged result
 
@@ -191,7 +217,7 @@ unconfirmed outcome and exports no stale in-memory successor.
 
 ## Verification status
 
-Eight authored regression definitions exercise the original numerical owner and
+The existing authored regressions exercise the original numerical owner and
 accounting machinery. Positive cases preserve the complete numerical snapshot,
 paused state and a real charged Unknown through registration, joint promotion,
 exact retries and another anchored recovery. Other cases check window-port
@@ -199,12 +225,26 @@ preflight/mutation agreement, pending numerical and reset states, Stop, current
 time and exact predecessor requirements, marginal-only accounting, both raw and
 owned predictors, and a quiescent source-native decoder.
 
-Seven operator regression definitions use original learned historical and mediated fixtures for
+The existing operator regression definitions use original learned historical and mediated fixtures for
 maintenance, delayed independent labels, qualified promotion, complete-cut
 refusal and output/deadline failures. Authored tests and source inspection remain
 distinct from runtime qualification.
 
-Independent source review and Rust grammar/whitespace checks do not establish
-runtime execution. Required RCH compilation, tests, formatting, Clippy and the
-complete gate remain pending because the launcher is unavailable. No production
+The predictive extension adds five regression definitions: two native and three
+operator tests. Raw and owned native cases retain an exhausted predictor and
+prior false-stop cost across window registration/replay, and preserve original
+samples, charged effects and paused numerics across a genuinely qualified joint
+weight change. A qualified but exhausted predictor still refuses promotion
+without writes while permitting window registration. The existing unanswered
+forecast refusal now explicitly acquires that forecast before Fence and checks
+its retained coverage-loss state. Command fixtures cover marginal and joint
+delayed-label repair, changed forecast-allowance refusal before Fence, and exact
+paired history/source retention without live source files.
+
+Independent source review and qualified `nightly-2026-09-08` Rust 2024 syntax
+parsing passed for all twelve changed Rust files; the three added regression
+modules were formatted with the same dated formatter. These checks do not
+establish runtime execution. Required RCH compilation, tests, full-workspace
+formatting, Clippy and the complete gate remain pending because the launcher is
+unavailable. No production
 qualification or Beads gate is closed.

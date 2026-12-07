@@ -1,6 +1,8 @@
 //! Paid accounting updates retain the exact original learned predictor. The
 //! neutral forecast and synthetic ballots test custody, not model calibration.
 use super::*;
+#[path = "windows/maintenance.rs"]
+mod maintenance;
 use fa_reference::action::consequence::delivery::persistent::observed::consistency::pre_output::{
     FileOwnedPreOutputStart, FileOwnedPreOutputStepper, FilePreOutputQuantum, FilePreOutputStepper,
 };
@@ -21,14 +23,15 @@ fn window() -> AndonBudget {
 }
 
 #[test]
-fn paused_offline_governance_does_not_relax_raw_or_owned_prediction_contracts() {
+fn paused_offline_governance_retains_unanswered_raw_or_owned_forecasts() {
     use fa_reference::action::consequence::delivery::persistent::observed::credibility::FileCredibilityUpdate;
     for owned in [false, true] {
         let root = Directory::new();
         let config = configured(owned);
-        let (mut host, _) = create(&root, profile(), &config, Some(joint(71)));
+        let (mut host, roles) = create(&root, profile(), &config, Some(joint(71)));
         host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
         step(&mut host);
+        predict(&mut host, &roles.consistency_observer, owned);
         host.fence(host.revision()).unwrap();
         host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
         let numerical = host.learned_generation_inspection().unwrap();
@@ -38,6 +41,8 @@ fn paused_offline_governance_does_not_relax_raw_or_owned_prediction_contracts() 
         let ledger = host.andon_ledger().unwrap().clone();
         let bytes = root.files();
         assert!(numerical.paused && numerical.pending.is_none());
+        assert_eq!(host.pending_forecast_request().unwrap(), Some(71));
+        assert!(evidence.coverage_lost);
         assert_eq!(host.register_andon_window(host.revision(), window()).err(), Some(Error::Incomplete.into()));
         let request = FileCredibilityUpdate {
             operation: 802, expected_control_sequence: before.control.sequence,
@@ -55,6 +60,10 @@ fn paused_offline_governance_does_not_relax_raw_or_owned_prediction_contracts() 
 }
 
 fn one_prediction(owned: bool) -> FileLearnedConfig {
+    finite_predictions(owned, 1)
+}
+
+fn finite_predictions(owned: bool, max_predictions: usize) -> FileLearnedConfig {
     let model = finite_model();
     let neutral = BinaryForecast::new(32768, 32768).unwrap();
     let profile = if owned {
@@ -70,7 +79,7 @@ fn one_prediction(owned: bool) -> FileLearnedConfig {
             negative: neutral, at_threshold: neutral, positive: neutral,
         },
         alpha: ErrorBudget::new(1, 2).unwrap(), stream: 21,
-        max_predictions: 1, max_prediction_age_ticks: 10,
+        max_predictions, max_prediction_age_ticks: 10,
     }).unwrap().with_stream_messages(stream()).unwrap();
     let forecast = if owned {
         Forecast::Learned(FileLearnedConsistencyConfig::new(

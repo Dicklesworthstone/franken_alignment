@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-06 · Maintain settled predictive Andon accounting while inference remains paused
+
+The offline maintain-learned-andon command now recovers original raw-residual and owned K/V predictors through the existing sealed predictive cursors, including exact paired topology/history custody. The paused native accounting path permits original Andon-window registration and eligible joint helper-weight promotion without inference or new publication roles. It retains settled forecast evidence, numerical spending and unresolved effects, refuses pending or lost/crossed forecast coverage, and preserves the original promotion eligibility and remaining-work checks. An exhausted settled predictor may register a window but cannot replenish its allowance. Five new native/operator regression definitions cover actual delayed-label repair, a qualified weight change, exhausted-promotion refusal, exact retries/recovery and changed-contract rejection before Fence; the unanswered-forecast regression now retains an actual pending forecast.
+
 ## 2026-12-06 · Enable paid live policy governance for original predictive owners
 
 The live policy governor now admits original required raw-residual and owned K/V predictors when their complete policy domain and recipe custody were declared at creation. Read-only native preflight checks the exact successor before Review or Approve reserves numerical replay, consumes an admission snapshot or enters a campaign. The independently owned promotion port checks again at the actual transition. Required separate finite governor/operator payments, exact retries, pending-work refusals, spent lifetime bounds and fresh human review remain intact. Regression cases exercise same-generation wrong-policy refusals with unchanged allowances, exact retries, the positive original-domain path and human rejection after promotion.

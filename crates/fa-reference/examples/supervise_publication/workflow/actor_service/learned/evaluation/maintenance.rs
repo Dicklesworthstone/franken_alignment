@@ -135,10 +135,8 @@ pub(in super::super) fn command_with_elapsed(args: &[String], output: &mut impl 
     }
     checkpoint()?;
     let mut loaded = recipe::load(Path::new(&args[2]), &config, false)?;
-    if loaded.generation.required_pre_output_forecast().is_some()
-        || loaded.generation.required_owned_pre_output_forecast().is_some()
-        || loaded.generation.required_held_out_joint().is_some() {
-        return Err("offline learned Andon maintenance requires a nonpredictive recipe without a held-out publication guard".into());
+    if loaded.generation.required_held_out_joint().is_some() {
+        return Err("offline learned Andon maintenance requires the original accounted recipe without a held-out publication guard".into());
     }
     checked::check_selection(&config, &loaded)?;
     let (_, custody) = anchors::take_options(args)?;

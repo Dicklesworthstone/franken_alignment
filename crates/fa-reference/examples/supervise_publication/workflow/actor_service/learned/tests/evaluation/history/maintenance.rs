@@ -1,5 +1,7 @@
 //! Offline commands repair original accounting and promote independently
 //! qualified native cases without reactivating learned generation or intake.
+#[path = "maintenance/predictive.rs"]
+mod predictive;
 use super::*;
 use crate::workflow::actor_service::learned::{
     continuation as continue_message, evaluation::maintenance,

@@ -19,8 +19,15 @@ struct Historical {
 }
 
 fn prepared(root: &Root, joint: bool, hold: bool) -> Historical {
+    prepared_kind(root, joint, hold, None)
+}
+
+fn prepared_kind(root: &Root, joint: bool, hold: bool, predictor: Option<bool>) -> Historical {
     let mut config = configured(root);
     let path = native::write(root);
+    if let Some(owned) = predictor {
+        crate::workflow::actor_service::learned::tests::forecast::install(root, &path, owned, 60_000);
+    }
     if hold {
         native::provision_response(root, b"hold");
     }
@@ -52,20 +59,23 @@ fn prepared(root: &Root, joint: bool, hold: bool) -> Historical {
         source,
         output,
     } = started;
-    assert!(observer.is_none() && identity.is_none());
+    assert_eq!(observer.is_some(), predictor.is_some());
+    assert!(identity.is_none());
+    let mut forecast = observer.map(|observer| prediction::Session::new(loaded.request, observer));
     let (port, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
     let mut driver = FileSupervisedDriver::new(supervisor);
     let mut wire = ActorWire::new(port);
     custody::attach(&mut driver, source).unwrap();
     custody::certify(&mut driver, &limit, &mut || ElapsedTick(1000)).unwrap();
     assert!(
-        generate(
+        generate_selected(
             &mut driver,
             &reviewer,
             &mut config,
             &mut control,
             &limit,
-            &mut || ElapsedTick(1000)
+            &mut || ElapsedTick(1000),
+            forecast.as_mut(),
         )
         .unwrap()
     );

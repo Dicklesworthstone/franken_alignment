@@ -149,9 +149,7 @@ impl Machine {
             CredibilityEvent::AndonWindow(_) | CredibilityEvent::Promote(_)))
             && self.decoder_paused()
             && self.decoder.is_none()
-            && self.learned_contract().is_some_and(|config|
-                config.required_pre_output_forecast().is_none()
-                    && config.required_owned_pre_output_forecast().is_none())
+            && self.learned_contract().is_some()
             && self.andon_contract().is_some()
             && (!matches!(event, Event::Credibility(CredibilityEvent::Promote(_)))
                 || self.broker.joint_credibility_policy().is_some())
@@ -160,9 +158,17 @@ impl Machine {
             && self.pending_learned_reset().is_none()
             && self.broker.stop_receipt().is_none()
             && !self.broker.inspect().suspended
-            && self.consistency.is_none()
-            && self.learned_consistency.is_none()
-            && !self.broker.action_consistency_required()
+            && if self.broker.action_consistency_required() {
+                self.check_quiescent_andon_forecast(matches!(
+                    event, Event::Credibility(CredibilityEvent::Promote(_))
+                )).is_ok()
+            } else {
+                self.consistency.is_none()
+                    && self.learned_consistency.is_none()
+                    && self.learned_contract().is_some_and(|config|
+                        config.required_pre_output_forecast().is_none()
+                            && config.required_owned_pre_output_forecast().is_none())
+            }
     }
 
     pub(super) fn apply_decoder(&mut self, event: &DecoderEvent) -> Result<Transition, Error> {

@@ -30,8 +30,17 @@ fn prepared_history_profile(root: &Root, hold: bool, joint: bool) -> Historical 
 }
 
 fn prepared_history_window(root: &Root, hold: bool, joint: bool, missing_window: bool) -> Historical {
+    prepared_history_kind(root, hold, joint, missing_window, None)
+}
+
+fn prepared_history_kind(
+    root: &Root, hold: bool, joint: bool, missing_window: bool, predictor: Option<bool>,
+) -> Historical {
     let mut config = configured(root);
     let path = fixture::write(root, if hold { b"hold".as_slice() } else { b"allow".as_slice() });
+    if let Some(owned) = predictor {
+        crate::workflow::actor_service::learned::tests::forecast::install(root, &path, owned, 60_000);
+    }
     evidence(root, &config, 1, true, false);
     let mut loaded = recipe::load(&path, &config, true).unwrap();
     let actor = peers::actor_profile(root, &config, loaded.request);
@@ -55,7 +64,9 @@ fn prepared_history_window(root: &Root, hold: bool, joint: bool, missing_window:
     }
     let ((mut host, reviewer, observer, identity), evaluator) =
         selected.create(&config, &loaded).unwrap();
-    assert!(observer.is_none() && identity.is_none());
+    assert_eq!(observer.is_some(), predictor.is_some());
+    assert!(identity.is_none());
+    let mut forecast = observer.map(|observer| prediction::Session::new(loaded.request, observer));
     let revision = host.revision();
     host.register_andon_window(revision, AndonBudget {
         window: 2, start: 100, end: 200, false_stops_allowed: 2, cost_per_stop: 9,
@@ -67,8 +78,8 @@ fn prepared_history_window(root: &Root, hold: bool, joint: bool, missing_window:
     let mut wire = ActorWire::new(port);
     let limit = deadline();
     let mut control = Control::new(&config, loaded.request, None).unwrap();
-    assert!(generate(&mut driver, &reviewer, &mut config, &mut control,
-        &limit, &mut || ElapsedTick(1000)).unwrap());
+    assert!(generate_selected(&mut driver, &reviewer, &mut config, &mut control,
+        &limit, &mut || ElapsedTick(1000), forecast.as_mut()).unwrap());
     submit(&mut driver, &mut wire, &mut config, &loaded, &limit,
         &mut || ElapsedTick(1000)).unwrap();
     let reviewed = review::run(driver, &mut config, &loaded, &reviewer,

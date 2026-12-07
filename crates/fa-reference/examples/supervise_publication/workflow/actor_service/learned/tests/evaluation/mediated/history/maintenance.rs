@@ -1,5 +1,7 @@
 //! Exact paired custody for offline maintenance, including genuine successor
 //! history, independent output failures and deadlines after report delivery.
+#[path = "maintenance/predictive.rs"]
+mod predictive;
 use super::*;
 use crate::workflow::actor_service::learned::evaluation::maintenance;
 use crate::workflow::continuation::checkpoint::AcknowledgedOutput;
