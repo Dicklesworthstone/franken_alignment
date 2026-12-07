@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-06 · Enable paid live policy governance for original predictive owners
+
+The live policy governor now admits original required raw-residual and owned K/V predictors when their complete policy domain and recipe custody were declared at creation. Read-only native preflight checks the exact successor before Review or Approve reserves numerical replay, consumes an admission snapshot or enters a campaign. The independently owned promotion port checks again at the actual transition. Required separate finite governor/operator payments, exact retries, pending-work refusals, spent lifetime bounds and fresh human review remain intact. Regression cases exercise same-generation wrong-policy refusals with unchanged allowances, exact retries, the positive original-domain path and human rejection after promotion.
+
 ## 2026-12-06 · Independently verify roster and coverage findings before reporting
 
 The risk_theater command now reconstructs roster-churn and coverage-erosion results from the accepted source history before delivering a full report, retained-history comparison or historical explanation. Each independent fold checks completeness, subjects, reasons and exact alternative proof sets. Original assessment identities and accepted coverage predecessors survive source withdrawal; a missing source cannot become a clean result. Thirteen new regression definitions pair valid histories with omitted or altered proofs, incomplete evidence and exact restoration. The report names three independently checked families, including the existing audit verifier, and retains its explicit incomplete all-family verification and unauthenticated-source status.

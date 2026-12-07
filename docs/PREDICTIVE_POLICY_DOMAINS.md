@@ -92,6 +92,26 @@ before the next forecast. Configure that actor's `reply_ms` within its original
 deadline to cover the independent exchanges. A pending forecast prevents
 promotion until another settled boundary.
 
+The live governor's Get, Review and Approve handlers now admit these original
+required predictors through the same native custody checks used by promotion.
+Get checks the exact recipe and declared domain without numerical work; its
+historical cut is not a promise that a candidate can proceed. Before Review
+reserves work or takes the privileged borrow that consumes an unused admission
+snapshot, the owner checks the exact candidate against the original domain and
+current forecast state. Approve repeats that check for the candidate in the
+retained complete report before paying for its own reconstruction. The native
+operator promotion port checks again at the actual policy transition.
+
+The governor must select its own finite `numerical_replay` allowance, separately
+from the operator's `policy_promotion.numerical_replay_events`. Each entered
+Request and Approve pays its current journal revision plus one. Missing or short
+payment refuses; configured custody alone cannot bypass pending work, lost or
+crossed evidence, exhausted forecast allowances, or an unavailable or paused
+numerical owner. A policy with an undeclared predicate refuses even when its
+generation matches a declared successor. These pre-entry refusals spend neither
+the campaign allowance nor replay work. An exact retry retains its original
+result, while entered uncertain work remains charged.
+
 For recovery, specify the original recipe and domain, exact effective policy
 and campaign limits in every remaining entry, and `--history-anchor`. Topology
 also requires its original paired source checkpoint. The same replay cursor
@@ -121,6 +141,13 @@ require nonpredictive generation. See [live topology control](LIVE_TOPOLOGY_CONT
 
 ## Refusal and recovery behavior
 
+The live governor returns `unsupported` for absent declared-domain custody or
+an unselected numerical allowance. An exact candidate outside the domain returns
+`binding` before campaign entry. Other live forecast-state failures retain the
+existing native refusal mapping. Inspection can still describe an owner whose
+configured predictor is intact while a forecast is pending; it grants no
+approval, new forecast, budget renewal or permission to promote.
+
 An old predictor without a domain still produces
 `numerical_replay_unsupported` in the paid promotion plan. A declared predictor
 whose exact domain or current forecast state is ineligible produces
@@ -140,6 +167,16 @@ stays bound to the old generation and cannot produce a valid successor forecast.
 The new settled-boundary and rebind behavior applies only to explicit domains.
 
 ## Validation scope
+
+The live-governor integration added on 2026-12-06 has independent source review
+and passed Rust 2024 syntax parsing with the qualified `nightly-2026-09-08`
+formatter. Its authored raw and owned regressions cover native preflight
+immutability, an authenticated same-generation/wrong-policy refusal and exact
+retry, unchanged campaign/replay allowances on refusal, exact separate
+Request/Approve payment, and fresh human rejection after promotion. The existing
+separate-process positive publication scenario is retained as regression coverage
+for the newly admitted live path. These checks describe source coverage; required
+RCH compilation and runtime execution of this increment remain pending.
 
 Compilation and runtime execution of this new opt-in path remain pending. Local
 build attempts were killed before diagnostics, then the execution environment

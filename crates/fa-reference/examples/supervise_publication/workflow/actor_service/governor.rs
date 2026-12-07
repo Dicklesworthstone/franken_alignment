@@ -442,12 +442,14 @@ impl Service {
         supervisor: &FileActorSupervisor<FileOversight>,
     ) -> Result<Vec<u8>, &'static str> {
         let host = supervisor.host().map_err(|_| "unavailable")?;
+        let numerical = host.decoder_required() || host.action_consistency_required();
         if !host.policy_campaigns_required()
-            || (host.decoder_required() && self.settings.numerical_replay.is_none())
-            || host.action_consistency_required()
+            || (numerical && self.settings.numerical_replay.is_none())
         {
             return Err("unsupported");
         }
+        host.check_policy_campaign_forecast_custody()
+            .map_err(|_| "unsupported")?;
         let cut = host.inspect();
         let policy_generation = host.current_policy().map_err(native_reason)?.generation();
         protocol::inspected(
@@ -501,12 +503,14 @@ impl Service {
             return Err("binding");
         }
         let host = supervisor.host().map_err(|_| "unavailable")?;
+        let numerical = host.decoder_required() || host.action_consistency_required();
         if !host.policy_campaigns_required()
-            || (host.decoder_required() && self.settings.numerical_replay.is_none())
-            || host.action_consistency_required()
+            || (numerical && self.settings.numerical_replay.is_none())
         {
             return Err("unsupported");
         }
+        host.check_policy_campaign_forecast_custody()
+            .map_err(|_| "unsupported")?;
         let before = host.inspect();
         if before.stop.is_some() {
             return Err("unsupported");
@@ -537,7 +541,8 @@ impl Service {
             candidate.candidate.clone(),
         )
         .map_err(|_| "binding")?;
-        let numerical = host.decoder_required();
+        host.check_policy_campaign_forecast_admission(&candidate.candidate)
+            .map_err(native_reason)?;
         drop(host);
         self.reserve_numerical_replay(before.revision, numerical)?;
         // All exact native/source/Stop checks and work admission precede this
@@ -595,12 +600,14 @@ impl Service {
             return Err("report_mismatch");
         }
         let host = supervisor.host().map_err(|_| "unavailable")?;
+        let numerical = host.decoder_required() || host.action_consistency_required();
         if !host.policy_campaigns_required()
-            || host.action_consistency_required()
-            || (host.decoder_required() && self.settings.numerical_replay.is_none())
+            || (numerical && self.settings.numerical_replay.is_none())
         {
             return Err("unsupported");
         }
+        host.check_policy_campaign_forecast_custody()
+            .map_err(|_| "unsupported")?;
         if host.revision() != *expected_journal_revision
             || prepared.review.observed_revision() != *expected_journal_revision
         {
@@ -618,7 +625,8 @@ impl Service {
         if self.role.is_none() {
             return Err("unavailable");
         }
-        let numerical = host.decoder_required();
+        host.check_policy_campaign_forecast_admission(prepared.review.report().candidate_policy())
+            .map_err(native_reason)?;
         drop(host);
         self.reserve_numerical_replay(*expected_journal_revision, numerical)?;
         let mut host = supervisor.host_mut().map_err(|_| "unavailable")?;

@@ -246,6 +246,23 @@ fn first_message(owned: bool, domain: Option<ConsistencyPolicyDomain>, predictio
 fn raw_and_owned_domains_promote_one_original_owner_then_forecast_review_and_publish_again() {
     for owned in [false, true] {
         let mut case = first_message(owned, Some(declared()), 4);
+        {
+            let host = case.driver.supervisor().host().unwrap();
+            let before = host.inspect();
+            let forecast = host.action_consistency_snapshot().unwrap();
+            let numerical = host.learned_generation_inspection().unwrap();
+            let original = bytes(&case.root);
+            host.check_policy_campaign_forecast_custody().unwrap();
+            host.check_policy_campaign_forecast_admission(&candidate()).unwrap();
+            assert!(matches!(
+                host.check_policy_campaign_forecast_admission(host.current_policy().unwrap()),
+                Err(JournalError::Contract(Error::Binding))
+            ));
+            assert_eq!(host.inspect(), before);
+            assert_eq!(host.action_consistency_snapshot().unwrap(), forecast);
+            assert_eq!(host.learned_generation_inspection().unwrap(), numerical);
+            assert_eq!(bytes(&case.root), original);
+        }
         let permit = approve(case.driver.supervisor_mut(), &case.governor);
         let host = case.driver.supervisor().host().unwrap();
         let before = host.inspect();
@@ -347,6 +364,19 @@ fn absent_domain_wrong_exact_candidate_pending_and_exhausted_forecasts_cannot_pr
                 let revision = host.revision();
                 case.observer.unavailable(&mut host, revision).unwrap();
                 assert!(host.action_consistency_snapshot().unwrap().coverage_lost);
+            }
+            {
+                let host = case.driver.supervisor().host().unwrap();
+                let before = host.inspect();
+                let forecast = host.action_consistency_snapshot().unwrap();
+                let numerical = host.learned_generation_inspection().unwrap();
+                let original = bytes(&case.root);
+                assert_eq!(host.check_policy_campaign_forecast_custody().is_ok(), mode != 0);
+                assert!(host.check_policy_campaign_forecast_admission(&candidate()).is_err());
+                assert_eq!(host.inspect(), before);
+                assert_eq!(host.action_consistency_snapshot().unwrap(), forecast);
+                assert_eq!(host.learned_generation_inspection().unwrap(), numerical);
+                assert_eq!(bytes(&case.root), original);
             }
             let permit = approve(case.driver.supervisor_mut(), &case.governor);
             let before = case.driver.supervisor().host().unwrap().inspect();

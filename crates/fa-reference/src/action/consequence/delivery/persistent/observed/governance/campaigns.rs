@@ -13,6 +13,7 @@ use super::super::{
     Event, FileHumanReviewer, FileOversight, FileOversightProfile, JournalError, Transition,
 };
 use crate::Error;
+use crate::action::consequence::gate::containment::session::policy::Policy;
 use crate::action::consequence::oversight::policy_governance::{
     CampaignDisposition, PolicyCampaignReview,
 };
@@ -114,6 +115,45 @@ impl FileOversight {
     /// Configured mode, not a health or approval assertion.
     pub fn policy_campaigns_required(&self) -> bool {
         self.machine.broker.policy_campaigns_required()
+    }
+
+    /// Check configured predictor custody for a separately served live campaign.
+    /// Ordinary nonpredictive owners need no forecast check. A predictive owner
+    /// must retain its exact required pre-output recipe and creation-declared
+    /// policy domain; a legacy single-policy predictor is never upgraded here.
+    ///
+    /// This read-only check performs no numerical work and grants no approval.
+    /// It may succeed while a forecast is pending: candidate admission must use
+    /// check_policy_campaign_forecast_admission at the current journal cut.
+    pub fn check_policy_campaign_forecast_custody(&self) -> Result<(), JournalError> {
+        if !self.action_consistency_required() {
+            return Ok(());
+        }
+        if self.fault.is_some() {
+            return Err(JournalError::Unavailable);
+        }
+        if !self.policy_forecast_domain_configured() {
+            return Err(Error::Binding.into());
+        }
+        self.check_recipe_forecast_replay()
+    }
+
+    /// Read the original predictor's live eligibility for this EXACT candidate
+    /// before a campaign custodian reserves replay work or consumes an admission
+    /// snapshot. Pending work, lost coverage, exhausted lifetime budgets and an
+    /// undeclared policy remain refusals. No forecast, budget or history changes.
+    ///
+    /// Success is not a retained lease or a promotion key. Callers must recheck
+    /// for approval; the original promotion port independently checks again.
+    pub fn check_policy_campaign_forecast_admission(
+        &self,
+        candidate: &Policy,
+    ) -> Result<(), JournalError> {
+        self.check_policy_campaign_forecast_custody()?;
+        if self.action_consistency_required() {
+            self.check_policy_forecast_replay(candidate)?;
+        }
+        Ok(())
     }
 
     /// Perform normal exclusive recovery, then provision a fresh governor for an

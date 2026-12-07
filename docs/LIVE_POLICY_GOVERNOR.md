@@ -2,9 +2,10 @@
 
 The Linux reference executable can provision a separate governor endpoint for a
 new or independently recovered ordinary Tower publication run, or a new or
-independently recovered nonpredictive learned sequence with explicit numerical
-allowances, or a new or independently recovered resident native generated-text sequence. The governor
-requests a replay of the
+independently recovered learned sequence with explicit numerical allowances,
+including an original required predictor with an exact predeclared policy
+domain, or a new or independently recovered resident native generated-text
+sequence. The governor requests a replay of the
 complete original policy corpus and explicitly approves the exact returned
 report. That approval delegates one original opaque permit to the independently
 selected operator. The operator then uses the existing `next` / `promote` path.
@@ -481,11 +482,14 @@ supervise_publication serve-learned-generated CONFIG SEQUENCE_PROFILE REVIEWER_P
 ```
 
 The sequence must contain at least two Messages, with an optional final Finish.
-This selection creates a new nonpredictive learned owner, optionally with the
-original `--topology-profile PATH` selection. Creation refuses continuation and
-recovery selections; the explicit anchored recovery selection below accepts
-them without a creation campaign profile. Forecast selections still refuse
-before model/helper assets or live resources are acquired. The existing joint
+This selection creates a new learned owner, optionally with the original
+`--topology-profile PATH` selection. An original required raw-residual or owned
+K/V pre-output predictor may remain attached when every recipe selects the same
+exact predeclared policy domain, as described below. Creation refuses
+continuation and recovery selections; the explicit anchored recovery selection
+below accepts them without a creation campaign profile. Unsupported forecast
+custody or a missing or mismatched domain refuses before model/helper assets or
+live resources are acquired. The existing joint
 credibility envelope can select the original baseline committee during creation;
 fresh held-out activation remains restricted to explicit recovery as described
 below. The closed argv also
@@ -509,6 +513,44 @@ the governor and the separately issued observer that binds the source. Only
 that acknowledged creation supplies custody to the live service. There is no
 late campaign enable, reopened role getter, replacement numerical owner or
 approval reconstructed from report bytes.
+
+### Keep the original required predictor
+
+Select the forecast /5 artifact with the complete initial and successor
+policies in its immutable domain before creation. Every resident recipe must
+retain the same exact domain and original required raw-residual or owned K/V
+pre-output predictor. A single-policy predictor, supplied-frame forecast or
+separately installed replacement cannot enter this live composition. Recovery
+retains that original recipe and domain alongside the complete current policy,
+campaign limits and independent history anchor. The complete contract is
+[predictive policy domains](PREDICTIVE_POLICY_DOMAINS.md).
+
+Get checks configured recipe/domain custody and reports the acknowledged cut;
+it performs no model inference and does not promise candidate eligibility.
+Review checks the exact candidate and current native forecast state before
+reserving numerical replay work or consuming an unused admission snapshot.
+Approve repeats that check for the candidate in the exact retained report before
+its separate payment. The independently owned native promotion port rechecks at
+Promote. Pending forecasts or numerical work, paused/unavailable generation,
+lost or crossed evidence, and exhausted original prediction/learned-work bounds
+remain refusals. Different policy bytes with the same successor generation do
+not match the domain.
+
+Both governor `numerical_replay` and operator
+`policy_promotion.numerical_replay_events` allowances remain mandatory. A
+pre-entry forecast refusal preserves the campaign allowance, replay work,
+admission snapshot and canonical history. Each entered Request and Approve pays
+its own complete history plus proposed event; an exact retry returns the cached
+historical result and entered uncertain work is never refunded. None of these
+checks resamples a forecast, resets lifetime evidence, issues an effect key or
+replaces independent human review.
+
+Use the original actor's reply window after a confirmed Message to complete
+Review, Approve and Promote before the next required forecast starts. Select
+`reply_ms` within the actor's original deadline to cover those independent
+exchanges. A pending forecast blocks the transition. This admission does not
+extend the separately restricted live reset, topology-control or offline command
+grammars.
 
 ### Retain the governor through an original live reset
 
@@ -535,7 +577,8 @@ limits](LIVE_LEARNED_STREAM_RESET.md#keep-the-original-governor-through-containm
 ### Retain independent evaluation during learned policy governance
 
 Add paired `--andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE` and a
-new `--retain-history-anchor OUTPUT` to the nonpredictive resident selection.
+new `--retain-history-anchor OUTPUT` to the resident selection, including an
+eligible original required predictor with its exact declared policy domain.
 This accepts marginal `/1` or explicit joint `/2` accounting, with no held-out
 joint publication guard or concurrent credibility-promotion operator grant.
 Joint creation installs the original complete accounting policy alongside the
@@ -632,7 +675,7 @@ remain in force.
 ### Promote at an unchanged original learned cut
 
 Use the same explicit Get, complete-report Review, exact-report Approve and
-operator Next/Promote documents described below. After a first publication has
+operator Next/Promote documents described below. For a nonpredictive owner, after a first publication has
 supplied retained cases, wait for the later learned message to finish generation
 and withhold its actor Submit until the policy transition completes. The optional
 original precheck listener can expose this existing post-generation wait point.
@@ -652,16 +695,18 @@ deadlines, connection counts, caches and work budgets. They run after the
 independent Stop check at generation, actor, helper review, human review,
 publication and helper-retirement checkpoints. Native and process helper wrappers
 expose their existing supervisor for this bounded turn; no wrapper or driver is
-reconstructed. Predictive promotion still needs a separately reviewed successor
-predictor binding. An actually activated helper-credibility committee likewise
+reconstructed. Predictive promotion selects the exact approved successor from
+the original declared policy domain at the settled boundary described above;
+it preserves the same forecast models, evidence and lifetime work. An actually activated helper-credibility committee likewise
 needs fresh qualification after policy change; governed recovery can select its
 original activation as described below. Installing the joint guard alone
 preserves the original baseline and does not qualify a new joint committee.
 
 ## Recover a governed learned sequence
 
-The same live service can recover an already campaign-guarded, nonpredictive
-learned stream, including an originally topology-mediated stream. Select the continuation explicitly and retain the
+The same live service can recover an already campaign-guarded learned stream,
+including an eligible original required predictor and an originally
+topology-mediated stream. Select the continuation explicitly and retain the
 original full numerical recipe, source contract and stream limits:
 
 ```sh
@@ -990,6 +1035,17 @@ new governor work ends before the terminal operator reply grace.
 
 ## Evidence and remaining scope
 
+The required-predictor governor integration added on 2026-12-06 has independent
+source review and Rust 2024 syntax parsing with the qualified
+`nightly-2026-09-08` formatter. Authored raw and owned cases extend the actual
+separate-process governor scenario with a same-generation/wrong-policy refusal,
+cached retry, unchanged campaign and replay allowances, exact Request/Approve
+payment, and fresh human rejection after promotion. Native preflight cases cover
+unchanged journal/numerical/forecast state for success and for absent-domain,
+wrong-policy, pending, exhausted and lost-coverage refusals. Required RCH
+compilation and runtime execution remain pending; syntax and source review do
+not establish an executed lifecycle.
+
 The ordinary Andon/evaluator composition added on 2026-11-27 has authored
 positive and causal regression scenarios and independent source review.
 Formatting, compilation and execution remain pending because the required RCH
@@ -1023,13 +1079,14 @@ exact anchored recovery, independent Request/Approve/Promote peers, fresh
 Message/Finish publication, paired source/history retention and a lost source
 after promotion. They preserve exact source expenditure and numerical/effect
 charges. They also retain causal preflight refusals for mismatched custody,
-socket aliases and unsupported predictive composition.
+socket aliases and predictive selections without the required exact original
+domain and recipe custody.
 
 These are scoped Unix reference regressions; source coverage alone does not
 establish execution or full qualification. Kernel credentials
 identify the connecting local process under the trusted host assumptions; they
 do not prove evaluator competence or cryptographic independence. Live recovered
-service execution, predictive learned governor composition, policy efficacy and
+service execution, execution of predictive learned governor composition, policy efficacy and
 full production/runtime qualification remain unfinished. Governed learned joint
 requalification is implemented and source-reviewed here; its execution gate
 remains open.

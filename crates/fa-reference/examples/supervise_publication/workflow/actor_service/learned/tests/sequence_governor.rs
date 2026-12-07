@@ -175,16 +175,31 @@ fn independent_learned_governor_process() {
         !root.join("evidence.json").exists(),
         "campaigns must use retained closures"
     );
-    let reviewed = exchange(
-        &root,
-        "review.json",
-        format!(
+    let review_request = format!(
             r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"policy-replay","operation":"{CAMPAIGN}","expected":{{"journal_revision":{},"control_sequence":{},"authority_epoch":{},"policy_generation":"1"}},"candidate":{{"schema_version":"fa.policy-replay-request/1","expected_policy_generation":1,"limits":{{"cases":16,"input_bytes":1048576,"output_bytes":65536}},"candidate":{{"generation":2,"nodes":[{{"op":"exact_value","key":7,"value_hex":"6f6b"}},{{"op":"payload_at_most","maximum":256}},{{"op":"units_at_most","maximum":512}},{{"op":"all","children":[0,1,2]}}]}}}}}}"#,
             live_governor::protocol::json(field(cut, "journal_revision")),
             live_governor::protocol::json(field(cut, "control_sequence")),
             live_governor::protocol::json(field(cut, "authority_epoch"))
-        ),
-    );
+        );
+    if root.join("predictive-policy-domain").exists() {
+        // Same successor generation, different exact policy bytes: refusal must
+        // precede both the one-campaign allowance and numerical replay payment.
+        let undeclared = review_request
+            .replace(&format!(r#""operation":"{CAMPAIGN}""#),
+                &format!(r#""operation":"{}""#, CAMPAIGN - 1))
+            .replace(r#""maximum":256"#, r#""maximum":255"#);
+        let refused = exchange(&root, "undeclared.json", undeclared.clone());
+        assert_eq!(field(field(&refused, "error"), "code").as_str(), Some("binding"));
+        assert!(refused.get("knowledge").is_none());
+        assert_eq!(exchange(&root, "undeclared-retry.json", undeclared), refused);
+        let unchanged = exchange(
+            &root,
+            "unchanged.json",
+            format!(r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"get","query":"2"}}"#),
+        );
+        assert_eq!(known(&unchanged, "inspect"), cut);
+    }
+    let reviewed = exchange(&root, "review.json", review_request);
     let value = known(&reviewed, "review");
     let report = field(value, "reviewed_report").as_str().unwrap();
     let decoded = json(report.as_bytes());
@@ -213,6 +228,20 @@ fn independent_learned_governor_process() {
     assert_eq!(field(approval, "approval").as_str(), Some("delegated"));
     assert_eq!(field(approval, "effect_authority").as_bool(), Some(false));
     assert_eq!(field(approval, "policy_changed").as_bool(), Some(false));
+    if root.join("predictive-policy-domain").exists() {
+        let inspected = exchange(
+            &root,
+            "paid.json",
+            format!(r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"get","query":"3"}}"#),
+        );
+        let paid = known(&inspected, "inspect");
+        let revision = field(cut, "journal_revision").as_str().unwrap().parse::<u64>().unwrap();
+        let remaining = field(field(paid, "numerical_replay"), "remaining_events")
+            .as_str().unwrap().parse::<u64>().unwrap();
+        assert_eq!(remaining, 8192 - (revision + 1) - (revision + 2));
+        assert_eq!(field(paid, "policy_generation").as_str(), Some("1"));
+        assert_eq!(field(paid, "authority_epoch"), field(cut, "authority_epoch"));
+    }
     write_complete(
         &root.join("approved"),
         live_governor::protocol::json(&approved),
@@ -362,6 +391,13 @@ fn governed_raw_and_owned_forecasts_publish_across_a_paid_policy_change() {
     }
 }
 
+#[test]
+fn governed_forecasts_still_require_a_fresh_independent_human_decision() {
+    for owned in [false, true] {
+        governed_publication(ReviewDecision::Reject, false, Some(owned));
+    }
+}
+
 fn declared_forecast(original: &str, successor_maximum: u64) -> String {
     let domain = [512, successor_maximum].into_iter().enumerate().map(|(index, maximum)| {
         format!(r#"{{"generation":{},"nodes":[{{"op":"exact_value","key":7,"value_hex":"6f6b"}},{{"op":"payload_at_most","maximum":{maximum}}},{{"op":"units_at_most","maximum":512}},{{"op":"all","children":[0,1,2]}}]}}"#, index + 1)
@@ -414,6 +450,7 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
         let file = root.0.join("forecast.json");
         let original = fs::read_to_string(&file).unwrap();
         fs::write(file, declared_forecast(&original, 256)).unwrap();
+        write_complete(&root.0.join("predictive-policy-domain"), b"exact original domain");
         for (path, entry) in paths.iter().zip(&mut entries) {
             entry.loaded = recipe::load(path, &config, true).unwrap();
         }
@@ -620,9 +657,13 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
     assert_eq!(observer.is_some(), prediction.is_some());
     if let Some(owned) = prediction {
         let evidence = host.action_consistency_snapshot().unwrap();
-        assert_eq!(evidence.evidence.samples(), 3);
+        assert_eq!(
+            evidence.evidence.samples(),
+            if decision == ReviewDecision::Approve { 3 } else { 2 }
+        );
         assert!(evidence.pending_attempt.is_none() && !evidence.coverage_lost);
-        for (index, packet) in packets.iter().enumerate() {
+        let admitted = if decision == ReviewDecision::Approve { 3 } else { 2 };
+        for (index, packet) in packets.iter().take(admitted).enumerate() {
             assert!(packet.is_some());
             let fa_reference::action::consequence::delivery::persistent::requests::FileRequestDisposition::Admitted { attempt, .. } =
                 host.request_status(index as u64 + 1).unwrap().disposition
