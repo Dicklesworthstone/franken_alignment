@@ -269,6 +269,12 @@ Hold cases remain independently labelable after recovery while numerical state
 stays paused and effect liabilities survive. Eleven additional library regression
 definitions cover this composition; execution qualification remains pending.
 
+An explicitly funded operator can now
+[register a missing Andon occurrence window](docs/LIVE_ANDON_WINDOW_REGISTRATION.md#repair-a-topology-bound-native-case)
+on the original topology-bound native service. The independent evaluator can
+retry its same retained case after repair; numerical work, finite grants, human
+approval and final topology checks retain their original owners.
+
 Native historical recovery retains full publication contracts through
 [terminal Unknown abandonment](docs/DURABLE_UNKNOWN_ABANDONMENT.md#native-generated-publications)
 and [offline policy comparison](docs/TOWER_POLICY_REPLAY.md#compare-native-history-without-reopening-publication).

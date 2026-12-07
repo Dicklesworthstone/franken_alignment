@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-07 · Repair native topology accounting through the original paid operator
+
+The single-request native topology service now admits its original explicit
+Andon-window grant alongside observation and admission Stop. A typed independent
+evaluation selection is required before recipe/model loading in the CLI and
+before clocks, listeners or owner creation in the direct lifecycle. Other
+unsupported mutation grants still refuse. The original owner, operator replay
+payment, evaluator allowance, human key and final topology gate remain intact.
+
+The new regression definitions create a real helper Hold, discover its retained
+case through an independent evaluator process, observe a missing-window label
+refusal, reject the now-stale registration plan without spending its grant,
+register through a fresh paid plan and retry the identical assessment. Controls
+cover exact registration retries, exhausted grants, independent human decisions,
+late topology loss and recovery requiring the registered current-window inventory
+and paired retained source/history cut. Registration and labeling preserve the
+original numerical position, sampled draws and topology-source check count.
+
+Independent source review, `git diff --check`, registry JSON and module-path
+checks passed. RCH and the Rust toolchain remain unavailable; formatting,
+compilation, runtime tests, Clippy and the complete gate remain pending.
+FA-105 and FA-134 remain in progress; no production or Beads gate closes.
+
 ## 2026-12-07 · Retain full native publication contracts through historical recovery
 
 Terminal Unknown abandonment and historical policy replay now select the original

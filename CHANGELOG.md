@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-07 · Repair missing Andon windows on the original native topology owner
+
+Admit the existing paid Andon-window operator grant when the topology-bound
+native service independently selects its accounting and evaluator. Validate
+that composition before model loading, clocks or owner startup. An operator
+can register the exact selected window while the evaluator retains its original
+case and remaining allowance, including after a helper Hold. Regression
+definitions exercise failed labeling, stale-plan refusal, fresh one-use repair,
+identical assessment retry, complete recovered window inventory, human decisions
+and final topology loss. Required RCH compilation and execution remain pending.
+
 ## 2026-12-07 · Recover native liabilities and compare policy under full publication contracts
 
 Native terminal Unknown abandonment and historical policy comparison now accept

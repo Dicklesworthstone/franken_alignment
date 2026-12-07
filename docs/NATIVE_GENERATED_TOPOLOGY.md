@@ -349,7 +349,8 @@ successor pair for a later recovery.
 
 This single-request composition excludes governor, resident-sequence selections
 and fresh credibility activation. Its independently selected operator supports
-observations and admission Stop as described below. The resident
+observations, admission Stop and original paid Andon-window registration as
+described below. The resident
 [held-out recovery command](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification)
 supplies that explicit qualification lifecycle. The complete grammar rejects unsupported selections
 before opening configuration, sockets or a durable owner. The original native
@@ -374,9 +375,14 @@ supervise_publication serve-create CONFIG ACTOR_PROFILE REVIEWER_PROFILE \
 The operator retains its original authenticated endpoint, disclosure allowances
 and generated-text Tower mount. Observation grants can inspect the situation,
 journal, original review and accounting supported by that owner. An explicitly
-funded Fence grant can request the original admission Stop. Other mutations,
-including reconciliation, cancellation, abandonment, narrowing, convening,
-policy or credibility promotion, Andon-window registration, stream reset and
+funded Fence grant can request the original admission Stop. With the original
+independent accounting/evaluator selection, an explicit `andon_window` grant
+can register its fixed occurrence window through the same owner. The finite
+query, operation and numerical replay allowances remain those of the original
+operator; a missing accounting selection refuses before model loading or any
+clock/owner work. See [the live window repair contract](LIVE_ANDON_WINDOW_REGISTRATION.md#repair-a-topology-bound-native-case).
+Other mutations, including reconciliation, cancellation, abandonment, narrowing,
+convening, policy or credibility promotion, stream reset and
 topology changes, continue to require their separately supported workflows.
 Selecting an unsupported grant refuses before the owner is opened; the service
 does not silently discard it. Receipt-only recovery continues to admit

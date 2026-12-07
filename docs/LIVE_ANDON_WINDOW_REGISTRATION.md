@@ -267,6 +267,36 @@ registration response. The Tower handler checks its conservative complete
 response bound before entering native mutation. A response or transport failure
 after an acknowledged transition does not roll back registration.
 
+## Repair a topology-bound native case
+
+The single-request native topology service accepts the same paid `andon_window`
+operator grant when both original `--andon` and `--evaluator-profile` selections
+are present. Keep the native recipe, complete publication profile when selected,
+topology profile and paired history/source custody from the
+[native topology command](NATIVE_GENERATED_TOPOLOGY.md). Supply the explicit
+`numerical_replay_events` allowance in the operator profile. Missing accounting
+or an incompatible evaluation audience refuses before owner startup.
+
+A final helper Hold can remain available to the original independent evaluator
+and operator under their remaining budgets. If the evaluator's assessment cannot
+be recorded because its occurrence has no registered window, the operator can
+inspect a fresh registration plan and submit its fixed, independently selected
+window. The evaluator can then retry the same case-bound assessment. Registration
+does not release the held action, restart generation or supply a human approval.
+
+A refused assessment may still append the original Time observation. Re-read
+the registration plan after that change: the old plan is stale, and its refusal
+does not consume the mutation or numerical replay grant. Successful registration
+spends the original one-use operation and finite replay allowance; its exact
+retry returns the acknowledged result without another debit. Later recovery
+must include the registered current window and the paired retained history/source
+cut. Receipt-only and evaluation-only services retain their existing grant rules.
+
+New regression definitions exercise a real Hold, an independent evaluator process,
+missing-window refusal, fresh paid repair and unchanged assessment retry. The
+permitted publication controls retain independent human approval and the final
+topology check. RCH compilation and runtime qualification remain pending.
+
 ## Inspect and explicitly submit the registered window
 
 Save this complete illustrative request as `andon-window-next.json`, with the

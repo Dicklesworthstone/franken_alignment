@@ -23,11 +23,12 @@ use std::{collections::BTreeSet, os::unix::fs::MetadataExt, path::{Path, PathBuf
 mod recovery;
 pub(super) use recovery::{begin_original, begin_original_with_inventory};
 
-const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; optional --precheck-profile and paired --operator-profile/--tower-generation retain original exact disclosure and observation/admission-Stop grants; complete native publication profiles are retained, while independent evaluation retains bounded producer catch-up and excludes held-out joint qualification";
+const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; optional --precheck-profile and paired --operator-profile/--tower-generation retain original exact disclosure, observation and admission-Stop grants; original Andon-window grants additionally require independent accounting/evaluator profiles; complete native publication profiles are retained, while independent evaluation retains bounded producer catch-up and excludes held-out joint qualification";
 
 /// Own the complete composition before another parser can consume an option.
-/// Optional native supervision admits read/Fence grants and independently
-/// selected actor prechecks. Governor, sequence and other topology mutations
+/// Optional native supervision admits read/Fence grants, independently accounted
+/// Andon-window registration and selected actor prechecks. Governor, sequence
+/// and other topology mutations
 /// still require their separate composition and refuse before owner startup.
 pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBuf>), String> {
     if !args.iter().any(|arg| arg == "--topology-profile") {
@@ -174,13 +175,14 @@ impl Selection {
         evaluation.check_topology_paths(&paths)
     }
 
-    /// Read-only supervision and independently paid admission Stop operate on
-    /// this same owner. Other mutations retain their explicitly selected native
-    /// composition; a disclosure endpoint cannot quietly install those roles.
+    /// Observation, independently paid admission Stop and original Andon-window
+    /// registration operate on this same owner. Window authority also requires
+    /// the separately selected accounting deployment before owner creation.
     pub(super) fn check_services(
         &self,
         selected_operator: Option<&operator::Selection>,
         precheck: Option<&exact_precheck::Selection>,
+        evaluation: Option<&evaluation::Selection>,
     ) -> Result<(), String> {
         if let Some(selected) = selected_operator {
             let settings = &selected.settings;
@@ -192,11 +194,13 @@ impl Selection {
                 || settings.convening.is_some()
                 || settings.policy_promotion.is_some()
                 || settings.credibility_promotion.is_some()
-                || settings.andon_window.is_some()
                 || settings.stream_reset.is_some()
                 || settings.topology_control.is_some()
             {
-                return Err("single native topology supervision accepts only observation and explicit admission Stop grants".into());
+                return Err("single native topology supervision accepts only observation, explicit admission Stop and original Andon-window grants".into());
+            }
+            if settings.andon_window.is_some() && evaluation.is_none() {
+                return Err("native topology Andon-window registration requires independently selected accounting and evaluator profiles".into());
             }
         }
         let endpoints = selected_operator

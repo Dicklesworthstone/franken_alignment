@@ -232,7 +232,7 @@ fn topology_service_admission_keeps_original_source_and_archive_paths_outside_bo
     let original = fs::read(root.0.join("live-1.json")).unwrap();
     let valid_operator = selected(&root, &actor, 1, true);
     let valid_precheck = disclosure(&root, 0, None);
-    topology.check_services(Some(&valid_operator), Some(&valid_precheck)).unwrap();
+    topology.check_services(Some(&valid_operator), Some(&valid_precheck), None).unwrap();
     let link = root.0.join("source-hard-link");
     fs::hard_link(root.0.join("live-1.json"), &link).unwrap();
     let parent = root.0.join("aliased-parent");
@@ -243,14 +243,14 @@ fn topology_service_admission_keeps_original_source_and_archive_paths_outside_bo
         let mut settings = settings(&root, &actor, 1, false);
         settings.socket = path.clone();
         let operator = native_operator::Selection::new(settings, REGISTRATION).unwrap();
-        assert!(topology.check_services(Some(&operator), None).is_err(), "{}", path.display());
+        assert!(topology.check_services(Some(&operator), None, None).is_err(), "{}", path.display());
         let precheck = disclosure(&root, 0, Some(&path));
-        assert!(topology.check_services(None, Some(&precheck)).is_err(), "{}", path.display());
+        assert!(topology.check_services(None, Some(&precheck), None).is_err(), "{}", path.display());
     }
     let narrowing = settings_with(&root, &actor, 1,
         r#", "narrowing":{"queries":1,"operations":1,"max_replay_events":1024,"numerical_replay_events":1024,"authority":"narrow_original_targets"}"#);
     let narrowing = native_operator::Selection::new(narrowing, REGISTRATION).unwrap();
-    assert!(topology.check_services(Some(&narrowing), None).is_err(),
+    assert!(topology.check_services(Some(&narrowing), None, None).is_err(),
         "selecting observation must not silently admit an additional mutation family");
     assert_eq!(fs::read(root.0.join("live-1.json")).unwrap(), original);
     assert!(!config.store.exists());

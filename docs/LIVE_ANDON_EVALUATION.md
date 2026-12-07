@@ -106,7 +106,8 @@ it does not restart generation, helpers, a held review or publication.
 
 Independent Stop is serviced first, including after any separately selected
 operator command. Original operator grants may still service their selected
-cancellation, narrowing, reconciliation, Fence and bounded queries; no grant is
+cancellation, narrowing, reconciliation, Fence, Andon-window registration and
+bounded queries; no grant is
 renewed. Actor transport failure retires actor intake while preserving the
 evaluator's remaining opportunity and the recorded error. Storage failure or
 Stop ends new evaluation. Terminal reply grace then drops evaluator authority
@@ -114,9 +115,13 @@ and permits only an already acknowledged reply to drain. Final retained history
 includes any acknowledged assessments and accounting.
 
 This single-request selection supports native creation and explicit anchored
-recovery for plain, simple-witness, change-feed and exact-snapshot publication. Native topology, governor and held-out
-qualification selections still need their own complete composition and refuse
-this option. The live recovery path below reuses the original
+recovery for plain, simple-witness, change-feed, bounded-wait and exact-snapshot
+publication. Native topology uses its complete paired history/source custody.
+An independently paid original Andon-window grant can
+[repair a missing occurrence window](LIVE_ANDON_WINDOW_REGISTRATION.md#repair-a-topology-bound-native-case)
+on that same topology-bound owner while the evaluator remains active. Governor
+and held-out qualification selections retain their separate supported workflows.
+The live recovery path below reuses the original
 [anchored accounting cursor](NATIVE_GENERATED_EVALUATION.md#recovery-with-independent-contracts).
 Learned generation uses its separate commands below.
 

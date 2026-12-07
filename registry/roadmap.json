@@ -2978,7 +2978,10 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/qualification.rs",
         "docs/NATIVE_GENERATED_TOPOLOGY.md",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/waiting.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/waiting.rs",
+        "docs/LIVE_ANDON_WINDOW_REGISTRATION.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/topology_andon.rs"
       ],
       "founding_ideas": [
         "FI-A08",
@@ -4156,7 +4159,10 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/evaluator/tests/inventory_client/wire.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology.rs",
         "docs/NATIVE_GENERATED_TOPOLOGY.md",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/waiting.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/waiting.rs",
+        "docs/LIVE_ANDON_WINDOW_REGISTRATION.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/topology_andon.rs"
       ],
       "founding_ideas": [
         "FI-A06"

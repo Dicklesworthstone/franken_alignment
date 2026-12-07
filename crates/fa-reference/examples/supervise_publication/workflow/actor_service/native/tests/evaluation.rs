@@ -580,6 +580,9 @@ mod history;
 #[path = "evaluation/waiting.rs"]
 mod waiting;
 
+#[path = "evaluation/topology_andon.rs"]
+mod topology_andon;
+
 #[test]
 fn evaluated_producer_requires_its_own_path_before_startup() {
     let root = Root::new();

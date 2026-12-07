@@ -142,12 +142,14 @@ where
         files.extend([Path::new(&args[option + 1]), topology_path.as_deref().expect("selected path")]);
         files.extend(service_inputs.iter().map(PathBuf::as_path));
         selected.check_files(&files)?;
-        selected.check_services(operator.as_ref(), precheck.as_ref())?;
     }
     let evaluation = evaluation_options.map(|options| options.read(
         (&config, &actor, &reviewer),
         (operator.as_ref(), precheck.as_ref(), history.as_ref()),
     )).transpose()?;
+    if let Some(selected) = &topology {
+        selected.check_services(operator.as_ref(), precheck.as_ref(), evaluation.as_ref())?;
+    }
     if let Some(evaluation) = &evaluation {
         evaluation.check(
             &config, &actor, &reviewer,
@@ -552,7 +554,7 @@ where
         if credibility.is_some() {
             return Err("native topology cannot omit independently selected held-out qualification".into());
         }
-        selected.check_services(operator_selection, precheck_selection)?;
+        selected.check_services(operator_selection, precheck_selection, evaluation_selection)?;
         selected.check_mode(open)?;
         if let Some(evaluation) = evaluation_selection {
             publication.map(PublicationProfile::check_native_evaluation).transpose()?;
