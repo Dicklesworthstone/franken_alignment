@@ -5,11 +5,13 @@
 mod input;
 #[path = "risk_theater/audit_oracle.rs"]
 mod audit_oracle;
+#[path = "risk_theater/explain.rs"]
+mod explain;
 
 use fa_reference::governance_assurance::RiskTheaterFamily;
 use fa_reference::governance_assurance::risk_theater_queries::{
-    QueryPolicy, Rate,
-    incidents::{IncidentChange, IncidentEvent, IncidentMonitor, IncidentSupportState},
+    HistoryFrontier, QueryPolicy, Rate,
+    incidents::{IncidentChange, IncidentEvent, IncidentMonitor, IncidentSupportState, IncidentUpdate, RiskIncident},
 };
 use std::fmt::{self, Write};
 use std::io::{self, Read, Write as IoWrite};
@@ -89,13 +91,17 @@ fn event(out: &mut Report, event: &IncidentEvent) -> fmt::Result {
         IncidentChange::Reopened => "reopened",
         IncidentChange::CompletenessChanged => "completeness_changed",
     };
-    let incident = &event.incident;
+    write!(out, r#"{{"row":"incident","sequence":{},"ordinal":{},"change":"{change}","#,
+        event.sequence, event.ordinal)?;
+    incident_fields(out, &event.incident)
+}
+
+fn incident_fields(out: &mut Report, incident: &RiskIncident) -> fmt::Result {
     let state = match incident.state {
         IncidentSupportState::Supported => "supported",
         IncidentSupportState::Unsupported => "unsupported",
     };
-    write!(out, r#"{{"row":"incident","sequence":{},"ordinal":{},"change":"{change}","state":"{state}","address":"#,
-        event.sequence, event.ordinal)?;
+    write!(out, r#""state":"{state}","address":"#)?;
     quoted(out, &incident.address.to_string())?;
     write!(out, r#","family":"{}","subject":"#, family_name(incident.family))?;
     quoted(out, &incident.subject.to_string())?;
@@ -136,6 +142,15 @@ fn replay_since(baseline: &[u8], current: &[u8]) -> Result<String, String> {
     render(current, Some(baseline.cuts.len()))
 }
 
+fn apply_verified(monitor: &mut IncidentMonitor, prefix: &[HistoryFrontier]) -> Result<IncidentUpdate, String> {
+    let cut = prefix.last().ok_or("missing history cut")?;
+    let update = monitor.apply_frontier(cut)
+        .map_err(|e| format!("cut {}: {e:?}", cut.sequence))?;
+    audit_oracle::verify(prefix, update.query.family(RiskTheaterFamily::AuditFloorStarvation))
+        .map_err(|e| format!("audit verification at cut {}: {e}", cut.sequence))?;
+    Ok(update)
+}
+
 fn render(input: input::Replay, baseline_len: Option<usize>) -> Result<String, String> {
     let mut monitor = IncidentMonitor::new(input.policy).map_err(|e| format!("policy: {e:?}"))?;
     let mut out = Report::default();
@@ -147,12 +162,7 @@ fn render(input: input::Replay, baseline_len: Option<usize>) -> Result<String, S
     };
     profile(&mut out, monitor.policy(), schema).map_err(oversized)?;
     for (index, cut) in input.cuts.iter().enumerate() {
-        let update = monitor.apply_frontier(cut)
-            .map_err(|e| format!("cut {}: {e:?}", cut.sequence))?;
-        audit_oracle::verify(
-            &input.cuts[..=index],
-            update.query.family(RiskTheaterFamily::AuditFloorStarvation),
-        ).map_err(|e| format!("audit verification at cut {}: {e}", cut.sequence))?;
+        let update = apply_verified(&mut monitor, &input.cuts[..=index])?;
         if let Some(count) = baseline_len {
             if index + 1 == count {
                 let supported = monitor.incidents()
@@ -204,16 +214,21 @@ fn read_history(path: &std::ffi::OsStr) -> Result<Vec<u8>, String> {
 
 fn command(args: &[std::ffi::OsString]) -> Result<String, String> {
     match args {
-        [path] if path != "--since" => replay(&read_history(path)?),
+        [path] if path != "--since" && path != "--explain" => replay(&read_history(path)?),
         [flag, baseline, current] if flag == "--since" => {
             replay_since(&read_history(baseline)?, &read_history(current)?)
         }
-        _ => Err("usage: risk_theater HISTORY.json | risk_theater --since BASELINE.json CURRENT.json".into()),
+        [flag, incident, cut, path] if flag == "--explain" => {
+            let incident = incident.to_str().ok_or("expected a UTF-8 incident address")?;
+            let cut = cut.to_str().ok_or("expected a positive cut number")?;
+            explain::inspect(&read_history(path)?, incident, cut)
+        }
+        _ => Err("usage: risk_theater HISTORY.json | risk_theater --since BASELINE.json CURRENT.json | risk_theater --explain INCIDENT CUT HISTORY.json".into()),
     }
 }
 
 fn run() -> Result<(), String> {
-    let args: Vec<_> = std::env::args_os().skip(1).take(4).collect();
+    let args: Vec<_> = std::env::args_os().skip(1).take(5).collect();
     let report = command(&args)?;
     io::stdout().lock().write_all(report.as_bytes()).map_err(|e| e.to_string())
 }

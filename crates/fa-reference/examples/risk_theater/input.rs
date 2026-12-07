@@ -366,6 +366,12 @@ fn rate(value: &Json) -> Result<Rate, String> {
 }
 
 pub(super) fn parse(bytes: &[u8]) -> Result<Replay, String> {
+    parse_with_document(bytes).map(|(replay, _)| replay)
+}
+
+/// Keep the exact parsed source values when a historical explanation needs
+/// to display records from this same checked document.
+pub(super) fn parse_with_document(bytes: &[u8]) -> Result<(Replay, Json), String> {
     let root = strict_json::parse(bytes, Limits {
         max_bytes: MAX_INPUT_BYTES, max_depth: 10, max_items: 100_000, max_string_bytes: 256,
     }).map_err(|error| error.to_string())?;
@@ -412,5 +418,5 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Replay, String> {
         })().map_err(|error: String| format!("cut {}: {error}", index + 1))?;
         cuts.push(cut);
     }
-    Ok(Replay { policy, cuts })
+    Ok((Replay { policy, cuts }, root))
 }

@@ -371,6 +371,11 @@ fn roster_retirement_keeps_independent_hold_proofs_and_counts_one_violation() {
         assert_eq!(row.get("positive_findings").and_then(Json::as_u64), Some(count));
     }
 
+    let explanation = rows(&explain::inspect(history.as_bytes(), string(events[0], "address"), "4").unwrap());
+    assert_eq!(explanation[1].get("proof_sets"), events[0].get("proof_sets"));
+    assert_eq!(explanation[1].get("proof_sets").unwrap().as_array().unwrap().len(), 2);
+    assert_eq!(explanation.len() - 2, 7); // Shared sources appear only once.
+
     // The covered retirement's shared source appears once in the score kernel.
     // Dropping one independent label removes only that hold's proof addresses.
     let input = input::parse(history.as_bytes()).unwrap();
@@ -490,4 +495,63 @@ fn since_command_accepts_an_unchanged_history_and_rejects_incomplete_arguments()
     assert_eq!(rows[1].get("incident_events"), rows[2].get("incident_events"));
     assert!(command(&args[..1]).unwrap_err().contains("usage"));
     assert!(command(&args[..2]).unwrap_err().contains("usage"));
+}
+
+#[test]
+fn explain_command_resolves_original_canary_facts_at_supported_withdrawn_and_reopened_cuts() {
+    let full = rows(&replay(HISTORY).unwrap());
+    let incident = full.iter().find(|row| row.get("change").and_then(Json::as_str) == Some("opened")
+        && string(row, "family") == "consequence_drift").unwrap();
+    let target = string(incident, "address");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/risk_theater/history.json");
+    let mut args = vec!["--explain".into(), target.into(), "9".into(), path.into_os_string()];
+    for (cut, evidence, state, episode, active) in [
+        (9, 9, "supported", 1, true), (10, 9, "unsupported", 1, false),
+        (11, 11, "supported", 2, true), (13, 13, "supported", 2, true),
+    ] {
+        args[2] = cut.to_string().into();
+        let output = rows(&command(&args).unwrap());
+        assert_eq!(string(&output[0], "schema"), "fa.risk-theater-explanation/1");
+        assert_eq!(string(&output[0], "source_basis"), "caller_declared");
+        assert_eq!(output[0].get("effect_authority").and_then(Json::as_bool), Some(false));
+        let explanation = &output[1];
+        assert_eq!(string(explanation, "address"), target);
+        assert_eq!(string(explanation, "state"), state);
+        assert_eq!(explanation.get("sequence").and_then(Json::as_u64), Some(cut));
+        assert_eq!(explanation.get("episode").and_then(Json::as_u64), Some(episode));
+        assert_eq!(explanation.get("evidence_sequence").and_then(Json::as_u64), Some(evidence));
+        assert_eq!(explanation.get("proof_sets"), incident.get("proof_sets"));
+        let rows = &output[2..];
+        assert_eq!(rows.len(), 8);
+        let escaped = rows.iter().find(|row| {
+            string(row.get("record").unwrap(), "address") == "fa://example/evidence/escaped@1"
+        }).unwrap();
+        assert_eq!(escaped.get("active_at_cut").and_then(Json::as_bool), Some(active));
+        let source = escaped.get("record").unwrap();
+        assert_eq!(source.get("occurred_at").and_then(Json::as_u64), Some(7));
+        assert_eq!(string(source.get("fact").unwrap(), "outcome"), "escaped");
+    }
+    args[2] = "8".into();
+    assert!(command(&args).unwrap_err().contains("absent at closed cut 8"));
+    args[2] = "14".into();
+    assert!(command(&args).unwrap_err().contains("outside the supplied history"));
+    assert!(command(&args[..3]).unwrap_err().contains("usage"));
+    args.push("surplus".into());
+    assert!(command(&args).unwrap_err().contains("usage"));
+}
+
+#[test]
+fn explanation_refuses_invalid_selection_and_checks_the_whole_supplied_history() {
+    let target = "fa://example/incident/missing@7";
+    for cut in ["0", "+1", "01", "18446744073709551616"] {
+        assert!(explain::inspect(HISTORY, target, cut).unwrap_err().contains("cut number"));
+    }
+    for address in ["fa://example/run/example@7", "fa://example/incident/unqualified"] {
+        assert!(explain::inspect(HISTORY, address, "9").is_err());
+    }
+    assert!(explain::inspect(HISTORY, "fa://foreign/incident/missing@7", "9")
+        .unwrap_err().contains("outside the selected tenant"));
+    assert!(explain::inspect(HISTORY, target, "9").unwrap_err().contains("absent at closed cut 9"));
+    let broken = std::str::from_utf8(HISTORY).unwrap().replace(r#""sequence": 13"#, r#""sequence": 14"#);
+    assert!(explain::inspect(broken.as_bytes(), target, "9").unwrap_err().contains("UnexpectedFrontier"));
 }

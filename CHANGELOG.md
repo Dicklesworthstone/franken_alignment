@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-06 · Explain a governance incident from its historical proof and source records
+
+The risk_theater --explain command resolves an incident at a selected closed cut of a caller-supplied history. It reports the episode, separate proof sets, original source records and which records still supplied evidence at the cut. The command validates the full supplied history before emitting a bounded report, including for a withdrawn or later reopened incident.
+
 ## 2026-12-06 · Bind forecast Stop receipts to the captured control state
 
 A learned forecast incident can report an accepted Stop only when the same captured owner records that Stop and covers its acknowledged control sequence and authority epoch. Historical receipts survive later control changes. Tests cover accepted, contradictory and retried receipts.

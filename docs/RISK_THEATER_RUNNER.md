@@ -51,6 +51,28 @@ at every cut, and stages the report under the usual 4 MiB output limit. The
 baseline is supplied by the operator. Its provenance and the truth of its source
 records remain the responsibility of that operator.
 
+## Explain an incident at a historical cut
+
+```sh
+cargo run --locked -p fa-reference --example risk_theater -- \
+  --explain "$incident_address" 10 current-history.json
+```
+
+Use an incident address from the replay report and a positive closed cut in the
+supplied history. The command checks the entire export, including any later
+cuts, before emitting the `fa.risk-theater-explanation/1` JSON-lines report.
+The profile identifies the caller-declared source and immutable policy. The
+explanation row identifies the episode, the family's completeness, and each
+alternative proof as its own set of source addresses. Each referenced source
+record appears once, with its original occurrence, full fact and whether it
+was active at the requested cut.
+
+A withdrawn incident keeps its last supported proofs and `evidence_sequence`.
+A later reopening appears only when the requested cut reaches it. An address
+absent at a valid cut, an out-of-range cut and an invalid history produce
+distinct errors. Reports retain the 4 MiB output bound and grant no authority
+over native incidents or effects.
+
 ## Input contract
 
 The root has exactly three fields:
