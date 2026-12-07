@@ -480,6 +480,57 @@ against these observations before the consumer accepts the page. The client
 checks facts derivable from the disclosed traces and does not reconstruct
 redacted values.
 
+## Compare native history without reopening publication
+
+The offline `policy-replay` command can reconstruct a source-bound native
+history through its original sealed recovery cursor before comparing a candidate
+with the complete retained current-policy corpus. For a topology-bound history
+with an explicit current policy or campaign inventory:
+
+```sh
+supervise_publication policy-replay CONFIG CANDIDATE_JSON \
+  --native-text ORIGINAL_RECIPE --history-anchor SAVED_HISTORY \
+  --publication-profile ORIGINAL_PUBLICATION \
+  --topology-profile RECOVERY_TOPOLOGY \
+  --recovery-requirements CURRENT_REQUIREMENTS
+```
+
+The offline candidate document uses the existing closed
+`fa.policy-replay-request/1` schema, rather than a Tower request envelope:
+
+```json
+{
+  "schema_version": "fa.policy-replay-request/1",
+  "expected_policy_generation": 2,
+  "limits": {"cases": 128, "input_bytes": 1048576, "output_bytes": 1048576},
+  "candidate": {"generation": 3, "nodes": [{"op": "payload_at_most", "maximum": 128}]}
+}
+```
+
+Use the independently selected current generation and candidate policy. Select
+`--publication-profile` only when the original owner has that contract, retaining
+its full limits, feed/freshness, exact-snapshot fallback and held-out policy.
+Producer-wait profiles describe the retained contract here; this command never
+waits for a producer or retries an effect. An Andon history also requires both
+`--andon PROFILE` and `--evaluation-recovery FLOORS`. The native held-out joint
+publication and independent evaluation lanes retain their exclusive boundary.
+
+For topology, select the original `fa.mediated-submit/2` checkpoint paired with
+the history anchor, without a checkpoint output. Its next-source files may be
+absent. For campaign-governed history, `CURRENT_REQUIREMENTS` uses
+`fa.native-recovery-requirements/1`. For an independently selected direct policy
+replacement without campaigns, it uses `fa.native-historical-policy/1` with the
+full effective policy and explicitly absent optional guards. Keep the original
+bootstrap policy in CONFIG. Both mediated and unmediated recovery pass that
+complete inventory into the original cursor; all selected rollback floors
+remain binding.
+
+Comparison preserves canonical and staged bytes, charges, numerical spending,
+source work and the retained archives. It issues no recovery Fence, live owner,
+helper work, source refresh or publication authority. Changed or omitted guards
+refuse instead of comparing a weaker history. New full-contract regression
+definitions remain pending RCH compilation and execution.
+
 ## Executed coverage and remaining qualification
 
 The automatic consumer increment adds ten public consumer and eight

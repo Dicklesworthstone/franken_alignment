@@ -600,7 +600,7 @@ fn native_accounting_and_governance_options_require_complete_supported_contracts
         &["--topology-profile", "topology", "--evaluation-recovery", "floors"],
         &["--andon", "accounting"],
         &["--evaluation-recovery", "floors"],
-        &["--topology-profile", "topology", "--recovery-requirements", "campaign"],
+        &["--topology-profile", "topology", "--recovery-requirements", "campaign", "--resume", "true"],
         &["--recovery-requirements", "campaign", "--recovery-requirements", "other"],
         &["--topology-profile", "topology", "--topology-profile", "another"],
         &["--topology-profile", "--andon"],

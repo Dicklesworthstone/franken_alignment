@@ -310,7 +310,13 @@ created with topology, add `--topology-profile RECOVERY_TOPOLOGY`. Its
 `fa.mediated-submit/2` profile supplies the original topology and
 inventory, the source checkpoint paired with `SAVED_HISTORY`, and a new
 `retain_checkpoint` destination. Its next-source files may be absent. Supply the
-original simple-witness `--publication-profile PROFILE` if selected. For an
+original complete `--publication-profile PROFILE` if selected. This includes
+change-feed, bounded-wait and exact-snapshot profiles, and the original held-out
+joint publication contract when no independent Andon evaluation was selected.
+Recovery pins the original limits, feed, freshness, fallback, qualification and
+terminal reserve before replay. It does not read the live capture or producer
+files, retry a deferred publication, or reactivate qualification. A changed or
+omitted publication contract refuses before recording the disposition. For an
 Andon journal, supply both `--andon PROFILE` and
 `--evaluation-recovery FLOORS`. Its protocol, accounting windows, optional
 joint policy and minimum counters are checked before recording the disposition.
@@ -342,6 +348,12 @@ use the same request and original inputs with fresh destination paths.
 Only that request's single abandonment may extend the input cut. An unrelated
 event or a changed operation requires a different reviewed history. This command
 never resends the publication or probes its endpoint.
+
+The full-profile regression definitions exercise actual charged Unknown attempts
+through the original sealed native cursors, with exact retries, changed-contract
+refusals and independently retained history/source custody. Numerical spending,
+effect charges and the unresolved outcome remain intact. These source tests
+require RCH execution before they can qualify the new command composition.
 
 ## Validation boundary
 

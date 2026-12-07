@@ -439,11 +439,26 @@ qualification or Beads gate is closed by this increment.
 
 Both sealed native topology recovery cursors expose `finish_policy_replay`. It consumes a Ready cursor and returns the historical publication snapshot and the candidate policy comparison across the full retained current-policy corpus. The cursor checks the selected topology and accounting contracts and confirms the canonical bytes again before releasing the store. The comparison preserves the original effects, charges, staging file and approval state. It issues no recovery Fence or live roles.
 
+The executable retains the complete native publication contract, including
+producer feeds, freshness and exact-snapshot fallback. Bounded-wait profiles
+are accepted without starting or restoring a live retry budget. Non-evaluated
+histories also retain their original held-out joint policy.
+Explicit campaign or directly replaced effective-policy requirements reach the
+same mediated cursor instead of being discarded. See the
+[historical native comparison](TOWER_POLICY_REPLAY.md#compare-native-history-without-reopening-publication)
+for the original command and independently selected contracts.
+
 ## Record an irrecoverably unknown delivery
 
 Both sealed native topology recovery cursors expose `finish_abandoned_with_checkpoint(request, &saved)`. The original attempt must already be `Unknown`. Supply its operation, attempt, expected control sequence and authority epoch, and the independently retained topology checkpoint. Complete numerical replay and the selected guard and evaluation contracts precede the disposition.
 
 A new disposition appends one ordinary journal event. The original amount stays charged. The returned history contains its acknowledged receipt and anchor. `saved.after_abandoned_history` derives the corresponding source checkpoint with unchanged checks, reserved bytes and operation counter. Retrying against the original cut accepts only its single matching abandonment event. An unrelated suffix refuses before staging cleanup.
+
+The [native abandonment command](DURABLE_UNKNOWN_ABANDONMENT.md#native-generated-publications)
+now accepts those same full publication profiles, including the original
+held-out contract on a non-evaluated owner. All selected guards and accounting
+remain mandatory; live producer, evidence and next-topology files may be absent.
+The disposition neither refunds the unknown charge nor resumes publication.
 
 ## Delayed evaluation under a directly replaced policy
 

@@ -54,7 +54,6 @@ impl NativePolicyReplay {
             if !topology.checkpoint_selected() || topology.retention_requested() {
                 return Err("native policy replay requires a v2 input topology checkpoint without an output".into());
             }
-            if let Some(publication) = &publication { publication.simple_limits()?; }
             Ok::<_, String>(topology)
         }).transpose()?;
         if let Some(topology) = &topology {
@@ -82,13 +81,16 @@ impl NativePolicyReplay {
             .ok_or("native policy replay requires independent history custody")?;
         let accounting = match (option("--andon"), option("--evaluation-recovery")) {
             (Some(settings), Some(floors)) => {
+                if let Some(publication) = &publication {
+                    publication.check_native_evaluation()?;
+                }
                 Some((andon_settings::Settings::read(settings)?, Requirements::read(floors)?))
             }
             (None, None) => None,
             _ => return Err("native accounted policy replay requires both accounting and evaluation floors".into()),
         };
         let governed = option("--recovery-requirements")
-            .map(|path| recovery_requirements::Selection::read(path, config)).transpose()?;
+            .map(|path| recovery_requirements::Selection::read_historical(path, config)).transpose()?;
         Ok(Self { recipe: PathBuf::from(&args[4]), custody, publication, protected, topology, accounting, governed })
     }
 
@@ -119,7 +121,7 @@ impl NativePolicyReplay {
         let governed = self.governed.as_ref().map(|requirements| requirements.requirements(config, &inputs));
         let Some(history) = historical else {
             if let Some((settings, floors)) = self.accounting {
-                let expected = floors.expected_selected(&settings, config, &inputs, &selected, governed.as_ref())?;
+                let expected = floors.expected_with_inventory(&settings, config, &inputs, &selected, governed.as_ref())?;
                 let run = FileOversight::begin_open_andon_guarded_generated_text_stream_from_source_anchored(
                     &config.store, config.profile.clone(), &expected, &inputs.decoder,
                     &inputs.tokenizer, selected, &settings.protocol, anchor,
@@ -143,12 +145,16 @@ impl NativePolicyReplay {
         };
         checkpoint()?;
         if let Some((settings, floors)) = self.accounting {
-            let run = floors.begin_mediated(&settings, config, &inputs, selected, &history, anchor)?;
+            let run = floors.begin_mediated_with_inventory(
+                &settings, config, &inputs, selected, &history, anchor, governed.as_ref(),
+            )?;
             history.check_extent(run.progress().total_events)?;
             finish_replay(run, &mut checkpoint, FileMediatedAndonGeneratedSourceRecovery::progress,
                 FileMediatedAndonGeneratedSourceRecovery::advance, |run| run.finish_policy_replay(candidate, limits))
         } else {
-            let run = topology::begin_original(config, &inputs, selected, &history, anchor)?;
+            let run = topology::begin_original_with_inventory(
+                config, &inputs, selected, &history, anchor, governed,
+            )?;
             history.check_extent(run.progress().total_events)?;
             finish_replay(run, &mut checkpoint, FileMediatedGeneratedSourceRecovery::progress,
                 FileMediatedGeneratedSourceRecovery::advance, |run| run.finish_policy_replay(candidate, limits))

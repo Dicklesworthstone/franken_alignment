@@ -9,8 +9,18 @@ use fa_reference::action::{
 };
 use fa_reference::{round::{Verdict, commitment}, strict_json::{self, Limits}};
 
+#[path = "abandonment/publication.rs"]
+pub(super) mod publication;
+
 fn reviewed_message(host: &mut FileOversight, human: &FileHumanReviewer, config: &mut Config,
     native: &Inputs, hold: bool) {
+    reviewed_message_with_publication(host, human, config, native, hold, |_, _| {});
+}
+
+fn reviewed_message_with_publication(
+    host: &mut FileOversight, human: &FileHumanReviewer, config: &mut Config,
+    native: &Inputs, hold: bool, prepare: impl FnOnce(&mut FileOversight, u64),
+) {
     let captured = host.refresh_file_source(host.revision(), &mut config.source, ElapsedTick(1000)).unwrap();
     let snapshot = captured.snapshot().clone();
     let numerical = host.decoder_inspection().unwrap().numerical;
@@ -26,6 +36,7 @@ fn reviewed_message(host: &mut FileOversight, human: &FileHumanReviewer, config:
     let FileRequestDisposition::Admitted { attempt, .. } = status.disposition else {
         panic!("source-backed Message was not admitted");
     };
+    prepare(host, attempt);
     let action = host.request_action(91).unwrap().clone();
     let inputs = captured.inputs_for(&action, &config.profile.committee).unwrap();
     host.record_inputs(host.revision(), attempt, 0, inputs.clone()).unwrap();

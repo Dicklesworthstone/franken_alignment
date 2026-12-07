@@ -483,7 +483,10 @@
         "crates/fa-reference/tests/learned_text_stream_durable/continuation/forecast_reserve/predictive_andon.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/evaluation/predictive.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/evaluation/predictive.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence/evaluation/predictive.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence/evaluation/predictive.rs",
+        "docs/NATIVE_GENERATED_TOPOLOGY.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/abandonment.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/abandonment/publication.rs"
       ]
     },
     {
@@ -3957,7 +3960,10 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/qualification.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/qualification.rs",
-        "docs/NATIVE_GENERATED_TOPOLOGY.md"
+        "docs/NATIVE_GENERATED_TOPOLOGY.md",
+        "docs/TOWER_POLICY_REPLAY.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/policy_replay.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/policy_replay/publication.rs"
       ],
       "founding_ideas": [
         "FI-A14",

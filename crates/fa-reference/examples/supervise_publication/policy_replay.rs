@@ -19,7 +19,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const USAGE: &str = "usage: supervise_publication policy-replay CONFIG CANDIDATE_JSON [--native-text RECIPE --history-anchor INPUT [--publication-profile PROFILE] [--topology-profile V2_PROFILE | --recovery-requirements CAMPAIGN_REQUIREMENTS] [--andon PROFILE --evaluation-recovery FLOORS]]";
+const USAGE: &str = "usage: supervise_publication policy-replay CONFIG CANDIDATE_JSON [--native-text RECIPE --history-anchor INPUT [--publication-profile PROFILE] [--topology-profile V2_PROFILE] [--recovery-requirements REQUIREMENTS] [--andon PROFILE --evaluation-recovery FLOORS]]";
 const DEADLINE: &str = "policy replay deadline reached; no report was emitted";
 
 pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), String> {
@@ -52,7 +52,6 @@ fn command_with_elapsed(
                         || !seen.insert(pair[0].as_str())
                 })
                 || seen.contains("--andon") != seen.contains("--evaluation-recovery")
-                || (seen.contains("--recovery-requirements") && seen.contains("--topology-profile"))
             {
                 return Err(USAGE.into());
             }

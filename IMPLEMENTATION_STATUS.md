@@ -1,5 +1,30 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-07 · Retain full native publication contracts through historical recovery
+
+Terminal Unknown abandonment and historical policy replay now select the original
+complete native publication contract instead of requiring the simple-witness
+subset. Producer feeds, bounded-wait profiles, exact-snapshot fallback and
+eligible held-out joint qualification remain bound to the original sealed cursor.
+Accounted paths retain the independent-evaluation/joint-qualification exclusion.
+Topology replay carries the independently selected effective policy, campaign
+inventory and rollback floors; direct policy replacement uses the existing
+historical requirements schema. The public command accepts these requirements
+alongside the original topology checkpoint.
+
+Two matrix regressions define eighteen original-owner scenarios with generated
+text, helper review, human approval and a charged Unknown attempt. They check
+terminal liability and numerical-work preservation, exact retained retries,
+nonempty policy comparisons, changed-contract refusals and missing live inputs.
+Read-only comparisons preserve canonical history and unconfirmed staging. The
+bounded-wait profile is a historical contract selection here; these commands do
+not resume publication or recover a partly spent request-local retry budget.
+
+Independent source review, `git diff --check` and registry JSON validation passed.
+The required RCH launcher and Rust toolchain remain unavailable, so formatting,
+compilation, runtime execution, Clippy and the complete gate remain pending.
+FA-014 and FA-130 remain in progress; no production or Beads gate closes.
+
 ## 2026-12-07 · Evaluate native publication while its producer catches up
 
 The native evaluation admission now accepts the existing explicitly bounded

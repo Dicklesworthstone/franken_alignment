@@ -2,6 +2,9 @@ use super::*;
 use fa_reference::strict_json::{self, Limits};
 use std::path::Path;
 
+#[path = "policy_replay/publication.rs"]
+mod publication;
+
 #[test]
 fn native_policy_comparison_requires_the_paired_cut_and_preserves_the_store() {
     let root = Root::new();

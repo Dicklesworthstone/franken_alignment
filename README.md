@@ -269,6 +269,13 @@ Hold cases remain independently labelable after recovery while numerical state
 stays paused and effect liabilities survive. Eleven additional library regression
 definitions cover this composition; execution qualification remains pending.
 
+Native historical recovery retains full publication contracts through
+[terminal Unknown abandonment](docs/DURABLE_UNKNOWN_ABANDONMENT.md#native-generated-publications)
+and [offline policy comparison](docs/TOWER_POLICY_REPLAY.md#compare-native-history-without-reopening-publication).
+Feed, freshness, snapshot and qualification requirements remain binding, as do
+the independently selected current policy and guards. These commands preserve
+numerical spending and effect charges without reopening publication.
+
 The [resident native publication service](docs/RESIDENT_NATIVE_PUBLICATION.md)
 now connects multiple generated Messages and an optional explicit Finish through
 one original decoder, stream, source custodian and journal. Each release needs

@@ -120,7 +120,9 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
         .map(PublicationProfile::read)
         .transpose()?;
     if let Some(profile) = &publication {
-        profile.simple_limits()?;
+        if options.contains_key("--andon") {
+            profile.check_native_evaluation()?;
+        }
         for path in profile.input_paths() {
             protect(path)?;
         }

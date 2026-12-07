@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-07 · Recover native liabilities and compare policy under full publication contracts
+
+Native terminal Unknown abandonment and historical policy comparison now accept
+the original producer-feed, bounded-wait, exact-snapshot fallback and eligible
+held-out joint publication contracts through their sealed recovery cursors.
+Topology policy replay preserves independently selected campaign/current-policy
+requirements and rollback floors, including direct policy replacements. The CLI
+admits topology and recovery requirements together. Regression definitions use
+actual charged Unknown attempts and a nonempty historical proposal/review corpus;
+they check unchanged charges and numerical work, exact retries, changed-contract
+refusals and operation after live source files disappear. Required RCH compilation
+and runtime qualification remain pending.
+
 ## 2026-12-07 · Keep independent evaluation live during native producer catch-up
 
 Admit the original bounded witness-wait profile alongside native evaluation.
