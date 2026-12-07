@@ -29,6 +29,14 @@ RCH_REQUIRE_REMOTE=1 rch exec --base HEAD --clean-overlay --no-overlay -- cargo 
 
 The reference now binds explicit tokenizer, policy and model epochs to the entire helper input and tests independent stream-prefix/closure obligations through public APIs. The [373-test execution receipt](artifacts/execution/2026-09-08-input-frontier-receipt.json) records the bounded result and its authentication and performance limits.
 
+The [risk-theater history command](docs/RISK_THEATER_RUNNER.md) independently
+verifies all six governance-query families before reporting, comparing retained
+histories or explaining an incident. Separate source-history folds check exact
+findings, alternative proofs and incompleteness through evidence withdrawal and
+restoration. These checks do not authenticate exports or supply the missing
+native Tower sources. Source review and qualified Rust syntax checks passed;
+required RCH compilation and runtime qualification remain pending.
+
 Ordinary Tower publication can now combine [topology enforcement with independent
 Andon evaluation](docs/MEDIATED_TOWER_ANDON.md) in the same original owner.
 Atomic creation and exact anchored recovery preserve separate source/evaluator
@@ -106,14 +114,16 @@ the old cut before a separate fresh verification turn; independent Stop remains
 live between them. Required raw or owned prediction can remain attached at the
 original unsampled prompt; its first forecast follows fresh successor
 certification without renewing the observer or any allowance. Newly created
-nonpredictive resident sequences can retain their independent policy governor
-through the same topology window. Its callbacks wait until the window closes;
+resident sequences can retain their independent policy governor through the
+same topology window, including an original required raw or owned predictor
+with its exact predeclared policy domain. Its callbacks wait until the window closes;
 old campaigns retain their history but cannot supply fresh promotion authority.
 Explicitly anchored governed recovery can select the exact original Message
 boundary with its complete current policy/campaign inventory and paired v2
 source checkpoint. It preserves cumulative source and numerical work and refuses
 a pending or crossed boundary and a Finish-only control window. Predictive
-governance remains unsupported.
+recovery must retain the original unsampled prompt; an after-Message recovery
+cannot create a new topology opportunity after forecast or sampling work.
 Successful continuation still requires native review, a new human key and the
 final source check, while checkpoint export retains the actual successor and
 acknowledged history. Source and regression definitions are present; required

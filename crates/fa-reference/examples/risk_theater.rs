@@ -9,6 +9,12 @@ mod audit_oracle;
 mod roster_oracle;
 #[path = "risk_theater/coverage_oracle.rs"]
 mod coverage_oracle;
+#[path = "risk_theater/consequence_oracle.rs"]
+mod consequence_oracle;
+#[path = "risk_theater/andon_oracle.rs"]
+mod andon_oracle;
+#[path = "risk_theater/autonomy_oracle.rs"]
+mod autonomy_oracle;
 #[path = "risk_theater/explain.rs"]
 mod explain;
 
@@ -164,6 +170,24 @@ fn apply_verified(monitor: &mut IncidentMonitor, prefix: &[HistoryFrontier]) -> 
         update.query.family(RiskTheaterFamily::CoverageErosion),
     )
     .map_err(|e| format!("coverage verification at cut {}: {e}", cut.sequence))?;
+    consequence_oracle::verify(
+        prefix,
+        monitor.policy(),
+        update.query.family(RiskTheaterFamily::ConsequenceDrift),
+    )
+    .map_err(|e| format!("consequence verification at cut {}: {e}", cut.sequence))?;
+    andon_oracle::verify(
+        prefix,
+        monitor.policy(),
+        update.query.family(RiskTheaterFamily::AndonClosureMode),
+    )
+    .map_err(|e| format!("Andon verification at cut {}: {e}", cut.sequence))?;
+    autonomy_oracle::verify(
+        prefix,
+        monitor.policy(),
+        update.query.family(RiskTheaterFamily::AutonomyInflation),
+    )
+    .map_err(|e| format!("autonomy verification at cut {}: {e}", cut.sequence))?;
     Ok(update)
 }
 
@@ -208,7 +232,7 @@ fn render(input: input::Replay, baseline_len: Option<usize>) -> Result<String, S
     monitor.verify_kernel().map_err(|e| format!("weighted relation verification: {e:?}"))?;
     let supported = monitor.incidents()
         .filter(|i| i.state == IncidentSupportState::Supported).count();
-    writeln!(out, r#"{{"row":"complete","boundaries":{},"retained_incidents":{},"supported_incidents":{supported},"incident_events":{},"weighted_relation_verified":true,"semantic_oracle_verified":false,"semantic_oracle_verified_families":["audit_floor_starvation","roster_churn_near_holds","coverage_erosion"],"source_authenticated":false}}"#,
+    writeln!(out, r#"{{"row":"complete","boundaries":{},"retained_incidents":{},"supported_incidents":{supported},"incident_events":{},"weighted_relation_verified":true,"semantic_oracle_verified":true,"semantic_oracle_verified_families":["audit_floor_starvation","roster_churn_near_holds","coverage_erosion","consequence_drift","andon_closure_mode","autonomy_inflation"],"source_authenticated":false}}"#,
         monitor.source_history().len(), monitor.incidents().count(), monitor.events().len())
         .map_err(oversized)?;
     Ok(out.0)

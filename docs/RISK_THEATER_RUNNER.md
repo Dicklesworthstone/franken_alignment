@@ -2,7 +2,8 @@
 
 The reference operator can now supply a bounded JSON mutation history, run all
 six FA-125 predicates, and retain stable incidents across evidence corrections.
-The command derives findings from facts: it does not accept precomputed scores.
+The command derives findings from facts and independently checks all six query
+families before delivering a report. It does not accept precomputed scores.
 The reusable IncidentMonitor consumes the same typed HistoryFrontier feed and
 can restore itself by replaying the accepted prefix.
 
@@ -46,9 +47,9 @@ event ordinal. The final counts cover the entire current history. Equal historie
 produce only the profile, baseline and completion rows.
 
 Both files use the existing 2 MiB input limit per file. The command replays the
-whole current history once, independently verifies audit starvation, roster churn
-and coverage erosion at every cut, and stages the report under the usual 4 MiB
-output limit. The
+whole current history through the monitor, independently verifies all six query
+families against their original accepted prefixes, and stages the report under
+the usual 4 MiB output limit. The
 baseline is supplied by the operator. Its provenance and the truth of its source
 records remain the responsibility of that operator.
 
@@ -207,12 +208,12 @@ The output is JSON Lines with schema fa.risk-theater-report/1:
   episode, opening sequence, completeness, and **separate exact proof sets**.
 - A final complete row reports source-boundary and incident counts. The existing
   weighted-relation verifier runs before this row. Independent passes reconstruct
-  audit starvation, roster churn near confirmed holds, and coverage erosion from
-  accepted history at each cut. They compare completeness and every finding's
-  subject, reason and separate proof set. The
-  `semantic_oracle_verified_families` field names these three families;
-  `semantic_oracle_verified` remains false because the other three families
-  still need independent semantic evaluators. Input authentication remains open.
+  all six families from accepted history at each cut. They compare completeness
+  and every finding's subject, reason and separate proof set. The
+  `semantic_oracle_verified_families` field names all six families and
+  `semantic_oracle_verified` is true only after their checks succeed. This field
+  describes verification of that report's supplied history, including unknown
+  families; it is not execution qualification or source authentication.
 
 Incidents are grouped by family, subject, and predicate reason inside the
 immutable run/policy generation. opened creates the first episode.
@@ -240,10 +241,23 @@ successful-looking prefix. Normal stdout I/O failures still report an error.
 
 ## Independent semantic checks
 
-The report command checks the roster and coverage results through separate
-history folds, without calling either production predicate. Full reports,
+The report command checks all six results through separate history folds,
+without calling the production predicates or their proof helpers. Full reports,
 retained-history comparisons and historical explanations all enter these checks
 before any output is delivered. A disagreement refuses the report.
+
+Consequence-drift verification retains each original canary identity and its
+independent censor/final assessment chain. It reconstructs exact effect/helper/
+policy cohorts and half-open comparison windows, including withdrawn cohort
+holes. Inclusive rational thresholds use checked full-width integer arithmetic;
+missing samples, foreign labels and mixed lineages cannot become clean rates.
+
+Andon verification reconstructs the first validated incident opening from the
+number of preceding independent confirmations, preserving that original prefix
+through withdrawal. It checks the exact closure authorization and disposition,
+and includes every qualifying window in each repeated-roster-closure proof.
+Missing evidence leaves the family incomplete without suppressing separately
+supported positive findings.
 
 Roster verification retains original assessment identities across withdrawal and
 restoration, checks the independent evaluator and exact report carried by a
@@ -258,9 +272,28 @@ not cancel losing the other. Missing current states or authorizing transitions
 preserve the incomplete result. Insertions retracted in the same boundary do not
 invent an accepted intermediate state.
 
+Autonomy verification rebuilds occurrence-ordered trajectories for each exact
+principal generation and effect family. Withdrawn enrollment, demotion and
+passport-reset states retain their identity and predecessor constraints. Exact
+carried-report bindings, independent evaluation, minimum dwell and skipped
+grades are checked separately; absent evidence cannot supply a permitted
+promotion or an invented violation proof.
+
+Audit verification independently reconstructs each schedule and its allocations
+at the original deadline. Late funding remains in the proof but cannot pay an
+earlier shortage. Orphan funding references and shortages before their deadline
+keep the family incomplete.
+
 These checks verify the implementation's interpretation of the supplied history.
 They do not authenticate a caller's export, establish that an external source is
 complete, or install any of the missing native Tower sources.
+
+The five new verifier modules added on 2026-12-06 contain 39 regression
+definitions, including valid histories, nearby permitted controls, exact
+withdrawal/restoration, and deliberately altered findings/proofs/completeness.
+They have independent source review and qualified `nightly-2026-09-08` Rust 2024
+formatting/syntax checks. Required RCH compilation, runtime tests, Clippy and the
+complete gate remain pending; these source checks do not establish execution.
 
 ## Bounds and embedding
 

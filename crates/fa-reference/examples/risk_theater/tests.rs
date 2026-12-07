@@ -55,11 +55,12 @@ fn actual_json_history_drives_all_six_queries_and_full_exact_proofs() {
     assert_eq!(string(final_row, "row"), "complete");
     assert_eq!(final_row.get("boundaries").unwrap().as_u64(), Some(13));
     assert_eq!(final_row.get("source_authenticated").unwrap().as_bool(), Some(false));
-    assert_eq!(final_row.get("semantic_oracle_verified").unwrap().as_bool(), Some(false));
+    assert_eq!(final_row.get("semantic_oracle_verified").unwrap().as_bool(), Some(true));
     assert_eq!(
         final_row.get("semantic_oracle_verified_families").unwrap().as_array().unwrap()
             .iter().map(|value| value.as_str().unwrap()).collect::<Vec<_>>(),
-        vec!["audit_floor_starvation", "roster_churn_near_holds", "coverage_erosion"],
+        vec!["audit_floor_starvation", "roster_churn_near_holds", "coverage_erosion",
+            "consequence_drift", "andon_closure_mode", "autonomy_inflation"],
     );
     assert_eq!(rows[0].get("effect_authority").unwrap().as_bool(), Some(false));
 }
