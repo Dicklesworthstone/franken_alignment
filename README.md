@@ -252,8 +252,11 @@ admission Stop, plus exact actor prechecks. It protects source/checkpoint custod
 from endpoint aliases and checks recovered precheck epochs after topology
 certification. Every actual publication still requires both original reviews
 and a fresh final topology check.
-Independent live evaluation retains checked producer feeds and exact-snapshot
-fallback while keeping held-out qualification and publication wait/retry separate.
+Independent live evaluation retains checked producer feeds, exact-snapshot
+fallback and [explicitly bounded producer catch-up](docs/LIVE_ANDON_EVALUATION.md#keep-independent-evaluation-live-during-producer-catch-up).
+Waiting preserves the original human approval, evaluator, Stop and deadline; a
+caught-up capture must pass the original witness and final topology checks.
+Held-out qualification remains separate.
 Source and regression definitions are present; required RCH compilation and
 runtime qualification remain pending.
 

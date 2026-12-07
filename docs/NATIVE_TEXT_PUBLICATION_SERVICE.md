@@ -107,7 +107,11 @@ cannot publish an effect or replace the separate human key.
 
 See [the executable evaluator workflow](LIVE_ANDON_EVALUATION.md#create-an-evaluated-native-generated-service)
 for the exact invocation, disjoint credentials, optional precheck/operator
-composition and lifetime. Plain and simple checked services also support
+composition and lifetime. Checked services can also select
+[bounded producer catch-up](LIVE_ANDON_EVALUATION.md#keep-independent-evaluation-live-during-producer-catch-up)
+while the original evaluator and Stop stay live. The same prepared publication,
+human approval, deadline and finite retry budget govern every deferral. Native
+services also support
 [explicit anchored recovery](LIVE_ANDON_EVALUATION.md#recover-an-evaluated-native-generated-service)
 through `serve-open` or `serve-open-checked`. Select the paired accounting and
 evaluator profiles, an independent `--history-anchor INPUT`, a distinct

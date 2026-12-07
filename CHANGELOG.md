@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-07 · Keep independent evaluation live during native producer catch-up
+
+Admit the original bounded witness-wait profile alongside native evaluation.
+The shared service loop retains one prepared publication, human approval,
+finite retry budget and deadline while servicing the original evaluator and
+Stop. Caught-up captures still pass original witness and topology checks;
+held-out qualification remains separate. Add service regression definitions for
+successful catch-up, changed evidence, exhaustion, Stop, independent human
+rejection and anchored pending-generation recovery. Required RCH compilation
+and runtime qualification remain pending.
+
 ## 2026-12-07 · Supervise topology-protected native publication
 
 Connect single-request native topology publication to the existing authenticated

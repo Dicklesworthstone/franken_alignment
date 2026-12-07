@@ -110,6 +110,23 @@ unavailable. This API composition does not qualify detector accuracy or install
 the six full native risk-theater feeds. Live-service support has its own explicit selection in the workflow contracts
 linked below.
 
+## Bounded producer catch-up in the live service
+
+The native executable now admits the original explicit
+`fa.supervised-witnesses/4` waiting profile alongside independent evaluation.
+Its existing publication loop keeps one prepared publication, human approval
+and finite request retry budget while servicing the same evaluator and Stop.
+A caught-up producer must still pass the original action, witness, source and
+final topology checks. The shared selection serves single-request and resident
+native workflows; historical evaluation still performs no publication.
+
+[The live workflow](LIVE_ANDON_EVALUATION.md#keep-independent-evaluation-live-during-producer-catch-up)
+describes the profile and recovery boundary. New regression definitions exercise
+actual separate evaluator and human peers, catch-up, changed evidence, exhausted
+retries, Stop and anchored pending-generation recovery. They remain uncompiled
+and unexecuted pending RCH. Held-out joint publication qualification remains an
+exclusive native lane.
+
 ## Verification and scope
 
 The authored bootstrap matrix covers 20 compatible mode/configuration

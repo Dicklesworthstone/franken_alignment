@@ -35,7 +35,8 @@ selection: an ordinary stream, checked witnesses with a producer change feed or
 exact-snapshot fallback, or a held-out joint publication policy. Reserve presence
 and value remain exact. Independent evaluation and Andon retain the same complete
 checked witness, producer-feed, freshness and snapshot-fallback contract. Their
-live evaluation lane excludes held-out qualification and publication wait/retry.
+live evaluation lane retains bounded producer catch-up and excludes held-out
+qualification.
 Prediction, identity, credential
 and hosted decoder-stop compositions remain outside this profile. A supplied or
 recorded unsupported gate refuses; an omitted gate means required absence.
@@ -116,8 +117,10 @@ witness refresh, source certification, helper review and human decision. A
 historical assessment keeps the decoder paused and the topology source unbound;
 it neither obtains fresh evidence nor retries an uncertain publication. Feed
 paths and coupled producer bundles remain protected from all selected input,
-archive and role-endpoint aliases. Held-out publication qualification and the
-bounded wait/retry profile retain their separate admission rules.
+archive and role-endpoint aliases. Explicit bounded producer waiting retains
+the same prepared publication, evaluator, human approval and deadline. The
+original final topology refresh still runs before dispatch. Held-out publication
+qualification retains its separate admission rules.
 
 Before event zero, recovery pins the original accounting identity, complete
 current window inventory, optional exact joint policy, source and publication
@@ -293,7 +296,8 @@ explicit successor topology/source pair. Finish performs no new sampling. The
 checked forms also require the original `WITNESS_PROFILE` positional argument;
 the original publication route retains its complete feed, fallback and held-out
 joint selection. Evaluated routes also retain producer feeds and exact-snapshot
-fallback; they exclude held-out qualification and publication wait/retry.
+fallback and explicitly bounded producer catch-up; they exclude held-out
+qualification. See [the evaluated wait contract](LIVE_ANDON_EVALUATION.md#keep-independent-evaluation-live-during-producer-catch-up).
 
 ### Recovery outcomes and retained custody
 

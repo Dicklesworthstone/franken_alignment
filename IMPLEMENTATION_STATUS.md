@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-07 · Evaluate native publication while its producer catches up
+
+The native evaluation admission now accepts the existing explicitly bounded
+`fa.supervised-witnesses/4` publication profile. Single-request and resident
+workflows use the original serviced publication loop, including topology-bound
+owners. One prepared publication retains the original human approval, finite
+retry allowance and deadline; independent evaluation and Stop remain serviced
+between acknowledged producer deferrals. Catch-up still requires the original
+witness, source and final topology checks. The independent evaluator does not
+supply publication authority, and held-out qualification stays exclusive.
+
+Five new regression functions cover live assessment during actual producer lag,
+successful catch-up, a new absent-key phantom, exact small retry budgets, Stop,
+human rejection despite a benign label and anchored pending-generation recovery.
+The tests retain the original numerical work, action, accounting windows and
+history, and verify evaluator exhaustion before catch-up. They do not claim
+persistence of a partially spent request-local retry budget across crashes.
+
+Independent source review and scoped whitespace/registry checks passed. The
+required RCH launcher and Rust toolchain remain unavailable, so formatting,
+compilation, runtime execution, Clippy and the complete gate remain pending.
+FA-105 and FA-134 remain in progress; no production or Beads gate closes.
+
 ## 2026-12-07 · Supervise and precheck original topology-protected native publication
 
 Single-request native generated publication now admits its original authenticated

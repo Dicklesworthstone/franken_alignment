@@ -714,8 +714,11 @@ Publication accepts simple witnesses, change feeds and explicitly selected exact
 current snapshot fallback. Every release uses the original checked publication
 driver. Capture and feed files, including a coupled producer bundle, need paths
 disjoint from the store, evidence source, retained history and all scheduled
-role endpoints. The bounded publication wait/retry and held-out qualification
-profiles require separate workflows. An operator that selects
+role endpoints. The explicit `fa.supervised-witnesses/4` profile also retains
+[bounded producer catch-up](LIVE_ANDON_EVALUATION.md#keep-independent-evaluation-live-during-producer-catch-up)
+within each release, preserving its original human approval, deadline and
+evaluator while servicing Stop. Only a confirmed executed release advances to
+the next entry. Held-out qualification retains its separate workflow. An operator that selects
 the finite `governance_ledger` grant can read acknowledged credibility and Andon
 accounting through Ledger; the evaluator remains a separate role and endpoint.
 The sequence retains the ordinary creation rule of 2 through 16 entries, with

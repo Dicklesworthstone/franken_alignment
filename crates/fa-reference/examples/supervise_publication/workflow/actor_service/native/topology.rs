@@ -23,7 +23,7 @@ use std::{collections::BTreeSet, os::unix::fs::MetadataExt, path::{Path, PathBuf
 mod recovery;
 pub(super) use recovery::{begin_original, begin_original_with_inventory};
 
-const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; optional --precheck-profile and paired --operator-profile/--tower-generation retain original exact disclosure and observation/admission-Stop grants; complete native publication profiles are retained, while independent evaluation excludes held-out joint qualification and publication wait/retry";
+const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; optional --precheck-profile and paired --operator-profile/--tower-generation retain original exact disclosure and observation/admission-Stop grants; complete native publication profiles are retained, while independent evaluation retains bounded producer catch-up and excludes held-out joint qualification";
 
 /// Own the complete composition before another parser can consume an option.
 /// Optional native supervision admits read/Fence grants and independently
@@ -110,8 +110,8 @@ impl Selection {
     {
         // The original native bootstrap retains the COMPLETE feed and held-out
         // joint selection. Independent live evaluation retains feeds and exact
-        // snapshot fallback, while its separate qualification lane excludes a
-        // held-out capsule and publication waiting. Remember that admission
+        // snapshot fallback and bounded producer catch-up; only a held-out
+        // qualification capsule remains excluded. Remember that admission
         // before any evaluator files can be selected.
         let evaluation_compatible = publication
             .is_none_or(|selected| selected.check_native_evaluation().is_ok());
@@ -167,7 +167,7 @@ impl Selection {
 
     pub(super) fn check_evaluation(&self, evaluation: &evaluation::Selection) -> Result<(), String> {
         if !self.evaluation_compatible {
-            return Err("native topology evaluation cannot compose held-out joint qualification or publication wait/retry".into());
+            return Err("native topology evaluation cannot compose held-out joint qualification".into());
         }
         let mut paths = self.input_paths();
         paths.push(&self.output);

@@ -111,9 +111,14 @@ impl PublicationProfile {
     /// The generated-source cursor pins the complete selected feed, freshness and
     /// exact-snapshot fallback policy alongside its native accounting contract.
     pub(crate) fn check_native_evaluation(&self) -> Result<(), String> {
-        if self.joint.is_some() || self.wait.is_some() {
-            return Err("native evaluation does not compose held-out publication qualification or publication wait/retry".into());
+        if self.joint.is_some() {
+            return Err("native evaluation does not compose held-out publication qualification".into());
         }
+        // Waiting is request-local orchestration over the SAME native feed
+        // contract. execute_serviced retains one PreparedPublication, its finite
+        // retries and original human approval while servicing Stop and the
+        // independent evaluator between deferrals. It installs no new owner,
+        // persisted grant or lifetime; all other errors remain terminal.
         Ok(())
     }
 

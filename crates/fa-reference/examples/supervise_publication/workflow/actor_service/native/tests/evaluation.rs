@@ -150,15 +150,21 @@ pub(super) fn selected(
 fn evaluator_process() {
     let Ok(root) = std::env::var(CHILD_ROOT) else { return; };
     let root = PathBuf::from(root);
-    wait_for(&root.join("actor.finished"));
+    let mode = std::env::var(CHILD_MODE).unwrap();
+    let publication_wait = mode == "publication-wait";
+    wait_for(&root.join(if publication_wait { "publication-wait-ready" } else { "actor.finished" }));
     let profile = root.join("evaluator.json");
     let settings = evaluator::Settings::read(&profile).unwrap();
     assert_eq!(settings.evaluator.pid, Some(std::process::id()));
     assert_ne!(settings.supervisor.pid, Some(std::process::id()));
     // A terminal review already owns its complete source evidence. Neither
     // discovery nor delayed labeling may reopen these now-missing inputs.
-    fs::remove_file(root.join("evidence.json")).unwrap();
-    if std::env::var(CHILD_MODE).unwrap() == "partial" {
+    // An assessment during a producer wait uses the original retained case,
+    // but subsequent publication still needs its independent live source.
+    if !publication_wait {
+        fs::remove_file(root.join("evidence.json")).unwrap();
+    }
+    if mode == "partial" {
         let mut socket = UnixStream::connect(settings.socket_path()).unwrap();
         settings.supervisor.policy().unwrap().verify(&socket).unwrap();
         socket.set_read_timeout(Some(Duration::from_secs(15))).unwrap();
@@ -213,6 +219,15 @@ fn evaluator_process() {
     fs::write(root.join("receipt.json"), receipt).unwrap();
     // Two original candidates were selected: one discovery and one assessment.
     // A third reconnect cannot obtain a replacement allowance in the late phase.
+    if publication_wait {
+        let started = Instant::now();
+        while settings.socket_path().exists() {
+            assert!(started.elapsed() < Duration::from_secs(15), "waiting renewed evaluator intake");
+            pause(1);
+        }
+        assert!(UnixStream::connect(settings.socket_path()).is_err());
+        fs::write(root.join("evaluator.exhausted"), b"original two candidates spent").unwrap();
+    }
     wait_for(&root.join("service.finished"));
     assert!(UnixStream::connect(settings.socket_path()).is_err());
 }
@@ -561,6 +576,9 @@ mod recovery;
 
 #[path = "evaluation/history.rs"]
 mod history;
+
+#[path = "evaluation/waiting.rs"]
+mod waiting;
 
 #[test]
 fn evaluated_producer_requires_its_own_path_before_startup() {
