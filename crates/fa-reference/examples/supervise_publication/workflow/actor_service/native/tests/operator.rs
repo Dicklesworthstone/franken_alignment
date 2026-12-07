@@ -15,6 +15,8 @@ use std::io::Read;
 
 #[path = "operator/narrowing.rs"]
 mod narrowing;
+#[path = "operator/topology.rs"]
+mod topology_services;
 
 const REGISTRATION: u64 = 41;
 const STOP_OPERATION: u64 = 1201;

@@ -343,13 +343,67 @@ leaves the canonical history untouched. After Fence both archive destinations
 are attempted even when evaluator startup or one export fails. Supply the
 successor pair for a later recovery.
 
-This single-request composition excludes governor, operator, precheck,
-resident-sequence selections and fresh credibility activation. The resident
+This single-request composition excludes governor, resident-sequence selections
+and fresh credibility activation. Its independently selected operator supports
+observations and admission Stop as described below. The resident
 [held-out recovery command](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification)
 supplies that explicit qualification lifecycle. The complete grammar rejects unsupported selections
 before opening configuration, sockets or a durable owner. The original native
 services retain their independently supported combinations when topology is not
 selected.
+
+### Inspect, stop and precheck the original topology-supervised owner
+
+Add the existing paired `--operator-profile OPERATOR_PROFILE` and
+`--tower-generation NONZERO` options to the topology service to inspect its
+original live owner. The same optional `--precheck-profile PRECHECK_PROFILE`
+selects an exact actor disclosure before submission:
+
+```sh
+supervise_publication serve-create CONFIG ACTOR_PROFILE REVIEWER_PROFILE \
+  --native-text RECIPE --topology-profile CREATE_TOPOLOGY \
+  --retain-history-anchor /custody/history-1.bin \
+  --operator-profile OPERATOR_PROFILE --tower-generation 41 \
+  --precheck-profile PRECHECK_PROFILE > native-submit.json
+```
+
+The operator retains its original authenticated endpoint, disclosure allowances
+and generated-text Tower mount. Observation grants can inspect the situation,
+journal, original review and accounting supported by that owner. An explicitly
+funded Fence grant can request the original admission Stop. Other mutations,
+including reconciliation, cancellation, abandonment, narrowing, convening,
+policy or credibility promotion, Andon-window registration, stream reset and
+topology changes, continue to require their separately supported workflows.
+Selecting an unsupported grant refuses before the owner is opened; the service
+does not silently discard it. Receipt-only recovery continues to admit
+observation grants alone.
+
+The precheck profile remains the existing finite, uncached exact-predicate
+contract. Query it with `actor-precheck` using the source-reference proposal
+emitted by the native service. A successful precheck still requires a separate
+actor Submit, fresh native/helper review, independent human approval and the
+original final publication check. Topology stays attached to the same driver
+through all of those phases. Initial certification does not replace the final
+fresh check after human approval.
+
+On recovery the independently selected precheck epoch must match the owner
+after both its original recovery Fence and current topology certification. The
+service checks that epoch before inference and again when opening disclosure;
+it never rewrites the profile to match recovered state. A mismatch retains the
+actual acknowledged source/history successor pair through the existing terminal
+path. An already recorded request cannot acquire a new precheck.
+
+Operator and precheck endpoints must be disjoint from the live topology and
+inventory, original declarations, input checkpoints and both new archive
+destinations. Canonical ancestor and existing inode checks reject endpoint
+aliases. The CLI also retains the selected service-profile paths during archive
+admission. All grants, source operation counters and spent topology checks remain
+owned by the original service; reconnecting a client does not replenish them.
+
+This composition serves FA-073/134, plan sections 8.8, 15.2, 15.6 and 17.1,
+and FI-A02/A06. It changes no journal, wire format, source checker or policy
+reducer. Its new regression definitions and execution status are recorded in
+`IMPLEMENTATION_STATUS.md`; full RCH qualification remains pending.
 
 ## Verification status
 

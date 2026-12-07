@@ -52,6 +52,7 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::so
 use fa_reference::action::consequence::oversight::actor::ActorProposal;
 use fa_reference::action::consequence::oversight::actor_wire::{Command, encode_command};
 use std::io::Write;
+use std::path::PathBuf;
 use recipe::Inputs;
 
 const USAGE: &str = "serve-create|serve-open CONFIG ACTOR_PROFILE REVIEWER_PROFILE --native-text RECIPE; serve-create-checked|serve-open-checked CONFIG ACTOR_PROFILE REVIEWER_PROFILE WITNESS_PROFILE --native-text RECIPE; native open also accepts a final --after-message PREVIOUS_REQUEST OR --finish-after-message PREVIOUS_REQUEST; native services optionally accept paired --operator-profile PATH --tower-generation NONZERO, --history-anchor INPUT on open, and --retain-history-anchor NEW_OUTPUT; single native plain or witness-checked services (including change feeds and exact snapshots) additionally accept paired --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE with required --retain-history-anchor NEW_OUTPUT; evaluated open also requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS; explicit --evaluate-only reopens a recorded native Message or Finish only for independent assessment; plain and simple-witness native services also accept --topology-profile PROFILE with required --retain-history-anchor NEW_OUTPUT; topology create requires fa.mediated-create/2 with retain_checkpoint, and topology open requires fa.mediated-submit/2 with retain_checkpoint plus its exactly paired --history-anchor INPUT";
@@ -84,6 +85,10 @@ where
     let (args, history_options) = anchors::take_options(&args)?;
     let (selected_args, precheck_path) = exact_precheck::take_option(&args)?;
     let (selected_args, operator_option) = operator::take_option(&selected_args)?;
+    // Retain the independently selected service inputs in archive admission;
+    // removing their options must not make them disappear from custody checks.
+    let mut service_inputs: Vec<_> = precheck_path.iter().cloned().collect();
+    service_inputs.extend(operator_option.iter().map(|(path, _)| path.clone()));
     let (args, finishing) = finish::take_option(&selected_args)?;
     let (args, after) = continuation::take_option(args)?;
     let (open, checked) = match args.first().map(String::as_str) {
@@ -119,6 +124,7 @@ where
         selected.check(&config, &[(&actor, precheck.as_ref())], &reviewer, operator.as_ref(), open)?;
         let mut files: Vec<_> = args[1..option].iter().map(std::path::PathBuf::from).collect();
         files.push(std::path::PathBuf::from(&args[option + 1]));
+        files.extend(service_inputs.iter().cloned());
         if let Some(path) = credibility { files.push(path.to_path_buf()); }
         selected.check_files(&files)?;
     }
@@ -134,7 +140,9 @@ where
         selected.check(&config, &actor, &reviewer, history.as_ref())?;
         let mut files: Vec<_> = args[1..option].iter().map(Path::new).collect();
         files.extend([Path::new(&args[option + 1]), topology_path.as_deref().expect("selected path")]);
+        files.extend(service_inputs.iter().map(PathBuf::as_path));
         selected.check_files(&files)?;
+        selected.check_services(operator.as_ref(), precheck.as_ref())?;
     }
     let evaluation = evaluation_options.map(|options| options.read(
         (&config, &actor, &reviewer),
@@ -541,11 +549,10 @@ where
     mode.check(open, actor.request)?;
     check_profiles(&config, actor, reviewer_profile)?;
     if let Some(selected) = topology_selection {
-        if operator_selection.is_some() || precheck_selection.is_some()
-            || credibility.is_some()
-        {
-            return Err("native topology cannot omit an independently selected unsupported guard or service".into());
+        if credibility.is_some() {
+            return Err("native topology cannot omit independently selected held-out qualification".into());
         }
+        selected.check_services(operator_selection, precheck_selection)?;
         selected.check_mode(open)?;
         if let Some(evaluation) = evaluation_selection {
             publication.map(PublicationProfile::check_native_evaluation).transpose()?;
@@ -677,7 +684,7 @@ where
         if recorded && precheck_selection.is_some() {
             return Err("recorded native requests are observation-only and cannot acquire a new precheck disclosure".into());
         }
-        if let Some(selected) = precheck_selection {
+        if topology_selection.is_none() && let Some(selected) = precheck_selection {
             super::precheck::check_owner_epoch(&selected.settings, &host)?;
         }
         if recorded {
@@ -800,6 +807,14 @@ where
                 &reviewer, &deadline, &mut time,
             )? {
                 return Ok(());
+            }
+            if topology_selection.is_some() && let Some(selected) = precheck_selection {
+                // Anchored topology recovery installs its current cut after the
+                // recovery Fence. Check the independently selected final epoch
+                // now, before inference, rather than accepting a stale pre-cut
+                // value or deriving a replacement disclosure from the journal.
+                let host = driver.supervisor().host().map_err(debug)?;
+                super::precheck::check_owner_epoch(&selected.settings, &host)?;
             }
             let proposal = if let Some(proposal) = recovered {
                 // Even a supplied credibility path is not opened for receipt-only

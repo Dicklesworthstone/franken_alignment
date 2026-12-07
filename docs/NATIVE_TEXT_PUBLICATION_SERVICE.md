@@ -55,8 +55,10 @@ post-Fence startup refusals retain matching successor archives.
 
 See [the complete native topology workflow](NATIVE_GENERATED_TOPOLOGY.md#use-the-single-request-native-service)
 for the existing `/2` profiles, commands, original declaration custody, recorded
-receipt behavior and exact supported combinations. This selection does not
-compose with the evaluator, governor, operator, precheck or resident profiles.
+receipt behavior and exact supported combinations. Independent evaluation,
+read-only Tower supervision, an explicitly funded admission Stop and exact actor
+prechecks can share this original topology-supervised owner. Governor, broader
+operator mutations and resident profiles retain their separate workflows.
 
 ## Keep a native stream resident across releases
 
@@ -175,8 +177,10 @@ uncached `fa.actor-precheck-service/1` with
 `policy_disclosure: "exact_predicates"`. Cached version two and full-policy
 version three are unsupported for this native selection. Omitting the option
 leaves the existing native service without this endpoint or additional disclosure
-bootstrap. Request schedules, multi-peer, topology and governor combinations do
-not acquire native precheck support through this option.
+bootstrap. Single-request topology composition retains its paired source/history
+custody and checks the selected epoch after current topology certification.
+Request schedules, multi-peer and governor combinations retain their separate
+native admission rules.
 
 A fresh native owner begins at policy epoch zero. Create forms reject a
 precheck profile selecting any other epoch before publication-profile or recipe

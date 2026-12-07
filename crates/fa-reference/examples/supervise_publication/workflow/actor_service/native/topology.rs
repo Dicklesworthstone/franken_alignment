@@ -1,6 +1,6 @@
 //! The original native text lifecycle with independently retained topology.
 //! Generation, human review and final publication keep their original owners.
-use super::{anchors, operator, Config, Control, Deadline, ElapsedTick,
+use super::{anchors, exact_precheck, operator, Config, Control, Deadline, ElapsedTick,
     FileHumanReviewer, FileOversight, FileSupervisedDriver, evaluation, Inputs, PeerProfile,
     Profile, PublicationProfile, debug};
 use crate::workflow::continuation::{
@@ -17,17 +17,18 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
     stream::generated::checked::source::GeneratedSourceProfile,
 };
 use fa_reference::action::consequence::mediation::CutCheck;
-use std::{collections::BTreeSet, path::{Path, PathBuf}};
+use std::{collections::BTreeSet, os::unix::fs::MetadataExt, path::{Path, PathBuf}};
 
 #[path = "topology/recovery.rs"]
 mod recovery;
 pub(super) use recovery::{begin_original, begin_original_with_inventory};
 
-const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; complete native publication profiles are retained, while independent evaluation excludes held-out joint qualification and publication wait/retry";
+const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; optional --precheck-profile and paired --operator-profile/--tower-generation retain original exact disclosure and observation/admission-Stop grants; complete native publication profiles are retained, while independent evaluation excludes held-out joint qualification and publication wait/retry";
 
 /// Own the complete composition before another parser can consume an option.
-/// Unsupported governor, operator, precheck and sequence selections
-/// refuse before any file, socket or durable owner is opened.
+/// Optional native supervision admits read/Fence grants and independently
+/// selected actor prechecks. Governor, sequence and other topology mutations
+/// still require their separate composition and refuse before owner startup.
 pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBuf>), String> {
     if !args.iter().any(|arg| arg == "--topology-profile") {
         return Ok((args.to_vec(), None));
@@ -63,7 +64,8 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
         }
         match pair[0].as_str() {
             "--topology-profile" => selected = Some(PathBuf::from(&pair[1])),
-            "--native-text" | "--retain-history-anchor" => remaining.extend_from_slice(pair),
+            "--native-text" | "--retain-history-anchor" | "--precheck-profile"
+            | "--operator-profile" | "--tower-generation" => remaining.extend_from_slice(pair),
             "--andon" | "--evaluator-profile" => remaining.extend_from_slice(pair),
             "--evaluation-recovery" | "--recovery-requirements" if open => remaining.extend_from_slice(pair),
             "--history-anchor" if open => remaining.extend_from_slice(pair),
@@ -75,8 +77,11 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
         }
     }
     if (seen.contains("--recovery-requirements") && !seen.contains("--evaluate-only"))
-        || (seen.contains("--evaluate-only") && (!seen.contains("--andon") || seen.contains("--after-message")))
+        || (seen.contains("--evaluate-only") && (!seen.contains("--andon")
+            || ["--after-message", "--precheck-profile", "--operator-profile", "--tower-generation"]
+                .iter().any(|flag| seen.contains(flag))))
         || seen.contains("--andon") != seen.contains("--evaluator-profile")
+        || seen.contains("--operator-profile") != seen.contains("--tower-generation")
         || seen.contains("--evaluation-recovery") != (open && seen.contains("--andon"))
         || !seen.contains("--native-text") || !seen.contains("--retain-history-anchor")
         || (open && !seen.contains("--history-anchor"))
@@ -167,6 +172,64 @@ impl Selection {
         let mut paths = self.input_paths();
         paths.push(&self.output);
         evaluation.check_topology_paths(&paths)
+    }
+
+    /// Read-only supervision and independently paid admission Stop operate on
+    /// this same owner. Other mutations retain their explicitly selected native
+    /// composition; a disclosure endpoint cannot quietly install those roles.
+    pub(super) fn check_services(
+        &self,
+        selected_operator: Option<&operator::Selection>,
+        precheck: Option<&exact_precheck::Selection>,
+    ) -> Result<(), String> {
+        if let Some(selected) = selected_operator {
+            let settings = &selected.settings;
+            if selected.is_governed()
+                || settings.resolution.is_some()
+                || settings.cancellation.is_some()
+                || settings.abandonment.is_some()
+                || settings.narrowing.is_some()
+                || settings.convening.is_some()
+                || settings.policy_promotion.is_some()
+                || settings.credibility_promotion.is_some()
+                || settings.andon_window.is_some()
+                || settings.stream_reset.is_some()
+                || settings.topology_control.is_some()
+            {
+                return Err("single native topology supervision accepts only observation and explicit admission Stop grants".into());
+            }
+        }
+        let endpoints = selected_operator
+            .map(|selected| selected.settings.socket.as_path())
+            .into_iter()
+            .chain(precheck.map(|selected| selected.settings.socket_path()));
+        // Protect live graph/inventory, frozen recovery inputs and the NEW
+        // output against each endpoint, including symlinked ancestors and
+        // hard-linked existing inputs. This also checks in-memory callers.
+        for endpoint in endpoints {
+            let endpoint = operator::resolve(endpoint)?;
+            let endpoint_metadata = match std::fs::metadata(&endpoint) {
+                Ok(metadata) => Some(metadata),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+                Err(error) => return Err(debug(error)),
+            };
+            for input in self.custody_paths() {
+                let input = operator::resolve(input)?;
+                let aliases_inode = match (&endpoint_metadata, std::fs::metadata(&input)) {
+                    (Some(endpoint), Ok(input)) => {
+                        (endpoint.dev(), endpoint.ino()) == (input.dev(), input.ino())
+                    }
+                    (_, Err(error)) if error.kind() != std::io::ErrorKind::NotFound => {
+                        return Err(debug(error));
+                    }
+                    _ => false,
+                };
+                if endpoint.starts_with(&input) || input.starts_with(&endpoint) || aliases_inode {
+                    return Err("native supervision endpoint aliases original topology source or checkpoint custody".into());
+                }
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn check_mode(&self, open: bool) -> Result<(), String> {

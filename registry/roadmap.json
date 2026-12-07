@@ -2168,7 +2168,8 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/qualification.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/qualification.rs",
-        "docs/NATIVE_GENERATED_TOPOLOGY.md"
+        "docs/NATIVE_GENERATED_TOPOLOGY.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology.rs"
       ]
     },
     {
@@ -4145,7 +4146,9 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/evaluator/tests/pending_client.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/evaluator/client/inventory.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/evaluator/tests/inventory_client.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/evaluator/tests/inventory_client/wire.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/evaluator/tests/inventory_client/wire.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology.rs",
+        "docs/NATIVE_GENERATED_TOPOLOGY.md"
       ],
       "founding_ideas": [
         "FI-A06"

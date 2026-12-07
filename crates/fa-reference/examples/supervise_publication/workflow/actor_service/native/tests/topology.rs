@@ -507,7 +507,7 @@ fn topology_grammar_refuses_missing_custody_and_unsupported_compositions_before_
         "--retain-history-anchor", "new-history"].into_iter().map(str::to_owned).collect();
     assert!(mediated::take_option(&base).unwrap().1.is_some());
     for pair in [["--andon", "accounting"], ["--evaluator-profile", "evaluator"],
-        ["--operator-profile", "operator"], ["--precheck-profile", "precheck"],
+        ["--operator-profile", "operator"], ["--tower-generation", "41"],
         ["--governor-profile", "governor"], ["--topology-profile", "duplicate"]]
     {
         let mut args = base.clone();

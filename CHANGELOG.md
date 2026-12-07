@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 · Supervise topology-protected native publication
+
+Connect single-request native topology publication to the existing authenticated
+Tower observations, explicit admission Stop and exact actor prechecks. Preserve
+the same owner, topology source, finite allowances and paired source/history
+retention. Protect selected service inputs and endpoints from topology/archive
+aliases, and check recovered precheck epochs after current topology certification
+before numerical work. Add positive and causal-negative native service regression
+definitions. Required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-06 · Independently verify all six risk-theater query families
 
 The risk_theater report now independently verifies consequence drift, Andon closure modes and autonomy inflation in addition to audit starvation, roster churn and coverage erosion. Separate source-history folds retain original canary labels, exact cohort/window thresholds, validated Andon opening prefixes, closure authorizations and immutable autonomy trajectories through withdrawal/restoration. They compare full findings, alternative proofs and completeness before full reports, retained-history comparisons or historical explanations can emit output. Twenty-six new regression definitions cover permitted controls, incomplete positives, exact source recovery and deliberately altered report fields. Successful completion names all six verified families while retaining source_authenticated=false; unsupported native Tower sources remain Unknown.

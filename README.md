@@ -247,6 +247,11 @@ witnesses and numerical spending. The original driver still performs its final
 topology refresh after independent human approval; recovery withdraws old cuts
 and keys while retaining unresolved effect charges. Original publication retains
 the complete selected feed, snapshot-fallback and held-out joint contract.
+The same topology service accepts separately granted Tower observations and
+admission Stop, plus exact actor prechecks. It protects source/checkpoint custody
+from endpoint aliases and checks recovered precheck epochs after topology
+certification. Every actual publication still requires both original reviews
+and a fresh final topology check.
 Independent live evaluation retains checked producer feeds and exact-snapshot
 fallback while keeping held-out qualification and publication wait/retry separate.
 Source and regression definitions are present; required RCH compilation and

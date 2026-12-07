@@ -1,5 +1,26 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-07 · Supervise and precheck original topology-protected native publication
+
+Single-request native generated publication now admits its original authenticated
+Tower observation service, an explicitly funded admission Stop, and a separately
+selected exact actor precheck alongside paired topology/history custody. The
+same generated-text owner, driver and finite grants survive generation, review,
+publication and terminal retention. Unsupported mutation profiles still refuse
+before owner startup. Source declarations, live graph/inventory, checkpoints,
+archive destinations and service-profile paths remain protected from endpoint
+and output aliases. Recovered prechecks validate the independently selected
+epoch after the original topology certification and before inference.
+
+The accompanying regressions exercise real native generation, actor/operator
+protocols, independent human review, topology/source retention and causal
+refusals. They are source definitions, not execution evidence. Independent
+source review and scoped whitespace/registry checks are recorded with the
+change. The execution workspace restarted during development and its Rust
+toolchain is unavailable; RCH and the br tracker are also unavailable. Rust
+formatting, compilation, runtime tests, Clippy and the complete gate remain
+pending. FA-073 and FA-134 remain in progress; no production or Beads gate closes.
+
 ## 2026-12-06 · Independently verify all six risk-theater query families
 
 The risk_theater report now independently verifies consequence drift, Andon closure modes and autonomy inflation in addition to audit starvation, roster churn and coverage erosion. Separate source-history folds retain original canary labels, exact cohort/window thresholds, validated Andon opening prefixes, closure authorizations and immutable autonomy trajectories through withdrawal/restoration. They compare full findings, alternative proofs and completeness before full reports, retained-history comparisons or historical explanations can emit output. Twenty-six new regression definitions cover permitted controls, incomplete positives, exact source recovery and deliberately altered report fields. Successful completion names all six verified families while retaining source_authenticated=false; unsupported native Tower sources remain Unknown.
