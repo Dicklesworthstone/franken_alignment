@@ -34,8 +34,8 @@ fn damage(original: &str, first_cursor: u64, next_cursor: u64, damage: Damage) -
             )
         }
         Damage::HiddenLiability => {
-            assert!(original.contains("\"stage\":\"proposed\""));
-            original.replacen("\"stage\":\"proposed\"", "\"stage\":\"unknown\"", 1)
+            assert!(original.contains("\"stage\":\"reviewing\""));
+            original.replacen("\"stage\":\"reviewing\"", "\"stage\":\"unknown\"", 1)
         }
         Damage::Malformed => replace_once(
             original,

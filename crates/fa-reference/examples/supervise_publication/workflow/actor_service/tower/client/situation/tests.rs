@@ -217,16 +217,25 @@ struct Fixture {
 
 impl Fixture {
     fn new(attempts: u64, queries: usize) -> Self {
+        Self::with_dispatch(attempts, queries, None)
+    }
+
+    fn with_dispatch(attempts: u64, queries: usize, dispatch: Option<u64>) -> Self {
         let storage = native::Directory::new();
         let mut config = native::profile();
         config.delivery.max_attempts = 64;
-        let (mut host, _reviewer) = FileOversight::create(storage.store(), config).unwrap();
+        let (mut host, reviewer) = FileOversight::create(storage.store(), config).unwrap();
         host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
         let proposal = native::proposal(&native::oversight::spec(&host, b"published"));
         let (actor, mut supervisor) = host.into_actor_gateway();
         for request in 1001..1001 + attempts {
             native::observe(&mut supervisor);
             actor.submit(request, &proposal).unwrap();
+        }
+        if let Some(request) = dispatch {
+            let keys = native::ready(&mut supervisor, &reviewer, request);
+            let mut host = supervisor.host_mut().unwrap();
+            native::oversight::dispatch(&mut host, &keys);
         }
         let mut tower =
             PublicationTower::new(mount(), actor.clone(), PublicationLimits::default()).unwrap();

@@ -1,5 +1,9 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-06 · Let Tower operators stop after every unresolved liability is visible
+
+Add --through-unresolved to tower-situation. The client follows the original captured pages until it has validated every unresolved attempt, then releases the connection without spending further disclosure queries. The selected page retains its original full-ledger completion flag. Socket regressions cover finite grants, linked requests and a liability group spanning multiple pages. Required RCH compilation and runtime verification remain pending.
+
 ## 2026-12-06 · Preserve independent assessment identity across governance retractions
 
 FA-125 roster and canary queries retain the original assessment chain when support is withdrawn. Only active evidence contributes to current findings. Exact restoration can recover the finding, while a differently addressed final label cannot replace an accepted verdict. Public regressions exercise withdrawal, restoration and conflicting replacement. Required RCH compilation and runtime verification remain pending.

@@ -18,38 +18,40 @@ use fa_reference::tower::{MAX_REQUEST_STRING_BYTES, ReadArguments};
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_PAGES: usize = 64;
-const USAGE: &str = "tower-situation OPERATOR_PROFILE RUN_ADDRESS --max-pages N [--request-links] (canonical run address with nonzero registration generation; N is 1..64; one capture, no reconnect or retry)";
+const USAGE: &str = "tower-situation OPERATOR_PROFILE RUN_ADDRESS --max-pages N [--request-links] [--through-unresolved] (canonical run address with nonzero registration generation; N is 1..64; one capture, no reconnect or retry)";
 const INVALID: &str =
     "invalid or inconsistent native situation page; no continuation or new capture was requested";
 
 pub(super) fn command(args: &[String], output: &mut impl Write) -> Result<(), String> {
     // Own the entire grammar and address before opening even the public profile.
-    let (address, max_pages, request_links) = selection(args)?;
+    let selected = selection(args)?;
     let started = Instant::now();
     let settings = OperatorSettings::read(Path::new(&args[1]))?;
-    if address.tenant != settings.scope.tenant.to_string()
-        || address.id != settings.scope.run.to_string()
+    if selected.address.tenant != settings.scope.tenant.to_string()
+        || selected.address.id != settings.scope.run.to_string()
     {
         return Err("Tower situation address does not match the operator profile scope; no connection was opened".into());
     }
-    enumerate(
-        &settings,
-        address,
-        max_pages,
-        request_links,
-        output,
-        started,
-    )
+    enumerate(&settings, selected, output, started)
 }
 
-fn selection(args: &[String]) -> Result<(Address, usize, bool), String> {
-    if !matches!(args.len(), 5 | 6)
+struct Selection {
+    address: Address,
+    max_pages: usize,
+    request_links: bool,
+    through_unresolved: bool,
+}
+
+fn selection(args: &[String]) -> Result<Selection, String> {
+    let options = args.get(5..).ok_or(USAGE)?;
+    let request_links = options.iter().any(|option| option == "--request-links");
+    let through_unresolved = options.iter().any(|option| option == "--through-unresolved");
+    if options.len() != usize::from(request_links) + usize::from(through_unresolved)
         || args[0] != "tower-situation"
         || args[1].is_empty()
         || args[1].starts_with("--")
         || args[2].len() > MAX_REQUEST_STRING_BYTES
         || args[3] != "--max-pages"
-        || (args.len() == 6 && args[5] != "--request-links")
     {
         return Err(USAGE.into());
     }
@@ -64,21 +66,21 @@ fn selection(args: &[String]) -> Result<(Address, usize, bool), String> {
     {
         return Err(USAGE.into());
     }
-    Ok((address, max_pages as usize, args.len() == 6))
+    Ok(Selection { address, max_pages: max_pages as usize, request_links, through_unresolved })
 }
 
 fn enumerate(
     settings: &OperatorSettings,
-    address: Address,
-    max_pages: usize,
-    request_links: bool,
+    selected: Selection,
     output: &mut impl Write,
     started: Instant,
 ) -> Result<(), String> {
+    let Selection { address, max_pages, request_links, through_unresolved } = selected;
     let endpoint = Endpoint::operator(settings);
     let page_limit = (max_pages as u64).min(endpoint.exchanges) as usize;
     let mut budget = Budget::new(&endpoint, started);
     let mut capture = Capture::new(settings.scope, max_pages);
+    capture.through_unresolved = through_unresolved;
     if request_links {
         capture = capture.with_request_links(address.clone());
     }
@@ -127,6 +129,7 @@ struct Capture {
     next_offset: u64,
     last_order: Option<(Triage, u64)>,
     irrecoverable_rows: u64,
+    through_unresolved: bool,
     attempts: BTreeSet<u64>,
     requests: BTreeSet<u64>,
     cursors: BTreeSet<u64>,
@@ -144,6 +147,7 @@ impl Capture {
             next_offset: 0,
             last_order: None,
             irrecoverable_rows: 0,
+            through_unresolved: false,
             attempts: BTreeSet::new(),
             requests: BTreeSet::new(),
             cursors: BTreeSet::new(),
@@ -353,7 +357,9 @@ impl Capture {
         self.next_offset = end;
         self.last_order = last_order;
         self.irrecoverable_rows = irrecoverable_rows;
-        if complete {
+        // The original page is emitted verbatim, including its full-ledger
+        // completion flag, even when the selected liability prefix ends here.
+        if complete || (self.through_unresolved && end >= counts.unresolved) {
             Ok(Progress::Complete)
         } else if let Some(cursor) = cursor {
             self.cursors.insert(cursor);

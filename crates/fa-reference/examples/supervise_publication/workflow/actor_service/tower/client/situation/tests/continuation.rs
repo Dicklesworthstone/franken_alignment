@@ -291,3 +291,112 @@ fn transport_loss_after_one_valid_page_preserves_it_and_never_reconnects() {
         io::ErrorKind::WouldBlock
     );
 }
+
+#[test]
+fn unresolved_goal_finishes_at_original_prefix_even_when_full_enumeration_cannot() {
+    // One exchange cannot drain 33 attempts. A real dispatch remains unresolved
+    // at the cut and sorts onto the first page ahead of 32 pending attempts.
+    for (links, dispatch, queries, select_goal) in [
+        (true, Some(1033), 2, true),
+        (false, Some(1033), 1, true),
+        (false, None, 2, true),
+        (false, Some(1033), 2, false),
+    ] {
+        let root = Directory::new();
+        let profile = root.settings(credentials().pid(), 1);
+        let listener = UnixListener::bind(root.socket()).unwrap();
+        let server = std::thread::spawn(move || {
+            let mut fixture = Fixture::with_dispatch(33, queries, dispatch);
+            let mut socket = bounded_socket(&listener);
+            let document = read_document(&mut socket);
+            let mut expected = request(1, None);
+            if links {
+                expected.arguments = ReadArguments::SituationLinks { cursor: None };
+            }
+            assert_eq!(decode_request(&document).unwrap(), expected);
+            let response = fixture.reply(&document);
+            let page = match &response.result {
+                PublicationResult::SituationLinks(linked) => {
+                    let Ok(Knowledge::Known { value, .. }) = linked.native() else {
+                        panic!("original linked page")
+                    };
+                    value
+                }
+                _ => native_page(&response),
+            };
+            assert_eq!(page.summary().unresolved_attempts, usize::from(dispatch.is_some()));
+            assert!(!page.enumeration_complete());
+            assert_eq!(page.continuation().is_some(), queries > 1);
+            if dispatch.is_some() {
+                assert_eq!(page.attempts()[0].attempt, 33);
+            }
+            let original = response.to_json().unwrap();
+            send(&mut socket, &original);
+            disconnected(&mut socket, &listener);
+            assert_eq!(fixture.remaining(), queries - 1);
+            original
+        });
+        let mut query = args(&profile, 4);
+        if select_goal {
+            query.push("--through-unresolved".into());
+        }
+        if links {
+            query.push("--request-links".into());
+        }
+        let mut output = Vec::new();
+        let result = crate::command_with_output(query, &mut output);
+        assert_eq!(output, (server.join().unwrap() + "\n").as_bytes());
+        if select_goal {
+            result.unwrap();
+        } else {
+            assert!(result.unwrap_err().contains("incomplete"));
+        }
+    }
+}
+
+#[test]
+fn unresolved_goal_requires_every_unresolved_row_before_success() {
+    // Altered wire rows exercise a liability group wider than one native page.
+    // The first page alone must still be incomplete at grant exhaustion.
+    let mut fixture = Fixture::new(33, 3);
+    let scope = native::profile().delivery.scope;
+    let mut capture = Capture::new(scope, 3);
+    capture.through_unresolved = true;
+    let mut cursor = None;
+    for index in 1..=2 {
+        let query = request(index, cursor);
+        let response = fixture.reply(encode_request(&query).unwrap().as_bytes());
+        let page = native_page(&response);
+        let bytes = response.to_json().unwrap();
+        let bytes = replace_once(&bytes, "\"pending_attempts\":\"33\"", "\"pending_attempts\":\"16\"");
+        let bytes = replace_once(&bytes, "\"unresolved_attempts\":\"0\"", "\"unresolved_attempts\":\"17\"");
+        let unresolved_on_page = if index == 1 { 16 } else { 1 };
+        let bytes = bytes.replacen("\"stage\":\"reviewing\"", "\"stage\":\"dispatching\"", unresolved_on_page);
+        cursor = page.continuation().map(|cursor| cursor.id());
+        if index == 1 {
+            let no_cursor = replace_once(&bytes, &format!("\"continuation\":\"{}\"", cursor.unwrap()), "\"continuation\":null");
+            let mut exhausted = Capture::new(scope, 3);
+            exhausted.through_unresolved = true;
+            assert!(matches!(exhausted.accept(&parse(&no_cursor)), Ok(Progress::Stopped(_))));
+            assert!(matches!(capture.accept(&parse(&bytes)), Ok(Progress::Continue(next)) if Some(next) == cursor));
+        } else {
+            assert!(!page.enumeration_complete());
+            assert!(matches!(capture.accept(&parse(&bytes)), Ok(Progress::Complete)));
+        }
+    }
+}
+
+#[test]
+fn unresolved_goal_has_closed_optional_flags_before_opening_a_profile() {
+    let query = args(Path::new("absent-unresolved-goal-profile"), 1);
+    for flags in [
+        vec!["--through-unresolved", "--through-unresolved"],
+        vec!["--through-unresolved=true"],
+        vec!["--through-unresolved", "--requests"],
+        vec!["--request-links", "--request-links", "--through-unresolved"],
+    ] {
+        let mut invalid = query.clone();
+        invalid.extend(flags.into_iter().map(str::to_owned));
+        assert_eq!(command(&invalid, &mut Vec::new()).unwrap_err(), USAGE);
+    }
+}

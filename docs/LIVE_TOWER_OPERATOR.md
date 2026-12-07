@@ -995,6 +995,7 @@ The original response, exchange, page and elapsed-time bounds remain unchanged.
 ```sh
 supervise_publication tower-situation OPERATOR_PROFILE fa://1/run/3@41 --max-pages 64
 supervise_publication tower-situation OPERATOR_PROFILE fa://1/run/3@41 --max-pages 64 --request-links
+supervise_publication tower-situation OPERATOR_PROFILE fa://1/run/3@41 --max-pages 4 --through-unresolved
 ```
 
 This Linux command follows the native situation continuation for you. The run
@@ -1010,7 +1011,7 @@ transport budget. The smaller of `--max-pages` and the profile's original
 exchange allowance limits requests. Native query exhaustion remains independent
 and can end enumeration earlier. No reconnect, retry or new capture occurs.
 
-The optional final `--request-links` flag explicitly selects v2 on every page:
+The optional `--request-links` flag explicitly selects linked rows on every page:
 `{"request_links":true}` initially, then the same flag with the exact returned
 cursor. Default mode requires the original v1 response; linked mode requires
 v2. An unexpected profile or a schema relabeling refuses before output or
@@ -1043,10 +1044,15 @@ prefix must still leave enough unresolved rows to account for every reported
 irrecoverably unknown effect. Linked request identities are bounded by the
 captured count of retained requests, which can also include refused admissions.
 
-Original accepted replies are written as JSON lines. Exit success means the
-Known enumeration explicitly completed; it does not mean the observation is
-current eligibility or publication authority. If a page, exchange or native
-grant limit ends an incomplete enumeration, already emitted valid pages remain
+Original accepted replies are written as JSON lines. By default, exit success
+requires complete enumeration of the captured ledger. With `--through-unresolved`,
+the client stops after the first page that accounts for every captured unresolved
+liability. Select this option to inspect dispatching, unknown and irrecoverably
+unknown effects under a limited inspection grant. A zero-liability summary still
+requires one checked page. The last page can include pending or terminal rows
+and can report `enumeration_complete: false` for the full ledger. Both optional
+flags can be combined in either order. If a page, exchange or native
+grant limit ends the selected enumeration early, already emitted valid pages remain
 available and the command exits with an error. Correlated native Unknown,
 Withheld, refusal and error replies are also preserved before failure. Output
 failure stops further requests without restoring spent native work; a failed
