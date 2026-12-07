@@ -1,5 +1,9 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-06 · Preserve independent assessment identity across governance retractions
+
+FA-125 roster and canary queries retain the original assessment chain when support is withdrawn. Only active evidence contributes to current findings. Exact restoration can recover the finding, while a differently addressed final label cannot replace an accepted verdict. Public regressions exercise withdrawal, restoration and conflicting replacement. Required RCH compilation and runtime verification remain pending.
+
 ## 2026-12-06 · Reconcile paged Tower liabilities against the captured native summary
 
 The live client validates unresolved, pending and terminal attempt counts in native triage order across pages. It checks irrecoverable outcomes and linked requests against the same captured summary before issuing another query. Regression cases cover inconsistent counts, cross-page order and interrupted socket enumeration. Required RCH compilation and runtime verification remain pending.

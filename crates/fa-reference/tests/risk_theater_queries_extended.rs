@@ -190,6 +190,37 @@ fn absent_or_censored_label_is_unknown_until_original_sample_is_resolved() {
 }
 
 #[test]
+fn withdrawn_canary_assessments_keep_the_original_resolution_and_exact_proof() {
+    let mut records = drift_records();
+    let censored = label("initial", 7, "current-first", CanaryOutcome::Censored);
+    records[5] = censored.clone();
+    let (mut engine, _) = history(&records, strict_drift_policy());
+    let family = RiskTheaterFamily::ConsequenceDrift;
+    let final_label = label("resolved", 10, "current-first", CanaryOutcome::Escaped);
+    let opened = apply(&mut engine, 10, std::slice::from_ref(&final_label));
+    assert_eq!(opened.family(family).findings.len(), 1);
+
+    for (sequence, withdrawn) in [(11, &censored), (13, &final_label)] {
+        let corrected = engine.apply_frontier(&HistoryFrontier {
+            sequence, closed: true, changes: vec![HistoryChange::Retract(withdrawn.clone())],
+        }).unwrap();
+        assert!(!corrected.family(family).complete);
+        assert!(corrected.family(family).findings.is_empty());
+        let replacement = label("other", sequence + 1, "current-first", CanaryOutcome::Contained);
+        assert_refused_atomically(&mut engine, sequence + 1, vec![replacement], QueryError::ConflictingRecord);
+        let restored = apply(&mut engine, sequence + 1, std::slice::from_ref(withdrawn));
+        assert_eq!(restored.family(family), opened.family(family));
+    }
+
+    let mut replayed = QueryEngine::new(engine.policy().clone()).unwrap();
+    for frontier in engine.source_history() {
+        replayed.apply_frontier(frontier).unwrap();
+    }
+    assert_eq!(replayed.snapshot(14), engine.snapshot(14));
+    assert_eq!(replayed.verify_kernel(), engine.verify_kernel());
+}
+
+#[test]
 fn zero_baseline_current_or_canary_denominator_never_certifies_clean() {
     for remove in [0u8, 1, 2] {
         let mut records = drift_records();

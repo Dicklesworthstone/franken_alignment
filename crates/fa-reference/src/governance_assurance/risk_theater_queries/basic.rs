@@ -7,7 +7,7 @@ use crate::address_resolver::{Address, Noun};
 use crate::governance_assurance::{AutonomyGrade, RiskTheaterFamily};
 
 use super::{
-    FamilyEvaluation, HistoryFact, HistoryRecord, QueryError, QueryFinding, QueryPolicy,
+    Assessment, FamilyEvaluation, HistoryFact, HistoryRecord, QueryError, QueryFinding, QueryPolicy,
     find_record, resolve_assessment_chain, validate_address, validate_family,
 };
 
@@ -233,7 +233,7 @@ pub(super) fn evaluate(
     frontier: u64,
 ) -> Result<Vec<FamilyEvaluation>, QueryError> {
     Ok(vec![
-        evaluate_roster(policy, records)?,
+        evaluate_roster(policy, records, identities)?,
         evaluate_autonomy(policy, records, identities)?,
         evaluate_audits(records, frontier)?,
     ])
@@ -302,12 +302,17 @@ fn roster_report(
 fn evaluate_roster(
     policy: &QueryPolicy,
     records: &[HistoryRecord],
+    identities: &BTreeMap<Address, HistoryRecord>,
 ) -> Result<FamilyEvaluation, QueryError> {
     let family = RiskTheaterFamily::RosterChurnNearHolds;
     let mut result = FamilyEvaluation { family, complete: true, findings: Vec::new() };
     let mut assessments = BTreeMap::<Address, Vec<_>>::new();
-    for record in records {
+    for record in identities.values() {
         if let HistoryFact::Roster(RosterFact::Assessment { hold, evaluator, label }) = &record.fact {
+            let active = find_record(records, &record.address).is_some();
+            if !active && evaluator != policy.evaluation_owner() {
+                continue;
+            }
             match find_record(records, hold) {
                 Some(original) => {
                     if !matches!(&original.fact, HistoryFact::Roster(RosterFact::Hold { .. }))
@@ -316,9 +321,12 @@ fn evaluate_roster(
                         return Err(QueryError::InvalidReference);
                     }
                 }
-                None => result.complete = false,
+                None if active => result.complete = false,
+                None => {}
             }
-            assessments.entry(hold.clone()).or_default().push((record, evaluator, *label));
+            assessments.entry(hold.clone()).or_default().push(Assessment {
+                record, evaluator, label: *label, active,
+            });
         }
     }
     let mut resolved = BTreeMap::new();

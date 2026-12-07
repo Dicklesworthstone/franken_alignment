@@ -9,7 +9,7 @@
 //! positive findings. No native Tower capability is activated by this module.
 
 use super::{
-    FamilyEvaluation, HistoryFact, HistoryRecord, QueryError, QueryFinding, find_record,
+    Assessment, FamilyEvaluation, HistoryFact, HistoryRecord, QueryError, QueryFinding, find_record,
     resolve_assessment_chain, validate_address, validate_family, MAX_QUERY_RECORDS,
 };
 use crate::action::consequence::Consequence;
@@ -537,7 +537,9 @@ fn consequence_drift<'a>(
             }
             HistoryFact::Consequence(ConsequenceFact::CanaryAssessment { round, evaluator, outcome }) => {
                 if evaluator != evaluation_owner { complete = false; }
-                assessments.entry(round).or_default().push((record, evaluator, *outcome));
+                assessments.entry(round).or_default().push(Assessment {
+                    record, evaluator, label: *outcome, active: true,
+                });
             }
             _ => {}
         }
@@ -545,6 +547,13 @@ fn consequence_drift<'a>(
     // A withdrawn round still identifies a hole in its original cohort. Its
     // consequence and canary bytes cannot contribute to a rate or proof.
     for record in withdrawn {
+        if let HistoryFact::Consequence(ConsequenceFact::CanaryAssessment { round, evaluator, outcome }) = &record.fact
+            && evaluator == evaluation_owner
+        {
+            assessments.entry(round).or_default().push(Assessment {
+                record, evaluator, label: *outcome, active: false,
+            });
+        }
         if let HistoryFact::Consequence(ConsequenceFact::Round {
             effect_family, helper_generation, policy_generation, canary, ..
         }) = &record.fact
@@ -570,7 +579,9 @@ fn consequence_drift<'a>(
             ) => Some(record.occurred_at),
             Some(_) => return Err(QueryError::InvalidReference),
             None => {
-                complete = false;
+                if labels.iter().any(|assessment| assessment.active) {
+                    complete = false;
+                }
                 None
             }
         };

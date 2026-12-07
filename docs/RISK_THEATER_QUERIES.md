@@ -92,6 +92,10 @@ finding's support and in retained source history.
 
 Repeated censoring, multiple final records, same-boundary resolution and final
 label replacement refuse atomically, even before any retirement is selected.
+Withdrawing either independent assessment removes the chain's current support.
+The original identities and order still bind the hold. Only restoring the exact
+withdrawn observation can recover that part of the proof. A simultaneous
+withdrawal and replacement by a different assessment identity is refused.
 Missing hold evidence or a foreign evaluator keeps the query incomplete without
 hiding conflicts between the configured owner's retained labels. Exact source
 retractions and restorations retain the existing correction contract; withdrawing
@@ -119,6 +123,9 @@ withdrawn. Censoring can still resolve once in a strictly later boundary, but
 without the original round the outcome cannot contribute to a rate. A second
 final answer or ambiguous same-boundary resolution refuses the entire update.
 Restoring the original round reuses the same assessments and finding supports.
+The same lifetime binding applies when an assessment itself is withdrawn.
+A final label cannot replace a withdrawn final under a fresh address, and a
+resolved chain needs both its original censor and final label in live support.
 
 A withdrawn round leaves a gap in the exact effect, helper generation and
 policy generation cohort if its occurrence falls in either selected window.

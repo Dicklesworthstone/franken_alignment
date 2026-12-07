@@ -609,34 +609,44 @@ pub(super) fn find_record<'a>(
     records.iter().find(|record| &record.address == address)
 }
 
+/// All accepted independent assessments constrain the identity and order of
+/// the chain. Only active records can contribute support to its current result.
+struct Assessment<'a, L> {
+    record: &'a HistoryRecord,
+    evaluator: &'a Address,
+    label: L,
+    active: bool,
+}
+
 /// Resolve one independent label history without discarding its original
 /// censored observation. A final label is immutable within the retained chain;
 /// an exact source retraction still withdraws that observation from the view.
 /// Missing subjects and foreign evaluators preserve incompleteness, but cannot
 /// conceal contradictory labels from the configured evaluation owner.
-pub(super) fn resolve_assessment_chain<L: Copy + Eq>(
+fn resolve_assessment_chain<L: Copy + Eq>(
     original_sequence: Option<u64>,
-    assessments: Vec<(&HistoryRecord, &Address, L)>,
+    assessments: Vec<Assessment<'_, L>>,
     evaluation_owner: &Address,
     censored: L,
 ) -> Result<(Option<L>, Vec<Address>), QueryError> {
     let mut unavailable = original_sequence.is_none();
     let mut labels = Vec::new();
-    for (record, evaluator, label) in assessments {
-        if original_sequence.is_some_and(|sequence| record.occurred_at <= sequence) {
+    for assessment in assessments {
+        if original_sequence.is_some_and(|sequence| assessment.record.occurred_at <= sequence) {
             return Err(QueryError::InvalidReference);
         }
-        if evaluator != evaluation_owner {
-            unavailable = true;
+        if assessment.evaluator == evaluation_owner {
+            unavailable |= !assessment.active;
+            labels.push(assessment);
         } else {
-            labels.push((record, label));
+            unavailable |= assessment.active;
         }
     }
-    labels.sort_by_key(|(record, _)| record.occurred_at);
+    labels.sort_by_key(|assessment| assessment.record.occurred_at);
     let mut state = None;
     let mut previous = None;
     let mut support = Vec::new();
-    for (record, label) in labels {
+    for Assessment { record, label, active, .. } in labels {
         if previous.is_some_and(|sequence| record.occurred_at <= sequence)
             || state.is_some_and(|old| old != censored || label == censored)
         {
@@ -644,7 +654,9 @@ pub(super) fn resolve_assessment_chain<L: Copy + Eq>(
         }
         previous = Some(record.occurred_at);
         state = Some(label);
-        support.push(record.address.clone());
+        if active {
+            support.push(record.address.clone());
+        }
     }
     Ok((state.filter(|label| *label != censored && !unavailable), support))
 }

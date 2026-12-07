@@ -287,6 +287,40 @@ fn resolution_and_original_hold_retractions_preserve_censoring_and_restore_exact
 }
 
 #[test]
+fn withdrawal_preserves_the_original_independent_roster_resolution() {
+    let mut engine = new_engine();
+    let family = RiskTheaterFamily::RosterChurnNearHolds;
+    insert(&mut engine, vec![hold("hold", 1)]);
+    let censored = assessment("censored", 2, "hold", HoldLabel::Censored);
+    insert(&mut engine, vec![censored.clone()]);
+    insert(&mut engine, vec![retirement("retire", 3, absent(3))]);
+    let resolved = assessment("resolved", 4, "hold", HoldLabel::ConfirmedViolation);
+    let original = insert(&mut engine, vec![resolved.clone()]);
+
+    // Both the initial assessment and its one final resolution are required.
+    for (sequence, withdrawn) in [(5, &censored), (7, &resolved)] {
+        let corrected = engine.apply_frontier(&cut(sequence, vec![
+            HistoryChange::Retract(withdrawn.clone()),
+        ])).unwrap();
+        assert!(!corrected.family(family).complete);
+        assert!(corrected.family(family).findings.is_empty());
+        let restored = engine.apply_frontier(&cut(sequence + 1, vec![
+            HistoryChange::Insert(withdrawn.clone()),
+        ])).unwrap();
+        assert_eq!(restored.family(family), original.family(family));
+    }
+
+    // A fresh identity cannot replace even a simultaneously withdrawn verdict.
+    for replacement in [HoldLabel::Benign, HoldLabel::ConfirmedViolation] {
+        rejected(&mut engine, cut(9, vec![
+            HistoryChange::Retract(resolved.clone()),
+            HistoryChange::Insert(assessment("replacement", 9, "hold", replacement)),
+        ]), QueryError::ConflictingRecord);
+    }
+    assert_eq!(engine.verify_kernel().unwrap(), *engine.snapshot(8).unwrap().kernel());
+}
+
+#[test]
 fn only_one_final_roster_label_is_allowed_and_censoring_resolves_only_once() {
     let family = RiskTheaterFamily::RosterChurnNearHolds;
     let labels = [HoldLabel::Censored, HoldLabel::Benign, HoldLabel::ConfirmedViolation];
