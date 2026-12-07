@@ -340,6 +340,14 @@ the capability preserves the existing post-Hold cancellation behavior. Recorded
 receipt opens explicitly refuse this mutation grant. See the
 [held-review contract](HELD_REVIEW_CONVENING.md) for admission and failure states.
 
+The same paid selection is available with
+[original topology custody](NATIVE_GENERATED_TOPOLOGY.md). Before opening a
+successor, the original driver refreshes that source under its remaining
+allowance; publication independently checks it again after human approval. This
+applies to single requests and resident native sequences. An anchored recovered
+suffix may select convening for its new Message or Finish; recovery does not
+revive a held predecessor across its Fence.
+
 ## Explicit recovery
 
 ```sh

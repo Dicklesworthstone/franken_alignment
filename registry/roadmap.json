@@ -2176,7 +2176,12 @@
         "docs/RESIDENT_NATIVE_PUBLICATION.md",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/profile.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated/supervision.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/supervision.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/supervision.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/operator/convening.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/operator/convening/topology.rs",
+        "docs/HELD_REVIEW_CONVENING.md",
+        "docs/NATIVE_TEXT_PUBLICATION_SERVICE.md"
       ]
     },
     {
@@ -4170,7 +4175,11 @@
         "docs/NATIVE_RESIDENT_TOPOLOGY.md",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated/supervision.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/supervision.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/supervision.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/operator/convening.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/operator/convening/topology.rs",
+        "docs/HELD_REVIEW_CONVENING.md",
+        "docs/NATIVE_TEXT_PUBLICATION_SERVICE.md"
       ],
       "founding_ideas": [
         "FI-A06"

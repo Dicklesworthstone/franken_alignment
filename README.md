@@ -311,6 +311,14 @@ global deadline span the whole sequence. Recovered disclosures validate the
 actual epoch after topology certification and before numerical continuation;
 every future endpoint and retained archive is admitted together.
 
+Topology-bound native publication also supports
+[paid continuation after Hold](docs/NATIVE_TEXT_PUBLICATION_SERVICE.md#explicit-continuation-after-hold).
+The original operator can request fresh review of the same generated Message or
+Finish, preserving its numerical work and deadline. The retained source must
+pass a fresh check before the new helper round and another after independent
+human approval. One finite convening allowance spans resident handoffs and
+reconnects; an unsuccessful admitted handoff remains spent.
+
 Resident native topology can also retain
 [held-out joint publication and explicit recovery qualification](docs/NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification).
 Creation installs the original full publication contract with the baseline

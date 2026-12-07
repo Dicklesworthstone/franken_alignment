@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 · Continue held native publication under original topology custody
+
+Admit paid successor-review convening for the same topology-bound native Message
+or Finish, including resident sequences. Preserve original generated output,
+numerical spending, finite operation grants and deadlines. The original source
+is checked before new helper evidence and again after independent human
+approval. Regression definitions pair successful publication with human
+rejection, source failure, final topology change and grant exhaustion across
+handoffs. Required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-07 · Supervise and precheck complete native topology sequences
 
 Connect scheduled exact actor prechecks and a standalone observation/admission-Stop

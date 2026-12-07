@@ -29,8 +29,12 @@ supervise_publication serve-native-generated CONFIG SEQUENCE_V2 REVIEWER \
   --operator-profile OPERATOR --tower-generation 41
 ```
 
-That standalone operator may select original observations and an explicitly paid
-admission Stop. An original paid Andon-window grant additionally requires the
+That standalone operator may select original observations, an explicitly paid
+admission Stop and finite held-review convening. The original convening grant
+can request fresh review of an actually held Message or Finish without starting
+the next generation. Its finite allowance spans the whole sequence; every new
+review needs current topology, fresh helper evidence and independent human
+approval, followed by the original final topology check. An original paid Andon-window grant additionally requires the
 independently selected accounting and evaluator. The same authenticated operator
 listener, disclosure allowances, connection counters and invocation deadline
 remain in force across every release. A new actor precheck does not renew them.

@@ -652,8 +652,8 @@ select each observation or control grant; numerical reconciliation, cancellation
 abandonment, narrowing and Fence retain their original replay allowances.
 
 With [resident topology](NATIVE_RESIDENT_TOPOLOGY.md#scheduled-prechecks-and-independent-supervision),
-the standalone pair admits original observations, explicit admission Stop and
-independently accounted Andon-window registration. A policy governor is required
+the standalone pair admits original observations, explicit admission Stop,
+finite held-review convening and independently accounted Andon-window registration. A policy governor is required
 only for the separately selected governed composition. Other mutation grants
 retain their own supported workflows.
 
@@ -684,6 +684,11 @@ does not mint another one. The same selection is available to governed sequences
 and new unrecorded suffix work after recovery, with the original governor and
 recovery checks. It cannot revive an old held predecessor or mutate a recorded
 receipt. Omitting it preserves the original post-Hold cancellation behavior.
+
+A topology-bound held release refreshes its original source before the successor
+captures evidence or opens a round, and again at final publication. No successor
+can borrow an earlier topology check, replace the source custodian or renew its
+spent source allowance.
 
 A Fence accepted before actor intake or during predecessor retirement retains
 that selected entry's one unused reply interval. The same operator can finish

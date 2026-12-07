@@ -1,5 +1,26 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-07 · Continue an original topology-bound native release after Hold
+
+Single-request and resident native topology services now admit the original
+finite convening grant. An actual held Message or Finish can receive a fresh
+helper round on its unchanged generated frame, numerical predecessor, audience
+and deadline. The original driver refreshes its retained topology before opening
+that round, and publication requires both a fresh human key and another source
+check. One grant spans resident releases and reconnects; admitted failures spend
+their original operation. Recorded receipt recovery still refuses mutation
+grants, and a recovery Fence cannot revive an old held predecessor.
+
+Regression definitions exercise successful successor publication, independent
+human rejection, changed topology after approval, missing/changed/exhausted
+topology before successor launch, missing policy evidence and finite operations
+across a resident sequence. Source-check and numerical counters remain attached
+to the original owner. Independent source review, scoped whitespace checks,
+roadmap JSON and test-module registration checks passed. These definitions do not
+establish execution evidence. Required RCH formatting, compilation, tests, Clippy and complete qualification
+remain pending because the runner is unavailable; FA-073 and FA-134 stay in
+progress.
+
 ## 2026-12-07 · Retain exact prechecks and independent supervision through native topology sequences
 
 Resident topology now admits per-entry exact actor prechecks and the standalone

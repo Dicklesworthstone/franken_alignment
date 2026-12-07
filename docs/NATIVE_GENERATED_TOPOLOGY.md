@@ -349,7 +349,7 @@ successor pair for a later recovery.
 
 This single-request composition excludes governor, resident-sequence selections
 and fresh credibility activation. Its independently selected operator supports
-observations, admission Stop and original paid Andon-window registration as
+observations, admission Stop, original paid held-review convening and Andon-window registration as
 described below. The resident
 [held-out recovery command](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification)
 supplies that explicit qualification lifecycle. The complete grammar rejects unsupported selections
@@ -381,8 +381,19 @@ can register its fixed occurrence window through the same owner. The finite
 query, operation and numerical replay allowances remain those of the original
 operator; a missing accounting selection refuses before model loading or any
 clock/owner work. See [the live window repair contract](LIVE_ANDON_WINDOW_REGISTRATION.md#repair-a-topology-bound-native-case).
+An explicit finite `convening` grant can request a fresh successor review after
+an actual Hold on the same native Message or Finish. The original driver checks
+the admitted ticket, reaps the old helper cohort and refreshes its retained
+topology before capturing new policy evidence or opening the successor round.
+The exact generated frame, confirmed audience, numerical spending and deadline
+remain fixed. A fresh Continue still needs a new independent human approval and
+another fresh topology check at publication. Missing, changed or exhausted
+source custody cannot open that successor; an admitted failed operation stays
+spent. The same original grant spans resident releases and reconnects. See
+[the held-review contract](HELD_REVIEW_CONVENING.md).
+
 Other mutations, including reconciliation, cancellation, abandonment, narrowing,
-convening, policy or credibility promotion, stream reset and
+policy or credibility promotion, stream reset and
 topology changes, continue to require their separately supported workflows.
 Selecting an unsupported grant refuses before the owner is opened; the service
 does not silently discard it. Receipt-only recovery continues to admit

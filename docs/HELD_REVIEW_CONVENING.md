@@ -113,7 +113,7 @@ original helper protocol. No old transcript or helper vote is reused. The
 host preserves the original fixed helper recipe, source configuration and
 overall deadline; neither the port nor ticket chooses a helper program.
 
-For an ordinary topology-mediated owner, the same launch methods first check
+For an ordinary or native-generated topology-mediated owner, the same launch methods first check
 the complete original ticket under an exclusive supervisor borrow, then refresh
 the original driver-owned topology source. Only a fresh native Verified cut
 without a source refusal permits policy-evidence capture or Begin. The check's
@@ -165,7 +165,8 @@ existing plain checked witness profile. In a recovered service, only a newly
 admitted request that reaches a fresh Hold after the original recovery fence is
 eligible; an old pre-recovery held predecessor remains stale. Native generated
 single-request services
-and resident Message/Finish sequences accept the same finite grant, including new
+and resident Message/Finish sequences, including their original topology-bound
+owners, accept the same finite grant, including new
 unrecorded work in supported recovered suffixes. Exact native provenance must
 remain current throughout the handoff. Recorded native receipt opens accept only
 observation grants and explicitly refuse convening. Nonpredictive learned

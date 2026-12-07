@@ -23,13 +23,13 @@ use std::{collections::BTreeSet, os::unix::fs::MetadataExt, path::{Path, PathBuf
 mod recovery;
 pub(super) use recovery::{begin_original, begin_original_with_inventory};
 
-const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; optional --precheck-profile and paired --operator-profile/--tower-generation retain original exact disclosure, observation and admission-Stop grants; original Andon-window grants additionally require independent accounting/evaluator profiles; complete native publication profiles are retained, while independent evaluation retains bounded producer catch-up and excludes held-out joint qualification";
+const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; optional --precheck-profile and paired --operator-profile/--tower-generation retain original exact disclosure, observation, admission-Stop and paid held-review convening grants; original Andon-window grants additionally require independent accounting/evaluator profiles; complete native publication profiles are retained, while independent evaluation retains bounded producer catch-up and excludes held-out joint qualification";
 
 /// Own the complete composition before another parser can consume an option.
-/// Optional native supervision admits read/Fence grants, independently accounted
-/// Andon-window registration and selected actor prechecks. Governor, sequence
-/// and other topology mutations
-/// still require their separate composition and refuse before owner startup.
+/// Optional native supervision admits read/Fence and paid held-review grants,
+/// independently accounted Andon-window registration and selected actor prechecks.
+/// Governor, sequence and other topology mutations still require their separate
+/// composition and refuse before owner startup.
 pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBuf>), String> {
     if !args.iter().any(|arg| arg == "--topology-profile") {
         return Ok((args.to_vec(), None));
@@ -175,9 +175,9 @@ impl Selection {
         evaluation.check_topology_paths(&paths)
     }
 
-    /// Observation, independently paid admission Stop and original Andon-window
-    /// registration operate on this same owner. Window authority also requires
-    /// the separately selected accounting deployment before owner creation.
+    /// Observation, independently paid admission Stop, held-review convening and
+    /// original Andon-window registration operate on this same owner. Window
+    /// authority requires separately selected accounting before owner creation.
     pub(super) fn check_services(
         &self,
         selected_operator: Option<&operator::Selection>,
@@ -191,13 +191,12 @@ impl Selection {
                 || settings.cancellation.is_some()
                 || settings.abandonment.is_some()
                 || settings.narrowing.is_some()
-                || settings.convening.is_some()
                 || settings.policy_promotion.is_some()
                 || settings.credibility_promotion.is_some()
                 || settings.stream_reset.is_some()
                 || settings.topology_control.is_some()
             {
-                return Err("single native topology supervision accepts only observation, explicit admission Stop and original Andon-window grants".into());
+                return Err("single native topology supervision accepts only observation, explicit admission Stop, original paid held-review convening and Andon-window grants".into());
             }
             if settings.andon_window.is_some() && evaluation.is_none() {
                 return Err("native topology Andon-window registration requires independently selected accounting and evaluator profiles".into());

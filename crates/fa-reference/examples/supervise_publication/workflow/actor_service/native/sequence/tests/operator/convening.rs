@@ -11,6 +11,9 @@ use std::{collections::BTreeMap, ffi::OsString, fs, fs::OpenOptions, path::Path}
 const CHILD: &str = "workflow::actor_service::native::sequence::tests::operator_tests::convening_tests::native_held_helper_process";
 const MEMBER: &str = "FA_NATIVE_HELD_MEMBER";
 
+#[path = "convening/topology.rs"]
+mod topology_tests;
+
 fn hold_helpers(config: &mut Config, root: &Root) {
     config.programs = ["alpha", "beta"]
         .into_iter()
