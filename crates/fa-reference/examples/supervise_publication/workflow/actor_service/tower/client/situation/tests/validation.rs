@@ -8,6 +8,7 @@ enum Damage {
     Scope,
     Cursor,
     Duplicate,
+    HiddenLiability,
     Malformed,
     Correlation,
     Completion,
@@ -31,6 +32,10 @@ fn damage(original: &str, first_cursor: u64, next_cursor: u64, damage: Damage) -
                 "\"address\":\"fa://1/attempt/17\"",
                 "\"address\":\"fa://1/attempt/1\"",
             )
+        }
+        Damage::HiddenLiability => {
+            assert!(original.contains("\"stage\":\"proposed\""));
+            original.replacen("\"stage\":\"proposed\"", "\"stage\":\"unknown\"", 1)
         }
         Damage::Malformed => replace_once(
             original,
@@ -59,6 +64,7 @@ fn damaged_second_page_is_never_emitted_or_followed_and_keeps_first_original_pag
         Damage::Scope,
         Damage::Cursor,
         Damage::Duplicate,
+        Damage::HiddenLiability,
         Damage::Malformed,
         Damage::Correlation,
         Damage::Completion,
@@ -496,4 +502,55 @@ fn stale_registration_is_a_refusal_and_never_spends_native_inspection() {
             .contains("refused")
     );
     assert_eq!(output, (server.join().unwrap() + "\n").as_bytes());
+}
+
+#[test]
+fn original_triage_order_and_unknown_subset_apply_across_page_boundaries() {
+    let mut fixture = Fixture::new(18, 2);
+    {
+        let supervisor = fixture.supervisor.as_mut().unwrap();
+        let mut host = supervisor.host_mut().unwrap();
+        let revision = host.revision();
+        host.cancel(revision, 1).unwrap();
+    }
+    let scope = native::profile().delivery.scope;
+    let first = checked_first(&mut fixture);
+    let mut capture = Capture::new(scope, 2);
+    let Ok(Progress::Continue(cursor)) = capture.accept(&first) else {
+        panic!("expected 16 pending rows from original capture")
+    };
+    let query = request(2, Some(cursor));
+    let response = fixture.reply(encode_request(&query).unwrap().as_bytes());
+    let last = parse_response(response.to_json().unwrap().as_bytes(), &query).unwrap();
+    let mut reverse = last.clone();
+    rows_mut(&mut reverse).swap(0, 1);
+    assert!(capture.accept(&reverse).is_err(), "terminal before pending");
+    // ID 1 belongs to a different class. It is smaller than the preceding
+    // pending IDs and is valid only after every pending row.
+    assert!(matches!(capture.accept(&last), Ok(Progress::Complete)));
+
+    let mut wrong_first = first.clone();
+    let last_row = rows_mut(&mut wrong_first).last_mut().unwrap();
+    *at_mut(last_row, &["attempt"]) = Json::String(u64::MAX.to_string());
+    *at_mut(last_row, &["address"]) =
+        Json::String(format!("fa://{}/attempt/{}", scope.tenant, u64::MAX));
+    let mut reordered = Capture::new(scope, 2);
+    assert!(matches!(reordered.accept(&wrong_first), Ok(Progress::Continue(_))));
+    assert!(reordered.accept(&last).is_err(), "inverted IDs across pages");
+
+    // Wire-only vectors place a single unresolved row at the front. Its
+    // subtype must match the summary even when later pages will be truncated.
+    let mut changed = first;
+    *at_mut(page_mut(&mut changed), &["summary", "pending_attempts"]) =
+        Json::String("16".into());
+    *at_mut(page_mut(&mut changed), &["summary", "unresolved_attempts"]) =
+        Json::String("1".into());
+    *at_mut(&mut rows_mut(&mut changed)[0], &["stage"]) =
+        Json::String("irrecoverably_unknown".into());
+    assert!(Capture::new(scope, 2).accept(&changed).is_err());
+    *at_mut(page_mut(&mut changed), &["summary", "irrecoverably_unknown_attempts"]) =
+        Json::String("1".into());
+    assert!(matches!(Capture::new(scope, 2).accept(&changed), Ok(Progress::Continue(_))));
+    *at_mut(&mut rows_mut(&mut changed)[0], &["stage"]) = Json::String("unknown".into());
+    assert!(Capture::new(scope, 2).accept(&changed).is_err());
 }

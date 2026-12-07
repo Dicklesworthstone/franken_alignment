@@ -125,6 +125,8 @@ struct Capture {
     summary: Option<Json>,
     forecast: Option<Json>,
     next_offset: u64,
+    last_order: Option<(Triage, u64)>,
+    irrecoverable_rows: u64,
     attempts: BTreeSet<u64>,
     requests: BTreeSet<u64>,
     cursors: BTreeSet<u64>,
@@ -140,6 +142,8 @@ impl Capture {
             summary: None,
             forecast: None,
             next_offset: 0,
+            last_order: None,
+            irrecoverable_rows: 0,
             attempts: BTreeSet::new(),
             requests: BTreeSet::new(),
             cursors: BTreeSet::new(),
@@ -272,7 +276,7 @@ impl Capture {
             forecast::check(forecast, number(basis.get("journal_revision").ok_or(INVALID)?)?)?;
         }
         let summary = &page["summary"];
-        let total = check_summary(summary)?;
+        let counts = check_summary(summary)?;
         if self
             .basis
             .as_ref()
@@ -292,8 +296,8 @@ impl Capture {
         let cursor = optional_number(&page["continuation"])?;
         if offset != self.next_offset
             || rows.len() > MAX_INSPECTION_ATTEMPTS
-            || end > total
-            || complete != (end == total)
+            || end > counts.attempts
+            || complete != (end == counts.attempts)
             || (complete && cursor.is_some())
             || (!complete && rows.len() != MAX_INSPECTION_ATTEMPTS)
             || self.attempts.len().saturating_add(rows.len()) > self.max_rows
@@ -304,8 +308,21 @@ impl Capture {
         }
         let mut new_attempts = BTreeSet::new();
         let mut new_requests = BTreeSet::new();
-        for row in rows {
-            let (attempt, request) = check_attempt(row, self.scope, self.link_registration.as_ref())?;
+        // Class boundaries are fixed by the original summary. Check even a
+        // partial prefix before emitting it or spending the next native query.
+        let mut last_order = self.last_order;
+        let mut irrecoverable_rows = self.irrecoverable_rows;
+        for (index, row) in (offset..end).zip(rows) {
+            let (attempt, request, class) =
+                check_attempt(row, self.scope, self.link_registration.as_ref())?;
+            let order = (class, attempt);
+            if class != counts.class_at(index) || last_order.is_some_and(|last| last >= order) {
+                return Err(INVALID.into());
+            }
+            last_order = Some(order);
+            if row.get("stage").and_then(Json::as_str) == Some("irrecoverably_unknown") {
+                irrecoverable_rows += 1;
+            }
             if self.attempts.contains(&attempt) || !new_attempts.insert(attempt) {
                 return Err(INVALID.into());
             }
@@ -315,7 +332,12 @@ impl Capture {
                 }
             }
         }
-        if self.requests.len().saturating_add(new_requests.len()) > MAX_ACTOR_REQUESTS {
+        // Remaining unresolved rows must still be able to account for every
+        // irreversible unknown. Refused requests can lack an associated row.
+        if irrecoverable_rows > counts.irrecoverable
+            || counts.irrecoverable - irrecoverable_rows > counts.unresolved.saturating_sub(end)
+            || (self.requests.len() + new_requests.len()) as u64 > counts.retained_requests
+        {
             return Err(INVALID.into());
         }
         // Retain one basis/summary, bounded forecast and IDs, never the whole
@@ -329,6 +351,8 @@ impl Capture {
         self.attempts.extend(new_attempts);
         self.requests.extend(new_requests);
         self.next_offset = end;
+        self.last_order = last_order;
+        self.irrecoverable_rows = irrecoverable_rows;
         if complete {
             Ok(Progress::Complete)
         } else if let Some(cursor) = cursor {
@@ -389,7 +413,34 @@ impl Capture {
     }
 }
 
-fn check_summary(summary: &Json) -> Result<u64, String> {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Triage {
+    Unresolved,
+    Pending,
+    Terminal,
+}
+
+struct SituationCounts {
+    attempts: u64,
+    unresolved: u64,
+    pending_end: u64,
+    irrecoverable: u64,
+    retained_requests: u64,
+}
+
+impl SituationCounts {
+    fn class_at(&self, index: u64) -> Triage {
+        if index < self.unresolved {
+            Triage::Unresolved
+        } else if index < self.pending_end {
+            Triage::Pending
+        } else {
+            Triage::Terminal
+        }
+    }
+}
+
+fn check_summary(summary: &Json) -> Result<SituationCounts, String> {
     let summary = object(
         summary,
         &[
@@ -425,6 +476,9 @@ fn check_summary(summary: &Json) -> Result<u64, String> {
         })
     };
     let attempts = number(&summary["attempts"])?;
+    let unresolved = number(&summary["unresolved_attempts"])?;
+    let irrecoverable = number(&summary["irrecoverably_unknown_attempts"])?;
+    let retained_requests = number(&summary["retained_requests"])?;
     if sum(&["available_units", "reserved_units", "charged_units"])?
         != number(&summary["total_units"])?
         || sum(&[
@@ -432,19 +486,25 @@ fn check_summary(summary: &Json) -> Result<u64, String> {
             "unresolved_attempts",
             "terminal_attempts",
         ])? != attempts
-        || number(&summary["irrecoverably_unknown_attempts"])?
-            > number(&summary["unresolved_attempts"])?
+        || irrecoverable > unresolved
+        || retained_requests > MAX_ACTOR_REQUESTS as u64
     {
         return Err(INVALID.into());
     }
-    Ok(attempts)
+    Ok(SituationCounts {
+        attempts,
+        unresolved,
+        pending_end: attempts - number(&summary["terminal_attempts"])?,
+        irrecoverable,
+        retained_requests,
+    })
 }
 
 fn check_attempt(
     row: &Json,
     scope: Scope,
     registration: Option<&Address>,
-) -> Result<(u64, Option<u64>), String> {
+) -> Result<(u64, Option<u64>, Triage), String> {
     const FIELDS: [&str; 10] = [
         "address",
         "attempt",
@@ -460,25 +520,15 @@ fn check_attempt(
     let row = object(row, &FIELDS[..if registration.is_some() { 10 } else { 8 }])?;
     let attempt = nonzero(&row["attempt"])?;
     if row["address"].as_str() != Some(format!("fa://{}/attempt/{attempt}", scope.tenant).as_str())
-        || !matches!(
-            row["stage"].as_str(),
-            Some(
-                "proposed"
-                    | "prepared"
-                    | "reviewing"
-                    | "authorized"
-                    | "dispatching"
-                    | "confirmed"
-                    | "denied"
-                    | "cancelled"
-                    | "unknown"
-                    | "confirmed_not_executed"
-                    | "irrecoverably_unknown"
-            )
-        )
     {
         return Err(INVALID.into());
     }
+    let class = match row["stage"].as_str() {
+        Some("dispatching" | "unknown" | "irrecoverably_unknown") => Triage::Unresolved,
+        Some("proposed" | "prepared" | "reviewing" | "authorized") => Triage::Pending,
+        Some("confirmed" | "denied" | "cancelled" | "confirmed_not_executed") => Triage::Terminal,
+        _ => return Err(INVALID.into()),
+    };
     let target = object(
         &row["target"],
         &[
@@ -515,7 +565,7 @@ fn check_attempt(
             _ => return Err(INVALID.into()),
         },
     };
-    Ok((attempt, request))
+    Ok((attempt, request, class))
 }
 
 fn object<'a>(value: &'a Json, fields: &[&str]) -> Result<&'a BTreeMap<String, Json>, String> {

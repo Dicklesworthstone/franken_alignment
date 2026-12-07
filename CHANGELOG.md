@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-06 · Reconcile paged Tower liabilities against the captured native summary
+
+The live client validates unresolved, pending and terminal attempt counts in native triage order across pages. It checks irrecoverable outcomes and linked requests against the same captured summary before issuing another query. Regression cases cover inconsistent counts, cross-page order and interrupted socket enumeration.
+
 ## 2026-12-06 · Validate live forecast evidence and containment outcomes before display
 
 The situation client checks the exact likelihood threshold, sample capacity and latched crossing against the native evidence rules. Contradictory forecast incidents or Stop results fail before display. Regression cases cover ordinary and linked pages, equality at the threshold and a prior crossing followed by declining evidence.

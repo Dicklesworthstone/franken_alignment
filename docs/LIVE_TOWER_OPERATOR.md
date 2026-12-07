@@ -1036,6 +1036,13 @@ changes, or whose sequence is inconsistent, is rejected before its bytes are
 output. The server's original branded native continuation preserves the actual
 capture identity; live owner changes do not replace that capture.
 
+The client reconciles each received row with its position in the summary.
+Unresolved effects appear first, followed by pending and terminal attempts.
+IDs increase within each group, including across page boundaries. An incomplete
+prefix must still leave enough unresolved rows to account for every reported
+irrecoverably unknown effect. Linked request identities are bounded by the
+captured count of retained requests, which can also include refused admissions.
+
 Original accepted replies are written as JSON lines. Exit success means the
 Known enumeration explicitly completed; it does not mean the observation is
 current eligibility or publication authority. If a page, exchange or native

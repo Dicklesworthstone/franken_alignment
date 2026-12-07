@@ -465,6 +465,25 @@ fn linked_page_exchange_and_native_query_caps_keep_partial_output_without_recapt
 }
 
 #[test]
+fn linked_rows_across_pages_cannot_exceed_retained_requests_at_the_cut() {
+    let mut fixture = Fixture::new(17, 2);
+    let (response, first) = checked(&mut fixture, &linked_request(1, None));
+    let cursor = linked_page(&response).continuation().unwrap().id();
+    let (_, last) = checked(&mut fixture, &linked_request(2, Some(cursor)));
+    let retained = ["result", "value", "knowledge", "value", "summary", "retained_requests"];
+    let mut fewer = first.clone();
+    *at_mut(&mut fewer, &retained) = Json::String("16".into());
+    let mut capture = linked_capture(2);
+    assert!(matches!(capture.accept(&fewer), Ok(Progress::Continue(_))));
+    let mut fewer_last = last.clone();
+    *at_mut(&mut fewer_last, &retained) = Json::String("16".into());
+    assert!(capture.accept(&fewer_last).is_err());
+    let mut original = linked_capture(2);
+    assert!(matches!(original.accept(&first), Ok(Progress::Continue(_))));
+    assert!(matches!(original.accept(&last), Ok(Progress::Complete)));
+}
+
+#[test]
 fn exactly_bounded_original_request_identities_leave_room_for_unlinked_direct_attempts() {
     let storage = native::Directory::new();
     let mut config = native::profile();
