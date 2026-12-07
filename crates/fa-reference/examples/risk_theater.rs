@@ -5,6 +5,10 @@
 mod input;
 #[path = "risk_theater/audit_oracle.rs"]
 mod audit_oracle;
+#[path = "risk_theater/roster_oracle.rs"]
+mod roster_oracle;
+#[path = "risk_theater/coverage_oracle.rs"]
+mod coverage_oracle;
 #[path = "risk_theater/explain.rs"]
 mod explain;
 
@@ -148,6 +152,18 @@ fn apply_verified(monitor: &mut IncidentMonitor, prefix: &[HistoryFrontier]) -> 
         .map_err(|e| format!("cut {}: {e:?}", cut.sequence))?;
     audit_oracle::verify(prefix, update.query.family(RiskTheaterFamily::AuditFloorStarvation))
         .map_err(|e| format!("audit verification at cut {}: {e}", cut.sequence))?;
+    roster_oracle::verify(
+        prefix,
+        monitor.policy(),
+        update.query.family(RiskTheaterFamily::RosterChurnNearHolds),
+    )
+    .map_err(|e| format!("roster verification at cut {}: {e}", cut.sequence))?;
+    coverage_oracle::verify(
+        prefix,
+        monitor.policy(),
+        update.query.family(RiskTheaterFamily::CoverageErosion),
+    )
+    .map_err(|e| format!("coverage verification at cut {}: {e}", cut.sequence))?;
     Ok(update)
 }
 
@@ -192,7 +208,7 @@ fn render(input: input::Replay, baseline_len: Option<usize>) -> Result<String, S
     monitor.verify_kernel().map_err(|e| format!("weighted relation verification: {e:?}"))?;
     let supported = monitor.incidents()
         .filter(|i| i.state == IncidentSupportState::Supported).count();
-    writeln!(out, r#"{{"row":"complete","boundaries":{},"retained_incidents":{},"supported_incidents":{supported},"incident_events":{},"weighted_relation_verified":true,"semantic_oracle_verified":false,"semantic_oracle_verified_families":["audit_floor_starvation"],"source_authenticated":false}}"#,
+    writeln!(out, r#"{{"row":"complete","boundaries":{},"retained_incidents":{},"supported_incidents":{supported},"incident_events":{},"weighted_relation_verified":true,"semantic_oracle_verified":false,"semantic_oracle_verified_families":["audit_floor_starvation","roster_churn_near_holds","coverage_erosion"],"source_authenticated":false}}"#,
         monitor.source_history().len(), monitor.incidents().count(), monitor.events().len())
         .map_err(oversized)?;
     Ok(out.0)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-06 · Independently verify roster and coverage findings before reporting
+
+The risk_theater command now reconstructs roster-churn and coverage-erosion results from the accepted source history before delivering a full report, retained-history comparison or historical explanation. Each independent fold checks completeness, subjects, reasons and exact alternative proof sets. Original assessment identities and accepted coverage predecessors survive source withdrawal; a missing source cannot become a clean result. Thirteen new regression definitions pair valid histories with omitted or altered proofs, incomplete evidence and exact restoration. The report names three independently checked families, including the existing audit verifier, and retains its explicit incomplete all-family verification and unauthenticated-source status.
+
 ## 2026-12-06 · Explain a governance incident from its historical proof and source records
 
 The risk_theater --explain command resolves an incident at a selected closed cut of a caller-supplied history. It reports the episode, separate proof sets, original source records and which records still supplied evidence at the cut. The command validates the full supplied history before emitting a bounded report, including for a withdrawn or later reopened incident.

@@ -46,8 +46,9 @@ event ordinal. The final counts cover the entire current history. Equal historie
 produce only the profile, baseline and completion rows.
 
 Both files use the existing 2 MiB input limit per file. The command replays the
-whole current history once, verifies the independently evaluated audit predicate
-at every cut, and stages the report under the usual 4 MiB output limit. The
+whole current history once, independently verifies audit starvation, roster churn
+and coverage erosion at every cut, and stages the report under the usual 4 MiB
+output limit. The
 baseline is supplied by the operator. Its provenance and the truth of its source
 records remain the responsibility of that operator.
 
@@ -205,11 +206,13 @@ The output is JSON Lines with schema fa.risk-theater-report/1:
 - Incident rows carry their stable canonical address, subject, predicate reason,
   episode, opening sequence, completeness, and **separate exact proof sets**.
 - A final complete row reports source-boundary and incident counts. The existing
-  weighted-relation verifier runs before this row. For audit-floor starvation, a
-  separate pass reconstructs the active schedules and funding receipts at each
-  cut and checks the findings, their evidence and the coverage verdict. The
-  `semantic_oracle_verified_families` field names the verified family. Input
-  authentication and verification across all six families remain open.
+  weighted-relation verifier runs before this row. Independent passes reconstruct
+  audit starvation, roster churn near confirmed holds, and coverage erosion from
+  accepted history at each cut. They compare completeness and every finding's
+  subject, reason and separate proof set. The
+  `semantic_oracle_verified_families` field names these three families;
+  `semantic_oracle_verified` remains false because the other three families
+  still need independent semantic evaluators. Input authentication remains open.
 
 Incidents are grouped by family, subject, and predicate reason inside the
 immutable run/policy generation. opened creates the first episode.
@@ -234,6 +237,30 @@ as proof at the current cut.
 The command stages the entire report before writing stdout. A refused final cut,
 invalid exact retraction, or report overflow returns exit 2 without publishing a
 successful-looking prefix. Normal stdout I/O failures still report an error.
+
+## Independent semantic checks
+
+The report command checks the roster and coverage results through separate
+history folds, without calling either production predicate. Full reports,
+retained-history comparisons and historical explanations all enter these checks
+before any output is delivered. A disagreement refuses the report.
+
+Roster verification retains original assessment identities across withdrawal and
+restoration, checks the independent evaluator and exact report carried by a
+retirement, and compares each alternative sufficient proof separately. A benign
+assessment or a qualified carried selection report supplies the nearby permitted
+case; losing a required assessment keeps the family incomplete.
+
+Coverage verification reconstructs the actual sequence of accepted coverage
+changes. A withdrawn predecessor cannot reset the comparison to a convenient
+baseline. Mediation and channel loss are checked independently; gaining one does
+not cancel losing the other. Missing current states or authorizing transitions
+preserve the incomplete result. Insertions retracted in the same boundary do not
+invent an accepted intermediate state.
+
+These checks verify the implementation's interpretation of the supplied history.
+They do not authenticate a caller's export, establish that an external source is
+complete, or install any of the missing native Tower sources.
 
 ## Bounds and embedding
 
