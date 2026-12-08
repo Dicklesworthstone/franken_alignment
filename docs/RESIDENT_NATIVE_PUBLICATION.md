@@ -653,8 +653,11 @@ abandonment, narrowing and Fence retain their original replay allowances.
 
 With [resident topology](NATIVE_RESIDENT_TOPOLOGY.md#scheduled-prechecks-and-independent-supervision),
 the standalone pair admits original observations, explicit admission Stop,
-finite held-review convening and independently accounted Andon-window registration. A policy governor is required
-only for the separately selected governed composition. Other mutation grants
+finite held-review convening, independently accounted Andon-window registration
+and one explicitly selected original-source topology-control opportunity. The
+control window requires a first Message at creation draw zero or the exact
+retained draw boundary after a confirmed Message. A policy governor is required
+for the separately selected governed composition. Other mutation grants
 retain their own supported workflows.
 
 One authenticated operator service is installed on the original generated-text

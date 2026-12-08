@@ -354,19 +354,23 @@ gate or bead is closed.
 
 ## Select the live native resident service
 
-A newly created governed native resident sequence can select the same original
+A newly created native resident sequence can independently select the same original
 source-control protocol before its first Message generates output. Use the
 `topology_control` operator block and explicit Next/Propose documents above,
-with `pause_after_sampled_draws: 0` and one operation. The sequence retains its
-independent governor and separately funded promotion operator:
+with `pause_after_sampled_draws: 0` and one operation:
 
 ```text
 supervise_publication serve-native-generated CONFIG SEQUENCE REVIEWER_PROFILE \
   --topology-profile ORIGINAL_TOPOLOGY_PROFILE \
   --retain-history-anchor NEW_HISTORY_OUTPUT \
-  --governor-profile GOVERNOR_PROFILE \
   --operator-profile OPERATOR_PROFILE --tower-generation 41
 ```
+
+An owner without campaign governance uses this finite source-control grant
+directly. To select governance, add `--governor-profile GOVERNOR_PROFILE` and
+the independently funded numerical policy-promotion grant to the operator
+profile. This retains the original governed startup contract and separate
+policy authority. Source control supplies no campaign approval or promotion.
 
 The original topology profile also selects a new paired source-checkpoint
 output. Creation requires a first Message, the original topology custodian and
@@ -377,8 +381,8 @@ capability.
 Existing ordinary native operator paths retain their own narrower contracts.
 
 After initial source certification, the trusted scheduler opens the one quiet
-window before native generation or acceptance of actor submissions. It keeps the same operator,
-governor and optional evaluator. Governor and evaluator callbacks wait while the
+window before native generation or acceptance of actor submissions. It keeps the same operator
+and any separately selected governor/evaluator. Their callbacks wait while the
 window is open; independent Stop, the invocation deadline and the original
 finite transport lifetime remain in force. Refresh checks the current declared
 source. Rebind first withdraws the old cut, then yields before the separate fresh
@@ -392,6 +396,13 @@ decision. Neither policy promotion nor the topology operator supplies that key.
 Optional marginal or joint evaluation keeps its original accounting contract,
 listener and candidate allowance.
 
+A selected first actor precheck must name the actual epoch after this control
+window, including any independently selected qualification. Only an explicitly
+admitted topology-control profile defers creation's early epoch-zero preflight.
+The mandatory comparison still runs before numerical work; an old epoch cannot
+borrow a newly verified cut. Failed comparison retains the actual acknowledged
+source/history pair. Creation without this opportunity retains its early check.
+
 Paired source/history export selects frozen declaration bytes by the actual
 complete source expectation. A successful successor, failed successor check,
 or Stop after Rebound therefore retains the acknowledged successor and spent
@@ -402,27 +413,28 @@ control work and all later publication checks; the control grant adds no budget.
 
 ### Recover a native Message boundary
 
-An explicitly recovered governed native sequence can select the same source
+An explicitly recovered native sequence can independently select the same source
 control window before its first remaining Message:
 
 ```text
 supervise_publication serve-native-generated CONFIG REMAINING_SEQUENCE REVIEWER_PROFILE \
   --after-message PREVIOUS_MESSAGE --topology-profile RECOVER_TOPOLOGY \
   --history-anchor PREVIOUS_HISTORY --retain-history-anchor NEW_HISTORY \
-  --governor-profile GOVERNOR_PROFILE \
-  --operator-profile OPERATOR_PROFILE --tower-generation 42 \
-  --recovery-requirements COMPLETE_CURRENT_INVENTORY
+  --operator-profile OPERATOR_PROFILE --tower-generation 42
 ```
 
 The recovery topology profile must retain its existing v2 paired source/history
 custody. Select `topology_control.pause_after_sampled_draws` equal to the
 recovered decoder's actual cumulative sampled draws, rather than restarting the
-count at zero. The complete original/current policy and campaign expectations
-remain mandatory. The grant funds one operation and its own finite queries;
+count at zero. An originally governed owner additionally requires
+`--governor-profile GOVERNOR_PROFILE` and
+`--recovery-requirements COMPLETE_CURRENT_INVENTORY`, with the complete
+original/current policy and campaign expectations and independently funded
+promotion operator. The grant funds one operation and its own finite queries;
 it does not add source checks, numerical work, effect units or invocation time.
 The remaining schedule may contain a single Message. Recovery uses its own
-minimum schedule length while retaining the governor's independent numerical
-allowance, credentials and complete unique request inventory.
+minimum schedule length while retaining any selected governor's independent
+numerical allowance and credentials, and the complete unique request inventory.
 
 Before next-source acquisition or live role startup, the original confirmed
 Message continuation verifies the predecessor receipt, stream and numerical
@@ -438,7 +450,7 @@ another preparation cannot substitute a changed numerical predecessor.
 
 Refresh or Rebind then uses the already retained source custodian. A successful
 rebind withdraws the old cut and yields before fresh successor certification;
-Stop remains live between the two. The operator, governor and optional evaluator
+Stop remains live between the two. The operator and any selected governor/evaluator
 retain their original finite lifetimes, with other journal-changing role work
 deferred while the initial opportunity is Armed and while its quiet window is
 Open. Frozen successor declarations are retained

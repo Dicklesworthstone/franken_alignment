@@ -7,6 +7,9 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
 };
 use std::fs;
 
+#[path = "mediated/topology_control.rs"]
+mod topology_control;
+
 const INVENTORY: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/authority_topology_inventory.json"));
 const GRAPH: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"),

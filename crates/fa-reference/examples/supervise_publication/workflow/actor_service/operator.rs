@@ -231,6 +231,23 @@ impl Service {
         Self::start_generated_with(settings, actor, port, driver, generation, deadline)
     }
 
+    /// The independently selected original-source grant uses the same native
+    /// owner and scheduler opportunity without acquiring policy governance.
+    pub(super) fn start_generated_topology(
+        settings: &Settings,
+        actor: &Profile,
+        port: FileGeneratedTextActorPort,
+        driver: &FileSupervisedDriver,
+        generation: u64,
+        deadline: &Deadline,
+    ) -> Result<Self, String> {
+        settings.check_generated_topology_operator()?;
+        if driver.topology().is_none() {
+            return Err("native topology control requires its original installed source".into());
+        }
+        Self::start_generated_with(settings, actor, port, driver, generation, deadline)
+    }
+
     /// The explicit native resident Message path retains the already installed
     /// source and its one-shot control grant. This does not open the opportunity;
     /// the original scheduler still checks its quiet frontier and independent Stop.

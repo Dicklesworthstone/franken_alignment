@@ -1218,6 +1218,14 @@ impl Settings {
         self.check_numerical_operator("native text", false)
     }
 
+    /// Original-source control has its own finite grant. Selecting it does not
+    /// select a policy campaign or pay for an unrelated promotion authority.
+    pub(crate) fn check_generated_topology_operator(&self) -> Result<(), String> {
+        self.topology_control.as_ref()
+            .ok_or("native topology control requires an explicitly selected opportunity")?;
+        self.check_numerical_operator_selected("native text", false, true)
+    }
+
     /// Only native resident creation with separately selected governor custody
     /// may admit promotion. Its reconstruction allowance remains independent.
     pub(crate) fn check_governed_generated_operator(&self) -> Result<(), String> {
@@ -1404,6 +1412,19 @@ impl Settings {
         additional_sockets: &[&Path],
     ) -> Result<(), String> {
         self.check_governed_generated_topology_operator()?;
+        self.check_host_selected(config, actor, reviewer, additional_sockets)
+    }
+
+    /// The original resident scheduler proves the same quiet Message boundary
+    /// for independently selected control without installing a campaign guard.
+    pub(crate) fn check_independent_generated_topology_host(
+        &self,
+        config: &Config,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        additional_sockets: &[&Path],
+    ) -> Result<(), String> {
+        self.check_generated_topology_operator()?;
         self.check_host_selected(config, actor, reviewer, additional_sockets)
     }
 

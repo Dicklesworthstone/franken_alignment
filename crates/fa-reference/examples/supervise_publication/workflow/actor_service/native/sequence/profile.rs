@@ -754,6 +754,7 @@ pub(super) fn load_selected_services(
         Mode::ContinueGeneration => decode_mode(&bytes, base, mode)?,
     };
     if let Some(selected) = mediated {
+        selected.check_control_selection(mode, plan[0].release)?;
         let mut files = vec![path];
         for entry in &plan {
             files.extend([entry.recipe.as_path(), entry.actor.as_path()]);
@@ -832,7 +833,9 @@ pub(super) fn load_selected_services(
         .collect::<Result<Vec<_>, _>>()?;
     // Pending-generation recovery has no confirmed Message predecessor,
     // but still opens an existing owner at its actual post-Fence epoch.
-    super::disclosure::check_initial_epoch(prechecks[0].as_ref(), mode.is_recovery())?;
+    if mediated.and_then(super::mediated::Selection::topology_control).is_none() {
+        super::disclosure::check_initial_epoch(prechecks[0].as_ref(), mode.is_recovery())?;
+    }
     let precheck_endpoints = prechecks.iter().flatten()
         .map(|selected| selected.settings.socket_path().to_path_buf()).collect::<Vec<_>>();
     if let Some(selected) = mediated {
@@ -996,11 +999,8 @@ pub(super) fn load_selected_services(
             precheck,
         });
     }
-    match mode {
-        Mode::Create => validate(config, &entries, peers)?,
-        Mode::AfterMessage(_) => validate_selected(config, &entries, peers, after)?,
-        Mode::ContinueGeneration => validate_mode(config, &entries, peers, mode)?,
-    }
+    validate_mode_with_control(config, &entries, peers, mode,
+        mediated.and_then(super::mediated::Selection::topology_control))?;
     Ok((entries, history))
 }
 
@@ -1030,9 +1030,25 @@ pub(super) fn validate_mode(
     peers: &PeerProfile,
     mode: Mode,
 ) -> Result<(), String> {
+    validate_mode_with_control(config, entries, peers, mode, None)
+}
+
+/// Only a previously admitted mediated topology-control selection can defer
+/// the creation epoch-zero preflight. Its original quiet window may rebind the
+/// graph; the mandatory per-entry check then compares the actual owner epoch
+/// before qualification, continuation or generation.
+pub(super) fn validate_mode_with_control(
+    config: &Config,
+    entries: &[Entry],
+    peers: &PeerProfile,
+    mode: Mode,
+    control: Option<&operator::Selection>,
+) -> Result<(), String> {
     let after = mode.after();
     check_count(entries.len(), mode)?;
-    super::disclosure::check_initial_epoch(entries[0].precheck.as_ref(), mode.is_recovery())?;
+    if !control.is_some_and(operator::Selection::is_topology_control) {
+        super::disclosure::check_initial_epoch(entries[0].precheck.as_ref(), mode.is_recovery())?;
+    }
     validate_actors(
         config,
         &entries.iter().map(|entry| &entry.actor).collect::<Vec<_>>(),

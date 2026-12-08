@@ -2181,7 +2181,15 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/operator/convening.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/operator/convening/topology.rs",
         "docs/HELD_REVIEW_CONVENING.md",
-        "docs/NATIVE_TEXT_PUBLICATION_SERVICE.md"
+        "docs/NATIVE_TEXT_PUBLICATION_SERVICE.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/live_topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/creation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/recovery.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/admission.rs"
       ]
     },
     {
@@ -4179,7 +4187,17 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/operator/convening.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/operator/convening/topology.rs",
         "docs/HELD_REVIEW_CONVENING.md",
-        "docs/NATIVE_TEXT_PUBLICATION_SERVICE.md"
+        "docs/NATIVE_TEXT_PUBLICATION_SERVICE.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/live_topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/profile.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/creation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/recovery.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/admission.rs",
+        "docs/LIVE_TOPOLOGY_CONTROL.md"
       ],
       "founding_ideas": [
         "FI-A06"
@@ -4559,7 +4577,19 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/profile.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/mediated/supervision.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/supervision.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/supervision.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/live_topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/profile.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/creation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/recovery.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/admission.rs",
+        "docs/LIVE_TOPOLOGY_CONTROL.md"
       ],
       "founding_ideas": [
         "FI-A13",

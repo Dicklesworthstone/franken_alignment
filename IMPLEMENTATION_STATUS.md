@@ -1,5 +1,38 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-07 · Control an original native topology source without campaign governance
+
+Resident native publication now admits an independent original-source control
+grant on creation and exact confirmed-Message recovery. An owner created without
+campaign governance can Refresh or Rebind through its same source custodian,
+without selecting a policy governor or promotion authority. Governed owners keep
+their complete original governor/operator and recovery-inventory requirements.
+The existing quiet window, one-operation allowance, original source budget,
+independent Stop and final helper/human/publication checks remain authoritative.
+Paired checkpoint export retains the actual frozen successor on success,
+refusal or Stop, including after the independent declaration files disappear.
+
+Only an explicitly admitted source-control selection defers creation's early
+epoch-zero precheck restriction. Its selected epoch is checked against the
+original owner after the window, including a separately selected qualification's
+successor, before numerical work. The loader checks the first Message and
+supported mode before model reads; direct callers repeat admission before owner
+startup. Recovered control retains the exact confirmed continuation and original
+numerical snapshot through source rebinding and before committing the next intent.
+
+Regression definitions use the full command path without governor files for
+Refresh/Rebind, Message/Finish handoffs, exact prechecks, fresh human decisions,
+cached retries and paired recovery. Causal cases cover stale epochs, source
+failure, independent Stop between rebind and certification and early mode/custody
+refusals. Independent production, regression and contract source reviews found no
+remaining blocker. The execution workspace disconnected during final integration;
+reviewed source was reconstructed from the exact published base and retained
+contents, with production and registration blob identities checked independently.
+
+Required RCH formatting, compilation, tests, Clippy and complete qualification
+remain pending because the runner is unavailable. FA-073, FA-134 and FA-142
+remain in progress; no execution or production gate closes.
+
 ## 2026-12-07 · Continue an original topology-bound native release after Hold
 
 Single-request and resident native topology services now admit the original

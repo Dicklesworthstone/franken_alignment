@@ -555,7 +555,9 @@ where
     )?;
     governor::check_publication(selected_governor, publication)?;
     requalification::check_mode(after, credibility)?;
-    profile::validate_mode(&config, &entries, reviewer_profile, mode)?;
+    profile::validate_mode_with_control(&config, &entries, reviewer_profile, mode,
+        selected_operator.filter(|selected|
+            retention.topology.is_some() && selected.is_topology_control()))?;
     if let Some(accounting) = accounting {
         accounting.check_mode(mode)?;
         if credibility.is_some() {

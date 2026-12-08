@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-07 · Independently control resident native topology through creation and recovery
+
+Allow original native topology owners without campaign governance to use their
+finite Refresh/Rebind grant. Keep the original quiet Message boundary, source
+spending, exact continuation, one-use opportunity, independent Stop and paired
+successor retention. Existing governed owners retain all campaign and promotion
+requirements. Compare selected actor prechecks with the actual post-control
+epoch before inference, allowing valid Rebind disclosures while refusing stale
+ones. New command-level regression definitions cover publication, anchored
+recovery, fresh human keys, exact retries, source loss, Stop and admission
+boundaries. Required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-07 · Continue held native publication under original topology custody
 
 Admit paid successor-review convening for the same topology-bound native Message

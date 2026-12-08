@@ -109,6 +109,19 @@ impl Selection {
 
     /// Only the explicitly selected resident mediated Message opens this opportunity.
     /// Ordinary native constructors continue to reject topology-control grants.
+    pub(super) fn new_topology(
+        settings: shared::Settings,
+        generation: u64,
+    ) -> Result<Self, String> {
+        if generation == 0 || settings.topology_control.is_none() {
+            return Err("native topology control requires its complete explicit selection".into());
+        }
+        settings.check_generated_topology_operator()?;
+        Ok(Self { settings, generation, governed: false, topology_control: true })
+    }
+
+    /// Campaign-governed control retains its separate promotion payment and
+    /// governor custody; the independent constructor cannot supply either.
     pub(super) fn new_governed_topology(
         settings: shared::Settings,
         generation: u64,
@@ -132,6 +145,15 @@ impl Selection {
 
     pub(super) fn read_governed(path: &Path, generation: u64) -> Result<Self, String> {
         Self::new_governed(shared::Settings::read(path)?, generation)
+    }
+
+    pub(super) fn read_mediated(path: &Path, generation: u64) -> Result<Self, String> {
+        let settings = shared::Settings::read(path)?;
+        if settings.topology_control.is_some() {
+            Self::new_topology(settings, generation)
+        } else {
+            Self::new(settings, generation)
+        }
     }
 
     pub(super) fn read_mediated_governed(path: &Path, generation: u64) -> Result<Self, String> {
@@ -175,8 +197,13 @@ impl Selection {
             return Err(USAGE.into());
         }
         if self.topology_control {
-            self.settings.check_governed_generated_topology_operator()?;
-            self.settings.check_generated_topology_host(config, actor, reviewer, &[])?;
+            if self.governed {
+                self.settings.check_governed_generated_topology_operator()?;
+                self.settings.check_generated_topology_host(config, actor, reviewer, &[])?;
+            } else {
+                self.settings.check_generated_topology_operator()?;
+                self.settings.check_independent_generated_topology_host(config, actor, reviewer, &[])?;
+            }
         } else if self.governed {
             self.settings.check_governed_generated_operator()?;
         } else {
@@ -232,8 +259,12 @@ impl Selection {
         driver: &FileSupervisedDriver,
         deadline: &Deadline,
     ) -> Result<shared::Service, String> {
-        if self.topology_control {
+        if self.topology_control && self.governed {
             shared::Service::start_generated_governed_topology(
+                &self.settings, actor, port, driver, self.generation, deadline,
+            )
+        } else if self.topology_control {
+            shared::Service::start_generated_topology(
                 &self.settings, actor, port, driver, self.generation, deadline,
             )
         } else if self.governed {

@@ -16,12 +16,12 @@ pub(super) fn check_selection(
             Err("native topology selection lost its explicit original-source grant".into())
         } else { Ok(()) };
     };
-    if !operator.is_topology_control() || !operator.is_governed() || !has_governor
+    if !operator.is_topology_control() || operator.is_governed() != has_governor
         || !has_topology || first != Release::Message
         || matches!(mode, Mode::ContinueGeneration | Mode::AfterMessage(0))
         || (mode == Mode::Create && control.pause_after_sampled_draws != 0)
     {
-        return Err("native topology control requires the first governed Message with original topology custody, either creation at draw zero or explicit confirmed-Message recovery at its exact retained draw boundary".into());
+        return Err("native topology control requires the first explicitly selected Message with original topology custody and complete selected governance, either creation at draw zero or confirmed-Message recovery at its exact retained draw boundary".into());
     }
     Ok(())
 }

@@ -11,7 +11,7 @@ use super::super::{anchors as native_history, evaluation as native_evaluation, e
 use fa_reference::action::ElapsedTick;
 use std::{collections::BTreeSet, io::Write, path::{Path, PathBuf}};
 
-pub(super) const USAGE: &str = "resident native topology requires --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; recovery also requires --history-anchor INPUT and exactly one of --continue-generation or --after-message REQUEST; complete native publication profiles and per-entry exact prechecks are retained; optional --operator-profile OPERATOR and --tower-generation NONZERO select one finite observation/admission-Stop service; optional --credibility-activation CAPSULE requires --after-message and excludes live evaluation; optional --andon SETTINGS and --evaluator-profile PEER retain feed, snapshot and bounded producer catch-up contracts, exclude held-out qualification, and require --evaluation-recovery FLOORS on recovery; independent governance requires --governor-profile GOVERNOR, --operator-profile OPERATOR and --tower-generation NONZERO, plus --recovery-requirements COMPLETE_INVENTORY on recovery";
+pub(super) const USAGE: &str = "resident native topology requires --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; recovery also requires --history-anchor INPUT and exactly one of --continue-generation or --after-message REQUEST; complete native publication profiles and per-entry exact prechecks are retained; optional --operator-profile OPERATOR and --tower-generation NONZERO select finite observations, admission Stop, paid held-review convening or original-topology control; topology control requires the first Message at its exact quiet creation or confirmed-Message boundary; optional --credibility-activation CAPSULE requires --after-message and excludes live evaluation; optional --andon SETTINGS and --evaluator-profile PEER retain feed, snapshot and bounded producer catch-up contracts, exclude held-out qualification, and require --evaluation-recovery FLOORS on recovery; independent governance requires --governor-profile GOVERNOR, --operator-profile OPERATOR and --tower-generation NONZERO, plus --recovery-requirements COMPLETE_INVENTORY on recovery";
 
 struct Options {
     profile: PathBuf,
@@ -167,6 +167,19 @@ impl Selection {
             .or_else(|| self.governance.as_ref().map(|selected| &selected.operator))
     }
 
+    pub(super) fn topology_control(&self) -> Option<&operator::Selection> {
+        self.selected_operator().filter(|selected| selected.is_topology_control())
+    }
+
+    /// The entire first release is known before any recipe/model is loaded.
+    /// A source-control grant cannot make Finish or pending work a quiet cut.
+    pub(super) fn check_control_selection(&self, mode: Mode, first: super::Release)
+        -> Result<(), String>
+    {
+        super::live_topology::check_selection(mode, first, true,
+            self.selected_operator(), self.governance.is_some())
+    }
+
     fn reserve_inputs(&mut self, paths: &[&Path]) -> Result<(), String> {
         self.check_files(paths)?;
         self.inputs.extend(paths.iter().map(|path| path.to_path_buf()));
@@ -205,7 +218,7 @@ impl Selection {
         }
         if let Some(operator) = &self.operator {
             evaluation.check_topology_paths(&[operator.path.as_path(), operator.selected.settings.socket.as_path()])?;
-            self.topology.check_services(Some(&operator.selected), None, Some(&evaluation))?;
+            self.topology.check_resident_services(Some(&operator.selected), None, Some(&evaluation))?;
         }
         self.inputs.extend(retained_inputs);
         self.evaluation = Some(evaluation);
@@ -239,7 +252,7 @@ impl Selection {
         -> Result<(), String>
     {
         self.topology.check(config, actor, peers, Some(&self.history))?;
-        self.topology.check_services(self.operator.as_ref().map(|selected| &selected.selected),
+        self.topology.check_resident_services(self.operator.as_ref().map(|selected| &selected.selected),
             precheck, self.evaluation.as_ref())?;
         self.history.check(config, &[(actor, precheck)], peers,
             self.selected_operator(), mode.is_recovery())?;

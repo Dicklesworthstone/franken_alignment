@@ -184,6 +184,28 @@ impl Selection {
         precheck: Option<&exact_precheck::Selection>,
         evaluation: Option<&evaluation::Selection>,
     ) -> Result<(), String> {
+        self.check_services_selected(selected_operator, precheck, evaluation, false)
+    }
+
+    /// Resident control must carry the constructor's explicit source-control
+    /// selection. The resident scheduler independently validates its quiet
+    /// first Message; a single-request service never opens that opportunity.
+    pub(super) fn check_resident_services(
+        &self,
+        selected_operator: Option<&operator::Selection>,
+        precheck: Option<&exact_precheck::Selection>,
+        evaluation: Option<&evaluation::Selection>,
+    ) -> Result<(), String> {
+        self.check_services_selected(selected_operator, precheck, evaluation, true)
+    }
+
+    fn check_services_selected(
+        &self,
+        selected_operator: Option<&operator::Selection>,
+        precheck: Option<&exact_precheck::Selection>,
+        evaluation: Option<&evaluation::Selection>,
+        resident: bool,
+    ) -> Result<(), String> {
         if let Some(selected) = selected_operator {
             let settings = &selected.settings;
             if selected.is_governed()
@@ -194,9 +216,10 @@ impl Selection {
                 || settings.policy_promotion.is_some()
                 || settings.credibility_promotion.is_some()
                 || settings.stream_reset.is_some()
-                || settings.topology_control.is_some()
+                || (settings.topology_control.is_some()
+                    && !(resident && selected.is_topology_control()))
             {
-                return Err("single native topology supervision accepts only observation, explicit admission Stop, original paid held-review convening and Andon-window grants".into());
+                return Err("native topology supervision requires original observation, admission-Stop, paid held-review or accounted Andon-window grants; source control requires its explicitly selected resident Message workflow".into());
             }
             if settings.andon_window.is_some() && evaluation.is_none() {
                 return Err("native topology Andon-window registration requires independently selected accounting and evaluator profiles".into());

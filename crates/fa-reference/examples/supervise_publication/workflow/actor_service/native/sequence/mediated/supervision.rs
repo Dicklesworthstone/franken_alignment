@@ -13,17 +13,24 @@ impl Standalone {
         -> Result<Self, String>
     {
         source.check_files(&[path])?;
-        let selected = operator::Selection::read(path, generation)?;
-        source.topology.check_services(Some(&selected), None, source.evaluation.as_ref())?;
+        let selected = operator::Selection::read_mediated(path, generation)?;
+        source.topology.check_resident_services(Some(&selected), None, source.evaluation.as_ref())?;
         let endpoint = selected.settings.socket.as_path();
         source.check_files(&[endpoint])?;
         let mut inputs = source.custody_inputs(config, None);
         inputs.push(path);
         check_endpoint_inputs(&[selected.settings.socket.clone()], &inputs)?;
+        if let Some(control) = &selected.settings.topology_control {
+            inputs.push(endpoint);
+            source.check_files(&control.input_paths())?;
+            selected.check_topology_paths(&inputs)?;
+            control.prepare(config, &inputs)?;
+        }
         Ok(Self { path: path.to_path_buf(), selected })
     }
 
     pub(super) fn check_files(&self, paths: &[&Path]) -> Result<(), String> {
+        self.selected.check_topology_paths(paths)?;
         check_endpoint_inputs(&[self.selected.settings.socket.clone()], paths)
     }
 }
@@ -37,7 +44,12 @@ impl Selection {
         inputs.extend([config.store.as_path(), config.source.path()]);
         inputs.extend(self.inputs.iter().map(PathBuf::as_path));
         inputs.extend(self.credibility.as_deref());
-        if let Some(operator) = &self.operator { inputs.push(&operator.path); }
+        if let Some(operator) = &self.operator {
+            inputs.push(&operator.path);
+            if let Some(control) = &operator.selected.settings.topology_control {
+                inputs.extend(control.input_paths());
+            }
+        }
         if let Some(governance) = &self.governance {
             inputs.extend([governance.paths.governor.as_path(), governance.paths.operator.as_path()]);
             inputs.extend(governance.paths.requirements.as_deref());

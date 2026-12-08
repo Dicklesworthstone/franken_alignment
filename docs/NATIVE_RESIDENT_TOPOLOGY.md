@@ -41,6 +41,13 @@ remain in force across every release. A new actor precheck does not renew them.
 Policy promotion retains the separate governor and paid operator contract below;
 other unsupported mutation grants refuse before startup.
 
+The standalone operator may also select one independently paid
+[topology-control opportunity](LIVE_TOPOLOGY_CONTROL.md#select-the-live-native-resident-service)
+before the first Message on creation or at an exact recovered confirmed-Message
+boundary. Refresh and Rebind operate on the original source custodian and its
+remaining budget. This selection requires no campaign governor; an originally
+governed owner retains its complete governor and recovery contract.
+
 Each actor precheck starts after its original generated Message or prepared
 Finish is available, and retires before helper/human review. Queries inspect the
 exact original intent without sampling, refreshing evidence or changing history.
@@ -56,6 +63,13 @@ service never rewrites an expected epoch. A stale selection can leave an already
 acknowledged recovery/source transition, whose actual terminal history and
 checkpoint are retained; it cannot start another generation or emit a new actor
 reference.
+
+When a creation profile explicitly selects that topology-control opportunity,
+its first precheck may select the expected epoch after Rebind. The service
+defers only the early creation epoch-zero check, then compares the profile with
+the actual original owner after the quiet window and before inference. A stale
+epoch fails there even if the source transition succeeded. Ordinary creation
+without this explicit opportunity retains the early epoch-zero requirement.
 
 Admission reserves every future precheck profile and endpoint against the
 complete schedule, operator/evaluator/governor contracts, original and current
@@ -156,13 +170,15 @@ compilation, syntax/format qualification and execution remain pending.
 
 ### Control the original source before generation
 
-A newly created governed sequence may select one zero-draw `topology_control`
+A newly created sequence may select one zero-draw `topology_control`
 opportunity in its original operator profile. After initial certification and
 before the first Message starts generation, the same operator can request a
 Refresh or select an independently frozen successor. Rebind and fresh
 certification occur on separate turns with independent Stop between them.
 Only verified completion releases generation. Later Message/Finish entries
 retain the consumed opportunity, numerical owner and original source spending.
+The independently selected grant is available with or without campaign
+governance. Governed owners retain their separate promotion payment and governor.
 
 The paired checkpoint retains the actual frozen successor after success,
 refusal or Stop. Optional evaluator and governor callbacks wait during the quiet
@@ -216,11 +232,12 @@ The service regressions exercise three real actor/reviewer exchanges, loss of th
 
 ## Refresh or rebind topology after a confirmed Message
 
-An independently governed recovered suffix can select one original-source
+A recovered suffix can independently select one original-source
 control opportunity at its first remaining Message. The configured cumulative
 sampled-draw boundary must exactly match the paused original decoder after its
-confirmed predecessor. Complete policy/campaign recovery requirements and paired
-v2 source/history custody remain mandatory. Creation still selects draw zero;
+confirmed predecessor. Paired v2 source/history custody remains mandatory;
+originally governed owners additionally retain the complete policy/campaign
+recovery requirements and fresh independent governor. Creation still selects draw zero;
 Finish-only suffixes and interrupted-generation continuation do not select this
 window. See [the recovered native topology command](LIVE_TOPOLOGY_CONTROL.md#recover-a-native-message-boundary)
 for admission, retained spending and Stop behavior. Fresh source certification
