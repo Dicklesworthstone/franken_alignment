@@ -1,5 +1,54 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-07 · Settle original native topology receipts with paired custody
+
+The explicit [`reconcile-receipts` command](docs/NATIVE_RECEIPT_RECONCILIATION.md)
+now selects a recorded native Message or exact Finish predecessor under its
+original raw recipe and independently retained history/topology pair. The
+complete publication contract, effective policy, guard inventory, recovery
+floors and optional marginal or joint Andon accounting remain binding. Direct
+policy replacement uses an explicit receipt-recovery requirements schema;
+campaign-governed history retains its original complete campaign selection.
+Historical settlement needs the original numerical assets but reads no live
+evidence or next-topology source and acquires no publication role.
+
+Both sealed topology recovery wrappers consume the same reconstructed machine
+and exclusive store through the existing fixed Fence/Time/Sweep replacement.
+They validate the original request and exact source cut before the clock or
+mutation. The immutable result contains the acknowledged actor observation,
+snapshot and paired history/source checkpoint. Original endpoint receipts
+determine settlement; missing or expired receipt evidence cannot establish
+nonexecution. Executed and unresolved liabilities keep their charges; a genuine
+nonexecution receipt follows the original settlement's budget rules. Numerical
+position, sampling and work history and source expenditure are retained.
+
+A separate consumed receipt cursor permits explicit checkpoint repair from the
+old pair across only an unchanged cut or exactly one Fence/Time/Sweep suffix.
+An existing suffix receives canonical equality and durability confirmation
+without another clock, event or replacement. It adapts only the topology
+availability explained by that suffix, retains or strengthens all independent
+floors, and exposes no live finalizer. Both archive exports are attempted before
+late deadline or response failures. The command's report distinguishes the
+acknowledged reference transaction from its selected actor outcome and preserves
+Unknown, unresolved attempt IDs and each export's status.
+
+Five core regression definitions exercise real reviewed and dispatched native
+Unknown outcomes with and without an actual endpoint execution, unchanged
+numerical/source work, exact zero-event confirmation, pre-clock selection and
+stale-cut refusals, injected Stage/DirectorySync failures, canonical
+substitution, ordinary-capacity exhaustion and stronger-floor/unrelated-suffix
+refusal. Seven command regression definitions cover Message/Finish and
+ordinary/Andon outcomes, genuine endpoint expiry and lost retention, full
+feed/wait/snapshot/joint publication requirements, direct policy and campaign
+inventory, changed selections and hard-link aliases, interrupted canonical
+writes, late archive collisions and response/deadline failures followed by exact
+repair. Independent core and command source review found no remaining blocker;
+these source definitions do not establish execution evidence.
+
+Required RCH formatting, compilation, tests, Clippy and complete qualification
+remain pending because the required runner is unavailable. FA-014 and FA-073
+remain in progress; no execution or production gate closes.
+
 ## 2026-12-07 · Control an original native topology source without campaign governance
 
 Resident native publication now admits an independent original-source control

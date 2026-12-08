@@ -276,11 +276,18 @@ retry its same retained case after repair; numerical work, finite grants, human
 approval and final topology checks retain their original owners.
 
 Native historical recovery retains full publication contracts through
+[original receipt reconciliation](docs/NATIVE_RECEIPT_RECONCILIATION.md),
 [terminal Unknown abandonment](docs/DURABLE_UNKNOWN_ABANDONMENT.md#native-generated-publications)
 and [offline policy comparison](docs/TOWER_POLICY_REPLAY.md#compare-native-history-without-reopening-publication).
 Feed, freshness, snapshot and qualification requirements remain binding, as do
 the independently selected current policy and guards. These commands preserve
-numerical spending and effect charges without reopening publication.
+numerical spending and original effect liabilities without reopening publication;
+any liability release requires the original settlement evidence.
+Explicit receipt reconciliation can settle an uncertain native Message or
+Finish from the original endpoint's retained result while preserving paired
+history and topology custody. Missing evidence keeps the outcome uncertain;
+exact checkpoint recovery can retain an already acknowledged settlement without
+another clock, sweep or effect. Required RCH qualification remains pending.
 
 The [resident native publication service](docs/RESIDENT_NATIVE_PUBLICATION.md)
 now connects multiple generated Messages and an optional explicit Finish through

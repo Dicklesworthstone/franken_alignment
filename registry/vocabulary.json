@@ -251,6 +251,16 @@
       "note": "The native publication adapter separately grants original-receipt reconciliation, original undispatched-request cancellation and explicit Unknown disposition. Actions cancel_undispatched and abandon_unknown require their own live grants and full acknowledged predecessors; omitted action preserves reconciliation. Exact retry custody is scoped to the original live grant. Uncertain-effect disposition retains the charge and does not establish execution or resume a stream."
     },
     {
+      "verb": "reconcile-receipts",
+      "layer": "L5",
+      "class": "mutation",
+      "authority": "operator-held original native recovery profile and independent history/topology custody",
+      "idempotency": "original request at exact retained cut; explicit checkpoint repair accepts only unchanged cut or one Fence/Time/Sweep successor",
+      "cost_class": "bounded original numerical/history replay plus three ordinary events; acknowledged checkpoint confirmation adds no events",
+      "response": "Knowledge<ActorOutcome> with independently retained acknowledged history/topology pair",
+      "note": "supervise_publication historical native Resolve adapter. Complete original recipe, publication, policy, topology and optional accounting guards precede its sole clock and fixed Fence/Time/Sweep. It queries original endpoint receipts without another generation, review, approval or send. Unknown remains charged without settlement evidence. The immutable result issues no live roles; paired source expenditure survives with topology unavailable. Explicit --recover-receipt-checkpoint confirms only the original exact successor without another clock or sweep, and does not attribute the journal-wide Sweep to the selected request."
+    },
+    {
       "verb": "verify",
       "layer": "L6",
       "class": "read",

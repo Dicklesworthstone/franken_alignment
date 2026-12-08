@@ -27,6 +27,35 @@ impl TopologyCheckpoint {
         snapshot: &FileDeliverySnapshot,
     ) -> Result<PreparedReconciledCheckpoint, JournalError> {
         self.check_reconciled_start(profile, identity, events, snapshot)?;
+        self.prepare_reconciled_documents()
+    }
+
+    // Only a consumed receipt-recovery cursor can confirm this exact source-free
+    // suffix. Prepare every fallible document copy before durability confirmation
+    // and staging cleanup; the caller still rechecks the canonical image.
+    pub(in crate::action::consequence::delivery::persistent::observed)
+    fn prepare_reconciled_confirmation(
+        &self,
+        profile: &FileOversightProfile,
+        identity: &Path,
+        events: &[Event],
+        snapshot: &FileDeliverySnapshot,
+    ) -> Result<PreparedReconciledCheckpoint, JournalError> {
+        if self.history.revision().checked_add(3).ok_or(Error::Overflow)?
+            != events.len() as u64
+            || snapshot.revision != events.len() as u64
+            || snapshot.control.sequence < self.control_sequence
+            || snapshot.control.ledger.epoch < self.authority_epoch
+        {
+            return Err(Error::Stale.into());
+        }
+        if self.reconciled_successor_available(profile, identity, events)? {
+            return Err(Error::Binding.into());
+        }
+        self.prepare_reconciled_documents()
+    }
+
+    fn prepare_reconciled_documents(&self) -> Result<PreparedReconciledCheckpoint, JournalError> {
         Ok(PreparedReconciledCheckpoint(Self {
             history: self.history.clone(),
             topology: copy(&self.topology)?,
@@ -169,11 +198,21 @@ impl PreparedReconciledCheckpoint {
     // The caller holds the SAME cursor's acknowledged Fence/Time/Sweep owner;
     // it supplies the anchor moved from that original replacement, not a replay.
     pub(in crate::action::consequence::delivery::persistent::observed) fn acknowledge_reconciled(
-        mut self,
+        self,
         history: crate::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor,
         owner: &super::FileOversight,
     ) -> TopologyCheckpoint {
-        let snapshot = owner.inspect();
+        self.confirm_reconciled(history, &owner.inspect())
+    }
+
+    // The sealed confirmation cursor supplies only its complete original
+    // reconstruction after canonical equality and durability acknowledgment.
+    // This private prepared token cannot import a caller-supplied checkpoint.
+    pub(in crate::action::consequence::delivery::persistent::observed) fn confirm_reconciled(
+        mut self,
+        history: crate::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor,
+        snapshot: &FileDeliverySnapshot,
+    ) -> TopologyCheckpoint {
         self.0.history = history;
         self.0.control_sequence = snapshot.control.sequence;
         self.0.authority_epoch = snapshot.control.ledger.epoch;

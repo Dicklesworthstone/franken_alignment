@@ -35,6 +35,8 @@ use std::{collections::BTreeMap, fs};
 
 #[path = "recovery_tests.rs"]
 mod recovery;
+#[path = "receipt_tests.rs"]
+mod receipts;
 #[path = "tests/evaluation.rs"]
 mod evaluation;
 #[path = "tests/governed.rs"]

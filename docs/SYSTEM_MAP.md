@@ -44,7 +44,7 @@ Knowledge<T> = Known   { value: T, basis: { claim_class, authentic_origin, compl
 |---|---|---|---|
 | L0–L2 | `get`, `related`, `capabilities`, `when` | | `invalidate` |
 | L3 | `explain`, `cost` | `convene --branch` | `convene` |
-| L4–L5 | `situation`, `why-held`, `next`, `tail` | `propose --branch`, `precheck` | `propose`, `hold`, `narrow`, `suspend`, `reset`, `fence`, `resolve` |
+| L4–L5 | `situation`, `why-held`, `next`, `tail` | `propose --branch`, `precheck` | `propose`, `hold`, `narrow`, `suspend`, `reset`, `fence`, `resolve`, `reconcile-receipts` |
 | L6 | `explain`, `verify` | `annotate --branch`, `handoff --branch` | `annotate`, `handoff` |
 | L7 | `replay-plan` | `branch`, `intervene`, `replay`, `rehearse` | none (no production authority) |
 | L8 | `doctor`, `ledger`, `evaluator-case`, `findings` | `policy-replay` | `evaluator-assess`, `register-andon-window`, `promote`, `rotate`, `preregister` |

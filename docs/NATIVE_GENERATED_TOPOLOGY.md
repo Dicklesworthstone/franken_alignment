@@ -320,6 +320,11 @@ reference and receipt are retained without reading live evidence or next-source
 files, resampling, refreshing time or starting helper/human review. Recorded
 Dispatching or Unknown requests refuse this receipt path and retain the exact
 Fence pair for explicit recovery; the service does not silently reconcile them.
+Use the separate [native receipt reconciliation command](NATIVE_RECEIPT_RECONCILIATION.md)
+to resolve the original endpoint result under the complete selected contracts.
+Its sealed Fence/Time/Sweep finalizer retains the corresponding source/history
+pair without issuing a live owner. Explicit checkpoint recovery can confirm
+that exact visible successor after an interrupted archive export.
 
 On creation or anchored recovery, add both `--andon ANDON_PROFILE` and `--evaluator-profile EVALUATOR_PROFILE` to retain the original independent evaluator alongside the topology observer. The selected accounting identity, windows and optional joint policy belong to the same first image. After the final review, the evaluator can discover and label its case under the original time and candidate limits. The topology checkpoint and history anchor include that assessment. Evaluation profiles and the evaluator socket must have separate paths from all topology inputs and outputs.
 

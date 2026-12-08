@@ -22,8 +22,10 @@ use crate::action::consequence::delivery::persistent::observed::{
     BaseEvent, Event,
     consistency::ConsistencyEvent,
     guarded::mediated::{
-        FileMediatedRoles, FileTopologyRequirement, generated::{check_campaigns, check_publication},
+        FileMediatedRoles, FileTopologyRequirement,
+        generated::{FileGeneratedReceiptTopologyRecovery, check_campaigns, check_publication, receipt},
     },
+    stream::generated::checked::source::FileReconciledGeneratedReceipt,
 };
 
 /// Sealed original generated-source reconstruction with independently selected
@@ -212,6 +214,48 @@ impl FileMediatedAndonGeneratedSourceRecovery {
     ) -> Result<FileAbandonedHistory, JournalError> {
         self.check_ready()?;
         self.inner.finish_topology_abandonment(request, saved)
+    }
+
+    /// Preserve the complete original Andon/window, evaluator, policy, native
+    /// and topology contract through one receipt-only Fence/Time/Sweep. Exact
+    /// request and source custody pass before clock or mutation. No live role,
+    /// source refresh, numerical resume, effect send or replenished budget escapes.
+    pub fn finish_reconciled_receipt_with_checkpoint<F>(self, request: u64, generation: u64,
+        expected: &TextGenerationRequest, finish_after: Option<u64>, saved: &TopologyCheckpoint,
+        clock: F) -> Result<FileReconciledGeneratedReceipt, JournalError>
+    where F: FnOnce() -> crate::action::ElapsedTick {
+        self.check_ready()?;
+        self.inner.finish_reconciled_receipt_with_checkpoint(
+            request, generation, expected, finish_after, saved, clock,
+        )
+    }
+
+    /// Restrict the unreplayed accounted owner to one original source cut or
+    /// its exact Fence/Time/Sweep successor. Only this consumed receipt wrapper
+    /// adjusts availability; independent floors and every accounting guard stay
+    /// enforced. No live evaluator, governor or topology role can be recovered.
+    pub fn require_receipt_checkpoint(mut self, saved: &TopologyCheckpoint, request: u64,
+        generation: u64, expected: &TextGenerationRequest, finish_after: Option<u64>)
+        -> Result<FileGeneratedReceiptTopologyRecovery, JournalError>
+    {
+        self = self.require_recovery_reserve(RecoveryReserve::terminal())?;
+        let progress = self.progress();
+        let reconciled = receipt::prepare(&self.inner, progress,
+            &mut self.topology, &mut self.expected.base.minimum, saved)?;
+        Ok(FileGeneratedReceiptTopologyRecovery::accounted(
+            self, saved, request, generation, expected, finish_after, reconciled,
+        ))
+    }
+
+    pub(in crate::action::consequence::delivery::persistent::observed::guarded)
+    fn confirm_reconciled_receipt_with_checkpoint(self, request: u64, generation: u64,
+        expected: &TextGenerationRequest, finish_after: Option<u64>, saved: &TopologyCheckpoint)
+        -> Result<FileReconciledGeneratedReceipt, JournalError>
+    {
+        self.check_ready()?;
+        self.inner.confirm_reconciled_receipt_with_checkpoint(
+            request, generation, expected, finish_after, saved,
+        )
     }
 
     /// Compare the entire retained current-policy corpus after the selected

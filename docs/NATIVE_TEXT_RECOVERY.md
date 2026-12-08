@@ -6,6 +6,13 @@ It retains complete independently selected graph and guard requirements through
 the same numerical reconstruction and sole recovery Fence. The ordinary
 openers below keep their existing contracts.
 
+For a recorded topology-bound Message or Finish with an uncertain delivery,
+[explicit native receipt reconciliation](NATIVE_RECEIPT_RECONCILIATION.md)
+consumes that reconstruction into the original fixed Fence/Time/Sweep
+transaction. Its immutable result retains paired history/source custody and
+the original numerical spending. Endpoint evidence determines settlement;
+the command acquires no publication role and sends no effect again.
+
 The [evaluated topology composition](NATIVE_GENERATED_TOPOLOGY.md#retain-independent-evaluation-and-andon-accounting)
 also retains the original independent evaluator and complete marginal or joint
 Andon contract. It uses the same native reconstruction with independently

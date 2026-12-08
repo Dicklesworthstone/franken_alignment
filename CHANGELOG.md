@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-07 · Reconcile original native topology publication receipts
+
+Add explicit `reconcile-receipts` recovery for an original generated Message or
+Finish. Complete native, publication, policy, topology and optional accounting
+checks precede the existing single Fence/Time/Sweep transaction. Actual endpoint
+evidence can settle the original liability without another generation, review,
+approval or send. Missing evidence retains uncertainty and its charge. The
+immutable result preserves paired history/source custody and original spending;
+it returns no live roles. Explicit checkpoint recovery can confirm the exact
+already visible transaction after an interrupted export without another clock
+or event. New core and command regression definitions cover actual endpoint
+outcomes, original contracts, storage failure, paired retention and exact repair.
+Required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-07 · Independently control resident native topology through creation and recovery
 
 Allow original native topology owners without campaign governance to use their

@@ -167,6 +167,7 @@
       "verbs": [
         "propose",
         "resolve",
+        "reconcile-receipts",
         "fence",
         "tail",
         "stop-fleet"

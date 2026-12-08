@@ -31,6 +31,8 @@ mod recipe;
 mod recovery;
 #[path = "native/recovery_requirements.rs"]
 mod recovery_requirements;
+#[path = "native/reconciliation.rs"]
+pub(super) mod reconciliation;
 #[path = "native/sequence.rs"]
 mod sequence;
 #[path = "native/topology.rs"]

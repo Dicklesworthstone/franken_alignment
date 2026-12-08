@@ -486,7 +486,20 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence/evaluation/predictive.rs",
         "docs/NATIVE_GENERATED_TOPOLOGY.md",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/abandonment.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/abandonment/publication.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/abandonment/publication.rs",
+        "docs/NATIVE_RECEIPT_RECONCILIATION.md",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source/recovery/receipt.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/receipt.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/receipt_tests.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/driver/topology/checkpoint/reconciled.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/generated/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/requirements.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/fixture.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/failures.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/publication.rs"
       ]
     },
     {
@@ -2189,7 +2202,20 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/creation.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/recovery.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/admission.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/admission.rs",
+        "docs/NATIVE_RECEIPT_RECONCILIATION.md",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source/recovery/receipt.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/receipt.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/receipt_tests.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/driver/topology/checkpoint/reconciled.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/generated/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/requirements.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/fixture.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/failures.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/publication.rs"
       ]
     },
     {

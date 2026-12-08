@@ -20,7 +20,10 @@ mod learned;
 mod multi;
 #[path = "actor_service/native.rs"]
 mod native;
-pub(crate) use native::{NativePolicyReplay, abandonment::command as abandon_native_unknown};
+pub(crate) use native::{
+    NativePolicyReplay, abandonment::command as abandon_native_unknown,
+    reconciliation::command as reconcile_native_receipts,
+};
 #[path = "actor_service/operator.rs"]
 mod operator;
 #[path = "actor_service/policy_recovery.rs"]

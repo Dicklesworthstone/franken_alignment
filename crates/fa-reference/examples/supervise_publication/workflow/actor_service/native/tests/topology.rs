@@ -565,6 +565,9 @@ mod publication;
 mod abandonment;
 pub(super) use abandonment::{POLICY as DIRECT_POLICY, replaced_policy_history};
 
+#[path = "topology/reconciliation.rs"]
+mod reconciliation;
+
 pub(super) fn write_supervisor(root: &Root, config: &Config) -> PathBuf {
     let supervisor = root.0.join("supervisor.json");
     let template = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/supervised_publication.json"));

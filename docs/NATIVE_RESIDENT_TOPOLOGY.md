@@ -15,6 +15,14 @@ Use the same [native topology profile formats](NATIVE_GENERATED_TOPOLOGY.md) as 
 
 The service preflights all scheduled endpoints and recipe/asset paths against archive destinations. A source failure after the recovery Fence retains the acknowledged history and source checkpoint for a corrected invocation. Terminal Stop takes the same sealed recovery path. Healthy completion or refusal retains the pair after the last action. Uncertain storage cannot export a stale checkpoint.
 
+When an original release remains `Dispatching` or `Unknown`, use
+[explicit native receipt reconciliation](NATIVE_RECEIPT_RECONCILIATION.md) with
+its exact recipe and independently retained history/source pair. It can confirm
+the original endpoint result without another generation or publication. A
+missing receipt retains uncertainty. The resulting pair preserves source
+spending and withdraws topology eligibility; a subsequent resident invocation
+still needs its independently selected recovery and certification contract.
+
 ## Scheduled prechecks and independent supervision
 
 A version-two native sequence can independently select an exact

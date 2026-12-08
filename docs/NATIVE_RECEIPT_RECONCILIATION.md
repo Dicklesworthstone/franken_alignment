@@ -1,0 +1,167 @@
+# Reconcile original native publication receipts
+
+An original topology-bound native Message or Finish can retain a charged
+`Dispatching` or `Unknown` liability after its endpoint has already recorded the
+effect. The explicit `reconcile-receipts` command reconstructs that original
+history and queries its endpoint receipts. It returns the selected original
+actor outcome and retains the acknowledged history and topology checkpoint.
+
+This implements the existing Resolve contract in plan sections 8.2–8.5 and
+16.4. It preserves the external-control boundary and the separation between
+recovered computation and external effects described by FI-A02 and FI-I03.
+Numerical replay verifies the original history; it does not start a new
+generation, review, approval or publication.
+
+## Select the original request and custody
+
+```sh
+supervise_publication reconcile-receipts CONFIG REQUEST_ID \
+  --native-text ORIGINAL_RECIPE \
+  --topology-profile RECOVER_TOPOLOGY_V2 \
+  --history-anchor history-before.bin \
+  --retain-history-anchor history-after.bin
+```
+
+The topology profile uses the existing `fa.mediated-submit/2` format. Its input
+source checkpoint must match the independently retained input history anchor;
+its checkpoint destination is the new paired source output. Both output paths
+must be independently retained, new paths. Archive, authority-store, recipe,
+asset and evidence paths retain the original canonical-path and inode checks.
+The live source and next-topology files need not be available for historical
+receipt reconciliation.
+
+`REQUEST_ID` selects an already recorded actor request. The complete native
+recipe must match its original generation, generation revision and completed
+text intent. An explicit Finish additionally selects its exact preceding
+confirmed Message:
+
+```sh
+supervise_publication reconcile-receipts CONFIG FINISH_REQUEST_ID \
+  --native-text ORIGINAL_RECIPE --finish-after-message MESSAGE_REQUEST_ID \
+  --topology-profile RECOVER_TOPOLOGY_V2 \
+  --history-anchor history-before.bin \
+  --retain-history-anchor history-after.bin
+```
+
+The original Finish validator checks the predecessor's executed receipt, target
+version and cumulative published prefix. An absent request, changed recipe or
+incorrect predecessor cannot create a replacement request.
+
+Select every original publication and recovery requirement explicitly:
+
+| Option | Contract retained |
+| --- | --- |
+| `--publication-profile PROFILE` | Original witnesses, producer feed, bounded freshness, snapshot fallback and eligible held-out joint publication selection. |
+| `--andon PROFILE --evaluation-recovery FLOORS` | Original marginal or joint Andon protocol, windows, policy and independently selected evaluation floors. |
+| `--recovery-requirements REQUIREMENTS` | Exact effective policy, campaign inventory when present, other guard requirements and monotone recovery floors. |
+
+A governed history uses `fa.native-recovery-requirements/1`. A history with a
+direct policy replacement and explicitly absent campaign governance uses
+`fa.native-receipt-requirements/1`, with `guards.campaigns` set to `null` and the
+complete effective policy and floors. Omitting or weakening a recorded guard
+does not select a different recovery path. The bootstrap policy stays in
+`CONFIG`; the independent requirements select the effective recovered policy.
+
+## One original settlement transaction
+
+The sealed native cursor verifies the same original numerical, source,
+publication, policy, topology and optional accounting history. Before the clock
+or any mutation, its finalizer validates the exact recorded request and prepares
+the matching source checkpoint. It then moves the original reconstructed
+machine and locked store into the existing fixed transaction:
+
+1. **Fence** withdraws old authority and current topology eligibility.
+2. **Time** records the one supplied trusted elapsed tick.
+3. **Sweep** queries original endpoint receipts and eligible expiry seals.
+
+These three events are acknowledged in one canonical replacement. They require
+ordinary remaining journal capacity; terminal-only Stop reserve cannot fund
+them. The complete native history is not replayed again to perform these steps.
+The clock is called once after complete replay and admission. Canonical bytes
+are checked before that clock and again before staging cleanup and replacement.
+
+The returned result contains the original `Knowledge<ActorOutcome>` and its
+immutable acknowledged custody. It exposes no live owner, source reader, helper,
+human reviewer or publication permit. The successor topology checkpoint retains
+the same source documents, checks, reserved bytes and last source operation. Its
+graph is unavailable following Fence. A later live service must satisfy its
+own recovery and fresh-certification requirements.
+
+| Original endpoint evidence | Result of the existing settlement rules |
+| --- | --- |
+| Retained executed receipt | The original request may become confirmed executed; the effect is not sent again. |
+| Retained nonexecution receipt or eligible atomic expiry seal | The original request may become confirmed not executed, with only the original settlement's permitted budget release. |
+| No receipt before the execution deadline | The liability remains Unknown and charged. |
+| Receipt retention has expired | Uncertainty remains; an expired receipt is not evidence that the effect did not happen. |
+
+The sweep can inspect other pending liabilities in the same original journal.
+The command reports the selected request's outcome and lists remaining
+Dispatching, Unknown and IrrecoverablyUnknown attempt IDs; it does not assert
+that all other requests settled. Numerical position, sampled draws, acknowledged work,
+source expenditure and previous helper work retain their original histories.
+Physical historical replay can consume computation again; no exactly-once CPU
+claim is made.
+
+The JSON report uses `fa.native-reconciled-receipt-result/1`. Its outer
+`knowledge` describes the acknowledged reference transaction, with
+`authentic_origin: unknown` and `source_truth: not_established`. The nested
+`actor_response` uses the original actor wire encoder and preserves the
+selected receipt's own Known or Unknown basis. Revision, epoch, charged units,
+execution count and unresolved attempt IDs describe that same acknowledged cut.
+Separate `history_anchor_retained` and `topology_checkpoint_retained` fields
+report each archive export; one successful export does not count as a complete
+pair. An unresolved selected receipt produces the report and an unsuccessful
+command result. The report supplies no authority.
+
+## Recover custody after an interrupted export
+
+An acknowledged replacement survives a later deadline, archive-export failure
+or response-write failure. The command attempts both paired archive exports
+before reporting those late failures. It never retries the effect to obtain a
+cleaner response.
+
+When the old independently retained pair is still available, select explicit
+checkpoint recovery and fresh output destinations:
+
+```sh
+supervise_publication reconcile-receipts CONFIG REQUEST_ID \
+  --native-text ORIGINAL_RECIPE --recover-receipt-checkpoint \
+  --topology-profile RECOVER_TOPOLOGY_WITH_FRESH_OUTPUT \
+  --history-anchor history-before.bin \
+  --retain-history-anchor repaired-history.bin
+```
+
+This restricted mode accepts the unchanged original cut or exactly one
+`Fence → Time → Sweep` suffix. At an unchanged cut it performs the original
+single settlement. At the exact visible successor it confirms canonical
+storage and exports the pair without another clock, event or replacement.
+An unrelated suffix, changed source work or divergent history refuses.
+
+The suffix proves source custody through that transaction. Sweep records no
+triggering request identity, so confirmation reports the selected original
+request at the acknowledged cut without claiming that request initiated the
+earlier sweep. The selected native request and full recovery requirements are
+still verified. Neither an archive nor its import authenticates its external
+origin or protects against joint rollback of all independently retained copies.
+
+## Failure and verification boundaries
+
+One monotonic invocation budget covers intake, every original replay event and
+the Ready boundary. Deadline expiry before finalization changes no history. A
+late deadline reports the acknowledged cut and retains available outputs. A
+single synchronous replay event or storage barrier can exceed that budget; the
+command makes no hard latency guarantee.
+
+Incomplete replay, changed canonical bytes, wrong original request, mismatched
+source/history custody, insufficient ordinary capacity and failed persistence
+return no acknowledged receipt candidate or live authority. A storage error can
+leave a complete replacement visible; only subsequent exact recovery can
+confirm it. The existing `serve-open` path keeps its conservative refusal for
+uncertain native topology receipts; this separate command supplies explicit
+settlement without broadening live operator grants.
+
+Regression definitions cover original endpoint outcomes, retained charges and
+numerical work, full contract selection, paired export and exact repair. These
+are source definitions, not execution evidence. Required RCH formatting,
+compilation, runtime tests, Clippy and complete qualification remain pending
+because the required runner is unavailable. FA-014 and FA-073 remain open.

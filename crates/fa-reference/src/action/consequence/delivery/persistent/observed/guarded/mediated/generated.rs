@@ -1,5 +1,7 @@
 //! Native source-bound generation with the original independently held topology.
 //! One first image, one anchored numerical replay and one original recovery fence.
+pub(in crate::action::consequence::delivery::persistent::observed::guarded) mod receipt;
+pub use receipt::FileGeneratedReceiptTopologyRecovery;
 use crate::action::consequence::delivery::persistent::{
     abandonment::FileAbandonRequest,
     observed::{driver::topology::checkpoint::TopologyCheckpoint, guarded::recovery::FileAbandonedHistory},
@@ -27,7 +29,8 @@ use crate::action::consequence::delivery::persistent::observed::{
     shutdown::recovery::FileAdmissionStoppedHistory,
     stream::generated::checked::source::{
         self, FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
-        FileGeneratedSourceRecoveryStatus, GeneratedSourceProfile, GeneratedSourcePublication,
+        FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedReceipt,
+        GeneratedSourceProfile, GeneratedSourcePublication,
         evaluation::FileGeneratedEvaluationConfig,
     },
 };
@@ -358,6 +361,51 @@ impl FileMediatedGeneratedSourceRecovery {
     ) -> Result<FileAbandonedHistory, JournalError> {
         self.check_ready()?;
         self.inner.finish_topology_abandonment(request, saved)
+    }
+
+    /// Settle only original endpoint receipts after complete selected native and
+    /// topology replay. The exact request recipe and source cut pass before the
+    /// single clock, cleanup and original Fence/Time/Sweep replacement. Return
+    /// immutable paired custody, never live roles or another effect send.
+    /// Missing or expired receipts remain unknown and charged. This requires
+    /// ordinary three-event capacity; terminal reserve cannot fund settlement.
+    pub fn finish_reconciled_receipt_with_checkpoint<F>(self, request: u64, generation: u64,
+        expected: &TextGenerationRequest, finish_after: Option<u64>, saved: &TopologyCheckpoint,
+        clock: F) -> Result<FileReconciledGeneratedReceipt, JournalError>
+    where F: FnOnce() -> crate::action::ElapsedTick {
+        self.check_ready()?;
+        self.inner.finish_reconciled_receipt_with_checkpoint(
+            request, generation, expected, finish_after, saved, clock,
+        )
+    }
+
+    /// Consume an unreplayed original cursor into receipt-only source custody.
+    /// Only the exact saved cut or its one Fence/Time/Sweep suffix is admitted.
+    /// The restricted result can confirm an already visible settlement without
+    /// another clock or append, but cannot finalize into live authority.
+    pub fn require_receipt_checkpoint(mut self, saved: &TopologyCheckpoint, request: u64,
+        generation: u64, expected: &TextGenerationRequest, finish_after: Option<u64>)
+        -> Result<FileGeneratedReceiptTopologyRecovery, JournalError>
+    {
+        self = self.require_recovery_reserve(RecoveryReserve::terminal())?;
+        let progress = self.progress();
+        let reconciled = receipt::prepare(&self.inner, progress,
+            &mut self.expected.topology, &mut self.expected.oversight.minimum, saved)?;
+        Ok(FileGeneratedReceiptTopologyRecovery::mediated(
+            self, saved, request, generation, expected, finish_after, reconciled,
+        ))
+    }
+
+    // Only the restricted receipt cursor calls this; it cannot release a live
+    // owner after adapting availability for an already acknowledged suffix.
+    fn confirm_reconciled_receipt_with_checkpoint(self, request: u64, generation: u64,
+        expected: &TextGenerationRequest, finish_after: Option<u64>, saved: &TopologyCheckpoint)
+        -> Result<FileReconciledGeneratedReceipt, JournalError>
+    {
+        self.check_ready()?;
+        self.inner.confirm_reconciled_receipt_with_checkpoint(
+            request, generation, expected, finish_after, saved,
+        )
     }
 
     /// Compare the entire retained current-policy corpus after the selected
