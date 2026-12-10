@@ -1,6 +1,8 @@
 //! Settle an original native receipt without reopening a live actor or source.
 #[path = "reconciliation/requirements.rs"]
 mod requirements;
+#[path = "reconciliation/plain.rs"]
+mod plain;
 
 use super::super::andon_settings;
 use super::{
@@ -36,7 +38,7 @@ use fa_reference::action::{
 };
 use std::{collections::BTreeMap, io::Write, path::Path, time::{Duration, Instant}};
 
-const USAGE: &str = "usage: supervise_publication reconcile-receipts CONFIG REQUEST_ID --native-text RECIPE --topology-profile V2_PROFILE --history-anchor INPUT --retain-history-anchor NEW_OUTPUT [--publication-profile PROFILE] [--andon PROFILE --evaluation-recovery FLOORS] [--recovery-requirements REQUIREMENTS] [--finish-after-message PREVIOUS_REQUEST] [--recover-receipt-checkpoint]";
+const USAGE: &str = "usage: supervise_publication reconcile-receipts CONFIG REQUEST_ID --native-text RECIPE --history-anchor INPUT --retain-history-anchor NEW_OUTPUT (--topology-profile V2_PROFILE | --recovery-requirements REQUIREMENTS) [--publication-profile PROFILE] [--andon PROFILE --evaluation-recovery FLOORS] [--recovery-requirements REQUIREMENTS] [--finish-after-message PREVIOUS_REQUEST] [--recover-receipt-checkpoint]";
 
 struct Options<'a> {
     paths: BTreeMap<&'a str, &'a Path>,
@@ -91,8 +93,10 @@ fn options(args: &[String]) -> Result<Options<'_>, String> {
         }
         at += 2;
     }
-    if !["--native-text", "--topology-profile", "--history-anchor", "--retain-history-anchor"]
+    if !["--native-text", "--history-anchor", "--retain-history-anchor"]
         .iter().all(|key| selected.paths.contains_key(key))
+        || (!selected.paths.contains_key("--topology-profile")
+            && !selected.paths.contains_key("--recovery-requirements"))
         || selected.paths.contains_key("--andon")
             != selected.paths.contains_key("--evaluation-recovery")
         || selected.after == Some(selected.request)
@@ -166,6 +170,9 @@ where F: FnOnce() -> ElapsedTick {
         else { Err("native receipt reconciliation deadline reached".to_owned()) }
     };
     checkpoint()?;
+    if !paths.contains_key("--topology-profile") {
+        return plain::run(args, &selected, &config, clock, &mut checkpoint, output);
+    }
     let mut protected = vec![
         ProtectedInput::resolve(&config.store)?,
         ProtectedInput::resolve(config.source.path())?,

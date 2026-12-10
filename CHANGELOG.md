@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-10 · Reconcile plain and accounted native receipts from the command line
+
+Extend `reconcile-receipts` with an explicitly anchored native route without
+topology. Require complete independent recovery requirements and the original
+accounting documents when installed. Retain acknowledged history before late
+response/deadline failures, report transaction acknowledgment separately from
+the original actor outcome, and repair exact history custody without repeating
+the transaction or effect. Seven command regressions cover positive native
+Message/Finish outcomes, preserved prefixes, refusal boundaries and interrupted
+export. Required RCH compilation
+and runtime qualification remain pending.
+
 ## 2026-12-10 · Add guarded native receipt settlement and exact history repair
 
 Expose consumed ordinary and independently accounted native recovery finalizers

@@ -505,7 +505,9 @@
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/generated_recovery.rs",
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/generated.rs",
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests.rs",
-        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs"
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain/tests.rs"
       ]
     },
     {
@@ -976,7 +978,11 @@
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source/recovery/plain_receipt.rs",
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/generated.rs",
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests.rs",
-        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs"
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain/tests.rs",
+        "docs/NATIVE_RECEIPT_RECONCILIATION.md"
       ],
       "founding_ideas": [
         "FI-I03",
@@ -3043,7 +3049,11 @@
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/generated_recovery.rs",
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/generated.rs",
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests.rs",
-        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs"
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain/tests.rs",
+        "docs/NATIVE_RECEIPT_RECONCILIATION.md"
       ],
       "founding_ideas": [
         "FI-A08",

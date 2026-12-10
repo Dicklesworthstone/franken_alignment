@@ -1,5 +1,32 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-10 · Expose guarded native receipt recovery to operators
+
+`reconcile-receipts` now accepts an original native history without topology.
+That route requires the complete independent `--recovery-requirements` document
+and a retained history anchor. Original Andon histories also require their
+selected accounting and evaluation-recovery documents. Effective policy, guard
+inventory, publication selection and independent floors stay binding; omitted
+accounting or topology cannot be silently downgraded.
+
+The command consumes the new sealed receipt cursor and retains the acknowledged
+history before late response or deadline errors. Its separate
+`fa.native-reconciled-history-result/1` report distinguishes the acknowledged
+Fence/Time/Sweep transaction from the original actor's own Known or Unknown
+outcome. Explicit checkpoint repair confirms only the unchanged cut or the
+exact existing transaction, without another clock, append, generation or effect.
+No live actor, reviewer or evaluator is acquired for settlement.
+
+Seven command regression functions define plain/accounted native Message and
+Finish execution and missing receipt outcomes, exact recipe and predecessor
+selection, preserved cumulative prefixes and numerical work, complete
+guard/accounting requirements, repair, response and deadline failures, and an
+archive destination collision after admission. The existing topology receipt
+route retains its paired-custody contract. Source review and whitespace checks
+completed; required RCH formatting, compilation, runtime tests and complete
+qualification remain pending because the runner and Rust toolchain are absent.
+FA-014, FA-026 and FA-105 remain in progress.
+
 ## 2026-12-10 · Reconcile original guarded native receipts without topology
 
 The original source-bound native recovery cursors now have consumed receipt
