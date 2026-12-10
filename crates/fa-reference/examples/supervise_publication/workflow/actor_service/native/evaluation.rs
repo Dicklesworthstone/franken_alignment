@@ -215,6 +215,16 @@ impl Selection {
         self.evaluate_only
     }
 
+    /// A live grant can only promote the joint policy installed by this
+    /// original evaluated bootstrap or independently selected recovery. It
+    /// cannot upgrade marginal accounting or historical-only evaluation.
+    pub(super) fn check_credibility_promotion(&self) -> Result<(), String> {
+        if self.evaluate_only || self.settings.joint.is_none() {
+            return Err("native helper-weight promotion requires the original joint evaluation/Andon profile and live evaluator".into());
+        }
+        Ok(())
+    }
+
     /// All audiences, credentials, paths and declared modes are checked before
     /// a clock, exclusive listener, store creation or native numerical operation.
     pub(super) fn check(
@@ -237,6 +247,9 @@ impl Selection {
             publication.check_native_evaluation()?;
         }
         let (operator, precheck, history) = services;
+        if operator.is_some_and(|selected| selected.settings.credibility_promotion.is_some()) {
+            self.check_credibility_promotion()?;
+        }
         let history = history.ok_or(USAGE)?;
         if history.output().is_none() || history.input().is_some() != open {
             return Err(USAGE.into());

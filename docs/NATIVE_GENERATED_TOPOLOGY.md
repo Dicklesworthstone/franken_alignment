@@ -354,7 +354,8 @@ successor pair for a later recovery.
 
 This single-request composition excludes governor, resident-sequence selections
 and fresh credibility activation. Its independently selected operator supports
-observations, admission Stop, original paid held-review convening and Andon-window registration as
+observations, admission Stop, original paid held-review convening, Andon-window
+registration and explicitly funded joint-qualified credibility promotion as
 described below. The resident
 [held-out recovery command](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification)
 supplies that explicit qualification lifecycle. The complete grammar rejects unsupported selections
@@ -397,9 +398,26 @@ source custody cannot open that successor; an admitted failed operation stays
 spent. The same original grant spans resident releases and reconnects. See
 [the held-review contract](HELD_REVIEW_CONVENING.md).
 
-Other mutations, including reconciliation, cancellation, abandonment, narrowing,
-policy or credibility promotion, stream reset and
-topology changes, continue to require their separately supported workflows.
+An explicit `credibility_promotion` grant can promote helper influence through
+this same native owner when independent live evaluation and the original joint
+Andon policy are selected. The original operator profile must fund numerical
+replay. Missing evaluation, a marginal-only policy, historical evaluation mode
+or missing replay funding refuses before owner startup. This is the existing
+joint-qualified promotion: the operator cannot supply replacement labels, reset
+lifetime accounting, replace the decoder or install a new joint policy.
+
+The existing promotion port checks the complete current predecessor before it
+spends its finite mutation grant. An entered attempt retains its original work
+charge even when qualification fails. Exact retries return the original receipt
+without another mutation. Promotion preserves prior effects and numerical work,
+withdraws the old authority cut and leaves later publication dependent on fresh
+source evidence, helper review and independent human approval. The original
+source custodian retains the new history/authority floors with its cumulative
+source expenditure. One operator allowance spans resident releases.
+
+Other mutations, including live reconciliation, cancellation, abandonment,
+narrowing, policy promotion, stream reset and topology changes, continue to
+require their separately supported workflows.
 Selecting an unsupported grant refuses before the owner is opened; the service
 does not silently discard it. Receipt-only recovery continues to admit
 observation grants alone.

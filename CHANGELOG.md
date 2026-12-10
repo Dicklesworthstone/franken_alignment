@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-10 · Connect native topology to original joint-qualified helper promotion
+
+Admit the existing paid helper-weight promotion grant on topology-bound native
+services only with independent live evaluation and the original joint Andon
+policy. Reject missing joint evidence and historical evaluation before owner
+startup. Preserve the original numerical replay budget, one-use mutation,
+complete predecessor, cumulative accounting and source custody. Later releases
+retain fresh source, helper and human requirements; exact retries do not create
+another promotion. Required RCH compilation and runtime qualification remain
+pending.
+
 ## 2026-12-10 · Reconcile plain and accounted native receipts from the command line
 
 Extend `reconcile-receipts` with an explicitly anchored native route without

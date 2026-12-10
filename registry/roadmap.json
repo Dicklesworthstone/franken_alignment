@@ -2233,7 +2233,11 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/fixture.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/failures.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/publication.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/publication.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/evaluation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/credibility.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/credibility.rs"
       ]
     },
     {
@@ -3053,7 +3057,12 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain/tests.rs",
-        "docs/NATIVE_RECEIPT_RECONCILIATION.md"
+        "docs/NATIVE_RECEIPT_RECONCILIATION.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/evaluation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/credibility.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/credibility.rs"
       ],
       "founding_ideas": [
         "FI-A08",
@@ -4252,7 +4261,11 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/creation.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/recovery.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/topology_control/admission.rs",
-        "docs/LIVE_TOPOLOGY_CONTROL.md"
+        "docs/LIVE_TOPOLOGY_CONTROL.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/evaluation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/credibility.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/credibility.rs"
       ],
       "founding_ideas": [
         "FI-A06"

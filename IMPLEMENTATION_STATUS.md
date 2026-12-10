@@ -1,5 +1,35 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-10 · Promote original native topology helper credibility
+
+The topology-bound native service admits its original paid helper-weight
+promotion grant when independent live evaluation and the original joint Andon
+policy are selected. Both direct service admission and evaluation preflight
+reject a missing or marginal-only policy and historical-only evaluation before
+numerical loading or owner startup. The existing generated operator still
+requires its finite numerical replay budget; no new promotion mechanism or
+replacement policy is introduced.
+
+Promotion remains attached to the original owner, native decoder, independently
+labeled accounting and source custodian. The existing complete-predecessor and
+one-operation rules distinguish an unentered stale request from an entered,
+charged qualification attempt. Exact retries preserve the original receipt.
+Retained topology/history custody carries the resulting authority floor and
+cumulative source expenditure. Subsequent publication still requires fresh
+source evidence, helper review and independent human approval.
+
+Four admission regressions define permitted single/resident services and the
+missing-joint, missing-funding, historical-only, recorded-only and custody-alias
+refusals. A positive resident regression uses actual helper/evaluator subprocess
+entrypoints, independently labeled native Messages, stale-predecessor refusal,
+paid promotion, exact retry, retained custody and a fresh human decision on
+recovered Finish. These are source definitions, not execution evidence.
+
+The implementation and regression definitions remain subject to the required
+RCH gate. This workspace has no RCH runner or Rust toolchain; compilation,
+formatting, runtime tests, Clippy and complete qualification are not claimed.
+FA-073, FA-105 and FA-134 remain in progress with their original acceptance.
+
 ## 2026-12-10 · Expose guarded native receipt recovery to operators
 
 `reconcile-receipts` now accepts an original native history without topology.

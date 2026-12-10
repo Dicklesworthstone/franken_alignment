@@ -175,9 +175,10 @@ impl Selection {
         evaluation.check_topology_paths(&paths)
     }
 
-    /// Observation, independently paid admission Stop, held-review convening and
-    /// original Andon-window registration operate on this same owner. Window
-    /// authority requires separately selected accounting before owner creation.
+    /// Observation, independently paid admission Stop, held-review convening,
+    /// Andon-window registration and joint-qualified helper-weight promotion
+    /// operate on this same owner. Evaluation and its original joint policy
+    /// remain independently selected before numerical reads or owner creation.
     pub(super) fn check_services(
         &self,
         selected_operator: Option<&operator::Selection>,
@@ -214,15 +215,20 @@ impl Selection {
                 || settings.abandonment.is_some()
                 || settings.narrowing.is_some()
                 || settings.policy_promotion.is_some()
-                || settings.credibility_promotion.is_some()
                 || settings.stream_reset.is_some()
                 || (settings.topology_control.is_some()
                     && !(resident && selected.is_topology_control()))
             {
-                return Err("native topology supervision requires original observation, admission-Stop, paid held-review or accounted Andon-window grants; source control requires its explicitly selected resident Message workflow".into());
+                return Err("native topology supervision requires original observation, admission-Stop, paid held-review, accounted Andon-window or joint-qualified helper-weight grants; source control requires its explicitly selected resident Message workflow".into());
             }
             if settings.andon_window.is_some() && evaluation.is_none() {
                 return Err("native topology Andon-window registration requires independently selected accounting and evaluator profiles".into());
+            }
+            if settings.credibility_promotion.is_some() {
+                let evaluation = evaluation.ok_or(
+                    "native topology helper-weight promotion requires independently selected joint accounting and evaluator profiles",
+                )?;
+                evaluation.check_credibility_promotion()?;
             }
         }
         let endpoints = selected_operator

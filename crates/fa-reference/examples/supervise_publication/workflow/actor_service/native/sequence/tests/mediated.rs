@@ -179,3 +179,6 @@ mod qualification;
 
 #[path = "mediated/supervision.rs"]
 mod supervision;
+
+#[path = "mediated/credibility.rs"]
+mod credibility;

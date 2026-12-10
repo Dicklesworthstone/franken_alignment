@@ -46,6 +46,14 @@ approval, followed by the original final topology check. An original paid Andon-
 independently selected accounting and evaluator. The same authenticated operator
 listener, disclosure allowances, connection counters and invocation deadline
 remain in force across every release. A new actor precheck does not renew them.
+An explicitly funded credibility-promotion grant additionally requires the
+original joint Andon policy and live independent evaluator. It uses the same
+paid numerical replay and one-use promotion port as the native supervisor;
+missing joint evidence cannot be replaced by marginal helper scores. The same
+operator/evaluator and original source custodian survive the sequence, while a
+new release still needs fresh source evidence, helper review and human approval.
+Exact promotion retries preserve the original receipt and spent allowance. See
+[the native promotion contract](NATIVE_GENERATED_TOPOLOGY.md#inspect-stop-and-precheck-the-original-topology-supervised-owner).
 Policy promotion retains the separate governor and paid operator contract below;
 other unsupported mutation grants refuse before startup.
 
