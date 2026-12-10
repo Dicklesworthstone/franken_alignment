@@ -1,5 +1,38 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-10 · Reconcile original guarded native receipts without topology
+
+The original source-bound native recovery cursors now have consumed receipt
+finalizers for an explicitly selected recorded Message or Finish. Ordinary
+`FileGuardedGeneratedSourceRecovery` and independently accounted
+`FileAndonGeneratedSourceRecovery` retain their complete original guard,
+current-policy, protocol, window and floor checks. The raw numerical recovery
+cursor exposes no public settlement bypass. Operator-command integration is a
+separate increment; this change supplies the guarded core API.
+
+The same exclusively locked numerical reconstruction enters the existing
+Fence/Time/Sweep transaction. It reads no live evidence, performs no fresh
+generation or send, and returns only an immutable actor observation, snapshot
+and acknowledged history anchor. A matching endpoint receipt can confirm the
+original execution. Only original proof of nonexecution may release a charge;
+missing or expired receipt retention preserves Unknown and its liability.
+
+Explicit checkpoint repair accepts only the unchanged independent anchor or
+one exact Fence/Time/Sweep suffix. An existing suffix is checked against the
+canonical bytes and durability-confirmed without another clock, append or
+replacement. Unrelated suffixes, changed recipes, topology/accounting downgrade,
+stale cuts and stronger unsatisfied floors refuse before finalization. The
+snapshot and history remain sensitive operator evidence; transaction
+acknowledgment is distinct from the selected actor's outcome.
+
+Seven core regression functions define ordinary/accounted execution and missing
+receipt cases, original expiry and retention loss, complete selection and guard
+refusals, exact repair, injected Stage/DirectorySync failure and canonical
+substitution. Independent source review found no blocking issue. Required RCH
+formatting, compilation, runtime tests, Clippy and complete qualification remain
+pending: this workspace has no RCH runner or Rust toolchain. FA-014, FA-026 and
+FA-105 retain their original in-progress acceptance.
+
 ## 2026-12-07 · Settle original native topology receipts with paired custody
 
 The explicit [`reconcile-receipts` command](docs/NATIVE_RECEIPT_RECONCILIATION.md)

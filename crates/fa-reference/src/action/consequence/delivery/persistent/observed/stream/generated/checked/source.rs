@@ -19,7 +19,7 @@ pub mod evaluation;
 mod recovery;
 pub use recovery::{
     FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
-    FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedReceipt,
+    FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedHistory, FileReconciledGeneratedReceipt,
 };
 
 /// The complete publication selection, not a flag that can drop a joint policy.

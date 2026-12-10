@@ -499,7 +499,13 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/fixture.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/failures.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/publication.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/reconciliation/publication.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source/recovery/plain_receipt.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/generated_recovery.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/generated.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs"
       ]
     },
     {
@@ -964,7 +970,13 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/governor/andon.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/governor/andon/recovery.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/recovery_requirements.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/history/governed.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/history/governed.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source/recovery.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source/recovery/plain_receipt.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/generated.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs"
       ],
       "founding_ideas": [
         "FI-I03",
@@ -3024,7 +3036,14 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/waiting.rs",
         "docs/LIVE_ANDON_WINDOW_REGISTRATION.md",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/topology.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/topology_andon.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/topology_andon.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source/recovery.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/source/recovery/plain_receipt.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/generated_recovery.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/evaluation/andon/generated.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs"
       ],
       "founding_ideas": [
         "FI-A08",

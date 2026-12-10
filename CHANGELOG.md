@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-10 · Add guarded native receipt settlement and exact history repair
+
+Expose consumed ordinary and independently accounted native recovery finalizers
+for the original recorded Message or Finish. Reuse the existing fixed
+Fence/Time/Sweep transaction and preserve exact guards, numerical state,
+accounting, effects and uncertain charges. Return immutable outcome/history
+custody with no live role. Explicit repair confirms an already visible exact
+transaction without another clock, append or effect. Seven core regression
+functions cover positive settlement, missing evidence, expiry, guard boundaries,
+failed replacement and exact repair. Operator-command wiring is separate;
+required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-07 · Reconcile original native topology publication receipts
 
 Add explicit `reconcile-receipts` recovery for an original generated Message or

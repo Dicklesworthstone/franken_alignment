@@ -8,20 +8,23 @@ use super::{
     FileOversight, FileOversightProfile, FileOversightRoles, FileRecoveryRequirements,
     JournalError, anchored::FileHistoryAnchor,
 };
-use crate::Error;
+use crate::{Error, action::ElapsedTick};
 use crate::action::consequence::{
     delivery::persistent::FileDeliverySnapshot,
     gate::containment::session::policy::Policy,
     policy_campaign::{PolicyReplayReport, ReplayLimits},
 };
-use crate::action::consequence::activation::monitor::decoder::sampled::generation::tokenizer::ByteBpe;
+use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
+    text::TextGenerationRequest, tokenizer::ByteBpe,
+};
 use crate::action::consequence::delivery::StopRequest;
 use crate::action::consequence::delivery::persistent::observed::{
     decoder::FileDecoderConfig,
     shutdown::recovery::FileAdmissionStoppedHistory,
     stream::generated::checked::source::{
         FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
-        FileGeneratedSourceRecoveryStatus, GeneratedSourceProfile, GeneratedSourcePublication,
+        FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedHistory,
+        GeneratedSourceProfile, GeneratedSourcePublication,
     },
 };
 use std::{fmt, path::Path};
@@ -164,6 +167,54 @@ impl FileGuardedGeneratedSourceRecovery {
         let (profile, events, _) = self.inner.guarded_history();
         self.expected.check(profile, machine, events)?;
         Ok(())
+    }
+
+
+    /// Reconcile the original native Message or Finish through one acknowledged
+    /// Fence/Time/Sweep, then release only immutable receipt/history custody.
+    /// The selected anchor must cover the entire current cut. Exact recipe,
+    /// guard, current-policy and floor checks precede the clock and cleanup;
+    /// accounted recovery also retains its independent protocol and windows.
+    /// Missing receipts keep their original Unknown outcome and charge.
+    pub fn finish_reconciled_receipt_with_anchor<F>(
+        self,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+        clock: F,
+    ) -> Result<FileReconciledGeneratedHistory, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
+        self.check_ready()?;
+        self.inner.finish_unmediated_receipt(
+            request, generation, expected, finish_after, false, clock,
+        )
+    }
+
+    /// Explicitly repair receipt custody after an interrupted transaction or
+    /// export. Accept only the unchanged independent anchor or exactly one
+    /// Fence/Time/Sweep suffix. An existing suffix is durability-confirmed
+    /// without another clock call, append, replacement, inference or send.
+    /// Sweep has no triggering request identity: the returned observation is
+    /// for the independently selected historical request, not proof that this
+    /// request originally triggered the confirmed transaction.
+    pub fn finish_reconciled_receipt_checkpoint<F>(
+        self,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+        clock: F,
+    ) -> Result<FileReconciledGeneratedHistory, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
+        self.check_ready()?;
+        self.inner.finish_unmediated_receipt(
+            request, generation, expected, finish_after, true, clock,
+        )
     }
 
     /// Dispose of the selected charged Unknown without issuing a live role.

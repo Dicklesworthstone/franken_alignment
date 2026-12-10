@@ -45,6 +45,8 @@ mod governed;
 mod publication;
 #[path = "tests/unmediated_abandonment.rs"]
 mod unmediated_abandonment;
+#[path = "tests/unmediated_receipt.rs"]
+mod unmediated_receipt;
 
 #[allow(dead_code)]
 mod fixtures {

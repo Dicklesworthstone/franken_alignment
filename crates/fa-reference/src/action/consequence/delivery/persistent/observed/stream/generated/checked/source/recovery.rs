@@ -2,6 +2,8 @@
 //! Each event uses the original reducer; no partial owner or role escapes.
 mod receipt;
 pub use receipt::FileReconciledGeneratedReceipt;
+mod plain_receipt;
+pub use plain_receipt::FileReconciledGeneratedHistory;
 use crate::action::consequence::delivery::persistent::{
     abandonment::FileAbandonRequest,
     observed::{driver::topology::checkpoint::TopologyCheckpoint, guarded::recovery::FileAbandonedHistory},
