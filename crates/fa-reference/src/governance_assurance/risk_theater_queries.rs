@@ -404,11 +404,8 @@ impl QueryEngine {
         let mut andon_openings = self.andon_openings.clone();
         let mut coverage_predecessors = self.coverage_predecessors.clone();
         if let Some(policy) = self.policy.extended() {
-            let withdrawn = identities.iter().filter_map(|(id, record)| {
-                (!active.contains_key(id)).then_some(record)
-            });
             families.extend(extended::evaluate(
-                policy, &records, withdrawn, self.policy.evaluation_owner(),
+                policy, &records, &identities, self.policy.evaluation_owner(),
                 &mut andon_openings, &mut coverage_predecessors,
             )?);
         }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-10 · Preserve Andon terminal history across source correction
+
+Bind each original incident and closure across exact evidence withdrawals, check
+historical causal links and select the latest original disposition. Reject
+replacement identities and reopening without changing the prior frontier;
+preserve valid withdrawal/restoration, explicit incompleteness and unaffected
+positive findings. Update the independent offline oracle and add causal
+regression definitions. Source, grammar and whitespace checks completed;
+required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-10 · Connect native topology to original joint-qualified helper promotion
 
 Admit the existing paid helper-weight promotion grant on topology-bound native

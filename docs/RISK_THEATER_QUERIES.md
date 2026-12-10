@@ -169,6 +169,22 @@ Fresh incorrect openings and any currently observed earlier crossing still
 refuse, and missing prerequisites cannot hide conflicting or reopened
 dispositions.
 
+The accepted identities also preserve each window's one original incident and
+each incident's one original closure. Withdrawing an incident, closure or
+disposition cannot free its place for another identity, change the closure mode,
+or make a later Open observation lawful. Known historical causal links are
+checked even when their source records are currently withdrawn. An exact
+withdrawal followed by restoration remains permitted; a contradictory new
+identity refuses the entire candidate frontier without changing its predecessor.
+
+The latest disposition is selected from the accepted history by occurrence and
+address. If that exact observation is unavailable, an older Open or duplicate
+Closed observation cannot replace it. Missing original incident or closure
+records likewise keep the family incomplete. Earlier nonselected dispositions
+and unused authorizations need not remain live when an independent complete
+terminal proof survives. Unaffected incidents keep their supported findings;
+historical records never supply a withdrawn address to a current proof.
+
 This private, history-derived provenance is staged with the whole source
 boundary and committed only after all predicates and kernel checks succeed.
 Replaying the complete accepted source history reconstructs it; a failed boundary
@@ -270,6 +286,17 @@ relation's arithmetic and retractions; it is not an independent oracle for the
 semantic predicates and cannot detect an omission shared by their supplied inputs.
 
 ## Verification boundary
+
+The 2026-12-10 terminal-history increment adds public regression definitions for
+exact withdrawal/restoration, forbidden reopening and replacement incident or
+closure identities, latest-disposition selection, historical causal conflicts,
+unaffected positive proofs, atomic refusal and accepted-history replay. The
+offline Andon oracle independently folds the original identities and checks
+planted replacements and false completeness claims. Source review, Rust grammar
+parsing and whitespace checks were performed. The required RCH command stopped
+before Cargo because `rch` is absent; Rust compilation, rustfmt, Clippy and these
+new runtime cases remain unexecuted. No earlier execution result qualifies this
+changed source.
 
 Nine new public coverage-correction regression definitions exercise first,
 middle and latest transition withdrawal/restoration, unrelated-family findings,

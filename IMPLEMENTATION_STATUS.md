@@ -1,5 +1,33 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-10 · Preserve original Andon incident closure through source correction
+
+The six-family risk-theater query engine now keeps each original Andon window's
+incident and each incident's closure bound across exact source withdrawals. A
+fresh identity cannot replace the original incident or closure, change its
+recorded resolution mode, or reopen it after the terminal observations disappear
+from the active evidence projection. Known historical causal links remain
+checked, and the latest disposition comes from accepted occurrence/address
+order. A missing latest observation keeps the family incomplete rather than
+revealing an older Open or duplicate Closed state.
+
+Exact withdrawal and restoration remain supported. Missing terminal evidence
+withdraws only dependent findings; separately supported incidents stay visible.
+Earlier nonselected dispositions and unused authorizations are not additional
+proof obligations. The original bounded identity index constrains history but
+never provides withdrawn evidence. Candidate failures preserve the entire prior
+query frontier and its kernel. The offline Andon verifier independently
+reconstructs these terminal identities from accepted source history.
+
+Public regressions and independent-oracle controls define permitted correction,
+terminal replacement/reopening refusal, causal-link checks, unaffected proofs,
+atomic retry and replay. Source review, Rust grammar parsing and whitespace
+checks completed. Required RCH execution stopped before Cargo with `rch: command
+not found`; Rust compilation, rustfmt, Clippy, runtime tests and complete
+qualification remain unexecuted. FA-125 stays in progress. Authenticated native
+six-family ingestion, governed thresholds and native incident authority remain
+outside this reference correction.
+
 ## 2026-12-10 · Promote original native topology helper credibility
 
 The topology-bound native service admits its original paid helper-weight

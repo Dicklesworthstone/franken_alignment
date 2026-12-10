@@ -438,17 +438,20 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
     Ok(())
 }
 
-pub(super) fn evaluate<'a>(
+pub(super) fn evaluate(
     policy: &ExtendedQueryPolicy,
     records: &[HistoryRecord],
-    withdrawn: impl Iterator<Item = &'a HistoryRecord>,
+    identities: &BTreeMap<Address, HistoryRecord>,
     evaluation_owner: &Address,
     andon_openings: &mut AndonOpeningProvenance,
     coverage_predecessors: &mut CoveragePredecessorProvenance,
 ) -> Result<Vec<FamilyEvaluation>, QueryError> {
+    let withdrawn = identities.values().filter(|record| {
+        find_record(records, &record.address).is_none()
+    });
     Ok(vec![
         consequence_drift(policy, records, withdrawn, evaluation_owner)?,
-        andon_closures(policy, records, evaluation_owner, andon_openings)?,
+        andon_closures(policy, records, identities, evaluation_owner, andon_openings)?,
         coverage_erosion(records, coverage_predecessors)?,
     ])
 }
@@ -685,17 +688,135 @@ fn consequence_drift<'a>(
     Ok(FamilyEvaluation { family, complete, findings })
 }
 
+/// The accepted source identities constrain an incident's terminal history even
+/// when its evidence is withdrawn. They never supply live finding support.
+struct AndonHistory<'a> {
+    latest_dispositions: BTreeMap<Address, (&'a HistoryRecord, &'a IncidentDisposition)>,
+    complete: bool,
+}
+
+fn andon_history<'a>(
+    records: &[HistoryRecord],
+    identities: &'a BTreeMap<Address, HistoryRecord>,
+) -> Result<AndonHistory<'a>, QueryError> {
+    let mut incident_windows = BTreeSet::new();
+    let mut closed_incidents = BTreeSet::new();
+    let mut dispositions = BTreeMap::<Address, Vec<_>>::new();
+    let mut complete = true;
+    for record in identities.values() {
+        let HistoryFact::Andon(fact) = &record.fact else { continue; };
+        match fact {
+            AndonFact::Incident { window, opened_by } => {
+                if !incident_windows.insert(window) {
+                    return Err(QueryError::ConflictingRecord);
+                }
+                complete &= find_record(records, &record.address).is_some();
+                match identities.get(window) {
+                    Some(selected) if matches!(
+                        selected.fact, HistoryFact::Andon(AndonFact::Window { .. })
+                    ) => {}
+                    Some(_) => return Err(QueryError::InvalidReference),
+                    None => {}
+                }
+                if let Some(opening) = identities.get(opened_by) {
+                    match &opening.fact {
+                        HistoryFact::Andon(AndonFact::FalseStop { window: selected, .. })
+                            if selected == window && opening.occurred_at <= record.occurred_at => {}
+                        _ => return Err(QueryError::InvalidReference),
+                    }
+                }
+            }
+            AndonFact::Disposition { incident, state } => {
+                dispositions.entry(incident.clone()).or_default().push((record, state));
+                match identities.get(incident) {
+                    Some(selected) if matches!(
+                        selected.fact, HistoryFact::Andon(AndonFact::Incident { .. })
+                    ) && selected.occurred_at <= record.occurred_at => {}
+                    Some(_) => return Err(QueryError::InvalidReference),
+                    None => {}
+                }
+                if let IncidentDisposition::Closed { closure } = state
+                    && let Some(closed) = identities.get(closure)
+                {
+                    match &closed.fact {
+                        HistoryFact::Andon(AndonFact::Closure { incident: selected, .. })
+                            if selected == incident && closed.occurred_at <= record.occurred_at => {}
+                        _ => return Err(QueryError::InvalidReference),
+                    }
+                }
+            }
+            AndonFact::Closure { incident, mode, authorization } => {
+                if !closed_incidents.insert(incident) {
+                    return Err(QueryError::ConflictingRecord);
+                }
+                complete &= find_record(records, &record.address).is_some();
+                match identities.get(incident) {
+                    Some(selected) if matches!(
+                        selected.fact, HistoryFact::Andon(AndonFact::Incident { .. })
+                    ) && selected.occurred_at <= record.occurred_at => {}
+                    Some(_) => return Err(QueryError::InvalidReference),
+                    None => {}
+                }
+                if let Some(authorized) = identities.get(authorization) {
+                    match &authorized.fact {
+                        HistoryFact::Andon(AndonFact::Authorization {
+                            incident: selected, mode: approved,
+                        }) if selected == incident && approved == mode
+                            && authorized.occurred_at < record.occurred_at => {}
+                        _ => return Err(QueryError::InvalidReference),
+                    }
+                }
+            }
+            AndonFact::Authorization { incident, .. } => {
+                match identities.get(incident) {
+                    Some(selected) if matches!(
+                        selected.fact, HistoryFact::Andon(AndonFact::Incident { .. })
+                    ) && selected.occurred_at <= record.occurred_at => {}
+                    Some(_) => return Err(QueryError::InvalidReference),
+                    None => {}
+                }
+            }
+            AndonFact::Window { .. } | AndonFact::FalseStop { .. } => {}
+        }
+    }
+    let mut latest_dispositions = BTreeMap::new();
+    for (incident, mut chain) in dispositions {
+        chain.sort_by(|(left, _), (right, _)| {
+            (left.occurred_at, &left.address).cmp(&(right.occurred_at, &right.address))
+        });
+        for pair in chain.windows(2) {
+            let (prior, previous) = pair[0];
+            let (next, current) = pair[1];
+            if previous != current
+                && (prior.occurred_at == next.occurred_at
+                    || matches!(previous, IncidentDisposition::Closed { .. }))
+            {
+                return Err(QueryError::ConflictingRecord);
+            }
+        }
+        let latest = *chain.last().ok_or(QueryError::InvalidRecord)?;
+        complete &= find_record(records, &latest.0.address).is_some();
+        latest_dispositions.insert(incident, latest);
+    }
+    Ok(AndonHistory { latest_dispositions, complete })
+}
+
 fn andon_closures(
     policy: &ExtendedQueryPolicy,
     records: &[HistoryRecord],
+    identities: &BTreeMap<Address, HistoryRecord>,
     evaluation_owner: &Address,
     openings: &mut AndonOpeningProvenance,
 ) -> Result<FamilyEvaluation, QueryError> {
     let family = RiskTheaterFamily::AndonClosureMode;
+    // Check terminal identity and known causal history before missing live
+    // premises can short-circuit a window. Candidate identities are committed
+    // only after every predicate and kernel update succeeds.
+    let history = andon_history(records, identities)?;
     let windows: Vec<_> = records.iter().filter(|record| matches!(
         record.fact, HistoryFact::Andon(AndonFact::Window { .. })
     )).collect();
-    let mut complete = !windows.is_empty();
+    let mut complete = !windows.is_empty() && history.complete;
     let mut seen_rounds = BTreeSet::new();
     let mut by_window: BTreeMap<Address, Vec<&HistoryRecord>> = BTreeMap::new();
     let mut unavailable_windows = BTreeSet::new();
@@ -753,7 +874,6 @@ fn andon_closures(
     // selects it. An orphan reference is incomplete; an observed contradiction
     // is refused instead of being hidden by a still-open/missing disposition.
     let mut closures = BTreeSet::new();
-    let mut dispositions = BTreeMap::<Address, Vec<_>>::new();
     for record in records {
         match &record.fact {
             HistoryFact::Andon(AndonFact::Incident { window, opened_by }) => {
@@ -775,7 +895,6 @@ fn andon_closures(
                 }
             }
             HistoryFact::Andon(AndonFact::Disposition { incident, state }) => {
-                dispositions.entry(incident.clone()).or_default().push((record, state));
                 match find_record(records, incident) {
                     Some(selected) if matches!(&selected.fact, HistoryFact::Andon(AndonFact::Incident { .. }))
                         && selected.occurred_at <= record.occurred_at => {}
@@ -822,23 +941,6 @@ fn andon_closures(
                 }
             }
             _ => {}
-        }
-    }
-    // An unavailable prerequisite cannot conceal an observed reopening or
-    // conflicting same-boundary dispositions. Check every retained chain before
-    // any per-window incompleteness shortcut, including orphan source views.
-    for chain in dispositions.values_mut() {
-        chain.sort_by_key(|(record, _)| record.occurred_at);
-        let mut previous: Option<(u64, &IncidentDisposition)> = None;
-        for (record, state) in chain.iter() {
-            if let Some((sequence, prior)) = previous {
-                if (sequence == record.occurred_at && prior != *state)
-                    || (matches!(prior, IncidentDisposition::Closed { .. }) && prior != *state)
-                {
-                    return Err(QueryError::ConflictingRecord);
-                }
-            }
-            previous = Some((record.occurred_at, *state));
         }
     }
     let mut roster_closed = Vec::new();
@@ -902,10 +1004,17 @@ fn andon_closures(
         // Capture the strict prefix before any closure-mode filtering: known
         // open and evidence/policy-closed incidents need the same provenance.
         openings.retain(&incident.address, &window.address, opened_by, &stops[..=crossing_index])?;
-        let Some((disposition, state)) = dispositions.get(&incident.address).and_then(|chain| chain.last()) else {
+        let Some((disposition, state)) = history.latest_dispositions.get(&incident.address) else {
             complete = false;
             continue;
         };
+        if find_record(records, &disposition.address).is_none() {
+            // The old Open or an earlier duplicate Closed is not a substitute
+            // for the selected original latest observation. Only a live exact
+            // source may appear in the current proof.
+            complete = false;
+            continue;
+        }
         let IncidentDisposition::Closed { closure } = state else {
             // An explicitly open source observation is not a missing closure.
             if records.iter().any(|record| matches!(

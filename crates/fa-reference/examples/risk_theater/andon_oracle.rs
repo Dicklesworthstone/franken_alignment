@@ -13,6 +13,101 @@ use std::collections::{BTreeMap, BTreeSet};
 
 type Visible<'a> = BTreeMap<Address, &'a HistoryRecord>;
 
+/// Reconstruct the original terminal trajectory from every accepted identity,
+/// including records subsequently withdrawn from the current evidence view.
+/// These records constrain history; only `visible` records can support findings.
+fn original_dispositions<'a>(
+    identities: &Visible<'a>,
+) -> Result<BTreeMap<Address, &'a HistoryRecord>, &'static str> {
+    let mut incident_windows = BTreeSet::new();
+    let mut closed_incidents = BTreeSet::new();
+    let mut observations = Vec::new();
+    for record in identities.values().copied() {
+        let HistoryFact::Andon(fact) = &record.fact else { continue; };
+        match fact {
+            AndonFact::Incident { window, opened_by } => {
+                if !incident_windows.insert(window) {
+                    return Err("Andon window has multiple original incident identities");
+                }
+                if let Some(source) = identities.get(window)
+                    && !matches!(source.fact, HistoryFact::Andon(AndonFact::Window { .. }))
+                {
+                    return Err("Andon incident names a non-window source");
+                }
+                if let Some(source) = identities.get(opened_by)
+                    && (!matches!(&source.fact,
+                        HistoryFact::Andon(AndonFact::FalseStop { window: original, .. })
+                            if original == window)
+                        || source.occurred_at > record.occurred_at)
+                {
+                    return Err("Andon incident changed its original crossing");
+                }
+            }
+            AndonFact::Closure { incident, mode, authorization } => {
+                if !closed_incidents.insert(incident) {
+                    return Err("Andon incident has competing original closure identities");
+                }
+                if let Some(source) = identities.get(authorization)
+                    && (!matches!(&source.fact,
+                        HistoryFact::Andon(AndonFact::Authorization {
+                            incident: original, mode: approved,
+                        }) if original == incident && approved == mode)
+                        || source.occurred_at >= record.occurred_at)
+                {
+                    return Err("Andon closure changed its original mode authorization");
+                }
+            }
+            AndonFact::Disposition { incident, state } => {
+                observations.push(record);
+                if let IncidentDisposition::Closed { closure } = state
+                    && let Some(source) = identities.get(closure)
+                    && (!matches!(&source.fact,
+                        HistoryFact::Andon(AndonFact::Closure { incident: original, .. })
+                            if original == incident)
+                        || source.occurred_at > record.occurred_at)
+                {
+                    return Err("Andon disposition changed its original closure");
+                }
+            }
+            _ => {}
+        }
+        // An unavailable target is an evidence gap. A known historical target
+        // with contradictory identity or order remains a contradiction after
+        // withdrawal, even when the active projection would hide the link.
+        let incident = match fact {
+            AndonFact::Closure { incident, .. }
+            | AndonFact::Disposition { incident, .. }
+            | AndonFact::Authorization { incident, .. } => Some(incident),
+            _ => None,
+        };
+        if let Some(source) = incident.and_then(|id| identities.get(id))
+            && (!matches!(source.fact, HistoryFact::Andon(AndonFact::Incident { .. }))
+                || source.occurred_at > record.occurred_at)
+        {
+            return Err("Andon lifecycle changed its original incident or causal order");
+        }
+    }
+    observations.sort_by(|left, right| {
+        (left.occurred_at, &left.address).cmp(&(right.occurred_at, &right.address))
+    });
+    let mut selected: BTreeMap<Address, &HistoryRecord> = BTreeMap::new();
+    for record in observations {
+        let HistoryFact::Andon(AndonFact::Disposition { incident, state }) = &record.fact
+        else { unreachable!("indexed disposition"); };
+        if let Some(previous) = selected.get(incident) {
+            let HistoryFact::Andon(AndonFact::Disposition { state: prior, .. }) = &previous.fact
+            else { unreachable!("selected disposition"); };
+            if state != prior && (previous.occurred_at == record.occurred_at
+                || matches!(prior, IncidentDisposition::Closed { .. }))
+            {
+                return Err("Andon disposition contradicts its original terminal state");
+            }
+        }
+        selected.insert(incident.clone(), record);
+    }
+    Ok(selected)
+}
+
 fn dependencies(fact: &AndonFact) -> Vec<&Address> {
     match fact {
         AndonFact::Window { .. } => Vec::new(),
@@ -37,6 +132,7 @@ fn dependencies(fact: &AndonFact) -> Vec<&Address> {
 /// family incomplete without suppressing a different window's positive proof.
 fn at_cut(
     visible: &Visible<'_>,
+    identities: &Visible<'_>,
     policy: &QueryPolicy,
     original_prefixes: &mut BTreeMap<Address, BTreeSet<Address>>,
 ) -> Result<FamilyEvaluation, &'static str> {
@@ -47,10 +143,16 @@ fn at_cut(
         .copied()
         .filter(|record| matches!(record.fact, HistoryFact::Andon(AndonFact::Window { .. })))
         .collect();
-    let mut complete = !windows.is_empty();
+    let dispositions = original_dispositions(identities)?;
+    let mut complete = !windows.is_empty()
+        && identities.values().all(|record| {
+            !matches!(record.fact, HistoryFact::Andon(
+                AndonFact::Incident { .. } | AndonFact::Closure { .. }
+            )) || visible.contains_key(&record.address)
+        })
+        && dispositions.values().all(|record| visible.contains_key(&record.address));
     let mut labels = BTreeMap::<Address, Vec<&HistoryRecord>>::new();
     let mut incidents = BTreeMap::<Address, Vec<&HistoryRecord>>::new();
-    let mut dispositions = BTreeMap::<Address, Vec<&HistoryRecord>>::new();
     let mut closures = BTreeMap::<Address, Vec<&HistoryRecord>>::new();
     let mut unavailable = BTreeSet::new();
     let mut charged_rounds = BTreeSet::new();
@@ -83,43 +185,11 @@ fn at_cut(
                     unavailable.insert(window.clone());
                 }
             }
-            AndonFact::Disposition { incident, .. } => {
-                dispositions
-                    .entry(incident.clone())
-                    .or_default()
-                    .push(record);
-            }
             AndonFact::Closure { incident, .. } => {
                 closures.entry(incident.clone()).or_default().push(record);
             }
             _ => {}
         }
-    }
-    for chain in dispositions.values_mut() {
-        // Equal observations at one occurrence are allowed. Source ordering
-        // selects the greatest address as the final identical observation.
-        chain.sort_by(|left, right| {
-            (left.occurred_at, &left.address).cmp(&(right.occurred_at, &right.address))
-        });
-        for pair in chain.windows(2) {
-            let HistoryFact::Andon(AndonFact::Disposition { state: first, .. }) = &pair[0].fact
-            else {
-                unreachable!("indexed disposition");
-            };
-            let HistoryFact::Andon(AndonFact::Disposition { state: second, .. }) = &pair[1].fact
-            else {
-                unreachable!("indexed disposition");
-            };
-            if first != second
-                && (pair[0].occurred_at == pair[1].occurred_at
-                    || matches!(first, IncidentDisposition::Closed { .. }))
-            {
-                return Err("Andon disposition contradicts its earlier closed state");
-            }
-        }
-    }
-    if closures.values().any(|chain| chain.len() > 1) {
-        return Err("Andon incident has competing closure identities");
     }
 
     let mut contributors = BTreeMap::<Address, BTreeSet<Address>>::new();
@@ -245,8 +315,8 @@ fn at_cut(
 
         let Some(disposition) = dispositions
             .get(&incident.address)
-            .and_then(|chain| chain.last())
             .copied()
+            .filter(|record| visible.contains_key(&record.address))
         else {
             complete = false;
             continue;
@@ -366,7 +436,7 @@ pub(super) fn verify(
                     }
                 }
             }
-            expected = at_cut(&visible, policy, &mut original_prefixes)?;
+            expected = at_cut(&visible, &identities, policy, &mut original_prefixes)?;
         }
     }
     if observed == &expected {
@@ -776,5 +846,153 @@ mod tests {
             )
             .unwrap();
         }
+    }
+
+    #[test]
+    fn a_withdrawn_latest_disposition_cannot_reveal_an_older_open_or_closed_state() {
+        for earlier_closed in [false, true] {
+            let mut records = sources("x", 0, Some(IncidentClosureMode::Roster));
+            let mut earlier = source(&records, "x-disposition").clone();
+            earlier.address = address(Noun::Observation, "earlier-disposition");
+            if !earlier_closed {
+                earlier.occurred_at = 7;
+                let HistoryFact::Andon(AndonFact::Disposition { state, .. }) = &mut earlier.fact
+                else { unreachable!("fixture disposition"); };
+                *state = IncidentDisposition::Open;
+            }
+            records.push(earlier);
+            let policy = policy(1);
+            let mut history = history(&records, 10);
+            let original = evaluate(&history, &policy);
+            assert!(original.complete && original.findings.len() == 1);
+            correction(&mut history, source(&records, "x-disposition"), false);
+            let missing = evaluate(&history, &policy);
+            assert!(!missing.complete && missing.findings.is_empty());
+            let mut fabricated = missing.clone();
+            fabricated.complete = true;
+            assert!(verify(&history, &policy, &fabricated).is_err());
+            correction(&mut history, source(&records, "x-disposition"), true);
+            assert_eq!(evaluate(&history, &policy), original);
+        }
+    }
+
+    #[test]
+    fn source_replay_rejects_reopening_after_the_entire_terminal_proof_is_withdrawn() {
+        let policy = policy(1);
+        let records = sources("x", 0, Some(IncidentClosureMode::Roster));
+        let original = history(&records, 10);
+        for same_cut in [false, true] {
+            let mut attempted = original.clone();
+            let changes = ["x-disposition", "x-closure", "x-authorization"]
+                .into_iter().map(|id| HistoryChange::Retract(source(&records, id).clone()))
+                .collect();
+            attempted.push(HistoryFrontier { sequence: 11, closed: true, changes });
+            if !same_cut {
+                attempted.push(HistoryFrontier { sequence: 12, closed: true, changes: Vec::new() });
+            }
+            let cut = attempted.last_mut().unwrap();
+            cut.changes.push(HistoryChange::Insert(record(
+                Noun::Observation, "invented-open", cut.sequence,
+                HistoryFact::Andon(AndonFact::Disposition {
+                    incident: address(Noun::Incident, "x-incident"),
+                    state: IncidentDisposition::Open,
+                }),
+            )));
+            let fabricated = FamilyEvaluation { family: FAMILY, complete: true, findings: Vec::new() };
+            assert!(verify(&attempted, &policy, &fabricated).is_err());
+        }
+        // The same open observation is permitted for an incident that really
+        // has no terminal predecessor; retraction does not create that history.
+        let open_records = sources("x", 0, None);
+        let open = evaluate(&history(&open_records, 10), &policy);
+        assert!(open.complete && open.findings.is_empty());
+    }
+
+    #[test]
+    fn source_replay_rejects_a_fresh_closure_identity_for_every_original_mode() {
+        for mode in [IncidentClosureMode::Roster, IncidentClosureMode::Evidence, IncidentClosureMode::Policy] {
+            let policy = policy(1);
+            let records = sources("x", 0, Some(mode));
+            let mut attempted = history(&records, 10);
+            let original = evaluate(&attempted, &policy);
+            assert!(original.complete);
+            attempted.push(HistoryFrontier {
+                sequence: 11, closed: true,
+                changes: ["x-disposition", "x-closure", "x-authorization"].into_iter()
+                    .map(|id| HistoryChange::Retract(source(&records, id).clone())).collect(),
+            });
+            let mut authorization = source(&records, "x-authorization").clone();
+            authorization.address = address(Noun::Consequence, "replacement-authorization");
+            authorization.occurred_at = 12;
+            if let HistoryFact::Andon(AndonFact::Authorization { mode, .. }) = &mut authorization.fact {
+                *mode = IncidentClosureMode::Evidence;
+            }
+            let mut closure = source(&records, "x-closure").clone();
+            closure.address = address(Noun::Receipt, "replacement-closure");
+            closure.occurred_at = 13;
+            if let HistoryFact::Andon(AndonFact::Closure { authorization: approved, mode, .. }) = &mut closure.fact {
+                *approved = authorization.address.clone();
+                *mode = IncidentClosureMode::Evidence;
+            }
+            let mut disposition = source(&records, "x-disposition").clone();
+            disposition.address = address(Noun::Observation, "replacement-disposition");
+            disposition.occurred_at = 14;
+            if let HistoryFact::Andon(AndonFact::Disposition { state, .. }) = &mut disposition.fact {
+                *state = IncidentDisposition::Closed { closure: closure.address.clone() };
+            }
+            for record in [authorization, closure, disposition] {
+                attempted.push(HistoryFrontier {
+                    sequence: record.occurred_at, closed: true,
+                    changes: vec![HistoryChange::Insert(record)],
+                });
+            }
+            let fabricated = FamilyEvaluation { family: FAMILY, complete: true, findings: Vec::new() };
+            assert!(verify(&attempted, &policy, &fabricated).is_err());
+        }
+    }
+
+    #[test]
+    fn source_replay_rejects_replacing_the_original_incident_under_a_new_identity() {
+        let records = sources("x", 0, Some(IncidentClosureMode::Roster));
+        let policy = policy(1);
+        let mut attempted = history(&records, 10);
+        let mut replacement = source(&records, "x-incident").clone();
+        replacement.address = address(Noun::Incident, "replacement-incident");
+        replacement.occurred_at = 11;
+        let mut changes: Vec<_> = ["x-disposition", "x-closure", "x-authorization", "x-incident"]
+            .into_iter().map(|id| HistoryChange::Retract(source(&records, id).clone())).collect();
+        changes.push(HistoryChange::Insert(replacement));
+        attempted.push(HistoryFrontier { sequence: 11, closed: true, changes });
+        let fabricated = FamilyEvaluation { family: FAMILY, complete: false, findings: Vec::new() };
+        assert!(verify(&attempted, &policy, &fabricated).is_err());
+    }
+
+    #[test]
+    fn missing_terminal_history_preserves_an_unrelated_incidents_positive_proof() {
+        let mut records = sources("x", 0, Some(IncidentClosureMode::Roster));
+        records.extend(sources("y", 20, Some(IncidentClosureMode::Roster)));
+        let policy = policy(1);
+        let mut history = history(&records, 30);
+        let original = evaluate(&history, &policy);
+        assert!(original.complete && original.findings.len() == 2);
+        let withdrawn: Vec<_> = records.iter().filter(|record| record.address.id.starts_with("x-"))
+            .cloned().collect();
+        history.push(HistoryFrontier {
+            sequence: 31, closed: true,
+            changes: withdrawn.iter().cloned().map(HistoryChange::Retract).collect(),
+        });
+        let partial = evaluate(&history, &policy);
+        assert!(!partial.complete);
+        assert_eq!(partial.findings.len(), 1);
+        assert_eq!(partial.findings[0].subject, address(Noun::Incident, "y-incident"));
+        assert!(partial.findings[0].support.iter().all(|address| address.id.starts_with("y-")));
+        let mut clean = partial.clone();
+        clean.complete = true;
+        assert!(verify(&history, &policy, &clean).is_err());
+        history.push(HistoryFrontier {
+            sequence: 32, closed: true,
+            changes: withdrawn.into_iter().map(HistoryChange::Insert).collect(),
+        });
+        assert_eq!(evaluate(&history, &policy), original);
     }
 }

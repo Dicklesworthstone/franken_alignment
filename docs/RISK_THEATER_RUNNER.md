@@ -259,6 +259,17 @@ and includes every qualifying window in each repeated-roster-closure proof.
 Missing evidence leaves the family incomplete without suppressing separately
 supported positive findings.
 
+The independent fold also retains the unique original incident for each window
+and closure for each incident. Removing their active records cannot make a
+replacement identity or reopened disposition valid. It selects the latest
+accepted disposition by occurrence and address, keeps a withdrawn selection
+incomplete, and validates known causal links across the full identity history.
+Only currently visible records contribute to the report's positive proofs.
+Regression definitions check exact restoration, older-observation fallback,
+replacement modes and identities, and unaffected incidents against this fold.
+These new cases received source and syntax review; required RCH runtime
+qualification remains pending.
+
 Roster verification retains original assessment identities across withdrawal and
 restoration, checks the independent evaluator and exact report carried by a
 retirement, and compares each alternative sufficient proof separately. A benign
