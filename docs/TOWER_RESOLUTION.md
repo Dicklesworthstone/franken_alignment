@@ -257,6 +257,18 @@ Start an ordinary service with both `--operator-profile OPERATOR_PROFILE` and
 For learned actor or resident commands, use the existing
 [paired learned operator selection](LIVE_LEARNED_OPERATOR.md#reconcile-an-original-learned-publication)
 with that numerical allowance. The same explicit client workflow applies.
+
+Native generated services with retained topology also accept this explicitly
+funded grant, including the standalone operator on a resident sequence. Use the
+existing paired operator-profile and registration options alongside the original
+topology and history-retention selections. Direct and resident admission require
+the numerical allowance before owner startup. The same authenticated original
+owner supplies the endpoint result, and final retention binds the acknowledged
+Reconcile event to its history/source checkpoint pair. Settlement does not read
+the live graph or source and does not replenish their work. Missing receipts
+remain Unknown; a later release still needs fresh topology and human approval.
+The recorded receipt-only recovery mode continues to refuse mutation grants.
+
 Save the `next` request above as `NEXT_JSON`, then run:
 
 ```sh

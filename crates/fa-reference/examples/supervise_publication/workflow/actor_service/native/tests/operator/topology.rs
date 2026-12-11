@@ -14,6 +14,9 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
 use fa_reference::action::consequence::oversight::actor_transport::DriveBudget;
 use std::{fs, path::{Path, PathBuf}};
 
+#[path = "topology/resolution.rs"]
+mod resolution;
+
 fn disclosure(root: &Root, epoch: u64, path: Option<&Path>) -> exact_precheck::Selection {
     let socket = path.map(Path::to_path_buf).unwrap_or_else(|| root.0.join("precheck.sock"));
     exact_precheck::Selection::new(PrecheckSettings::decode(format!(
@@ -53,9 +56,17 @@ fn run(
     root: &Root, config: Config, native: Inputs, history: &anchors::Selection,
     topology: &mediated::Selection, epoch: u64, behavior: Behavior,
 ) -> (Result<(), String>, WireResponse, ReviewPacket) {
+    run_selected(root, config, native, history, topology, epoch, behavior, None)
+}
+
+fn run_selected(
+    root: &Root, config: Config, native: Inputs, history: &anchors::Selection,
+    topology: &mediated::Selection, epoch: u64, behavior: Behavior,
+    selected_operator: Option<native_operator::Selection>,
+) -> (Result<(), String>, WireResponse, ReviewPacket) {
     let (mut actor, reviewer) = profiles(root, &config);
     actor.reply_ms = 1000;
-    let operator = selected(root, &actor, 2, behavior == Behavior::Fence);
+    let operator = selected_operator.unwrap_or_else(|| selected(root, &actor, 2, behavior == Behavior::Fence));
     let precheck_selection = disclosure(root, epoch, None);
     let precheck_path = precheck_selection.settings.socket_path().to_path_buf();
     let operator_settings = operator.settings.clone();

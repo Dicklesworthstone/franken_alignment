@@ -1,5 +1,37 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-10 · Resolve original native topology receipts through the live operator
+
+Native services with retained topology now admit the existing explicitly funded
+receipt-resolution grant, including standalone resident supervision. The
+original native operator admission still requires a separate cumulative
+numerical replay allowance. Next returns the complete predecessor and Resolve
+enters only the original owner's Reconcile transaction. A real endpoint receipt
+can confirm an existing Message or Finish; absent receipt evidence preserves
+Unknown and its charged liability. The operation acquires no publication key
+and starts no new generation or source refresh.
+
+One original grant spans reconnects and resident handoffs. Exact retries retain
+the original acknowledgment and work charge; stale predecessors and short
+replay allowances refuse before entry. The paired history/source export retains
+the actual acknowledged settlement, original graph and cumulative source work,
+including when live inputs have disappeared or a prior workflow error is being
+reported. Recorded receipt-only recovery still refuses live mutation grants.
+Resident progress remains tied to the selected current request's executed
+receipt, and terminal reply grace cannot restart a completed service loop.
+
+New regression definitions use original reference commit/reveal, human and
+generated stream APIs with the authenticated operator socket for plain and
+accounted Message/Finish outcomes, missing receipts, exact and short replay
+budgets, stale requests, reconnect retries and paired retention. A separate
+complete-service case preserves human rejection and the final topology check
+with resolution selected. Resident parser coverage pairs funded source-control
+composition with early refusal of missing replay funding. Independent source
+review, Rust grammar parsing, module registration and whitespace checks
+completed. RCH and the Rust toolchain are unavailable; compilation, rustfmt,
+Clippy, runtime execution and complete qualification remain pending. FA-014,
+FA-073 and FA-138 remain in progress.
+
 ## 2026-12-10 · Preserve original Andon incident closure through source correction
 
 The six-family risk-theater query engine now keeps each original Andon window's

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-10 · Enable live receipt resolution for native topology owners
+
+Admit the original paid receipt-resolution grant for direct and standalone
+resident native topology services. Keep explicit numerical replay funding,
+complete predecessor checks, one-use mutation and exact retry semantics.
+Confirm only original endpoint receipts; missing evidence retains Unknown and
+its charge. Preserve original generation and source work and export the paired
+acknowledged history/source cut. Add native Message/Finish, authenticated
+operator, human/topology boundary and resident admission regressions. Required
+RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-10 · Preserve Andon terminal history across source correction
 
 Bind each original incident and closure across exact evidence withdrawals, check

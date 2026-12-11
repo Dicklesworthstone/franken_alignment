@@ -354,7 +354,7 @@ successor pair for a later recovery.
 
 This single-request composition excludes governor, resident-sequence selections
 and fresh credibility activation. Its independently selected operator supports
-observations, admission Stop, original paid held-review convening, Andon-window
+observations, paid live receipt resolution, admission Stop, original paid held-review convening, Andon-window
 registration and explicitly funded joint-qualified credibility promotion as
 described below. The resident
 [held-out recovery command](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification)
@@ -415,7 +415,32 @@ source evidence, helper review and independent human approval. The original
 source custodian retains the new history/authority floors with its cumulative
 source expenditure. One operator allowance spans resident releases.
 
-Other mutations, including live reconciliation, cancellation, abandonment,
+An explicit `resolution` grant can reconcile an original dispatched or Unknown
+Message or Finish while this topology-bound native owner is still live. Its
+profile must supply the separate cumulative `numerical_replay_events` allowance
+alongside bounded queries, operations and `max_replay_events`; missing funding
+refuses before startup. Use the existing authenticated `next` and `resolve`
+exchange described in [the receipt-resolution contract](TOWER_RESOLUTION.md).
+The operator supplies the exact predecessor selected by Next, never an alleged
+receipt or a new publication request.
+
+Resolve runs the original owner's single Reconcile transaction. A retained
+endpoint execution receipt confirms the original attempt; missing or expired
+receipt evidence keeps Unknown and its charge. It requests no fresh generation,
+publication, source read or topology refresh. The numerical allowance pays for
+historical verification; exact retries through the same grant reuse the
+original result. Stale predecessors and insufficient replay funding refuse
+before spending that mutation. A live topology or evidence file becoming
+unavailable does not prevent settlement from the already retained owner.
+
+Final retention captures the acknowledged receipt cut in the original paired
+history and topology checkpoints, preserving cumulative source work, graph
+identity and generated stream history. A prior workflow error does not discard
+that acknowledged cut. Later publication still requires its fresh source,
+helper and independent human checks. Receipt-only historical recovery continues
+to admit observation grants alone; it cannot acquire this live mutation grant.
+
+Other mutations, including cancellation, abandonment,
 narrowing, policy promotion, stream reset and topology changes, continue to
 require their separately supported workflows.
 Selecting an unsupported grant refuses before the owner is opened; the service

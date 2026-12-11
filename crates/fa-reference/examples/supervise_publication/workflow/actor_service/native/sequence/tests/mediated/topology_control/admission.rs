@@ -12,7 +12,6 @@ fn before_clock(args: &[String]) -> String {
 #[test]
 fn independent_control_does_not_select_unrelated_mutations_or_alias_later_numerical_inputs() {
     for (field, authority, operations) in [
-        ("resolution", "reconcile_existing_receipts", true),
         ("cancellation", "cancel_undispatched_requests", true),
         ("abandonment", "abandon_unknown_requests", true),
         ("narrowing", "narrow_original_targets", true),
@@ -75,6 +74,55 @@ fn independent_control_does_not_select_unrelated_mutations_or_alias_later_numeri
         assert!(control.contains("No such file") || control.contains("not found"), "{control}");
         assert!(!config.store.exists());
         assert!(!root.0.join("operator.sock").exists());
+        closed(&entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>(), &peers);
+    }
+}
+
+#[test]
+fn independent_topology_control_admits_only_separately_funded_receipt_resolution() {
+    for paid in [false, true] {
+        let root = Root::new();
+        let (mut config, entries, peers) = selected(&root, true);
+        config.profile.delivery.total = 4096;
+        let mut custody = selection(&root, &config, Mode::Create, true);
+        let path = operator_profile(&root, &entries[0].actor, 0, 2);
+        let original = fs::read_to_string(&path).unwrap();
+        let numerical = if paid { r#", "numerical_replay_events":1024"# } else { "" };
+        let grant = format!(r#"{{"resolution":{{"queries":1,"operations":1,
+            "max_replay_events":1024,"authority":"reconcile_existing_receipts"{numerical}}},"#);
+        fs::write(&path, original.replacen('{', &grant, 1)).unwrap();
+        Settings::read(&path).unwrap();
+        let source_work = config.source.status();
+        let source_bytes = fs::read(config.source.path()).unwrap();
+        let admission = custody.select_operator(&config, &path, 41);
+        if paid {
+            admission.unwrap();
+            let selected = operator::Selection::read_mediated(&path, 41).unwrap();
+            assert!(selected.is_topology_control() && !selected.is_governed());
+            assert_eq!(selected.settings.resolution.as_ref().unwrap().numerical_replay_events,
+                Some(1024));
+            custody.check_actor(&config, &entries[0].actor, &peers, Mode::Create, None).unwrap();
+            custody.check_control_selection(Mode::Create, entries[0].release).unwrap();
+        } else {
+            let error = admission.unwrap_err();
+            assert!(error.contains("explicit numerical replay budget"), "{error}");
+        }
+        let args = command_arguments(&root, &config, &entries, Mode::Create, 0);
+        fs::remove_file(root.0.join("recipe-91.json")).unwrap();
+        let error = before_clock(&args);
+        if paid {
+            // Both independently funded grants passed complete admission; the
+            // first missing original recipe is now the actual blocker.
+            assert!(error.contains("No such file") || error.contains("not found"), "{error}");
+        } else {
+            assert!(error.contains("explicit numerical replay budget"), "{error}");
+        }
+        assert_eq!(config.source.status(), source_work);
+        assert_eq!(fs::read(config.source.path()).unwrap(), source_bytes);
+        assert!(!config.store.exists());
+        assert!(!root.0.join("operator.sock").exists());
+        assert!(!root.0.join("history-1").exists());
+        assert!(!root.0.join("source-1").exists());
         closed(&entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>(), &peers);
     }
 }

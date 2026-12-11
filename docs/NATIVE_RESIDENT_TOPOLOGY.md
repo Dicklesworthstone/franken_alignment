@@ -37,8 +37,8 @@ supervise_publication serve-native-generated CONFIG SEQUENCE_V2 REVIEWER \
   --operator-profile OPERATOR --tower-generation 41
 ```
 
-That standalone operator may select original observations, an explicitly paid
-admission Stop and finite held-review convening. The original convening grant
+That standalone operator may select original observations, explicitly paid
+receipt resolution and admission Stop, and finite held-review convening. The original convening grant
 can request fresh review of an actually held Message or Finish without starting
 the next generation. Its finite allowance spans the whole sequence; every new
 review needs current topology, fresh helper evidence and independent human
@@ -56,6 +56,20 @@ Exact promotion retries preserve the original receipt and spent allowance. See
 [the native promotion contract](NATIVE_GENERATED_TOPOLOGY.md#inspect-stop-and-precheck-the-original-topology-supervised-owner).
 Policy promotion retains the separate governor and paid operator contract below;
 other unsupported mutation grants refuse before startup.
+
+Live receipt resolution uses the same original owner and finite operator grant
+across resident releases and reconnects. The `resolution` profile must fund its
+separate cumulative numerical replay allowance. Next supplies the exact current
+predecessor; Resolve checks the original endpoint receipt without another send,
+generation or source refresh. Missing receipt evidence remains charged Unknown.
+An acknowledged result appears in the retained history/source pair with the
+original source expenditure. See [live native receipt resolution](NATIVE_GENERATED_TOPOLOGY.md#inspect-stop-and-precheck-the-original-topology-supervised-owner).
+
+Only confirmation of the selected current request's own Executed receipt can
+satisfy the resident handoff. An unrelated settlement cannot advance it. A
+resolution accepted during terminal reply grace is retained even if the service
+is already finishing; it does not automatically restart the sequence. A later
+invocation uses the newly retained pair and its explicit continuation contract.
 
 The standalone operator may also select one independently paid
 [topology-control opportunity](LIVE_TOPOLOGY_CONTROL.md#select-the-live-native-resident-service)
