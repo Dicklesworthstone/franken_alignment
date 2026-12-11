@@ -1,5 +1,37 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-10 · Narrow independent native topology authority while retaining valid review
+
+Direct native topology services and independently supervised resident selections
+now admit the original paid target-narrowing grant without requiring campaign
+governance. Missing or zero numerical replay funding refuses before model or
+owner startup. A positive short allowance remains a valid profile; the original
+live port blocks a restriction when its current journal cannot be replayed
+within that allowance. Recorded receipt-only recovery remains observation-only.
+
+Narrowing intersects the original target ceiling and advances its control
+sequence without changing the authority epoch or numerical state. The original
+driver can continue a completed Continue review only for a retained exact target
+under the complete acknowledged narrowing chain and original source binding.
+The old human offer and key remain withdrawn. A new authenticated connection,
+human-request identity and nonce must obtain a fresh independent decision before
+the original publication path can proceed. Generation and helper judgment are
+not repeated to manufacture that continuation.
+
+The original final topology check remains mandatory after fresh human approval.
+Unknown and dispatched liabilities keep their charges, exact retries retain the
+original acknowledgment and spent grant, and history/source custody preserves
+the effective ceiling and cumulative source work. Exact target versions remain
+permissions for only those versions; a later larger selection cannot restore an
+omission. Existing source, endpoint and archive alias checks remain binding.
+
+Admission and complete-workflow regression definitions cover valid funded
+composition, missing funding, recorded-mode refusal, custody conflicts, fresh
+approval, rejection, late topology loss and short live replay allowance.
+These are source definitions. Required RCH compilation and runtime qualification
+remain pending: the required gate command exits 127 because `rch` is absent.
+No formatting, Clippy, runtime success or packet closure is claimed.
+
 ## 2026-12-10 · Cancel native pending work and retain irrecoverable liabilities
 
 Native services with retained topology now admit the existing separately funded

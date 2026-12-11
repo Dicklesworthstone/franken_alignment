@@ -23,12 +23,13 @@ use std::{collections::BTreeSet, os::unix::fs::MetadataExt, path::{Path, PathBuf
 mod recovery;
 pub(super) use recovery::{begin_original, begin_original_with_inventory};
 
-const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; optional --precheck-profile and paired --operator-profile/--tower-generation retain original exact disclosure, observation, paid receipt reconciliation, undispatched cancellation, Unknown abandonment, admission-Stop and paid held-review convening grants; original Andon-window grants additionally require independent accounting/evaluator profiles; complete native publication profiles are retained, while independent evaluation retains bounded producer catch-up and excludes held-out joint qualification";
+const USAGE: &str = "native topology requires serve-create/open (optionally -checked), --native-text RECIPE, --topology-profile PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and optionally --after-message or --finish-after-message; optional --precheck-profile and paired --operator-profile/--tower-generation retain original exact disclosure, observation, paid receipt reconciliation, undispatched cancellation, Unknown abandonment, paid target narrowing, admission-Stop and paid held-review convening grants; original Andon-window grants additionally require independent accounting/evaluator profiles; complete native publication profiles are retained, while independent evaluation retains bounded producer catch-up and excludes held-out joint qualification";
 
 /// Own the complete composition before another parser can consume an option.
 /// Optional native supervision admits read/Fence, paid receipt reconciliation,
-/// undispatched cancellation, Unknown abandonment and held-review grants,
-/// independently accounted Andon-window registration and selected actor prechecks.
+/// undispatched cancellation, Unknown abandonment, paid target narrowing and
+/// held-review grants, independently accounted Andon-window registration and
+/// selected actor prechecks.
 /// Governor, sequence and other topology mutations still require their separate
 /// composition and refuse before owner startup.
 pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBuf>), String> {
@@ -176,10 +177,11 @@ impl Selection {
         evaluation.check_topology_paths(&paths)
     }
 
-    /// Observation, paid receipt controls, admission Stop, held-review convening,
-    /// Andon-window registration and joint-qualified helper-weight promotion
-    /// operate on this same owner. Evaluation and its original joint policy
-    /// remain independently selected before numerical reads or owner creation.
+    /// Observation, paid receipt controls, paid target narrowing, admission Stop,
+    /// held-review convening, Andon-window registration and joint-qualified
+    /// helper-weight promotion operate on this same owner. Evaluation and its
+    /// original joint policy remain independently selected before numerical
+    /// reads or owner creation.
     pub(super) fn check_services(
         &self,
         selected_operator: Option<&operator::Selection>,
@@ -216,14 +218,17 @@ impl Selection {
             // abandonment preserves charged Unknown liability. None acquires
             // fresh source or publication authority, and final paired retention
             // captures its acknowledgment at the same source-work cut.
+            // Narrowing keeps its independently funded original target-ceiling
+            // transition. A retained request resumes only through the driver's
+            // checked narrowing chain and a fresh original human exchange;
+            // topology certification and the final source check still apply.
             if selected.is_governed()
-                || settings.narrowing.is_some()
                 || settings.policy_promotion.is_some()
                 || settings.stream_reset.is_some()
                 || (settings.topology_control.is_some()
                     && !(resident && selected.is_topology_control()))
             {
-                return Err("native topology supervision requires original observation, paid receipt reconciliation, undispatched cancellation, Unknown abandonment, admission-Stop, paid held-review, accounted Andon-window or joint-qualified helper-weight grants; source control requires its explicitly selected resident Message workflow".into());
+                return Err("native topology supervision requires original observation, paid receipt reconciliation, undispatched cancellation, Unknown abandonment, paid target narrowing, admission-Stop, paid held-review, accounted Andon-window or joint-qualified helper-weight grants; source control requires its explicitly selected resident Message workflow".into());
             }
             if settings.andon_window.is_some() && evaluation.is_none() {
                 return Err("native topology Andon-window registration requires independently selected accounting and evaluator profiles".into());

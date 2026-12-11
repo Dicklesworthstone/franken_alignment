@@ -571,6 +571,9 @@ mod reconciliation;
 #[path = "topology/credibility.rs"]
 mod credibility;
 
+#[path = "topology/narrowing.rs"]
+mod narrowing;
+
 pub(super) fn write_supervisor(root: &Root, config: &Config) -> PathBuf {
     let supervisor = root.0.join("supervisor.json");
     let template = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/supervised_publication.json"));

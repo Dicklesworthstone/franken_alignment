@@ -6,7 +6,7 @@ use super::super::topology_tests as topology_fixture;
 use super::super::super::topology as mediated;
 use crate::workflow::actor_service::precheck::Settings as PrecheckSettings;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
-    FilePrecheckOutcome,
+    FilePrecheckOutcome, MAX_POLICY_PROMOTION_REPLAY_EVENTS,
     precheck_wire::{
         PrecheckRequest, PrecheckWireError, PrecheckWireResponse, client::PrecheckPeerClient,
     },
@@ -20,6 +20,8 @@ mod resolution;
 mod cancellation;
 #[path = "topology/abandonment.rs"]
 mod abandonment;
+#[path = "topology/narrowing.rs"]
+mod narrowing;
 
 fn disclosure(root: &Root, epoch: u64, path: Option<&Path>) -> exact_precheck::Selection {
     let socket = path.map(Path::to_path_buf).unwrap_or_else(|| root.0.join("precheck.sock"));
@@ -275,11 +277,11 @@ fn topology_service_admission_keeps_original_source_and_archive_paths_outside_bo
         let precheck = disclosure(&root, 0, Some(&path));
         assert!(topology.check_services(None, Some(&precheck), None).is_err(), "{}", path.display());
     }
-    let narrowing = settings_with(&root, &actor, 1,
-        r#", "narrowing":{"queries":1,"operations":1,"max_replay_events":1024,"numerical_replay_events":1024,"authority":"narrow_original_targets"}"#);
-    let narrowing = native_operator::Selection::new(narrowing, REGISTRATION).unwrap();
-    assert!(topology.check_services(Some(&narrowing), None, None).is_err(),
-        "selecting observation must not silently admit an additional mutation family");
+    let promotion = settings_with(&root, &actor, 1, &format!(
+        r#", "policy_promotion":{{"queries":1,"max_replay_events":{MAX_POLICY_PROMOTION_REPLAY_EVENTS},"numerical_replay_events":{MAX_POLICY_PROMOTION_REPLAY_EVENTS},"authority":"promote_approved_policy"}}"#));
+    let promotion = native_operator::Selection::new_governed(promotion, REGISTRATION).unwrap();
+    assert!(topology.check_services(Some(&promotion), None, None).is_err(),
+        "selecting observation must not silently admit governed policy promotion");
     assert_eq!(fs::read(root.0.join("live-1.json")).unwrap(), original);
     assert!(!config.store.exists());
     assert!(!root.0.join("source-1.bin").exists());

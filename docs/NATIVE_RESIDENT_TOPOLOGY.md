@@ -38,8 +38,9 @@ supervise_publication serve-native-generated CONFIG SEQUENCE_V2 REVIEWER \
 ```
 
 That standalone operator may select original observations, explicitly paid
-receipt resolution, undispatched cancellation, Unknown abandonment and admission
-Stop, and finite held-review convening. The original convening grant
+receipt resolution, undispatched cancellation, Unknown abandonment, target
+narrowing and admission Stop, and finite held-review convening. The original
+convening grant
 can request fresh review of an actually held Message or Finish without starting
 the next generation. Its finite allowance spans the whole sequence; every new
 review needs current topology, fresh helper evidence and independent human
@@ -65,6 +66,21 @@ predecessor; Resolve checks the original endpoint receipt without another send,
 generation or source refresh. Missing receipt evidence remains charged Unknown.
 An acknowledged result appears in the retained history/source pair with the
 original source expenditure. See [live native receipt resolution](NATIVE_GENERATED_TOPOLOGY.md#inspect-stop-and-precheck-the-original-topology-supervised-owner).
+
+A separately funded `narrowing` grant restricts the original resident owner
+without requiring a campaign governor. One original query, mutation and numerical
+replay allowance spans reconnects, renewed human offers and every scheduled
+release. A retained completed Continue review can proceed through the native
+driver's explicit continuation check, with the same generated action and input
+but a fresh independent human request and decision. The original final topology
+check remains mandatory, and the paired archives retain the actual narrowed
+ceiling and cumulative source work.
+
+Target permissions include the exact expected resource version. A sequence that
+needs later Message or Finish versions must include those exact targets in its
+restriction. A later larger selection cannot restore an omitted version. Neither
+restriction nor a handoff refunds dispatched/Unknown work or renews the grant.
+See [native topology narrowing](SCOPED_AUTHORITY_NARROWING.md#native-topology-services).
 
 Only confirmation of the selected current request's own Executed receipt can
 satisfy the resident handoff. An unrelated settlement cannot advance it. A
