@@ -3,6 +3,7 @@
 //! This owner coordinates transitions; it is not another ledger or executor.
 
 pub mod learned;
+mod checkpoint;
 mod lifecycle;
 mod narrowing;
 mod convening;
@@ -403,6 +404,11 @@ impl FileSupervisedDriver {
                 job.permit = None;
                 job.phase = Phase::Reconcile;
             }
+            // An entered native replay can withdraw the original numerical
+            // source without cancelling its Reviewing/Authorized ledger entry.
+            // Maintenance has already retired its local keys and workers; do
+            // not ask a clock or evidence provider to revive that stale review.
+            checkpoint::check_native_review_source(&host, job)?;
             // A computed review owns its original evaluator and durable finish.
             // Socket/provider driving cannot substitute votes or another finish.
             if job.phase == Phase::Review

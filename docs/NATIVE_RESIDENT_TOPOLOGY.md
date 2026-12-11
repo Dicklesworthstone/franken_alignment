@@ -82,6 +82,14 @@ restriction. A later larger selection cannot restore an omitted version. Neither
 restriction nor a handoff refunds dispatched/Unknown work or renews the grant.
 See [native topology narrowing](SCOPED_AUTHORITY_NARROWING.md#native-topology-services).
 
+The resident narrowing regression definitions exercise Message/Message/Finish
+through the same listener and original finite grant. An exact retry at later
+handoffs returns the cached original acknowledgment; neither a new action nor
+Finish replenishes query or mutation allowances. A paired negative case retains
+only the first exact target version and requires an explicit refusal of the
+successor, keeping the confirmed first Message and its original charge. These
+are source scenarios awaiting required RCH compilation and execution.
+
 Only confirmation of the selected current request's own Executed receipt can
 satisfy the resident handoff. An unrelated settlement cannot advance it. A
 resolution accepted during terminal reply grace is retained even if the service

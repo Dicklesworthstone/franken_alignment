@@ -233,10 +233,20 @@ impl FileSupervisedDriver {
     /// One nonblocking maintenance pass, also before clock/provider operations.
     /// Original cancellation, stop, storage failure and terminal review outcomes
     /// retire the whole cohort, but leave the next Stopped/result event intact.
+    /// A withdrawn native numerical source also retires its local workers/key;
+    /// its outstanding reservation and durable request disposition stay intact.
     pub fn reap_helpers(&mut self) -> BTreeMap<String, ProcessStatus> {
         self.maintain_learned_review();
+        let native_unavailable = self.job.as_ref().is_some_and(|job| {
+            self.supervisor.host().is_ok_and(|host| {
+                super::checkpoint::check_native_review_source(&host, job).is_err()
+            })
+        });
+        if native_unavailable && let Some(job) = &mut self.job {
+            job.permit = None;
+        }
         let retire = self.job.as_ref().is_some_and(|job| {
-            job.phase != Phase::Review
+            native_unavailable || job.phase != Phase::Review
                 || self.supervisor.host().map_or(true, |host| {
                     job.check_owner(&host).is_err()
                         || host.storage_failure().is_some()

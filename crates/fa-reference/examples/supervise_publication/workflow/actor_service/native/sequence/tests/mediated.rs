@@ -182,3 +182,6 @@ mod supervision;
 
 #[path = "mediated/credibility.rs"]
 mod credibility;
+
+#[path = "mediated/narrowing.rs"]
+mod narrowing;

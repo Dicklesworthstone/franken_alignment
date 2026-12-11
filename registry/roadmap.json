@@ -2253,7 +2253,8 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/abandonment.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/narrowing.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/narrowing.rs",
-        "docs/SCOPED_AUTHORITY_NARROWING.md"
+        "docs/SCOPED_AUTHORITY_NARROWING.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/narrowing.rs"
       ]
     },
     {
@@ -2914,7 +2915,9 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/narrowing.rs",
         "docs/NATIVE_GENERATED_TOPOLOGY.md",
         "docs/NATIVE_RESIDENT_TOPOLOGY.md",
-        "docs/SCOPED_AUTHORITY_NARROWING.md"
+        "docs/SCOPED_AUTHORITY_NARROWING.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/narrowing.rs"
       ],
       "founding_ideas": [
         "FI-A02",
@@ -3156,7 +3159,14 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/checked.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/recovery.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/recovery.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/recovery.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/driver.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/driver/workers.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/driver/checkpoint.rs",
+        "crates/fa-reference/tests/file_driver_decoder_reset.rs",
+        "crates/fa-reference/tests/file_driver_decoder_reset_processes.rs",
+        "docs/DURABLE_DECODER_CHECKPOINTS.md",
+        "docs/FILE_SUPERVISED_DRIVER.md"
       ],
       "founding_ideas": [
         "FI-A15",
@@ -3260,7 +3270,14 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_reset/command.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_reset/admission.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_reset/stale.rs",
-        "docs/LIVE_POLICY_GOVERNOR.md"
+        "docs/LIVE_POLICY_GOVERNOR.md",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/driver.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/driver/workers.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/driver/checkpoint.rs",
+        "crates/fa-reference/tests/file_driver_decoder_reset.rs",
+        "crates/fa-reference/tests/file_driver_decoder_reset_processes.rs",
+        "docs/DURABLE_DECODER_CHECKPOINTS.md",
+        "docs/FILE_SUPERVISED_DRIVER.md"
       ],
       "founding_ideas": [
         "FI-A09",
@@ -4292,7 +4309,8 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/credibility.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/narrowing.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/narrowing.rs",
-        "docs/SCOPED_AUTHORITY_NARROWING.md"
+        "docs/SCOPED_AUTHORITY_NARROWING.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/narrowing.rs"
       ],
       "founding_ideas": [
         "FI-A06"
@@ -4521,7 +4539,9 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/narrowing.rs",
         "docs/NATIVE_GENERATED_TOPOLOGY.md",
         "docs/NATIVE_RESIDENT_TOPOLOGY.md",
-        "docs/SCOPED_AUTHORITY_NARROWING.md"
+        "docs/SCOPED_AUTHORITY_NARROWING.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/narrowing.rs"
       ],
       "founding_ideas": [
         "FI-A13",

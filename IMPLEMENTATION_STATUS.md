@@ -1,5 +1,47 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-10 · Keep native checkpoint resets inside the original durable driver lifecycle
+
+`FileSupervisedDriver` now captures, reacquires and resets the original native
+decoder checkpoint through its retained supervisor and current journal cut.
+The existing paired numerical/control replay remains authoritative, including
+acknowledged refusals, exact operation retries, incident/revocation floors,
+paused recovery and unfinished-generation gates. No actor command, journal
+encoding or native generated-stream reset protocol is added.
+
+An entered replay failure can withdraw the numerical source while leaving the
+durable request Reviewing or Authorized. The driver now checks that original
+native source before fallible clock or evidence callbacks, clears an invalid
+local permit and retires its owned helper cohort through existing nonblocking
+reaping. This runs before the driver reset returns and at later maintenance,
+including a reset performed through the trusted raw host. It does not cancel
+the original request or refund its reservation. An explicit original transition
+still settles the ledger and can produce the retained job's Stopped result.
+
+Failed preflight preserves a valid current job and children. Returning an exact
+historical reset acknowledgment cannot retire a newer valid review or reserved
+permit. Trusted mutation continues to invalidate unused actor admission
+observations. Dispatched and Unknown liabilities retain original guarded sealing
+or query-only reconciliation, with no resend or invented refund. Ordinary and
+learned driver lifecycles keep their separate checks.
+
+Six driver regression definitions cover next-sample replay followed by fresh
+socket review and two-key publication, rejection of old automatic/human keys,
+historical retry during later work, foreign/budget preflight, entered failure,
+sent/Unknown accounting, recovered pause and unfinished generation. Three
+real-child scenarios cover immediate retirement, raw-host-reset maintenance and
+preservation of the same healthy cohort after preflight refusal.
+
+Two additional resident topology regressions define one original narrowing
+listener and finite grant across Message/Message/Finish handoffs. They retain
+exact cached acknowledgments without renewed queries or operations, and reject
+an omitted successor target version while preserving the confirmed prefix.
+
+Independent source review and scoped whitespace/registration checks are the
+available evidence. The required RCH gate still cannot start because `rch` is
+absent (exit 127). Rust compilation, formatting, Clippy and runtime qualification
+remain pending; no packet or Beads closure is claimed.
+
 ## 2026-12-10 · Narrow independent native topology authority while retaining valid review
 
 Direct native topology services and independently supervised resident selections

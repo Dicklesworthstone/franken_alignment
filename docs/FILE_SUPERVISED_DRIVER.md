@@ -78,6 +78,37 @@ Local phase and scheduling hints are supervisor diagnostics, not actor Knowledge
 values, credentials or persisted permissions. Idle does not acquire evidence or
 append journal events; retained child cleanup can still poll the operating system.
 
+## Native checkpoint lifecycle
+
+The driver exposes the original native `capture_decoder_checkpoint`,
+`decoder_checkpoint` and `reset_decoder_checkpoint` operations while retaining
+the same supervisor, actor port, job and child owner. The
+[durable decoder checkpoint contract](DURABLE_DECODER_CHECKPOINTS.md#use-the-original-durable-driver)
+defines their original replay budget, acknowledged/refused results, historical
+retry identity, authority floors and recovery pause.
+
+An entered replay failure can leave the durable request Reviewing or Authorized
+after withdrawing its numerical source. Before clock or evidence callbacks, the
+driver therefore checks the current original native source as well as the
+ledger disposition. It clears an invalid local automatic permit, retires helper
+I/O and requests nonblocking reaping of its original direct children. The
+reservation remains in the ledger until an explicit original transition settles
+it. Maintenance runs before the driver reset returns and at later steps, also
+covering a reset performed through the existing trusted raw host.
+
+Failed preflight preserves a valid current job and its children. An exact retry
+of a historical reset cannot retire a newer valid review or reserved permit.
+Trusted host mutation still invalidates an unused admission snapshot; preserving
+the job does not renew observation rights for a new submission. Dispatched and
+Unknown work retain the original guarded publication or query-only reconciliation
+path, without a resend or automatic refund. The guard applies only to a native
+decoder contract; ordinary and learned driver lifecycles remain separate.
+
+Six driver reset regression definitions and three real-child scenarios cover
+those boundaries, including successful fresh publication after replay, rejection
+of old keys and preservation of unresolved charges. Their required RCH execution
+remains pending.
+
 ## Reference and verification boundary
 
 Eight integration scenarios cover actual actor-wire admission, complete socket

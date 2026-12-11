@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-10 · Retire obsolete native reset work without losing durable accounting
+
+Expose original native checkpoint capture/reacquisition/reset through the durable
+driver. Check the original numerical source before callbacks so an entered
+replay failure retires obsolete helpers and local keys even when the request
+remains Reviewing or Authorized. Preserve original reservations and Unknown
+liability, healthy preflight refusals, and newer valid work when returning a
+historical reset acknowledgment. Add successful fresh two-key publication,
+recovery, accounting and real-child regression definitions. Extend resident
+topology narrowing coverage across finite-grant handoffs and exact target
+versions. Required RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-10 · Narrow an original native topology run without campaign governance
 
 Admit the independently funded target-narrowing grant in direct and resident
