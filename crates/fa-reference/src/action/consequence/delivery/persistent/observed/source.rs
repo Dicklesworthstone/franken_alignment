@@ -199,7 +199,8 @@ impl FileOversight {
             | Event::Credibility(super::credibility::CredibilityEvent::WithdrawHeldOut(_))
             | Event::Decoder(super::decoder::DecoderEvent::CancelGeneration { .. })
             | Event::Decoder(super::decoder::DecoderEvent::Checkpoint(
-                super::decoder::checkpoint::CheckpointRequest::Reset { .. }, _))
+                super::decoder::checkpoint::CheckpointRequest::Reset { .. }
+                    | super::decoder::checkpoint::CheckpointRequest::StreamReset { .. }, _))
             | Event::CredentialRotate(_) | Event::CredentialRevoke(_)
             | Event::Core(BaseEvent::Time(_) | BaseEvent::Cancel(_) | BaseEvent::Fence
                 | BaseEvent::Stop(_) | BaseEvent::StopProgress(_) | BaseEvent::ReplacePolicy(_)

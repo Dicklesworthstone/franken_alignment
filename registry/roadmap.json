@@ -3289,7 +3289,15 @@
         "crates/fa-reference/tests/file_driver_decoder_reset.rs",
         "crates/fa-reference/tests/file_driver_decoder_reset_processes.rs",
         "docs/DURABLE_DECODER_CHECKPOINTS.md",
-        "docs/FILE_SUPERVISED_DRIVER.md"
+        "docs/FILE_SUPERVISED_DRIVER.md",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/checkpoint/stream.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/machine/decoder/checkpoint/stream.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/reset.rs",
+        "crates/fa-reference/tests/native_stream_checkpoint_reset.rs",
+        "crates/fa-reference/tests/native_stream_checkpoint_reset/fixture.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/checkpoint/tests.rs",
+        "docs/NATIVE_STREAM_CONTINUATION.md",
+        "IMPLEMENTATION_STATUS.md"
       ],
       "founding_ideas": [
         "FI-A09",

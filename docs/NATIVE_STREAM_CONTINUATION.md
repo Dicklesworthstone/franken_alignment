@@ -47,6 +47,50 @@ The original journal retains the exact command/predecessor and its progress;
 this convenience API does not introduce a separate continuation-edge format,
 idempotency book, reset mechanism or automatic recovery loop.
 
+## Fresh continuation after a confirmed-stream reset
+
+The typed native stream checkpoint API closes the separate recovery case in
+which a valid reset restores the old numerical prefix while advancing the actor
+revision. Capture `FileDecoderStreamCheckpoint` at the exact receipt-confirmed
+Message before later work, then use `reset_decoder_stream_checkpoint` within
+that unchanged audience cut. See the [durable checkpoint contract](DURABLE_DECODER_CHECKPOINTS.md#receipt-confirmed-native-stream-checkpoints)
+for the capture/reset boundaries and explicit incident-sequence declaration.
+
+`prepare_decoder_text_after_stream_reset(checkpoint, operation, generation,
+request)` creates a fresh original text command only after authenticating the
+retained typed reset operation and its successful result. The current control
+sequence, authority epoch, restored actor revision, numerical position and
+sampler draw count must still match that result; the full confirmed/published
+Message frame, profile and target must still match the capture. A generic reset,
+caller-constructed receipt, equal text, older successful reset or reused
+generation ID supplies no continuation authority.
+
+`begin_decoder_text_after_stream_reset(revision, checkpoint, operation, command)`
+rechecks the same cut before the original text-intent transaction. Preparation
+shares the existing tokenizer, stop-control, context and disclosure admission.
+The new generation retains lifetime work accounting and produces a complete
+Message through ordinary native submission, original review, independent human
+approval and full-frame publication. After accepted reconciliation of that new
+Message, ordinary continuation and Finish preparation use its actual new
+numerical predecessor. The older Message's strict ordinary continuation check
+is never relaxed to accept a changed actor revision.
+
+The restored reset result is historical after further work or a recovery fence.
+Recovery requires a newly branded checkpoint handle, a fresh reset under the
+current control epoch and explicit original resume before new-intent execution.
+Read-only preparation may inspect a paused restored cut. Once a new intent has
+committed, use its original begin/recovery path instead of this fresh-initiation
+API. A sent/Unknown effect, unconfirmed publication, newer audience, finished
+stream, pending generation or installed action-consistency predictor cannot be
+hidden by selecting another reset operation.
+
+This path is currently a `FileOversight` API. The executable `--after-message`
+option below continues to select ordinary receipt-confirmed continuation; no
+native reset command or automatic reset loop is introduced here. Seven new
+public reset scenarios and codec coverage remain unexecuted pending the required
+RCH toolchain. Their synthetic native weights exercise original computation,
+state ownership and accounting, not trained-model restart fidelity.
+
 ## Native executable
 
 Start the next message explicitly on an existing stream:

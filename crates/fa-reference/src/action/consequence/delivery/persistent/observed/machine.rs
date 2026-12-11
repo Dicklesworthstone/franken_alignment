@@ -90,6 +90,11 @@ pub(super) struct Machine {
     pub(super) policy_updates: PolicyUpdates,
     pub(super) publication_guard: bool,
     pub(super) generated_text_only: bool,
+    // Fixed-size identities bounded by the original request book. Captures
+    // share this replayed projection; no text or numerical state is copied,
+    // and equal output bytes never infer generation provenance.
+    pub(super) native_text_messages:
+        BTreeMap<u64, std::rc::Rc<super::stream::generated::FileTextMessageRequest>>,
     pub(super) credential_policy: Option<super::credential::FileCredentialPolicy>,
     pub(super) credential_generation: u64,
     pub(super) credential_revoked: bool,
@@ -169,6 +174,7 @@ impl Machine {
             clock_ready: false,
             publication_guard: false,
             generated_text_only: false,
+            native_text_messages: BTreeMap::new(),
             credential_policy: None,
             credential_generation: 0,
             credential_revoked: false,
@@ -296,6 +302,10 @@ impl Machine {
             }
             _ => None,
         };
+        let native_text = match event {
+            Event::TextMessage(request, _) => Some(request.as_ref()),
+            _ => None,
+        };
         let event = derived.as_ref().unwrap_or(event);
         let was_stopped = self.broker.stop_receipt().is_some();
         let result = self.apply_inner(event)?;
@@ -314,6 +324,10 @@ impl Machine {
             self.apply_core(&BaseEvent::Stop(request))?;
         }
         self.requests.refresh(&self.broker.inspect())?;
+        if let Some(source) = native_text {
+            self.native_text_messages
+                .insert(source.request, std::rc::Rc::new(source.clone()));
+        }
         self.bootstrap = None;
         Ok(result)
     }

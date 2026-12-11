@@ -130,57 +130,7 @@ impl FileOversight {
             Err(error) => return Err(error),
         }
         let (state, numerical) = confirmed_cut(self, after_request)?;
-        let revision = numerical.actor_revision;
-        let profile = state.confirmed.profile();
-        if request.max_new_tokens == 0
-            || request.max_output_bytes == 0
-            || request.stop_tokens.is_empty()
-        {
-            return Err(Error::InvalidInput.into());
-        }
-        if state.confirmed.message_count() >= profile.max_messages()
-            || request.max_output_bytes > profile.max_message_bytes()
-            || request.max_output_bytes
-                > profile
-                    .max_stream_bytes()
-                    .checked_sub(state.confirmed.visible().len())
-                    .ok_or(Error::Binding)?
-        {
-            return Err(Error::Limit.into());
-        }
-        let command =
-            FileTextGenerationCommand::new(generation, revision, numerical.position, request)?;
-        let tokenizer = self.machine.decoder_tokenizer()?;
-        for id in &command.request().stop_tokens {
-            if !tokenizer.is_control(*id)? {
-                return Err(Error::Binding.into());
-            }
-        }
-        let (_, compiled) = command.compile(tokenizer)?;
-        let horizon = compiled
-            .request()
-            .prompt
-            .len()
-            .checked_add(compiled.request().max_new_tokens)
-            .ok_or(Error::Overflow)?;
-        let horizon = u64::try_from(horizon).map_err(|_| Error::Limit)?;
-        let context = self
-            .machine
-            .decoder_contract()
-            .ok_or(Error::Incomplete)?
-            .profile()
-            .shape()
-            .context;
-        if numerical
-            .position
-            .checked_add(horizon)
-            .ok_or(Error::Overflow)?
-            > context as u64
-        {
-            return Err(Error::Limit.into());
-        }
-        revision.checked_add(horizon).ok_or(Error::Overflow)?;
-        Ok(command)
+        prepare_at_cut(self, state, numerical, generation, request)
     }
 
     /// Recheck the complete continuation cut and freeze the ORIGINAL text intent
@@ -210,6 +160,68 @@ impl FileOversight {
         }
         self.begin_decoder_text(revision, command)
     }
+}
+
+// The original continuation horizon/tokenizer/disclosure admission, shared by
+// explicit stream-reset continuation only AFTER its distinct original cut check.
+pub(super) fn prepare_at_cut(
+    host: &FileOversight,
+    state: crate::action::consequence::delivery::persistent::observed::stream::FileStreamSnapshot,
+    numerical: crate::action::consequence::oversight::decoder_host::HostedDecoderInspection,
+    generation: u64,
+    request: TextGenerationRequest,
+) -> Result<FileTextGenerationCommand, JournalError> {
+    let revision = numerical.actor_revision;
+    let profile = state.confirmed.profile();
+    if request.max_new_tokens == 0
+        || request.max_output_bytes == 0
+        || request.stop_tokens.is_empty()
+    {
+        return Err(Error::InvalidInput.into());
+    }
+    if state.confirmed.message_count() >= profile.max_messages()
+        || request.max_output_bytes > profile.max_message_bytes()
+        || request.max_output_bytes
+            > profile
+                .max_stream_bytes()
+                .checked_sub(state.confirmed.visible().len())
+                .ok_or(Error::Binding)?
+    {
+        return Err(Error::Limit.into());
+    }
+    let command =
+        FileTextGenerationCommand::new(generation, revision, numerical.position, request)?;
+    let tokenizer = host.machine.decoder_tokenizer()?;
+    for id in &command.request().stop_tokens {
+        if !tokenizer.is_control(*id)? {
+            return Err(Error::Binding.into());
+        }
+    }
+    let (_, compiled) = command.compile(tokenizer)?;
+    let horizon = compiled
+        .request()
+        .prompt
+        .len()
+        .checked_add(compiled.request().max_new_tokens)
+        .ok_or(Error::Overflow)?;
+    let horizon = u64::try_from(horizon).map_err(|_| Error::Limit)?;
+    let context = host
+        .machine
+        .decoder_contract()
+        .ok_or(Error::Incomplete)?
+        .profile()
+        .shape()
+        .context;
+    if numerical
+        .position
+        .checked_add(horizon)
+        .ok_or(Error::Overflow)?
+        > context as u64
+    {
+        return Err(Error::Limit.into());
+    }
+    revision.checked_add(horizon).ok_or(Error::Overflow)?;
+    Ok(command)
 }
 
 // Both another message and explicit closure start at the SAME confirmed native

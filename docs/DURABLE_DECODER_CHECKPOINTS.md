@@ -6,6 +6,89 @@
 
 A reset that was admitted for replay retires old automatic and human effect keys and live review sessions in the same canonical replacement. The original broker alone decides refunds. Previously sent envelopes, unknown charges and endpoint outcomes remain for guarded sealing and original reconciliation. Reset does not prove nonexecution or erase a published message. Source interruption does not prevent this restrictive supervisor operation, but reset cannot clear the source interruption latch.
 
+## Receipt-confirmed native stream checkpoints
+
+`capture_decoder_stream_checkpoint(revision, checkpoint, actor_revision,
+authority_epoch, after_request)` creates a distinct
+`FileDecoderStreamCheckpoint` at the exact completed native generation behind
+the latest confirmed Message. Its original TextMessage identity, accepted
+Executed receipt, complete message boundaries, stream profile, current target
+and capture control sequence are retained with the original numerical/authority
+pair. Equal visible bytes cannot substitute another source or audience. The
+current numerical revision and position must still match that completed result.
+
+The stream handle is private and owner-branded. `decoder_stream_checkpoint`
+reacquires only its historical identity; ordinary numerical checkpoint IDs and
+stream checkpoint IDs cannot alias or be reclassified. Exact capture retries
+return the original capture without taking a new snapshot. Capture metadata is
+charged together with original numerical checkpoint bytes under
+`MAX_RETAINED_STATE_BYTES`, and both kinds share the existing checkpoint-count
+ceiling. The request-to-generation projection retains fixed-size identities
+bounded by the original request book, rather than a second text history.
+
+`reset_decoder_stream_checkpoint(revision, checkpoint, control, budget,
+first_incident_sequence)` requires the same confirmed and published audience
+cut before invoking original native replay and containment. The declared first
+incident sequence must strictly follow capture and be no later than the current
+control sequence. It is an explicit supervisor declaration, not authenticated
+incident provenance or a numerical position cast into the control clock.
+
+| Current state relative to the captured Message | Typed stream reset behavior |
+| --- | --- |
+| A later native generation completed but was never submitted | Replay the captured native prefix while retaining all completed generation IDs and lifetime work |
+| A successor is authorized but has never been dispatched | Original reset cancels it, refunds its reserved units and retires its effect keys |
+| A native generation is still pending | Refuse; its original completion or cancellation must happen first |
+| A successor is sent, Unknown or published without accepted reconciliation | Refuse before replay; original effect resolution remains necessary |
+| A later Message is confirmed, the audience target changes or Finish is published | Refuse the older stream checkpoint; published history is never erased |
+| An action-consistency predictor is installed | Refuse; predictor rearming requires its own original recovery contract |
+
+Successful reset preserves the complete captured Message history and charges for
+effects already executed. It restores only through the existing registered
+native decoder, spends the original replay budget, increments the original
+incident count and advances the actor revision. Generation IDs, spent numerical
+and monitoring work, revocation, source/topology custody and recovery pause
+remain retained. An exact operation retry returns its stored success or refusal
+without replaying, refunding work or granting current continuation authority.
+
+### Continue from the authenticated reset result
+
+`prepare_decoder_text_after_stream_reset(checkpoint, operation, generation,
+request)` authenticates the original retained StreamReset request and result,
+the branded stream checkpoint, the complete audience, and the exact restored
+numerical/control cut. It accepts no caller-supplied reset receipt. A successful
+ordinary reset, unrelated operation, reused generation ID, historical result
+after later work, or pre-recovery acknowledgment cannot supply this predecessor.
+
+`begin_decoder_text_after_stream_reset(revision, checkpoint, operation, command)`
+rechecks that cut and commits the existing native text intent. The original
+tokenizer, control-token validation, context/disclosure limits and work budgets
+still apply. Each new Message requires original congress review, independent
+human approval, full-frame charging and accepted endpoint reconciliation. Once
+that Message is confirmed, ordinary native Finish preparation applies.
+
+Recovery rebrands the stream handle, fences old approvals and keeps inference
+paused. A pre-fence reset remains a historical receipt. A fresh reset under the
+recovered control epoch is required before explicit new-intent preparation, and
+original `resume_decoder` remains necessary before beginning. A prepared command
+does not release text or bypass current source, time or qualification checks.
+After intent commitment, retry or recover its original generation through the
+existing native API; do not initiate another generation to replace it.
+
+These typed stream operations are exposed on `FileOversight`. They do not add a
+live operator command or a reset wrapper on `FileSupervisedDriver`. A trusted
+raw-host operation used inside a driver still requires its existing maintenance
+pass or normal next step to retire invalid local helpers and keys; immediate
+child retirement on return is not promised by the host-level API.
+
+Seven public integration scenarios exercise complete native reset and fresh
+two-key Message/Finish publication, exact capture/kind binding, sent/Unknown and
+changed-audience refusal, pending generation and incident bounds, fixed budget
+refusal, recovery branding/pause, and actual cancellation/refund of an authorized
+undispatched successor. The codec tests cover all four request kinds, every
+truncation and preservation of the ordinary tags; a compile-fail example prevents
+stream-to-ordinary handle conversion. These definitions have source review only.
+Required RCH compilation, formatting, Clippy and execution remain pending.
+
 ## Use the original durable driver
 
 `FileSupervisedDriver::capture_decoder_checkpoint`, `decoder_checkpoint` and

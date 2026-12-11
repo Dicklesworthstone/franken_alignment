@@ -1,6 +1,7 @@
 //! Durable pairing of original authority and monitored numerical checkpoints.
 //! Handles contain no state/rights; reset inputs replay through the native owner.
 pub mod investigation;
+pub mod stream;
 
 use super::super::super::{
     JournalFailure, JournalIo,
@@ -61,16 +62,32 @@ pub(in super::super) enum CheckpointRequest {
         control: FileResetRequest,
         budget: DecoderBudget,
     },
+    StreamCapture {
+        checkpoint: u64,
+        actor_revision: u64,
+        epoch: u64,
+        after_request: u64,
+    },
+    StreamReset {
+        checkpoint: u64,
+        control: FileResetRequest,
+        budget: DecoderBudget,
+        first_incident_sequence: u64,
+    },
 }
 impl CheckpointRequest {
     pub(in super::super) fn validate(&self) -> Result<(), Error> {
         let id = match self {
             Self::Capture { checkpoint, .. } => *checkpoint,
+            Self::StreamCapture { checkpoint, after_request, .. } => {
+                if *after_request == 0 { return Err(Error::InvalidInput); }
+                *checkpoint
+            }
             Self::Reset {
                 checkpoint,
                 control,
                 budget,
-            } => {
+            } | Self::StreamReset { checkpoint, control, budget, .. } => {
                 control.validate()?;
                 if budget.scalar_products > MAX_DECODER_PRODUCTS {
                     return Err(Error::Limit);
@@ -79,6 +96,9 @@ impl CheckpointRequest {
             }
         };
         if id == 0 {
+            return Err(Error::InvalidInput);
+        }
+        if matches!(self, Self::StreamReset { first_incident_sequence: 0, .. }) {
             return Err(Error::InvalidInput);
         }
         Ok(())
@@ -208,7 +228,7 @@ impl FileOversight {
         self.events.try_reserve(1).map_err(|_| Error::Limit)?;
         let mut candidate = Machine::replay(&self.profile, &self.events)?;
         candidate.check_decoder_checkpoint_request(&request)?;
-        if matches!(&request, CheckpointRequest::Reset { .. }) {
+        if matches!(&request, CheckpointRequest::Reset { .. } | CheckpointRequest::StreamReset { .. }) {
             // Once numerical replay starts, an unwind or failure to encode its
             // result cannot leave the old permitting owner usable. Explicit
             // recovery is required even if no replacement was attempted.
@@ -252,6 +272,20 @@ pub(in super::super) fn write_request(
             control_codec::write_reset(w, control)?;
             w.u64(budget.scalar_products)?;
         }
+        CheckpointRequest::StreamCapture { checkpoint, actor_revision, epoch, after_request } => {
+            w.u8(2)?;
+            w.u64(*checkpoint)?;
+            w.u64(*actor_revision)?;
+            w.u64(*epoch)?;
+            w.u64(*after_request)?;
+        }
+        CheckpointRequest::StreamReset { checkpoint, control, budget, first_incident_sequence } => {
+            w.u8(3)?;
+            w.u64(*checkpoint)?;
+            control_codec::write_reset(w, control)?;
+            w.u64(budget.scalar_products)?;
+            w.u64(*first_incident_sequence)?;
+        }
     }
     Ok(())
 }
@@ -268,6 +302,15 @@ pub(in super::super) fn read_request(r: &mut Reader<'_>) -> Result<CheckpointReq
             budget: DecoderBudget {
                 scalar_products: r.u64()?,
             },
+        },
+        2 => CheckpointRequest::StreamCapture {
+            checkpoint: r.u64()?, actor_revision: r.u64()?, epoch: r.u64()?,
+            after_request: r.u64()?,
+        },
+        3 => CheckpointRequest::StreamReset {
+            checkpoint: r.u64()?, control: control_codec::read_reset(r)?,
+            budget: DecoderBudget { scalar_products: r.u64()? },
+            first_incident_sequence: r.u64()?,
         },
         _ => return Err(Error::InvalidInput),
     };

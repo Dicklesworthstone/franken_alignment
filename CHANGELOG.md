@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-11 · Add receipt-confirmed native stream reset and fresh continuation
+
+Pair the original native numerical/authority checkpoint with its exact confirmed
+Message, original generation identity and complete audience frame. Add distinct
+durable stream capture/reset kinds and owner-branded handles, bounded retained
+metadata, and explicit fresh continuation from the original authenticated reset
+result. Preserve published history and lifetime work; let original containment
+cancel and refund only undispatched successors and retire their old keys. Refuse
+pending/Unknown/unconfirmed or changed audiences, and retain recovery fencing
+and explicit pause/resume. Add seven native integration regression definitions,
+extended codec/truncation checks and a handle-kind compile-fail boundary. Required
+RCH compilation and runtime qualification remain pending.
+
 ## 2026-12-11 · Yield during native helper prompt admission in durable review
 
 Connect the original in-process native sidecar slots to bounded cooperative

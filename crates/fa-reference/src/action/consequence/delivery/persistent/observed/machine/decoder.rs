@@ -127,7 +127,8 @@ impl Machine {
             Event::Decoder(DecoderEvent::Learned(super::super::decoder::learned::LearnedEvent::Resume { .. })
                 | DecoderEvent::Resume { .. }
                 | DecoderEvent::CancelGeneration { .. }
-                | DecoderEvent::Checkpoint(CheckpointRequest::Reset { .. }, _))
+                | DecoderEvent::Checkpoint(CheckpointRequest::Reset { .. }
+                    | CheckpointRequest::StreamReset { .. }, _))
             | Event::Core(BaseEvent::Time(_) | BaseEvent::Cancel(_) | BaseEvent::Fence
                 | BaseEvent::Stop(_) | BaseEvent::StopProgress(_) | BaseEvent::Reconcile(_)
                 | BaseEvent::Seal(_) | BaseEvent::Sweep | BaseEvent::ReplacePolicy(_) | BaseEvent::ReserveRecovery(_) | BaseEvent::AbandonUnknown(_))

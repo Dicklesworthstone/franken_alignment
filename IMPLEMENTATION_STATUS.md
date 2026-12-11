@@ -1,5 +1,40 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-11 · Restore native stream checkpoints and continue from authenticated reset results
+
+Native generated streams now have a distinct durable checkpoint at the exact
+receipt-confirmed Message boundary. The original TextMessage generation identity,
+accepted Executed receipt, complete confirmed/published frame, profile and target
+are paired with the original native numerical/authority capture. Private owner
+branding and separate journal request kinds prevent ordinary checkpoint bytes,
+equal output or a historical capture from acquiring stream custody.
+
+Typed reset requires that same audience and an explicit control-sequence
+declaration strictly after capture. The original native replay/containment body
+retains spent work, generation IDs, source/topology and revocation state, cancels
+only undispatched successors and refunds only their original reservations.
+Sent/Unknown effects, unconfirmed publication, newer/finished audiences, pending
+generation and installed action-consistency predictors refuse before replay.
+Complete capture metadata shares the existing retained-state and checkpoint caps.
+
+Fresh text preparation authenticates the original stored typed reset result and
+its exact current control/numerical cut. It delegates existing tokenizer,
+context/disclosure admission and durable text intent, then requires normal
+native Message review, human approval and reconciliation before ordinary Finish.
+Historical retries never replay or bless later work. Recovery fences old results,
+rebrands handles and requires a fresh reset plus explicit resume. The ordinary
+confirmed-message predecessor check remains strict. This scope exposes
+FileOversight APIs; native live-operator routing and mid-generation resume remain
+separate work. The incident sequence is supervisor-declared, not authenticated
+incident evidence or a complete native Findings projection.
+
+Seven new integration scenarios exercise complete Message/reset/Message/Finish,
+actual authorized-successor cancellation and key retirement, refusal/accounting
+boundaries, operation/kind binding and recovered pause. Codec coverage extends
+all four request kinds with every truncation; old request encodings remain fixed.
+Source review is complete; RCH compilation, formatting, Clippy and runtime
+qualification remain pending. No packet or production gate is promoted.
+
 ## 2026-12-11 · Keep native helper prompt admission interruptible inside durable review
 
 The original in-process native sidecar review now retains prompt tokenization

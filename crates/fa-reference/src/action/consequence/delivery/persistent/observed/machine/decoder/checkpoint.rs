@@ -10,10 +10,12 @@ use crate::action::consequence::oversight::decoder_host::{
     HostedCheckpointHandle, HostedResetReceipt, HostedResetRequest,
 };
 use std::collections::BTreeMap;
+mod stream;
 
 #[derive(Default)]
 pub(super) struct CheckpointHistory {
     captures: BTreeMap<u64, (FileDecoderCheckpointInfo, HostedCheckpointHandle)>,
+    stream_captures: BTreeMap<u64, stream::StreamCapture>,
     resets: BTreeMap<u64, (CheckpointRequest, Result<HostedResetReceipt, Error>)>,
 }
 
@@ -35,6 +37,7 @@ impl Machine {
         id: u64,
     ) -> Result<FileDecoderCheckpointInfo, Error> {
         let state = self.decoder.as_ref().ok_or(Error::Incomplete)?;
+        if state.checkpoints.stream_captures.contains_key(&id) { return Err(Error::Binding); }
         Ok(state
             .checkpoints
             .captures
@@ -60,8 +63,10 @@ impl Machine {
         &self,
         request: &CheckpointRequest,
     ) -> Result<Option<Result<HostedResetReceipt, Error>>, Error> {
-        let CheckpointRequest::Reset { control, .. } = request else {
-            return Err(Error::InvalidInput);
+        let control = match request {
+            CheckpointRequest::Reset { control, .. }
+                | CheckpointRequest::StreamReset { control, .. } => control,
+            _ => return Err(Error::InvalidInput),
         };
         let state = self.decoder.as_ref().ok_or(Error::Incomplete)?;
         match state.checkpoints.resets.get(&control.operation) {
@@ -86,19 +91,19 @@ impl Machine {
         }
         let state = self.decoder.as_ref().ok_or(Error::Incomplete)?;
         match request {
-            CheckpointRequest::Capture {
-                checkpoint, epoch, ..
-            } => {
+            CheckpointRequest::Capture { checkpoint, epoch, .. }
+                | CheckpointRequest::StreamCapture { checkpoint, epoch, .. } => {
                 if state.paused {
                     return Err(Error::Incomplete);
                 }
                 if *epoch != self.broker.inspect().ledger.epoch {
                     return Err(Error::Stale);
                 }
-                if state.checkpoints.captures.contains_key(checkpoint) {
+                if state.checkpoints.captures.contains_key(checkpoint)
+                    || state.checkpoints.stream_captures.contains_key(checkpoint) {
                     return Err(Error::Duplicate);
                 }
-                if state.checkpoints.captures.len() >= MAX_CHECKPOINTS {
+                if state.checkpoints.captures.len() + state.checkpoints.stream_captures.len() >= MAX_CHECKPOINTS {
                     return Err(Error::Limit);
                 }
             }
@@ -106,8 +111,15 @@ impl Machine {
                 checkpoint,
                 control,
                 ..
-            } => {
-                if !state.checkpoints.captures.contains_key(checkpoint) {
+            } | CheckpointRequest::StreamReset { checkpoint, control, .. } => {
+                let exists = if matches!(request, CheckpointRequest::StreamReset { .. }) {
+                    if state.checkpoints.captures.contains_key(checkpoint) { return Err(Error::Binding); }
+                    state.checkpoints.stream_captures.contains_key(checkpoint)
+                } else {
+                    if state.checkpoints.stream_captures.contains_key(checkpoint) { return Err(Error::Binding); }
+                    state.checkpoints.captures.contains_key(checkpoint)
+                };
+                if !exists {
                     return Err(Error::Missing);
                 }
                 if state.checkpoints.resets.contains_key(&control.operation) {
@@ -119,6 +131,15 @@ impl Machine {
                     return Err(Error::Limit);
                 }
             }
+        }
+        match request {
+            CheckpointRequest::StreamCapture { after_request, .. } => {
+                self.decoder_stream_capture_basis(*after_request)?;
+            }
+            CheckpointRequest::StreamReset { checkpoint, first_incident_sequence, .. } => {
+                self.check_decoder_stream_reset_boundary(*checkpoint, *first_incident_sequence)?;
+            }
+            _ => {}
         }
         Ok(())
     }
@@ -163,20 +184,20 @@ impl Machine {
                     .checkpoints
                     .captures
                     .insert(*checkpoint, (info, handle));
+                self.check_decoder_checkpoint_retention()?;
+            }
+            CheckpointRequest::StreamCapture { checkpoint, actor_revision, epoch, after_request } => {
+                self.execute_decoder_stream_capture(*checkpoint, *actor_revision, *epoch, *after_request)?;
             }
             CheckpointRequest::Reset {
                 checkpoint,
                 control,
                 budget,
-            } => {
-                let handle = self
-                    .decoder
-                    .as_ref()
-                    .expect("checked decoder")
-                    .checkpoints
-                    .captures[checkpoint]
-                    .1
-                    .clone();
+            } | CheckpointRequest::StreamReset { checkpoint, control, budget, .. } => {
+                let history = &self.decoder.as_ref().expect("checked decoder").checkpoints;
+                let handle = if matches!(request, CheckpointRequest::StreamReset { .. }) {
+                    history.stream_captures[checkpoint].native.clone()
+                } else { history.captures[checkpoint].1.clone() };
                 let before = self.broker.hosted_recovery_usage()?;
                 let sequence = self.broker.inspect().sequence;
                 let already_stopped = self.broker.stop_receipt().is_some();
@@ -245,9 +266,12 @@ impl Machine {
         w.u64(usage.admitted_products)?;
         write_work(&mut w, self.broker.hosted_decoder()?.numerical)?;
         match request {
-            CheckpointRequest::Capture { checkpoint, .. } => {
-                w.u8(0)?;
-                let info = self.decoder_checkpoint_info(*checkpoint)?;
+            CheckpointRequest::Capture { checkpoint, .. }
+                | CheckpointRequest::StreamCapture { checkpoint, .. } => {
+                let is_stream = matches!(request, CheckpointRequest::StreamCapture { .. });
+                w.u8(if is_stream { 3 } else { 0 })?;
+                let info = if is_stream { self.decoder_stream_checkpoint_info(*checkpoint)? }
+                    else { self.decoder_checkpoint_info(*checkpoint)? };
                 for value in [
                     info.checkpoint,
                     info.actor_revision,
@@ -258,8 +282,10 @@ impl Machine {
                 ] {
                     w.u64(value)?;
                 }
+                if is_stream { self.write_decoder_stream_basis(&mut w, *checkpoint)?; }
             }
-            CheckpointRequest::Reset { control, .. } => {
+            CheckpointRequest::Reset { control, .. }
+                | CheckpointRequest::StreamReset { control, .. } => {
                 match self.decoder_reset_result(control.operation)? {
                     Err(error) => {
                         w.u8(1)?;
@@ -317,6 +343,11 @@ impl Machine {
                             w.count(count)?;
                         }
                     }
+                }
+                if let CheckpointRequest::StreamReset { checkpoint, first_incident_sequence, .. } = request {
+                    w.raw(b"FADSTR\0\x01")?;
+                    w.u64(*first_incident_sequence)?;
+                    self.write_decoder_stream_basis(&mut w, *checkpoint)?;
                 }
             }
         }

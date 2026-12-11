@@ -5,6 +5,7 @@ pub mod checked;
 mod continuation;
 mod recovery;
 mod required;
+mod reset;
 pub use recovery::FileTextMessageSnapshot;
 
 use super::{BaseEvent, Event, FileOversight, JournalError, Machine, Reader, Writer};
