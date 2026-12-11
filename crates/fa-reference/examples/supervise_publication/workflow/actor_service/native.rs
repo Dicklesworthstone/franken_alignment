@@ -981,22 +981,7 @@ where
                     service.checkpoint_driver(driver);
                 }
                 ingress.observe(driver)?;
-                let status = driver
-                    .supervisor()
-                    .host()
-                    .map_err(debug)?
-                    .request_status(actor.request)
-                    .map_err(debug)?;
-                Ok(matches!(
-                    status.disposition,
-                    FileRequestDisposition::Admitted {
-                        stage: ActionState::Cancelled
-                            | ActionState::Denied
-                            | ActionState::Confirmed
-                            | ActionState::ConfirmedNotExecuted,
-                        ..
-                    }
-                ))
+                request_is_terminal(driver, actor.request)
             };
             execute_serviced(
                 &mut driver,
@@ -1187,6 +1172,22 @@ where
         ));
     }
     Ok(())
+}
+
+/// Retire forward workflow after an acknowledged original terminal disposition.
+/// Unknown remains live; its explicit abandonment is terminal local work but
+/// supplies no Executed receipt for a resident stream handoff.
+fn request_is_terminal(driver: &FileSupervisedDriver, request: u64) -> Result<bool, String> {
+    let status = driver.supervisor().host().map_err(debug)?
+        .request_status(request).map_err(debug)?;
+    Ok(matches!(status.disposition, FileRequestDisposition::Admitted {
+        stage: ActionState::Cancelled
+            | ActionState::Denied
+            | ActionState::Confirmed
+            | ActionState::ConfirmedNotExecuted
+            | ActionState::IrrecoverablyUnknown,
+        ..
+    }))
 }
 
 /// Project only the fixed source reference of a completed original generation.

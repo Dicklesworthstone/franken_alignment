@@ -139,8 +139,8 @@ setup. An abandonment-only endpoint may set inspection and explanation queries
 to zero with `explanation_disclosure: "none"`.
 
 An optional positive `numerical_replay_events` selects independent cumulative
-work. Learned and resident services require that selection when abandonment is
-enabled. Observation, explanation, reconciliation and cancellation budgets cannot
+work. Learned and native generated services, including resident sequences,
+require that selection when abandonment is enabled. Observation, explanation, reconciliation and cancellation budgets cannot
 fund abandonment. Ordinary services without that selection refuse numerical
 histories through this capability.
 
@@ -149,6 +149,25 @@ scheduled request handoffs, resident handoffs and terminal reply grace.
 A new connection or job never renews its counters. Retirement drops the grant.
 Selecting abandonment supplies no Fence, cancellation, reconciliation, actor
 submission or publication permission.
+
+### Native topology services
+
+Direct native topology services and independently supervised native resident
+sequences accept this original paid grant with their existing operator-profile
+and registration selection. Native admission requires its separate numerical
+replay budget. The original owner records the disposition without refreshing
+source evidence or topology, starting another generation, or consulting the
+endpoint for a replacement outcome.
+
+Both native forward-work callbacks recognize acknowledged IrrecoverablyUnknown
+as a terminal local disposition. The original pending stream, charge and
+confirmed/published prefixes remain unchanged, and actor polling stays Unknown.
+Resident handoff still needs the current request's Confirmed Executed receipt.
+Final history/source retention captures the acknowledged abandonment and
+unchanged source work, including an existing workflow error or unavailable live
+inputs. Historical receipt-only recovery cannot select the live mutation grant.
+See the [native service contract](NATIVE_GENERATED_TOPOLOGY.md#cancel-pending-work-or-retain-an-unresolved-liability)
+and the pending qualification status in `IMPLEMENTATION_STATUS.md`.
 
 ### Select and submit an exact action
 

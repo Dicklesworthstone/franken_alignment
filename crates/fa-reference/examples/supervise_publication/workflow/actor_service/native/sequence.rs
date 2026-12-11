@@ -1287,22 +1287,7 @@ where
             service.checkpoint_driver(driver);
         }
         ingress.observe(driver)?;
-        let status = driver
-            .supervisor()
-            .host()
-            .map_err(debug)?
-            .request_status(entry.actor.request)
-            .map_err(debug)?;
-        Ok(matches!(
-            status.disposition,
-            FileRequestDisposition::Admitted {
-                stage: ActionState::Cancelled
-                    | ActionState::Denied
-                    | ActionState::Confirmed
-                    | ActionState::ConfirmedNotExecuted,
-                ..
-            }
-        ))
+        super::request_is_terminal(driver, entry.actor.request)
     };
     let reviewed = execute_serviced(
         driver,

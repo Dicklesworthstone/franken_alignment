@@ -354,7 +354,8 @@ successor pair for a later recovery.
 
 This single-request composition excludes governor, resident-sequence selections
 and fresh credibility activation. Its independently selected operator supports
-observations, paid live receipt resolution, admission Stop, original paid held-review convening, Andon-window
+observations, paid live receipt resolution, undispatched cancellation, Unknown
+abandonment, admission Stop, original paid held-review convening, Andon-window
 registration and explicitly funded joint-qualified credibility promotion as
 described below. The resident
 [held-out recovery command](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification)
@@ -440,9 +441,47 @@ that acknowledged cut. Later publication still requires its fresh source,
 helper and independent human checks. Receipt-only historical recovery continues
 to admit observation grants alone; it cannot acquire this live mutation grant.
 
-Other mutations, including cancellation, abandonment,
-narrowing, policy promotion, stream reset and topology changes, continue to
-require their separately supported workflows.
+#### Cancel pending work or retain an unresolved liability
+
+The same live native supervisor may select the existing `cancellation` and
+`abandonment` grants. Each needs its own explicit cumulative
+`numerical_replay_events` allowance, finite queries and operations, and
+`max_replay_events`. The original profile rejects missing funding before
+owner startup. Selecting one operation supplies none of the other's authority
+or work allowance, including when independent resident topology control is
+also selected.
+
+| Explicit Resolve action | Original eligible state | Acknowledged result | Effect accounting |
+| --- | --- | --- | --- |
+| `cancel_undispatched` | Proposed, Prepared, Reviewing or Authorized | Cancelled | Release only the original undispatched reservation; retain prior charges |
+| `abandon_unknown` | Unknown | IrrecoverablyUnknown | Retain the original charge, pending attempt and confirmed/published stream prefixes |
+
+Use the authenticated Next/Resolve exchange in the
+[scoped cancellation](SCOPED_REQUEST_CANCELLATION.md) or
+[scoped abandonment](SCOPED_UNKNOWN_ABANDONMENT.md) contract. Next observes the
+original owner and supplies the exact predecessor; it does not perform the
+action. A stale predecessor, ineligible stage or insufficient replay allowance
+refuses before native entry. Exact retries under the same live grant return
+the original acknowledgment without a second refund, disposition or work charge.
+
+Cancellation can retire a native request while its independent human decision
+is still pending. The workflow observes the original Cancelled state before
+applying a later human response or doing more publication work. Abandonment
+records an unresolved liability and withdraws the retained local send envelope;
+it never proves execution or nonexecution. Both single-request and resident
+callbacks recognize IrrecoverablyUnknown as terminal local work. A resident
+handoff still requires the selected request's own Confirmed Executed receipt,
+so neither cancellation nor abandonment advances the sequence.
+
+These transitions use the retained owner without fresh generation, source
+observation or topology refresh. Final paired retention captures their actual
+acknowledged revision and original source expenditure, including when live
+inputs have disappeared. A disposition accepted during reply grace is retained
+without restarting a finished workflow. Recorded receipt-only recovery continues
+to refuse these mutation grants.
+
+Other mutations, including narrowing, policy promotion, stream reset and
+topology changes, continue to require their separately supported workflows.
 Selecting an unsupported grant refuses before the owner is opened; the service
 does not silently discard it. Receipt-only recovery continues to admit
 observation grants alone.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-10 · Complete live native request retirement controls
+
+Admit independently funded cancellation and Unknown abandonment on original
+topology-bound native owners. Preserve undispatched-only refunds, charged
+unknown liabilities, original numerical/source work, exact retries and paired
+history/source retention. Share native terminal recognition across direct and
+resident callbacks so IrrecoverablyUnknown ends current forward work without
+authorizing a resident handoff. Add twelve regression functions and extend
+resident funding admission coverage. Source review and in-memory consistency
+checks completed; the offline workspace and unavailable RCH leave Rust grammar,
+formatting, compilation and runtime qualification pending.
+
 ## 2026-12-10 · Enable live receipt resolution for native topology owners
 
 Admit the original paid receipt-resolution grant for direct and standalone

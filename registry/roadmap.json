@@ -232,7 +232,7 @@
       "id": "FA-009",
       "gate": "G1",
       "title": "Implement authoritative action/resource state machine",
-      "status": "planned",
+      "status": "in_progress",
       "depends_on": [
         "FA-004",
         "FA-007",
@@ -260,7 +260,8 @@
         "crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/cancellation/tests/numerical.rs",
         "artifacts/execution/2026-11-11-scoped-cancellation-native-verification.log",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/topology/tests/tower/series/cancellation.rs",
-        "artifacts/execution/2026-11-11-scoped-cancellation-integration-verification.log"
+        "artifacts/execution/2026-11-11-scoped-cancellation-integration-verification.log",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/cancellation.rs"
       ]
     },
     {
@@ -508,7 +509,8 @@
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/mediated/generated/tests/unmediated_receipt.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/reconciliation/plain/tests.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/resolution.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/resolution.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/abandonment.rs"
       ]
     },
     {
@@ -2239,7 +2241,9 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/credibility.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/credibility.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/resolution.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/resolution.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/cancellation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/abandonment.rs"
       ]
     },
     {
@@ -4486,7 +4490,9 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/stop.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/admission.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_governor/live_topology/stale.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/resolution.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/resolution.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/cancellation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/operator/topology/abandonment.rs"
       ],
       "founding_ideas": [
         "FI-A13",

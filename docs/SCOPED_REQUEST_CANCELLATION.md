@@ -123,8 +123,8 @@ A cancellation-only endpoint can set inspection and admission explanation to
 zero with `explanation_disclosure: "none"`.
 
 The object may also select a positive `numerical_replay_events` integer, at
-most `operations * max_replay_events`. Learned actor and resident services
-require it when cancellation is selected. Ordinary services may omit it,
+most `operations * max_replay_events`. Learned and native generated actor and
+resident services require it when cancellation is selected. Ordinary services may omit it,
 which leaves numerical histories unsupported by that grant. Explanation,
 reconciliation and cancellation numerical allowances cannot fund one another.
 
@@ -133,6 +133,23 @@ reconnects, scheduled requests, resident handoffs and terminal reply grace.
 Neither a new connection nor a new job renews spent work. Retirement drops the
 custodian. Selecting cancellation does not select Fence or reconciliation, and
 receipt-reconciliation authority does not authorize cancellation.
+
+### Native topology services
+
+Direct native topology services and independently supervised native resident
+sequences accept this original paid grant with the paired operator-profile and
+registration selection. The exact original owner performs Cancel; it does not
+read live evidence, topology or inventory, start another generation, or acquire
+a publication key. Final history/source retention includes the acknowledged
+cancellation while preserving the original source expenditure.
+
+The live native workflow observes Cancelled during a held human review before
+applying a queued decision. A native resident sequence still requires its
+selected current request's Confirmed Executed receipt for handoff; cancellation
+does not authorize the next release. Receipt-only historical recovery remains
+observation-only. See the [native service contract](NATIVE_GENERATED_TOPOLOGY.md#cancel-pending-work-or-retain-an-unresolved-liability)
+for composition and the current pending qualification status in
+`IMPLEMENTATION_STATUS.md`.
 
 ### Explicit request and response
 

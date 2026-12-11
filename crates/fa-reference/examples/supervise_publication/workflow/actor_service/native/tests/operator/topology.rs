@@ -16,6 +16,10 @@ use std::{fs, path::{Path, PathBuf}};
 
 #[path = "topology/resolution.rs"]
 mod resolution;
+#[path = "topology/cancellation.rs"]
+mod cancellation;
+#[path = "topology/abandonment.rs"]
+mod abandonment;
 
 fn disclosure(root: &Root, epoch: u64, path: Option<&Path>) -> exact_precheck::Selection {
     let socket = path.map(Path::to_path_buf).unwrap_or_else(|| root.0.join("precheck.sock"));
@@ -63,6 +67,16 @@ fn run_selected(
     root: &Root, config: Config, native: Inputs, history: &anchors::Selection,
     topology: &mediated::Selection, epoch: u64, behavior: Behavior,
     selected_operator: Option<native_operator::Selection>,
+) -> (Result<(), String>, WireResponse, ReviewPacket) {
+    run_selected_control(root, config, native, history, topology, epoch,
+        behavior, selected_operator, None)
+}
+
+fn run_selected_control(
+    root: &Root, config: Config, native: Inputs, history: &anchors::Selection,
+    topology: &mediated::Selection, epoch: u64, behavior: Behavior,
+    selected_operator: Option<native_operator::Selection>,
+    selected_control: Option<fn(&Profile, &Settings, &mut UnixStream)>,
 ) -> (Result<(), String>, WireResponse, ReviewPacket) {
     let (mut actor, reviewer) = profiles(root, &config);
     actor.reply_ms = 1000;
@@ -117,7 +131,10 @@ fn run_selected(
         let exhausted = exchange(&mut socket, &request(&operator_actor, "spent-observer", Verb::Situation),
             operator_settings.response_bytes);
         assert_eq!(field(&exhausted, &["envelope", "reason_code"]).as_str(), Some("BudgetExhausted"));
-        if behavior == Behavior::Fence {
+        if let Some(command) = selected_control {
+            command(&operator_actor, &operator_settings, &mut socket);
+            release.send(None).unwrap();
+        } else if behavior == Behavior::Fence {
             let command = fence(&operator_actor, basis(&operator_actor, &pending));
             let acknowledged = exchange(&mut socket, &command, operator_settings.response_bytes);
             assert_eq!(field(&acknowledged, &["result", "kind"]).as_str(), Some("fence"));

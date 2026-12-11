@@ -38,7 +38,8 @@ supervise_publication serve-native-generated CONFIG SEQUENCE_V2 REVIEWER \
 ```
 
 That standalone operator may select original observations, explicitly paid
-receipt resolution and admission Stop, and finite held-review convening. The original convening grant
+receipt resolution, undispatched cancellation, Unknown abandonment and admission
+Stop, and finite held-review convening. The original convening grant
 can request fresh review of an actually held Message or Finish without starting
 the next generation. Its finite allowance spans the whole sequence; every new
 review needs current topology, fresh helper evidence and independent human
@@ -70,6 +71,17 @@ satisfy the resident handoff. An unrelated settlement cannot advance it. A
 resolution accepted during terminal reply grace is retained even if the service
 is already finishing; it does not automatically restart the sequence. A later
 invocation uses the newly retained pair and its explicit continuation contract.
+
+The operator can also select independently funded
+[cancellation and Unknown abandonment](NATIVE_GENERATED_TOPOLOGY.md#cancel-pending-work-or-retain-an-unresolved-liability).
+Cancellation releases only an original undispatched reservation. Abandonment
+retains charged liability and the pending stream obstruction, even when an
+endpoint executed without an accepted receipt. Both use the original owner and
+grant across reconnects, preserve source work, and retain the actual acknowledged
+history/source pair. Neither supplies the current request's Executed receipt
+required for the next resident entry. The native callbacks retire forward work
+on an acknowledged IrrecoverablyUnknown disposition; actor observation remains
+Unknown and the sequence cannot treat that liability as a confirmed prefix.
 
 The standalone operator may also select one independently paid
 [topology-control opportunity](LIVE_TOPOLOGY_CONTROL.md#select-the-live-native-resident-service)

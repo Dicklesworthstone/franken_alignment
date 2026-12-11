@@ -1,5 +1,44 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-10 · Cancel native pending work and retain irrecoverable liabilities
+
+Native services with retained topology now admit the existing separately funded
+`cancellation` and `abandonment` grants, including standalone resident operators
+and their independently funded topology-control selection. Each grant retains
+its own explicit cumulative numerical replay allowance, complete predecessor
+checks, original-operation identity and retry accounting. Cancellation uses
+the original undispatched transition and releases only its reservation.
+Abandonment records Unknown as IrrecoverablyUnknown without refunding a charge,
+repeating an effect, clearing stream pending state or supplying an Executed
+receipt. Recorded receipt-only recovery still refuses live mutation grants.
+
+Both single-request and resident native callbacks now share the same original
+terminal-disposition check, including IrrecoverablyUnknown. The driver already
+refuses further sends from that state; the shared check gives the native
+workflow its correct early termination. Resident advancement still requires
+the selected current request's own Confirmed Executed receipt. Paired final
+retention preserves each acknowledged mutation and original source work.
+
+Twelve new regression functions use original generated Message/Finish requests,
+plain and accounted owners, reference helper/human APIs and authenticated
+operator traffic. They cover exact/stale/short-budget operations, dispatched
+and confirmed refusal, unchanged numerical/source work, reconnect retries,
+paired retention and retained Unknown liabilities. The complete native service
+case cancels during a held human review and pairs it with actual approved
+publication; other full-service cases preserve human rejection and final
+topology refusal. The shared terminal predicate is checked before and after
+real authenticated abandonment, without claiming forced abandonment through
+the full resident scheduling loop. Resident parser coverage now pairs funded
+and unfunded admission for all three original request-control grants.
+
+Independent source review, in-memory whitespace checks, module references and
+roadmap JSON checks completed. The editing workspace went offline before these
+new source files could be written or grammar-checked; integration continued
+through GitHub against the exact published predecessor. RCH and the Rust
+toolchain were unavailable before disconnection. No Rust grammar, rustfmt,
+compilation, Clippy, runtime test or complete-gate success is claimed for this
+batch. FA-009 is now in progress; FA-014, FA-073 and FA-138 remain in progress.
+
 ## 2026-12-10 · Resolve original native topology receipts through the live operator
 
 Native services with retained topology now admit the existing explicitly funded

@@ -37,7 +37,7 @@ fn resolution_settings(
 /// Retain a real dispatched Message or Finish and its original source contract.
 /// A missing receipt is observed before optional execution, so the broker is
 /// genuinely Unknown even when the endpoint subsequently records the effect.
-fn prepare_unknown(
+pub(super) fn prepare_unknown(
     host: &mut FileOversight,
     human: &FileHumanReviewer,
     config: &mut Config,
