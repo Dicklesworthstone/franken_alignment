@@ -359,6 +359,9 @@ fn cancellation_preserves_received_and_partial_work_without_a_native_or_probe_fa
     }
 }
 
+#[path = "sidecar_native_helper/cooperative.rs"]
+mod cooperative;
+
 #[cfg(unix)]
 #[path = "sidecar_native_helper/transport.rs"]
 mod transport;

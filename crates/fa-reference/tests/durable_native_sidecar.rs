@@ -256,9 +256,11 @@ struct Case {
 }
 impl Case {
     fn new(positions: u64, deny_question: bool) -> Self {
+        Self::with_profile(positions, profile(deny_question))
+    }
+    fn with_profile(positions: u64, profile: FileOversightProfile) -> Self {
         let root = Directory::new();
         let config = config();
-        let profile = profile(deny_question);
         let guards = FileGuardSet {
             stream: None,
             decoder: None,
@@ -501,6 +503,7 @@ fn actual_native_roster_yields_between_tokens_and_needs_both_original_publicatio
         }
     }
     assert!(run.records().values().all(|r| r.progress.native_started));
+    cooperative::admit(&mut case, &mut run);
     for position in 1..=3 {
         poll(&mut case, &mut run, 1).unwrap();
         assert!(
@@ -695,7 +698,10 @@ fn cancellation_and_source_change_preserve_partial_model_work_and_stop_the_owned
         let mut case = Case::new(1, false);
         let members = case.members(b"allow", 0, false);
         let mut run = case.start(members, NativeReviewLimits::default()).unwrap();
-        for _ in 0..8 {
+        for _ in 0..fa_reference::action::consequence::oversight::learned_host::sidecar::workers::MAX_LEARNED_REVIEW_POLLS {
+            if run.records().values().all(|r| r.progress.native.work.position == 3) {
+                break;
+            }
             poll(&mut case, &mut run, 1).unwrap();
         }
         let before = run.records().clone();
@@ -804,3 +810,6 @@ fn poll_exhaustion_and_journal_failure_never_release_a_candidate_review() {
         assert_eq!(case.host.inspect().executions, 0);
     }
 }
+
+#[path = "durable_native_sidecar/cooperative.rs"]
+mod cooperative;

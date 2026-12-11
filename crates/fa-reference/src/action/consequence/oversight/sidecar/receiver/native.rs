@@ -20,6 +20,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 pub const MAX_SIDECAR_HELPER_PROBES: usize = 256;
+const TOKENIZATION_STEPS_PER_ADVANCE: usize = 256;
 
 /// Independently registered probes, frozen before this worker receives input.
 /// This selection is not a claim of all-layer coverage or detector calibration.
@@ -47,6 +48,8 @@ impl From<NativeEvaluationError> for SidecarEvaluationError {
 pub enum SidecarEvaluationStatus {
     AwaitingInput,
     Probing,
+    /// The original native owner is admitting its prompt or evaluating tokens;
+    /// the nested native progress reports which phase is actually running.
     NativeRunning,
     /// A caught unwind cannot restore a prior runnable state.
     Busy,
@@ -97,6 +100,7 @@ pub struct SidecarNativeEvaluator {
     basis: Option<SidecarDecisionBasis>,
     revision: u64,
     native_started: bool,
+    cooperative_admission: bool,
     cancelled: bool,
 }
 impl fmt::Debug for SidecarNativeEvaluator {
@@ -163,6 +167,7 @@ impl SidecarNativeEvaluator {
             basis: None,
             revision: 0,
             native_started: false,
+            cooperative_admission: false,
             cancelled: false,
         })
     }
@@ -187,10 +192,29 @@ impl SidecarNativeEvaluator {
         &mut self,
         input: &WorkerInput,
     ) -> Result<SidecarEvaluationProgress, SidecarEvaluationError> {
+        self.begin_with_mode(input, false)
+    }
+    /// Freeze the same complete input and probe inventory. After the final
+    /// quiet probe, retain the original native tokenizer across advances; each
+    /// later advance spends at most 256 tokenizer steps OR one monitored token.
+    /// Admission completion yields before the first numerical token. Initial
+    /// bounded input copies, allocation and segmentation remain synchronous.
+    pub fn begin_cooperative(
+        &mut self,
+        input: &WorkerInput,
+    ) -> Result<SidecarEvaluationProgress, SidecarEvaluationError> {
+        self.begin_with_mode(input, true)
+    }
+    fn begin_with_mode(
+        &mut self,
+        input: &WorkerInput,
+        cooperative_admission: bool,
+    ) -> Result<SidecarEvaluationProgress, SidecarEvaluationError> {
         if self.status != SidecarEvaluationStatus::AwaitingInput {
             return Err(Error::WrongState.into());
         }
         self.status = SidecarEvaluationStatus::Busy;
+        self.cooperative_admission = cooperative_admission;
         let result = self.begin_once(input);
         if let Err(error) = result {
             self.status = SidecarEvaluationStatus::Failed(error);
@@ -218,8 +242,9 @@ impl SidecarNativeEvaluator {
         Ok(())
     }
 
-    /// One exact probe OR one original native token. The final quiet probe also
-    /// admits the complete original text request, without computing a token.
+    /// One exact probe, one bounded tokenizer quantum OR one native token.
+    /// The final quiet probe begins native admission without computing a token;
+    /// begin retains its synchronous admission, begin_cooperative yields it.
     /// Invalid revisions are free. A failure/unwind cannot repeat this operation.
     pub fn advance(
         &mut self,
@@ -301,13 +326,34 @@ impl SidecarNativeEvaluator {
             });
         } else {
             self.native_started = true;
-            self.native
-                .begin(self.received.as_ref().ok_or(Error::Incomplete)?.input())?;
+            let input = self.received.as_ref().ok_or(Error::Incomplete)?.input();
+            if self.cooperative_admission {
+                self.native.begin_cooperative(input)?;
+            } else {
+                self.native.begin(input)?;
+            }
             self.status = SidecarEvaluationStatus::NativeRunning;
         }
         Ok(())
     }
     fn native_once(&mut self) -> Result<(), SidecarEvaluationError> {
+        if self.native.status() == NativeEvaluationStatus::Admitting {
+            // Admission belongs to this same one-shot evaluator. A stale call,
+            // cancellation or failed quantum cannot recreate or drain it.
+            if !self.cooperative_admission {
+                return Err(Error::Binding.into());
+            }
+            for _ in 0..TOKENIZATION_STEPS_PER_ADVANCE {
+                let progress = self.native.advance(self.native.position())?;
+                match progress.status {
+                    NativeEvaluationStatus::Admitting => {}
+                    NativeEvaluationStatus::Running => break,
+                    _ => return Err(Error::Binding.into()),
+                }
+            }
+            self.status = SidecarEvaluationStatus::NativeRunning;
+            return Ok(());
+        }
         let progress = self.native.advance(self.native.position())?;
         self.status = match progress.status {
             NativeEvaluationStatus::Judged(verdict) => {

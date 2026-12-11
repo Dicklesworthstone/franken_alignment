@@ -21,14 +21,25 @@ sums each original model's scalar-product and sampling-entry ceiling. An exact
 allowance admits; one less refuses. The reservation is retained after early
 stops, failures or cancellation. It is not measured runtime or peak memory.
 
-Each advance permits at most one request admission, exact probe, native token,
-commitment or reveal per member. Complete quiet numerical probes start the
-original native evaluator over the WHOLE original helper input. Quiet probes
+Each advance permits at most one request admission, exact probe, bounded prompt
+tokenization quantum, native token, commitment or reveal per member. Complete
+quiet numerical probes start cooperative admission in the original native
+evaluator over the WHOLE original helper input. Every later prompt quantum uses
+at most 256 original tokenizer advances, retains that same tokenizer/evaluator,
+and consumes the existing review poll allowance. Completing admission yields
+before the first model token. Original source, Stop and commit-deadline checks
+remain live between quanta, and no new allowance is supplied. Quiet probes
 alone do not supply Allow. The native model must finish its own monitored output
 and strict response parser. Its Allow/Hold/Deny/Abstain remains an ordinary
 original congress vote. Numerical alarms Hold; unresolved/equal-threshold probes
 Abstain without model inference. Malformed or held native output remains a failed,
 missing member, never an invented vote or replacement worker.
+
+The nested native progress identifies `Admitting` and retains actual tokenizer
+work separately from numerical computation. The outer sidecar status remains
+compatible. This durable path explicitly selects the cooperative entry point;
+the standalone sidecar's existing `begin` and `evaluate` keep synchronous
+admission. See [cooperative native input](COOPERATIVE_NATIVE_INPUT.md).
 
 The original source is checked before every member quantum. Completed judgment
 yields before queuing a commitment. The original coordinator alone opens reveals,
@@ -55,6 +66,9 @@ execution diagnostics, not a new persisted compute escrow or evidence of helper
 independence. Models and source bindings are provisioned in process. This is not
 process isolation, network authentication, calibrated detection or wall-clock
 preemption. One model token and canonical filesystem operations are synchronous.
+Initial input copies, allocation, named-control matching and any configured
+Unicode segmentation also remain synchronous; a tokenizer operation count is
+not a wall-clock preemption guarantee.
 
 Application still requires the original current source/input, exact policy and
 all configured effect keys. A native Allow is not a permit, nor proof of an
@@ -72,6 +86,16 @@ reservations, incomplete profiles/rosters, source loss and partial cancellation,
 stale/foreign calls, deadlines, poll exhaustion and a real staged-file barrier.
 Two compile-fail examples exclude manual verdict and mutable evaluator access.
 Synthetic model coefficients test execution plumbing, not learned safety quality.
+
+Four additional durable regressions exercise a genuine multi-quantum BPE prompt
+through original commit/reveal and both publication keys, and causal Stop/source
+loss, deadline and poll-exhaustion boundaries during admission. Three sidecar
+regressions pair complete synchronous/cooperative Allow/Deny results with partial
+cancellation and nonquiet-probe refusal. Partial work remains visible, no vote
+appears before complete judgment, and cancellation or retries cannot replenish
+the original poll ceiling or numerical reservation. Two earlier fixed-poll
+assumptions now wait for the same explicit token frontier under that unchanged
+ceiling. These source scenarios remain unexecuted.
 
 The preparation environment has no RCH, Cargo, rustc or rustfmt. Targeted and
 full RCH commands stop before compilation (exit 127). Rust compilation, tests,

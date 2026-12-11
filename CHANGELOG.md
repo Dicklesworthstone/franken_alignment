@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-11 · Yield during native helper prompt admission in durable review
+
+Connect the original in-process native sidecar slots to bounded cooperative
+tokenization. Every prompt quantum uses the same retained evaluator, consumes
+the existing poll allowance and returns to original source, Stop and deadline
+checks. Admission completion yields before inference; complete native judgment,
+commit/reveal and both publication keys remain required. Preserve standalone
+synchronous entry points and add seven real BPE/durable workflow regression
+definitions with causal interruption and exhaustion cases. Required RCH
+compilation and runtime qualification remain pending.
+
 ## 2026-12-10 · Retire obsolete native reset work without losing durable accounting
 
 Expose original native checkpoint capture/reacquisition/reset through the durable

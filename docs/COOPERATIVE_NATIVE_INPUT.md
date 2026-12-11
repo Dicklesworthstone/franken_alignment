@@ -22,13 +22,25 @@ the production runtime or helper independence.
 | NativeHelperClient::step and drive | Existing synchronous admission for a fresh input | The first inference step, as before |
 | NativeHelperClient::step_cooperative | At most 256 original tokenizer advances per call | A later call after the admission handoff |
 | run_native_worker and fa-native-helper | Use step_cooperative | Charged to a separate existing process step |
+| SidecarNativeEvaluator::begin / evaluate | Existing synchronous admission after all probes are quiet | An advance after the final probe / within the complete evaluation |
+| SidecarNativeEvaluator::begin_cooperative | Freeze the complete input and probe inventory; after quiet probes, at most 256 original tokenizer advances per later advance | A later advance after admission has returned Running |
+| FileOversight::begin_native_sidecar_review and its retained native sequences | Select cooperative sidecar admission in the original member slots | A later original review poll after the admission handoff |
 
 Calling an existing peer step/drive on an owner already started through the
 explicit cooperative entry point continues that pending admission in the same
 bounded quantum. It does not restart or synchronously drain the tokenizer.
-The existing in-process sidecar and learned publication review paths continue
-to use synchronous admission. Their source refresh schedule, numerical poll
-denominators and existing allowance ceilings are unchanged.
+The standalone sidecar's existing `begin` and `evaluate` methods retain their
+synchronous admission behavior. Its new explicit `begin_cooperative` fixes that
+selection before fallible input work. Once started, neither entry point can
+replace the input, change mode or restart the tokenizer.
+
+The durable in-process native review now selects cooperative admission through
+its original member slots. This also reaches the existing fixed/prepaid native
+sequence and learned publication driver. Each tokenizer quantum consumes the
+same round's existing poll allowance. A previously adequate poll ceiling may
+therefore stop earlier in numerical progress; the allowance is not enlarged or
+refunded. Original source, Stop and deadline checks run between quanta. No new
+journal encoding, wire field, grant or replacement evaluator is introduced.
 
 The process chooses cooperative admission explicitly. Existing manifest schemas
 and worker wire bytes are unchanged, but prompt preparation now consumes process
@@ -58,6 +70,15 @@ complete answer of allow, hold, deny or abstain. Only that terminal result can
 freeze the original commitment and reveal frames. The supervisor's original
 reveal request remains required. A local result is not congress acceptance or
 publication authority.
+
+For sidecar evaluation, every declared numerical probe is still checked before
+native prompt admission begins. Alarm and unresolved disclosure produce the
+original restrictive result without tokenization or model inference. The outer
+`SidecarEvaluationStatus::NativeRunning` retains compatibility; its nested native
+progress explicitly distinguishes `Admitting` from numerical `Running`. Quiet
+probe completion, tokenizer completion, native judgment and commitment queuing
+remain separate turns. Cancellation preserves completed probe and tokenizer
+work while closing the same unfinished native owner.
 
 ## Costs, deadlines and cancellation
 
@@ -125,9 +146,16 @@ New focused unit modules under native/incremental, native/peer and native/proces
 exercise caught interruptions, original observation-source closure, held
 terminal and invalid complete-output refusal, deterministic expiry during BPE
 and immediately after admission, and coincident tokenizer failure/deadline.
-Existing native and learned sidecar regressions remain unchanged.
+The later in-process extension adds three sidecar regressions for full binary
+input and synchronous/cooperative parity, cancellation after real BPE work, and
+nonquiet probes preventing admission. Four durable congress regressions cover
+actual commit/reveal and both publication keys, original Stop/source loss during
+admission, the original commit deadline, and finite poll exhaustion without
+refill. Two existing fixed-poll assumptions now drive to their original explicit
+native token frontier within the unchanged hard review ceiling.
 
-Central execution with qualified `nightly-2026-09-08` passes all nine new public
+The original worker-process scope had central execution with qualified
+`nightly-2026-09-08` passing all nine public
 tests, all 110 native-helper unit tests (including the five new deadline and
 interruption cases), and all 15 executable worker checkpoint/LoRA/static-RoPE
 regressions. No existing assertion or allowance was weakened. Passing
@@ -135,3 +163,8 @@ these synthetic cases establishes the bounded composition and its causal
 refusal boundaries. It does not establish trained detector quality, empirical
 alignment, process independence, operating-system containment, production-sized
 model support, a latency SLO or complete workspace qualification.
+
+Those historical results do not qualify the later in-process changes. The seven
+new in-process regressions and adjusted token-frontier tests have source review
+only. Required RCH compilation, formatting, Clippy and runtime execution remain
+pending because the preparation environment has no `rch` or Rust toolchain.

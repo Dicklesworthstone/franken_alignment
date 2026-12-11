@@ -173,7 +173,7 @@ impl NativeSlot {
             wire::encode_request(&self.port)
                 .and_then(|bytes| wire::decode_request(&bytes))
                 .map_err(SidecarEvaluationError::from)
-                .and_then(|input| self.evaluator.begin(&input))
+                .and_then(|input| self.evaluator.begin_cooperative(&input))
         } else {
             self.evaluator.advance(previous.revision)
         };
@@ -184,8 +184,10 @@ impl NativeSlot {
 }
 
 /// One complete native-model committee, with the original durable phase machine.
-/// Every poll yields after at most one admission/probe/model token/queued message
-/// per member. Original admission, a single token and journal I/O are synchronous.
+/// Every poll yields after one input/probe, at most 256 original tokenizer steps,
+/// one model token or one queued message per member. The same paid native owner
+/// survives prompt admission, and every quantum consumes the existing poll cap.
+/// Initial input copies/scans, a single token and journal I/O are synchronous.
 /// No OS isolation, wall-clock bound or statistical independence follows.
 ///
 /// ```compile_fail,E0599

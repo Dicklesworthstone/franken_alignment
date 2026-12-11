@@ -628,7 +628,13 @@
         "docs/PROCESS_LEARNED_PUBLICATION.md",
         "crates/fa-reference/tests/file_process_learned_driver.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/processes.rs",
-        "IMPLEMENTATION_STATUS.md"
+        "IMPLEMENTATION_STATUS.md",
+        "crates/fa-reference/src/action/consequence/oversight/sidecar/receiver/native.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/helpers/learned/native.rs",
+        "crates/fa-reference/tests/sidecar_native_helper/cooperative.rs",
+        "crates/fa-reference/tests/durable_native_sidecar/cooperative.rs",
+        "docs/COOPERATIVE_NATIVE_INPUT.md",
+        "docs/DURABLE_NATIVE_SIDECAR.md"
       ],
       "founding_ideas": [
         "FI-A03"
@@ -670,7 +676,13 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/sequence.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence_operator/round_schedule.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/operator/convening.rs",
-        "crates/fa-reference/tests/learned_file_convene.rs"
+        "crates/fa-reference/tests/learned_file_convene.rs",
+        "crates/fa-reference/src/action/consequence/oversight/sidecar/receiver/native.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/helpers/learned/native.rs",
+        "crates/fa-reference/tests/sidecar_native_helper/cooperative.rs",
+        "crates/fa-reference/tests/durable_native_sidecar/cooperative.rs",
+        "docs/COOPERATIVE_NATIVE_INPUT.md",
+        "docs/DURABLE_NATIVE_SIDECAR.md"
       ],
       "founding_ideas": [
         "FI-A06",
@@ -3443,7 +3455,13 @@
         "docs/PROCESS_LEARNED_PUBLICATION.md",
         "crates/fa-reference/tests/file_process_learned_driver.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/processes.rs",
-        "IMPLEMENTATION_STATUS.md"
+        "IMPLEMENTATION_STATUS.md",
+        "crates/fa-reference/src/action/consequence/oversight/sidecar/receiver/native.rs",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/helpers/learned/native.rs",
+        "crates/fa-reference/tests/sidecar_native_helper/cooperative.rs",
+        "crates/fa-reference/tests/durable_native_sidecar/cooperative.rs",
+        "docs/COOPERATIVE_NATIVE_INPUT.md",
+        "docs/DURABLE_NATIVE_SIDECAR.md"
       ],
       "founding_ideas": [
         "FI-A05",

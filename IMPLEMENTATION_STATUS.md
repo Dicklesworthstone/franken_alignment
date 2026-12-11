@@ -1,5 +1,36 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-11 · Keep native helper prompt admission interruptible inside durable review
+
+The original in-process native sidecar review now retains prompt tokenization
+across bounded review polls. After all independently selected probes are quiet,
+the same native evaluator begins cooperative admission; each later poll performs
+at most 256 original tokenizer advances per member and yields when admission
+completes, before the first numerical token. Fixed/prepaid native sequences and
+the learned publication driver inherit this original member-slot behavior.
+
+Every quantum consumes the existing poll allowance and returns to the original
+source, Stop and commit-deadline checks. No input, evaluator, numerical
+reservation, deadline or work allowance is replaced or replenished. Alarm and
+uncertainty still prevent native admission. Cancellation retains actual probe
+and tokenizer work, closes the unfinished native source and supplies no vote.
+Complete native judgment, original commit/reveal, durable review application and
+independent human approval remain distinct prerequisites for publication.
+
+Standalone `SidecarNativeEvaluator::begin` and `evaluate` retain synchronous
+behavior; `begin_cooperative` explicitly freezes the new mode. The compatible
+outer native-running status contains truthful nested Admitting/Running progress.
+Initial bounded copies, allocation, segmentation, individual model tokens and
+filesystem operations remain synchronous; no latency bound is claimed.
+
+Seven new regression definitions cover binary-input/native-result parity,
+partial cancellation, nonquiet probes, full durable two-key publication, Stop
+and source loss, commit expiry, and finite poll exhaustion without refill. Two
+existing tests retain their exact native token assertions while allowing the
+new charged prompt turns within the unchanged hard poll ceiling. Independent
+source review and scoped checks are the available evidence. Required RCH
+compilation, formatting, Clippy and runtime qualification remain pending.
+
 ## 2026-12-10 · Keep native checkpoint resets inside the original durable driver lifecycle
 
 `FileSupervisedDriver` now captures, reacquires and resets the original native
