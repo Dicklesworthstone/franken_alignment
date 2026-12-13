@@ -105,6 +105,14 @@ pub(super) fn split_utf8_config() -> FileDecoderConfig {
     configured(3.0, 0xc3, Some(0xa9))
 }
 fn configured(threshold: f32, output_token: u32, next_token: Option<u32>) -> FileDecoderConfig {
+    configured_with_probe_budget(threshold, output_token, next_token, 10000)
+}
+fn configured_with_probe_budget(
+    threshold: f32,
+    output_token: u32,
+    next_token: Option<u32>,
+    probe_coordinates: usize,
+) -> FileDecoderConfig {
     // Actual weights: attention/MLP are zero, so residuals preserve embeddings.
     // A has [2,0]; every other token has [1,0]. Changing only the threshold makes
     // the SAME computed sampled token hold. No caller-supplied verdict is used.
@@ -168,7 +176,10 @@ fn configured(threshold: f32, output_token: u32, next_token: Option<u32>) -> Fil
       "budget":{"encoded_bytes":10000,"probe_coordinates":10000},
       "layers":[{"layer":1,"levels":[23],"budget":{"encoded_bytes":10000,"probe_coordinates":10000},
         "probes":[{"id":1,"generation":1,"weights":[1.0,0.0],"bias":0.0,"threshold":THRESHOLD}]}]}"#
-        .replace("THRESHOLD", &threshold.to_string()).into_bytes();
+        .replace("THRESHOLD", &threshold.to_string())
+        .replacen(r#""probe_coordinates":10000"#,
+            &format!(r#""probe_coordinates":{probe_coordinates}"#), 1)
+        .into_bytes();
     let sampling = br#"{"schema":"fa.decoder-sampling/1","id":1,"generation":1,"vocabulary":259,
       "temperature":1.0,"top_k":1,"top_p":1.0,"stream":21,"seed":9}"#
         .to_vec();
@@ -274,6 +285,12 @@ pub(super) fn host_profile() -> FileOversightProfile {
 
 pub(super) fn stopped() -> FileDecoderConfig {
     configured(3.0, 65, Some(256))
+}
+
+/// Retain the SAME native coefficients while selecting an explicit lifetime
+/// probe allowance. Used to exhaust replay after an otherwise valid publication.
+pub(super) fn stopped_with_probe_budget(probe_coordinates: usize) -> FileDecoderConfig {
+    configured_with_probe_budget(3.0, 65, Some(256), probe_coordinates)
 }
 
 pub(super) fn request(prompt: &[u8], new: usize) -> TextGenerationRequest {

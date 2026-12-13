@@ -84,12 +84,20 @@ API. A sent/Unknown effect, unconfirmed publication, newer audience, finished
 stream, pending generation or installed action-consistency predictor cannot be
 hidden by selecting another reset operation.
 
-This path is currently a `FileOversight` API. The executable `--after-message`
-option below continues to select ordinary receipt-confirmed continuation; no
-native reset command or automatic reset loop is introduced here. Seven new
-public reset scenarios and codec coverage remain unexecuted pending the required
-RCH toolchain. Their synthetic native weights exercise original computation,
-state ownership and accounting, not trained-model restart fidelity.
+The same typed path is available through `FileSupervisedDriver`, preserving the
+original supervisor, current job ownership and helper/key retirement. Capture,
+reset and begin delegate to the original durable host at its current journal
+revision; preparation and lookup remain read-only. Driver reset immediately
+maintains invalid local review custody, including after an entered numerical
+failure. A healthy preflight refusal and an exact historical retry preserve
+newer valid work.
+
+The executable `--after-message` option below still selects ordinary
+receipt-confirmed continuation. The driver API itself introduces no automatic
+reset loop. Public reset scenarios, codec coverage and the native stream driver
+regressions require Rust execution before qualification. Their synthetic native
+weights exercise original computation, state ownership and accounting, not
+trained-model restart fidelity.
 
 ## Native executable
 

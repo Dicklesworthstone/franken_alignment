@@ -2,8 +2,12 @@
 //! Original numerical replay and original authority decide every durable effect.
 use super::{FileOversight, FileSupervisedDriver, Job, JournalError, Phase};
 use super::super::containment::FileResetRequest;
-use super::super::decoder::checkpoint::FileDecoderCheckpoint;
+use super::super::decoder::{
+    checkpoint::{FileDecoderCheckpoint, stream::FileDecoderStreamCheckpoint},
+    text::FileTextGenerationCommand,
+};
 use crate::Error;
+use crate::action::consequence::activation::monitor::decoder::sampled::generation::text::TextGenerationRequest;
 use crate::action::consequence::activation::tensor::kv::decoder::DecoderBudget;
 use crate::action::consequence::oversight::decoder_host::HostedResetReceipt;
 
@@ -51,6 +55,91 @@ impl FileSupervisedDriver {
     ) -> Result<Result<HostedResetReceipt, Error>, JournalError> {
         self.decoder_transition(|host| {
             host.reset_decoder_checkpoint(host.revision(), checkpoint, request, budget)
+        })
+    }
+
+    /// Capture the exact receipt-confirmed native Message through the original
+    /// driver owner. The native source, full audience frame, target and numerical
+    /// predecessor must all match. This distinct handle cannot stand in for an
+    /// ordinary checkpoint, a pending publication or an old numerical result.
+    pub fn capture_decoder_stream_checkpoint(
+        &mut self,
+        checkpoint: u64,
+        actor_revision: u64,
+        authority_epoch: u64,
+        after_request: u64,
+    ) -> Result<FileDecoderStreamCheckpoint, JournalError> {
+        self.decoder_transition(|host| {
+            host.capture_decoder_stream_checkpoint(
+                host.revision(), checkpoint, actor_revision, authority_epoch, after_request,
+            )
+        })
+    }
+
+    /// Reacquire historical stream custody under this recovered owner's brand.
+    /// Lookup does not assert eligibility to reset, continue, resume or publish.
+    pub fn decoder_stream_checkpoint(&self, checkpoint: u64)
+        -> Result<FileDecoderStreamCheckpoint, JournalError>
+    {
+        self.supervisor.host()?.decoder_stream_checkpoint(checkpoint)
+    }
+
+    /// Restore only within the original receipt-confirmed audience cut, retaining
+    /// all native work, effects, source custody, revocation and incident history.
+    /// The incident sequence is a trusted supervisor declaration, not evidence
+    /// authenticated by the driver. Sent/Unknown and unconfirmed effects refuse;
+    /// only original undispatched successors can be cancelled and refunded.
+    ///
+    /// Retire invalid local keys and helpers before returning, including after an
+    /// entered replay refusal or unwind. A preflight refusal or cached historical
+    /// acknowledgment cannot retire a still-valid current cohort. Recovery pause
+    /// remains in force; a successful reset grants neither resume nor publication.
+    pub fn reset_decoder_stream_checkpoint(
+        &mut self,
+        checkpoint: &FileDecoderStreamCheckpoint,
+        control: FileResetRequest,
+        budget: DecoderBudget,
+        first_incident_sequence: u64,
+    ) -> Result<Result<HostedResetReceipt, Error>, JournalError> {
+        self.decoder_transition(|host| {
+            host.reset_decoder_stream_checkpoint(
+                host.revision(), checkpoint, control, budget, first_incident_sequence,
+            )
+        })
+    }
+
+    /// Prepare a new original native text intent from the exact stored successful
+    /// typed reset and its still-current control/numerical/audience cut. This is
+    /// read-only, also while paused. It cannot renew a consumed generation ID,
+    /// replenish work, use a generic reset receipt or authorize an external effect.
+    pub fn prepare_decoder_text_after_stream_reset(
+        &self,
+        checkpoint: &FileDecoderStreamCheckpoint,
+        operation: u64,
+        generation: u64,
+        request: TextGenerationRequest,
+    ) -> Result<FileTextGenerationCommand, JournalError> {
+        self.supervisor.host()?.prepare_decoder_text_after_stream_reset(
+            checkpoint, operation, generation, request,
+        )
+    }
+
+    /// Recheck the original successful stream-reset cut and persist the original
+    /// new text intent. No token or publication is produced. Explicit resume,
+    /// current source/time and qualification remain the native owner's gates.
+    /// After commitment, retry/recover that original intent instead of preparing
+    /// another. Ordinary helper review and the independent human key still guard
+    /// every new Message and Finish.
+    pub fn begin_decoder_text_after_stream_reset(
+        &mut self,
+        checkpoint: &FileDecoderStreamCheckpoint,
+        operation: u64,
+        command: FileTextGenerationCommand,
+    ) -> Result<(), JournalError> {
+        self.decoder_transition(|host| {
+            host.begin_decoder_text_after_stream_reset(
+                host.revision(), checkpoint, operation, command,
+            )
         })
     }
 

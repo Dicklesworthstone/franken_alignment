@@ -74,11 +74,23 @@ does not release text or bypass current source, time or qualification checks.
 After intent commitment, retry or recover its original generation through the
 existing native API; do not initiate another generation to replace it.
 
-These typed stream operations are exposed on `FileOversight`. They do not add a
-live operator command or a reset wrapper on `FileSupervisedDriver`. A trusted
-raw-host operation used inside a driver still requires its existing maintenance
-pass or normal next step to retire invalid local helpers and keys; immediate
-child retirement on return is not promised by the host-level API.
+These typed stream operations are exposed on both `FileOversight` and
+`FileSupervisedDriver`. The driver provides `capture_decoder_stream_checkpoint`,
+`decoder_stream_checkpoint`, `reset_decoder_stream_checkpoint`,
+`prepare_decoder_text_after_stream_reset` and
+`begin_decoder_text_after_stream_reset`. Its capture, reset and begin methods
+use the original supervisor's current journal revision. They share the existing
+native transition boundary, including job ownership checks and helper/key
+maintenance before returning or resuming a caught unwind. Preparation and
+checkpoint lookup remain read-only observations of the same owner.
+
+A newly entered reset retires obsolete local review custody according to the
+original source and ledger. Failed preflight preserves a healthy cohort; an
+exact historical reset retry cannot retire a newer valid review. None of these
+methods constructs another owner, grants a publication key, renews numerical
+work or treats a reset acknowledgment as permission to release text. Trusted
+raw-host calls still require the existing maintenance pass or next driver step;
+the host-level API alone does not promise immediate child retirement.
 
 Seven public integration scenarios exercise complete native reset and fresh
 two-key Message/Finish publication, exact capture/kind binding, sent/Unknown and
@@ -130,6 +142,16 @@ the charge. An unresolved effect remains charged and query-only. Successful
 reset still requires fresh work, original source/topology checks and independent
 human approval before a later effect; reacquiring a checkpoint does not resume a
 recovered paused decoder or erase an unfinished generation.
+
+Five additional scenarios in `tests/native_stream_driver_reset.rs` compose
+typed stream custody with the original socket-driver fixture. They define
+Message/reset/fresh Message/Finish publication with both keys, old-key refusal
+and preservation of a newer review during historical retry, healthy preflight
+controls, sent/Unknown/unconfirmed/newer-audience refusals, recovered pause, and
+entered replay exhaustion without implicit refund. The same native coefficients
+serve permitted and exhausted-budget cases. These definitions are source-reviewed;
+Rust compilation and execution remain pending while RCH and the execution
+environment are unavailable.
 
 ## Journal and recovery
 

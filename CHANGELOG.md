@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-12 · Connect native stream reset to the original supervised driver
+
+Expose typed stream checkpoint capture/lookup, bounded reset and authenticated
+fresh-text preparation/initiation on `FileSupervisedDriver`. Keep the original
+journal, numerical owner, current job checks and helper/key retirement boundary,
+including entered failure and unwind cleanup. Preserve healthy preflight,
+historical retry, uncertain-effect accounting and explicit recovery pause.
+
+Add five public integration scenarios using the original native decoder,
+socket congress, independent human key and durable publication/reconciliation
+path. Cover successful reset and complete Message/Finish publication alongside
+stale keys, refused audience cuts, exhausted replay and recovered custody.
+Source review only: RCH is absent and the execution environment went offline;
+compilation, formatting, Clippy and runtime qualification remain pending.
+
 ## 2026-12-11 · Add receipt-confirmed native stream reset and fresh continuation
 
 Pair the original native numerical/authority checkpoint with its exact confirmed

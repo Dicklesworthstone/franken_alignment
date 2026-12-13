@@ -1,5 +1,39 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-12 · Supervise receipt-confirmed native stream reset and fresh continuation
+
+The original `FileSupervisedDriver` now captures and reacquires typed native
+stream checkpoints, performs their original bounded reset, and prepares and
+begins fresh text from the exact retained reset result. Mutating operations use
+the retained supervisor's current journal revision and existing native
+transition boundary. No replacement host, child owner, numerical state,
+publication key or generation allowance is created.
+
+Original owner checks and helper/key maintenance run before returning, including
+after an entered numerical failure or caught unwind. Healthy preflight refusal
+preserves the current cohort. A historical successful reset retry cannot retire
+a newer valid review. Sent/Unknown effects and changed audiences remain outside
+the permitted reset boundary; only original undispatched cancellation can refund
+its reservation. Recovered handles are rebranded, old reset results stay
+historical, and fresh reset still does not imply inference resume.
+
+Five integration scenarios in `tests/native_stream_driver_reset.rs` define the
+complete socket-congress/human-key Message/reset/Message/Finish path, invalid
+old-key refusal and historical retry preservation, healthy preflight controls,
+sent/Unknown/unconfirmed/newer-audience boundaries, recovered custody and pause,
+and entered replay exhaustion with retained liabilities. The shared synthetic
+model gains an explicit lifetime probe-budget fixture while preserving its
+existing default. These scenarios exercise original computation and ownership,
+not trained-model forgetting or production isolation.
+
+The source and test call sites were reviewed against the original host, driver,
+socket fixtures and recovery contracts. The required
+`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` attempt
+stopped before compilation because `rch` is absent (exit 127). The execution
+environment subsequently went offline. Rust compilation, formatting, Clippy,
+the new tests and the full workspace gate remain unexecuted for this change.
+No Beads closure or production gate promotion is claimed.
+
 ## 2026-12-11 · Restore native stream checkpoints and continue from authenticated reset results
 
 Native generated streams now have a distinct durable checkpoint at the exact
