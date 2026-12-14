@@ -295,3 +295,6 @@ fn lost_result_does_not_repeat_completed_numerical_work_or_create_any_artifact()
     assert!(observed_calls <= expected_calls);
     assert_eq!(snapshot(&root.0), before);
 }
+
+#[path = "prompt_counterfactual/controlled.rs"]
+mod controlled;

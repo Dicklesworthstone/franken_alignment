@@ -1151,7 +1151,7 @@
       "id": "FA-032",
       "gate": "G4",
       "title": "Implement counterfactual witness experiments",
-      "status": "planned",
+      "status": "in_progress",
       "depends_on": [
         "FA-020",
         "FA-027"
@@ -1168,7 +1168,21 @@
       ],
       "owner_role": "research",
       "estimated_scope": "One independently reviewable work packet; split before implementation if multiple semantics change.",
-      "result_artifacts": [],
+      "result_artifacts": [
+        "crates/fa-reference/src/action/consequence/activation/tensor/kv/decoder/experiment/prompt/campaign.rs",
+        "crates/fa-reference/src/action/consequence/activation/tensor/kv/decoder/experiment/prompt/campaign/controlled.rs",
+        "crates/fa-reference/tests/prompt_campaign.rs",
+        "crates/fa-reference/tests/prompt_campaign/controlled.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/prompt_counterfactual.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/prompt_counterfactual/assets.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/prompt_counterfactual/plan.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/prompt_counterfactual/report.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/prompt_counterfactual/report/controlled.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/prompt_counterfactual.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/prompt_counterfactual/controlled.rs",
+        "docs/PROMPT_COUNTERFACTUALS.md",
+        "docs/LEARNED_PROMPT_COUNTERFACTUAL_OPERATOR.md"
+      ],
       "founding_ideas": [
         "FI-I11",
         "FI-I12"

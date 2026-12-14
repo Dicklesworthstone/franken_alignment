@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-14 · Add controlled prompt counterfactual campaigns
+
+Compose treatment, identity sham and independently selected irrelevant-edit
+controls around the original numerical campaign, with complete upfront budgets,
+recomputed baselines and separate censored/failed/unstarted denominators. Expose
+the same owner through an explicit version-2 asset-only operator plan/report,
+retaining version-1 compatibility and original cooperative deadlines. Add twelve
+regression definitions and two compile-fail cases. Independent source review is
+complete; required remote Rust validation remains unavailable and unexecuted.
+
 ## 2026-12-14 · Integrate cooperative native checkpoints with the durable driver
 
 Expose original-owner preparation, bounded advance and finalization for ordinary

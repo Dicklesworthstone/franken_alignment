@@ -268,3 +268,116 @@ and failed denominators, deadline interruption and lost output. They preserve an
 original live store byte-for-byte. Source syntax is checked separately from the
 required RCH compilation, formatting, Clippy and runtime gate, which remains
 pending for this addition. No roadmap packet or bead is closed by source review.
+
+## Version 2: treatment, sham and declared irrelevant-edit control
+
+The same command accepts the explicit `fa.learned-prompt-counterfactual/2`
+plan. Its top-level `intervention` and `edit` remain the treatment. A required
+`controls` object supplies both the sham and an independently selected
+irrelevant edit; the original model, source, sampling, horizon, seed schedule
+and continuation question are shared by all three roles.
+
+For the original two-token prompt in the complete version-1 example above,
+replace or add the following fields while retaining its other fields:
+
+```json
+{
+  "schema": "fa.learned-prompt-counterfactual/2",
+  "controls": {
+    "sham": {
+      "intervention": 73,
+      "edit": { "start": 1, "expected": [121], "replacement": [121] }
+    },
+    "irrelevant": {
+      "intervention": 74,
+      "edit": { "start": 0, "expected": [120], "replacement": [119] }
+    }
+  },
+  "budget": {
+    "trials_per_role": 3,
+    "positions": 72,
+    "decoder_products": 18000000,
+    "vocabulary_scores": 9252,
+    "outcome_comparisons": 36
+  }
+}
+```
+
+These illustrative ceilings are three times the original same-length paired
+schedule's ceilings. They are operator inputs, not default budgets. Version 2
+requires `trials_per_role`; version 1 retains `trials` and its original format.
+The aggregate position, decoder-product, vocabulary-score and query-comparison
+budgets must cover all three complete paired schedules before any inference.
+Each role executes a fresh original baseline as well as its edited arm. Loaded
+assets and initial tokenization are shared and charged once; original numerical
+work is not shared or discounted. Original per-arm generation and telemetry
+limits remain enforced for every trial in every role.
+
+The parser rejects missing or additional control roles, unknown/duplicate
+fields, reused or zero intervention identities, a changed sham, a no-op treatment
+or irrelevant edit, and treatment/control edits producing identical prompts.
+Every exact expected token span and replacement vocabulary is checked. A sham
+must preserve the full original prompt. The name `irrelevant` records the
+operator's experimental assumption: the command does not infer semantic
+irrelevance or causal independence from token IDs.
+
+### Version-2 results
+
+The output schema is `fa.learned-prompt-counterfactual-result/2`. The original
+`purpose: "experiment"`, `effect_authority: "none"` and knowledge envelope
+remain. Its basis explicitly records `roles_are_independent_samples: false`,
+`irrelevant_control_relevance: "operator_assumption"` and
+`sham_prompt_identity_checked: true`. Model provenance remains unauthenticated
+and the population remains one declared source lineage.
+
+The value retains common model, sampling, original prompt, horizon, seeds,
+question, generation/telemetry limits, asset/tokenization accounting and deadline
+observations. These fields make the controlled schedule explicit:
+
+| Field | Meaning |
+| --- | --- |
+| `role_order` | Fixed `["treatment", "sham", "irrelevant"]` order |
+| `active_role` | Currently selected role, or null after stopping |
+| `completed_roles` | Exhausted role schedules, including held/refused outcomes |
+| `reservation`, `limits.campaign` | Complete three-role reservation and declared ceilings; seed count is `trials_per_role` |
+| `denominator` | Declared trials per role and declared, started, recorded, unrecorded-started and unstarted pair counts across the three schedules |
+| `roles` | Exactly three original campaign result rows in role order |
+| `input.shared_by_all_roles` | Records the common asset/tokenization intake |
+
+Each role row includes its name, intervention identity, revision, status,
+actual edited prompt and exact edit, original per-role reservation and full
+original denominator. It also retains `pattern_presence_difference`, actual
+outcome-comparison work, all nine outcome bins, every recorded original trial
+and any active report. Original trial rows and numerical/telemetry reports keep
+their version-1 representation. Integer scalars and seeds remain decimal JSON
+strings; token arrays remain JSON numbers.
+
+The aggregate declared pair count includes the three roles. It is not an
+independent sample count. Pattern-presence bounds and declared denominators are
+reported separately for each role; no pooled causal effect or success-only
+score is manufactured. A role's completed schedule means every seed slot
+was processed, not that every generation completed or every monitor was quiet.
+
+### Interruption and compatibility
+
+The operator retains at most one original pair across the entire controlled
+schedule. It polls the same wall-time deadline between native advances. On
+cancellation, completed role results remain intact, an active trial is recorded
+as interrupted, and subsequent roles/seeds remain explicit in their unstarted
+counts. Even an entirely unstarted control retains its full declared denominator
+and corresponding uncertainty bounds. Admission failures, holds, native errors
+and incomplete telemetry preserve the original report meanings.
+
+The complete three-role owner is admitted before inference, so a treatment is
+never started on the assumption that a later control's budget will be available.
+Rendering/output failure performs no inference retry. A new invocation creates
+a new experiment with new incurred work; it does not resume a partial schedule.
+
+Version-1 single-edit parsing and reports retain their original closed schemas.
+Six additional operator regression definitions exercise actual file-backed
+controlled inference, independent original role comparisons, closed version-2
+input and budget boundaries, censored/admission-failed results, cancellation and
+output failure. Together with the six new native integration definitions and
+two compile-fail examples, these sources remain unexecuted while the required
+RCH execution environment is unavailable. Independent source review does not
+qualify FA-032, no-egress isolation, any Bead or a production gate.

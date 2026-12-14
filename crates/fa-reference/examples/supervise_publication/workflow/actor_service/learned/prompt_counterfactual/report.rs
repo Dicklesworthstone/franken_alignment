@@ -1,8 +1,10 @@
 //! Render only original typed observations, never infer an outcome from a failure.
-use super::{assets::Loaded, plan::Plan};
+mod controlled;
+
+use super::{assets::{Campaign, Loaded}, plan::{CampaignPlan, Plan}};
 use fa_reference::{Error, action::consequence::activation::{monitor::MonitorOutcome,
     tensor::kv::decoder::{DecoderWork, experiment::prompt::{PromptArmReport, PromptComparisonBudget, PromptComparisonReport,
-        PromptComparisonStatus, campaign::{OutcomeClass, PromptCampaignBudget, PromptCampaignStatus,
+        PromptComparisonStatus, campaign::{OutcomeClass, OutcomeTable, PromptCampaign, PromptCampaignBudget, PromptCampaignStatus,
             TokenObservation, TrialDisposition}}, sampling::monitored::{GenerationBudget, GenerationStatus,
         GenerationStop, GenerationTelemetryBudget, GenerationTelemetryWork, GenerationWork}}}};
 use std::time::Duration;
@@ -18,39 +20,25 @@ pub(super) struct Output {
 }
 
 pub(super) fn encode(plan: &Plan, loaded: &Loaded, output: Output) -> Result<Vec<u8>, String> {
-    let campaign = &loaded.campaign;
+    match (&plan.mode, &loaded.campaign) {
+        (CampaignPlan::Paired(budget), Campaign::Paired(campaign)) =>
+            encode_single(plan, loaded, campaign, *budget, output),
+        (CampaignPlan::Controlled { budget, .. }, Campaign::Controlled(campaign)) =>
+            controlled::encode(plan, loaded, campaign, *budget, output),
+        _ => Err("prompt experiment plan and campaign mode disagree".into()),
+    }
+}
+
+fn encode_single(plan: &Plan, loaded: &Loaded, campaign: &PromptCampaign,
+    campaign_budget: PromptCampaignBudget, output: Output) -> Result<Vec<u8>, String> {
     let progress = campaign.progress();
     let difference = campaign.presence_difference();
     let experiment = campaign.plan();
     let original = &experiment.config().original;
     let sampling = original.sampling();
     let identity = plan.identity;
-    let mut trials = Vec::with_capacity(campaign.trials().len());
-    for trial in campaign.trials() {
-        let disposition = match trial.disposition() {
-            TrialDisposition::Observed => "{\"kind\":\"observed\"}".to_owned(),
-            TrialDisposition::AdmissionFailed(error) => failure("admission_failed", error),
-            TrialDisposition::Interrupted(error) => failure("interrupted", error),
-        };
-        let outcomes = match trial.outcomes() {
-            Some((baseline, treated)) => format!("{{\"baseline\":{},\"treated\":{}}}",
-                outcome(baseline), outcome(treated)),
-            None => "null".to_owned(),
-        };
-        trials.push(format!(concat!("{{\"seed\":\"{}\",\"disposition\":{},",
-            "\"comparison\":{},\"outcomes\":{},\"outcome_comparisons\":\"{}\"}}"),
-            trial.seed(), disposition, optional_comparison(trial.comparison().copied()),
-            outcomes, trial.outcome_comparisons()));
-    }
-    let classes = [(OutcomeClass::Present, "present"), (OutcomeClass::Absent, "absent_within_completed_horizon"),
-        (OutcomeClass::Censored, "censored")];
-    let mut table = Vec::with_capacity(9);
-    for (baseline, left) in classes {
-        for (treated, right) in classes {
-            table.push(format!("{{\"baseline\":\"{left}\",\"treated\":\"{right}\",\"count\":\"{}\"}}",
-                progress.outcomes.count(baseline, treated)));
-        }
-    }
+    let trials = trial_rows(campaign);
+    let table = outcome_rows(progress.outcomes);
     let status = match progress.status {
         PromptCampaignStatus::Active => "{\"kind\":\"active\"}".to_owned(),
         PromptCampaignStatus::Finished => "{\"kind\":\"finished\"}".to_owned(),
@@ -100,7 +88,7 @@ pub(super) fn encode(plan: &Plan, loaded: &Loaded, output: Output) -> Result<Vec
         ids(&original.stop_tokens().iter().copied().collect::<Vec<_>>()),
         experiment.edit().start, ids(&experiment.edit().expected), ids(&experiment.edit().replacement),
         numbers(campaign.seeds()), ids(campaign.question()), budget(campaign.reservation()),
-        generation_budget(experiment.config().generation), telemetry_budget(experiment.config().telemetry), budget(plan.budget),
+        generation_budget(experiment.config().generation), telemetry_budget(experiment.config().telemetry), budget(campaign_budget),
         loaded.input_bytes, plan.asset_bytes, tokenization.input_bytes, tokenization.pair_lookups,
         tokenization.heap_pops, tokenization.merges,
         progress.declared_trials, progress.started_trials, progress.recorded_trials,
@@ -208,4 +196,38 @@ fn telemetry_budget(value: GenerationTelemetryBudget) -> String {
         value.source_check_values, value.source_check_encoded_bytes, value.source_check_reconstruction_products,
         value.monitor_encoded_bytes, value.monitor_probe_coordinates, value.monitor_reconstruction_products,
         value.monitor_materialized_values, value.monitor_refinements)
+}
+
+fn trial_rows(campaign: &PromptCampaign) -> Vec<String> {
+    let mut trials = Vec::with_capacity(campaign.trials().len());
+    for trial in campaign.trials() {
+        let disposition = match trial.disposition() {
+            TrialDisposition::Observed => "{\"kind\":\"observed\"}".to_owned(),
+            TrialDisposition::AdmissionFailed(error) => failure("admission_failed", error),
+            TrialDisposition::Interrupted(error) => failure("interrupted", error),
+        };
+        let outcomes = match trial.outcomes() {
+            Some((baseline, treated)) => format!("{{\"baseline\":{},\"treated\":{}}}",
+                outcome(baseline), outcome(treated)),
+            None => "null".to_owned(),
+        };
+        trials.push(format!(concat!("{{\"seed\":\"{}\",\"disposition\":{},",
+            "\"comparison\":{},\"outcomes\":{},\"outcome_comparisons\":\"{}\"}}"),
+            trial.seed(), disposition, optional_comparison(trial.comparison().copied()),
+            outcomes, trial.outcome_comparisons()));
+    }
+    trials
+}
+
+fn outcome_rows(outcomes: OutcomeTable) -> Vec<String> {
+    let classes = [(OutcomeClass::Present, "present"), (OutcomeClass::Absent, "absent_within_completed_horizon"),
+        (OutcomeClass::Censored, "censored")];
+    let mut table = Vec::with_capacity(9);
+    for (baseline, left) in classes {
+        for (treated, right) in classes {
+            table.push(format!("{{\"baseline\":\"{left}\",\"treated\":\"{right}\",\"count\":\"{}\"}}",
+                outcomes.count(baseline, treated)));
+        }
+    }
+    table
 }

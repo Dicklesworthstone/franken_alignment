@@ -119,3 +119,76 @@ patterns and exact query comparison counts; two additional compile-fail examples
 reject question mutation and live comparison extraction. All fourteen integration
 tests, the new unit test and four compile-fail examples remain unexecuted pending
 a fresh successful RCH gate; this addition closes no production or Beads gate.
+
+## Mandatory sham and declared irrelevant-edit controls
+
+`campaign::controlled` composes the original paired campaign into one frozen
+three-role experiment: `Treatment`, identity `Sham`, and independently selected
+`Irrelevant` edit, in that order. It implements the source-control portion of
+plan §12.2; the irrelevant label is an operator assumption, not a result that
+this numerical API can establish.
+
+`PromptIntervention::begin_controlled_campaign` takes the original treatment,
+`PromptControls`, one ordered unique seed schedule, one exact continuation-token
+question and a `ControlledPromptBudget`. The treatment and irrelevant edit must
+change their prompts and produce different resulting prompts. The sham must be
+an exact identity edit. All three nonzero intervention identities are distinct.
+Every edit retains the original expected-token preimage and vocabulary checks.
+An invalid control refuses the whole declaration before inference.
+
+All roles reuse the same original model, policy, source/evaluation identities,
+horizon, sampling algorithm and random stream. Each seed is paired within each
+role using the original continuation-ordinal rule. They do not become three
+independent source observations merely because three roles are reported.
+
+### Complete reservations precede numerical work
+
+`estimate_controlled_campaign` computes the complete schedule reservation before
+construction. `ControlledPromptBudget::trials_per_role` bounds the common seed
+count, while positions, decoder products, vocabulary scores and outcome query
+comparisons cover the sum of all three paired schedules. Every role executes its
+own original baseline generator; no baseline, prompt prefix or numerical work is
+reused for free. Every original per-arm numerical and lifetime telemetry ceiling
+also remains active. Changing an edit's prompt length changes its reservation.
+
+All role declarations and their combined component-wise reservation must fit
+before the first trial. A too-small total budget cannot allow a treatment run
+whose controls were never admitted. This remains an in-memory numerical owner,
+not a cross-command experiment escrow or durable external registration service.
+
+### Cooperative progress and complete denominators
+
+`ControlledPromptCampaign::advance(expected_revision)` drives at most one
+original pair step or records one refused trial admission. Only one original
+pair is live across the roles. Role access is read-only; callers cannot extract
+a mutable campaign, reorder controls, replace seeds or change the registered
+question after seeing the treatment. `run_to_stop` uses the same advances.
+
+Cancellation retains completed role rows, cancels the active original campaign,
+and leaves later roles and seeds explicitly unstarted. A native advance failure
+retains the original failed/active reports and started-but-unrecorded counts.
+The original present/absent/censored classifications, admission failures,
+interrupted trials and declared-seed bounds are preserved separately for every
+role. A finished schedule can contain held, failed or censored comparisons.
+
+Each role retains its original treated-minus-baseline presence-difference bounds
+and declared denominator. Comparing those reports is descriptive: the control
+label, shared random schedule and numerical differences do not establish causal
+isolation, independent-task sample size, detector calibration or a population
+escape rate. These experiments expose no live checkpoint, publication permit
+or route for adopting experimental state into an effect owner.
+
+The operator exposes the same native owner through the explicit
+`fa.learned-prompt-counterfactual/2` plan described in
+[the operator contract](LEARNED_PROMPT_COUNTERFACTUAL_OPERATOR.md). Existing
+version-1 single-edit plans and reports retain their original formats.
+
+Six additional integration test definitions use actual nonzero-attention
+original generators to cover exact role results and baseline recomputation,
+invalid control declarations, all five combined budget boundaries, every
+cancellation cut, and censored or admission-failed denominators. Two additional
+compile-fail examples reject mutable role escape and experimental authority.
+These additions received independent source review. Rust compilation, formatting,
+Clippy, runtime tests and doctests remain unexecuted because the selected RCH
+execution environment is unavailable. FA-032 remains unqualified; no Bead or
+production gate is closed by these source additions.

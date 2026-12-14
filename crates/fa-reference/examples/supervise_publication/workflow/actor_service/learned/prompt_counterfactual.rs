@@ -41,19 +41,19 @@ pub(super) fn command_with_elapsed(args: &[String], output: &mut impl Write,
     let mut native_error = None;
     let mut late = false;
     let mut cancelled_at = None;
-    while loaded.campaign.progress().status == PromptCampaignStatus::Active {
+    while loaded.campaign.status() == PromptCampaignStatus::Active {
         let observed = elapsed();
         if observed >= wall {
             late = true;
             cancelled_at = Some(observed);
-            let revision = loaded.campaign.progress().revision;
+            let revision = loaded.campaign.revision();
             if let Err(error) = loaded.campaign.cancel(revision) {
                 native_error = Some(error);
                 failure = Some(format!("original campaign cancellation failed: {error:?}"));
             }
             break;
         }
-        let revision = loaded.campaign.progress().revision;
+        let revision = loaded.campaign.revision();
         if let Err(error) = loaded.campaign.advance(revision) {
             native_error = Some(error);
             failure = Some(format!("original prompt campaign failed: {error:?}"));

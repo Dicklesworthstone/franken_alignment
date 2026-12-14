@@ -405,3 +405,6 @@ fn cancellation_records_partial_work_and_leaves_future_seeds_unobserved() {
     assert_eq!(campaign.advance(cancelled.revision), Err(Error::WrongState));
     assert_eq!(campaign.run_to_stop().unwrap(), cancelled);
 }
+
+#[path = "prompt_campaign/controlled.rs"]
+mod controlled;

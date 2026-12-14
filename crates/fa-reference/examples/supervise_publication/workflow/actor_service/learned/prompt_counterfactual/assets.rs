@@ -1,19 +1,52 @@
 //! Original bounded model, tokenizer, fitted codec and complete monitor admission.
-use super::{debug, plan::Plan};
+use super::{debug, plan::{CampaignPlan, Plan}};
+use fa_reference::Error;
 use super::super::{fields::{Assets, MAX_DATA_BYTES}, fit, monitor::MonitorInput};
 use fa_reference::action::consequence::activation::{
     monitor::decoder::sampled::{config::{SamplingConfig, MAX_SAMPLING_CONFIG_BYTES},
         generation::tokenizer::{TokenizationWork, MAX_INPUT_BYTES}},
     probe::training::decoder::kv::MAX_KV_MONITOR_ARTIFACT_BYTES,
-    tensor::kv::{decoder::{experiment::prompt::{PromptExperimentConfig, campaign::PromptCampaign},
+    tensor::kv::{decoder::{experiment::prompt::{PromptEdit, PromptExperimentConfig,
+        campaign::{PromptCampaign, PromptCampaignStatus, controlled::ControlledPromptCampaign}},
         safetensors::{MAX_WEIGHT_HEADER_BYTES, MAX_WEIGHT_FILE_BYTES, pretrained::{LlamaConfig, MAX_CONFIG_BYTES}},
         sampling::monitored::GenerationSpec},
         model::learned::replay::archive::MAX_FIT_ARCHIVE_BYTES},
 };
 use std::path::Path;
 
+pub(super) enum Campaign {
+    Paired(PromptCampaign),
+    Controlled(ControlledPromptCampaign),
+}
+impl Campaign {
+    pub fn status(&self) -> PromptCampaignStatus {
+        match self {
+            Self::Paired(campaign) => campaign.progress().status,
+            Self::Controlled(campaign) => campaign.progress().status,
+        }
+    }
+    pub fn revision(&self) -> u64 {
+        match self {
+            Self::Paired(campaign) => campaign.progress().revision,
+            Self::Controlled(campaign) => campaign.progress().revision,
+        }
+    }
+    pub fn advance(&mut self, revision: u64) -> Result<(), Error> {
+        match self {
+            Self::Paired(campaign) => campaign.advance(revision).map(|_| ()),
+            Self::Controlled(campaign) => campaign.advance(revision).map(|_| ()),
+        }
+    }
+    pub fn cancel(&mut self, revision: u64) -> Result<(), Error> {
+        match self {
+            Self::Paired(campaign) => campaign.cancel(revision).map(|_| ()),
+            Self::Controlled(campaign) => campaign.cancel(revision).map(|_| ()),
+        }
+    }
+}
+
 pub(super) struct Loaded {
-    pub campaign: PromptCampaign,
+    pub campaign: Campaign,
     pub input_bytes: usize,
     pub tokenization: TokenizationWork,
 }
@@ -54,9 +87,17 @@ pub(super) fn load(plan: &Plan, plan_bytes: usize,
             return Err("prompt experiment stop IDs must be independently declared tokenizer controls".into());
         }
     }
-    let end = plan.edit.start.checked_add(plan.edit.expected.len()).ok_or("prompt edit span overflow")?;
-    if encoded.tokens().get(plan.edit.start..end) != Some(plan.edit.expected.as_slice()) {
-        return Err("prompt edit expected token span does not match the original tokenizer output".into());
+    let check_edit = |edit: &PromptEdit| -> Result<(), String> {
+        let end = edit.start.checked_add(edit.expected.len()).ok_or("prompt edit span overflow")?;
+        if encoded.tokens().get(edit.start..end) != Some(edit.expected.as_slice()) {
+            return Err("prompt edit expected token span does not match the original tokenizer output".into());
+        }
+        Ok(())
+    };
+    check_edit(&plan.edit)?;
+    if let CampaignPlan::Controlled { controls, .. } = &plan.mode {
+        check_edit(&controls.sham.edit)?;
+        check_edit(&controls.irrelevant.edit)?;
     }
     let original = GenerationSpec::new(encoded.tokens().to_vec(), plan.max_new_tokens,
         plan.stop_tokens.clone(), sampling).map_err(debug)?;
@@ -73,7 +114,13 @@ pub(super) fn load(plan: &Plan, plan_bytes: usize,
         stream: plan.stream, evaluation_origin: plan.evaluation_origin, original,
         policy: monitor.policy, generation: plan.generation, telemetry: plan.telemetry,
     }, plan.edit.clone()).map_err(debug)?;
-    let campaign = intervention.begin_campaign(plan.campaign, plan.seeds.clone(),
-        plan.outcome_tokens.clone(), plan.budget).map_err(debug)?;
+    let campaign = match &plan.mode {
+        CampaignPlan::Paired(budget) => Campaign::Paired(
+            intervention.begin_campaign(plan.campaign, plan.seeds.clone(),
+                plan.outcome_tokens.clone(), *budget).map_err(debug)?),
+        CampaignPlan::Controlled { controls, budget } => Campaign::Controlled(
+            intervention.begin_controlled_campaign(plan.campaign, controls.clone(),
+                plan.seeds.clone(), plan.outcome_tokens.clone(), *budget).map_err(debug)?),
+    };
     Ok(Loaded { campaign, input_bytes: assets.consumed(), tokenization: encoded.work() })
 }

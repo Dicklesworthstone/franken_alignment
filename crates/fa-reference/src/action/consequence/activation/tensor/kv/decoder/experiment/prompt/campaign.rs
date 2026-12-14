@@ -1,5 +1,7 @@
 //! Fixed-seed source-intervention campaigns with no success-only denominator.
 //! The question, seeds, order and resource envelope freeze before computation.
+pub mod controlled;
+
 use super::{
     GenerationSpec, GenerationStatus, PromptArm, PromptComparison, PromptComparisonBudget,
     PromptComparisonReport, PromptComparisonStatus, PromptIntervention,

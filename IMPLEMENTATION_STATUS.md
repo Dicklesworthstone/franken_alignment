@@ -1,5 +1,29 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-14 · Run counterfactual campaigns with mandatory source controls
+
+The original prompt intervention now supports one fixed treatment, identity-sham
+and operator-declared irrelevant-edit campaign. All roles share the original
+model, source, policy, question and unique ordered seeds. Each role performs its
+own baseline inference; the complete three-role numerical and query reservation
+must fit before any inference begins. Sealed read-only role access preserves the
+schedule, and cooperative cancellation retains every role's full declared,
+censored, failed, interrupted and unstarted denominator.
+
+The asset-only compare-learned-prompt operator accepts an explicit version-2
+closed plan with both controls and emits all three original campaign reports.
+Version-1 plans/results retain their formats. Reports identify the irrelevant
+label as an operator assumption and the roles as dependent source comparisons;
+no pooled causal claim, authority conversion or free baseline is introduced.
+
+Six native and six file-backed operator regression definitions plus two
+compile-fail examples cover actual original generation, control admission,
+complete budgets, cancellation cuts and incomplete result accounting. Independent
+source review found no blocker. The execution environment remains unavailable,
+so required RCH compilation, formatting, Clippy, tests and doctests could not run.
+FA-032 is now in progress with actual source artifacts, not qualified or closed;
+no Bead, H5 result, no-egress guarantee or production gate is promoted.
+
 ## 2026-12-14 · Drive cooperative native checkpoint work through original supervision
 
 FileSupervisedDriver now prepares, advances and finalizes ordinary and
