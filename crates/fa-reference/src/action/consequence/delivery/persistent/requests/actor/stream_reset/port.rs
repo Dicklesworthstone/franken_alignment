@@ -11,26 +11,44 @@ impl FileActorSupervisor<FileOversight> {
         max_replay_events: usize, numerical_replay_events: usize, max_reset_budget: KvRestartBudget)
         -> Result<(FileSupervisorStreamResetPort, FileSupervisorStreamResetGrant), JournalError>
     {
+        self.stream_reset_port(queries, operations, max_replay_events,
+            numerical_replay_events, max_reset_budget.into())
+    }
+
+    /// Select one finite native confirmed-stream reset grant. Each operation
+    /// reserves ONE bounded original history prefix before queueing. This
+    /// cannot replace any already selected learned or native reset grant.
+    pub fn decoder_stream_reset_port(&self, queries: usize, operations: usize,
+        max_replay_events: usize, numerical_replay_events: usize, max_reset_budget: DecoderBudget)
+        -> Result<(FileSupervisorStreamResetPort, FileSupervisorStreamResetGrant), JournalError>
+    {
+        self.stream_reset_port(queries, operations, max_replay_events,
+            numerical_replay_events, max_reset_budget.into())
+    }
+
+    fn stream_reset_port(&self, queries: usize, operations: usize,
+        max_replay_events: usize, numerical_replay_events: usize,
+        max_reset_budget: FileStreamResetBudget)
+        -> Result<(FileSupervisorStreamResetPort, FileSupervisorStreamResetGrant), JournalError>
+    {
         if queries == 0 || operations == 0 || max_replay_events == 0 || numerical_replay_events == 0 {
             return Err(Error::InvalidInput.into());
         }
         if queries > MAX_STREAM_RESET_QUERIES || operations > MAX_STREAM_RESET_OPERATIONS
-            || max_replay_events > MAX_STREAM_RESET_REPLAY_EVENTS
-            || max_reset_budget.cache_values > MAX_MODEL_KV_VALUES {
+            || max_replay_events > MAX_STREAM_RESET_REPLAY_EVENTS {
             return Err(Error::Limit.into());
         }
-        let reservation = max_replay_events.checked_mul(2).ok_or(Error::Overflow)?;
+        max_reset_budget.validate()?;
+        let reservation = max_replay_events.checked_mul(max_reset_budget.replay_prefixes())
+            .ok_or(Error::Overflow)?;
         let possible = reservation.checked_mul(operations).ok_or(Error::Overflow)?;
         if numerical_replay_events < reservation || numerical_replay_events > possible {
             return Err(Error::Limit.into());
         }
-        if budget_values(max_reset_budget).ok_or(Error::Limit)?.into_iter()
-            .any(|value| value.checked_mul(operations as u64).is_none()) {
-            return Err(Error::Overflow.into());
-        }
+        max_reset_budget.aggregate_fits(operations)?;
         let mut owner = self.owner.try_borrow_mut().map_err(|_| JournalError::Unavailable)?;
         if owner.host.storage_failure().is_some() { return Err(JournalError::Unavailable); }
-        if !owner.host.learned_text_stream_required() { return Err(Error::Incomplete.into()); }
+        if !supports(&owner.host, max_reset_budget)? { return Err(Error::Incomplete.into()); }
         if owner.stream_reset.is_some() { return Err(Error::Duplicate.into()); }
         let scope = owner.host.actor_explanation_scope();
         let issuer = owner.host.journal_tail_identity();
@@ -125,13 +143,14 @@ impl FileSupervisorStreamResetPort {
                 _ => FileStreamResetError::Unsupported,
             });
         }
-        let position = owner.host.learned_generation_inspection().map_err(native_error)?.numerical.position;
-        let reservation = grant.max_replay_events.checked_mul(2).ok_or(FileStreamResetError::Capacity)?;
+        let (_, position) = numerical(&owner.host).map_err(native_error)?;
+        let reservation = grant.max_replay_events.checked_mul(grant.max_reset_budget.replay_prefixes())
+            .ok_or(FileStreamResetError::Capacity)?;
         let remaining = grant.remaining_numerical_replay_events.get().checked_sub(reservation)
             .ok_or(FileStreamResetError::Capacity)?;
-        // Both finite reservations precede key retention, task allocation and
-        // snapshot withdrawal. Cancellation, failures, warm work and custody
-        // loss refund neither one. New grant issuance is independently refused.
+        // Operation and all backend-specific replay reservations precede key
+        // retention, task allocation and snapshot withdrawal. Cancellation,
+        // failures, warm work and custody loss refund neither finite allowance.
         grant.remaining_numerical_replay_events.set(remaining);
         grant.operations.set(grant.operations.get() - 1);
         let receipt = FileStreamResetReceipt { request: input.clone(),
@@ -153,14 +172,35 @@ fn live(port: &FileSupervisorStreamResetPort, host: &FileOversight) -> bool {
 }
 pub(super) fn basis(scope: Scope, host: &FileOversight) -> Result<FileStreamResetBasis, JournalError> {
     let state = host.inspect();
-    let numerical = host.learned_generation_inspection()?.numerical;
+    let (actor_revision, _) = numerical(host)?;
     Ok(FileStreamResetBasis { scope, journal_revision: state.revision,
-        control_sequence: state.control.sequence, actor_revision: numerical.actor_revision,
+        control_sequence: state.control.sequence, actor_revision,
         authority_epoch: state.control.ledger.epoch, recorded_at: state.control.ledger.elapsed })
 }
+
+pub(super) fn numerical(host: &FileOversight) -> Result<(u64, u64), JournalError> {
+    if host.learned_text_stream_required() {
+        let numerical = host.learned_generation_inspection()?.numerical;
+        Ok((numerical.actor_revision, numerical.position))
+    } else if host.generated_text_stream_required()? {
+        let numerical = host.decoder_inspection()?.numerical;
+        Ok((numerical.actor_revision, numerical.position))
+    } else { Err(Error::Incomplete.into()) }
+}
+
+fn supports(host: &FileOversight, budget: FileStreamResetBudget) -> Result<bool, JournalError> {
+    match budget {
+        FileStreamResetBudget::Learned(_) => Ok(host.learned_text_stream_required()),
+        FileStreamResetBudget::Native(_) => Ok(host.generated_text_stream_required()?
+            && !host.learned_text_stream_required()),
+    }
+}
+
 fn operation_used(host: &FileOversight, operation: u64) -> bool {
-    host.learned_reset_result(operation).is_ok() || host.pending_learned_reset().ok().flatten()
-        .is_some_and(|pending| pending.intent.control().operation == operation)
+    if host.learned_text_stream_required() {
+        host.learned_reset_result(operation).is_ok() || host.pending_learned_reset().ok().flatten()
+            .is_some_and(|pending| pending.intent.control().operation == operation)
+    } else { host.decoder_reset_result(operation).is_ok() }
 }
 fn blocked(host: &FileOversight, grant: &Grant, selected: &Selection,
     request: &FileStreamResetRequest) -> Option<FileStreamResetBlockReason>
@@ -173,28 +213,46 @@ fn blocked(host: &FileOversight, grant: &Grant, selected: &Selection,
     if selected.entered.is_some() || host.pending_learned_reset().ok().flatten().is_some() {
         return Some(PendingOperation);
     }
-    if !host.learned_text_stream_required() { return Some(UnsupportedHistory); }
-    let checkpoint = match host.learned_stream_checkpoint(request.selection.checkpoint) {
-        Ok(checkpoint) => checkpoint,
+    if !request.selection.budget.same_backend(grant.max_reset_budget)
+        || !supports(host, grant.max_reset_budget).unwrap_or(false) {
+        return Some(UnsupportedHistory);
+    }
+    let captured = match request.selection.budget {
+        FileStreamResetBudget::Learned(_) => host.learned_stream_checkpoint(request.selection.checkpoint)
+            .map(|checkpoint| checkpoint.info().control_sequence),
+        FileStreamResetBudget::Native(_) => host.decoder_stream_checkpoint(request.selection.checkpoint)
+            .map(|checkpoint| checkpoint.info().control_sequence),
+    };
+    let checkpoint_sequence = match captured {
+        Ok(sequence) => sequence,
         Err(JournalError::Contract(Error::Missing)) => return Some(MissingCheckpoint),
         Err(_) => return Some(StaleCheckpoint),
     };
     let incident = request.selection.first_incident_sequence;
-    if incident <= checkpoint.info().control_sequence || incident > state.control.sequence {
+    if incident <= checkpoint_sequence || incident > state.control.sequence {
         return Some(InvalidIncidentFrontier);
     }
-    if usize::try_from(state.revision).ok().and_then(|events| events.checked_add(1))
+    let additional = grant.max_reset_budget.replay_prefixes() - 1;
+    if usize::try_from(state.revision).ok().and_then(|events| events.checked_add(additional))
         .is_none_or(|events| events > grant.max_replay_events) { return Some(ReplayLimit); }
-    if !budget_within(request.selection.budget, grant.max_reset_budget) { return Some(ResetBudgetLimit); }
+    if !request.selection.budget.within(grant.max_reset_budget) { return Some(ResetBudgetLimit); }
     if grant.operations.get() == 0 { return Some(OperationLimit); }
-    if grant.remaining_numerical_replay_events.get() < grant.max_replay_events.saturating_mul(2) {
+    if grant.remaining_numerical_replay_events.get()
+        < grant.max_replay_events.saturating_mul(grant.max_reset_budget.replay_prefixes()) {
         return Some(NumericalReplayLimit);
     }
-    // This constructor does no history replay or numerical audit. Its private
-    // empty candidate is dropped here; original admission is repeated by the
-    // trusted cooperative driver before any durable Begin can be acknowledged.
-    match host.prepare_learned_stream_reset_intent(state.revision, &checkpoint, request.control(),
-        request.selection.budget, incident) {
+    // Neither constructor replays history or enters numerical work. The
+    // private empty candidate is dropped; the trusted driver repeats original
+    // admission before any Begin (learned) or completion (native) is committed.
+    let admitted = match request.selection.budget {
+        FileStreamResetBudget::Learned(budget) => host.learned_stream_checkpoint(request.selection.checkpoint)
+            .and_then(|checkpoint| host.prepare_learned_stream_reset_intent(state.revision,
+                &checkpoint, request.control(), budget, incident).map(|_| ())),
+        FileStreamResetBudget::Native(budget) => host.decoder_stream_checkpoint(request.selection.checkpoint)
+            .and_then(|checkpoint| host.prepare_decoder_stream_reset(state.revision,
+                &checkpoint, request.control(), budget, incident, grant.max_replay_events).map(|_| ())),
+    };
+    match admitted {
         Ok(_) => None,
         Err(JournalError::Contract(Error::Stale)) => Some(StaleCheckpoint),
         Err(JournalError::Contract(Error::Limit | Error::Overflow)) => Some(ReplayLimit),

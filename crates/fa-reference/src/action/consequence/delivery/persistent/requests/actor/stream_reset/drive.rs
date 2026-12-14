@@ -7,8 +7,10 @@ impl FileActorSupervisor<FileOversight> {
     /// Advance only the selected live grant's active original reset. Every
     /// Ready phase returns to the caller BEFORE its next native finalizer, so
     /// the service can poll Stop between replay and Begin/audit acknowledgment.
-    /// The request cut is exact at enqueue. Each explicit advance may adopt
-    /// appended time/source history only while the selected actor, control,
+    /// The request cut is exact at enqueue. Native work freezes that complete
+    /// cut through its single completion; no intervening append is adopted.
+    /// Each explicit LEARNED advance may adopt appended time/source history
+    /// only while the selected actor, control,
     /// authority and numerical predecessor remain unchanged and the ORIGINAL
     /// reset admission still passes. It verifies the whole admitted tail before
     /// Ready; it never restarts an already verified prefix or changes selection.
@@ -44,7 +46,7 @@ impl FileActorSupervisor<FileOversight> {
         let mut active = selected.active.take().ok_or(FileStreamResetError::Unavailable)?;
         *snapshot = None;
         let result = admission(host, &grant, selected, &active)
-            .and_then(|()| advance(&mut active, host, max_events));
+            .and_then(|()| advance(&mut active, host, max_events, grant.max_replay_events));
         match result {
             Ok(complete) => {
                 *record = active.receipt.clone();
@@ -61,11 +63,15 @@ impl FileActorSupervisor<FileOversight> {
                 active.receipt.after = None;
                 active.receipt.completion = None;
                 *record = active.receipt.clone();
-                // A known pre-Begin refusal has no durable reset to abandon.
-                // A begun/possibly visible intent or fault remains blocked even
-                // though this private failed candidate is permanently discarded.
+                // Native preparation has no durable Begin. A known healthy
+                // refusal discards only its task; spent grant work is retained.
+                // A learned Begin, possible write or unwind remains blocked.
                 if !active.begun && host.storage_failure().is_none()
-                    && host.pending_learned_reset().is_ok_and(|pending| pending.is_none()) {
+                    && match active.receipt.request.selection.budget {
+                        FileStreamResetBudget::Native(_) => true,
+                        FileStreamResetBudget::Learned(_) => host.pending_learned_reset()
+                            .is_ok_and(|pending| pending.is_none()),
+                    } {
                     selected.entered = None;
                 }
                 Ok(Some(record.clone()))
@@ -82,6 +88,16 @@ fn admission(host: &FileOversight, grant: &Grant, selected: &Selection, active: 
     if state.stop.is_some() || state.control.suspended { return Err(FileStreamResetError::Unsupported); }
     let current = port::basis(selected.scope, host).map_err(port::native_error)?;
     let expected = active.receipt.request.expected;
+    if matches!(active.receipt.request.selection.budget, FileStreamResetBudget::Native(_)) {
+        if current != expected || port::numerical(host).map_err(port::native_error)?.1 != active.position {
+            return Err(FileStreamResetError::StalePredecessor);
+        }
+        if usize::try_from(current.journal_revision).ok()
+            .is_none_or(|events| events > grant.max_replay_events) {
+            return Err(FileStreamResetError::Capacity);
+        }
+        return Ok(());
+    }
     if current.control_sequence != expected.control_sequence
         || current.actor_revision != expected.actor_revision
         || current.authority_epoch != expected.authority_epoch {
@@ -101,20 +117,33 @@ fn admission(host: &FileOversight, grant: &Grant, selected: &Selection, active: 
     Ok(())
 }
 
-fn advance(active: &mut Active, host: &mut FileOversight, max_events: usize)
+fn advance(active: &mut Active, host: &mut FileOversight, max_events: usize, max_replay_events: usize)
     -> Result<bool, FileStreamResetError>
 {
     let stage = std::mem::replace(&mut active.stage, Stage::Entered);
     match stage {
         Stage::Queued => {
             let request = &active.receipt.request;
-            let checkpoint = host.learned_stream_checkpoint(request.selection.checkpoint)
-                .map_err(port::native_error)?;
-            let task = host.prepare_learned_stream_reset_intent(host.revision(), &checkpoint,
-                request.control(), request.selection.budget, request.selection.first_incident_sequence)
-                .map_err(port::native_error)?;
-            active.stage = Stage::Intent(task);
-            active.receipt.outcome = FileStreamResetOutcome::PreparingIntent;
+            match request.selection.budget {
+                FileStreamResetBudget::Learned(budget) => {
+                    let checkpoint = host.learned_stream_checkpoint(request.selection.checkpoint)
+                        .map_err(port::native_error)?;
+                    let task = host.prepare_learned_stream_reset_intent(host.revision(), &checkpoint,
+                        request.control(), budget, request.selection.first_incident_sequence)
+                        .map_err(port::native_error)?;
+                    active.stage = Stage::Intent(task);
+                    active.receipt.outcome = FileStreamResetOutcome::PreparingIntent;
+                }
+                FileStreamResetBudget::Native(budget) => {
+                    let checkpoint = host.decoder_stream_checkpoint(request.selection.checkpoint)
+                        .map_err(port::native_error)?;
+                    let task = host.prepare_decoder_stream_reset(host.revision(), &checkpoint,
+                        request.control(), budget, request.selection.first_incident_sequence,
+                        max_replay_events).map_err(port::native_error)?;
+                    active.stage = Stage::NativeCompletion(task);
+                    active.receipt.outcome = FileStreamResetOutcome::PreparingCompletion;
+                }
+            }
             Ok(false)
         }
         Stage::Intent(task) => advance_intent(active, host, task, false, max_events),
@@ -128,8 +157,42 @@ fn advance(active: &mut Active, host: &mut FileOversight, max_events: usize)
         }
         Stage::Completion(task) => advance_completion(active, host, task, false, max_events),
         Stage::CompletionReady(task) => advance_completion(active, host, task, true, max_events),
+        Stage::NativeCompletion(task) => advance_native_completion(active, host, task, false, max_events),
+        Stage::NativeCompletionReady(task) => advance_native_completion(active, host, task, true, max_events),
         Stage::Entered => Err(FileStreamResetError::Unavailable),
     }
+}
+
+fn advance_native_completion(active: &mut Active, host: &mut FileOversight,
+    mut task: FileDecoderStreamResetPreparation, may_finish: bool, max_events: usize)
+    -> Result<bool, FileStreamResetError>
+{
+    let before = task.progress();
+    if may_finish && before.status == FileDecoderCheckpointPreparationStatus::Ready {
+        active.receipt.replayed_events = before.replayed_events;
+        // Native reset has one original transaction and no Begin event. This
+        // separate call preserves a Stop opportunity after history is Ready.
+        let result = task.finish(host).map_err(port::native_error)?;
+        let after = port::basis(active.receipt.request.expected.scope, host).map_err(port::native_error)?;
+        active.receipt.after = Some(after);
+        active.receipt.completion = Some(result.map(|result| FileStreamResetCompletion {
+            control: result.control, actor_revision: result.actor_revision, position: result.position,
+        }));
+        active.receipt.outcome = FileStreamResetOutcome::Completed;
+        active.receipt.failure = None;
+        return Ok(true);
+    }
+    let result = task.advance(host, before.replayed_events, max_events);
+    active.receipt.replayed_events = task.progress().replayed_events;
+    let progress = result.map_err(port::native_error)?;
+    if progress.status == FileDecoderCheckpointPreparationStatus::Ready {
+        active.stage = Stage::NativeCompletionReady(task);
+        active.receipt.outcome = FileStreamResetOutcome::CompletionReady;
+    } else {
+        active.stage = Stage::NativeCompletion(task);
+        active.receipt.outcome = FileStreamResetOutcome::PreparingCompletion;
+    }
+    Ok(false)
 }
 
 fn advance_intent(active: &mut Active, host: &mut FileOversight,

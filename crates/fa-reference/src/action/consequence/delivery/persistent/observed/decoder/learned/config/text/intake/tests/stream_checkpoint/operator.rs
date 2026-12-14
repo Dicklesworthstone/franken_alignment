@@ -3,7 +3,8 @@
 use super::*;
 use crate::action::consequence::delivery::StopRequest;
 use crate::action::consequence::delivery::persistent::requests::actor::{
-    FileActorSupervisor, FileStreamResetBlockReason as Block, FileStreamResetError as ResetError,
+    FileActorSupervisor, FileStreamResetBlockReason as Block, FileStreamResetBudget,
+    FileStreamResetError as ResetError,
     FileStreamResetObservation, FileStreamResetOutcome as Outcome, FileStreamResetPlan,
     FileStreamResetReceipt, FileStreamResetRequest, FileStreamResetSelection,
     FileSupervisorStreamResetGrant, FileSupervisorStreamResetPort,
@@ -103,7 +104,9 @@ fn original_stream_reset_queue_is_read_only_until_owner_advances_distinct_phases
 
     let clone = port.clone();
     assert_eq!(acknowledged(clone.reset(request.clone()).unwrap()), queued);
-    let mut altered_budget = selected.budget();
+    let FileStreamResetBudget::Learned(mut altered_budget) = selected.budget() else {
+        panic!("the learned grant must retain its original budget kind");
+    };
     altered_budget.cache_values -= 1;
     let altered = FileStreamResetSelection::new(
         selected.checkpoint(), selected.first_incident_sequence(), selected.binding(),

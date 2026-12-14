@@ -4,6 +4,7 @@
 
 pub mod learned;
 mod checkpoint;
+mod stream_reset;
 mod lifecycle;
 mod narrowing;
 mod convening;

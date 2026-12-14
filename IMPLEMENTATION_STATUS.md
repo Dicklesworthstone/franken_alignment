@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-14 · Connect native stream reset to live operator grants
+
+The original request/grant/Tower Reset route now supports receipt-confirmed
+native decoder checkpoints with a distinct scalar-product budget. Native work
+prepays one full bounded history prefix, freezes the complete predecessor, yields
+at Ready and appends one original reset transaction. Learned cache/audit reset
+retains its original two-stage protocol and wire form. Backend/tag mismatches,
+stale cuts, lost custody and uncertain effects preserve the original refusals.
+
+The retained driver now advances the same grant while maintaining current helper
+and key custody before return or unwind. Seven native Tower regression definitions,
+three driver definitions and two client definitions cover actual fresh Message
+and Finish publication, finite reservations, cancellation, recovery, Unknown
+liabilities and forged protocol claims. Independent source review found no
+remaining blocker. The controlled-campaign deadline test now distinguishes a
+deadline first observed after report delivery; output token-ID documentation is
+corrected to decimal JSON strings.
+
+Required RCH compilation, formatting, Clippy and runtime validation remain
+unexecuted: this environment has no RCH or Rust toolchain. The native command
+lifecycle is a separate integration step. FA-108 and its prerequisites remain
+in progress/unqualified; no Bead or production gate is closed.
+
 ## 2026-12-14 · Run counterfactual campaigns with mandatory source controls
 
 The original prompt intervention now supports one fixed treatment, identity-sham

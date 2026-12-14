@@ -1,4 +1,4 @@
-//! Closed learned-stream reset data. Decoding grants no checkpoint, pause,
+//! Closed backend-bound stream reset data. Decoding grants no checkpoint, pause,
 //! numerical work or authority; the original supervisor owns all of them.
 
 use super::{
@@ -10,12 +10,12 @@ use crate::action::consequence::{
         monitor::learned::{LearnedMonitorBudget, model::LearnedAuditPreparationBudget},
         probe::learned::CheckedKvBudget,
         tensor::kv::{
-            decoder::monitoring::{LearnedDecoderAllowance, restart::KvRestartBudget},
+            decoder::{DecoderBudget, monitoring::{LearnedDecoderAllowance, restart::KvRestartBudget}},
             model::learned::CompressionBudget,
         },
     },
     delivery::persistent::requests::actor::{
-        FileStreamResetBasis, FileStreamResetRequest, FileStreamResetSelection,
+        FileStreamResetBasis, FileStreamResetBudget, FileStreamResetRequest, FileStreamResetSelection,
     },
     gate::ReviewBinding,
 };
@@ -111,7 +111,20 @@ fn size(value: &Object, name: &str) -> DecodeResult<usize> {
     usize::try_from(decimal(value, name)?).map_err(|_| TowerDecodingError::Capacity)
 }
 
-fn decode_budget(value: &Json) -> DecodeResult<KvRestartBudget> {
+fn decode_budget(value: &Json) -> DecodeResult<FileStreamResetBudget> {
+    let fields_value = object(value)?;
+    if fields_value.contains_key("backend") {
+        fields(fields_value, &["backend", "scalar_products"])?;
+        if text(fields_value, "backend")? != "native_decoder" {
+            return Err(TowerDecodingError::MalformedRequest);
+        }
+        Ok(FileStreamResetBudget::Native(DecoderBudget {
+            scalar_products: decimal(fields_value, "scalar_products")?,
+        }))
+    } else { decode_learned_budget(value).map(FileStreamResetBudget::Learned) }
+}
+
+fn decode_learned_budget(value: &Json) -> DecodeResult<KvRestartBudget> {
     let value = object(value)?;
     fields(value, &["cache_values", "audit"])?;
     let audit = object(field(value, "audit")?)?;
@@ -153,6 +166,20 @@ fn decode_budget(value: &Json) -> DecodeResult<KvRestartBudget> {
     })
 }
 
+pub(super) fn action_name(selection: &FileStreamResetSelection) -> &'static str {
+    match selection.budget() {
+        FileStreamResetBudget::Learned(_) => "learned_stream_reset",
+        FileStreamResetBudget::Native(_) => "native_stream_reset",
+    }
+}
+
+pub(super) fn kind_name(selection: &FileStreamResetSelection) -> &'static str {
+    match selection.budget() {
+        FileStreamResetBudget::Learned(_) => "learned_stream",
+        FileStreamResetBudget::Native(_) => "native_stream",
+    }
+}
+
 pub(crate) fn encode_selection(selection: &FileStreamResetSelection) -> String {
     let binding = selection.binding();
     object_json(&[
@@ -187,7 +214,17 @@ pub(crate) fn encode_basis(basis: FileStreamResetBasis) -> String {
     ])
 }
 
-pub(crate) fn encode_budget(budget: KvRestartBudget) -> String {
+pub(crate) fn encode_budget(budget: FileStreamResetBudget) -> String {
+    match budget {
+        FileStreamResetBudget::Native(budget) => object_json(&[
+            ("backend", quote("native_decoder")),
+            ("scalar_products", number(budget.scalar_products)),
+        ]),
+        FileStreamResetBudget::Learned(budget) => encode_learned_budget(budget),
+    }
+}
+
+fn encode_learned_budget(budget: KvRestartBudget) -> String {
     let preparation = budget.audit.preparation;
     let monitor = budget.audit.monitoring;
     object_json(&[

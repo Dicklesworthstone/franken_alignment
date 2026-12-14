@@ -60,7 +60,8 @@ pub use convening::{
 };
 mod stream_reset;
 pub use stream_reset::{
-    FileStreamResetBasis, FileStreamResetBlockReason, FileStreamResetCompletion, FileStreamResetError,
+    FileStreamResetBasis, FileStreamResetBlockReason, FileStreamResetBudget,
+    FileStreamResetCompletion, FileStreamResetError,
     FileStreamResetObservation, FileStreamResetOutcome, FileStreamResetPlan, FileStreamResetPlanObservation,
     FileStreamResetPlanResult, FileStreamResetReceipt, FileStreamResetRequest, FileStreamResetResult,
     FileStreamResetSelection, FileSupervisorStreamResetGrant, FileSupervisorStreamResetPort,

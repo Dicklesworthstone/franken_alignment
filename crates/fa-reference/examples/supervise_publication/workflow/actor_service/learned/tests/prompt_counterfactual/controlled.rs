@@ -281,10 +281,21 @@ fn every_v2_deadline_cut_retains_finished_partial_and_unstarted_control_roles() 
             if observed >= cut { Duration::from_millis(60_000) } else { Duration::ZERO }
         });
         assert!(outcome.is_err(), "late v2 operation returned success at {cut}");
+        if cut == calls {
+            assert_eq!(observed, calls);
+            assert!(!output.is_empty(), "post-write expiry lost the finished report");
+        }
         if !output.is_empty() {
             let result = controlled_value(&output);
             denominator(&result);
-            assert_eq!(at(&result, &["deadline_reached"]).as_bool(), Some(true));
+            if cut == calls {
+                // The final clock observation occurs AFTER write_all/flush.
+                // Its error cannot change the already emitted finished report.
+                assert_eq!(text(&result, &["status", "kind"]), "finished");
+                assert_eq!(at(&result, &["deadline_reached"]).as_bool(), Some(false));
+            } else {
+                assert_eq!(at(&result, &["deadline_reached"]).as_bool(), Some(true));
+            }
             match text(&result, &["status", "kind"]) {
                 "cancelled" => {
                     assert_eq!(number(&result, &["cancelled_at_ms"]), 60_000);

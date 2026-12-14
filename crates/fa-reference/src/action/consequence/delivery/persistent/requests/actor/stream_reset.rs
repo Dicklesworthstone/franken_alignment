@@ -1,16 +1,20 @@
-//! Finite supervisor custody for cooperative ORIGINAL learned-stream resets.
+//! Finite supervisor custody for cooperative ORIGINAL numerical-stream resets.
 //! A socket may queue only; the trusted owner advances separate replay quanta.
+mod budget;
 mod port;
 mod drive;
+pub use budget::FileStreamResetBudget;
 use super::{Knowledge, OwnerRef};
 use crate::action::consequence::delivery::persistent::{MAX_JOURNAL_EVENTS, observed::FileOversight};
 use crate::action::consequence::delivery::persistent::observed::{
     containment::FileResetRequest,
     decoder::learned::{FileLearnedStreamResetIntentPreparation,
         FileLearnedStepPreparationStatus, checkpoint::FileLearnedResetPreparation},
+    decoder::checkpoint::{FileDecoderCheckpointPreparationStatus,
+        stream::FileDecoderStreamResetPreparation},
 };
-use crate::action::consequence::activation::tensor::kv::{
-    decoder::monitoring::restart::KvRestartBudget, model::MAX_MODEL_KV_VALUES,
+use crate::action::consequence::activation::tensor::kv::decoder::{
+    DecoderBudget, monitoring::restart::KvRestartBudget,
 };
 use crate::action::consequence::gate::{ReviewBinding, TargetCeiling, containment::ResetReceipt};
 use crate::action::{ElapsedTick, MAX_ATTEMPTS, ResolvedTarget, Scope};
@@ -59,18 +63,19 @@ pub struct FileStreamResetSelection {
     first_incident_sequence: u64,
     binding: ReviewBinding,
     retained_targets: Vec<ResolvedTarget>,
-    budget: KvRestartBudget,
+    budget: FileStreamResetBudget,
 }
 impl FileStreamResetSelection {
     pub fn new(checkpoint: u64, first_incident_sequence: u64, binding: ReviewBinding,
-        retained_targets: Vec<ResolvedTarget>, budget: KvRestartBudget)
+        retained_targets: Vec<ResolvedTarget>, budget: impl Into<FileStreamResetBudget>)
         -> Result<Self, FileStreamResetError>
     {
         if checkpoint == 0 || first_incident_sequence == 0 || binding.round == 0
             || binding.reducer_generation == 0 || binding.evidence_root == [0; 32] {
             return Err(FileStreamResetError::MalformedRequest);
         }
-        if budget.cache_values > MAX_MODEL_KV_VALUES { return Err(FileStreamResetError::Capacity); }
+        let budget = budget.into();
+        budget.validate().map_err(|_| FileStreamResetError::Capacity)?;
         let retained_targets = TargetCeiling::new(&retained_targets).map_err(|error| match error {
             Error::Limit | Error::Overflow => FileStreamResetError::Capacity,
             _ => FileStreamResetError::MalformedRequest,
@@ -81,7 +86,7 @@ impl FileStreamResetSelection {
     pub fn first_incident_sequence(&self) -> u64 { self.first_incident_sequence }
     pub fn binding(&self) -> ReviewBinding { self.binding }
     pub fn retained_targets(&self) -> &[ResolvedTarget] { &self.retained_targets }
-    pub fn budget(&self) -> KvRestartBudget { self.budget }
+    pub fn budget(&self) -> FileStreamResetBudget { self.budget }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -164,7 +169,8 @@ pub struct FileStreamResetReceipt {
 impl FileStreamResetReceipt {
     pub fn request(&self) -> &FileStreamResetRequest { &self.request }
     pub fn outcome(&self) -> FileStreamResetOutcome { self.outcome }
-    /// Successfully verified original records across both preparation stages.
+    /// Successfully verified original records across the selected backend's
+    /// preparation stages (one for native, two for learned).
     /// Interrupted work may have entered another reducer before returning.
     pub fn replayed_events(&self) -> usize { self.replayed_events }
     pub fn after(&self) -> Option<FileStreamResetBasis> { self.after }
@@ -183,7 +189,7 @@ struct Grant {
     operations: Cell<usize>,
     max_replay_events: usize,
     remaining_numerical_replay_events: Cell<usize>,
-    max_reset_budget: KvRestartBudget,
+    max_reset_budget: FileStreamResetBudget,
     records: RefCell<BTreeMap<u64, FileStreamResetReceipt>>,
 }
 
@@ -205,7 +211,7 @@ impl FileSupervisorStreamResetGrant {
     pub fn remaining_numerical_replay_events(&self) -> usize {
         self.grant.remaining_numerical_replay_events.get()
     }
-    pub fn max_reset_budget(&self) -> KvRestartBudget { self.grant.max_reset_budget }
+    pub fn max_reset_budget(&self) -> FileStreamResetBudget { self.grant.max_reset_budget }
     pub fn revoke(self) { drop(self); }
 }
 impl fmt::Debug for FileSupervisorStreamResetGrant {
@@ -271,24 +277,7 @@ enum Stage {
     Begun,
     Completion(FileLearnedResetPreparation),
     CompletionReady(FileLearnedResetPreparation),
+    NativeCompletion(FileDecoderStreamResetPreparation),
+    NativeCompletionReady(FileDecoderStreamResetPreparation),
     Entered,
-}
-
-fn budget_values(value: KvRestartBudget) -> Option<[u64; 12]> {
-    let p = value.audit.preparation;
-    let m = value.audit.monitoring;
-    Some([u64::try_from(value.cache_values).ok()?,
-        u64::try_from(p.compression.source_values).ok()?,
-        u64::try_from(p.compression.encoded_bytes).ok()?, p.compression.work_units,
-        u64::try_from(p.source_check.source_values).ok()?,
-        u64::try_from(p.source_check.encoded_bytes).ok()?, p.source_check.reconstruction_products,
-        u64::try_from(m.encoded_bytes).ok()?, u64::try_from(m.probe_coordinates).ok()?,
-        m.reconstruction_products, u64::try_from(m.materialized_values).ok()?,
-        u64::try_from(m.refinements).ok()?])
-}
-fn budget_within(value: KvRestartBudget, ceiling: KvRestartBudget) -> bool {
-    match (budget_values(value), budget_values(ceiling)) {
-        (Some(value), Some(ceiling)) => value.into_iter().zip(ceiling).all(|(value, limit)| value <= limit),
-        _ => false,
-    }
 }

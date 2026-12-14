@@ -13,7 +13,7 @@ use fa_reference::action::consequence::{
         },
     },
     delivery::persistent::requests::actor::{
-        FileStreamResetBasis, FileStreamResetRequest, FileStreamResetSelection,
+        FileStreamResetBasis, FileStreamResetBudget, FileStreamResetRequest, FileStreamResetSelection,
     },
     gate::ReviewBinding,
 };
@@ -43,6 +43,21 @@ fn request() -> TowerRequest {
         }, FileStreamResetSelection::new(1, 5, ReviewBinding {
             round: 1701, reducer_generation: 1, evidence_root: [7; 32],
         }, vec![native::profile().delivery.target], budget).unwrap()).unwrap(),
+    };
+    request
+}
+
+fn native_request() -> TowerRequest {
+    use fa_reference::action::consequence::activation::tensor::kv::decoder::DecoderBudget;
+    let mut request = request();
+    let ReadArguments::StreamReset { request: original } = &request.arguments else { unreachable!() };
+    let selected = original.selection();
+    let selection = FileStreamResetSelection::new(
+        selected.checkpoint(), selected.first_incident_sequence(), selected.binding(),
+        selected.retained_targets().to_vec(), DecoderBudget { scalar_products: 10_000 },
+    ).unwrap();
+    request.arguments = ReadArguments::StreamReset {
+        request: FileStreamResetRequest::new(original.operation(), original.expected(), selection).unwrap(),
     };
     request
 }
@@ -106,13 +121,15 @@ fn encode(value: &Json) -> String {
 }
 
 fn constructed_receipt(request: &TowerRequest, completed: bool) -> Json {
+    let ReadArguments::StreamReset { request: original_request } = &request.arguments else { unreachable!() };
+    let native = matches!(original_request.selection().budget(), FileStreamResetBudget::Native(_));
     let original = native_refusal(request);
     validate_response(original.as_bytes(), request).unwrap();
     let mut response = strict_json::parse(original.as_bytes(), Limits::default()).unwrap();
     let document = strict_json::parse(encode_request(request).unwrap().as_bytes(), Limits::default()).unwrap();
     let before = field(&document, &["arguments", "expected"]).clone();
     let mut after = before.clone();
-    set(&mut after, &["journal_revision"], count(32));
+    set(&mut after, &["journal_revision"], count(if native { 31 } else { 32 }));
     set(&mut after, &["control_sequence"], count(6));
     set(&mut after, &["actor_revision"], count(9));
     set(&mut after, &["authority_epoch"], count(4));
@@ -127,7 +144,7 @@ fn constructed_receipt(request: &TowerRequest, completed: bool) -> Json {
     ]);
     let receipt = object([
         ("phase", text(if completed { "completed" } else { "pending" })),
-        ("replayed_events", count(if completed { 60 } else { 0 })),
+        ("replayed_events", count(if completed { if native { 30 } else { 60 } } else { 0 })),
         ("after", if completed { after.clone() } else { Json::Null }),
         ("completion", if completed { object([("state", text("acknowledged")), ("control", control)]) } else { Json::Null }),
         ("failure", Json::Null),
@@ -230,6 +247,91 @@ fn client_distinguishes_cooperative_admission_from_original_completion_and_refus
     let mut premature = pending;
     set(&mut premature, &["result", "value", "knowledge", "value", "phase"], text("completed"));
     assert!(validate_response(encode(&premature).as_bytes(), &request).is_err());
+}
+
+#[test]
+fn native_reset_client_requires_one_frozen_commit_and_rejects_learned_stages() {
+    use fa_reference::action::consequence::delivery::persistent::requests::actor::MAX_STREAM_RESET_REPLAY_EVENTS;
+    let request = native_request();
+    let pending = constructed_receipt(&request, false);
+    let completed = constructed_receipt(&request, true);
+    validate_response(encode(&completed).as_bytes(), &request).unwrap();
+    for phase in ["pending", "preparing_completion", "completion_ready"] {
+        let mut response = pending.clone();
+        set(&mut response, &["result", "value", "knowledge", "value", "phase"], text(phase));
+        if phase == "completion_ready" {
+            set(&mut response, &["result", "value", "knowledge", "value", "replayed_events"], count(30));
+        }
+        validate_response(encode(&response).as_bytes(), &request).unwrap();
+    }
+    for phase in ["completion_ready", "completed"] {
+        for replayed in [0, 29, 31] {
+            let mut response = if phase == "completed" { completed.clone() } else { pending.clone() };
+            set(&mut response, &["result", "value", "knowledge", "value", "phase"], text(phase));
+            set(&mut response, &["result", "value", "knowledge", "value", "replayed_events"], count(replayed));
+            assert!(validate_response(encode(&response).as_bytes(), &request).is_err(), "{phase}: {replayed}");
+        }
+    }
+    for phase in ["preparing_intent", "intent_ready", "begun"] {
+        let mut response = pending.clone();
+        set(&mut response, &["result", "value", "knowledge", "value", "phase"], text(phase));
+        assert!(validate_response(encode(&response).as_bytes(), &request).is_err(), "{phase}");
+    }
+    // A coherent extra journal append is still impossible for this native
+    // frozen-cut transaction, even though the learned two-stage route needs it.
+    for journal_revision in [30, 32] {
+        let mut response = completed.clone();
+        set(&mut response, &["result", "value", "knowledge", "basis", "journal_revision"], count(journal_revision));
+        set(&mut response, &["result", "value", "knowledge", "value", "after", "journal_revision"], count(journal_revision));
+        assert!(validate_response(encode(&response).as_bytes(), &request).is_err());
+    }
+    let mut extra_replay = completed.clone();
+    set(&mut extra_replay, &["result", "value", "knowledge", "value", "replayed_events"],
+        count(MAX_STREAM_RESET_REPLAY_EVENTS as u64 + 1));
+    assert!(validate_response(encode(&extra_replay).as_bytes(), &request).is_err());
+    // Native restoration also performs the original actor-state synchronization.
+    // A single actor-revision increase must not be accepted as that restoration.
+    let mut missing_sync = completed.clone();
+    set(&mut missing_sync, &["result", "value", "knowledge", "basis", "actor_revision"], count(8));
+    set(&mut missing_sync, &["result", "value", "knowledge", "value", "after", "actor_revision"], count(8));
+    assert!(validate_response(encode(&missing_sync).as_bytes(), &request).is_err());
+
+    let mut refused = completed;
+    set(&mut refused, &["result", "value", "knowledge", "value", "completion"],
+        object([("state", text("native_refusal")), ("code", text("limit"))]));
+    for (name, value) in [("control_sequence", 5), ("actor_revision", 7), ("authority_epoch", 3)] {
+        set(&mut refused, &["result", "value", "knowledge", "basis", name], count(value));
+        set(&mut refused, &["result", "value", "knowledge", "value", "after", name], count(value));
+    }
+    validate_response(encode(&refused).as_bytes(), &request).unwrap();
+}
+
+#[test]
+fn authenticated_native_reset_client_stops_on_a_fabricated_begin_phase() {
+    let root = Directory::new();
+    let profile = root.settings(credentials().pid(), 4);
+    let request = native_request();
+    let documents = [root.document("native-reset.json", &request),
+        root.document("later.json", &TowerRequest::new("later", mount(), Verb::Situation))];
+    let mut forged = constructed_receipt(&request, false);
+    set(&mut forged, &["result", "value", "knowledge", "value", "phase"], text("begun"));
+    let response = encode(&forged);
+    let listener = UnixListener::bind(root.socket()).unwrap();
+    let expected = encode_request(&request).unwrap();
+    let server = std::thread::spawn(move || {
+        let mut socket = bounded_socket(&listener);
+        let peer = credentials();
+        PeerPolicy::new(peer.uid(), peer.gid(), Some(peer.pid())).unwrap().verify(&socket).unwrap();
+        assert_eq!(read_document(&mut socket), expected.as_bytes());
+        socket.write_all(response.as_bytes()).unwrap();
+        socket.write_all(b"\n").unwrap();
+        let mut later = [0; 1];
+        assert_eq!(socket.read(&mut later).unwrap(), 0, "native reset must not fall back to the learned protocol");
+    });
+    let mut output = Vec::new();
+    assert!(operator_command(&args(&profile, &documents), &mut output).is_err());
+    assert!(output.is_empty());
+    server.join().unwrap();
 }
 
 #[test]

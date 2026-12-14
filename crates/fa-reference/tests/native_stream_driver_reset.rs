@@ -11,6 +11,8 @@ mod model;
 mod fixture;
 #[path = "native_stream_driver_reset/cooperative.rs"]
 mod cooperative;
+#[path = "native_stream_driver_reset/live_operator.rs"]
+mod live_operator;
 
 use fa_reference::Error;
 use fa_reference::action::{ActionState, ElapsedTick, ResolvedTarget};

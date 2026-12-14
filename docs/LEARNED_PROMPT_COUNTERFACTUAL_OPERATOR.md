@@ -349,8 +349,8 @@ actual edited prompt and exact edit, original per-role reservation and full
 original denominator. It also retains `pattern_presence_difference`, actual
 outcome-comparison work, all nine outcome bins, every recorded original trial
 and any active report. Original trial rows and numerical/telemetry reports keep
-their version-1 representation. Integer scalars and seeds remain decimal JSON
-strings; token arrays remain JSON numbers.
+their version-1 representation. All output integers, including seeds and token
+IDs in arrays, remain decimal JSON strings. Input token arrays use JSON numbers.
 
 The aggregate declared pair count includes the three roles. It is not an
 independent sample count. Pattern-presence bounds and declared denominators are

@@ -598,3 +598,6 @@ fn stream_reset_cancels_an_undispatched_successor_then_requires_fresh_publicatio
 
 #[path = "native_stream_checkpoint_reset/cooperative.rs"]
 mod cooperative;
+
+#[path = "native_stream_checkpoint_reset/live_operator.rs"]
+mod live_operator;

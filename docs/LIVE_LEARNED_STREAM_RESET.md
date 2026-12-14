@@ -1,5 +1,10 @@
 # Live learned-stream reset capability
 
+The same original grant and Tower abstraction also supports the
+[native decoder backend](LIVE_NATIVE_STREAM_RESET.md), with a distinct budget
+and one frozen-history completion transaction. The learned wire forms and
+two-stage protocol documented here retain their existing meanings.
+
 This scoped FA-108/FA-138 implementation connects the existing paired
 learned-stream reset to an independently granted Tower operator. The socket
 route queues an immutable instruction. The trusted original supervisor

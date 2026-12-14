@@ -3,8 +3,8 @@
 
 use super::{Encoder, TowerEncodingError, object_json, quote};
 use crate::action::consequence::delivery::persistent::requests::actor::{
-    FileStreamResetBasis, FileStreamResetBlockReason, FileStreamResetError,
-    FileStreamResetOutcome, FileStreamResetPlan, FileStreamResetReceipt,
+    FileStreamResetBasis, FileStreamResetBlockReason, FileStreamResetBudget, FileStreamResetError,
+    FileStreamResetOutcome, FileStreamResetPlan, FileStreamResetReceipt, MAX_STREAM_RESET_REPLAY_EVENTS,
 };
 use crate::action::consequence::gate::containment::ResetReceipt;
 use crate::action::consequence::Consequence;
@@ -188,6 +188,22 @@ fn known_reset(
         || (receipt.outcome() == FileStreamResetOutcome::Failed) != receipt.failure().is_some()
     {
         return Err(TowerEncodingError::InvalidKnowledge);
+    }
+    if matches!(linked.attempted().selection().budget(), FileStreamResetBudget::Native(_)) {
+        let before = linked.attempted().expected();
+        let replayed = u64::try_from(receipt.replayed_events())
+            .map_err(|_| TowerEncodingError::InvalidKnowledge)?;
+        if matches!(receipt.outcome(), FileStreamResetOutcome::PreparingIntent
+                | FileStreamResetOutcome::IntentReady | FileStreamResetOutcome::Begun)
+            || receipt.replayed_events() > MAX_STREAM_RESET_REPLAY_EVENTS
+            || replayed > before.journal_revision
+            || (matches!(receipt.outcome(), FileStreamResetOutcome::CompletionReady
+                    | FileStreamResetOutcome::Completed) && replayed != before.journal_revision)
+            || receipt.after().is_some_and(|after|
+                before.journal_revision.checked_add(1) != Some(after.journal_revision))
+        {
+            return Err(TowerEncodingError::InvalidKnowledge);
+        }
     }
     if let Some(after) = receipt.after() {
         basis_scope(after, linked.registration())?;

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-14 · Route native stream reset through original live control
+
+Add backend-bound native reset grants and Tower requests with one prepaid history
+prefix, strict predecessor binding and a separate Ready/finalizer boundary.
+Retain learned wire behavior and route supervised advancement through existing
+helper/key maintenance. Add twelve source regression definitions for original
+publication, liability, recovery and client integrity. Correct the controlled
+campaign's final post-delivery deadline assertion and token-ID output contract.
+Independent source review is complete; required RCH execution remains pending.
+
 ## 2026-12-14 · Add controlled prompt counterfactual campaigns
 
 Compose treatment, identity sham and independently selected irrelevant-edit

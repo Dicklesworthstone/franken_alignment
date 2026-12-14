@@ -3,7 +3,7 @@
 use super::hold_diagnosis::{decimal, decimal_text, exact};
 use super::{Json, Limits, ReadArguments, TowerRequest, Verb, encode_request, strict_json};
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
-    FileStreamResetBasis, FileStreamResetRequest, FileStreamResetSelection,
+    FileStreamResetBasis, FileStreamResetBudget, FileStreamResetRequest, FileStreamResetSelection,
     MAX_STREAM_RESET_REPLAY_EVENTS,
 };
 use fa_reference::action::{ElapsedTick, Purpose, ResolvedTarget, Scope, MAX_ATTEMPTS};
@@ -253,17 +253,30 @@ fn plan(value: &Json, operation: u64, selection: &FileStreamResetSelection,
 fn receipt(value: &Json, expected: FileStreamResetBasis,
     selection: &FileStreamResetSelection, observed: FileStreamResetBasis) -> Option<()>
 {
+    let native = matches!(selection.budget(), FileStreamResetBudget::Native(_));
+    let stages = if native { 1 } else { 2 };
+    let replayed = decimal(value.get("replayed_events")?)?;
     if !exact(value, &["phase", "replayed_events", "after", "completion", "failure", "current_eligibility"])
         || !unobserved(value.get("current_eligibility")?)
-        || decimal(value.get("replayed_events")?)? > MAX_STREAM_RESET_REPLAY_EVENTS.checked_mul(2)? as u64
+        || replayed > MAX_STREAM_RESET_REPLAY_EVENTS.checked_mul(stages)? as u64
+        || (native && replayed > expected.journal_revision)
     {
         return None;
     }
     let phase = value.get("phase")?.as_str()?;
+    if native && matches!(phase, "preparing_intent" | "intent_ready" | "begun") {
+        return None;
+    }
+    if native && matches!(phase, "completion_ready" | "completed")
+        && replayed != expected.journal_revision
+    {
+        return None;
+    }
     let after = match value.get("after")? { Json::Null => None, value => Some(basis(value)?) };
     if after.unwrap_or(expected) != observed { return None; }
     if let Some(after) = after {
         if after.scope != expected.scope || after.journal_revision < expected.journal_revision
+            || (native && after.journal_revision != expected.journal_revision.checked_add(1)?)
             || after.control_sequence < expected.control_sequence
             || after.actor_revision < expected.actor_revision
             || after.authority_epoch < expected.authority_epoch
@@ -299,6 +312,8 @@ fn receipt(value: &Json, expected: FileStreamResetBasis,
 fn control(value: &Json, expected: FileStreamResetBasis,
     selection: &FileStreamResetSelection, after: FileStreamResetBasis) -> Option<()>
 {
+    let native = matches!(selection.budget(), FileStreamResetBudget::Native(_));
+    let journal_steps = if native { 1 } else { 2 };
     if !exact(value, &["checkpoint", "checkpoint_actor_revision", "checkpoint_control_sequence",
         "control_sequence", "actor_revision", "incident_count", "consequence", "restored",
         "cancelled", "refunded_units", "revocation_floor", "effective_targets"])
@@ -311,7 +326,7 @@ fn control(value: &Json, expected: FileStreamResetBasis,
         || decimal(value.get("actor_revision")?)? != expected.actor_revision.checked_add(1)?
         || decimal(value.get("revocation_floor")?)? != after.authority_epoch
         || after.authority_epoch <= expected.authority_epoch
-        || after.journal_revision < expected.journal_revision.checked_add(2)?
+        || after.journal_revision < expected.journal_revision.checked_add(journal_steps)?
         || decimal(value.get("incident_count")?)? == 0
     {
         return None;

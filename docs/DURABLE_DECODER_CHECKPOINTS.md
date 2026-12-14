@@ -244,6 +244,12 @@ definitions remain unexecuted while the required RCH environment is unavailable.
 
 ## Journal and recovery
 
+The [live native reset route](LIVE_NATIVE_STREAM_RESET.md) exposes these same
+sealed preparations through the original supervisor grant and Tower operator.
+`FileSupervisedDriver::advance_stream_reset` retains original helper/key cleanup
+when a trusted scheduler advances that grant. An operator query does not create
+a reset opportunity, and a completed reset still needs typed fresh continuation.
+
 Decoder journal subtag 4 stores capture/reset INPUTS and comparison-only post-operation witnesses. Prior tags and encodings are unchanged. Replay reconstructs each native pair from its original capture, reruns each numerical reset and compares exact numerical/actor state, recovery costs and original result fields; no witness is decoded into a running actor or approval. The original reset ceiling is a subset of the requested targets and its membership is compared as such. Original policy, source, identity, congress, human-key and first-publication requirements remain in force.
 
 On recovery the original fence withdraws old keys, and the decoder stays paused. `decoder_checkpoint` reacquires a new owner-branded historical handle; old handles are rejected. A fresh clock is required for a new reset. Even a successful reset of a recovered held continuation leaves the recovered owner paused until explicit `resume_decoder`. Identity and source requirements must independently be satisfied. Reaching the original incident threshold suspends instead of restoring; neither a checkpoint nor a fresh request can undo that suspension.
