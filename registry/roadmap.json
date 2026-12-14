@@ -1049,7 +1049,8 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests/live_reset.rs",
         "docs/LIVE_NATIVE_STREAM_RESET.md",
-        "docs/NATIVE_STREAM_CONTINUATION.md"
+        "docs/NATIVE_STREAM_CONTINUATION.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/stream_reset.rs"
       ],
       "founding_ideas": [
         "FI-I03",
@@ -3126,7 +3127,10 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/topology/credibility.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/credibility.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/credibility.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/live_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/stream_reset.rs",
+        "docs/LIVE_NATIVE_STREAM_RESET.md"
       ],
       "founding_ideas": [
         "FI-A08",
@@ -3343,7 +3347,9 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests/live_reset.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/precheck.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests/live_reset/precheck.rs",
-        "docs/LIVE_ACTOR_PRECHECK.md"
+        "docs/LIVE_ACTOR_PRECHECK.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/stream_reset.rs",
+        "docs/LIVE_ANDON_EVALUATION.md"
       ],
       "founding_ideas": [
         "FI-A09",

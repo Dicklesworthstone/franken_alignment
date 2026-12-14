@@ -298,6 +298,41 @@ snapshot policies, and exercise witness-path conflicts. Compilation and runtime
 qualification remain pending the
 required remote RCH gate.
 
+## Capture and reset an evaluated native Message
+
+The single native Message lifecycle accepts the original paired
+`--capture-stream-checkpoint ID --checkpoint-replay-events LIMIT` selection with
+live evaluation. It captures only the actual receipt-confirmed Message through
+the original bounded replay and durable finalizer. Recovery can select a fresh
+`--after-stream-reset ID` with its explicit native operator profile and Tower
+generation, then continue through original source admission, helper review,
+independent human approval and publication. See the complete
+[native stream-reset command and profile contract](LIVE_NATIVE_STREAM_RESET.md).
+
+Both paths retain the accounting, evaluator and independent history selections
+above. Evaluated reset open still requires the input anchor, independently chosen
+recovery floors, complete Andon window inventory, original evaluation identity
+and any joint policy, plus a distinct output anchor. A reset restores numerical
+context while preserving recorded cases, independent labels, false-stop costs,
+calibration incidents and consumed rights. Delayed labels for earlier cases can
+be submitted to the same original owner after the new Message review.
+
+During capture or reset replay the evaluator cannot append across the frozen
+predecessor. The original Stop and operator checks continue at their existing
+boundaries. Evaluation resumes afterward through the same endpoint and remaining
+budgets; the final retained anchor includes its acknowledged outcomes.
+
+If a healthy owner records a normal known nonexecution such as Hold, cancellation
+or human rejection, the requested capture remains unavailable. The service keeps
+the original final evaluator window so that outcome can still receive an
+independent label and incur any applicable false-stop cost, then returns the
+honest capture error. It does the same for a confirmed Message whose history is
+already larger than the selected valid capture ceiling before preparation. It
+does not create a checkpoint, replenish quotas or retry forward work. Stop,
+Unknown/missing/pending outcomes and entered replay or storage faults retain their
+original failure handling. Historical evaluation, topology and governed/resident
+reset are outside this single-request composition.
+
 ## Evaluate recorded native history
 
 Use an explicit historical mode when independent truth arrives after the original

@@ -122,6 +122,42 @@ fn native_capture_and_reset_options_refuse_unpaired_conflicting_or_unbounded_wor
 }
 
 #[test]
+fn native_evaluated_capture_and_reset_keep_complete_accounting_and_recovery_selection() {
+    for mode in ["serve-create", "serve-create-checked", "serve-open", "serve-open-checked"] {
+        let open = mode.starts_with("serve-open");
+        let mut command = args(mode);
+        append(&mut command, &["--andon", "andon", "--evaluator-profile", "evaluator",
+            "--retain-history-anchor", "next-anchor",
+            "--capture-stream-checkpoint", "2", "--checkpoint-replay-events", "64"]);
+        if open {
+            append(&mut command, &["--history-anchor", "original-anchor",
+                "--evaluation-recovery", "independent-floors", "--operator-profile", "operator",
+                "--tower-generation", "41", "--after-stream-reset", "1"]);
+        }
+        let (remaining, checkpoint) = take_options(&command).unwrap();
+        assert_eq!(checkpoint.after_reset, open.then_some(1));
+        assert_eq!(checkpoint.capture.unwrap().checkpoint, 2);
+        let (ordinary, evaluation) = super::super::evaluation::take_options(&remaining).unwrap();
+        assert!(evaluation.is_some());
+        assert!(ordinary.iter().any(|arg| arg == "--native-text"));
+        assert!(ordinary.iter().any(|arg| arg == "--retain-history-anchor"));
+        assert_eq!(ordinary.iter().any(|arg| arg == "--history-anchor"), open);
+        for omitted in ["--andon", "--evaluator-profile", "--retain-history-anchor"]
+            .into_iter().chain(open.then_some("--evaluation-recovery"))
+            .chain(open.then_some("--history-anchor"))
+        {
+            let mut incomplete = remaining.clone();
+            let at = incomplete.iter().position(|arg| arg == omitted).unwrap();
+            incomplete.drain(at..at + 2);
+            assert!(super::super::evaluation::take_options(&incomplete).is_err(),
+                "{mode} silently discarded {omitted}");
+        }
+        append(&mut command, &["--evaluate-only"]);
+        assert!(take_options(&command).is_err(), "capture/reset is not historical assessment");
+    }
+}
+
+#[test]
 fn native_profile_funds_one_prefix_and_requires_the_explicit_original_lifecycle() {
     let native = settings(&native_grant()).unwrap();
     let grant = native.stream_reset.as_ref().unwrap();
@@ -136,17 +172,15 @@ fn native_profile_funds_one_prefix_and_requires_the_explicit_original_lifecycle(
     assert!(operator::Selection::new_stream_reset(native.clone(), 0).is_err());
     let selection = operator::Selection::new_stream_reset(native, 41).unwrap();
     assert!(selection.is_stream_reset());
-    assert!(check_selection(Some(1), None, Some(&selection), false, false).is_ok());
-    assert!(check_selection(Some(2), None, Some(&selection), false, false).is_err());
-    assert!(check_selection(None, None, Some(&selection), false, false).is_err());
-    assert!(check_selection(Some(1), None, None, false, false).is_err());
-    assert!(check_selection(Some(1), None, Some(&selection), true, false).is_err());
-    assert!(check_selection(Some(1), None, Some(&selection), false, true).is_err());
+    assert!(check_selection(Some(1), None, Some(&selection), false).is_ok());
+    assert!(check_selection(Some(2), None, Some(&selection), false).is_err());
+    assert!(check_selection(None, None, Some(&selection), false).is_err());
+    assert!(check_selection(Some(1), None, None, false).is_err());
+    assert!(check_selection(Some(1), None, Some(&selection), true).is_err());
     let capture = Capture { checkpoint: 2, max_replay_events: 64 };
-    assert!(check_selection(Some(1), Some(&capture), Some(&selection), false, false).is_ok());
-    assert!(check_selection(None, Some(&capture), None, false, false).is_ok());
-    assert!(check_selection(None, Some(&capture), None, true, false).is_err());
-    assert!(check_selection(None, Some(&capture), None, false, true).is_err());
+    assert!(check_selection(Some(1), Some(&capture), Some(&selection), false).is_ok());
+    assert!(check_selection(None, Some(&capture), None, false).is_ok());
+    assert!(check_selection(None, Some(&capture), None, true).is_err());
 
     // The old learned shape still funds its own two-stage protocol. Merely
     // selecting native service entry points cannot convert that authority.

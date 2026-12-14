@@ -583,6 +583,9 @@ mod waiting;
 #[path = "evaluation/topology_andon.rs"]
 mod topology_andon;
 
+#[path = "evaluation/stream_reset.rs"]
+mod stream_reset;
+
 #[test]
 fn evaluated_producer_requires_its_own_path_before_startup() {
     let root = Root::new();

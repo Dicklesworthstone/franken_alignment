@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-14 · Keep native reset and capture on the original evaluated owner
+
+Compose single-request native checkpoint capture and fresh reset with explicit
+live evaluation and anchored Andon recovery. Preserve historical cases, delayed
+labels, false-stop costs, consumed rights and the same finite evaluator custody
+across numerical reset. Keep replay quiet and independent Stop active.
+
+Retain final independent assessment when a known nonexecuted Message cannot be
+captured or a confirmed history exceeds its selected ceiling before preparation,
+then return the capture error without retry or quota refill. Add actual
+accounting/reset and unavailable-capture/Stop regression definitions. Required
+remote RCH validation remains pending; unsupported native reset modes stay closed.
+
 ## 2026-12-14 · Admit exact native prechecks at the acknowledged reset epoch
 
 Fix native reset continuation with an explicitly selected exact precheck: check

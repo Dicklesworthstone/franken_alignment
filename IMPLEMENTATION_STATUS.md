@@ -1,5 +1,30 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-14 · Preserve independent evaluation through native capture and reset
+
+The single native Message lifecycle now composes receipt-confirmed checkpoint
+capture and explicit fresh reset with its original independently credentialed
+evaluator and Andon accounting. Anchored recovery still checks the full selected
+accounting contract and independent floors before releasing roles. Reset retains
+earlier cases, delayed-label eligibility, false-stop spending, calibration
+incidents and publication rights. Quiet capture/reset preparation does not run
+an evaluator writer across the frozen predecessor; the same service and finite
+allowances resume afterward.
+
+Known terminal nonexecution, or a valid capture ceiling already below an actual
+confirmed Message's history before preparation, no longer discards the final
+independent labeling opportunity. The command retains the original evaluator
+window and returns the concrete capture error afterward. Unknown, pending,
+missing, unhealthy and entered replay/storage failures retain original handling;
+there is no capture claim, retry, budget refill or accounting refund.
+
+Regression definitions exercise an actual evaluated capture, a charged later
+Hold, reset and fresh Message with delayed earlier-case labels, plus unavailable
+capture and independent Stop. Required remote RCH compilation, formatting,
+Clippy and runtime verification remain pending. Topology, governor and resident
+reset combinations are not admitted by this single-request composition. FA-108,
+FA-105 and FA-027 remain in progress; no execution qualification is claimed.
+
 ## 2026-12-14 · Preserve exact precheck admission across native reset
 
 Native reset continuation now validates an explicitly selected precheck against
@@ -35,8 +60,8 @@ retain their existing admission rules.
 Focused command, profile and lifecycle regression definitions accompany the
 integration. Independent source review is complete. The required RCH command
 could not launch (`rch` unavailable, exit 127), so compilation, formatting,
-Clippy and runtime validation remain pending. Native reset with topology,
-evaluators or governors remains outside this executable lifecycle. FA-108 and
+Clippy and runtime validation remain pending. Native reset with topology
+or governors remains outside this executable lifecycle. FA-108 and
 FA-027 remain in progress; no qualification or Bead closure is claimed.
 
 ## 2026-12-14 · Connect native stream reset to live operator grants

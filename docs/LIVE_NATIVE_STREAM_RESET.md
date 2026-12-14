@@ -111,8 +111,9 @@ supervise_publication serve-open CONFIG NEXT_ACTOR_PROFILE REVIEWER_PROFILE \
 This command queues a fresh reset in the recovered owner. It never adopts an
 old successful reset across the recovery Fence. The checkpoint must match the
 operator profile, and `--after-message`, Finish and historical evaluation are
-incompatible with this selection. Topology, evaluator and governor combinations
-remain unimplemented for this native lifecycle and are refused. Existing
+incompatible with this selection. Explicit live evaluation composes under the
+independent accounting and history contracts below. Topology and governor
+combinations remain unimplemented for this native lifecycle and are refused. Existing
 independent credibility qualification and precheck admission remain required
 when selected. Profile and command conflicts refuse before live authority
 startup.
@@ -197,6 +198,58 @@ reset through this fresh-initiation option. Optional capture of the newly
 confirmed Message requires a different checkpoint ID and its own paired
 history ceiling. Finish remains a separate reviewed effect.
 
+## Preserve independent evaluation and Andon accounting
+
+The same single native Message services can select capture or fresh reset with
+`--andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE`. Creation also
+requires `--retain-history-anchor NEW_OUTPUT`. Every evaluated open requires
+`--history-anchor INPUT`, `--evaluation-recovery REQUIREMENTS` and a distinct new
+retained output. The original [evaluated recovery contract](LIVE_ANDON_EVALUATION.md#recover-an-evaluated-native-generated-service)
+still checks independent journal/control/authority floors, evaluation revision,
+complete accounting windows and any originally selected joint policy before
+recovery can release live roles.
+
+For an evaluated reset and fresh Message, combine the existing selections:
+
+```text
+supervise_publication serve-open CONFIG NEXT_ACTOR_PROFILE REVIEWER_PROFILE \
+  --native-text NEXT_RECIPE \
+  --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE \
+  --history-anchor INPUT --evaluation-recovery REQUIREMENTS \
+  --retain-history-anchor NEW_OUTPUT \
+  --operator-profile OPERATOR_PROFILE --tower-generation 1 \
+  --after-stream-reset 1
+```
+
+Evaluator credentials remain disjoint from the actor, reviewer/Stop and operator.
+The reset acts on the original numerical context; it does not roll back the case ledger,
+prior independent labels, false-stop costs, calibration incidents or remaining
+publication rights. Earlier pending cases remain available to the original
+evaluator after the reset and fresh review. An evaluator assessment does not
+replace the independently declared incident frontier or authorize reset.
+
+Capture and reset preparation preserve their frozen predecessor: the evaluator
+does not append during these quiet replay intervals. Independent Stop and the
+original selected operator remain serviced between replay quanta and before
+finalization. Evaluation resumes through the same service and remaining finite
+allowances once the workflow leaves the quiet interval. The new retained anchor
+includes the acknowledged reset, any publication and the final assessments.
+
+A requested capture can be unavailable after a normal terminal nonexecution,
+including a helper Hold or human rejection. An evaluated invocation retains its
+remaining final case-labeling opportunity in that situation and then returns the
+capture error. The same rule applies when the explicitly selected, otherwise
+valid replay ceiling is already smaller than the actual confirmed Message's
+history, before preparation begins. No capture is claimed, retried or funded
+again. The original evaluator deadline and quotas remain cumulative.
+
+This deferral requires a healthy original owner and an explicit known outcome.
+Pending, missing, Unknown or irrecoverably Unknown dispositions, Stop and any
+failure after capture preparation enters the replay/finalizer path retain their
+original failure handling. A history or storage fault cannot become a normal
+unavailable-checkpoint result. Historical `--evaluate-only`, topology and
+governed/resident reset compositions remain separate unsupported selections.
+
 ## Verification boundary
 
 Regression definitions cover actual Message/reset/fresh Message/Finish,
@@ -207,6 +260,7 @@ complete; required RCH compilation, formatting, Clippy and runtime tests remain
 pending. The required `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p
 xtask -- check` command could not launch because `rch` is unavailable (exit
 127). Native command regression definitions exercise original receipt capture,
-fresh reset selection and Message publication; source checks do not qualify
+fresh reset selection, Message publication and preserved independent accounting
+with late labels and interrupted final evaluation; source checks do not qualify
 their runtime behavior. Events and final reset/storage work remain synchronous;
 event quanta are not wall-time interruption guarantees.

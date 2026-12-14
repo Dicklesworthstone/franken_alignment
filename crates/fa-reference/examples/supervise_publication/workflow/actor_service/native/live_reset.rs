@@ -6,6 +6,9 @@ use super::{
 };
 use crate::workflow::actor_service::operator::Service;
 use crate::workflow::control::Control as StopControl;
+use fa_reference::action::ActionState;
+use fa_reference::action::consequence::delivery::EndpointOutcome;
+use fa_reference::action::consequence::delivery::persistent::requests::FileRequestDisposition;
 use fa_reference::action::consequence::delivery::persistent::{
     MAX_JOURNAL_EVENTS,
     observed::{
@@ -99,9 +102,8 @@ pub(super) fn check_selection(
     capture: Option<&Capture>,
     selected: Option<&operator::Selection>,
     topology: bool,
-    evaluation: bool,
 ) -> Result<(), String> {
-    if (checkpoint.is_some() || capture.is_some()) && (topology || evaluation) {
+    if (checkpoint.is_some() || capture.is_some()) && topology {
         return Err("native stream reset/capture requires the single plain or witness-checked Message lifecycle".into());
     }
     match (checkpoint, selected) {
@@ -181,6 +183,56 @@ impl Capture {
             Ok(_) => Err("native stream capture requires a fresh checkpoint ID".into()),
             Err(error) => Err(debug(error)),
         }
+    }
+
+    /// A known unfulfilled capture is still a command error. It cannot consume
+    /// the independently selected evaluator's remaining opportunity to label a
+    /// completed review. Only these read-only preflight refusals may be deferred;
+    /// unknown effects and any entered preparation keep the original failure path.
+    pub(super) fn deferred_evaluation_refusal(
+        &self,
+        host: &FileOversight,
+        request: u64,
+    ) -> Result<Option<String>, String> {
+        if host.storage_failure().is_some() {
+            return Err(debug(JournalError::Unavailable));
+        }
+        // An original Stop retains precedence over both capture and evaluation.
+        if host.inspect().stop.is_some() {
+            return Ok(None);
+        }
+        let disposition = host.request_status(request).map_err(debug)?.disposition;
+        if matches!(disposition,
+            FileRequestDisposition::NotAdmitted(_)
+                | FileRequestDisposition::Admitted {
+                    stage: ActionState::Denied | ActionState::Cancelled
+                        | ActionState::ConfirmedNotExecuted, ..
+                })
+        {
+            return Ok(Some(format!(
+                "native stream checkpoint {} not captured: Message {request} was not confirmed",
+                self.checkpoint,
+            )));
+        }
+        if matches!(disposition, FileRequestDisposition::Admitted {
+            stage: ActionState::Confirmed, ..
+        }) && (1..=MAX_JOURNAL_EVENTS).contains(&self.max_replay_events)
+            && host.revision() > self.max_replay_events as u64
+        {
+            // Prove actual native Message provenance and an accepted Executed
+            // receipt. The preparation constructor rejects this same full-prefix
+            // ceiling before allocating its replay candidate or changing state.
+            host.decoder_text_message_request(request).map_err(debug)?;
+            if matches!(host.request_resolution(request).map_err(debug)?,
+                Some(EndpointOutcome::Executed { .. }))
+            {
+                return Ok(Some(format!(
+                    "native stream checkpoint {} not captured: confirmed Message {request} exceeds its selected history replay ceiling (Limit)",
+                    self.checkpoint,
+                )));
+            }
+        }
+        Ok(None)
     }
 
     /// The Message has already passed the ORIGINAL helper/key/publication path.

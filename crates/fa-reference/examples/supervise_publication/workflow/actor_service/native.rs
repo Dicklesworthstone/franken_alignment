@@ -176,7 +176,7 @@ where
     }
     live_reset::check_selection(
         stream_options.after_reset, stream_options.capture.as_ref(), operator.as_ref(),
-        topology.is_some(), evaluation.is_some(),
+        topology.is_some(),
     )?;
     let inputs = recipe::load_with_path_check(
         Path::new(&args[option + 1]),
@@ -598,7 +598,7 @@ where
     };
     live_reset::check_selection(
         reset_checkpoint, capture, operator_selection,
-        topology_selection.is_some(), evaluation_selection.is_some(),
+        topology_selection.is_some(),
     )?;
     if capture.is_some() && matches!(mode, finish::Intent::Finish(_)) {
         return Err("native stream checkpoint capture requires a Message, not Finish".into());
@@ -871,6 +871,7 @@ where
         // its remaining service/reply work. No selection creates another quota.
         let mut operator_stop = None;
         let mut precheck = None;
+        let mut deferred_capture_error = None;
         let work = (|| {
             if !recorded && !topology::certify(
                 &mut driver, control.as_mut().expect("live native Stop owner"),
@@ -1075,11 +1076,17 @@ where
                 &mut time,
             )?;
             if let Some(capture) = capture {
-                capture.finish(
-                    &mut driver, actor.request, &reviewer, &deadline,
-                    operator_stop.as_mut().ok_or("native capture lost original Stop custody")?,
-                    operator.as_mut(), &mut time, actor.poll_ms,
-                )?;
+                if evaluation_selection.is_some() {
+                    let host = driver.supervisor().host().map_err(debug)?;
+                    deferred_capture_error = capture.deferred_evaluation_refusal(&host, actor.request)?;
+                }
+                if deferred_capture_error.is_none() {
+                    capture.finish(
+                        &mut driver, actor.request, &reviewer, &deadline,
+                        operator_stop.as_mut().ok_or("native capture lost original Stop custody")?,
+                        operator.as_mut(), &mut time, actor.poll_ms,
+                    )?;
+                }
             }
             Ok(())
         })();
@@ -1234,9 +1241,13 @@ where
             service.retire();
         }
         ingress.pool.revoke_all();
-        match failure {
-            Some(error) => Err(error),
-            None => Ok(()),
+        // A known preflight capture refusal cannot erase the final review's
+        // independent label opportunity. It remains an explicit command error
+        // after the SAME finite evaluator/Stop service and before anchor retention.
+        match (failure, deferred_capture_error) {
+            (None, None) => Ok(()),
+            (Some(error), None) | (None, Some(error)) => Err(error),
+            (Some(error), Some(capture_error)) => Err(format!("{error}; {capture_error}")),
         }
     })();
     // All original Stop/drain and reply work has ended. The cleanup below only
