@@ -3297,7 +3297,9 @@
         "crates/fa-reference/tests/native_stream_checkpoint_reset/fixture.rs",
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/checkpoint/tests.rs",
         "docs/NATIVE_STREAM_CONTINUATION.md",
-        "IMPLEMENTATION_STATUS.md"
+        "IMPLEMENTATION_STATUS.md",
+        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/decoder/checkpoint/preparation.rs",
+        "crates/fa-reference/tests/native_stream_checkpoint_reset/cooperative.rs"
       ],
       "founding_ideas": [
         "FI-A09",

@@ -6,6 +6,62 @@
 
 A reset that was admitted for replay retires old automatic and human effect keys and live review sessions in the same canonical replacement. The original broker alone decides refunds. Previously sent envelopes, unknown charges and endpoint outcomes remain for guarded sealing and original reconciliation. Reset does not prove nonexecution or erase a published message. Source interruption does not prevent this restrictive supervisor operation, but reset cannot clear the source interruption latch.
 
+## Cooperative native checkpoint reconstruction
+
+The original native checkpoint transaction also exposes a cooperative path for
+fresh operations. It verifies the same canonical history in explicit event
+quanta, then yields with a sealed `Ready` preparation before capture or reset
+can occur. This lets a trusted supervisor check Stop, deadlines and its original
+owner between reconstruction turns. The synchronous APIs and their historical
+exact-retry behavior remain available.
+
+| Fresh operation | Preparation method | Acknowledged final result |
+| --- | --- | --- |
+| Ordinary capture | `prepare_decoder_checkpoint` | `FileDecoderCheckpoint` |
+| Confirmed-stream capture | `prepare_decoder_stream_checkpoint` | `FileDecoderStreamCheckpoint` |
+| Ordinary reset | `prepare_decoder_reset` | Original `HostedResetReceipt` or acknowledged native refusal |
+| Confirmed-stream reset | `prepare_decoder_stream_reset` | Original `HostedResetReceipt` or acknowledged native refusal |
+
+Each method fixes the original journal revision, immutable request and an
+explicit nonzero maximum history length before constructing its private replay
+machine. Each typed preparation exposes `progress()`,
+`advance(host, expected_events, max_events)` and `finish(host)`. Ordinary and
+stream preparations remain distinct types. A caller cannot supply a replay
+machine, change the operation, import a checkpoint image or obtain a publication
+key from a preparation.
+
+Every advance verifies the owner, exact unchanged journal cut, cursor and
+nonzero bounded quantum, then applies at most that many original journal
+events, including their witness comparisons. Reducer failure is sticky; a
+reducer that unwinds leaves the task interrupted. No host borrow survives a
+turn. Dropping an unfinished or Ready preparation changes no live checkpoint,
+numerical state, authority, incident count, reservation or journal bytes.
+Private replay does not retain the original store lock.
+
+Ready means only that the selected history was reconstructed. Finalization
+rechecks the original operation and source/capacity boundaries against the
+unchanged owner, then enters the same capture/reset and canonical persistence
+implementation used by synchronous calls. No second whole-history replay is
+performed. The original reset poison marker precedes numerical entry; failure
+after entry cannot resurrect the old eligible state. Successful and refused
+reset results retain the original operation identity and accounting.
+
+These are fresh-operation tasks. Use the existing capture/reset APIs to retrieve
+an exact historical acknowledgment. A task never silently adopts an appended
+tail, including a benign clock observation; a new cut requires a new explicitly
+bounded preparation. Reopening the store creates a new owner brand, so a task
+from before recovery cannot finalize against it. Sent, Unknown, unconfirmed,
+changed-audience, unfinished-generation and revocation boundaries remain the
+original native checks.
+
+The limits count historical reducer applications, not elapsed time, CPU work,
+bytes or numerical products. One historical event, the actual checkpoint
+recomputation/reset, witness encoding and filesystem replacement remain
+synchronous. This API provides scheduling opportunities during history
+reconstruction, not a hard cancellation-latency guarantee or a native socket
+reset protocol. The new regression definitions require the normal remote RCH
+compilation and runtime gate before qualification.
+
 ## Receipt-confirmed native stream checkpoints
 
 `capture_decoder_stream_checkpoint(revision, checkpoint, actor_revision,

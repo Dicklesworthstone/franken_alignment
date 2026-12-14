@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-14 · Prepare native checkpoints through bounded history replay
+
+Ordinary and receipt-confirmed stream checkpoint capture/reset now expose
+distinct sealed cooperative preparations on the original FileOversight owner.
+Each fixes the request, owner, journal revision and explicit history ceiling,
+advances at most an admitted number of original reducers, and returns Ready
+before applying the new operation. The finalizer shares the original synchronous
+transaction's capture/reset, poison and persistence boundary, avoiding a second
+whole-history replay while preserving historical exact retries.
+
+Fresh preparations cannot import state, rebase an appended tail, cross recovered
+owner brands, mint publication rights or refund unknown effects. Dropping private
+work changes no live journal or accounting. An individual historical reducer,
+the actual reset and storage work remain synchronous; no hard latency guarantee
+or live native operator reset route is claimed.
+
+Public regression definitions cover real native generation and two-key
+publication, capture/reset parity, finite quanta, incomplete and stale work,
+owner binding, historical retry, audience boundaries and retained liabilities.
+The execution environment is unavailable, so Rust compilation, formatting,
+Clippy and runtime execution remain pending. Source review does not close
+FA-108 or any Bead or promote a production gate.
+
 ## 2026-12-12 · Supervise receipt-confirmed native stream reset and fresh continuation
 
 The original `FileSupervisedDriver` now captures and reacquires typed native

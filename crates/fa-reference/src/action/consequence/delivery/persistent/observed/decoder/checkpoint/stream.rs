@@ -1,4 +1,7 @@
 //! Original native recovery within one receipt-confirmed complete Message cut.
+pub use super::preparation::{
+    FileDecoderStreamCheckpointPreparation, FileDecoderStreamResetPreparation,
+};
 use super::{
     CheckpointRequest, DecoderBudget, FileDecoderCheckpointInfo, FileOversight, FileResetRequest,
     HostedResetReceipt, JournalError,

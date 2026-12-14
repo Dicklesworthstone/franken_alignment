@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-14 · Add cooperative native checkpoint preparation
+
+Add owner-bound ordinary and stream capture/reset preparations with explicit
+history ceilings, bounded reducer quanta and a separate Ready/finalize boundary.
+Reuse the original transaction finalizer and preserve synchronous historical
+retries, reset poisoning, exact audience checks and lifetime accounting. Add
+real native generation/publication regressions with causal refusal controls.
+Compilation, formatting, Clippy and runtime qualification remain pending because
+the execution environment is unavailable.
+
 ## 2026-12-12 · Connect native stream reset to the original supervised driver
 
 Expose typed stream checkpoint capture/lookup, bounded reset and authenticated

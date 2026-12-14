@@ -595,3 +595,6 @@ fn stream_reset_cancels_an_undispatched_successor_then_requires_fresh_publicatio
     assert_eq!(final_state.confirmed, final_state.published);
     assert_eq!(host.inspect().control.ledger.stages[&id], ActionState::Cancelled);
 }
+
+#[path = "native_stream_checkpoint_reset/cooperative.rs"]
+mod cooperative;

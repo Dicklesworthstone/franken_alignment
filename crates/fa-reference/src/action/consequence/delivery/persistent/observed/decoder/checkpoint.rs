@@ -1,7 +1,12 @@
 //! Durable pairing of original authority and monitored numerical checkpoints.
 //! Handles contain no state/rights; reset inputs replay through the native owner.
 pub mod investigation;
+mod preparation;
 pub mod stream;
+pub use preparation::{
+    FileDecoderCheckpointPreparation, FileDecoderCheckpointPreparationProgress,
+    FileDecoderCheckpointPreparationStatus, FileDecoderResetPreparation,
+};
 
 use super::super::super::{
     JournalFailure, JournalIo,
@@ -156,6 +161,21 @@ impl FileOversight {
         })
     }
 
+    fn check_decoder_checkpoint(
+        &self,
+        checkpoint: &FileDecoderCheckpoint,
+    ) -> Result<(), JournalError> {
+        if self.fault.is_some() {
+            return Err(JournalError::Unavailable);
+        }
+        if !Rc::ptr_eq(&self.issuer, &checkpoint.issuer)
+            || self.machine.decoder_checkpoint_info(checkpoint.id())? != checkpoint.info
+        {
+            return Err(Error::Binding.into());
+        }
+        Ok(())
+    }
+
     /// Supervisor-only rewind through the ORIGINAL recomputation/review/reset.
     /// Outer Err is unacknowledged; inner Err is a committed native refusal with
     /// any replay charges and numerical failure retained. Exact operation retries
@@ -168,14 +188,7 @@ impl FileOversight {
         control: FileResetRequest,
         budget: DecoderBudget,
     ) -> Result<Result<HostedResetReceipt, Error>, JournalError> {
-        if self.fault.is_some() {
-            return Err(JournalError::Unavailable);
-        }
-        if !Rc::ptr_eq(&self.issuer, &checkpoint.issuer)
-            || self.machine.decoder_checkpoint_info(checkpoint.id())? != checkpoint.info
-        {
-            return Err(Error::Binding.into());
-        }
+        self.check_decoder_checkpoint(checkpoint)?;
         let operation = control.operation;
         let request = CheckpointRequest::Reset {
             checkpoint: checkpoint.id(),
@@ -211,6 +224,19 @@ impl FileOversight {
         revision: u64,
         request: CheckpointRequest,
     ) -> Result<(), JournalError> {
+        self.check_decoder_checkpoint_transaction(revision, &request)?;
+        self.events.try_reserve(1).map_err(|_| Error::Limit)?;
+        let candidate = Machine::replay(&self.profile, &self.events)?;
+        self.persist_prepared_decoder_checkpoint(revision, request, candidate)
+    }
+
+    // Shared live admission for synchronous and sealed cooperative work. This
+    // checks no saved permit and creates no checkpoint or new numerical state.
+    fn check_decoder_checkpoint_transaction(
+        &self,
+        revision: u64,
+        request: &CheckpointRequest,
+    ) -> Result<(), JournalError> {
         if self.fault.is_some() {
             return Err(JournalError::Unavailable);
         }
@@ -225,8 +251,20 @@ impl FileOversight {
         if self.events.len() >= self.profile.delivery.limits.events {
             return Err(Error::Limit.into());
         }
+        Ok(())
+    }
+
+    // Only this module and its sealed preparation types can supply a candidate.
+    // It has already replayed the exact original cut; never reconstruct it again
+    // here. All capture/reset semantics and write poisoning remain centralized.
+    fn persist_prepared_decoder_checkpoint(
+        &mut self,
+        revision: u64,
+        request: CheckpointRequest,
+        mut candidate: Machine,
+    ) -> Result<(), JournalError> {
+        self.check_decoder_checkpoint_transaction(revision, &request)?;
         self.events.try_reserve(1).map_err(|_| Error::Limit)?;
-        let mut candidate = Machine::replay(&self.profile, &self.events)?;
         candidate.check_decoder_checkpoint_request(&request)?;
         if matches!(&request, CheckpointRequest::Reset { .. } | CheckpointRequest::StreamReset { .. }) {
             // Once numerical replay starts, an unwind or failure to encode its
