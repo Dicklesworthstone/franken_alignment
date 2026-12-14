@@ -16,7 +16,7 @@ use super::{
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
 use fa_reference::action::consequence::delivery::persistent::observed::governance::campaigns::FilePolicyPromotionPermit;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
-    FileActorSupervisor, FileGeneratedTextActorPort, FileLearnedTextStreamActorPort,
+    FileActorSupervisor, FileGeneratedTextActorPort, FileLearnedTextStreamActorPort, FileStreamResetBudget,
     FileRequestHistoryDisclosure, FileSupervisorAbandonmentGrant, FileSupervisorAndonWindowGrant,
     FileSupervisorCancellationGrant, FileSupervisorConveneGrant, FileSupervisorCostGrant,
     FileSupervisorCredibilityPromotionGrant, FileSupervisorExplanationGrant,
@@ -216,6 +216,20 @@ impl Service {
         deadline: &Deadline,
     ) -> Result<Self, String> {
         settings.check_generated_operator()?;
+        Self::start_generated_with(settings, actor, port, driver, generation, deadline)
+    }
+
+    /// A fresh native reset is a separately selected lifecycle, never a side
+    /// effect of enabling ordinary generation or an observation-only service.
+    pub(super) fn start_generated_stream_reset(
+        settings: &Settings,
+        actor: &Profile,
+        port: FileGeneratedTextActorPort,
+        driver: &FileSupervisedDriver,
+        generation: u64,
+        deadline: &Deadline,
+    ) -> Result<Self, String> {
+        settings.check_generated_stream_reset_operator()?;
         Self::start_generated_with(settings, actor, port, driver, generation, deadline)
     }
 
@@ -559,16 +573,22 @@ impl Service {
             None
         };
         let stream_reset = if let Some(selected) = &settings.stream_reset {
-            let (port, custodian) = driver
-                .supervisor()
-                .learned_stream_reset_port(
+            let (port, custodian) = match selected.max_reset_budget {
+                FileStreamResetBudget::Learned(budget) => driver.supervisor().learned_stream_reset_port(
                     selected.queries,
                     selected.operations,
                     selected.max_replay_events,
                     selected.numerical_replay_events,
-                    selected.max_reset_budget,
-                )
-                .map_err(debug)?;
+                    budget,
+                ),
+                FileStreamResetBudget::Native(budget) => driver.supervisor().decoder_stream_reset_port(
+                    selected.queries,
+                    selected.operations,
+                    selected.max_replay_events,
+                    selected.numerical_replay_events,
+                    budget,
+                ),
+            }.map_err(debug)?;
             tower.set_stream_reset(Some(port)).map_err(debug)?;
             Some(custodian)
         } else {

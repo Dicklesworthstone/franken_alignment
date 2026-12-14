@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-14 · Connect native checkpoint capture, live reset and fresh publication
+
+- Added paired native Message checkpoint-capture options using the original
+  receipt, bounded replay, Stop listener and durable finalizer.
+- Added explicit same-owner native reset continuation with a native operator
+  profile, renewed recovery source/clock custody, exact checkpoint selection and
+  original typed new-Message admission through independent review/publication.
+- Preserved learned profile encoding, paid grant lifetime, ordinary continuation
+  and historical receipt recovery. Added focused executable admission and
+  lifecycle regression definitions; RCH validation is pending because `rch`
+  cannot launch in this environment.
+
 ## 2026-12-14 · Route native stream reset through original live control
 
 Add backend-bound native reset grants and Tower requests with one prepaid history

@@ -100,8 +100,14 @@ invalidates that preparation, and original Stop/deadline checks belong between
 quanta and before finalization. This adds no automatic reset or resume policy.
 
 The executable `--after-message` option below still selects ordinary
-receipt-confirmed continuation. The driver API itself introduces no automatic
-reset loop. Public reset scenarios, codec coverage and the native stream driver
+receipt-confirmed continuation. The separate `--after-stream-reset CHECKPOINT`
+option now selects a fresh live operator reset in the same recovered owner,
+then uses its exact acknowledgment for this typed new-Message path. Capture
+after original publication uses paired `--capture-stream-checkpoint CHECKPOINT`
+and `--checkpoint-replay-events LIMIT`. See the [native live reset contract](LIVE_NATIVE_STREAM_RESET.md)
+for command admission, finite operator budgets, Stop ordering and crash recovery.
+The driver API itself introduces no automatic reset loop. Public reset scenarios,
+codec coverage and the native stream driver
 regressions require Rust execution before qualification. Their synthetic native
 weights exercise original computation, state ownership and accounting, not
 trained-model restart fidelity.

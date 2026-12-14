@@ -964,7 +964,7 @@ where F: FnMut() -> ElapsedTick {
         operator::checkpoint_driver(operator, driver);
         if control.native_stop(driver, time)? { return Ok(GenerationOutcome::Stopped); }
         if let Some(service) = operator.as_mut().filter(|service| service.stream_reset_open()) {
-            reset_restored = service.advance_stream_reset(driver.supervisor_mut())?;
+            reset_restored = service.advance_stream_reset(driver)?;
             // Keep the full native cut frozen across explicit Next/Reset frames
             // and every cooperative replay quantum. Evaluator journal work,
             // native clock/source reads and generation wait for completion;

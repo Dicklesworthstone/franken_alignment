@@ -1038,7 +1038,18 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/sequence.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/sequence/profile.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/prediction.rs",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/tests/sequence.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/finish.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/live_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/live_reset/admission.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests/live_reset.rs",
+        "docs/LIVE_NATIVE_STREAM_RESET.md",
+        "docs/NATIVE_STREAM_CONTINUATION.md"
       ],
       "founding_ideas": [
         "FI-I03",
@@ -3320,7 +3331,16 @@
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/driver/stream_reset.rs",
         "crates/fa-reference/tests/native_stream_checkpoint_reset/live_operator.rs",
         "crates/fa-reference/tests/native_stream_driver_reset/live_operator.rs",
-        "docs/LIVE_NATIVE_STREAM_RESET.md"
+        "docs/LIVE_NATIVE_STREAM_RESET.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/operator.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/control.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/finish.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/live_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/live_reset/admission.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests/live_reset.rs"
       ],
       "founding_ideas": [
         "FI-A09",

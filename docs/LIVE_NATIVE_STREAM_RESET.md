@@ -70,19 +70,135 @@ Only an installed control-operator mount with Permit purpose gains Reset.
 Exact retries retain the healthy owner, original grant and immutable request;
 they return progress/history without new work. Lost/faulted owners remain Unknown.
 
-## Useful continuation and verification
+## Capture a confirmed native Message
+
+The single native plain and witness-checked Message services can capture the
+actual receipt-confirmed Message before returning. Select both options:
+
+```text
+supervise_publication serve-create CONFIG ACTOR_PROFILE REVIEWER_PROFILE \
+  --native-text RECIPE \
+  --capture-stream-checkpoint 1 --checkpoint-replay-events 4096
+```
+
+The same pair composes with native open and explicit ordinary continuation.
+Checked services retain their required witness profile. The checkpoint ID must
+be fresh, and the independent nonzero history ceiling must fit
+`MAX_JOURNAL_EVENTS`. A requested capture does not occur before generation or
+before accepted publication. It uses the original complete audience, numerical
+state and stored receipt, followed by bounded history verification and the
+original durable checkpoint finalizer. The original Stop listener and deadline
+remain active at every replay turn and at Ready. An already recorded receipt
+cannot acquire a new capture through observation-only recovery.
+
+The capture writes to the original authority store. Stdout remains the original
+restricted actor submission reference. It does not become an export of the
+checkpoint, generated text or publication authority. A capture refusal after
+publication does not undo or republish the acknowledged Message.
+
+## Select a fresh reset and new Message
+
+Reopen with a new actor request and recipe generation, the original stream and
+model, and an explicitly selected native reset operator:
+
+```text
+supervise_publication serve-open CONFIG NEXT_ACTOR_PROFILE REVIEWER_PROFILE \
+  --native-text NEXT_RECIPE \
+  --operator-profile OPERATOR_PROFILE --tower-generation 1 \
+  --after-stream-reset 1
+```
+
+This command queues a fresh reset in the recovered owner. It never adopts an
+old successful reset across the recovery Fence. The checkpoint must match the
+operator profile, and `--after-message`, Finish and historical evaluation are
+incompatible with this selection. Topology, evaluator and governor combinations
+remain unimplemented for this native lifecycle and are refused. Existing
+independent credibility qualification and precheck admission remain required
+when selected. Profile and command conflicts refuse before live authority
+startup.
+
+Add this member to an otherwise complete original operator profile; its scope,
+peer identities, socket, transport limits and finite lifetime remain required:
+
+```json
+{
+  "stream_reset": {
+    "checkpoint": 1,
+    "pause_after_sampled_draws": 1,
+    "queries": 128,
+    "operations": 1,
+    "max_replay_events": 4096,
+    "numerical_replay_events": 4096,
+    "authority": "reset_original_native_stream",
+    "max_reset_budget": {
+      "backend": "native_decoder",
+      "scalar_products": 1000000
+    }
+  }
+}
+```
+
+These are illustrative limits. Profile values are JSON numbers; Tower wire
+values remain decimal strings. Native selection pays one complete prefix:
+`numerical_replay_events == max_replay_events`, with exactly one operation.
+`scalar_products` must be nonzero and within `MAX_DECODER_PRODUCTS`. A request
+may select less than that ceiling but cannot exceed it. Learned profiles retain
+their existing cache/audit shape, authority and two-prefix payment.
+
+For native work, `pause_after_sampled_draws` names the exact already completed
+or cancelled numerical boundary. It does not authorize pausing an outstanding
+generation. The scheduler renews original source and clock custody while
+inference remains paused, then opens the frozen reset opportunity. The current
+published and confirmed audiences must be equal and unfinished. The selected
+reset still proves that this audience equals the captured Message. Required
+incident/control ordering must already exist; no sampled token count or
+command-line flag manufactures that provenance.
+
+If an independently selected target restriction is the actual post-capture
+intervention, fund the separate original narrowing grant and perform its
+Next/Narrow workflow first. Declare its acknowledged control sequence as the
+incident frontier. Recovery fencing and numerical generation alone do not
+advance that control sequence. The reset itself preserves the original spent
+rights, effective restrictions and full confirmed audience.
+
+Use `tower-operator-exchange` with an explicitly prepared Next document selecting
+`action: "native_stream_reset"`. Inspect the response, preserve the complete
+returned action, and explicitly submit it as Reset. Same-key requests observe
+bounded progress and the final acknowledgment without another reservation.
+The operator cannot substitute a different valid checkpoint for the one the
+host selected. A lost grant, deadline, Stop, stale cut, refused reset or
+suspended result ends this continuation without an automatic retry.
+
+## Continue through the original publication path
 
 The same owner must use `prepare_decoder_text_after_stream_reset` and
 `begin_decoder_text_after_stream_reset` with the exact branded checkpoint and
 acknowledged operation. Recovery resume remains explicit. Fresh Message and
 Finish still require original full-frame submission, review and independent
-human approval; ordinary `--after-message` admission remains strict.
+human approval; ordinary `--after-message` admission remains strict. The CLI
+uses those same typed APIs with only the exact successful operation returned by
+its retained live window. It checks independent Stop again, refreshes original
+source/time custody, explicitly resumes and rechecks the restored predecessor
+before writing the new intent. Its next prompt is additional input to the
+restored context.
+
+After a fresh intent commits, recover it with its original actor profile and
+recipe without `--after-stream-reset`. A reused actor request, existing
+generation, outstanding generation or recorded receipt cannot trigger another
+reset through this fresh-initiation option. Optional capture of the newly
+confirmed Message requires a different checkpoint ID and its own paired
+history ceiling. Finish remains a separate reviewed effect.
+
+## Verification boundary
 
 Regression definitions cover actual Message/reset/fresh Message/Finish,
 bounded replay, wrong backend, stale/revoked custody, Unknown accounting,
 recovery pause and driver helper/key cleanup. Client tests reject forged phases
 and acknowledgments over authenticated transport. Independent source review is
 complete; required RCH compilation, formatting, Clippy and runtime tests remain
-pending. Events and final reset/storage work remain synchronous; event quanta
-are not wall-time interruption guarantees. Native command lifecycle integration
-is separate from this original-owner library and Tower route.
+pending. The required `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p
+xtask -- check` command could not launch because `rch` is unavailable (exit
+127). Native command regression definitions exercise original receipt capture,
+fresh reset selection and Message publication; source checks do not qualify
+their runtime behavior. Events and final reset/storage work remain synchronous;
+event quanta are not wall-time interruption guarantees.

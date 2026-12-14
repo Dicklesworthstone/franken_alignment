@@ -10,6 +10,8 @@ mod bootstrap;
 mod continuation;
 #[path = "native/control.rs"]
 mod control;
+#[path = "native/live_reset.rs"]
+mod live_reset;
 #[path = "native/evaluation.rs"]
 mod evaluation;
 #[path = "native/historical_input.rs"]
@@ -57,7 +59,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use recipe::Inputs;
 
-const USAGE: &str = "serve-create|serve-open CONFIG ACTOR_PROFILE REVIEWER_PROFILE --native-text RECIPE; serve-create-checked|serve-open-checked CONFIG ACTOR_PROFILE REVIEWER_PROFILE WITNESS_PROFILE --native-text RECIPE; native open also accepts a final --after-message PREVIOUS_REQUEST OR --finish-after-message PREVIOUS_REQUEST; native services optionally accept paired --operator-profile PATH --tower-generation NONZERO, --history-anchor INPUT on open, and --retain-history-anchor NEW_OUTPUT; single native plain or witness-checked services (including change feeds and exact snapshots) additionally accept paired --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE with required --retain-history-anchor NEW_OUTPUT; evaluated open also requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS; explicit --evaluate-only reopens a recorded native Message or Finish only for independent assessment; plain and simple-witness native services also accept --topology-profile PROFILE with required --retain-history-anchor NEW_OUTPUT; topology create requires fa.mediated-create/2 with retain_checkpoint, and topology open requires fa.mediated-submit/2 with retain_checkpoint plus its exactly paired --history-anchor INPUT";
+const USAGE: &str = "serve-create|serve-open CONFIG ACTOR_PROFILE REVIEWER_PROFILE --native-text RECIPE; serve-create-checked|serve-open-checked CONFIG ACTOR_PROFILE REVIEWER_PROFILE WITNESS_PROFILE --native-text RECIPE; native open also accepts a final --after-message PREVIOUS_REQUEST OR --finish-after-message PREVIOUS_REQUEST; an explicit native reset operator admits --after-stream-reset CHECKPOINT; native Message services accept paired --capture-stream-checkpoint CHECKPOINT --checkpoint-replay-events LIMIT; native services optionally accept paired --operator-profile PATH --tower-generation NONZERO, --history-anchor INPUT on open, and --retain-history-anchor NEW_OUTPUT; single native plain or witness-checked services (including change feeds and exact snapshots) additionally accept paired --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE with required --retain-history-anchor NEW_OUTPUT; evaluated open also requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS; explicit --evaluate-only reopens a recorded native Message or Finish only for independent assessment; plain and simple-witness native services also accept --topology-profile PROFILE with required --retain-history-anchor NEW_OUTPUT; topology create requires fa.mediated-create/2 with retain_checkpoint, and topology open requires fa.mediated-submit/2 with retain_checkpoint plus its exactly paired --history-anchor INPUT";
 
 pub(super) fn sequence_command(args: &[String], credibility: Option<&Path>) -> Result<(), String> {
     sequence::command(args, credibility)
@@ -76,7 +78,8 @@ fn command_with_clock<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
-    let (args, topology_path) = topology::take_option(args)?;
+    let (args, stream_options) = live_reset::take_options(args)?;
+    let (args, topology_path) = topology::take_option(&args)?;
     if topology_path.is_some() && credibility.is_some() {
         return Err("native topology currently requires plain or simple-witness publication without held-out qualification".into());
     }
@@ -109,7 +112,13 @@ where
     let reviewer = PeerProfile::read(Path::new(&args[3]))?;
     check_profiles(&config, &actor, &reviewer)?;
     let operator = operator_option
-        .map(|(path, generation)| operator::Selection::read(&path, generation))
+        .map(|(path, generation)| {
+            if stream_options.after_reset.is_some() {
+                operator::Selection::read_stream_reset(&path, generation)
+            } else {
+                operator::Selection::read(&path, generation)
+            }
+        })
         .transpose()?;
     if let Some(selected) = &operator {
         selected.check(&config, &actor, &reviewer)?;
@@ -165,6 +174,10 @@ where
             topology.check_evaluation(evaluation)?;
         }
     }
+    live_reset::check_selection(
+        stream_options.after_reset, stream_options.capture.as_ref(), operator.as_ref(),
+        topology.is_some(), evaluation.is_some(),
+    )?;
     let inputs = recipe::load_with_path_check(
         Path::new(&args[option + 1]),
         config.profile.delivery.scope.tenant,
@@ -189,13 +202,16 @@ where
             topology.as_ref(), finishing, time,
         );
     }
-    if operator.is_some() || precheck.is_some() || history.is_some() {
-        let mode = match (finishing, after) {
-            (Some(previous), _) => finish::Intent::Finish(previous),
-            (None, Some(previous)) => finish::Intent::Continue(previous),
-            (None, None) => finish::Intent::Existing,
+    if operator.is_some() || precheck.is_some() || history.is_some()
+        || stream_options.after_reset.is_some() || stream_options.capture.is_some()
+    {
+        let mode = match (finishing, after, stream_options.after_reset) {
+            (_, _, Some(checkpoint)) => finish::Intent::AfterStreamReset(checkpoint),
+            (Some(previous), _, None) => finish::Intent::Finish(previous),
+            (None, Some(previous), None) => finish::Intent::Continue(previous),
+            (None, None, None) => finish::Intent::Existing,
         };
-        return serve_lifecycle_with_topology(
+        return serve_lifecycle_with_checkpoint_capture(
             config,
             (&actor, &reviewer),
             inputs,
@@ -205,6 +221,7 @@ where
                 history: history.as_ref(), evaluation: evaluation.as_ref(),
             },
             topology.as_ref(),
+            stream_options.capture.as_ref(),
             time,
             output,
         );
@@ -524,6 +541,29 @@ where F: FnMut() -> ElapsedTick {
 }
 
 fn serve_lifecycle_with_topology<F>(
+    config: Config,
+    peers: (&Profile, &PeerProfile),
+    inputs: Inputs,
+    deployment: (
+        bool,
+        Option<&PublicationProfile>,
+        Option<&Path>,
+        finish::Intent,
+    ),
+    services: Services<'_>,
+    topology_selection: Option<&topology::Selection>,
+    time: F,
+    output: &mut impl Write,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    serve_lifecycle_with_checkpoint_capture(
+        config, peers, inputs, deployment, services, topology_selection, None, time, output,
+    )
+}
+
+fn serve_lifecycle_with_checkpoint_capture<F>(
     mut config: Config,
     peers: (&Profile, &PeerProfile),
     inputs: Inputs,
@@ -535,6 +575,7 @@ fn serve_lifecycle_with_topology<F>(
     ),
     services: Services<'_>,
     topology_selection: Option<&topology::Selection>,
+    capture: Option<&live_reset::Capture>,
     mut time: F,
     output: &mut impl Write,
 ) -> Result<(), String>
@@ -551,6 +592,17 @@ where
     }
     let (open, publication, credibility, mode) = deployment;
     mode.check(open, actor.request)?;
+    let reset_checkpoint = match mode {
+        finish::Intent::AfterStreamReset(checkpoint) => Some(checkpoint),
+        _ => None,
+    };
+    live_reset::check_selection(
+        reset_checkpoint, capture, operator_selection,
+        topology_selection.is_some(), evaluation_selection.is_some(),
+    )?;
+    if capture.is_some() && matches!(mode, finish::Intent::Finish(_)) {
+        return Err("native stream checkpoint capture requires a Message, not Finish".into());
+    }
     check_profiles(&config, actor, reviewer_profile)?;
     if let Some(selected) = topology_selection {
         if credibility.is_some() {
@@ -607,7 +659,8 @@ where
     // original Stop transport exists throughout replay, including Ready, and is
     // transferred into the same service without renewing its candidate quota.
     let mut recovery_control = if topology_selection.is_some() || (open
-        && (matches!(mode, finish::Intent::Continue(_)) || evaluation_selection.is_some()))
+        && (matches!(mode, finish::Intent::Continue(_) | finish::Intent::AfterStreamReset(_))
+            || evaluation_selection.is_some()))
     {
         Some(Control::new(
             &config,
@@ -664,8 +717,14 @@ where
                 "native source, reserve and publication contracts must match this service".into(),
             );
         }
+        if let Some(capture) = capture {
+            capture.check_available(&host)?;
+        }
         // New initiation is opt-in. Ordinary open still rejects a missing intent;
         // duplicate IDs must use the existing exact recovery/receipt path instead.
+        let reset = reset_checkpoint
+            .map(|checkpoint| live_reset::prepare(&host, actor, &inputs, checkpoint))
+            .transpose()?;
         let next = match mode {
             finish::Intent::Continue(after) => {
                 Some(continuation::prepare(&host, actor.request, &inputs, after)?)
@@ -682,6 +741,9 @@ where
             _ => None,
         };
         let recorded = recovered.is_some();
+        if recorded && capture.is_some() {
+            return Err("recorded native receipt recovery cannot acquire a new stream checkpoint".into());
+        }
         if recorded && evaluation_selection.is_some() {
             return Err("recorded native requests are observation-only; evaluated recovery requires pending generation or an explicit new message/finish".into());
         }
@@ -702,9 +764,9 @@ where
         if !recorded && credibility.is_none() {
             host.check_credibility().map_err(debug)?;
         }
-        Ok((next, recovered, recorded))
+        Ok((next, reset, recovered, recorded))
     })();
-    let (next, recovered, recorded) = match prepared {
+    let (next, reset, recovered, recorded) = match prepared {
         Ok(prepared) => prepared,
         Err(error) => return if let Some(custody) = &topology_custody {
             custody.retain(&host, Err(error))
@@ -863,7 +925,14 @@ where
                         &reviewer,
                         &deadline,
                     );
-                    let completed = if let Some(prepared) = next {
+                    let completed = if let Some(saved) = reset {
+                        let Some(operation) = controls.0.stream_reset_opportunity(
+                            &mut driver, &mut config, &saved, &reviewer, &deadline, actor.poll_ms, &mut time,
+                        )? else { return Ok(()); };
+                        continuation::start_after_reset(
+                            &mut driver, &mut config, &inputs, &saved, operation, controls, &mut time,
+                        )?
+                    } else if let Some(prepared) = next {
                         continuation::start(
                             &mut driver,
                             &mut config,
@@ -968,7 +1037,7 @@ where
                 .expect("original live native Stop owner")
                 .into_parts();
             operator = selected_operator;
-            if operator_selection.is_some() || evaluation_selection.is_some() {
+            if operator_selection.is_some() || evaluation_selection.is_some() || capture.is_some() {
                 operator_stop = Some(stop_service.share());
             }
             let mut pump = |driver: &mut FileSupervisedDriver| {
@@ -996,7 +1065,15 @@ where
                     stop: Some(stop_service),
                 },
                 &mut time,
-            )
+            )?;
+            if let Some(capture) = capture {
+                capture.finish(
+                    &mut driver, actor.request, &reviewer, &deadline,
+                    operator_stop.as_mut().ok_or("native capture lost original Stop custody")?,
+                    operator.as_mut(), &mut time, actor.poll_ms,
+                )?;
+            }
+            Ok(())
         })();
         if let Some(service) = &mut precheck {
             service.retire();

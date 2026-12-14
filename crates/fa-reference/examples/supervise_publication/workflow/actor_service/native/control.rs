@@ -7,6 +7,7 @@ use super::super::evaluator;
 use super::{Config, Deadline, ElapsedTick, FileHumanReviewer, FileSupervisedDriver, PeerProfile};
 use crate::workflow::control::Control as StopControl;
 use fa_reference::action::consequence::delivery::persistent::observed::{
+    decoder::checkpoint::stream::FileDecoderStreamCheckpoint,
     guarded::anchored::FileHistoryAnchor,
     reviewer::peer::control::FileRecoveryStop,
 };
@@ -69,7 +70,8 @@ impl Control {
         // A queued source-control operation owns an exact predecessor until its
         // separate fresh certification turn. Keep the same evaluator quiet.
         if self.operator.as_ref().is_some_and(|service|
-            service.topology_control_boundary().is_some() || service.topology_control_open())
+            service.topology_control_boundary().is_some() || service.topology_control_open()
+                || service.stream_reset_boundary().is_some() || service.stream_reset_open())
         {
             return;
         }
@@ -117,6 +119,99 @@ impl Control {
         }
     }
 
+    /// Open exactly the selected completed/cancelled native generation cut.
+    /// Every replay quantum and the separate finalizer follow original Stop;
+    /// source, clock stamps, evaluator and governor writes remain deferred.
+    pub(super) fn stream_reset_opportunity<F>(
+        &mut self,
+        driver: &mut FileSupervisedDriver,
+        config: &mut Config,
+        saved: &FileDecoderStreamCheckpoint,
+        reviewer: &FileHumanReviewer,
+        deadline: &Deadline,
+        poll_ms: u64,
+        time: &mut F,
+    ) -> Result<Option<u64>, String>
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let (checkpoint, sampled_draws) = self.operator.as_ref()
+            .and_then(Service::stream_reset_boundary)
+            .ok_or("native reset requires its original unconsumed operator opportunity")?;
+        if checkpoint != saved.id() {
+            return Err("native reset opportunity selects another original checkpoint".into());
+        }
+        // Recovery withdrew the source and clock. Prepare their original live
+        // values while still paused, before freezing the cooperative reset cut.
+        deadline.check(time())?;
+        if self.quiet_checkpoint(driver, reviewer, deadline, time)? {
+            return Ok(None);
+        }
+        super::refresh(driver, config, time)?;
+        deadline.check(time())?;
+        if self.quiet_checkpoint(driver, reviewer, deadline, time)? {
+            return Ok(None);
+        }
+        {
+            let mut host = driver.supervisor_mut().host_mut().map_err(super::debug)?;
+            super::stamp(&mut host, deadline, time)?;
+        }
+        super::live_reset::check_boundary(driver, saved, sampled_draws)?;
+        self.operator.as_mut().ok_or("native reset operator is missing")?
+            .open_stream_reset(driver.supervisor_mut())?;
+        loop {
+            deadline.check(time())?;
+            if self.quiet_checkpoint(driver, reviewer, deadline, time)? {
+                return Ok(None);
+            }
+            let service = self.operator.as_mut().ok_or("native reset operator is missing")?;
+            if service.advance_stream_reset(driver)? {
+                let (acknowledged, operation) = service.completed_stream_reset()
+                    .ok_or("native reset lacks its original successful acknowledgment")?;
+                if acknowledged != saved.id() || operation == 0 {
+                    return Err("native reset acknowledgment selects another original checkpoint".into());
+                }
+                // Keep the finalizer and the first fresh-generation action on
+                // opposite sides of an independent Stop checkpoint.
+                if self.quiet_checkpoint(driver, reviewer, deadline, time)? {
+                    return Ok(None);
+                }
+                return Ok(Some(operation));
+            }
+            crate::workflow::pause(poll_ms.clamp(1, 50));
+        }
+    }
+
+    /// Service only original Stop and operator traffic. This also protects the
+    /// successful reset cut until the rechecked fresh intent has been written.
+    pub(super) fn quiet_checkpoint<F>(
+        &mut self,
+        driver: &mut FileSupervisedDriver,
+        reviewer: &FileHumanReviewer,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<bool, String>
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        if self.stop.checkpoint(driver, reviewer, deadline, time)? {
+            if let Some(evaluator) = &mut self.evaluator {
+                evaluator.retire();
+            }
+            return Ok(true);
+        }
+        if let Some(operator) = &mut self.operator {
+            operator.checkpoint();
+        }
+        if self.stop.native_stop(driver, time)? {
+            if let Some(evaluator) = &mut self.evaluator {
+                evaluator.retire();
+            }
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     /// Pump the retained original operator session after a Stop/drain attempt.
     /// Its selected grants remain independent; this never retries cleanup or
     /// reissues a grant when actor ingress has failed.
@@ -157,7 +252,9 @@ impl Control {
             // Native source control opens immediately after initial source
             // certification. Keep the same governor quiet during Armed as
             // well as Open, preserving its finite service and current roles.
-            if operator.topology_control_boundary().is_some() {
+            if operator.topology_control_boundary().is_some()
+                || operator.stream_reset_boundary().is_some()
+            {
                 operator.checkpoint();
             } else {
                 operator.checkpoint_driver(driver);

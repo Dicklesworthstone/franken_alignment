@@ -1,5 +1,6 @@
 //! Explicit new-message initiation, never a missing-intent recovery fallback.
 use super::*;
+use fa_reference::action::consequence::delivery::persistent::observed::decoder::checkpoint::stream::FileDecoderStreamCheckpoint;
 
 const FLAG: &str = "--after-message";
 
@@ -89,6 +90,48 @@ where
     }
     // The same loop as first generation and recovery, including every source,
     // clock, monitor and independent-stop boundary and original budget reducer.
+    advance_pending(driver, config, inputs, (control, reviewer, deadline), time)
+}
+
+/// Only the fresh, successful operation returned by this SAME live scheduler
+/// may supply the restored predecessor. Opening another owner fences old resets.
+/// Original source/time and explicit resume precede the rechecked text intent;
+/// neither an old receipt nor an unfinished reset is a continuation fallback.
+pub(super) fn start_after_reset<F>(
+    driver: &mut FileSupervisedDriver,
+    config: &mut Config,
+    inputs: &Inputs,
+    checkpoint: &FileDecoderStreamCheckpoint,
+    operation: u64,
+    controls: (&mut Control, &FileHumanReviewer, &Deadline),
+    time: &mut F,
+) -> Result<bool, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    let (control, reviewer, deadline) = controls;
+    let command = driver.prepare_decoder_text_after_stream_reset(
+        checkpoint, operation, inputs.generation, inputs.request.clone(),
+    ).map_err(debug)?;
+    deadline.check(time())?;
+    if control.quiet_checkpoint(driver, reviewer, deadline, time)? {
+        return Ok(false);
+    }
+    refresh(driver, config, time)?;
+    deadline.check(time())?;
+    if control.quiet_checkpoint(driver, reviewer, deadline, time)? {
+        return Ok(false);
+    }
+    {
+        let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
+        stamp(&mut host, deadline, time)?;
+        let numerical = host.decoder_inspection().map_err(debug)?.numerical;
+        let revision = host.revision();
+        host.resume_decoder(revision, numerical.actor_revision, numerical.position)
+            .map_err(debug)?;
+    }
+    driver.begin_decoder_text_after_stream_reset(checkpoint, operation, command)
+        .map_err(debug)?;
     advance_pending(driver, config, inputs, (control, reviewer, deadline), time)
 }
 

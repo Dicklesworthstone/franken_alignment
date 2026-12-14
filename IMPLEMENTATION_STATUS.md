@@ -1,5 +1,29 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-14 · Publish a fresh native Message after an explicit live reset
+
+The single native plain and witness-checked executable lifecycles now capture
+receipt-confirmed stream checkpoints with an independent bounded history
+allowance. Capture follows actual original publication and shares its retained
+Stop custody through replay, Ready and durable finalization.
+
+An explicit `--after-stream-reset` open selects a native operator budget and a
+fresh reset in that same recovered owner. Recovery source and clock custody are
+renewed while inference remains paused, before freezing the reset prefix. The
+exact acknowledged operation feeds the typed post-reset continuation API;
+independent Stop, explicit resume, original actor intake, helper review, human
+approval and full-frame publication remain required. Reused requests, pending
+generations, historical reset receipts and substituted checkpoints cannot supply
+fresh continuation. Learned operator profiles and ordinary native continuation
+retain their existing admission rules.
+
+Focused command, profile and lifecycle regression definitions accompany the
+integration. Independent source review is complete. The required RCH command
+could not launch (`rch` unavailable, exit 127), so compilation, formatting,
+Clippy and runtime validation remain pending. Native reset with topology,
+evaluators or governors remains outside this executable lifecycle. FA-108 and
+FA-027 remain in progress; no qualification or Bead closure is claimed.
+
 ## 2026-12-14 · Connect native stream reset to live operator grants
 
 The original request/grant/Tower Reset route now supports receipt-confirmed

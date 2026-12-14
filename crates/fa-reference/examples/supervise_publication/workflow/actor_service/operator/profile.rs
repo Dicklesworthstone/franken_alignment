@@ -1218,6 +1218,15 @@ impl Settings {
         self.check_numerical_operator("native text", false)
     }
 
+    /// Only the explicitly selected fresh-reset native lifecycle can consume
+    /// this grant. Ordinary generation must not silently install a reset window.
+    pub(crate) fn check_generated_stream_reset_operator(&self) -> Result<(), String> {
+        if self.stream_reset.as_ref().is_none_or(|selected| !selected.is_native()) {
+            return Err("native stream reset requires its explicit native checkpoint and budget".into());
+        }
+        self.check_numerical_operator_selected("native stream reset", false, false)
+    }
+
     /// Original-source control has its own finite grant. Selecting it does not
     /// select a policy campaign or pay for an unrelated promotion authority.
     pub(crate) fn check_generated_topology_operator(&self) -> Result<(), String> {
@@ -1271,8 +1280,12 @@ impl Settings {
         if self.topology_control.is_some() && !topology_selected {
             return Err("live topology control requires an explicitly selected learned owner".into());
         }
-        if self.stream_reset.is_some() && profile != "learned" {
-            return Err("live stream reset requires an explicitly selected original learned owner".into());
+        if let Some(selected) = &self.stream_reset {
+            if !((profile == "learned" && !selected.is_native())
+                || (profile == "native stream reset" && selected.is_native()))
+            {
+                return Err("live stream reset requires its explicitly selected original backend and lifecycle".into());
+            }
         }
         if self.policy_promotion.is_some() && !governed {
             return Err(
@@ -1398,6 +1411,19 @@ impl Settings {
         reviewer: &PeerProfile,
         additional_sockets: &[&Path],
     ) -> Result<(), String> {
+        self.check_host_selected(config, actor, reviewer, additional_sockets)
+    }
+
+    /// Preserve the original audience, credentials and endpoint checks while
+    /// admitting only the separately selected same-owner native reset workflow.
+    pub(crate) fn check_generated_stream_reset_host(
+        &self,
+        config: &Config,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        additional_sockets: &[&Path],
+    ) -> Result<(), String> {
+        self.check_generated_stream_reset_operator()?;
         self.check_host_selected(config, actor, reviewer, additional_sockets)
     }
 

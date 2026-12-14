@@ -7,6 +7,7 @@ use fa_reference::action::consequence::{
         probe::learned::CheckedKvBudget,
         tensor::kv::{
             decoder::{
+                DecoderBudget, MAX_DECODER_PRODUCTS,
                 monitoring::{LearnedDecoderAllowance, restart::KvRestartBudget},
                 sampling::monitored::MAX_GENERATION_TOKENS,
             },
@@ -14,7 +15,7 @@ use fa_reference::action::consequence::{
         },
     },
     delivery::persistent::requests::actor::{
-        MAX_STREAM_RESET_QUERIES, MAX_STREAM_RESET_REPLAY_EVENTS,
+        FileStreamResetBudget, MAX_STREAM_RESET_QUERIES, MAX_STREAM_RESET_REPLAY_EVENTS,
     },
 };
 
@@ -26,7 +27,7 @@ pub(crate) struct StreamResetSettings {
     pub(crate) operations: usize,
     pub(crate) max_replay_events: usize,
     pub(crate) numerical_replay_events: usize,
-    pub(crate) max_reset_budget: KvRestartBudget,
+    pub(crate) max_reset_budget: FileStreamResetBudget,
     authority: String,
 }
 
@@ -49,6 +50,12 @@ impl StreamResetSettings {
     }
 
     pub(super) fn validate(&self) -> Result<(), String> {
+        let (prefixes, authority, valid_budget) = match self.max_reset_budget {
+            FileStreamResetBudget::Learned(budget) => (2, "reset_original_learned_stream",
+                budget.cache_values > 0 && budget.cache_values <= MAX_MODEL_KV_VALUES),
+            FileStreamResetBudget::Native(budget) => (1, "reset_original_native_stream",
+                budget.scalar_products > 0 && budget.scalar_products <= MAX_DECODER_PRODUCTS),
+        };
         if self.checkpoint == 0
             || self.pause_after_sampled_draws > MAX_GENERATION_TOKENS as u64
             || self.queries == 0
@@ -57,15 +64,18 @@ impl StreamResetSettings {
             || self.max_replay_events == 0
             || self.max_replay_events > MAX_STREAM_RESET_REPLAY_EVENTS
             || self.numerical_replay_events == 0
-            || self.max_replay_events.checked_mul(2)
+            || self.max_replay_events.checked_mul(prefixes)
                 .is_none_or(|maximum| self.numerical_replay_events != maximum)
-            || self.max_reset_budget.cache_values == 0
-            || self.max_reset_budget.cache_values > MAX_MODEL_KV_VALUES
-            || self.authority != "reset_original_learned_stream"
+            || !valid_budget
+            || self.authority != authority
         {
-            return Err("stream_reset requires one explicit original learned checkpoint opportunity, one operation and finite independent replay and restart allowances".into());
+            return Err("stream_reset requires one explicit original checkpoint opportunity, one operation, its backend authority and finite independent replay and restart allowances".into());
         }
         Ok(())
+    }
+
+    pub(crate) fn is_native(&self) -> bool {
+        matches!(self.max_reset_budget, FileStreamResetBudget::Native(_))
     }
 }
 
@@ -73,8 +83,16 @@ fn size(fields: &mut Fields, name: &str) -> Result<usize, String> {
     usize::try_from(fields.number(name)?).map_err(debug)
 }
 
-fn budget(value: Json) -> Result<KvRestartBudget, String> {
+fn budget(value: Json) -> Result<FileStreamResetBudget, String> {
     let mut budget = Fields::new(value)?;
+    if let Some(backend) = budget.optional("backend") {
+        if backend.as_str() != Some("native_decoder") {
+            return Err("native stream reset requires backend native_decoder".into());
+        }
+        let scalar_products = budget.number("scalar_products")?;
+        budget.end()?;
+        return Ok(FileStreamResetBudget::Native(DecoderBudget { scalar_products }));
+    }
     let cache_values = size(&mut budget, "cache_values")?;
     let mut audit = Fields::new(budget.take("audit")?)?;
     let mut preparation = Fields::new(audit.take("preparation")?)?;
@@ -104,7 +122,7 @@ fn budget(value: Json) -> Result<KvRestartBudget, String> {
     monitoring.end()?;
     audit.end()?;
     budget.end()?;
-    Ok(KvRestartBudget {
+    Ok(FileStreamResetBudget::Learned(KvRestartBudget {
         cache_values,
         audit: LearnedDecoderAllowance {
             preparation: LearnedAuditPreparationBudget {
@@ -113,5 +131,5 @@ fn budget(value: Json) -> Result<KvRestartBudget, String> {
             },
             monitoring: monitoring_budget,
         },
-    })
+    }))
 }

@@ -37,6 +37,8 @@ mod fixture {
     ));
 }
 use fixture::{Root, inputs, profiles};
+#[path = "tests/live_reset.rs"]
+mod live_reset_lifecycle;
 const CHILD: &str =
     "workflow::actor_service::native::continuation::tests::synthetic_continuation_helper_process";
 const MEMBER: &str = "FA_NATIVE_CONTINUATION_MEMBER";

@@ -75,6 +75,7 @@ pub(super) struct Selection {
     pub(super) generation: u64,
     governed: bool,
     topology_control: bool,
+    stream_reset: bool,
 }
 
 impl Selection {
@@ -88,6 +89,7 @@ impl Selection {
             generation,
             governed: false,
             topology_control: false,
+            stream_reset: false,
         })
     }
 
@@ -104,6 +106,7 @@ impl Selection {
             generation,
             governed: true,
             topology_control: false,
+            stream_reset: false,
         })
     }
 
@@ -117,7 +120,7 @@ impl Selection {
             return Err("native topology control requires its complete explicit selection".into());
         }
         settings.check_generated_topology_operator()?;
-        Ok(Self { settings, generation, governed: false, topology_control: true })
+        Ok(Self { settings, generation, governed: false, topology_control: true, stream_reset: false })
     }
 
     /// Campaign-governed control retains its separate promotion payment and
@@ -130,10 +133,29 @@ impl Selection {
             return Err("native topology control requires its complete explicit selection".into());
         }
         settings.check_governed_generated_topology_operator()?;
-        Ok(Self { settings, generation, governed: true, topology_control: true })
+        Ok(Self { settings, generation, governed: true, topology_control: true, stream_reset: false })
     }
 
     pub(super) fn is_topology_control(&self) -> bool { self.topology_control }
+
+    /// Only the explicit same-owner reset-to-new-Message lifecycle admits this
+    /// grant. Ordinary native constructors retain their original exclusions.
+    pub(super) fn new_stream_reset(
+        settings: shared::Settings,
+        generation: u64,
+    ) -> Result<Self, String> {
+        if generation == 0 {
+            return Err(USAGE.into());
+        }
+        settings.check_generated_stream_reset_operator()?;
+        Ok(Self { settings, generation, governed: false, topology_control: false, stream_reset: true })
+    }
+
+    pub(super) fn is_stream_reset(&self) -> bool { self.stream_reset }
+
+    pub(super) fn read_stream_reset(path: &Path, generation: u64) -> Result<Self, String> {
+        Self::new_stream_reset(shared::Settings::read(path)?, generation)
+    }
 
     pub(super) fn is_governed(&self) -> bool {
         self.governed
@@ -196,7 +218,10 @@ impl Selection {
         if self.generation == 0 {
             return Err(USAGE.into());
         }
-        if self.topology_control {
+        if self.stream_reset {
+            self.settings.check_generated_stream_reset_operator()?;
+            self.settings.check_generated_stream_reset_host(config, actor, reviewer, &[])?;
+        } else if self.topology_control {
             if self.governed {
                 self.settings.check_governed_generated_topology_operator()?;
                 self.settings.check_generated_topology_host(config, actor, reviewer, &[])?;
@@ -209,7 +234,7 @@ impl Selection {
         } else {
             self.settings.check_generated_operator()?;
         }
-        if !self.topology_control {
+        if !self.topology_control && !self.stream_reset {
             self.settings.check_host(config, actor, reviewer, &[])?;
         }
         let socket = resolve(&self.settings.socket)?;
@@ -246,6 +271,7 @@ impl Selection {
             || self.settings.credibility_promotion.is_some()
             || self.settings.andon_window.is_some()
             || self.settings.topology_control.is_some()
+            || self.settings.stream_reset.is_some()
         {
             return Err("recorded native receipt recovery accepts only observation operator grants".into());
         }
@@ -259,7 +285,11 @@ impl Selection {
         driver: &FileSupervisedDriver,
         deadline: &Deadline,
     ) -> Result<shared::Service, String> {
-        if self.topology_control && self.governed {
+        if self.stream_reset {
+            shared::Service::start_generated_stream_reset(
+                &self.settings, actor, port, driver, self.generation, deadline,
+            )
+        } else if self.topology_control && self.governed {
             shared::Service::start_generated_governed_topology(
                 &self.settings, actor, port, driver, self.generation, deadline,
             )
