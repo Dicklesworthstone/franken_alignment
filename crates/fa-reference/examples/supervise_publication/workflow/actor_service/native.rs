@@ -751,7 +751,11 @@ where
             return Err("recorded native requests are observation-only and cannot acquire a new precheck disclosure".into());
         }
         if topology_selection.is_none() && let Some(selected) = precheck_selection {
-            super::precheck::check_owner_epoch(&selected.settings, &host)?;
+            if reset_checkpoint.is_some() {
+                selected.check_before_stream_reset(&host)?;
+            } else {
+                super::precheck::check_owner_epoch(&selected.settings, &host)?;
+            }
         }
         if recorded {
             if topology_selection.is_some() {
@@ -929,6 +933,10 @@ where
                         let Some(operation) = controls.0.stream_reset_opportunity(
                             &mut driver, &mut config, &saved, &reviewer, &deadline, actor.poll_ms, &mut time,
                         )? else { return Ok(()); };
+                        if let Some(selected) = precheck_selection {
+                            let host = driver.supervisor().host().map_err(debug)?;
+                            super::precheck::check_owner_epoch(&selected.settings, &host)?;
+                        }
                         continuation::start_after_reset(
                             &mut driver, &mut config, &inputs, &saved, operation, controls, &mut time,
                         )?

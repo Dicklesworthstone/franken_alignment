@@ -1,7 +1,7 @@
 //! Exact policy disclosure for one original native Message or Finish intent.
 //! The profile selects a finite sidecar; actors still submit only source IDs.
 
-use super::{Config, PeerProfile, Profile, operator};
+use super::{Config, FileOversight, PeerProfile, Profile, operator};
 use crate::workflow::actor_service::precheck as shared;
 use std::path::{Path, PathBuf};
 
@@ -90,6 +90,18 @@ impl Selection {
     pub(super) fn check_initial_epoch(&self, open: bool) -> Result<(), String> {
         if !open && self.settings.expected_policy_epoch() != 0 {
             return Err("native precheck creation requires initial policy epoch zero".into());
+        }
+        Ok(())
+    }
+
+    /// A fresh stream reset advances the original authority epoch exactly once.
+    /// Check the independently selected successor before any reset or inference;
+    /// the acknowledged owner is checked again before its fresh text intent.
+    pub(super) fn check_before_stream_reset(&self, host: &FileOversight) -> Result<(), String> {
+        let successor = host.inspect().control.ledger.epoch.checked_add(1)
+            .ok_or("native stream-reset precheck authority epoch cannot advance")?;
+        if self.settings.expected_policy_epoch() != successor {
+            return Err("native stream-reset precheck requires the independently selected next authority epoch".into());
         }
         Ok(())
     }

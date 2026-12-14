@@ -1,5 +1,20 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-14 · Preserve exact precheck admission across native reset
+
+Native reset continuation now validates an explicitly selected precheck against
+the one expected authority-epoch advance, then rechecks the actual acknowledged
+owner before fresh intent or inference. Previously the same immutable profile
+was required to match both the pre-reset and post-reset epochs, making this
+admitted composition impossible. Ordinary native prechecks retain their current
+epoch law; no profile is inferred from a reply or rewritten after reset.
+
+Regression definitions exercise actual reset, exact policy disclosure, original
+helper/human review and approval/rejection, paired with stale or unrelated
+successor epochs that refuse before reset, fresh generation or precheck startup.
+Required remote RCH compilation, formatting, Clippy and runtime verification
+remain pending; source review does not close FA-108 or FA-142.
+
 ## 2026-12-14 · Publish a fresh native Message after an explicit live reset
 
 The single native plain and witness-checked executable lifecycles now capture

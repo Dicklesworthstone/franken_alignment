@@ -1,4 +1,7 @@
 //! Actual numerical/reset/publication mechanics, with synthetic weights and votes.
+#[path = "live_reset/precheck.rs"]
+mod precheck;
+
 use super::*;
 use crate::workflow::actor_service::operator::Settings;
 use fa_reference::action::{ResolvedTarget, Scope};

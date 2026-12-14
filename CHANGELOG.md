@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-14 · Admit exact native prechecks at the acknowledged reset epoch
+
+Fix native reset continuation with an explicitly selected exact precheck: check
+its independent successor epoch before reset, then verify the actual owner
+before fresh intent and inference. Retain ordinary current-epoch admission and
+all original source, helper and human checks. Add positive reviewed-publication
+and causal stale-epoch regression definitions; required RCH execution remains
+pending.
+
 ## 2026-12-14 · Connect native checkpoint capture, live reset and fresh publication
 
 - Added paired native Message checkpoint-capture options using the original

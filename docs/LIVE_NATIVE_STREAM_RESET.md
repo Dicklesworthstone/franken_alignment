@@ -117,6 +117,14 @@ independent credibility qualification and precheck admission remain required
 when selected. Profile and command conflicts refuse before live authority
 startup.
 
+An optional `--precheck-profile` must independently select the authority epoch
+after the requested reset. Startup validates the expected successor of the
+recovered owner before reset or new inference; successful reset then checks the
+actual owner against that same immutable profile before the fresh text intent.
+The later precheck still discloses only the original source-bound action and
+grants neither helper nor human approval. A pre-reset or unrelated future epoch
+refuses before the operator opportunity starts.
+
 Add this member to an otherwise complete original operator profile; its scope,
 peer identities, socket, transport limits and finite lifetime remain required:
 

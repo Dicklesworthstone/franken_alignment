@@ -205,7 +205,9 @@ Use the uncached `fa.actor-precheck-service/1` profile with
 and full-policy disclosure are unsupported for native generated releases. Open
 forms can additionally select one `--after-message PREVIOUS_REQUEST` continuation
 or `--finish-after-message PREVIOUS_REQUEST`. Finish retains the preceding
-message's original recipe. The independent operator may be selected with the
+message's original recipe. Explicit `--after-stream-reset CHECKPOINT` also
+retains this disclosure with its separately selected native reset operator.
+The independent operator may be selected with the
 pair `--operator-profile OPERATOR_PROFILE --tower-generation GENERATION`; both
 are required and the route generation must be nonzero. These complete option
 pairs may be ordered after the positional arguments. Duplicate, conflicting,
@@ -230,6 +232,15 @@ Message/Finish kind, target or fixed intent units. The independent precheck
 profile must select the actual current owner epoch, including recovery changes;
 unlike the learned release envelope, the native Submit epoch is already that
 actual epoch.
+
+A fresh native stream reset advances the authority epoch once after recovery.
+For `--after-stream-reset`, the independently supplied precheck profile must
+therefore name that resulting epoch. Startup checks it against the recovered
+owner's next epoch before opening the reset opportunity or advancing inference.
+After the reset acknowledgment, the service rechecks the same profile against
+the actual owner before writing the fresh text intent. It never rewrites the
+profile from a server reply. Ordinary continuation and Finish still require
+their actual current epoch without this reset-specific successor allowance.
 
 The policy check evaluates the actual cumulative release frame and its full
 charge, including all confirmed prior messages and the selected Message or
