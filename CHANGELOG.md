@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-14 · Integrate cooperative native checkpoints with the durable driver
+
+Expose original-owner preparation, bounded advance and finalization for ordinary
+and stream checkpoint capture/reset through FileSupervisedDriver. Preserve
+read-only actor admission, existing unwind cleanup and helper/key retirement.
+Exercise the original complete two-key stream workflow through both synchronous
+and cooperative APIs; add ordinary sampling parity, stale/incomplete work and
+entered-failure accounting regression definitions. Required remote compilation,
+formatting, Clippy and runtime qualification remain pending.
+
 ## 2026-12-14 · Add cooperative native checkpoint preparation
 
 Add owner-bound ordinary and stream capture/reset preparations with explicit

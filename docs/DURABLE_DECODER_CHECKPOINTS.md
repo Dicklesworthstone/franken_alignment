@@ -209,6 +209,39 @@ serve permitted and exhausted-budget cases. These definitions are source-reviewe
 Rust compilation and execution remain pending while RCH and the execution
 environment are unavailable.
 
+### Cooperative work through the retained driver
+
+The driver also exposes `prepare_decoder_checkpoint`,
+`prepare_decoder_stream_checkpoint`, `prepare_decoder_reset` and
+`prepare_decoder_stream_reset`, selecting its current original journal revision
+and retaining the caller's explicit maximum history length. Their corresponding
+`advance_decoder_*_preparation` methods verify one admitted event quantum;
+`finish_decoder_*_preparation` consumes the typed task at the original durable
+transition boundary.
+
+Preparation and replay borrow the host read-only, preserving unused actor
+admission observations. Every wrapper checks the current job's original owner.
+Advance releases its host borrow before helper maintenance, including after a
+caught unwind. Finalization uses the same mutable native transition wrapper as
+synchronous reset: invalid helper/key custody is retired before return, while
+healthy preflight refusal and historical retry cannot cancel valid newer work.
+No preparation can be cloned into another writer or retain the authority store
+lock after its owner is released.
+
+A trusted scheduler must poll independent Stop and deadlines between quanta and
+again before finalization. Any intervening journal change makes the task stale;
+the driver does not silently rebase it. A Ready task may be dropped while the
+original reviewed publication remains usable. Once reset is entered, original
+source withdrawal, incident escalation, reservation accounting and recovery
+pause remain authoritative.
+
+The complete native stream driver regression now exercises both synchronous
+and cooperative capture/reset with the same two-key Message/Finish assertions.
+Additional definitions cover ordinary next-sample parity, unchanged live state
+at each quantum, incomplete/stale finalization preserving the live helper cohort,
+and entered numerical failure retaining reservations and charges. These source
+definitions remain unexecuted while the required RCH environment is unavailable.
+
 ## Journal and recovery
 
 Decoder journal subtag 4 stores capture/reset INPUTS and comparison-only post-operation witnesses. Prior tags and encodings are unchanged. Replay reconstructs each native pair from its original capture, reruns each numerical reset and compares exact numerical/actor state, recovery costs and original result fields; no witness is decoded into a running actor or approval. The original reset ceiling is a subset of the requested targets and its membership is compared as such. Original policy, source, identity, congress, human-key and first-publication requirements remain in force.

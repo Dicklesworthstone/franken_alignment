@@ -1,5 +1,7 @@
 //! Native checkpoint recovery through the SAME durable driver and child owner.
 //! Original numerical replay and original authority decide every durable effect.
+mod preparation;
+
 use super::{FileOversight, FileSupervisedDriver, Job, JournalError, Phase};
 use super::super::containment::FileResetRequest;
 use super::super::decoder::{

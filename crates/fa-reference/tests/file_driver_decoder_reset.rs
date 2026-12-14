@@ -404,3 +404,57 @@ fn driver_reset_cannot_erase_an_unfinished_original_generation() {
     assert_eq!(host.pending_decoder_generation().unwrap(), Some(command));
     assert_eq!(host.decoder_recovery_usage().unwrap().replay_attempts, 0);
 }
+
+#[test]
+fn cooperative_driver_checkpoint_and_reset_preserve_the_original_next_sample() {
+    use fa_reference::action::consequence::delivery::persistent::{
+        MAX_JOURNAL_EVENTS,
+        observed::decoder::checkpoint::FileDecoderCheckpointPreparationStatus as Status,
+    };
+    let mut rig = native_rig(false);
+    let (actor_revision, epoch) = {
+        let host = rig.driver.supervisor().host().unwrap();
+        (host.decoder_inspection().unwrap().numerical.actor_revision,
+            host.inspect().control.ledger.epoch)
+    };
+    let mut capture = rig.driver.prepare_decoder_checkpoint(
+        7, actor_revision, epoch, MAX_JOURNAL_EVENTS,
+    ).unwrap();
+    let bytes = std::fs::read(rig.root.store().join("delivery.bin")).unwrap();
+    while capture.progress().status != Status::Ready {
+        let previous = capture.progress();
+        let progress = rig.driver.advance_decoder_checkpoint_preparation(
+            &mut capture, previous.replayed_events, 1,
+        ).unwrap();
+        assert_eq!(progress.replayed_events, previous.replayed_events + 1);
+        assert_eq!(std::fs::read(rig.root.store().join("delivery.bin")).unwrap(), bytes);
+        assert!(rig.driver.decoder_checkpoint(7).is_err());
+    }
+    let checkpoint = rig.driver.finish_decoder_checkpoint_preparation(capture).unwrap();
+    let MonitoredSampledStep::Released(expected) = sampled(&mut rig.driver)
+        else { panic!("original quiet sample held"); };
+    let request = reset_request(&rig.driver, 1);
+    let mut reset = rig.driver.prepare_decoder_reset(
+        &checkpoint, request.clone(), budget(), MAX_JOURNAL_EVENTS,
+    ).unwrap();
+    let bytes = std::fs::read(rig.root.store().join("delivery.bin")).unwrap();
+    let numerical = rig.driver.supervisor().host().unwrap().decoder_inspection().unwrap();
+    while reset.progress().status != Status::Ready {
+        let previous = reset.progress();
+        rig.driver.advance_decoder_reset_preparation(&mut reset, previous.replayed_events, 1)
+            .unwrap();
+        assert_eq!(std::fs::read(rig.root.store().join("delivery.bin")).unwrap(), bytes);
+        assert_eq!(rig.driver.supervisor().host().unwrap().decoder_inspection().unwrap(), numerical);
+    }
+    let receipt = rig.driver.finish_decoder_reset_preparation(reset).unwrap().unwrap();
+    assert!(receipt.control.restored);
+    assert_eq!(receipt.position, checkpoint.info().position);
+    assert_eq!(receipt.sampled_draws, checkpoint.info().sampled_draws);
+    let MonitoredSampledStep::Released(actual) = sampled(&mut rig.driver)
+        else { panic!("replayed quiet sample held"); };
+    assert_eq!(actual.choice(), expected.choice());
+    let numerical = rig.driver.supervisor().host().unwrap().decoder_inspection().unwrap();
+    assert_eq!(rig.driver.reset_decoder_checkpoint(&checkpoint, request, budget()).unwrap().unwrap(),
+        receipt);
+    assert_eq!(rig.driver.supervisor().host().unwrap().decoder_inspection().unwrap(), numerical);
+}

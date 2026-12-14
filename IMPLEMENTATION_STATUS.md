@@ -1,5 +1,26 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-14 · Drive cooperative native checkpoint work through original supervision
+
+FileSupervisedDriver now prepares, advances and finalizes ordinary and
+receipt-confirmed stream checkpoints and resets on its retained supervisor.
+Read-only preparation and replay preserve unused actor admission observations;
+finalization uses the original native transition boundary, current job ownership
+checks and helper/key maintenance. No task holds a live host borrow across turns.
+
+The complete original Message/reset/Message/Finish integration scenario runs
+through either the existing synchronous APIs or the new cooperative APIs with
+the same publication, accounting and old-key assertions. Additional definitions
+cover ordinary next-sample parity, no live mutation during one-event quanta,
+incomplete/stale preparation preserving a healthy helper cohort, and entered
+numerical failure withdrawing local custody while retaining original liability.
+
+Independent source review supports the implementation boundary. The selected
+execution environment remains unavailable: the required remote RCH gate could
+not launch, and compilation, formatting, Clippy and all runtime scenarios are
+unexecuted for these changes. Native live-operator routing is still separate;
+no task or production qualification is closed.
+
 ## 2026-12-14 · Prepare native checkpoints through bounded history replay
 
 Ordinary and receipt-confirmed stream checkpoint capture/reset now expose

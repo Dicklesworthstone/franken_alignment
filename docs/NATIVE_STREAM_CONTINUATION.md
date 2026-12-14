@@ -92,6 +92,13 @@ maintains invalid local review custody, including after an entered numerical
 failure. A healthy preflight refusal and an exact historical retry preserve
 newer valid work.
 
+Cooperative native capture/reset is available through the same driver. The
+typed prepare/advance/finalize path yields during original history verification;
+only its finalizer can produce the reset acknowledgment used here. A Ready or
+abandoned task cannot qualify fresh text. Every intervening journal mutation
+invalidates that preparation, and original Stop/deadline checks belong between
+quanta and before finalization. This adds no automatic reset or resume policy.
+
 The executable `--after-message` option below still selects ordinary
 receipt-confirmed continuation. The driver API itself introduces no automatic
 reset loop. Public reset scenarios, codec coverage and the native stream driver

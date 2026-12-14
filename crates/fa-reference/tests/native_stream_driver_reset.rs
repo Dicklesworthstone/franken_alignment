@@ -9,6 +9,8 @@ mod socket_fixture;
 mod model;
 #[path = "native_stream_driver_reset/fixture.rs"]
 mod fixture;
+#[path = "native_stream_driver_reset/cooperative.rs"]
+mod cooperative;
 
 use fa_reference::Error;
 use fa_reference::action::{ActionState, ElapsedTick, ResolvedTarget};
@@ -46,8 +48,21 @@ use fixture::*;
 
 #[test]
 fn driver_stream_reset_retires_old_keys_then_reviews_and_publishes_a_fresh_message_and_finish() {
+    stream_reset_publication(false);
+}
+
+#[test]
+fn cooperative_driver_stream_reset_reaches_fresh_two_key_message_and_finish() {
+    stream_reset_publication(true);
+}
+
+fn stream_reset_publication(cooperative: bool) {
     let (mut rig, first_human) = first();
-    let saved = capture(&mut rig, 1, 91);
+    let saved = if cooperative {
+        cooperative::capture(&mut rig, 1, 91)
+    } else {
+        capture(&mut rig, 1, 91)
+    };
     let captured = rig.driver.supervisor().host().unwrap().stream_snapshot().unwrap();
     let first_incident = frontier(&mut rig);
     generate(&mut rig, 8);
@@ -61,9 +76,18 @@ fn driver_stream_reset_retires_old_keys_then_reviews_and_publishes_a_fresh_messa
     assert_eq!(before.control.ledger.stages[&cancelled], ActionState::Authorized);
     assert!(before.control.ledger.reserved > 0);
     let reset = instruction(&rig.driver, 900);
-    let receipt = rig.driver.reset_decoder_stream_checkpoint(
-        &saved, reset.clone(), budget(), first_incident,
-    ).unwrap().unwrap();
+    let receipt = if cooperative {
+        let mut prepared = cooperative::prepare_reset(&rig, &saved, 900, first_incident);
+        cooperative::ready(&mut rig, &mut prepared);
+        assert!(rig.driver.prepare_decoder_text_after_stream_reset(
+            &saved, 900, 9, model::request(b"ab", 2),
+        ).is_err());
+        rig.driver.finish_decoder_stream_reset_preparation(prepared).unwrap().unwrap()
+    } else {
+        rig.driver.reset_decoder_stream_checkpoint(
+            &saved, reset.clone(), budget(), first_incident,
+        ).unwrap().unwrap()
+    };
     assert!(receipt.control.restored);
     assert_eq!(receipt.control.cancelled, vec![cancelled]);
     assert_eq!(receipt.control.refunded_units, before.control.ledger.reserved);
