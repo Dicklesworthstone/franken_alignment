@@ -331,7 +331,9 @@ already larger than the selected valid capture ceiling before preparation. It
 does not create a checkpoint, replenish quotas or retry forward work. Stop,
 Unknown/missing/pending outcomes and entered replay or storage faults retain their
 original failure handling. Historical evaluation, topology and governed/resident
-reset are outside this single-request composition.
+reset are outside this single-request composition. An ungoverned resident
+sequence can select its own [explicit native reset and accounted suffix](RESIDENT_NATIVE_PUBLICATION.md#start-a-resident-sequence-after-native-stream-reset),
+retaining one evaluator and its remaining allowance across the later releases.
 
 ## Evaluate recorded native history
 

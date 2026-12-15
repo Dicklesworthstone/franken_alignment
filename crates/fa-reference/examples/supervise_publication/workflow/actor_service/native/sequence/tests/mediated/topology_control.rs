@@ -119,6 +119,7 @@ fn command_arguments(root: &Root, config: &Config, entries: &[Entry], mode: Mode
             "--after-message".into(), previous.to_string()]),
         Mode::ContinueGeneration => args.extend(["--history-anchor".into(), file("history-1"),
             "--continue-generation".into()]),
+        Mode::AfterStreamReset(_) => unreachable!("resident reset excludes topology"),
     }
     assert!(!args.iter().any(|arg| matches!(arg.as_str(), "--governor-profile" | "--recovery-requirements")));
     args

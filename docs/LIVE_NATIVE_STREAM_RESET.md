@@ -198,6 +198,19 @@ reset through this fresh-initiation option. Optional capture of the newly
 confirmed Message requires a different checkpoint ID and its own paired
 history ceiling. Finish remains a separate reviewed effect.
 
+## Continue through a resident sequence
+
+`serve-native-generated` can select the same fresh reset as the start of a
+remaining Message/Finish sequence. Its explicit `--after-stream-reset` selection
+requires the native operator pair, independent input history and a new retained
+output. The first entry is a fresh Message; all later identities and remaining
+stream capacity are checked before the reset starts. The original owner, Stop,
+operator and optional evaluator survive the subsequent handoffs.
+
+See [resident native reset selection](RESIDENT_NATIVE_PUBLICATION.md#start-a-resident-sequence-after-native-stream-reset)
+for the complete command, scheduled precheck epochs and accounted recovery
+requirements. Topology and governor combinations retain their separate refusals.
+
 ## Preserve independent evaluation and Andon accounting
 
 The same single native Message services can select capture or fresh reset with
@@ -248,7 +261,8 @@ Pending, missing, Unknown or irrecoverably Unknown dispositions, Stop and any
 failure after capture preparation enters the replay/finalizer path retain their
 original failure handling. A history or storage fault cannot become a normal
 unavailable-checkpoint result. Historical `--evaluate-only`, topology and
-governed/resident reset compositions remain separate unsupported selections.
+governed reset compositions remain separate unsupported selections. Ungoverned
+resident reset uses the explicit sequence contract above.
 
 ## Verification boundary
 

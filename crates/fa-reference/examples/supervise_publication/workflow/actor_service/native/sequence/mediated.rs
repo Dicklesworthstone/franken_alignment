@@ -109,6 +109,9 @@ impl Selection {
     pub(super) fn read(config: &Config, path: &Path, mode: Mode, history: native_history::Selection,
         publication: Option<&PublicationProfile>) -> Result<Self, String>
     {
+        if mode.reset().is_some() {
+            return Err("native resident stream reset does not admit topology custody".into());
+        }
         let topology = topology::Selection::read(config, path, mode.is_recovery(),
             Some(&history), publication)?;
         Ok(Self { topology, history, evaluation: None, governance: None, operator: None,
@@ -176,6 +179,9 @@ impl Selection {
     pub(super) fn check_control_selection(&self, mode: Mode, first: super::Release)
         -> Result<(), String>
     {
+        if mode.reset().is_some() {
+            return Err("native resident stream reset does not admit topology custody".into());
+        }
         super::live_topology::check_selection(mode, first, true,
             self.selected_operator(), self.governance.is_some())
     }

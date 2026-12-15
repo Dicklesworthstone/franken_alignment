@@ -59,6 +59,7 @@ pub(super) fn command_arguments(root: &Root, config: &Config, entries: &[Entry],
             Mode::AfterMessage(previous) => args.extend(["--after-message".into(), previous.to_string()]),
             Mode::ContinueGeneration => args.push("--continue-generation".into()),
             Mode::Create => unreachable!(),
+            Mode::AfterStreamReset(_) => unreachable!("resident reset excludes topology and governance"),
         }
     }
     args

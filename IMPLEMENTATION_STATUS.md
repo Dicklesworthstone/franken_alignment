@@ -1,5 +1,31 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-14 · Continue a resident native sequence after explicit reset
+
+The resident native service now selects an original stream checkpoint through
+`--after-stream-reset`, its matching native reset operator and mandatory
+independent history input/new output. A complete suffix check rejects reused
+requests or generations, outstanding numerical work and excess stream capacity
+before reset or fresh work. The original branded checkpoint and acknowledged
+operation supply typed post-reset admission for the first new Message.
+
+Later Messages and Finish retain the same numerical owner, supervisor, Stop,
+operator and optional independent evaluator. Each release still requires its
+original source, helper and human checks, and a confirmed Executed predecessor
+with reaped helpers before handoff. Exact first-entry prechecks bind the selected
+reset successor and actual acknowledgment; later prechecks retain their current
+epoch law. Accounted recovery preserves complete independent floors and windows,
+historical cases, paid incidents and cumulative allowances across the reset.
+
+Source and regression definitions cover the actual reset-to-resident lifecycle,
+post-rejection independent assessment, finite evaluator custody, scheduled
+prechecks and causal early refusals. Source review and `git diff --check` passed.
+The required remote gate could not launch (`rch` unavailable, exit 127), so
+compilation, formatting, Clippy and runtime qualification remain pending.
+Topology, policy governance and fresh
+credibility activation remain outside this explicit resident reset selection.
+FA-108, FA-027 and FA-105 remain in progress.
+
 ## 2026-12-14 · Preserve independent evaluation through native capture and reset
 
 The single native Message lifecycle now composes receipt-confirmed checkpoint

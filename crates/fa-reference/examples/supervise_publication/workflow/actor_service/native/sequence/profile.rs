@@ -17,7 +17,7 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
 const MAX_PROFILE_BYTES: usize = 64 * 1024;
-const USAGE: &str = "serve-native-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE [--publication-profile PROFILE] [--continue-generation | --after-message NONZERO] [--topology-profile PROFILE] [--operator-profile PROFILE --tower-generation NONZERO] [--governor-profile PROFILE with governed operator] [--recovery-requirements PROFILE with governed --after-message or --continue-generation and --history-anchor] [--credibility-activation CAPSULE with --after-message] [--history-anchor INPUT with explicit recovery] [--retain-history-anchor NEW_OUTPUT]; creation requires 2..=16 entries; explicit recovery accepts 1..=16 remaining Message/Finish entries; --continue-generation requires both --history-anchor INPUT and --retain-history-anchor NEW_OUTPUT and excludes fresh activation; governed continuation additionally requires the complete independent --recovery-requirements; plain or checked-publication services also accept paired --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE with --retain-history-anchor and optional per-release exact prechecks; evaluated --continue-generation or --after-message recovery requires --history-anchor and --evaluation-recovery REQUIREMENTS; singleton Finish requires --after-message; governed evaluation requires independent governor/operator custody and full policy recovery requirements on reopen; resident topology retains complete native publication profiles and paired history/source retention; live evaluated topology retains producer feeds, bounded catch-up and snapshot fallback, excluding held-out qualification";
+const USAGE: &str = "serve-native-generated CONFIG SEQUENCE_PROFILE REVIEWER_PROFILE [--publication-profile PROFILE] [--continue-generation | --after-message NONZERO | --after-stream-reset CHECKPOINT] [--topology-profile PROFILE] [--operator-profile PROFILE --tower-generation NONZERO] [--governor-profile PROFILE with governed operator] [--recovery-requirements PROFILE with governed --after-message or --continue-generation and --history-anchor] [--credibility-activation CAPSULE with --after-message] [--history-anchor INPUT with explicit recovery] [--retain-history-anchor NEW_OUTPUT]; creation requires 2..=16 entries; explicit recovery accepts 1..=16 remaining Message/Finish entries; --continue-generation requires both --history-anchor INPUT and --retain-history-anchor NEW_OUTPUT and excludes fresh activation; --after-stream-reset requires a nonzero original checkpoint, its native reset operator and generation, both history paths and a first new Message, excluding topology, policy governance and fresh activation; governed continuation additionally requires the complete independent --recovery-requirements; plain or checked-publication services also accept paired --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE with --retain-history-anchor and optional per-release exact prechecks; evaluated recovery requires --history-anchor and --evaluation-recovery REQUIREMENTS; singleton Finish requires --after-message; governed evaluation requires independent governor/operator custody and full policy recovery requirements on reopen; resident topology retains complete native publication profiles and paired history/source retention; live evaluated topology retains producer feeds, bounded catch-up and snapshot fallback, excluding held-out qualification";
 
 struct Input {
     recipe: PathBuf,
@@ -186,6 +186,64 @@ fn take_unaccounted_continuation(
     Ok((remaining, true))
 }
 
+/// A reset checkpoint is an independent recovery selection, never a confirmed
+/// Message predecessor. Admit the complete original grammar before stripping
+/// its pair, so unsupported modes cannot silently become ordinary recovery.
+fn take_stream_reset(
+    args: &[String],
+    credibility: Option<&Path>,
+) -> Result<(Vec<String>, Option<u64>), String> {
+    if !args.iter().any(|arg| arg == "--after-stream-reset") {
+        return Ok((args.to_vec(), None));
+    }
+    if credibility.is_some()
+        || args.len() < 14
+        || args.len() > 22
+        || args.len() % 2 != 0
+        || args.first().map(String::as_str) != Some("serve-native-generated")
+        || args[1..4]
+            .iter()
+            .any(|value| value.is_empty() || value.starts_with("--"))
+    {
+        return Err(USAGE.into());
+    }
+    let mut remaining = args[..4].to_vec();
+    let mut checkpoint = None;
+    let mut seen = BTreeSet::new();
+    for pair in args[4..].chunks_exact(2) {
+        if pair[1].is_empty() || pair[1].starts_with("--") || !seen.insert(pair[0].as_str()) {
+            return Err(USAGE.into());
+        }
+        match pair[0].as_str() {
+            "--after-stream-reset" => {
+                let value = &pair[1];
+                if value.len() > 20
+                    || value.starts_with('0')
+                    || !value.bytes().all(|byte| byte.is_ascii_digit())
+                {
+                    return Err(USAGE.into());
+                }
+                checkpoint = Some(value.parse::<u64>().map_err(|_| USAGE.to_owned())?);
+            }
+            "--operator-profile"
+            | "--tower-generation"
+            | "--history-anchor"
+            | "--retain-history-anchor"
+            | "--publication-profile"
+            | "--andon"
+            | "--evaluator-profile"
+            | "--evaluation-recovery" => remaining.extend_from_slice(pair),
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if ![
+        "--operator-profile", "--tower-generation", "--history-anchor", "--retain-history-anchor",
+    ].iter().all(|flag| seen.contains(flag)) {
+        return Err(USAGE.into());
+    }
+    Ok((remaining, checkpoint))
+}
+
 pub(super) fn command(args: &[String], credibility: Option<&Path>) -> Result<(), String> {
     command_with_clock(
         args,
@@ -204,10 +262,15 @@ pub(super) fn command_with_clock<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
+    let (args, stream_reset) = take_stream_reset(args, credibility)?;
     if args.iter().any(|arg| arg == "--topology-profile") {
-        return super::mediated::command(args, credibility, time, output);
+        return super::mediated::command(&args, credibility, time, output);
     }
-    let (args, accounting_paths) = andon::take_options(args, credibility)?;
+    let (args, accounting_paths) = if stream_reset.is_some() {
+        andon::take_options_with_reset(&args, credibility, stream_reset)?
+    } else {
+        andon::take_options(&args, credibility)?
+    };
     let (args, continue_generation) = take_unaccounted_continuation(&args, credibility)?;
     let governed_continuation = continue_generation
         || accounting_paths.as_ref().is_some_and(|paths| paths.mode == Mode::ContinueGeneration);
@@ -218,7 +281,9 @@ where
     let (publication_path, after) = options(&args, credibility)?;
     let mode = accounting_paths.as_ref().map_or_else(
         || {
-            if continue_generation {
+            if let Some(checkpoint) = stream_reset {
+                Mode::AfterStreamReset(checkpoint)
+            } else if continue_generation {
                 Mode::ContinueGeneration
             } else {
                 Mode::from_after(after)
@@ -226,7 +291,7 @@ where
         },
         |paths| paths.mode,
     );
-    if mode.after() != after {
+    if mode.after() != after || mode.reset() != stream_reset {
         return Err(andon::INVALID.into());
     }
     history_options.check_selected_mode(mode)?;
@@ -273,7 +338,9 @@ where
         .transpose()?;
     let selected_operator = operator_option
         .map(|(path, generation)| {
-            if selected_governor.is_some() {
+            if mode.reset().is_some() {
+                operator::Selection::read_stream_reset(&path, generation)
+            } else if selected_governor.is_some() {
                 operator::Selection::read_governed(&path, generation)
             } else {
                 operator::Selection::read(&path, generation)
@@ -343,6 +410,31 @@ where
             config, entries, &peers, publication.as_ref(), (mode, selected_operator.as_ref()),
             history.as_ref().ok_or(andon::INVALID)?, accounting,
             selected_governor.as_ref(), requirements.as_ref(), time, output,
+        );
+    }
+    if let Some(checkpoint) = mode.reset() {
+        let (entries, history) = load_with_complete_services(
+            Path::new(&args[2]),
+            &config,
+            &peers,
+            mode,
+            selected_operator.as_ref(),
+            None,
+            Some(history_options),
+            None,
+            None,
+            None,
+            &[],
+        )?;
+        return super::run_with_stream_reset(
+            config,
+            entries,
+            &peers,
+            publication.as_ref(),
+            (checkpoint, selected_operator.as_ref().ok_or(USAGE)?),
+            history.as_ref().ok_or(USAGE)?,
+            time,
+            output,
         );
     }
     if mode == Mode::ContinueGeneration && selected_governor.is_none() {
@@ -704,6 +796,18 @@ pub(super) fn load_selected_services(
     mediated: Option<&super::mediated::Selection>,
 ) -> Result<(Vec<Entry>, Option<anchors::Selection>), String> {
     let after = mode.after();
+    super::super::live_reset::check_selection(
+        mode.reset(), None, selected_operator, mediated.is_some(),
+    )?;
+    if mode.reset().is_some()
+        && (mode.reset() == Some(0)
+            || credibility.is_some()
+            || selected_governor.is_some()
+            || recovery_path.is_some()
+            || !history_options.as_ref().is_some_and(anchors::Options::is_recovery_pair))
+    {
+        return Err(USAGE.into());
+    }
     if mode == Mode::ContinueGeneration
         && accounting.is_none()
         && mediated.is_none()
@@ -751,7 +855,7 @@ pub(super) fn load_selected_services(
     let plan = match mode {
         Mode::Create => decode(&bytes, base)?,
         Mode::AfterMessage(_) => decode_selected(&bytes, base, after)?,
-        Mode::ContinueGeneration => decode_mode(&bytes, base, mode)?,
+        Mode::ContinueGeneration | Mode::AfterStreamReset(_) => decode_mode(&bytes, base, mode)?,
     };
     if let Some(selected) = mediated {
         selected.check_control_selection(mode, plan[0].release)?;
@@ -945,6 +1049,10 @@ pub(super) fn load_selected_services(
             )
         })
         .transpose()?;
+    super::stream_reset::check_selection(
+        mode, selected_operator, history.as_ref(), mediated.is_some(),
+        selected_governor.is_some(), recovery_path.is_some(), credibility,
+    )?;
     if let Some(accounting) = accounting {
         let history = history.as_ref().ok_or(andon::INVALID)?;
         accounting.check_history(history)?;
@@ -1117,6 +1225,9 @@ pub(super) fn validate_mode_with_control(
 }
 
 fn check_count(count: usize, mode: Mode) -> Result<(), String> {
+    if mode.reset() == Some(0) {
+        return Err("native sequence reset requires a nonzero original checkpoint".into());
+    }
     if mode.after() == Some(0) {
         return Err(
             "native sequence recovery requires a nonzero original message predecessor".into(),

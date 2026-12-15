@@ -303,6 +303,77 @@ governance, governed recovery requirements, credibility activation or an
 to retain independent policy governance. Accounted continuation retains its
 separate Andon/evaluator contract below.
 
+### Start a resident sequence after native stream reset
+
+Select a retained native stream checkpoint and a fresh first Message explicitly:
+
+```text
+supervise_publication serve-native-generated CONFIG REMAINING_SEQUENCE REVIEWER_PROFILE \
+  --after-stream-reset CHECKPOINT \
+  --operator-profile NATIVE_RESET_OPERATOR --tower-generation NONZERO \
+  --history-anchor ORIGINAL_INDEPENDENT_ANCHOR \
+  --retain-history-anchor NEW_OUTPUT_ANCHOR
+```
+
+The checkpoint comes from the original receipt-confirmed native capture path,
+described in [Live native stream reset](LIVE_NATIVE_STREAM_RESET.md). The operator
+profile must select that same checkpoint with its native scalar-product budget,
+one paid reset operation and complete bounded replay allowance. Both history
+selections are required. The input is independently retained; the output is a
+distinct new archive. Neither an old reset acknowledgment nor a recovered Fence
+can stand in for this invocation's fresh reset.
+
+The remaining sequence has 1 through 16 entries and starts with a new Message.
+Every request and Message generation must be unused, including later entries.
+The whole suffix must fit the original stream's remaining Message allowance.
+These checks run after the original recovery Fence and before reset, source
+renewal, new inference or reference output. An outstanding generation must be
+completed or explicitly cancelled through its original API. An already recorded
+request or generation cannot be reinterpreted as fresh post-reset work.
+
+The checkpoint and current owner must retain the same complete, confirmed,
+unfinished audience without pending or uncertain publication. The operator must
+declare an actual later control incident under the existing reset contract;
+the command, a recovery Fence and sampled-token counts do not manufacture that
+incident. Source and clock custody are renewed while inference remains paused,
+then the original reset window freezes its predecessor. Independent Stop is
+checked between replay quanta, at Ready and after the final acknowledgment.
+
+Only the exact acknowledged operation supplies the original typed post-reset
+continuation. The first new Message still needs source-only actor submission,
+fresh helper review and independent human approval. Later Messages and an
+optional final Finish use the same resident owner and existing handoff checks.
+The previous publication must be confirmed Executed and its direct helpers
+reaped before the next entry begins. Hold, rejection, Stop or unresolved work
+does not automatically admit the remainder. Operator grants, evaluator budgets,
+numerical spending and the invocation deadline are not renewed at a handoff.
+
+For a version-two manifest, the first selected precheck must independently name
+the epoch expected after this reset. Admission checks that successor before the
+reset opportunity, and the actual acknowledged epoch is checked before fresh
+intent or inference. Each later precheck uses the actual current epoch when its
+entry begins. No profile is inferred from an operator reply or rewritten to pass.
+
+Accounted sequences add the same complete live evaluation selection:
+
+```text
+  --andon CURRENT_ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE \
+  --evaluation-recovery RECOVERY_REQUIREMENTS
+```
+
+The independent history options above remain mandatory. Original evaluation
+identity, complete accounting windows, evaluation revision and recovery floors
+are checked through the existing accounted opener. Reset preserves retained
+cases, prior assessments, false-stop costs, calibration incidents and consumed
+rights. The evaluator stays quiet across the frozen reset predecessor and then
+serves the remaining sequence under the same original finite allowance.
+
+This mode is separate from `--after-message` and `--continue-generation` and
+cannot begin with Finish. Topology mediation, policy governance, governed
+recovery requirements and fresh credibility activation are not admitted by this
+reset selection. Checkpoint capture retains its existing single-Message command;
+this resident mode consumes an explicitly selected retained checkpoint.
+
 ## Independently retained history
 
 Creation and explicit suffix recovery accept
@@ -1186,8 +1257,8 @@ this increment has not been formatted, compiled or executed. Existing execution
 receipts do not qualify these changes.
 
 The resident command creates a new native stream, explicitly selects a new
-remaining suffix with `--after-message`, or resumes an original interrupted
-generation with explicit `--continue-generation` and its complete ordinary,
+remaining suffix with `--after-message` or `--after-stream-reset`, or resumes an
+original interrupted generation with explicit `--continue-generation` and its complete ordinary,
 governed or accounted recovery selection. Existing single-release native
 creation, continuation, pending-generation recovery and receipt commands keep
 their own grammars. The resident command does not implicitly select recovery,
@@ -1199,8 +1270,8 @@ require explicit version-two manifest rows. Native governance requires the
 explicit creation or independently guarded recovery governor selection described above.
 Live evaluation and Andon accounting require their paired selection and new
 retained anchor. Accounted recovery additionally requires explicit
-`--after-message` or `--continue-generation`, an independent input anchor and
-the evaluation recovery requirements above. Accounted policy governance also
+`--after-message`, `--after-stream-reset` or `--continue-generation`, an independent
+input anchor and the evaluation recovery requirements above. Accounted policy governance also
 requires the independent governor/operator selection and complete policy/campaign
 recovery requirements; neither recovery document replaces the other.
 Exact prechecks still require their

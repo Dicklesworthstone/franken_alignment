@@ -66,6 +66,8 @@ mod qualification_tests;
 mod governor_tests;
 #[path = "tests/andon.rs"]
 mod andon_tests;
+#[path = "tests/stream_reset.rs"]
+mod stream_reset;
 
 const REQUESTS: [u64; 3] = [91, 92, 93];
 

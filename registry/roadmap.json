@@ -1050,7 +1050,18 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests/live_reset.rs",
         "docs/LIVE_NATIVE_STREAM_RESET.md",
         "docs/NATIVE_STREAM_CONTINUATION.md",
-        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/stream_reset.rs"
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/stream_reset.rs",
+        "docs/RESIDENT_NATIVE_PUBLICATION.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/profile.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/anchors.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/recovery.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/stream_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/profile/tests/stream_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/stream_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/stream_reset/fixture.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/stream_reset/evaluated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/stream_reset/precheck.rs"
       ],
       "founding_ideas": [
         "FI-I03",
@@ -3130,7 +3141,9 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/mediated/credibility.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/live_reset.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/stream_reset.rs",
-        "docs/LIVE_NATIVE_STREAM_RESET.md"
+        "docs/LIVE_NATIVE_STREAM_RESET.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/stream_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/stream_reset/evaluated.rs"
       ],
       "founding_ideas": [
         "FI-A08",
@@ -3349,7 +3362,18 @@
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/continuation/tests/live_reset/precheck.rs",
         "docs/LIVE_ACTOR_PRECHECK.md",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/tests/evaluation/stream_reset.rs",
-        "docs/LIVE_ANDON_EVALUATION.md"
+        "docs/LIVE_ANDON_EVALUATION.md",
+        "docs/RESIDENT_NATIVE_PUBLICATION.md",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/profile.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/anchors.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/recovery.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/stream_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/profile/tests/stream_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/stream_reset.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/stream_reset/fixture.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/stream_reset/evaluated.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/tests/stream_reset/precheck.rs"
       ],
       "founding_ideas": [
         "FI-A09",

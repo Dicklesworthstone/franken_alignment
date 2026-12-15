@@ -35,6 +35,8 @@ mod operator_tests;
 mod precheck_tests;
 #[path = "tests/qualification.rs"]
 mod qualification_tests;
+#[path = "tests/stream_reset.rs"]
+mod stream_reset_tests;
 
 fn entry(recipe: &str, actor: &str, release: &str) -> String {
     format!(r#"{{"recipe":"{recipe}","actor_profile":"{actor}","release":"{release}"}}"#)

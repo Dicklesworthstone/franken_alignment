@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub(super) const INVALID: &str = "native live evaluation requires serve-native-generated with paired --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE and --retain-history-anchor NEW_OUTPUT; explicit --continue-generation or --after-message suffix recovery additionally requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS; credibility promotion requires the explicitly selected joint Andon policy and numerical operator allowance; independent policy governance requires its paired governed operator and recovery additionally requires --recovery-requirements; topology and held-out activation require their own composition";
+pub(super) const INVALID: &str = "native live evaluation requires serve-native-generated with paired --andon ANDON_PROFILE --evaluator-profile EVALUATOR_PROFILE and --retain-history-anchor NEW_OUTPUT; explicit --continue-generation, --after-message or --after-stream-reset recovery additionally requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS; stream reset requires its original native reset operator and generation and excludes policy governance, topology and fresh activation; credibility promotion requires the explicitly selected joint Andon policy and numerical operator allowance; independent policy governance requires its paired governed operator and recovery additionally requires --recovery-requirements; topology and held-out activation require their own composition";
 
 pub(super) struct Paths {
     pub settings: PathBuf,
@@ -32,6 +32,20 @@ pub(super) fn take_options(
     args: &[String],
     credibility: Option<&Path>,
 ) -> Result<(Vec<String>, Option<Paths>), String> {
+    take_options_with_reset(args, credibility, None)
+}
+
+/// The outer reset grammar removes only its own explicit checkpoint pair.
+/// Retain that recovery identity while admitting the complete live contract;
+/// removing evaluation flags must never turn it into creation or suffix work.
+pub(super) fn take_options_with_reset(
+    args: &[String],
+    credibility: Option<&Path>,
+    reset: Option<u64>,
+) -> Result<(Vec<String>, Option<Paths>), String> {
+    if reset == Some(0) {
+        return Err(INVALID.into());
+    }
     if !args.iter().any(|arg| {
         matches!(
             arg.as_str(),
@@ -54,7 +68,7 @@ pub(super) fn take_options(
     let mut settings = None;
     let mut evaluator = None;
     let mut recovery = None;
-    let mut mode = None;
+    let mut mode = reset.map(Mode::AfterStreamReset);
     let mut seen = BTreeSet::new();
     let mut index = 4;
     while index < args.len() {
@@ -110,6 +124,10 @@ pub(super) fn take_options(
         || (seen.contains("--governor-profile") && !seen.contains("--operator-profile"))
         || seen.contains("--recovery-requirements")
             != (seen.contains("--governor-profile") && mode.is_recovery())
+        || (reset.is_some()
+            && (!seen.contains("--operator-profile")
+                || seen.contains("--governor-profile")
+                || seen.contains("--recovery-requirements")))
     {
         return Err(INVALID.into());
     }
@@ -155,6 +173,7 @@ pub(super) fn check_endpoint_files(endpoints: &[PathBuf], files: &[&Path]) -> Re
 impl Selection<'_> {
     pub(super) fn check_mode(self, mode: Mode) -> Result<(), String> {
         if mode.after() == Some(0)
+            || mode.reset() == Some(0)
             || mode.is_recovery() != self.recovery.is_some()
             || self.paths.is_some_and(|paths| paths.mode != mode)
         {

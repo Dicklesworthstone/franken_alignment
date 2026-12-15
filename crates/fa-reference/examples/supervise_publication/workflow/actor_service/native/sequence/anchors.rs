@@ -14,7 +14,7 @@ use std::{
 };
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
-const USAGE: &str = "native sequence history requires --history-anchor INPUT only with --after-message or explicitly selected --continue-generation, and/or --retain-history-anchor NEW_OUTPUT";
+const USAGE: &str = "native sequence history requires --history-anchor INPUT only with --after-message, explicitly selected --continue-generation or --after-stream-reset, and/or --retain-history-anchor NEW_OUTPUT; stream reset requires both independent input and new output";
 
 #[derive(Default)]
 pub(super) struct Options {
@@ -111,6 +111,12 @@ impl Options {
     pub(super) fn check_selected_mode(&self, mode: Mode) -> Result<(), String> {
         match mode {
             Mode::ContinueGeneration => Ok(()),
+            Mode::AfterStreamReset(checkpoint) => {
+                if checkpoint == 0 || !self.is_recovery_pair() {
+                    return Err(USAGE.into());
+                }
+                Ok(())
+            }
             Mode::Create | Mode::AfterMessage(_) => self.check_mode(mode.after()),
         }
     }
@@ -220,6 +226,11 @@ impl Selection {
         mode: Mode,
         credibility: Option<&Path>,
     ) -> Result<(), String> {
+        if mode.reset().is_some()
+            && (mode.reset() == Some(0) || self.input.is_none() || self.output.is_none())
+        {
+            return Err(USAGE.into());
+        }
         if self.input.is_some() && (!mode.is_recovery() || mode.after() == Some(0)) {
             return Err(USAGE.into());
         }

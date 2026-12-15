@@ -139,6 +139,9 @@ pub(super) fn check_selected(
     credibility: Option<&Path>,
     recovery: bool,
 ) -> Result<(), String> {
+    if mode.reset().is_some() && (governor.is_some() || recovery) {
+        return Err("native resident stream reset does not admit policy governance or policy recovery requirements".into());
+    }
     if !recovery {
         if mode == Mode::ContinueGeneration && governor.is_some() {
             return Err("native governed continuation requires complete independent recovery requirements".into());

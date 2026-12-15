@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-14 · Resume resident native publication through original stream reset
+
+Add explicit resident `--after-stream-reset` admission with matching native
+operator custody and independent retained history. Validate the complete future
+suffix before reset, carry the original checkpoint and acknowledgment into the
+first fresh Message, and preserve existing Message/Finish handoffs on one owner.
+Compose scheduled exact prechecks and complete live evaluation recovery while
+retaining Stop priority, paid accounting and cumulative budgets. Add real
+lifecycle and causal admission regression definitions; required RCH execution
+remains pending.
+
 ## 2026-12-14 · Keep native reset and capture on the original evaluated owner
 
 Compose single-request native checkpoint capture and fresh reset with explicit

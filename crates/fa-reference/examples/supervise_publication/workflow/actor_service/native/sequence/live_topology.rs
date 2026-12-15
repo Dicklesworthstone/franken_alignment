@@ -18,7 +18,7 @@ pub(super) fn check_selection(
     };
     if !operator.is_topology_control() || operator.is_governed() != has_governor
         || !has_topology || first != Release::Message
-        || matches!(mode, Mode::ContinueGeneration | Mode::AfterMessage(0))
+        || matches!(mode, Mode::ContinueGeneration | Mode::AfterMessage(0) | Mode::AfterStreamReset(_))
         || (mode == Mode::Create && control.pause_after_sampled_draws != 0)
     {
         return Err("native topology control requires the first explicitly selected Message with original topology custody and complete selected governance, either creation at draw zero or confirmed-Message recovery at its exact retained draw boundary".into());
@@ -114,7 +114,7 @@ impl RecoveryBoundary {
 pub(in super::super) fn check_owner(
     driver: &FileSupervisedDriver, sampled_draws: u64, mode: Mode,
 ) -> Result<(), String> {
-    if matches!(mode, Mode::ContinueGeneration | Mode::AfterMessage(0))
+    if matches!(mode, Mode::ContinueGeneration | Mode::AfterMessage(0) | Mode::AfterStreamReset(_))
         || driver.topology().is_none() || driver.phase() != FileDriverPhase::Idle
     {
         return Err("native topology opportunity requires the original idle driver and source custody".into());

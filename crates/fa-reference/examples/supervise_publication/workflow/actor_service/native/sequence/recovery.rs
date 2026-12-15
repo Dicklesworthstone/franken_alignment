@@ -2,19 +2,23 @@
 //! owner. These historical checks run after its recovery Fence but before any
 //! live source, new numerical work, review listener or actor reference output.
 use super::super::{
-    ElapsedTick, Error, FileOversight, JournalError, continuation, debug, finish, recovery,
+    ElapsedTick, Error, FileOversight, JournalError, continuation, debug, finish, live_reset,
+    recovery,
 };
 use super::{Entry, Mode, Release};
+use fa_reference::action::consequence::delivery::persistent::observed::decoder::checkpoint::stream::FileDecoderStreamCheckpoint;
 
 pub(super) fn preflight(
     host: &FileOversight,
     entries: &[Entry],
     mode: Mode,
     deadline: ElapsedTick,
-) -> Result<(), String> {
-    if !mode.is_recovery() || mode.after() == Some(0) || entries.is_empty() {
+) -> Result<Option<FileDecoderStreamCheckpoint>, String> {
+    if !mode.is_recovery() || mode.after() == Some(0) || mode.reset() == Some(0)
+        || entries.is_empty()
+    {
         return Err(
-            "native suffix recovery requires an explicit original generation or Message predecessor".into(),
+            "native suffix recovery requires an explicit original generation, Message predecessor or stream checkpoint".into(),
         );
     }
     for (index, entry) in entries.iter().enumerate() {
@@ -89,12 +93,19 @@ pub(super) fn preflight(
                 );
             }
         }
-        (Mode::ContinueGeneration, Release::Finish) | (Mode::Create, _) => {
+        (Mode::AfterStreamReset(checkpoint), Release::Message) => {
+            // Retain the complete checkpoint from this original recovery Fence.
+            // Reset cannot absorb a pending generation or a recorded request;
+            // the SAME live driver must later acknowledge its fresh operation.
+            return live_reset::prepare(host, &first.actor, &first.inputs, checkpoint).map(Some);
+        }
+        (Mode::ContinueGeneration | Mode::AfterStreamReset(_), Release::Finish)
+            | (Mode::Create, _) => {
             return Err(
                 "native sequence continuation must begin with its original Message generation"
                     .into(),
             );
         }
     }
-    Ok(())
+    Ok(None)
 }

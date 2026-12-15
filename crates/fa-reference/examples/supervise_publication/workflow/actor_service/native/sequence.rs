@@ -21,6 +21,8 @@ pub(super) mod live_topology;
 mod recovered;
 #[path = "sequence/qualification.rs"]
 mod requalification;
+#[path = "sequence/stream_reset.rs"]
+mod stream_reset;
 #[cfg(test)]
 #[path = "sequence/tests.rs"]
 mod tests;
@@ -28,18 +30,21 @@ mod tests;
 use super::*;
 use fa_reference::action::ActionSpec;
 use fa_reference::action::consequence::delivery::EndpointOutcome;
+use fa_reference::action::consequence::delivery::persistent::observed::decoder::checkpoint::stream::FileDecoderStreamCheckpoint;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileRecoveryRequirements;
 use fa_reference::action::consequence::oversight::actor::ActorProposal;
 
 pub(super) const MAX_ENTRIES: usize = 16;
 
 /// A selected start cannot acquire a different recovery meaning after options
-/// are removed. Pending generation has no invented Message predecessor.
+/// are removed. Pending generation and a selected reset have no invented
+/// Message predecessor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
     Create,
     ContinueGeneration,
     AfterMessage(u64),
+    AfterStreamReset(u64),
 }
 
 impl Mode {
@@ -50,7 +55,14 @@ impl Mode {
     pub(super) fn after(self) -> Option<u64> {
         match self {
             Self::AfterMessage(after) => Some(after),
-            Self::Create | Self::ContinueGeneration => None,
+            Self::Create | Self::ContinueGeneration | Self::AfterStreamReset(_) => None,
+        }
+    }
+
+    pub(super) fn reset(self) -> Option<u64> {
+        match self {
+            Self::AfterStreamReset(checkpoint) => Some(checkpoint),
+            Self::Create | Self::ContinueGeneration | Self::AfterMessage(_) => None,
         }
     }
 
@@ -320,6 +332,41 @@ where
     retention.finish(result)
 }
 
+/// Reset the explicitly selected original checkpoint once, then retain the
+/// same numerical/source owner across fresh, independently reviewed releases.
+/// The caller supplies the reset grant and both independent history cuts.
+pub(super) fn run_with_stream_reset<F>(
+    config: Config,
+    entries: Vec<Entry>,
+    reviewer_profile: &PeerProfile,
+    publication: Option<&PublicationProfile>,
+    selection: (u64, &operator::Selection),
+    history: &anchors::Selection,
+    time: F,
+    output: &mut impl Write,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    let mut retention = anchors::Retention::new(Some(history));
+    let result = run_retained(
+        config,
+        entries,
+        reviewer_profile,
+        publication,
+        (Mode::AfterStreamReset(selection.0), Some(selection.1)),
+        None,
+        Some(history),
+        None,
+        None,
+        None,
+        &mut retention,
+        time,
+        output,
+    );
+    retention.finish(result)
+}
+
 /// Continue the original governed text intent without an invented Message
 /// predecessor. Exact requirements and independent history admit the same
 /// recovery Fence; its fresh governor and human roles remain separate.
@@ -529,6 +576,10 @@ where
     F: FnMut() -> ElapsedTick,
 {
     let (mode, selected_operator) = selection;
+    stream_reset::check_selection(
+        mode, selected_operator, history, retention.topology.is_some(),
+        selected_governor.is_some(), requirements.is_some(), credibility,
+    )?;
     if let Some(first) = entries.first() {
         live_topology::check_selection(mode, first.release, retention.topology.is_some(),
             selected_operator, selected_governor.is_some())?;
@@ -766,12 +817,14 @@ where
     {
         return Err("native sequence source, reserve and publication contracts must match".into());
     }
-    if mode.is_recovery() {
+    let reset_checkpoint = if mode.is_recovery() {
         // The original opener has already applied its single recovery Fence.
         // Inspect the complete suffix before a source read, fresh qualification,
         // reference output or numerical command can start new work.
-        recovered::preflight(&host, &entries, mode, first_deadline.logical)?;
-    }
+        recovered::preflight(&host, &entries, mode, first_deadline.logical)?
+    } else {
+        None
+    };
     // Retain the original continuation and complete numerical work across
     // source binding/control; a later preparation cannot substitute another
     // numerical predecessor after this acknowledged recovery Fence.
@@ -779,7 +832,11 @@ where
         selected_operator, &host, first, mode,
     )?;
     if retention.topology.is_none() {
-        requalification::check_epoch(first.precheck.as_ref(), &host, credibility.is_some())?;
+        if reset_checkpoint.is_some() {
+            stream_reset::check_precheck(first.precheck.as_ref(), &host)?;
+        } else {
+            requalification::check_epoch(first.precheck.as_ref(), &host, credibility.is_some())?;
+        }
     }
     // Mediated recovery still has to bind and certify its original source,
     // which can advance the policy epoch. Its per-entry check below runs after
@@ -927,6 +984,7 @@ where
                 entry,
                 previous,
                 index == 0 && mode == Mode::ContinueGeneration,
+                if index == 0 { reset_checkpoint.as_ref() } else { None },
                 if index == 0 { recovered_topology.as_ref() } else { None },
                 if index == 0 { credibility } else { None },
                 EntryServices {
@@ -1119,6 +1177,7 @@ where
         previous,
         false,
         None,
+        None,
         credibility,
         services,
         time,
@@ -1132,6 +1191,7 @@ fn execute_entry_selected<F>(
     entry: &Entry,
     previous: Option<u64>,
     resume_generation: bool,
+    reset_checkpoint: Option<&FileDecoderStreamCheckpoint>,
     recovered_topology: Option<&live_topology::RecoveryBoundary>,
     credibility: Option<&Path>,
     services: EntryServices<'_>,
@@ -1152,9 +1212,14 @@ where
     } = services;
     let prepared = {
         let host = driver.supervisor().host().map_err(debug)?;
-        // A selected activation has one checked successor epoch. Every other
-        // handoff uses the actual retained epoch; neither rewrites a disclosure.
-        requalification::check_epoch(entry.precheck.as_ref(), &host, credibility.is_some())?;
+        // The first selected reset or activation has one checked successor
+        // epoch. Later handoffs use the actual retained epoch. None rewrites
+        // the independently selected disclosure to fit a newly opened owner.
+        if reset_checkpoint.is_some() {
+            stream_reset::check_precheck(entry.precheck.as_ref(), &host)?;
+        } else {
+            requalification::check_epoch(entry.precheck.as_ref(), &host, credibility.is_some())?;
+        }
         if let Some(recovered) = recovered_topology {
             Some(recovered.prepared(&host, entry, previous)?)
         } else { match (entry.release, previous) {
@@ -1193,7 +1258,7 @@ where
     )? {
         return Ok(false);
     }
-    if let Some(selected) = &entry.precheck {
+    if reset_checkpoint.is_none() && let Some(selected) = &entry.precheck {
         // Activation and its independent Stop/operator checkpoint have finished.
         // Bind the actual resulting owner before any new source or inference.
         let host = driver.supervisor().host().map_err(debug)?;
@@ -1215,7 +1280,12 @@ where
             proposal
         }
         Release::Message => {
-            let complete = if resume_generation {
+            let complete = if let Some(saved) = reset_checkpoint {
+                stream_reset::start(
+                    driver, config, entry, saved,
+                    (&mut *control, reviewer, deadline), &mut *time,
+                )?
+            } else if resume_generation {
                 super::recovery::resume(
                     driver, config, &entry.inputs,
                     (&mut *control, reviewer, deadline), &mut *time,
