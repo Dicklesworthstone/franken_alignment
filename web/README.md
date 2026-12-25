@@ -1,12 +1,13 @@
 # franken-alignment.org
 
-The website, as a static build that a Cloudflare Worker serves. Bun and TypeScript, no framework.
+The website: a static build that a Cloudflare Worker serves. Bun and TypeScript, no framework. The live
+figures run this repository's own Rust, compiled to WebAssembly, in the visitor's browser.
 
 ```bash
 bun install
-bun run build      # into out/, and checks every link, anchor, figure and share card
+bun run build      # into out/, and checks links, anchors, figures, the engine's files and the share cards
 bun run serve      # http://localhost:8788
-bun run test       # types, and whether the recorded answers still fit the page's sentences
+bun run test       # types, and whether the engine's answers still fit the page's sentences
 bun run smoke      # uses the build in Chrome, on a desktop and on a phone
 bun run deploy     # build, test, then wrangler deploy
 bun run smoke https://franken-alignment.org
@@ -16,48 +17,60 @@ bun run smoke https://franken-alignment.org
 
 The page marks every figure with one of three tags.
 
-- **Recorded**: the reference crate's own answers. `src/cases.ts` lists every question the figures can ask,
-  2,500 of them. `bun run record` takes `crates/fa-reference` out of one commit, builds it with the small
-  program in `engine/`, asks everything once and keeps the replies in `src/recorded/`. The browser looks
-  them up and decides nothing. `src/recorded/source.json` names the commit.
+- **Live**: the reference crate answers while you watch. A worker (`src/client/worker.ts`) runs two programs
+  from `engine/dist/`. `rules.wasm` has approvals, budgets, sealed votes, routes, evidence and the journal.
+  `mind.wasm` has the decoder, its checkpoints and the monitor that reads its state. `src/cases.ts` writes the
+  questions and `src/answers.ts` gives the shape of the replies. The page's own code decides nothing.
 - **From source**: read from `registry/` and `docs/` when the page is built.
 - **Design**: how the finished system is meant to work, from the plan.
 
-`src/facts.ts` reads the registries, and stops the build when something the page says is no longer true: a
-hypothesis that has been measured, an invariant enforced in production, a third-party crate, an accepted
-release gate. Change the sentence first, then the check.
+`src/answers.test.ts` puts the page's claims to both programs again before every deploy: each attack is refused
+and the approved release goes out once, all 1,024 votes come out as counted, the cheapest set of gates is found
+by trying them all, and the monitor's score is counted again. The attacks in `src/attacks.ts` are cut down from
+real incidents, each with its source.
 
-## Recording again
+## Building the engine
 
-Do this after a change to `src/cases.ts`, `engine/` or the reference modules it uses. Compilation goes to a
-remote worker through `rch`, as AGENTS.md asks, with no local fallback.
-
-```bash
-bun run record                       # from HEAD
-bun run record --commit <commit>
-```
-
-When the workers are busy, lay the folder out, let the job wait there, and take the answers later:
+Do this after a change to `engine/` or to the reference modules it uses. Compilation goes to a remote worker
+through `rch`, as AGENTS.md asks, with no local fallback.
 
 ```bash
-bun run record --lay-out <new folder>
-cd <new folder> && RCH_REQUIRE_REMOTE=1 rch exec --detach -- cargo run -j 1 --release --locked -- requests.jsonl
-rch jobs attach <job> > replies.txt
-bun run record --commit <the same commit> --replies replies.txt
+bun run engine                       # from HEAD
+bun run engine --commit <commit>
 ```
+
+The crates' files are taken out of that one commit unchanged, so nobody's unfinished edit reaches the page.
+`engine/dist/engine.json` names the commit and the hash of each program, and the page links to the commit. The
+head of `engine/build.ts` explains `--lay-out` and `--from`, for when the workers are busy.
+
+## The small agent
+
+The model in "Stop it before it says it" has about 118,000 weights and was trained for this page on made-up
+release logs. Some of the notes it reads are planted, and it does what those say.
+
+```bash
+python3 engine/model/train.py <folder>            # needs NumPy, writes the weights and the training runs
+bun engine/model/fit.ts probe <folder> <layer>    # fits a probe with the crate's own trainer, for layers 1, 2 and 3
+bun engine/model/fit.ts agent <folder>            # picks a layer and a line, and counts the score
+```
+
+The last step writes `engine/model/agent.json` and `agent.safetensors`. Three of the ten planted wordings and
+three of the fourteen harmless ones are kept from the probe until the count, which is `engine/model/trial.ts`.
 
 ## Pictures
 
-`bun run art` renders the chapter objects and the still behind the opening from `src/scene/`, and
-`bun run share` draws the share cards. Both need Chrome. Build again afterwards, since the pages link to them
-by content hash.
+`bun run art` renders the chapter objects and the still behind the opening from `src/scene/`. `bun run share`
+draws the share cards of `src/cards.ts`, each at 1200x630 and at 1200x600 for X. Both need Chrome. Build again
+afterwards, since the pages link to them by content hash.
 
 ## Files
 
 | | |
 |---|---|
-| `src/chapters/` | The words and markup of the home page, one file for each chapter |
+| `src/home.ts`, `src/chapters/` | The words and markup of the home page, one file for each chapter |
 | `src/figures/` | What each figure does. A figure loads when it comes near the screen |
+| `src/engine.ts`, `src/mind.ts` | How to put a question to the two programs, in the browser and in Bun |
+| `src/facts.ts` | Reads the registries and counts the source |
 | `src/ideas.ts` | `/ideas/`, from `registry/founding_concordance.json` and `docs/FOUNDING_IDEAS.md` |
 | `src/scene/` | The three.js scene of the opening, and the objects of the chapters |
 | `static/` | Stylesheets and files that are copied as they are |

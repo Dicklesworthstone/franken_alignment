@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "record": "bun engine/record.ts",
+    "engine": "bun engine/build.ts",
     "build": "bun src/build.ts && bun src/check.ts",
     "test": "tsc && bun test src",
     "serve": "bun src/serve.ts",
