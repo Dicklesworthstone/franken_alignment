@@ -14,6 +14,9 @@ include!("../reference/logical_core.rs");
 
 #[path = "../reference"]
 mod reference {
+    // `product_frontier` looks for these beside itself, as they are in the crate.
+    use super::{Error, Frontier};
+
     pub mod perimeter;
     pub mod product_frontier;
     pub mod reducer;

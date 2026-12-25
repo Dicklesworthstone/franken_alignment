@@ -15,6 +15,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { shorten } from "../src/answers";
 import { cases } from "../src/cases";
 
 const here = import.meta.dir;
@@ -63,6 +64,9 @@ function layOut(folder: string) {
   for (const [path, data] of files) put(`reference/${path}`, data);
   put("src/main.rs", "");
   for (const path of OWN) cpSync(join(here, path), join(folder, path));
+  // The repository's own transfer rules. By rch's usual ones a folder called coverage stays behind, and one
+  // of the crate's modules lives in such a folder.
+  put(".rch/config.toml", readFileSync(join(repo, ".rch/config.toml")));
   put("rust-toolchain.toml", `[toolchain]\nchannel = "${toolchain}"\nprofile = "minimal"\n`);
   put("requests.jsonl", Object.values(cases).flat().map((c) => `${JSON.stringify(c)}\n`).join(""));
   console.log(`${source.questions} questions for ${files.size} files of ${commit.slice(0, 12)}, in ${folder}`);
@@ -73,14 +77,15 @@ function keep(output: string) {
   // rch and cargo may say something on the same stream.
   const replies = output.split("\n").filter((l) => l.startsWith('{"ok":')).map((l) => JSON.parse(l) as { ok: boolean; why?: string });
   if (replies.length !== source.questions) throw Error(`${replies.length} answers to ${source.questions} questions`);
-  mkdirSync(into, { recursive: true });
+  const sorted: Record<string, unknown[]> = {};
   for (const [figure, list] of Object.entries(cases)) {
-    const answers = replies.splice(0, list.length);
-    const bad = answers.find((a) => !a.ok);
-    if (bad) throw Error(`${figure}: ${bad.why}`);
-    const short = answers.map(({ ok: _, ...rest }) => rest);
-    writeFileSync(join(into, `${figure}.json`), `${JSON.stringify(short)}\n`);
+    sorted[figure] = replies.splice(0, list.length).map((a, i) => {
+      if (!a.ok) throw Error(`${figure} ${i}: ${a.why}`);
+      return a;
+    });
   }
+  mkdirSync(into, { recursive: true });
+  for (const [figure, answers] of Object.entries(shorten(sorted))) writeFileSync(join(into, `${figure}.json`), `${JSON.stringify(answers)}\n`);
   writeFileSync(join(into, "source.json"), `${JSON.stringify(source, null, 2)}\n`);
   console.log(`Recorded ${source.questions} answers from ${commit.slice(0, 12)}.`);
 }
