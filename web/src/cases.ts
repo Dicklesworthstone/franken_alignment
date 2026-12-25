@@ -119,13 +119,14 @@ const aftermath: Request = {
 export const WEIGHTS = [3, -2, 5, 1, -4, 2, -1, 3];
 const BASE = [420, -310, 180, 777, -95, 260, 640, -505];
 export const STEPS = [256, 64, 16, 4, 1];
-/** How far each way the reading can be moved. */
+/** How many steps the reading can be moved each way, and how far one goes. At the ends the coarsest copy can settle it. */
 export const REACH = 40;
+const STRIDE = 2;
 const THRESHOLD = WEIGHTS.reduce((sum, w, i) => sum + w * BASE[i]!, 0);
 const probe = (n: number): Request => ({
   op: "probe",
   weights: WEIGHTS,
-  values: BASE.map((v, i) => v + (n - REACH) * WEIGHTS[i]!),
+  values: BASE.map((v, i) => v + (n - REACH) * STRIDE * WEIGHTS[i]!),
   threshold: THRESHOLD,
   steps: STEPS,
 });
