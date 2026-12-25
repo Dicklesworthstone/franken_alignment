@@ -141,22 +141,49 @@ impl FileSupervisedDriver {
     /// approve a request, reserve automatic rights, or contact a human endpoint.
     /// A changed/missing source withdraws eligibility through the same sample
     /// operation used at dispatch. The original context-deduplication rule stays.
-    pub fn request_human_approval_from_file<S, F>(&mut self, source: &mut S, key: u64,
-        expires_at: ElapsedTick, clock: F) -> FileEvidenceReport<FileHumanRequest>
-    where S: EvidenceFile + ?Sized, F: FnMut() -> ElapsedTick {
+    pub fn request_human_approval_from_file<S, F>(
+        &mut self,
+        source: &mut S,
+        key: u64,
+        expires_at: ElapsedTick,
+        clock: F,
+    ) -> FileEvidenceReport<FileHumanRequest>
+    where
+        S: EvidenceFile + ?Sized,
+        F: FnMut() -> ElapsedTick,
+    {
         let mut observations = Vec::with_capacity(1);
         let mut source_updates = Vec::with_capacity(1);
-        let result = self.request_human_from_provider(key, expires_at, clock,
-            &mut FileProvider { source, observations: &mut observations, updates: &mut source_updates });
-        FileEvidenceReport { observations, source_updates, result }
+        let result = self.request_human_from_provider(
+            key,
+            expires_at,
+            clock,
+            &mut FileProvider {
+                source,
+                observations: &mut observations,
+                updates: &mut source_updates,
+            },
+        );
+        FileEvidenceReport {
+            observations,
+            source_updates,
+            result,
+        }
     }
 
     // Both concrete source paths preserve the original job, time and input-cut
     // checks. This is not a public provider hook or a second approval protocol.
-    fn request_human_from_provider<F, P>(&mut self, key: u64,
-        expires_at: ElapsedTick, mut clock: F, provider: &mut P)
-        -> Result<FileHumanRequest, JournalError>
-    where F: FnMut() -> ElapsedTick, P: EvidenceProvider {
+    fn request_human_from_provider<F, P>(
+        &mut self,
+        key: u64,
+        expires_at: ElapsedTick,
+        mut clock: F,
+        provider: &mut P,
+    ) -> Result<FileHumanRequest, JournalError>
+    where
+        F: FnMut() -> ElapsedTick,
+        P: EvidenceProvider,
+    {
         self.reap_helpers();
         let result = (|| {
             let job = self.job.as_ref().ok_or(Error::Missing)?;

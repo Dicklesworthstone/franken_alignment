@@ -4,8 +4,9 @@ use super::super::super::{DispatchEnvelope, EndpointOutcome, PublicationEndpoint
 use super::super::governance::{PolicyUpdateReceipt, PolicyUpdates};
 use super::super::requests::RequestBook;
 use super::super::{
-    Event as BaseEvent, FileDeliverySnapshot, FileStopSweep, Reconciliation, project_status,
+    Event as BaseEvent, FileDeliverySnapshot, FileStopSweep, Reconciliation,
     abandonment::{FileAbandonReceipt, FileAbandonRequest},
+    project_status,
 };
 use super::{
     FileOversightProfile, JournalError,
@@ -544,7 +545,8 @@ impl Machine {
         &self,
         request: FileAbandonRequest,
     ) -> Result<Option<FileAbandonReceipt>, Error> {
-        self.abandonments.preflight(&request, &self.broker.inspect())
+        self.abandonments
+            .preflight(&request, &self.broker.inspect())
     }
 
     fn apply_abandonment(&mut self, request: FileAbandonRequest) -> Result<Transition, Error> {
@@ -557,10 +559,7 @@ impl Machine {
         Ok(Transition::Abandoned(self.abandonments.record(prepared)))
     }
 
-    pub(super) fn abandonment_receipt(
-        &self,
-        operation: u64,
-    ) -> Option<&FileAbandonReceipt> {
+    pub(super) fn abandonment_receipt(&self, operation: u64) -> Option<&FileAbandonReceipt> {
         self.abandonments.receipt(operation)
     }
 

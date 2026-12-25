@@ -2,7 +2,6 @@
 //! separate human authority on the original authenticated learned command.
 use super::*;
 use crate::workflow::actor_service::tower::client::operator_command;
-use fa_reference::action::{ResolvedTarget, Scope};
 use fa_reference::action::consequence::{
     activation::{
         monitor::learned::{LearnedMonitorBudget, model::LearnedAuditPreparationBudget},
@@ -13,11 +12,15 @@ use fa_reference::action::consequence::{
         },
     },
     delivery::persistent::requests::actor::{
-        FileNarrowBasis, FileStreamResetBasis, FileStreamResetRequest,
-        FileStreamResetSelection, MAX_NARROW_REPLAY_EVENTS, MAX_STREAM_RESET_REPLAY_EVENTS,
+        FileNarrowBasis, FileStreamResetBasis, FileStreamResetRequest, FileStreamResetSelection,
+        MAX_NARROW_REPLAY_EVENTS, MAX_STREAM_RESET_REPLAY_EVENTS,
     },
-    gate::{ReviewBinding, containment::{ActorState, RestartGrade}},
+    gate::{
+        ReviewBinding,
+        containment::{ActorState, RestartGrade},
+    },
 };
+use fa_reference::action::{ResolvedTarget, Scope};
 use fa_reference::tower::ReadArguments;
 
 #[path = "stream_reset/predictive.rs"]
@@ -30,9 +33,14 @@ fn configured_reset(root: &Root) -> Config {
     let original = &config.profile.delivery.actor;
     let mut profile = original.profile();
     profile.grade = RestartGrade::FunctionalRestart;
-    config.profile.delivery.actor = ActorState::new(profile,
-        original.tokens().to_vec(), original.cache().to_vec(), original.sampler().to_vec(),
-        original.next_position()).unwrap();
+    config.profile.delivery.actor = ActorState::new(
+        profile,
+        original.tokens().to_vec(),
+        original.cache().to_vec(),
+        original.sampler().to_vec(),
+        original.next_position(),
+    )
+    .unwrap();
     config
 }
 
@@ -54,15 +62,22 @@ fn allowance() -> KvRestartBudget {
         audit: LearnedDecoderAllowance {
             preparation: LearnedAuditPreparationBudget {
                 compression: CompressionBudget {
-                    source_values: 1000, encoded_bytes: 65_536, work_units: 1_000_000,
+                    source_values: 1000,
+                    encoded_bytes: 65_536,
+                    work_units: 1_000_000,
                 },
                 source_check: CheckedKvBudget {
-                    source_values: 1000, encoded_bytes: 65_536, reconstruction_products: 1_000_000,
+                    source_values: 1000,
+                    encoded_bytes: 65_536,
+                    reconstruction_products: 1_000_000,
                 },
             },
             monitoring: LearnedMonitorBudget {
-                encoded_bytes: 65_536, probe_coordinates: 10_000, reconstruction_products: 1_000_000,
-                materialized_values: 256, refinements: 64,
+                encoded_bytes: 65_536,
+                probe_coordinates: 10_000,
+                reconstruction_products: 1_000_000,
+                materialized_values: 256,
+                refinements: 64,
             },
         },
     }
@@ -89,17 +104,35 @@ fn checkpoint() -> super::super::super::checkpoint_on_generation::Selection {
 }
 
 fn selection_data(first_incident: u64, target: ResolvedTarget) -> FileStreamResetSelection {
-    FileStreamResetSelection::new(1, first_incident, ReviewBinding {
-        round: RESET_OPERATION, reducer_generation: 1, evidence_root: [7; 32],
-    }, vec![target], allowance()).unwrap()
+    FileStreamResetSelection::new(
+        1,
+        first_incident,
+        ReviewBinding {
+            round: RESET_OPERATION,
+            reducer_generation: 1,
+            evidence_root: [7; 32],
+        },
+        vec![target],
+        allowance(),
+    )
+    .unwrap()
 }
 
 fn reset_next(scope: Scope, first_incident: u64, target: ResolvedTarget) -> TowerRequest {
-    let mut request = TowerRequest::new("live-stream-reset-plan",
-        Address::new(scope.tenant.to_string(), Noun::Run, scope.run.to_string(), Some(GENERATION)).unwrap(),
-        Verb::Next);
+    let mut request = TowerRequest::new(
+        "live-stream-reset-plan",
+        Address::new(
+            scope.tenant.to_string(),
+            Noun::Run,
+            scope.run.to_string(),
+            Some(GENERATION),
+        )
+        .unwrap(),
+        Verb::Next,
+    );
     request.arguments = ReadArguments::StreamResetNext {
-        operation: RESET_OPERATION, selection: selection_data(first_incident, target),
+        operation: RESET_OPERATION,
+        selection: selection_data(first_incident, target),
     };
     request
 }
@@ -114,21 +147,34 @@ fn exchange(socket: &mut UnixStream, request: &TowerRequest) -> Json {
         socket.read_exact(&mut byte).unwrap();
         response.push(byte[0]);
         assert!(response.len() <= MAX_REQUEST_BYTES * 4);
-        if byte[0] == b'\n' { break; }
+        if byte[0] == b'\n' {
+            break;
+        }
     }
     strict_json::parse(&response, KNOWLEDGE_JSON_LIMITS).unwrap()
 }
 
-fn number(value: &Json) -> u64 { value.as_str().unwrap().parse().unwrap() }
+fn number(value: &Json) -> u64 {
+    value.as_str().unwrap().parse().unwrap()
+}
 
 fn wait_for_opportunity(socket: &mut UnixStream, scope: Scope, target: ResolvedTarget) {
     for _ in 0..64 {
         let plan = exchange(socket, &reset_next(scope, 1, target));
-        assert_eq!(field(&plan, &["result", "kind"]).as_str(), Some("stream-reset-next"));
-        assert_eq!(field(&plan, &["result", "value", "knowledge", "state"]).as_str(), Some("known"));
+        assert_eq!(
+            field(&plan, &["result", "kind"]).as_str(),
+            Some("stream-reset-next")
+        );
+        assert_eq!(
+            field(&plan, &["result", "value", "knowledge", "state"]).as_str(),
+            Some("known")
+        );
         let value = field(&plan, &["result", "value", "knowledge", "value"]);
         if field(value, &["block_reason"]).as_str() != Some("outside_opportunity") {
-            assert_eq!(field(value, &["block_reason"]).as_str(), Some("invalid_incident_frontier"));
+            assert_eq!(
+                field(value, &["block_reason"]).as_str(),
+                Some("invalid_incident_frontier")
+            );
             return;
         }
         thread::sleep(Duration::from_millis(1));
@@ -137,53 +183,119 @@ fn wait_for_opportunity(socket: &mut UnixStream, scope: Scope, target: ResolvedT
 }
 
 fn narrow(socket: &mut UnixStream, scope: Scope, target: ResolvedTarget) -> u64 {
-    let mut next = TowerRequest::new("live-reset-incident-plan",
-        Address::new(scope.tenant.to_string(), Noun::Run, scope.run.to_string(), Some(GENERATION)).unwrap(),
-        Verb::Next);
-    next.arguments = ReadArguments::NarrowingNext { operation: 1700, retained_targets: vec![target] };
+    let mut next = TowerRequest::new(
+        "live-reset-incident-plan",
+        Address::new(
+            scope.tenant.to_string(),
+            Noun::Run,
+            scope.run.to_string(),
+            Some(GENERATION),
+        )
+        .unwrap(),
+        Verb::Next,
+    );
+    next.arguments = ReadArguments::NarrowingNext {
+        operation: 1700,
+        retained_targets: vec![target],
+    };
     let plan = exchange(socket, &next);
     let basis = field(&plan, &["result", "value", "knowledge", "basis"]);
-    assert_eq!(field(&plan, &["result", "value", "knowledge", "value", "can_narrow"]).as_bool(), Some(true));
+    assert_eq!(
+        field(
+            &plan,
+            &["result", "value", "knowledge", "value", "can_narrow"]
+        )
+        .as_bool(),
+        Some(true)
+    );
     let mut action = TowerRequest::new("narrow-authority-1700", next.address, Verb::Narrow);
     action.idempotency_key = Some("1700".into());
     action.arguments = ReadArguments::Narrow {
         operation: 1700,
         expected: FileNarrowBasis {
-            scope, journal_revision: number(field(basis, &["journal_revision"])),
+            scope,
+            journal_revision: number(field(basis, &["journal_revision"])),
             control_sequence: number(field(basis, &["control_sequence"])),
             authority_epoch: number(field(basis, &["authority_epoch"])),
             recorded_at: match field(basis, &["recorded_at"]) {
-                Json::Null => None, at => Some(ElapsedTick(number(at))),
+                Json::Null => None,
+                at => Some(ElapsedTick(number(at))),
             },
         },
         retained_targets: vec![target],
     };
     let receipt = exchange(socket, &action);
-    assert_eq!(field(&receipt, &["result", "value", "knowledge", "state"]).as_str(), Some("known"));
-    assert_eq!(field(&receipt, &["result", "value", "knowledge", "value", "refunded_units"]).as_str(), Some("0"));
-    number(field(&receipt, &["result", "value", "knowledge", "basis", "control_sequence"]))
+    assert_eq!(
+        field(&receipt, &["result", "value", "knowledge", "state"]).as_str(),
+        Some("known")
+    );
+    assert_eq!(
+        field(
+            &receipt,
+            &["result", "value", "knowledge", "value", "refunded_units"]
+        )
+        .as_str(),
+        Some("0")
+    );
+    number(field(
+        &receipt,
+        &["result", "value", "knowledge", "basis", "control_sequence"],
+    ))
 }
 
-fn reset_action(plan: &Json, scope: Scope, first_incident: u64, target: ResolvedTarget) -> TowerRequest {
+fn reset_action(
+    plan: &Json,
+    scope: Scope,
+    first_incident: u64,
+    target: ResolvedTarget,
+) -> TowerRequest {
     let basis = field(plan, &["result", "value", "knowledge", "basis"]);
-    assert_eq!(field(plan, &["result", "value", "knowledge", "value", "can_reset"]).as_bool(), Some(true));
-    let mut action = TowerRequest::new(format!("reset-stream-{RESET_OPERATION}"),
-        Address::new(scope.tenant.to_string(), Noun::Run, scope.run.to_string(), Some(GENERATION)).unwrap(),
-        Verb::Reset);
+    assert_eq!(
+        field(
+            plan,
+            &["result", "value", "knowledge", "value", "can_reset"]
+        )
+        .as_bool(),
+        Some(true)
+    );
+    let mut action = TowerRequest::new(
+        format!("reset-stream-{RESET_OPERATION}"),
+        Address::new(
+            scope.tenant.to_string(),
+            Noun::Run,
+            scope.run.to_string(),
+            Some(GENERATION),
+        )
+        .unwrap(),
+        Verb::Reset,
+    );
     action.idempotency_key = Some(RESET_OPERATION.to_string());
     action.arguments = ReadArguments::StreamReset {
-        request: FileStreamResetRequest::new(RESET_OPERATION, FileStreamResetBasis {
-            scope, journal_revision: number(field(basis, &["journal_revision"])),
-            control_sequence: number(field(basis, &["control_sequence"])),
-            actor_revision: number(field(basis, &["actor_revision"])),
-            authority_epoch: number(field(basis, &["authority_epoch"])),
-            recorded_at: match field(basis, &["recorded_at"]) {
-                Json::Null => None, at => Some(ElapsedTick(number(at))),
+        request: FileStreamResetRequest::new(
+            RESET_OPERATION,
+            FileStreamResetBasis {
+                scope,
+                journal_revision: number(field(basis, &["journal_revision"])),
+                control_sequence: number(field(basis, &["control_sequence"])),
+                actor_revision: number(field(basis, &["actor_revision"])),
+                authority_epoch: number(field(basis, &["authority_epoch"])),
+                recorded_at: match field(basis, &["recorded_at"]) {
+                    Json::Null => None,
+                    at => Some(ElapsedTick(number(at))),
+                },
             },
-        }, selection_data(first_incident, target)).unwrap(),
+            selection_data(first_incident, target),
+        )
+        .unwrap(),
     };
-    assert_eq!(&strict_json::parse(encode_request(&action).unwrap().as_bytes(),
-        KNOWLEDGE_JSON_LIMITS).unwrap(), field(plan, &["result", "value", "knowledge", "value", "action"]));
+    assert_eq!(
+        &strict_json::parse(
+            encode_request(&action).unwrap().as_bytes(),
+            KNOWLEDGE_JSON_LIMITS
+        )
+        .unwrap(),
+        field(plan, &["result", "value", "knowledge", "value", "action"])
+    );
     action
 }
 
@@ -201,11 +313,18 @@ fn live_command_resets_original_stream_and_still_requires_a_fresh_independent_hu
         let checkpoint_path = root.0.join("live-reset-checkpoint.json");
         fs::write(&checkpoint_path, br#"{"schema":"fa.learned-generation-checkpoint/1","checkpoint":"1","expected_position":"2","expected_sampled_draws":"0"}"#).unwrap();
         let history = root.0.join("live-reset-final.anchor");
-        let mut args = super::super::mediated_topology::command_inputs(&root, &config, &path, &profile);
-        args.extend(["--operator-profile".into(), operator_path.display().to_string(),
-            "--tower-generation".into(), GENERATION.to_string(),
-            "--checkpoint-before-generation".into(), checkpoint_path.display().to_string(),
-            "--retain-history-anchor".into(), history.display().to_string()]);
+        let mut args =
+            super::super::mediated_topology::command_inputs(&root, &config, &path, &profile);
+        args.extend([
+            "--operator-profile".into(),
+            operator_path.display().to_string(),
+            "--tower-generation".into(),
+            GENERATION.to_string(),
+            "--checkpoint-before-generation".into(),
+            checkpoint_path.display().to_string(),
+            "--retain-history-anchor".into(),
+            history.display().to_string(),
+        ]);
         let released = Arc::new(AtomicBool::new(false));
         let release_actor = Arc::clone(&released);
         let target = config.profile.delivery.target;
@@ -217,26 +336,72 @@ fn live_command_resets_original_stream_and_still_requires_a_fresh_independent_hu
             let first_incident = narrow(&mut socket, scope, target);
             let plan = exchange(&mut socket, &reset_next(scope, first_incident, target));
             let action = reset_action(&plan, scope, first_incident, target);
-            let expected_actor = number(field(&plan, &["result", "value", "knowledge", "basis", "actor_revision"]));
+            let expected_actor = number(field(
+                &plan,
+                &["result", "value", "knowledge", "basis", "actor_revision"],
+            ));
             drop(socket);
             fs::write(&action_path, encode_request(&action).unwrap()).unwrap();
             // Every poll is an explicitly supplied document. The authenticated
             // client does not infer, reconnect, resend or drive reset work.
-            let mut arguments = vec!["tower-operator-exchange".into(), operator_path.display().to_string()];
+            let mut arguments = vec![
+                "tower-operator-exchange".into(),
+                operator_path.display().to_string(),
+            ];
             arguments.extend((0..16).map(|_| action_path.display().to_string()));
             let mut output = Vec::new();
             operator_command(&arguments, &mut output).unwrap();
-            let replies = output.split(|byte| *byte == b'\n').filter(|line| !line.is_empty())
-                .map(|line| strict_json::parse(line, KNOWLEDGE_JSON_LIMITS).unwrap()).collect::<Vec<_>>();
+            let replies = output
+                .split(|byte| *byte == b'\n')
+                .filter(|line| !line.is_empty())
+                .map(|line| strict_json::parse(line, KNOWLEDGE_JSON_LIMITS).unwrap())
+                .collect::<Vec<_>>();
             assert_eq!(replies.len(), 16);
-            assert_eq!(field(&replies[0], &["result", "value", "knowledge", "value", "phase"]).as_str(), Some("pending"));
-            let completed = replies.iter().find(|reply|
-                field(reply, &["result", "value", "knowledge", "value", "phase"]).as_str() == Some("completed"))
+            assert_eq!(
+                field(
+                    &replies[0],
+                    &["result", "value", "knowledge", "value", "phase"]
+                )
+                .as_str(),
+                Some("pending")
+            );
+            let completed = replies
+                .iter()
+                .find(|reply| {
+                    field(reply, &["result", "value", "knowledge", "value", "phase"]).as_str()
+                        == Some("completed")
+                })
                 .expect("explicit finite polling observed original completion");
-            let control = field(completed, &["result", "value", "knowledge", "value", "completion", "control"]);
+            let control = field(
+                completed,
+                &[
+                    "result",
+                    "value",
+                    "knowledge",
+                    "value",
+                    "completion",
+                    "control",
+                ],
+            );
             assert_eq!(field(control, &["restored"]).as_bool(), Some(true));
-            assert_eq!(number(field(control, &["actor_revision"])), expected_actor + 1);
-            assert_eq!(number(field(completed, &["result", "value", "knowledge", "value", "after", "actor_revision"])), expected_actor + 2);
+            assert_eq!(
+                number(field(control, &["actor_revision"])),
+                expected_actor + 1
+            );
+            assert_eq!(
+                number(field(
+                    completed,
+                    &[
+                        "result",
+                        "value",
+                        "knowledge",
+                        "value",
+                        "after",
+                        "actor_revision"
+                    ]
+                )),
+                expected_actor + 2
+            );
             assert_eq!(number(field(control, &["incident_count"])), 1);
             assert_eq!(field(control, &["cancelled"]).as_array().unwrap().len(), 0);
             assert_eq!(number(field(control, &["refunded_units"])), 0);
@@ -245,11 +410,19 @@ fn live_command_resets_original_stream_and_still_requires_a_fresh_independent_hu
         let mut actor_thread = None;
         let mut human_thread = None;
         let outcome = command_with_clock(&args, None, || {
-            if actor_thread.is_none() && released.load(Ordering::Acquire) && profile.socket.exists() {
-                actor_thread = Some(actor(profile.clone(), LearnedTextRelease::Message,
-                    ElapsedTick(50_000), Behavior::Observe));
+            if actor_thread.is_none() && released.load(Ordering::Acquire) && profile.socket.exists()
+            {
+                actor_thread = Some(actor(
+                    profile.clone(),
+                    LearnedTextRelease::Message,
+                    ElapsedTick(50_000),
+                    Behavior::Observe,
+                ));
             }
-            if human_thread.is_none() && released.load(Ordering::Acquire) && peers.socket(1).exists() {
+            if human_thread.is_none()
+                && released.load(Ordering::Acquire)
+                && peers.socket(1).exists()
+            {
                 human_thread = Some(human(peers.clone(), 1, decision));
             }
             ElapsedTick(1000)
@@ -259,13 +432,36 @@ fn live_command_resets_original_stream_and_still_requires_a_fresh_independent_hu
         let packet = human_thread.unwrap().join().unwrap();
         let approved = matches!(decision, ReviewDecision::Approve);
         assert_eq!(outcome.is_ok(), approved, "{outcome:?}");
-        assert_eq!(matches!(actor.result, Ok(Knowledge::Known { value: ActorOutcome::Executed, .. })), approved);
+        assert_eq!(
+            matches!(
+                actor.result,
+                Ok(Knowledge::Known {
+                    value: ActorOutcome::Executed,
+                    ..
+                })
+            ),
+            approved
+        );
         let loaded = recipe::load(&path, &config, false).unwrap();
         let state = FileOversight::read_publication_with_learned_generation(
-            &config.store, &config.profile, &loaded.generation).unwrap();
+            &config.store,
+            &config.profile,
+            &loaded.generation,
+        )
+        .unwrap();
         assert_eq!(state.executions, u64::from(approved));
-        assert_eq!(state.payload, if approved { b"A".to_vec() } else { Vec::new() });
-        assert_eq!(state.control.ledger.charged, if approved { packet.action().spec().units } else { 0 });
+        assert_eq!(
+            state.payload,
+            if approved { b"A".to_vec() } else { Vec::new() }
+        );
+        assert_eq!(
+            state.control.ledger.charged,
+            if approved {
+                packet.action().spec().units
+            } else {
+                0
+            }
+        );
         assert_eq!(state.control.ledger.reserved, 0);
         assert!(state.stop.is_none());
         assert!(!operator_socket.exists());
@@ -319,13 +515,34 @@ fn independent_stop_wins_at_the_selected_reset_pause_with_a_partial_operator_fra
             }
         }
     });
-    let result = run_with_actor_services(config, loaded, &peers, false, None, None, None,
-        Some(&profile), None, Some(&selected), || ElapsedTick(1000)).unwrap();
+    let result = run_with_actor_services(
+        config,
+        loaded,
+        &peers,
+        false,
+        None,
+        None,
+        None,
+        Some(&profile),
+        None,
+        Some(&selected),
+        || ElapsedTick(1000),
+    )
+    .unwrap();
     observer.join().unwrap();
     assert!(result.failure.is_none(), "{:?}", result.failure);
     assert_eq!(result.cleanup_pending, 0);
-    let state = FileOversight::read_publication_with_learned_generation(&store, &host_profile, &generation).unwrap();
-    assert_eq!((state.executions, state.control.ledger.charged, state.control.ledger.reserved), (0, 0, 0));
+    let state =
+        FileOversight::read_publication_with_learned_generation(&store, &host_profile, &generation)
+            .unwrap();
+    assert_eq!(
+        (
+            state.executions,
+            state.control.ledger.charged,
+            state.control.ledger.reserved
+        ),
+        (0, 0, 0)
+    );
     assert!(state.control.ledger.stages.is_empty());
     assert!(state.stop.is_some());
     assert!(!selected.settings.socket.exists());
@@ -342,16 +559,36 @@ fn reset_selection_rejects_missing_capture_predictor_and_nonlearned_owner_before
             super::super::forecast::install(&root, &path, owned, 60_000);
         }
         let mut loaded = recipe::load(&path, &config, true).unwrap();
-        if predictor.is_some() { loaded.checkpoint_on_generation = Some(checkpoint()); }
+        if predictor.is_some() {
+            loaded.checkpoint_on_generation = Some(checkpoint());
+        }
         let peers = fixture::peers(&root, &config);
         let profile = actor_profile(&root, &config, 1);
         let (_, selected) = reset_selection(&root, &profile);
         assert!(selected.settings.check_generated_operator().is_err());
-        assert!(selected.settings.check_host(&config, &profile, &peers, &[]).is_err());
+        assert!(
+            selected
+                .settings
+                .check_host(&config, &profile, &peers, &[])
+                .is_err()
+        );
         let store = config.store.clone();
-        assert!(run_with_actor_services(config, loaded, &peers, false, None, None, None,
-            Some(&profile), None, Some(&selected),
-            || panic!("unsupported reset selection reached the original clock")).is_err());
+        assert!(
+            run_with_actor_services(
+                config,
+                loaded,
+                &peers,
+                false,
+                None,
+                None,
+                None,
+                Some(&profile),
+                None,
+                Some(&selected),
+                || panic!("unsupported reset selection reached the original clock")
+            )
+            .is_err()
+        );
         assert!(!store.exists());
         assert!(!selected.settings.socket.exists());
         assert!(!profile.socket.exists());
@@ -371,12 +608,24 @@ fn resident_successors_keep_the_first_reset_selection_without_requiring_another_
     let first_actor = actor_profile(&root, &config, 1);
     let next_actor = actor_profile(&root, &config, 2);
     let (_, selected) = reset_selection(&root, &first_actor);
-    selected.check(&config, &first, &first_actor, &peers, None).unwrap();
-    selected.check_resident_successor(&config, &next, &next_actor, &peers, None).unwrap();
+    selected
+        .check(&config, &first, &first_actor, &peers, None)
+        .unwrap();
+    selected
+        .check_resident_successor(&config, &next, &next_actor, &peers, None)
+        .unwrap();
     // The ordinary entry point still requires a real first capture.
-    assert!(selected.check(&config, &next, &next_actor, &peers, None).is_err());
+    assert!(
+        selected
+            .check(&config, &next, &next_actor, &peers, None)
+            .is_err()
+    );
     next.checkpoint_on_generation = Some(checkpoint());
-    assert!(selected.check_resident_successor(&config, &next, &next_actor, &peers, None).is_err());
+    assert!(
+        selected
+            .check_resident_successor(&config, &next, &next_actor, &peers, None)
+            .is_err()
+    );
     assert!(!config.store.exists());
     assert!(!selected.settings.socket.exists());
 }

@@ -1,14 +1,19 @@
 //! Authenticated admission withdrawal on the SAME fully verified recovery cursor.
 //! No live owner, reviewer role, settlement clock or ordinary recovery Fence is
 //! created while waiting for an explicit nonce-bound Stop request.
-use super::{Error, JournalError, ReviewerError, ReviewerExpectation, StopBinding,
-    StopControlPhase, StopControlProgress, StopControlReceipt, transient};
 use super::wire::{OFFER_BYTES, RECEIPT_BYTES};
+use super::{
+    Error, JournalError, ReviewerError, ReviewerExpectation, StopBinding, StopControlPhase,
+    StopControlProgress, StopControlReceipt, transient,
+};
 use crate::action::consequence::delivery::StopRequest;
 use crate::action::consequence::delivery::persistent::observed::shutdown::recovery::{
     FileAdmissionStoppedHistory, FileStopRecovery,
 };
-use std::{fmt, io::{self, Read, Write}};
+use std::{
+    fmt,
+    io::{self, Read, Write},
+};
 
 /// A fixed Stop selected from one fully replayed original history.
 /// Its creating wrapper checks its COMPLETE independent guard contract before
@@ -31,19 +36,30 @@ pub struct FileRecoveryStop {
     request: StopRequest,
 }
 impl FileRecoveryStop {
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn from_verified(recovery: FileStopRecovery, expected: ReviewerExpectation,
-        request: StopRequest) -> Self
-    {
-        Self { recovery, expected, request }
+    pub(in crate::action::consequence::delivery::persistent::observed) fn from_verified(
+        recovery: FileStopRecovery,
+        expected: ReviewerExpectation,
+        request: StopRequest,
+    ) -> Self {
+        Self {
+            recovery,
+            expected,
+            request,
+        }
     }
-    pub fn expectation(&self) -> ReviewerExpectation { self.expected }
-    pub fn request(&self) -> StopRequest { self.request }
+    pub fn expectation(&self) -> ReviewerExpectation {
+        self.expected
+    }
+    pub fn request(&self) -> StopRequest {
+        self.request
+    }
 }
 impl fmt::Debug for FileRecoveryStop {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FileRecoveryStop").field("expected", &self.expected)
-            .field("request", &self.request).finish_non_exhaustive()
+        f.debug_struct("FileRecoveryStop")
+            .field("expected", &self.expected)
+            .field("request", &self.request)
+            .finish_non_exhaustive()
     }
 }
 
@@ -84,26 +100,49 @@ pub struct StopRecoveryConnection<S> {
     failure: Option<ReviewerError>,
 }
 impl<S> StopRecoveryConnection<S> {
-    pub fn phase(&self) -> StopControlPhase { self.phase }
-    pub fn application(&self) -> Option<&StopRecoveryApplication> { self.application.as_ref() }
-    pub fn failure(&self) -> Option<&ReviewerError> { self.failure.as_ref() }
+    pub fn phase(&self) -> StopControlPhase {
+        self.phase
+    }
+    pub fn application(&self) -> Option<&StopRecoveryApplication> {
+        self.application.as_ref()
+    }
+    pub fn failure(&self) -> Option<&ReviewerError> {
+        self.failure.as_ref()
+    }
 
     /// Move only immutable native result evidence. The socket and any unapplied
     /// cursor are dropped; no raw transport, live owner or reviewer can escape.
-    pub fn into_application(self) -> Option<StopRecoveryApplication> { self.application }
+    pub fn into_application(self) -> Option<StopRecoveryApplication> {
+        self.application
+    }
 }
 impl<S: Read + Write> StopRecoveryConnection<S> {
-    pub fn new(target: FileRecoveryStop, stream: S, session: [u8; 32])
-        -> Result<Self, ReviewerError>
-    {
-        let binding = StopBinding { expected: target.expected,
-            operation: target.request.operation, session };
+    pub fn new(
+        target: FileRecoveryStop,
+        stream: S,
+        session: [u8; 32],
+    ) -> Result<Self, ReviewerError> {
+        let binding = StopBinding {
+            expected: target.expected,
+            operation: target.request.operation,
+            session,
+        };
         let offer = binding.offer()?;
         let mut output = [0; RECEIPT_BYTES];
         output[..OFFER_BYTES].copy_from_slice(&offer);
-        Ok(Self { stream: Some(stream), target: Some(target), binding,
-            phase: StopControlPhase::Offering, output, output_len: OFFER_BYTES, written: 0,
-            input: [0; OFFER_BYTES], received: 0, application: None, failure: None })
+        Ok(Self {
+            stream: Some(stream),
+            target: Some(target),
+            binding,
+            phase: StopControlPhase::Offering,
+            output,
+            output_len: OFFER_BYTES,
+            written: 0,
+            input: [0; OFFER_BYTES],
+            received: 0,
+            application: None,
+            failure: None,
+        })
     }
 
     /// One bounded read/write per call. Only a COMPLETE exact original request
@@ -111,7 +150,9 @@ impl<S: Read + Write> StopRecoveryConnection<S> {
     /// the cursor: even a caught unwind cannot reapply it. No clock is acquired
     /// and no drain, settlement or ordinary recovery Fence is manufactured.
     pub fn step(&mut self) -> Result<StopControlProgress, ReviewerError> {
-        if let Some(error) = &self.failure { return Err(error.clone()); }
+        if let Some(error) = &self.failure {
+            return Err(error.clone());
+        }
         let result = self.step_inner();
         if let Err(error) = &result {
             self.failure = Some(error.clone());
@@ -126,16 +167,26 @@ impl<S: Read + Write> StopRecoveryConnection<S> {
             StopControlPhase::Offering | StopControlPhase::SendingReceipt => self.send(),
             StopControlPhase::AwaitingRequest => {
                 let offered = OFFER_BYTES - self.received;
-                match self.stream.as_mut().ok_or(Error::WrongState)?
-                    .read(&mut self.input[self.received..]) {
+                match self
+                    .stream
+                    .as_mut()
+                    .ok_or(Error::WrongState)?
+                    .read(&mut self.input[self.received..])
+                {
                     Ok(0) => return Err(ReviewerError::Io(io::ErrorKind::UnexpectedEof)),
                     Ok(count) if count <= offered => self.received += count,
                     Ok(_) => return Err(Error::InvalidInput.into()),
-                    Err(error) if transient(error.kind()) => return Ok(StopControlProgress::Blocked),
+                    Err(error) if transient(error.kind()) => {
+                        return Ok(StopControlProgress::Blocked);
+                    }
                     Err(error) => return Err(ReviewerError::Io(error.kind())),
                 }
-                if self.received != OFFER_BYTES { return Ok(StopControlProgress::Progress); }
-                if self.input != self.binding.request()? { return Err(Error::Binding.into()); }
+                if self.received != OFFER_BYTES {
+                    return Ok(StopControlProgress::Progress);
+                }
+                if self.input != self.binding.request()? {
+                    return Err(Error::Binding.into());
+                }
                 self.phase = StopControlPhase::Applying;
                 let target = self.target.take().ok_or(Error::WrongState)?;
                 let result = target.recovery.finish_admission_stop(target.request);
@@ -163,7 +214,9 @@ impl<S: Read + Write> StopRecoveryConnection<S> {
                 Err(error) if transient(error.kind()) => return Ok(StopControlProgress::Blocked),
                 Err(error) => return Err(ReviewerError::Io(error.kind())),
             }
-            if self.written < self.output_len { return Ok(StopControlProgress::Progress); }
+            if self.written < self.output_len {
+                return Ok(StopControlProgress::Progress);
+            }
         }
         match stream.flush() {
             Ok(()) => {
@@ -183,9 +236,12 @@ impl<S: Read + Write> StopRecoveryConnection<S> {
 }
 impl<S> fmt::Debug for StopRecoveryConnection<S> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("StopRecoveryConnection").field("binding", &self.binding)
-            .field("phase", &self.phase).field("applied", &self.application.is_some())
-            .field("failure", &self.failure).finish_non_exhaustive()
+        f.debug_struct("StopRecoveryConnection")
+            .field("binding", &self.binding)
+            .field("phase", &self.phase)
+            .field("applied", &self.application.is_some())
+            .field("failure", &self.failure)
+            .finish_non_exhaustive()
     }
 }
 

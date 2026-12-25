@@ -124,7 +124,8 @@ impl FileSupervisedDriver {
 pub(in super::super::super) struct FeedProvider<'a, P> {
     pub(in super::super::super) inner: P,
     pub(in super::super::super) source: &'a PublicationFeedFile,
-    pub(in super::super::super) reports: &'a mut Vec<Result<PublicationFeedReport, FileCaptureError>>,
+    pub(in super::super::super) reports:
+        &'a mut Vec<Result<PublicationFeedReport, FileCaptureError>>,
 }
 impl<P: EvidenceProvider> EvidenceProvider for FeedProvider<'_, PublicationProvider<'_, P>> {
     fn capture<F>(

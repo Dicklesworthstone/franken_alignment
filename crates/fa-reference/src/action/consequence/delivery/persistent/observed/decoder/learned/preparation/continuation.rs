@@ -68,13 +68,17 @@ impl FileLearnedReplayContinuation {
     /// revision or storage fault refuses; the consumed value is never retried
     /// cold here. An already retained newer prefix remains in place. This does
     /// not refresh sources, resume a paused generation or change work allowance.
-    pub fn retain_for_control(self, host: &mut FileOversight, revision: u64)
-        -> Result<(), JournalError>
-    {
+    pub fn retain_for_control(
+        self,
+        host: &mut FileOversight,
+        revision: u64,
+    ) -> Result<(), JournalError> {
         self.check_owner(host, revision)?;
         if let Some(current) = &host.learned_replay {
             current.check_owner(host, revision)?;
-            if current.through >= self.through { return Ok(()); }
+            if current.through >= self.through {
+                return Ok(());
+            }
         }
         host.learned_replay = Some(self);
         Ok(())

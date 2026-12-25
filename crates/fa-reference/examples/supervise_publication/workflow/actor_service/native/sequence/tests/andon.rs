@@ -764,26 +764,47 @@ fn new_second_frame_witness_conflict_retains_first_accounted_publication() {
     let reader = Reader::new(&config, &entries[0]);
     let (publication, mut producer) = checked::publication(&root, &reader);
     let evaluator = evaluator::Settings::decode(
-        peer_profile(&root, &entries[0].actor, std::process::id().checked_add(100_000).unwrap(), 1).as_bytes(),
-    ).unwrap();
+        peer_profile(
+            &root,
+            &entries[0].actor,
+            std::process::id().checked_add(100_000).unwrap(),
+            1,
+        )
+        .as_bytes(),
+    )
+    .unwrap();
     let (history, anchor) = history(&root, &config, &entries, &reviewer, None);
     let mut humans = Humans::new(&reviewer, &reader, [Some(ReviewDecision::Approve); 3]);
     let mut output = Output::new(&entries);
     let mut first_charge = None;
     let mut changed = false;
     let result = run_with_andon(
-        config, entries, &reviewer, Some(&publication), None, &history, &settings(), &evaluator,
+        config,
+        entries,
+        &reviewer,
+        Some(&publication),
+        None,
+        &history,
+        &settings(),
+        &evaluator,
         || {
             humans.poll();
             if !changed
                 && let Ok(image) = FileOversight::read_publication(&reader.store, &reader.profile)
                 && image.executions == 1
-                && image.control.ledger.charged > *first_charge.get_or_insert(image.control.ledger.charged)
+                && image.control.ledger.charged
+                    > *first_charge.get_or_insert(image.control.ledger.charged)
             {
                 // After both human approvals, invalidate the second frame's
                 // reviewed absence. The same evaluator is still resident.
                 assert!(evaluator.socket_path().exists());
-                producer.publish(1, checked::witness_inputs(&reader, 2, &[0, 1]), ElapsedTick(1001)).unwrap();
+                producer
+                    .publish(
+                        1,
+                        checked::witness_inputs(&reader, 2, &[0, 1]),
+                        ElapsedTick(1001),
+                    )
+                    .unwrap();
                 changed = true;
             }
             ElapsedTick(if changed { 1001 } else { 1000 })
@@ -800,7 +821,10 @@ fn new_second_frame_witness_conflict_retains_first_accounted_publication() {
     assert_eq!(stream.publication.executions, 1);
     assert_eq!(stream.publication.payload, b"A");
     assert_eq!(stream.publication.control.ledger.reserved, 0);
-    assert_eq!(stream.publication.control.ledger.charged, packets[0].as_ref().unwrap().action().spec().units);
+    assert_eq!(
+        stream.publication.control.ledger.charged,
+        packets[0].as_ref().unwrap().action().spec().units
+    );
     assert_eq!(stream.confirmed, stream.published);
     assert!(!stream.confirmed.finished());
     reader.no_generation(9);
@@ -810,15 +834,29 @@ fn new_second_frame_witness_conflict_retains_first_accounted_publication() {
 
 #[test]
 fn evaluated_resident_witness_paths_cannot_consume_a_later_role_or_authority_file() {
-    for role in ["later actor", "later human", "later Stop", "store", "source", "archive"] {
+    for role in [
+        "later actor",
+        "later human",
+        "later Stop",
+        "store",
+        "source",
+        "archive",
+    ] {
         let root = Root::new();
         let (config, entries, reviewer) = selected(&root, true);
         let actor = &entries[0].actor;
         let reader = Reader::new(&config, &entries[0]);
         let last = entries.last().unwrap();
         let evaluator = evaluator::Settings::decode(
-            peer_profile(&root, actor, actor.supervisor.pid().unwrap().checked_add(1).unwrap(), 2).as_bytes(),
-        ).unwrap();
+            peer_profile(
+                &root,
+                actor,
+                actor.supervisor.pid().unwrap().checked_add(1).unwrap(),
+                2,
+            )
+            .as_bytes(),
+        )
+        .unwrap();
         let (history, anchor) = history(&root, &config, &entries, &reviewer, None);
         let collision = match role {
             "later actor" => last.actor.socket.join("producer"),
@@ -831,15 +869,28 @@ fn evaluated_resident_witness_paths_cannot_consume_a_later_role_or_authority_fil
         };
         let publication = PublicationProfile::decode(
             checked::witness_document(&collision, &reader, true, 120_000).as_bytes(),
-        ).unwrap();
+        )
+        .unwrap();
         let store = config.store.clone();
         let source = fs::read(config.source.path()).unwrap();
         let source_path = config.source.path().to_path_buf();
         let mut output = Vec::new();
-        assert!(run_with_andon(
-            config, entries, &reviewer, Some(&publication), None, &history, &settings(),
-            &evaluator, || panic!("witness alias reached startup"), &mut output,
-        ).is_err(), "admitted {role} alias");
+        assert!(
+            run_with_andon(
+                config,
+                entries,
+                &reviewer,
+                Some(&publication),
+                None,
+                &history,
+                &settings(),
+                &evaluator,
+                || panic!("witness alias reached startup"),
+                &mut output,
+            )
+            .is_err(),
+            "admitted {role} alias"
+        );
         assert!(output.is_empty());
         assert!(!store.exists() && !anchor.exists());
         assert_eq!(fs::read(source_path).unwrap(), source);

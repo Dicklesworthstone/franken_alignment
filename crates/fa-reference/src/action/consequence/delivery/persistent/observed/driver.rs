@@ -2,12 +2,12 @@
 //! The host supplies observation providers, helper sockets, time and human keys.
 //! This owner coordinates transitions; it is not another ledger or executor.
 
-pub mod learned;
 mod checkpoint;
-mod stream_reset;
+mod convening;
+pub mod learned;
 mod lifecycle;
 mod narrowing;
-mod convening;
+mod stream_reset;
 pub use narrowing::FileDriverNarrowingContinuation;
 pub mod native_learned;
 pub mod process_learned;
@@ -15,15 +15,15 @@ mod recovery_capacity;
 #[cfg(test)]
 mod unwind_tests;
 pub use recovery_capacity::{CapacityDrain, CapacityStop};
-mod workers;
-mod publication;
-mod provider;
 pub mod evidence;
+mod provider;
+mod publication;
 pub mod topology;
-pub use workers::{FileDriverProcessError, FileDriverRelease, FileDriverHandoffError};
-use workers::WorkerSet;
-use provider::EvidenceProvider;
+mod workers;
 use crate::action::consequence::oversight::helper_processes::HelperChildren;
+use provider::EvidenceProvider;
+use workers::WorkerSet;
+pub use workers::{FileDriverHandoffError, FileDriverProcessError, FileDriverRelease};
 
 use super::super::requests::actor::{FileActorPort, FileActorSupervisor};
 use super::super::requests::{FileRequestDisposition, FileRequestStatus};
@@ -207,8 +207,19 @@ impl FileOversight {
 }
 impl FileSupervisedDriver {
     /// Adopt an existing gateway without changing its port, identity or rights.
-    pub fn new(supervisor: FileActorSupervisor<FileOversight>) -> Self { Self { supervisor, job: None, retiring: None, learned_review: None, topology: None, narrowing_continuation: None } }
-    pub fn supervisor(&self) -> &FileActorSupervisor<FileOversight> { &self.supervisor }
+    pub fn new(supervisor: FileActorSupervisor<FileOversight>) -> Self {
+        Self {
+            supervisor,
+            job: None,
+            retiring: None,
+            learned_review: None,
+            topology: None,
+            narrowing_continuation: None,
+        }
+    }
+    pub fn supervisor(&self) -> &FileActorSupervisor<FileOversight> {
+        &self.supervisor
+    }
     /// Trusted integration, including use of a separately held FileHumanReviewer.
     /// Do not pass this role or its mutable host to the actor/helper processes.
     pub fn supervisor_mut(&mut self) -> &mut FileActorSupervisor<FileOversight> {
@@ -423,8 +434,18 @@ impl FileSupervisedDriver {
             // Query-only recovery owns its clock and reconciliation in ONE
             // canonical cut. Do not consume a lone Time record before it can
             // preflight the complete operation, including reserved capacity.
-            if job.phase != Phase::Reconcile { observe(&mut host, clock())?; }
-            step_job(&mut host, job, &mut clock, provider, human, credential, self.topology.as_mut())
+            if job.phase != Phase::Reconcile {
+                observe(&mut host, clock())?;
+            }
+            step_job(
+                &mut host,
+                job,
+                &mut clock,
+                provider,
+                human,
+                credential,
+                self.topology.as_mut(),
+            )
         }));
         if result.is_err() {
             // The host borrow has unwound before maintenance. Never leave a
@@ -553,10 +574,19 @@ where
     })
 }
 
-fn step_job<F, P>(host: &mut FileOversight, job: &mut Job, clock: &mut F,
-    provider: &mut P, human: Option<&FileHumanPermit>, credential: Option<&FileCredentialPermit>,
-    topology: Option<&mut topology::FileDriverTopology>) -> Result<FileDriverEvent, JournalError>
-where F: FnMut() -> ElapsedTick, P: EvidenceProvider {
+fn step_job<F, P>(
+    host: &mut FileOversight,
+    job: &mut Job,
+    clock: &mut F,
+    provider: &mut P,
+    human: Option<&FileHumanPermit>,
+    credential: Option<&FileCredentialPermit>,
+    topology: Option<&mut topology::FileDriverTopology>,
+) -> Result<FileDriverEvent, JournalError>
+where
+    F: FnMut() -> ElapsedTick,
+    P: EvidenceProvider,
+{
     let request = job.request;
     match job.phase {
         Phase::Review => {
@@ -650,7 +680,9 @@ where F: FnMut() -> ElapsedTick, P: EvidenceProvider {
                 attempt: job.attempt,
             })
         }
-        Phase::Publish => Ok(publication::publish_job(host, job, clock, provider, credential, topology)),
+        Phase::Publish => Ok(publication::publish_job(
+            host, job, clock, provider, credential, topology,
+        )),
         Phase::Reconcile => {
             let revision = host.revision();
             let outcome = host.reconcile_attempt_at(revision, job.attempt, clock())?;

@@ -20,7 +20,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[path = "qualification/joint.rs"] mod joint;
+#[path = "qualification/joint.rs"]
+mod joint;
 
 struct Seed {
     config: Config,
@@ -31,8 +32,13 @@ struct Seed {
     revision: u64,
 }
 
-pub(super) fn activation(config: &Config, sequence: u64, epoch: u64, operation: u64,
-    generation: u64) -> CredibilityActivation {
+pub(super) fn activation(
+    config: &Config,
+    sequence: u64,
+    epoch: u64,
+    operation: u64,
+    generation: u64,
+) -> CredibilityActivation {
     // Same explicitly synthetic sequence mapping as the original actor-service
     // qualification fixture. Promotion checks the resulting sequence, so the
     // first real review at sequence1 can admit a campaign sealed at frontier2.
@@ -155,12 +161,17 @@ fn seed(root: &Root, mode: Option<bool>) -> Seed {
     seed_with(root, mode, |_, _| {}, activation)
 }
 
-fn seed_with(root: &Root, mode: Option<bool>,
+fn seed_with(
+    root: &Root,
+    mode: Option<bool>,
     provision: impl FnOnce(&mut Config, &Path),
-    first_activation: impl FnOnce(&Config, u64, u64, u64, u64) -> CredibilityActivation) -> Seed {
+    first_activation: impl FnOnce(&Config, u64, u64, u64, u64) -> CredibilityActivation,
+) -> Seed {
     let mut config = configured(root);
     let first_recipe = native::write(root);
-    if let Some(owned) = mode { super::forecast::install(root, &first_recipe, owned, 60_000); }
+    if let Some(owned) = mode {
+        super::forecast::install(root, &first_recipe, owned, 60_000);
+    }
     provision(&mut config, &first_recipe);
     evidence(root, &config, 1, true, false);
     let first = recipe::load(&first_recipe, &config, true).unwrap();
@@ -200,7 +211,13 @@ fn seed_with(root: &Root, mode: Option<bool>,
     let old_capsule = {
         let mut host = driver.supervisor_mut().host_mut().unwrap();
         let state = host.inspect();
-        let old = first_activation(&config, state.control.sequence, state.control.ledger.epoch, 20, 2);
+        let old = first_activation(
+            &config,
+            state.control.sequence,
+            state.control.ledger.epoch,
+            20,
+            2,
+        );
         let revision = host.revision();
         host.activate_credibility(revision, old.clone(), &config.profile.committee)
             .unwrap();
@@ -243,7 +260,8 @@ struct Live {
 
 fn open(seed: &Seed) -> Live {
     let loaded = recipe::load(&seed.next_recipe, &seed.config, true).unwrap();
-    let (host, reviewer, observer, _identity) = recovery::open_selected(&seed.config, &loaded).unwrap();
+    let (host, reviewer, observer, _identity) =
+        recovery::open_selected(&seed.config, &loaded).unwrap();
     assert!(host.learned_generation_inspection().unwrap().paused);
     assert!(
         host.check_credibility().is_err(),
@@ -844,14 +862,41 @@ fn actual_learned_entry_can_retry_omitted_qualification_then_checks_time_after_a
         assert_eq!(result.cleanup_pending, 0);
         let config = configured(&root);
         let loaded = recipe::load(&seed.next_recipe, &config, true).unwrap();
-        let (host, _reviewer, _observer, _identity) = recovery::open_selected(&config, &loaded).unwrap();
-        assert_eq!(host.credibility_change(21).unwrap().reducer_generation, 3,
-            "the actual entry must reach the supplied original activation before expiry");
-        assert_eq!(host.learned_generation_inspection().unwrap().numerical.sampled_draws, 2);
-        assert_eq!(host.learned_generation_inspection().unwrap().numerical.position, 4);
-        assert!(host.inspect().stop.is_some()); assert_eq!(host.inspect().executions, 1);
-        assert_eq!(host.inspect().control.ledger.charged, before.control.ledger.charged);
-        assert_eq!(host.stream_snapshot().unwrap().confirmed.messages().collect::<Vec<_>>(), ["A"]);
+        let (host, _reviewer, _observer, _identity) =
+            recovery::open_selected(&config, &loaded).unwrap();
+        assert_eq!(
+            host.credibility_change(21).unwrap().reducer_generation,
+            3,
+            "the actual entry must reach the supplied original activation before expiry"
+        );
+        assert_eq!(
+            host.learned_generation_inspection()
+                .unwrap()
+                .numerical
+                .sampled_draws,
+            2
+        );
+        assert_eq!(
+            host.learned_generation_inspection()
+                .unwrap()
+                .numerical
+                .position,
+            4
+        );
+        assert!(host.inspect().stop.is_some());
+        assert_eq!(host.inspect().executions, 1);
+        assert_eq!(
+            host.inspect().control.ledger.charged,
+            before.control.ledger.charged
+        );
+        assert_eq!(
+            host.stream_snapshot()
+                .unwrap()
+                .confirmed
+                .messages()
+                .collect::<Vec<_>>(),
+            ["A"]
+        );
     }
 }
 

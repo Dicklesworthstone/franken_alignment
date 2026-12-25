@@ -79,8 +79,12 @@ impl PublicationTower {
             return self.refusal(&request, ReasonCode::MissingRequiredObservation, true);
         }
         let selection = match request.arguments {
-            ReadArguments::JournalTail { after_revision } => Ok(FileJournalTailStart::AfterRevision(after_revision)),
-            ReadArguments::JournalTailRecent { last_events } => Ok(FileJournalTailStart::LastEvents(last_events)),
+            ReadArguments::JournalTail { after_revision } => {
+                Ok(FileJournalTailStart::AfterRevision(after_revision))
+            }
+            ReadArguments::JournalTailRecent { last_events } => {
+                Ok(FileJournalTailStart::LastEvents(last_events))
+            }
             ReadArguments::JournalTailPage { cursor } if cursor != 0 => Err(cursor),
             // Snapshot since_seq and native record revisions are different
             // coordinates. An implicit default must not silently convert them.

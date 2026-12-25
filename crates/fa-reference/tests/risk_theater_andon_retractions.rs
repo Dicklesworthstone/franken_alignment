@@ -567,7 +567,12 @@ fn a_missing_pinned_confirmation_does_not_hide_an_observed_earlier_crossing() {
     assert_eq!(restored.family(FAMILY), known.family(FAMILY));
 }
 
-fn closure_authority(id: &str, at: u64, original: &str, mode: IncidentClosureMode) -> HistoryRecord {
+fn closure_authority(
+    id: &str,
+    at: u64,
+    original: &str,
+    mode: IncidentClosureMode,
+) -> HistoryRecord {
     record(
         Noun::Consequence,
         id,
@@ -716,10 +721,17 @@ fn a_withdrawn_closure_cannot_be_reissued_with_a_new_identity_or_mode() {
             };
             changes.extend([
                 HistoryChange::Insert(closure(
-                    "replacement-closure", at, "incident", "second-authority", mode,
+                    "replacement-closure",
+                    at,
+                    "incident",
+                    "second-authority",
+                    mode,
                 )),
                 HistoryChange::Insert(closed_disposition(
-                    "replacement-disposition", at, "incident", "replacement-closure",
+                    "replacement-disposition",
+                    at,
+                    "incident",
+                    "replacement-closure",
                 )),
             ]);
             reject(&mut engine, changes, QueryError::ConflictingRecord);
@@ -754,7 +766,11 @@ fn withdrawing_an_incident_never_frees_its_original_budget_window_for_an_alias()
             changes = Vec::new();
             12
         };
-        changes.push(HistoryChange::Insert(incident("replacement-incident", at, "b")));
+        changes.push(HistoryChange::Insert(incident(
+            "replacement-incident",
+            at,
+            "b",
+        )));
         reject(&mut engine, changes, QueryError::ConflictingRecord);
         let restored = if same_boundary {
             accept(&mut engine, Vec::new())
@@ -777,7 +793,10 @@ fn repeated_terminal_observations_require_the_latest_source_without_pinning_unus
         let mut records = sources(Some(IncidentClosureMode::Roster));
         records.push(open_disposition("earlier-open", 7, "incident"));
         records.push(closure_authority(
-            "unused-authority", 8, "incident", IncidentClosureMode::Evidence,
+            "unused-authority",
+            8,
+            "incident",
+            IncidentClosureMode::Evidence,
         ));
         let latest = closed_disposition("zz-latest", repeated_at, "incident", "closed");
         records.push(latest.clone());
@@ -788,10 +807,16 @@ fn repeated_terminal_observations_require_the_latest_source_without_pinning_unus
         assert!(!proof.contains(&address(Noun::Observation, "disposition")));
         let corrected = accept(
             &mut engine,
-            retract_named(&records, &["earlier-open", "disposition", "unused-authority"]),
+            retract_named(
+                &records,
+                &["earlier-open", "disposition", "unused-authority"],
+            ),
         );
         assert_eq!(corrected.family(FAMILY), original.family(FAMILY));
-        incomplete(&accept(&mut engine, vec![HistoryChange::Retract(latest.clone())]));
+        incomplete(&accept(
+            &mut engine,
+            vec![HistoryChange::Retract(latest.clone())],
+        ));
         // Restoring the superseded observation is permitted but cannot replace
         // the missing later source, even when their states are byte-identical.
         incomplete(&accept(
@@ -808,20 +833,38 @@ fn withdrawn_terminal_facts_still_reject_later_known_causal_contradictions() {
     let records = sources(None);
     let mut engine = new_engine();
     advance(&mut engine, &records, 7);
-    let closed = closure("orphan-closure", 8, "incident", "late-authority", IncidentClosureMode::Roster);
-    incomplete(&accept(&mut engine, vec![HistoryChange::Insert(closed.clone())]));
-    let disposition = closed_disposition("orphan-disposition", 9, "incident", "orphan-closure");
-    incomplete(&accept(&mut engine, vec![HistoryChange::Insert(disposition.clone())]));
+    let closed = closure(
+        "orphan-closure",
+        8,
+        "incident",
+        "late-authority",
+        IncidentClosureMode::Roster,
+    );
     incomplete(&accept(
         &mut engine,
-        vec![HistoryChange::Retract(closed.clone()), HistoryChange::Retract(disposition.clone())],
+        vec![HistoryChange::Insert(closed.clone())],
+    ));
+    let disposition = closed_disposition("orphan-disposition", 9, "incident", "orphan-closure");
+    incomplete(&accept(
+        &mut engine,
+        vec![HistoryChange::Insert(disposition.clone())],
+    ));
+    incomplete(&accept(
+        &mut engine,
+        vec![
+            HistoryChange::Retract(closed.clone()),
+            HistoryChange::Retract(disposition.clone()),
+        ],
     ));
     // Previously the missing closure hid that this authorization was supplied
     // after the event it purports to authorize.
     reject(
         &mut engine,
         vec![HistoryChange::Insert(closure_authority(
-            "late-authority", 11, "incident", IncidentClosureMode::Roster,
+            "late-authority",
+            11,
+            "incident",
+            IncidentClosureMode::Roster,
         ))],
         QueryError::InvalidReference,
     );
@@ -829,7 +872,10 @@ fn withdrawn_terminal_facts_still_reject_later_known_causal_contradictions() {
     // closure cannot conjure its missing earlier authority or a clean result.
     incomplete(&accept(
         &mut engine,
-        vec![HistoryChange::Insert(closed), HistoryChange::Insert(disposition)],
+        vec![
+            HistoryChange::Insert(closed),
+            HistoryChange::Insert(disposition),
+        ],
     ));
 }
 
@@ -841,33 +887,58 @@ fn failed_later_query_does_not_reserve_a_terminal_closure_identity() {
     accept(
         &mut engine,
         vec![HistoryChange::Insert(closure_authority(
-            "authority", 11, "incident", IncidentClosureMode::Roster,
+            "authority",
+            11,
+            "incident",
+            IncidentClosureMode::Roster,
         ))],
     );
     let mut failed = vec![
         HistoryChange::Insert(closure(
-            "failed-closure", 12, "incident", "authority", IncidentClosureMode::Roster,
+            "failed-closure",
+            12,
+            "incident",
+            "authority",
+            IncidentClosureMode::Roster,
         )),
         HistoryChange::Insert(closed_disposition(
-            "failed-disposition", 12, "incident", "failed-closure",
+            "failed-disposition",
+            12,
+            "incident",
+            "failed-closure",
         )),
     ];
-    failed.extend(malformed_coverage(12).into_iter().map(HistoryChange::Insert));
+    failed.extend(
+        malformed_coverage(12)
+            .into_iter()
+            .map(HistoryChange::Insert),
+    );
     reject(&mut engine, failed, QueryError::InvalidReference);
     let accepted = accept(
         &mut engine,
         vec![
             HistoryChange::Insert(closure(
-                "accepted-closure", 12, "incident", "authority", IncidentClosureMode::Roster,
+                "accepted-closure",
+                12,
+                "incident",
+                "authority",
+                IncidentClosureMode::Roster,
             )),
             HistoryChange::Insert(closed_disposition(
-                "accepted-disposition", 12, "incident", "accepted-closure",
+                "accepted-disposition",
+                12,
+                "incident",
+                "accepted-closure",
             )),
         ],
     );
     assert!(accepted.family(FAMILY).complete);
     assert_eq!(accepted.family(FAMILY).findings.len(), 1);
-    assert!(accepted.family(FAMILY).findings[0].support.contains(&address(Noun::Receipt, "accepted-closure")));
+    assert!(
+        accepted.family(FAMILY).findings[0]
+            .support
+            .contains(&address(Noun::Receipt, "accepted-closure"))
+    );
 }
 
 fn later_window_sources() -> Vec<HistoryRecord> {
@@ -896,7 +967,11 @@ fn later_window_sources() -> Vec<HistoryRecord> {
                         rename(closure);
                     }
                 }
-                AndonFact::Closure { incident, authorization, .. } => {
+                AndonFact::Closure {
+                    incident,
+                    authorization,
+                    ..
+                } => {
                     rename(incident);
                     rename(authorization);
                 }
@@ -923,7 +998,12 @@ fn terminal_withdrawal_preserves_other_incidents_and_replays_with_identical_curr
     assert_eq!(partial.family(FAMILY).findings.len(), 1);
     let surviving = &partial.family(FAMILY).findings[0];
     assert_eq!(surviving.subject, address(Noun::Incident, "later-incident"));
-    assert!(surviving.support.iter().all(|id| id.id.starts_with("later-")));
+    assert!(
+        surviving
+            .support
+            .iter()
+            .all(|id| id.id.starts_with("later-"))
+    );
     let mut replay = new_engine();
     for frontier in engine.source_history() {
         let replayed = replay.apply_frontier(frontier).unwrap();

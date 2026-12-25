@@ -24,11 +24,21 @@ pub struct LinkedFence {
 }
 
 impl LinkedFence {
-    pub fn registration(&self) -> &Address { &self.registration }
-    pub fn query_address(&self) -> &Address { &self.query_address }
-    pub fn query_operation_id(&self) -> &str { &self.query_operation_id }
-    pub fn attempted(&self) -> FileFenceRequest { self.attempted }
-    pub fn native(&self) -> &FileFenceResult { &self.native }
+    pub fn registration(&self) -> &Address {
+        &self.registration
+    }
+    pub fn query_address(&self) -> &Address {
+        &self.query_address
+    }
+    pub fn query_operation_id(&self) -> &str {
+        &self.query_operation_id
+    }
+    pub fn attempted(&self) -> FileFenceRequest {
+        self.attempted
+    }
+    pub fn native(&self) -> &FileFenceResult {
+        &self.native
+    }
 }
 
 impl PublicationTower {
@@ -65,7 +75,11 @@ impl PublicationTower {
         if request.address != self.mount {
             return self.refusal(&request, ReasonCode::MissingRequiredObservation, false);
         }
-        let ReadArguments::Fence { operation, expected } = &request.arguments else {
+        let ReadArguments::Fence {
+            operation,
+            expected,
+        } = &request.arguments
+        else {
             return self.refusal(&request, ReasonCode::IntegrityFailure, false);
         };
         if expected.scope != self.scope
@@ -82,12 +96,12 @@ impl PublicationTower {
         let native = port.fence(attempted);
         let reason = match &native {
             Ok(ActorKnowledge::Known { .. }) => None,
-            Ok(ActorKnowledge::Unknown { reason: ActorUnknownReason::ControllerUnavailable }) => {
-                Some(ReasonCode::LowerLayerUnverified)
-            }
-            Ok(ActorKnowledge::Withheld { authority_required: "supervisor_fence" }) => {
-                Some(ReasonCode::DeniedByPolicy)
-            }
+            Ok(ActorKnowledge::Unknown {
+                reason: ActorUnknownReason::ControllerUnavailable,
+            }) => Some(ReasonCode::LowerLayerUnverified),
+            Ok(ActorKnowledge::Withheld {
+                authority_required: "supervisor_fence",
+            }) => Some(ReasonCode::DeniedByPolicy),
             Err(FileFenceError::Capacity) => Some(ReasonCode::BudgetExhausted),
             Err(FileFenceError::Unsupported) => Some(ReasonCode::CapabilityUnsupported),
             Err(FileFenceError::StalePredecessor) => Some(ReasonCode::StaleGeneration),
@@ -104,7 +118,10 @@ impl PublicationTower {
         // No automatic retry after transport/owner loss. Exact same-grant
         // retries retain the original native result without another mutation.
         self.bounded_response(self.response(
-            &request, PublicationResult::Fence(linked), reason, false,
+            &request,
+            PublicationResult::Fence(linked),
+            reason,
+            false,
         ))
     }
 }

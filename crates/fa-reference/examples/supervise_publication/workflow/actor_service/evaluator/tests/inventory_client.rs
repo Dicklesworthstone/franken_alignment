@@ -51,10 +51,7 @@ impl Write for CheckedOutput {
 }
 
 fn args(profile: &Path, selection: &[&str]) -> Vec<String> {
-    let mut result = vec![
-        "evaluator-case".to_owned(),
-        profile.display().to_string(),
-    ];
+    let mut result = vec!["evaluator-case".to_owned(), profile.display().to_string()];
     result.extend(selection.iter().map(|value| (*value).to_owned()));
     result
 }
@@ -271,7 +268,10 @@ fn pending_inventory_allows_clock_and_unfinished_review_changes_but_keeps_its_in
     assert_eq!(pages.len(), 2);
     assert_eq!(rounds(&pages), (101..=117).collect::<Vec<_>>());
     let basis = |index: usize| pages[index].get("knowledge").unwrap().get("basis").unwrap();
-    assert_eq!(number(basis(0), "evaluation_revision"), number(basis(1), "evaluation_revision"));
+    assert_eq!(
+        number(basis(0), "evaluation_revision"),
+        number(basis(1), "evaluation_revision")
+    );
     assert!(number(basis(1), "journal_revision") > number(basis(0), "journal_revision"));
     assert_eq!(number(value(&pages[0]), "unfinished_reviews"), 0);
     assert_eq!(number(value(&pages[1]), "unfinished_reviews"), 1);
@@ -349,15 +349,24 @@ fn pending_inventory_stops_at_new_applied_cases_or_labels_including_before_its_c
         assert_eq!(rounds(&pages[..1]), (101..=116).collect::<Vec<_>>());
         let unknown = pages[1].get("knowledge").unwrap();
         assert_eq!(unknown.get("state").unwrap().as_str(), Some("unknown"));
-        assert_eq!(unknown.get("reason").unwrap().as_str(), Some("evaluation_revision_changed"));
+        assert_eq!(
+            unknown.get("reason").unwrap().as_str(),
+            Some("evaluation_revision_changed")
+        );
         assert!(unknown.get("value").is_none());
         assert_eq!(service.candidates, 2);
         assert_eq!(fixture.image(), changed.unwrap());
         assert_eq!(fixture.config.source.status().read_attempts, 0);
         let host = fixture.driver.supervisor().host().unwrap();
         assert_eq!(host.inspect().executions, 0);
-        assert_eq!(host.credibility_report().unwrap().pending_cases, if label_before_cursor { 16 } else { 18 });
-        assert_eq!(host.andon_ledger().unwrap().windows()[&1].false_stops, u64::from(label_before_cursor));
+        assert_eq!(
+            host.credibility_report().unwrap().pending_cases,
+            if label_before_cursor { 16 } else { 18 }
+        );
+        assert_eq!(
+            host.andon_ledger().unwrap().windows()[&1].false_stops,
+            u64::from(label_before_cursor)
+        );
     }
 }
 
@@ -388,7 +397,10 @@ fn explicit_page_and_candidate_bounds_return_partial_prefix_without_connecting_a
         }));
         let pages = pages(&output);
         assert_eq!(pages.len(), 1);
-        assert_eq!(value(&pages[0]).get("complete").unwrap().as_bool(), Some(false));
+        assert_eq!(
+            value(&pages[0]).get("complete").unwrap().as_bool(),
+            Some(false)
+        );
         assert_eq!(number(value(&pages[0]), "next_after_round"), 116);
         assert_eq!(service.candidates, 1);
         assert_read_only(&fixture, &before, 17);
@@ -407,7 +419,10 @@ fn default_single_page_remains_explicitly_partial_without_enabling_a_walk() {
     result.unwrap();
     let pages = pages(&output);
     assert_eq!(pages.len(), 1);
-    assert_eq!(value(&pages[0]).get("complete").unwrap().as_bool(), Some(false));
+    assert_eq!(
+        value(&pages[0]).get("complete").unwrap().as_bool(),
+        Some(false)
+    );
     assert_eq!(service.candidates, 1);
     assert_read_only(&fixture, &before, 17);
 }
@@ -469,7 +484,16 @@ fn original_stop_between_flushed_pages_ends_the_walk_without_claiming_absence() 
     assert!(!value(&pages[0]).get("next_after").unwrap().is_null());
     assert_eq!(service.candidates, 1);
     assert_eq!(fixture.image(), stopped.unwrap());
-    assert_eq!(fixture.driver.supervisor().host().unwrap().inspect().executions, 0);
+    assert_eq!(
+        fixture
+            .driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .inspect()
+            .executions,
+        0
+    );
 }
 
 #[test]
@@ -526,8 +550,7 @@ fn inventory_cli_bounds_and_closed_selection_are_checked_before_profile_io() {
     let fixture = Fixture::new();
     let missing = fixture.root.0.join("missing-inventory-profile.json");
     let mut output = Vec::new();
-    let missing_error =
-        client::command(&args(&missing, &["--pending"]), &mut output).unwrap_err();
+    let missing_error = client::command(&args(&missing, &["--pending"]), &mut output).unwrap_err();
     for selection in [
         vec!["--pending", "--max-pages", "1"],
         vec!["--pending", "--max-pages", "32"],
@@ -559,8 +582,27 @@ fn inventory_cli_bounds_and_closed_selection_are_checked_before_profile_io() {
         vec!["--list", "1", "--max-pages"],
         vec!["--max-pages", "2", "--pending"],
         vec!["--pending", "--max-pages", "2", "--max-pages", "3"],
-        vec!["--pending", "--evaluation-revision", "1", "--after-round", "1", "--max-pages", "2"],
-        vec!["--list", "1", "--after", "1", "--at-journal", "1", "--at-evaluation", "1", "--max-pages", "2"],
+        vec![
+            "--pending",
+            "--evaluation-revision",
+            "1",
+            "--after-round",
+            "1",
+            "--max-pages",
+            "2",
+        ],
+        vec![
+            "--list",
+            "1",
+            "--after",
+            "1",
+            "--at-journal",
+            "1",
+            "--at-evaluation",
+            "1",
+            "--max-pages",
+            "2",
+        ],
         vec!["--pending", "--max-pages", "2", "--after-round", "1"],
         vec!["101", "--max-pages", "2"],
     ] {

@@ -1,5 +1,8 @@
 //! Independent policy and guard selection for a historical Unknown disposition.
-use super::super::{Config, recovery_requirements::{Selection, governed_campaigns}};
+use super::super::{
+    Config,
+    recovery_requirements::{Selection, governed_campaigns},
+};
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileCampaignRequirement;
 use fa_reference::strict_json::Json;
 use std::path::Path;
@@ -29,15 +32,24 @@ mod tests {
         assert!(Selection::decode_with(DIRECT.as_bytes(), campaigns).is_ok());
         assert!(Selection::decode_with(DIRECT.as_bytes(), governed_campaigns).is_err());
         for wrong in [
-            DIRECT.replace("fa.native-abandonment-requirements/1", "fa.native-recovery-requirements/1"),
+            DIRECT.replace(
+                "fa.native-abandonment-requirements/1",
+                "fa.native-recovery-requirements/1",
+            ),
             DIRECT.replace(r#""campaigns":null,"#, ""),
-            DIRECT.replace(r#""campaigns":null"#, r#""campaigns":{"cases":16,"input_bytes":1048576,"max_campaigns":4}"#),
+            DIRECT.replace(
+                r#""campaigns":null"#,
+                r#""campaigns":{"cases":16,"input_bytes":1048576,"max_campaigns":4}"#,
+            ),
             DIRECT.replace(r#""identity":null"#, r#""identity":{}"#),
             DIRECT.replace(r#""authority_epoch":1"#, r#""authority_epoch":1,"extra":2"#),
             DIRECT.replace(r#""control_sequence":9,"#, ""),
             DIRECT.replace(r#""maximum":128"#, r#""maximum":128,"extra":0"#),
         ] {
-            assert!(Selection::decode_with(wrong.as_bytes(), campaigns).is_err(), "{wrong}");
+            assert!(
+                Selection::decode_with(wrong.as_bytes(), campaigns).is_err(),
+                "{wrong}"
+            );
         }
     }
 }

@@ -80,8 +80,7 @@ fn check_observer(
     if host.storage_failure().is_some() {
         return Err(JournalError::Unavailable);
     }
-    if !Rc::ptr_eq(&observer.issuer, &host.issuer)
-        || host.mediation_snapshot()?.accepted.is_some()
+    if !Rc::ptr_eq(&observer.issuer, &host.issuer) || host.mediation_snapshot()?.accepted.is_some()
     {
         return Err(Error::Binding.into());
     }
@@ -108,10 +107,13 @@ impl TopologyCheckpoint {
         else {
             return Err(Error::Stale.into());
         };
-        let stopped = host.events[..after].iter().rev().find_map(|event| match event {
-            Event::Core(BaseEvent::Stop(request)) => Some(*request),
-            _ => None,
-        });
+        let stopped = host.events[..after]
+            .iter()
+            .rev()
+            .find_map(|event| match event {
+                Event::Core(BaseEvent::Stop(request)) => Some(*request),
+                _ => None,
+            });
         if stopped.is_some() && !events.is_empty() {
             return Err(Error::Stale.into());
         }
@@ -120,14 +122,22 @@ impl TopologyCheckpoint {
         }
         match (interval, events) {
             (_, []) => {}
-            (Interval::Window(expected), [Event::Credibility(CredibilityEvent::AndonWindow(actual))]) => {
+            (
+                Interval::Window(expected),
+                [Event::Credibility(CredibilityEvent::AndonWindow(actual))],
+            ) => {
                 if *actual != expected {
                     return Err(Error::Binding.into());
                 }
             }
             (Interval::Promotion(_), [Event::Core(BaseEvent::Time(_))]) => {}
-            (Interval::Promotion(expected), [Event::Core(BaseEvent::Time(_)),
-                Event::Credibility(CredibilityEvent::Promote(actual))]) => {
+            (
+                Interval::Promotion(expected),
+                [
+                    Event::Core(BaseEvent::Time(_)),
+                    Event::Credibility(CredibilityEvent::Promote(actual)),
+                ],
+            ) => {
                 if actual != expected {
                     return Err(Error::Binding.into());
                 }

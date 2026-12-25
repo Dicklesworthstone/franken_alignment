@@ -16,8 +16,12 @@ fn independent_stop_after_rebind_wins_before_fresh_certification_with_partial_op
     let prior_epoch = Arc::new(AtomicU64::new(u64::MAX));
     let initial_checks = Arc::new(AtomicU64::new(0));
     let (entered_peer, rebound_peer, partial_peer, stopped_peer, epoch_peer, checks_peer) = (
-        Arc::clone(&entered), Arc::clone(&rebound), Arc::clone(&partial),
-        Arc::clone(&stopped), Arc::clone(&prior_epoch), Arc::clone(&initial_checks),
+        Arc::clone(&entered),
+        Arc::clone(&rebound),
+        Arc::clone(&partial),
+        Arc::clone(&stopped),
+        Arc::clone(&prior_epoch),
+        Arc::clone(&initial_checks),
     );
     let observer = thread::spawn(move || {
         let mut socket = connect(&remote);
@@ -44,8 +48,10 @@ fn independent_stop_after_rebind_wins_before_fresh_certification_with_partial_op
     });
     let mut stop = None;
     let outcome = command_with_clock(&case.args, None, || {
-        if stop.is_none() && entered.load(Ordering::Acquire)
-            && observed(&case.config, &case.recipe).control.ledger.epoch > prior_epoch.load(Ordering::Acquire)
+        if stop.is_none()
+            && entered.load(Ordering::Acquire)
+            && observed(&case.config, &case.recipe).control.ledger.epoch
+                > prior_epoch.load(Ordering::Acquire)
         {
             // Connect synchronously before returning to the next independent
             // Stop checkpoint. Its admitted session then pauses forward work
@@ -76,20 +82,38 @@ fn independent_stop_after_rebind_wins_before_fresh_certification_with_partial_op
         }
         ElapsedTick(1000)
     });
-    stop.expect("the actual rebind yielded to independent Stop").join().unwrap();
+    stop.expect("the actual rebind yielded to independent Stop")
+        .join()
+        .unwrap();
     observer.join().unwrap();
-    assert!(outcome.is_err(), "Stop cannot report a confirmed publication");
+    assert!(
+        outcome.is_err(),
+        "Stop cannot report a confirmed publication"
+    );
     let state = observed(&case.config, &case.recipe);
     assert!(state.stop.is_some());
-    assert_eq!((state.executions, state.control.ledger.charged, state.control.ledger.reserved), (0, 0, 0));
+    assert_eq!(
+        (
+            state.executions,
+            state.control.ledger.charged,
+            state.control.ledger.reserved
+        ),
+        (0, 0, 0)
+    );
     assert!(state.control.ledger.stages.is_empty());
     let saved = mediated_topology::checkpoint(&root, 1);
     assert_eq!(saved.expected().graph().spec().generation, 2);
     assert_eq!(saved.topology_bytes(), case.successor.as_bytes());
     assert!(!saved.available());
     assert_eq!(saved.work().checks, initial_checks.load(Ordering::Acquire));
-    assert_eq!(saved.work().reserved_read_bytes, saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES);
-    assert_eq!(saved.history_anchor(), &anchors::load(&root.0.join("history-1.bin")).unwrap());
+    assert_eq!(
+        saved.work().reserved_read_bytes,
+        saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES
+    );
+    assert_eq!(
+        saved.history_anchor(),
+        &anchors::load(&root.0.join("history-1.bin")).unwrap()
+    );
     assert!(!case.selected.settings.socket.exists());
     assert!(!case.actor.socket.exists());
 }

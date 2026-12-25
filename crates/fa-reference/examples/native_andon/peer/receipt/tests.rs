@@ -12,11 +12,18 @@ fn native(status: &str, retained: bool) -> Vec<u8> {
 
 #[test]
 fn exact_requests_round_trip_without_rewriting_assessment_bytes() {
-    let peer = peer(); let request = Request::prepare(&peer, LABEL).unwrap();
+    let peer = peer();
+    let request = Request::prepare(&peer, LABEL).unwrap();
     let accepted = Request::accept(&peer, request.wire()).unwrap();
     assert_eq!(accepted.parsed, request.parsed);
-    assert!(matches!(accepted.mutation(), mutations::Mutation::Assess { round: 101, .. }));
-    for (status, expected) in [("applied", Outcome::Applied), ("already_applied", Outcome::AlreadyApplied)] {
+    assert!(matches!(
+        accepted.mutation(),
+        mutations::Mutation::Assess { round: 101, .. }
+    ));
+    for (status, expected) in [
+        ("applied", Outcome::Applied),
+        ("already_applied", Outcome::AlreadyApplied),
+    ] {
         let reply = capture(&accepted, &native(status, true), true).unwrap();
         assert_eq!(validate(&request, &reply).unwrap(), expected);
     }
@@ -30,16 +37,31 @@ fn mediated_receipts_require_both_exports_at_the_same_acknowledged_revision() {
         .replacen("\"state\":", "\"topology_checkpoint_retained\":true,\"topology_checkpoint_revision\":\"12\",\"state\":", 1);
     let reply = capture(&request, body.as_bytes(), true).unwrap();
     assert_eq!(validate(&request, &reply).unwrap(), Outcome::Applied);
-    let incomplete = body.replace("\"topology_checkpoint_retained\":true", "\"topology_checkpoint_retained\":false");
+    let incomplete = body.replace(
+        "\"topology_checkpoint_retained\":true",
+        "\"topology_checkpoint_retained\":false",
+    );
     assert!(capture(&request, incomplete.as_bytes(), true).is_err());
     let reply = capture(&request, incomplete.as_bytes(), false).unwrap();
     assert_eq!(validate(&request, &reply).unwrap(), Outcome::Incomplete);
     for malformed in [
         body.replace("\"topology_checkpoint_retained\":true,", ""),
-        body.replace("\"topology_checkpoint_revision\":\"12\"", "\"topology_checkpoint_revision\":\"11\""),
-        body.replace("\"topology_checkpoint_revision\":\"12\"", "\"topology_checkpoint_revision\":null"),
-        body.replace("\"topology_checkpoint_retained\":true", "\"topology_checkpoint_retained\":\"true\""),
-        body.replace("fa.native-andon-mutation-result/2", "fa.native-andon-mutation-result/1"),
+        body.replace(
+            "\"topology_checkpoint_revision\":\"12\"",
+            "\"topology_checkpoint_revision\":\"11\"",
+        ),
+        body.replace(
+            "\"topology_checkpoint_revision\":\"12\"",
+            "\"topology_checkpoint_revision\":null",
+        ),
+        body.replace(
+            "\"topology_checkpoint_retained\":true",
+            "\"topology_checkpoint_retained\":\"true\"",
+        ),
+        body.replace(
+            "fa.native-andon-mutation-result/2",
+            "fa.native-andon-mutation-result/1",
+        ),
     ] {
         assert!(capture(&request, malformed.as_bytes(), false).is_err());
     }
@@ -47,13 +69,25 @@ fn mediated_receipts_require_both_exports_at_the_same_acknowledged_revision() {
 
 #[test]
 fn every_audience_component_is_checked_before_native_admission() {
-    let peer = peer(); let original = Request::prepare(&peer, LABEL).unwrap();
-    for field in ["tenant", "principal", "run", "branch", "authority", "deployment", "evaluator"] {
+    let peer = peer();
+    let original = Request::prepare(&peer, LABEL).unwrap();
+    for field in [
+        "tenant",
+        "principal",
+        "run",
+        "branch",
+        "authority",
+        "deployment",
+        "evaluator",
+    ] {
         let mut wrong = peer.clone();
         match field {
-            "tenant" => wrong.scope.tenant += 1, "principal" => wrong.scope.principal += 1,
-            "run" => wrong.scope.run += 1, "branch" => wrong.scope.branch += 1,
-            "authority" => wrong.scope.authority += 1, "deployment" => wrong.deployment += 1,
+            "tenant" => wrong.scope.tenant += 1,
+            "principal" => wrong.scope.principal += 1,
+            "run" => wrong.scope.run += 1,
+            "branch" => wrong.scope.branch += 1,
+            "authority" => wrong.scope.authority += 1,
+            "deployment" => wrong.deployment += 1,
             _ => wrong.evaluator_id += 1,
         }
         assert!(Request::accept(&wrong, original.wire()).is_err());
@@ -63,8 +97,11 @@ fn every_audience_component_is_checked_before_native_admission() {
 
 #[test]
 fn another_valid_assessment_cannot_satisfy_this_request() {
-    let peer = peer(); let original = Request::prepare(&peer, LABEL).unwrap();
-    let changed = std::str::from_utf8(LABEL).unwrap().replace("\"origin\":1", "\"origin\":2");
+    let peer = peer();
+    let original = Request::prepare(&peer, LABEL).unwrap();
+    let changed = std::str::from_utf8(LABEL)
+        .unwrap()
+        .replace("\"origin\":1", "\"origin\":2");
     let other = Request::prepare(&peer, changed.as_bytes()).unwrap();
     let response = capture(&other, &native("applied", true), true).unwrap();
     assert!(validate(&original, &response).is_err());
@@ -74,14 +111,22 @@ fn another_valid_assessment_cannot_satisfy_this_request() {
 #[test]
 fn refused_unknown_and_applied_incomplete_are_never_success() {
     let request = Request::prepare(&peer(), LABEL).unwrap();
-    for (body, expected) in [(native("refused", true), Outcome::Refused),
-        (Vec::new(), Outcome::Unconfirmed), (native("applied", false), Outcome::Incomplete),
-        (native("already_applied", true), Outcome::Incomplete)] {
+    for (body, expected) in [
+        (native("refused", true), Outcome::Refused),
+        (Vec::new(), Outcome::Unconfirmed),
+        (native("applied", false), Outcome::Incomplete),
+        (native("already_applied", true), Outcome::Incomplete),
+    ] {
         let response = capture(&request, &body, false).unwrap();
         let result = validate(&request, &response).unwrap();
-        assert_eq!(result, expected); assert!(!result.completed());
+        assert_eq!(result, expected);
+        assert!(!result.completed());
     }
-    for body in [Vec::new(), native("refused", true), native("applied", false)] {
+    for body in [
+        Vec::new(),
+        native("refused", true),
+        native("applied", false),
+    ] {
         assert!(capture(&request, &body, true).is_err());
     }
 }
@@ -89,12 +134,29 @@ fn refused_unknown_and_applied_incomplete_are_never_success() {
 #[test]
 fn junk_extra_fields_duplicate_keys_and_unbound_legacy_reports_refuse() {
     let request = Request::prepare(&peer(), LABEL).unwrap();
-    let reply = String::from_utf8(capture(&request, &native("applied", true), true).unwrap()).unwrap();
-    for changed in ["success".to_owned(), "{\"ok\":true}".to_owned(),
-        String::from_utf8(native("applied", true)).unwrap(), format!("{reply}{{}}"),
-        reply.replacen("\"native_completed\":true", "\"native_completed\":true,\"native_completed\":true", 1),
-        reply.replacen("\"native_completed\":true", "\"native_completed\":true,\"unexpected\":0", 1),
-        reply.replacen("fa.native-evaluator-receipt/1", "fa.native-evaluator-receipt/2", 1)] {
+    let reply =
+        String::from_utf8(capture(&request, &native("applied", true), true).unwrap()).unwrap();
+    for changed in [
+        "success".to_owned(),
+        "{\"ok\":true}".to_owned(),
+        String::from_utf8(native("applied", true)).unwrap(),
+        format!("{reply}{{}}"),
+        reply.replacen(
+            "\"native_completed\":true",
+            "\"native_completed\":true,\"native_completed\":true",
+            1,
+        ),
+        reply.replacen(
+            "\"native_completed\":true",
+            "\"native_completed\":true,\"unexpected\":0",
+            1,
+        ),
+        reply.replacen(
+            "fa.native-evaluator-receipt/1",
+            "fa.native-evaluator-receipt/2",
+            1,
+        ),
+    ] {
         assert!(validate(&request, changed.as_bytes()).is_err());
     }
 }
@@ -102,16 +164,25 @@ fn junk_extra_fields_duplicate_keys_and_unbound_legacy_reports_refuse() {
 #[test]
 fn native_state_schema_counters_and_acknowledgment_are_checked() {
     let request = Request::prepare(&peer(), LABEL).unwrap();
-    let reply = String::from_utf8(capture(&request, &native("applied", true), true).unwrap()).unwrap();
+    let reply =
+        String::from_utf8(capture(&request, &native("applied", true), true).unwrap()).unwrap();
     for changed in [
         reply.replace("\"operation\":\"assess\"", "\"operation\":\"promote\""),
         reply.replace("\"historical\":false", "\"historical\":true"),
         reply.replace("\"journal_revision\":\"12\"", "\"journal_revision\":\"10\""),
-        reply.replace("\"journal_revision\":\"12\"", "\"journal_revision\":\"012\""),
-        reply.replace("\"authority_epoch\":\"1\"", "\"authority_epoch\":\"18446744073709551616\""),
+        reply.replace(
+            "\"journal_revision\":\"12\"",
+            "\"journal_revision\":\"012\"",
+        ),
+        reply.replace(
+            "\"authority_epoch\":\"1\"",
+            "\"authority_epoch\":\"18446744073709551616\"",
+        ),
         reply.replace("\"status\":\"applied\"", "\"status\":\"refused\""),
         reply.replace("\"false_stops\":\"1\"", "\"false_stops\":\"0\""),
-    ] { assert!(validate(&request, changed.as_bytes()).is_err()); }
+    ] {
+        assert!(validate(&request, changed.as_bytes()).is_err());
+    }
 }
 
 #[test]

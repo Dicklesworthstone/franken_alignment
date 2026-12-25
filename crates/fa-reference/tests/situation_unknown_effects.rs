@@ -284,7 +284,14 @@ fn irrecoverably_unknown_is_a_permanent_visible_liability() {
 
 #[test]
 fn unrecognized_outcomes_cannot_be_mistaken_for_success() {
-    for class in ["", "CONFIRMED", "confirmed ", "success", "failed", "new-class"] {
+    for class in [
+        "",
+        "CONFIRMED",
+        "confirmed ",
+        "success",
+        "failed",
+        "new-class",
+    ] {
         let subject = attempt("subject", 1);
         let mut history = journal();
         dispatch(&mut history, 7, &subject);
@@ -312,10 +319,7 @@ fn missing_or_ambiguous_effect_subjects_never_create_known_history() {
     let evidence = Address::new(TENANT, Noun::Evidence, "related", Some(1)).unwrap();
     let first = attempt("first", 1);
     let second = attempt("second", 1);
-    for addresses in [
-        vec![evidence.clone()],
-        vec![first.clone(), second],
-    ] {
+    for addresses in [vec![evidence.clone()], vec![first.clone(), second]] {
         for kind in [
             JournalEventKind::Dispatch {
                 attempt_id: 7,
@@ -396,18 +400,18 @@ fn tower_situation_discloses_the_original_unknown_without_mutating_history() {
     let mut partial = CallerScope::full_tenant_access(TENANT);
     partial.allowed_planes.remove(&ResolverPlane::ControlLedger);
     let private = project_situation_for_scope(&direct, &partial);
-    assert!(!private.items.iter().any(|item| matches!(item, Knowledge::Known { .. })));
+    assert!(
+        !private
+            .items
+            .iter()
+            .any(|item| matches!(item, Knowledge::Known { .. }))
+    );
     assert_eq!(private.exact_at_control_seq, 0);
 
     let mut tower = TowerBuilder::new(history, snapshot_basis(3), TowerLimits::default(), 8)
         .unwrap()
         .build();
-    let access = TowerAccess::new(
-        CallerScope::full_tenant_access(TENANT),
-        true,
-        Vec::new(),
-        0,
-    );
+    let access = TowerAccess::new(CallerScope::full_tenant_access(TENANT), true, Vec::new(), 0);
     let request = TowerRequest::new(
         "inspect-original-liability",
         tower.domain_address().clone(),
@@ -418,7 +422,8 @@ fn tower_situation_discloses_the_original_unknown_without_mutating_history() {
     let Knowledge::Known {
         value: TowerValue::Situation(report),
         basis,
-    } = &response.result else {
+    } = &response.result
+    else {
         panic!("expected original situation: {response:?}");
     };
     assert_eq!(*basis, snapshot_basis(3));

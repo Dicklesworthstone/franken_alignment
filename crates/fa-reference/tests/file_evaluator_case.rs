@@ -138,10 +138,7 @@ fn recovery_preserves_the_case_but_retires_the_old_evaluator_role() {
     drop(host);
 
     let (host, _) = FileOversight::open(root.store(), profile()).unwrap();
-    assert_eq!(
-        host.evaluation_ticket(101).unwrap().case(),
-        original.case()
-    );
+    assert_eq!(host.evaluation_ticket(101).unwrap().case(), original.case());
     let revision = host.revision();
     let before = host.inspect();
     let bytes = persisted(&root);

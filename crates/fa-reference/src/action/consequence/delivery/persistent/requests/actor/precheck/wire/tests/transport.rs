@@ -1,8 +1,12 @@
+use super::super::{
+    FilePrecheckChannel, MAX_PRECHECK_FRAME_BYTES, PrecheckWireError, UnixPrecheckConnection,
+    decode_precheck_response,
+};
 use super::*;
-use super::super::{FilePrecheckChannel, MAX_PRECHECK_FRAME_BYTES, PrecheckWireError,
-    UnixPrecheckConnection, decode_precheck_response};
-use crate::action::consequence::oversight::actor_transport::{DriveBudget, DriveInterest,
-    DriveProgress, IoDirection, MAX_DRIVE_BYTES, MAX_DRIVE_FRAMES, MAX_DRIVE_IO_CALLS};
+use crate::action::consequence::oversight::actor_transport::{
+    DriveBudget, DriveInterest, DriveProgress, IoDirection, MAX_DRIVE_BYTES, MAX_DRIVE_FRAMES,
+    MAX_DRIVE_IO_CALLS,
+};
 use crate::action::consequence::oversight::actor_wire::{ChannelState, CloseReason};
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -10,7 +14,10 @@ use std::os::unix::net::UnixStream;
 fn connection(wire: FilePrecheckWire) -> (UnixPrecheckConnection, UnixStream) {
     let (server, client) = UnixStream::pair().unwrap();
     let channel = FilePrecheckChannel::new(wire, MAX_PRECHECK_FRAME_BYTES).unwrap();
-    (UnixPrecheckConnection::new(server, channel).unwrap(), client)
+    (
+        UnixPrecheckConnection::new(server, channel).unwrap(),
+        client,
+    )
 }
 
 fn received(client: &mut UnixStream) -> Vec<u8> {
@@ -45,9 +52,14 @@ fn invalid_drive_budgets_refuse_before_socket_or_buffered_work() {
                 _ => (&mut budget.io_calls, MAX_DRIVE_IO_CALLS),
             };
             *value = if too_large { maximum + 1 } else { 0 };
-            assert_eq!(connection.drive(budget), Err(if too_large {
-                PrecheckWireError::Capacity
-            } else { PrecheckWireError::MalformedRequest }));
+            assert_eq!(
+                connection.drive(budget),
+                Err(if too_large {
+                    PrecheckWireError::Capacity
+                } else {
+                    PrecheckWireError::MalformedRequest
+                })
+            );
             assert_eq!(connection.status(), original);
             assert_eq!(fixture.remaining_queries(), 2);
         }
@@ -55,8 +67,11 @@ fn invalid_drive_budgets_refuse_before_socket_or_buffered_work() {
     let report = connection.drive(DriveBudget::default()).unwrap();
     assert_eq!(report.progress.frames, 1);
     let bytes = received(&mut client);
-    known(decode_precheck_response(&bytes[..bytes.len() - 1], 1, 0).unwrap(),
-        FilePrecheckOutcome::PrecheckPassed, 1);
+    known(
+        decode_precheck_response(&bytes[..bytes.len() - 1], 1, 0).unwrap(),
+        FilePrecheckOutcome::PrecheckPassed,
+        1,
+    );
     assert_eq!(fixture.remaining_queries(), 1);
 }
 
@@ -66,20 +81,43 @@ fn buffered_pipeline_waits_for_output_and_flush_then_needs_no_readability_edge()
     let (mut connection, mut client) = connection(wire);
     let bytes = [frame(&request(1, b"ok")), frame(&request(2, b"blocked"))].concat();
     client.write_all(&bytes).unwrap();
-    let first = connection.drive(DriveBudget {
-        read_bytes: bytes.len(), write_bytes: 1, frames: 1, io_calls: 2,
-    }).unwrap();
-    assert_eq!((first.progress.frames, first.progress.written_bytes, first.progress.io_calls), (1, 1, 2));
+    let first = connection
+        .drive(DriveBudget {
+            read_bytes: bytes.len(),
+            write_bytes: 1,
+            frames: 1,
+            io_calls: 2,
+        })
+        .unwrap();
+    assert_eq!(
+        (
+            first.progress.frames,
+            first.progress.written_bytes,
+            first.progress.io_calls
+        ),
+        (1, 1, 2)
+    );
     assert_eq!(first.status.interest(), DriveInterest::Writable);
     assert!(first.status.buffered_input_bytes > 0);
     assert_eq!(fixture.remaining_queries(), 2);
-    let written = connection.drive(DriveBudget { io_calls: 1, ..DriveBudget::default() }).unwrap();
+    let written = connection
+        .drive(DriveBudget {
+            io_calls: 1,
+            ..DriveBudget::default()
+        })
+        .unwrap();
     assert_eq!(written.progress.frames, 0);
     assert_eq!(written.status.channel, ChannelState::ReplyReady);
     assert_eq!(written.status.pending_output_bytes, 0);
     assert_eq!(written.status.interest(), DriveInterest::LocalWork);
     assert_eq!(fixture.remaining_queries(), 2);
-    let flushed = connection.drive(DriveBudget { frames: 1, io_calls: 1, ..DriveBudget::default() }).unwrap();
+    let flushed = connection
+        .drive(DriveBudget {
+            frames: 1,
+            io_calls: 1,
+            ..DriveBudget::default()
+        })
+        .unwrap();
     assert_eq!(flushed.progress.frames, 1);
     assert_eq!(flushed.progress.read_bytes, 0);
     assert_eq!(flushed.progress.io_calls, 1);
@@ -90,8 +128,16 @@ fn buffered_pipeline_waits_for_output_and_flush_then_needs_no_readability_edge()
     let lines: Vec<_> = bytes.split(|byte| *byte == b'\n').collect();
     assert_eq!(lines.len(), 3);
     assert!(lines[2].is_empty());
-    known(decode_precheck_response(lines[0], 1, 0).unwrap(), FilePrecheckOutcome::PrecheckPassed, 1);
-    known(decode_precheck_response(lines[1], 2, 0).unwrap(), FilePrecheckOutcome::DeniedByPolicy, 2);
+    known(
+        decode_precheck_response(lines[0], 1, 0).unwrap(),
+        FilePrecheckOutcome::PrecheckPassed,
+        1,
+    );
+    known(
+        decode_precheck_response(lines[1], 2, 0).unwrap(),
+        FilePrecheckOutcome::DeniedByPolicy,
+        2,
+    );
     assert_eq!(connection.status().interest(), DriveInterest::Readable);
 }
 
@@ -110,13 +156,19 @@ fn partial_input_eof_cannot_evaluate_and_would_block_preserves_fragments() {
     let report = connection.drive(DriveBudget::default()).unwrap();
     assert_eq!(report.progress.frames, 1);
     let bytes = received(&mut client);
-    known(decode_precheck_response(&bytes[..bytes.len() - 1], 4, 0).unwrap(),
-        FilePrecheckOutcome::PrecheckPassed, 4);
+    known(
+        decode_precheck_response(&bytes[..bytes.len() - 1], 4, 0).unwrap(),
+        FilePrecheckOutcome::PrecheckPassed,
+        4,
+    );
     client.write_all(b"{").unwrap();
     client.shutdown(std::net::Shutdown::Write).unwrap();
     let report = connection.drive(DriveBudget::default()).unwrap();
     assert_eq!(report.progress.frames, 0);
-    assert_eq!(report.status.channel, ChannelState::Closed(CloseReason::TruncatedFrame));
+    assert_eq!(
+        report.status.channel,
+        ChannelState::Closed(CloseReason::TruncatedFrame)
+    );
     assert_eq!(fixture.remaining_queries(), 1);
     assert_eq!(connection.into_session().remaining_exchanges(), 1);
 }
@@ -134,11 +186,19 @@ fn lost_reply_latches_failure_and_keeps_parser_and_native_work_spent() {
     let mut staged = None;
     let mut entered = 0;
     for _ in 0..=request_bytes.len() {
-        let report = connection.drive(DriveBudget { io_calls: 1, ..DriveBudget::default() }).unwrap();
+        let report = connection
+            .drive(DriveBudget {
+                io_calls: 1,
+                ..DriveBudget::default()
+            })
+            .unwrap();
         assert_eq!(report.progress.written_bytes, 0);
         entered += report.progress.frames;
         assert!(entered <= 1);
-        if entered == 1 { staged = Some(report); break; }
+        if entered == 1 {
+            staged = Some(report);
+            break;
+        }
     }
     let staged = staged.expect("complete queued request entered within its byte bound");
     assert_eq!(staged.progress.frames, 1);
@@ -164,8 +224,14 @@ fn lost_reply_latches_failure_and_keeps_parser_and_native_work_spent() {
     let retried = connection.drive(DriveBudget::default()).unwrap();
     assert_eq!(retried.progress.frames, 1);
     assert_eq!(fixture.remaining_queries(), 0);
-    assert_eq!(retried.status.channel, ChannelState::Closed(CloseReason::ExchangeLimit));
+    assert_eq!(
+        retried.status.channel,
+        ChannelState::Closed(CloseReason::ExchangeLimit)
+    );
     let bytes = received(&mut client);
-    known(decode_precheck_response(&bytes[..bytes.len() - 1], 8, 0).unwrap(),
-        FilePrecheckOutcome::PrecheckPassed, 8);
+    known(
+        decode_precheck_response(&bytes[..bytes.len() - 1], 8, 0).unwrap(),
+        FilePrecheckOutcome::PrecheckPassed,
+        8,
+    );
 }

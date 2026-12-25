@@ -54,7 +54,10 @@ fn governed_joint_creation_admits_both_paid_grants_before_assets_and_requires_ea
         ElapsedTick(u64::MAX)
     })
     .unwrap_err();
-    assert_eq!(clock_reads, 1, "complete dual-grant selection refused: {error}");
+    assert_eq!(
+        clock_reads, 1,
+        "complete dual-grant selection refused: {error}"
+    );
     no_live_custody(&root, &config);
 
     let admitted = block_first_asset(&root);
@@ -181,8 +184,14 @@ fn governed_joint_recovery_admits_both_grants_without_replacing_retained_custody
         let refused = preflight_error(&args);
         assert!(refused.contains(expected), "case {case}: {refused}");
         assert_ne!(refused, admitted, "case {case} reached numerical assets");
-        assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), canonical);
-        assert_eq!(fs::read(&staged).unwrap(), b"preserve original dual-grant staging");
+        assert_eq!(
+            fs::read(config.store.join("delivery.bin")).unwrap(),
+            canonical
+        );
+        assert_eq!(
+            fs::read(&staged).unwrap(),
+            b"preserve original dual-grant staging"
+        );
         assert_eq!(fs::read(&anchor).unwrap(), archive);
         assert!(!root.0.join("final.anchor").exists());
         assert!(!root.0.join("evaluator.sock").exists());
@@ -191,8 +200,14 @@ fn governed_joint_recovery_admits_both_grants_without_replacing_retained_custody
     fs::write(&accounting, &joint).unwrap();
     fs::write(&operator, &complete_operator).unwrap();
     assert_eq!(preflight_error(&args), admitted);
-    assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), canonical);
-    assert_eq!(fs::read(&staged).unwrap(), b"preserve original dual-grant staging");
+    assert_eq!(
+        fs::read(config.store.join("delivery.bin")).unwrap(),
+        canonical
+    );
+    assert_eq!(
+        fs::read(&staged).unwrap(),
+        b"preserve original dual-grant staging"
+    );
     assert_eq!(fs::read(&anchor).unwrap(), archive);
     assert!(!root.0.join("final.anchor").exists());
     assert!(!root.0.join("evaluator.sock").exists());

@@ -227,10 +227,16 @@ fn learned_source_abandonment_needs_a_control_mount_and_its_own_numerical_reserv
     assert_eq!(grant.remaining_numerical_replay_events(), Some(total));
     let wire = encode_request(&command).unwrap();
     let completed = facade.exchange(&access(true, true), wire.as_bytes());
-    assert_eq!(receipt(&completed).stage(), ActionState::IrrecoverablyUnknown);
+    assert_eq!(
+        receipt(&completed).stage(),
+        ActionState::IrrecoverablyUnknown
+    );
     assert_eq!(receipt(&completed).before(), plan(&proposed).basis());
     assert_eq!(receipt(&completed).before_stage(), ActionState::Unknown);
-    assert_eq!(receipt(&completed).charged_units(), keys.action.spec().units);
+    assert_eq!(
+        receipt(&completed).charged_units(),
+        keys.action.spec().units
+    );
     assert_eq!(supervisor.host().unwrap().inspect().executions, 0);
     assert_eq!(
         supervisor.host().unwrap().inspect().control.ledger.charged,
@@ -270,10 +276,19 @@ fn learned_source_abandonment_needs_a_control_mount_and_its_own_numerical_reserv
     // disposition into a confirmed stream receipt or a new source release.
     for release in [LearnedTextRelease::Message, LearnedTextRelease::Finish] {
         support::observe(&mut supervisor);
-        assert!(actor.submit(REQUEST + 1, release, ElapsedTick(100)).is_err());
+        assert!(
+            actor
+                .submit(REQUEST + 1, release, ElapsedTick(100))
+                .is_err()
+        );
         assert_eq!(image(&root), committed);
         assert_eq!(
-            supervisor.host().unwrap().stream_snapshot().unwrap().pending,
+            supervisor
+                .host()
+                .unwrap()
+                .stream_snapshot()
+                .unwrap()
+                .pending,
             original_stream.pending
         );
     }

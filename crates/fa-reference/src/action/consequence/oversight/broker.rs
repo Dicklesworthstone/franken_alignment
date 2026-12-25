@@ -83,7 +83,11 @@ impl OversightBroker {
     /// Original applied evidence, not a caller-supplied replay or a reconstructed
     /// authority key. The bounded owner retains only successful applications.
     pub(crate) fn latest_applied_review(&self, attempt: u64) -> Option<&PolicyReceipt> {
-        self.delivery.controller().review_receipts().iter().rev()
+        self.delivery
+            .controller()
+            .review_receipts()
+            .iter()
+            .rev()
             .find(|receipt| receipt.control.attempt == attempt)
     }
 
@@ -95,13 +99,17 @@ impl OversightBroker {
         self.started_rounds.len()
     }
 
-    pub(crate) fn narrow_targets(&mut self, sequence: u64, epoch: u64,
-        retained: crate::action::consequence::gate::TargetCeiling)
-        -> Result<crate::action::consequence::gate::TargetNarrowReceipt, Error>
-    {
+    pub(crate) fn narrow_targets(
+        &mut self,
+        sequence: u64,
+        epoch: u64,
+        retained: crate::action::consequence::gate::TargetCeiling,
+    ) -> Result<crate::action::consequence::gate::TargetNarrowReceipt, Error> {
         let receipt = self.delivery.narrow_targets(sequence, epoch, retained)?;
         for id in &receipt.cancelled {
-            if let Some(input) = self.inputs.get_mut(id) { input.approved = None; }
+            if let Some(input) = self.inputs.get_mut(id) {
+                input.approved = None;
+            }
         }
         Ok(receipt)
     }

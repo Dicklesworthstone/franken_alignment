@@ -1,18 +1,18 @@
 //! Bounded, supervisor-only situation pages from one ORIGINAL publication cut.
 //! Inspection never obtains a live owner, refreshes evidence, fences or sends.
-mod learned;
 pub mod changes;
-mod forecast;
 pub mod fleet;
+mod forecast;
+mod learned;
 
 pub use forecast::FileSituationForecast;
 
-use super::{Event, FileOversight, FileOversightProfile, JournalError, Machine, journal, storage};
 use super::super::guarded::anchored::FileHistoryAnchor;
+use super::{Event, FileOversight, FileOversightProfile, JournalError, Machine, journal, storage};
+use crate::Error;
+use crate::action::consequence::oversight::actor::Knowledge;
 use crate::action::{ActionState, ElapsedTick, ResolvedTarget, Scope};
 use crate::address::{Address, AddressKind};
-use crate::action::consequence::oversight::actor::Knowledge;
-use crate::Error;
 use std::{fmt, path::Path, rc::Rc};
 
 pub const MAX_SITUATION_PAGE_ATTEMPTS: usize = 64;
@@ -20,7 +20,10 @@ pub const MAX_SITUATION_REPLAY_EVENTS: usize = 64;
 
 /// Which historical cut was inspected, not a durability or authenticity grade.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileSituationOrigin { AcknowledgedOwner, CanonicalImage }
+pub enum FileSituationOrigin {
+    AcknowledgedOwner,
+    CanonicalImage,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileSituationBasis {
@@ -80,10 +83,15 @@ pub struct FileSituationAttempt {
 /// Continuation DATA branded to one immutable capture, not a live capability.
 /// Even an equal-revision fork or separately recaptured owner cannot accept it.
 #[derive(Clone)]
-pub struct FileSituationPageToken { capture: Rc<()>, next: usize }
+pub struct FileSituationPageToken {
+    capture: Rc<()>,
+    next: usize,
+}
 impl fmt::Debug for FileSituationPageToken {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FileSituationPageToken").field("next", &self.next).finish_non_exhaustive()
+        f.debug_struct("FileSituationPageToken")
+            .field("next", &self.next)
+            .finish_non_exhaustive()
     }
 }
 
@@ -115,33 +123,50 @@ pub struct FileSituation {
 }
 impl fmt::Debug for FileSituation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FileSituation").field("basis", &self.basis)
-            .field("summary", &self.summary).finish_non_exhaustive()
+        f.debug_struct("FileSituation")
+            .field("basis", &self.basis)
+            .field("summary", &self.summary)
+            .finish_non_exhaustive()
     }
 }
 impl FileSituation {
     /// Unresolved outcomes first, then pending work, then confirmed/denied/
     /// cancelled outcomes; IDs break ties. This is lifecycle triage, not a
     /// learned/planner estimate of information gain or a safe-next-action grant.
-    pub fn page(&self, continuation: Option<&FileSituationPageToken>, limit: usize)
-        -> Result<FileSituationObservation, JournalError>
-    {
-        if limit == 0 { return Err(Error::InvalidInput.into()); }
-        if limit > MAX_SITUATION_PAGE_ATTEMPTS { return Err(Error::Limit.into()); }
+    pub fn page(
+        &self,
+        continuation: Option<&FileSituationPageToken>,
+        limit: usize,
+    ) -> Result<FileSituationObservation, JournalError> {
+        if limit == 0 {
+            return Err(Error::InvalidInput.into());
+        }
+        if limit > MAX_SITUATION_PAGE_ATTEMPTS {
+            return Err(Error::Limit.into());
+        }
         let offset = match continuation {
             Some(token) if Rc::ptr_eq(&token.capture, &self.capture) => token.next,
             Some(_) => return Err(Error::Binding.into()),
             None => 0,
         };
-        if offset > self.attempts.len() { return Err(Error::Binding.into()); }
+        if offset > self.attempts.len() {
+            return Err(Error::Binding.into());
+        }
         let end = offset.saturating_add(limit).min(self.attempts.len());
         let next = (end < self.attempts.len()).then(|| FileSituationPageToken {
-            capture: Rc::clone(&self.capture), next: end,
+            capture: Rc::clone(&self.capture),
+            next: end,
         });
-        Ok(Knowledge::Known { value: FileSituationPage {
-            summary: self.summary, forecast: self.forecast.clone(),
-            attempts: self.attempts[offset..end].to_vec(), offset, next,
-        }, basis: self.basis })
+        Ok(Knowledge::Known {
+            value: FileSituationPage {
+                summary: self.summary,
+                forecast: self.forecast.clone(),
+                attempts: self.attempts[offset..end].to_vec(),
+                offset,
+                next,
+            },
+            basis: self.basis,
+        })
     }
 
     fn capture(
@@ -155,9 +180,14 @@ impl FileSituation {
         let forecast = FileSituationForecast::capture(machine, snapshot.revision)?;
         let control = &snapshot.control;
         let ledger = &control.ledger;
-        let total = ledger.available.checked_add(ledger.reserved)
-            .and_then(|sum| sum.checked_add(ledger.charged)).ok_or(Error::Overflow)?;
-        if total != profile.delivery.total { return Err(Error::Binding.into()); }
+        let total = ledger
+            .available
+            .checked_add(ledger.reserved)
+            .and_then(|sum| sum.checked_add(ledger.charged))
+            .ok_or(Error::Overflow)?;
+        if total != profile.delivery.total {
+            return Err(Error::Binding.into());
+        }
         // Build once from this same immutable machine. Looking up each row in
         // the live request book later would mix cuts; scanning it per row would
         // multiply work by the number of retained requests.
@@ -169,12 +199,21 @@ impl FileSituation {
             return Err(Error::Binding.into());
         }
         let mut summary = FileSituationSummary {
-            total_units: total, available_units: ledger.available, reserved_units: ledger.reserved,
-            charged_units: ledger.charged, policy_epoch: ledger.epoch,
-            dispatcher_epoch: snapshot.dispatcher_epoch, suspended: control.suspended,
-            stop_recorded: snapshot.stop.is_some(), executions: snapshot.executions,
-            attempts: ledger.stages.len(), retained_requests: machine.requests.len(), pending_attempts: 0, unresolved_attempts: 0,
-            irrecoverably_unknown_attempts: 0, terminal_attempts: 0,
+            total_units: total,
+            available_units: ledger.available,
+            reserved_units: ledger.reserved,
+            charged_units: ledger.charged,
+            policy_epoch: ledger.epoch,
+            dispatcher_epoch: snapshot.dispatcher_epoch,
+            suspended: control.suspended,
+            stop_recorded: snapshot.stop.is_some(),
+            executions: snapshot.executions,
+            attempts: ledger.stages.len(),
+            retained_requests: machine.requests.len(),
+            pending_attempts: 0,
+            unresolved_attempts: 0,
+            irrecoverably_unknown_attempts: 0,
+            terminal_attempts: 0,
         };
         let mut attempts = Vec::with_capacity(ledger.stages.len());
         for (&attempt, &stage) in &ledger.stages {
@@ -187,32 +226,62 @@ impl FileSituation {
             if stage == ActionState::IrrecoverablyUnknown {
                 summary.irrecoverably_unknown_attempts += 1;
             }
-            let address = Address::new(profile.delivery.scope.tenant, AddressKind::Attempt, attempt, None)?;
-            attempts.push(FileSituationAttempt { address, attempt,
-                external_request: requests.get(&attempt).copied(), stage,
-                target: action.target.ok_or(Error::Incomplete)?, units: action.units,
-                payload_bytes: action.payload.len(), proposal_policy_epoch: action.policy_epoch,
-                deadline: action.deadline });
+            let address = Address::new(
+                profile.delivery.scope.tenant,
+                AddressKind::Attempt,
+                attempt,
+                None,
+            )?;
+            attempts.push(FileSituationAttempt {
+                address,
+                attempt,
+                external_request: requests.get(&attempt).copied(),
+                stage,
+                target: action.target.ok_or(Error::Incomplete)?,
+                units: action.units,
+                payload_bytes: action.payload.len(),
+                proposal_policy_epoch: action.policy_epoch,
+                deadline: action.deadline,
+            });
         }
         attempts.sort_unstable_by_key(|row| (priority(row.stage), row.attempt));
-        Ok(Self { capture: Rc::new(()), basis: FileSituationBasis {
-            scope: profile.delivery.scope, journal_revision: snapshot.revision,
-            control_sequence: control.sequence, recorded_at: ledger.elapsed, origin, anchored_through,
-        }, summary, forecast, attempts })
+        Ok(Self {
+            capture: Rc::new(()),
+            basis: FileSituationBasis {
+                scope: profile.delivery.scope,
+                journal_revision: snapshot.revision,
+                control_sequence: control.sequence,
+                recorded_at: ledger.elapsed,
+                origin,
+                anchored_through,
+            },
+            summary,
+            forecast,
+            attempts,
+        })
     }
 }
 
 fn priority(stage: ActionState) -> u8 {
     match stage {
         ActionState::Dispatching | ActionState::Unknown | ActionState::IrrecoverablyUnknown => 0,
-        ActionState::Proposed | ActionState::Prepared | ActionState::Reviewing | ActionState::Authorized => 1,
-        ActionState::Confirmed | ActionState::Denied | ActionState::Cancelled
-            | ActionState::ConfirmedNotExecuted => 2,
+        ActionState::Proposed
+        | ActionState::Prepared
+        | ActionState::Reviewing
+        | ActionState::Authorized => 1,
+        ActionState::Confirmed
+        | ActionState::Denied
+        | ActionState::Cancelled
+        | ActionState::ConfirmedNotExecuted => 2,
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileSituationReplayStatus { Reading, Ready, Failed }
+pub enum FileSituationReplayStatus {
+    Reading,
+    Ready,
+    Failed,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileSituationReplayProgress {
     pub status: FileSituationReplayStatus,
@@ -239,26 +308,49 @@ pub struct FileSituationReplay {
 }
 impl fmt::Debug for FileSituationReplay {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FileSituationReplay").field("progress", &self.progress()).finish_non_exhaustive()
+        f.debug_struct("FileSituationReplay")
+            .field("progress", &self.progress())
+            .finish_non_exhaustive()
     }
 }
 impl FileSituationReplay {
-    fn new(profile: &FileOversightProfile, events: Vec<Event>, anchored_through: Option<u64>)
-        -> Result<Self, JournalError>
-    {
+    fn new(
+        profile: &FileOversightProfile,
+        events: Vec<Event>,
+        anchored_through: Option<u64>,
+    ) -> Result<Self, JournalError> {
         let machine = Machine::new(profile)?;
-        let status = if events.is_empty() { FileSituationReplayStatus::Ready }
-            else { FileSituationReplayStatus::Reading };
-        Ok(Self { profile: profile.clone(), events, machine, position: 0, status, anchored_through })
+        let status = if events.is_empty() {
+            FileSituationReplayStatus::Ready
+        } else {
+            FileSituationReplayStatus::Reading
+        };
+        Ok(Self {
+            profile: profile.clone(),
+            events,
+            machine,
+            position: 0,
+            status,
+            anchored_through,
+        })
     }
     pub fn progress(&self) -> FileSituationReplayProgress {
-        FileSituationReplayProgress { status: self.status, checked_events: self.position,
-            total_events: self.events.len() }
+        FileSituationReplayProgress {
+            status: self.status,
+            checked_events: self.position,
+            total_events: self.events.len(),
+        }
     }
     pub fn advance(&mut self, events: usize) -> Result<FileSituationReplayProgress, JournalError> {
-        if events > MAX_SITUATION_REPLAY_EVENTS { return Err(Error::Limit.into()); }
-        if self.status == FileSituationReplayStatus::Failed { return Err(JournalError::Unavailable); }
-        if events == 0 || self.status == FileSituationReplayStatus::Ready { return Ok(self.progress()); }
+        if events > MAX_SITUATION_REPLAY_EVENTS {
+            return Err(Error::Limit.into());
+        }
+        if self.status == FileSituationReplayStatus::Failed {
+            return Err(JournalError::Unavailable);
+        }
+        if events == 0 || self.status == FileSituationReplayStatus::Ready {
+            return Ok(self.progress());
+        }
         // A failed original transition or caught unwind cannot resume a suspect
         // machine or export its prefix as a valid situation.
         self.status = FileSituationReplayStatus::Failed;
@@ -267,14 +359,22 @@ impl FileSituationReplay {
             self.machine.apply(&self.events[self.position])?;
             self.position += 1;
         }
-        self.status = if self.position == self.events.len() { FileSituationReplayStatus::Ready }
-            else { FileSituationReplayStatus::Reading };
+        self.status = if self.position == self.events.len() {
+            FileSituationReplayStatus::Ready
+        } else {
+            FileSituationReplayStatus::Reading
+        };
         Ok(self.progress())
     }
     pub fn finish(self) -> Result<FileSituation, JournalError> {
         match self.status {
-            FileSituationReplayStatus::Ready => FileSituation::capture(&self.profile, &self.machine,
-                self.events.len(), FileSituationOrigin::CanonicalImage, self.anchored_through),
+            FileSituationReplayStatus::Ready => FileSituation::capture(
+                &self.profile,
+                &self.machine,
+                self.events.len(),
+                FileSituationOrigin::CanonicalImage,
+                self.anchored_through,
+            ),
             FileSituationReplayStatus::Reading => Err(Error::Incomplete.into()),
             FileSituationReplayStatus::Failed => Err(JournalError::Unavailable),
         }
@@ -292,9 +392,16 @@ impl FileOversight {
     /// disk bytes. This reads no clock/source, consumes no snapshot and writes no
     /// journal event. The result never asserts that historical eligibility is live.
     pub fn situation(&self) -> Result<FileSituation, JournalError> {
-        if self.fault.is_some() { return Err(JournalError::Unavailable); }
-        FileSituation::capture(&self.profile, &self.machine, self.events.len(),
-            FileSituationOrigin::AcknowledgedOwner, None)
+        if self.fault.is_some() {
+            return Err(JournalError::Unavailable);
+        }
+        FileSituation::capture(
+            &self.profile,
+            &self.machine,
+            self.events.len(),
+            FileSituationOrigin::AcknowledgedOwner,
+            None,
+        )
     }
 
     /// Inspect one atomically read canonical image, even beside a live writer.
@@ -302,30 +409,41 @@ impl FileOversight {
     /// original events must replay; unsupported numerical recipes fail closed.
     /// An optional independently retained anchor checks exact prefix identity,
     /// not source authenticity or acknowledgement of any unanchored suffix.
-    pub fn begin_read_situation(directory: impl AsRef<Path>, profile: &FileOversightProfile,
-        anchor: Option<&FileHistoryAnchor>) -> Result<FileSituationReplay, JournalError>
-    {
+    pub fn begin_read_situation(
+        directory: impl AsRef<Path>,
+        profile: &FileOversightProfile,
+        anchor: Option<&FileHistoryAnchor>,
+    ) -> Result<FileSituationReplay, JournalError> {
         let events = read_events(directory.as_ref(), profile, anchor)?;
         FileSituationReplay::new(profile, events, anchor.map(FileHistoryAnchor::revision))
     }
 
-    pub fn read_situation(directory: impl AsRef<Path>, profile: &FileOversightProfile,
-        anchor: Option<&FileHistoryAnchor>) -> Result<FileSituation, JournalError>
-    {
+    pub fn read_situation(
+        directory: impl AsRef<Path>,
+        profile: &FileOversightProfile,
+        anchor: Option<&FileHistoryAnchor>,
+    ) -> Result<FileSituation, JournalError> {
         Self::begin_read_situation(directory, profile, anchor)?.complete()
     }
 }
 
 // One bounded canonical image supplies both independent-prefix checking and
 // every later transition. Recipe binding must not reopen a different image.
-fn read_events(directory: &Path, profile: &FileOversightProfile,
-    anchor: Option<&FileHistoryAnchor>) -> Result<Vec<Event>, JournalError>
-{
+fn read_events(
+    directory: &Path,
+    profile: &FileOversightProfile,
+    anchor: Option<&FileHistoryAnchor>,
+) -> Result<Vec<Event>, JournalError> {
     super::super::super::codec::validate_profile(&profile.delivery)?;
     let identity = storage::identity(directory)?;
-    let bytes = storage::read(&identity.join(storage::CANONICAL), profile.delivery.limits.bytes)?;
+    let bytes = storage::read(
+        &identity.join(storage::CANONICAL),
+        profile.delivery.limits.bytes,
+    )?;
     let events = journal::decode(profile, &identity, &bytes)?;
-    if let Some(anchor) = anchor { anchor.check(profile, &identity, &events)?; }
+    if let Some(anchor) = anchor {
+        anchor.check(profile, &identity, &events)?;
+    }
     Ok(events)
 }
 

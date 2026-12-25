@@ -336,7 +336,8 @@ impl Drop for ProcessObservation<'_> {
             return;
         }
         let _ = self.owner.clear_process_convene_offer();
-        if unfinished(self.owner.review.status()) || self.owner.review.has_held_successor_custody() {
+        if unfinished(self.owner.review.status()) || self.owner.review.has_held_successor_custody()
+        {
             let _ = self.owner.review.cancel(self.owner.review.revision());
         }
         if let Some(job) = &mut self.owner.driver.job

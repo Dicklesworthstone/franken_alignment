@@ -13,8 +13,8 @@ fn changed_native_recipe_predecessor_profile_or_paired_custody_refuses_before_cl
         let case = retained(&root, accounted, finish, true, true);
         let original = progress(&case);
         let saved = checkpoint(&root, 1);
-        let pair = ["history-1.bin", "source-1.bin"]
-            .map(|name| fs::read(root.0.join(name)).unwrap());
+        let pair =
+            ["history-1.bin", "source-1.bin"].map(|name| fs::read(root.0.join(name)).unwrap());
         let foreign = Root::new();
         let _ = pending(&foreign, false);
         remove_live(&root);
@@ -25,12 +25,21 @@ fn changed_native_recipe_predecessor_profile_or_paired_custody_refuses_before_cl
         fs::write(&staging, b"independent uncertain staging").unwrap();
         let refused = |args: &[String]| {
             let mut output = Vec::new();
-            assert!(command::command_with_elapsed(args, &mut output,
-                || panic!("mismatched native custody reached effect clock"),
-                &mut || Duration::ZERO).is_err());
+            assert!(
+                command::command_with_elapsed(
+                    args,
+                    &mut output,
+                    || panic!("mismatched native custody reached effect clock"),
+                    &mut || Duration::ZERO
+                )
+                .is_err()
+            );
             assert!(output.is_empty());
             assert_eq!(fs::read(&canonical).unwrap(), bytes);
-            assert_eq!(fs::read(&staging).unwrap(), b"independent uncertain staging");
+            assert_eq!(
+                fs::read(&staging).unwrap(),
+                b"independent uncertain staging"
+            );
             assert!(!root.0.join("history-2.bin").exists());
             assert!(!root.0.join("source-2.bin").exists());
             assert_eq!(progress(&case).publication, original.publication);
@@ -40,15 +49,26 @@ fn changed_native_recipe_predecessor_profile_or_paired_custody_refuses_before_cl
         let wrong_recipe = root.0.join("wrong-recipe.json");
         let recipe = fs::read_to_string(root.0.join("recipe.json")).unwrap();
         assert!(recipe.contains("\"max_output_bytes\":4"));
-        fs::write(&wrong_recipe, recipe.replace("\"max_output_bytes\":4", "\"max_output_bytes\":8")).unwrap();
+        fs::write(
+            &wrong_recipe,
+            recipe.replace("\"max_output_bytes\":4", "\"max_output_bytes\":8"),
+        )
+        .unwrap();
         let mut wrong = args.clone();
-        replace(&mut wrong, "--native-text", wrong_recipe.display().to_string());
+        replace(
+            &mut wrong,
+            "--native-text",
+            wrong_recipe.display().to_string(),
+        );
         refused(&wrong);
         let mut routed = Vec::new();
         assert!(crate::command_with_output(wrong, &mut routed).is_err());
         assert!(routed.is_empty());
         assert_eq!(fs::read(&canonical).unwrap(), bytes);
-        assert_eq!(fs::read(&staging).unwrap(), b"independent uncertain staging");
+        assert_eq!(
+            fs::read(&staging).unwrap(),
+            b"independent uncertain staging"
+        );
 
         let mut wrong = args.clone();
         wrong[2] = "93".into();
@@ -64,21 +84,36 @@ fn changed_native_recipe_predecessor_profile_or_paired_custody_refuses_before_cl
             refused(&wrong);
         }
         if accounted {
-            refused(&without(&without(&args, "--andon"), "--evaluation-recovery"));
+            refused(&without(
+                &without(&args, "--andon"),
+                "--evaluation-recovery",
+            ));
         }
         let changed = root.0.join("changed-supervisor.json");
         let supervisor = fs::read_to_string(&args[1]).unwrap();
         assert!(supervisor.contains("\"total_units\": 4096"));
-        fs::write(&changed, supervisor.replace("\"total_units\": 4096", "\"total_units\": 4095")).unwrap();
+        fs::write(
+            &changed,
+            supervisor.replace("\"total_units\": 4096", "\"total_units\": 4095"),
+        )
+        .unwrap();
         let mut wrong = args.clone();
         wrong[1] = changed.display().to_string();
         refused(&wrong);
         let mut wrong = args.clone();
-        replace(&mut wrong, "--history-anchor", foreign.0.join("history-1.bin").display().to_string());
+        replace(
+            &mut wrong,
+            "--history-anchor",
+            foreign.0.join("history-1.bin").display().to_string(),
+        );
         refused(&wrong);
         let foreign_source = recovery_profile(&foreign, 1, 2, 2, false);
         let mut wrong = args.clone();
-        replace(&mut wrong, "--topology-profile", foreign_source.display().to_string());
+        replace(
+            &mut wrong,
+            "--topology-profile",
+            foreign_source.display().to_string(),
+        );
         refused(&wrong);
         assert!(!foreign.0.join("history-2.bin").exists());
         assert!(!foreign.0.join("source-2.bin").exists());
@@ -91,17 +126,26 @@ fn changed_native_recipe_predecessor_profile_or_paired_custody_refuses_before_cl
             let mut wrong = args.clone();
             replace(&mut wrong, "--native-text", alias.display().to_string());
             let mut output = Vec::new();
-            let error = command::command_with_elapsed(&wrong, &mut output,
-                || panic!("aliased recipe reached clock"), &mut || Duration::ZERO).unwrap_err();
+            let error = command::command_with_elapsed(
+                &wrong,
+                &mut output,
+                || panic!("aliased recipe reached clock"),
+                &mut || Duration::ZERO,
+            )
+            .unwrap_err();
             assert!(error.contains("aliases"), "{error}");
             assert!(output.is_empty());
             refused(&wrong);
         }
-        assert_eq!(["history-1.bin", "source-1.bin"]
-            .map(|name| fs::read(root.0.join(name)).unwrap()), pair);
+        assert_eq!(
+            ["history-1.bin", "source-1.bin"].map(|name| fs::read(root.0.join(name)).unwrap()),
+            pair
+        );
         let mut output = Vec::new();
-        command::command_with_elapsed(&args, &mut output, || ElapsedTick(1001),
-            &mut || Duration::ZERO).unwrap();
+        command::command_with_elapsed(&args, &mut output, || ElapsedTick(1001), &mut || {
+            Duration::ZERO
+        })
+        .unwrap();
         outcome(&value(&output), Some("executed"));
         assert!(!staging.exists());
         same_computation(&original, &progress(&case));
@@ -118,49 +162,100 @@ fn late_native_archive_failure_repairs_only_the_acknowledged_receipt_without_ano
         let saved = checkpoint(&root, 1);
         remove_live(&root);
         let args = args(&root, &case, 1, 2);
-        let collision = root.0.join(if history_collision { "history-2.bin" } else { "source-2.bin" });
+        let collision = root.0.join(if history_collision {
+            "history-2.bin"
+        } else {
+            "source-2.bin"
+        });
         let calls = Cell::new(0);
         let mut output = Vec::new();
-        let error = command::command_with_elapsed(&args, &mut output, || {
-            calls.set(calls.get() + 1);
-            fs::write(&collision, b"independent archive arrived after admission").unwrap();
-            ElapsedTick(1001)
-        }, &mut || Duration::ZERO).unwrap_err();
+        let error = command::command_with_elapsed(
+            &args,
+            &mut output,
+            || {
+                calls.set(calls.get() + 1);
+                fs::write(&collision, b"independent archive arrived after admission").unwrap();
+                ElapsedTick(1001)
+            },
+            &mut || Duration::ZERO,
+        )
+        .unwrap_err();
         assert_eq!(calls.get(), 1);
         assert!(error.contains("acknowledged at revision"), "{error}");
         let report = value(&output);
         outcome(&report, Some("executed"));
-        assert_eq!(report.get("history_anchor_retained").unwrap().as_bool(), Some(!history_collision));
-        assert_eq!(report.get("topology_checkpoint_retained").unwrap().as_bool(), Some(history_collision));
-        assert_eq!(fs::read(&collision).unwrap(), b"independent archive arrived after admission");
+        assert_eq!(
+            report.get("history_anchor_retained").unwrap().as_bool(),
+            Some(!history_collision)
+        );
+        assert_eq!(
+            report
+                .get("topology_checkpoint_retained")
+                .unwrap()
+                .as_bool(),
+            Some(history_collision)
+        );
+        assert_eq!(
+            fs::read(&collision).unwrap(),
+            b"independent archive arrived after admission"
+        );
         if history_collision {
             let source = TopologyCheckpoint::read_trusted(
                 &mut Cursor::new(fs::read(root.0.join("source-2.bin")).unwrap()),
-                MAX_TOPOLOGY_CHECKPOINT_BYTES).unwrap();
-            assert_eq!(source.history_anchor().revision(), before.publication.revision + 3);
+                MAX_TOPOLOGY_CHECKPOINT_BYTES,
+            )
+            .unwrap();
+            assert_eq!(
+                source.history_anchor().revision(),
+                before.publication.revision + 3
+            );
         } else {
-            assert_eq!(archive::load(&root.0.join("history-2.bin")).unwrap().revision(),
-                before.publication.revision + 3);
+            assert_eq!(
+                archive::load(&root.0.join("history-2.bin"))
+                    .unwrap()
+                    .revision(),
+                before.publication.revision + 3
+            );
         }
         let after = progress(&case);
         same_computation(&before, &after);
         assert_eq!(after.publication.revision, before.publication.revision + 3);
         assert_eq!(after.publication.executions, before.publication.executions);
-        assert_eq!(after.publication.control.ledger.charged, before.publication.control.ledger.charged);
-        assert_eq!(after.publication.control.ledger.stages[&case.attempt], ActionState::Confirmed);
+        assert_eq!(
+            after.publication.control.ledger.charged,
+            before.publication.control.ledger.charged
+        );
+        assert_eq!(
+            after.publication.control.ledger.stages[&case.attempt],
+            ActionState::Confirmed
+        );
         let canonical = fs::read(case.config.store.join("delivery.bin")).unwrap();
         let mut repeated = Vec::new();
-        assert!(command::command_with_elapsed(&fixture::args(&root, &case, 1, 3),
-            &mut repeated, || panic!("ordinary stale pair sampled clock"),
-            &mut || Duration::ZERO).is_err());
+        assert!(
+            command::command_with_elapsed(
+                &fixture::args(&root, &case, 1, 3),
+                &mut repeated,
+                || panic!("ordinary stale pair sampled clock"),
+                &mut || Duration::ZERO
+            )
+            .is_err()
+        );
         assert!(repeated.is_empty());
         assert!(!root.0.join("history-3.bin").exists() && !root.0.join("source-3.bin").exists());
-        assert_eq!(fs::read(case.config.store.join("delivery.bin")).unwrap(), canonical);
+        assert_eq!(
+            fs::read(case.config.store.join("delivery.bin")).unwrap(),
+            canonical
+        );
 
         let mut repair = fixture::args(&root, &case, 1, 4);
         repair.push("--recover-receipt-checkpoint".into());
-        command::command_with_elapsed(&repair, &mut repeated,
-            || panic!("archive repair sampled a second clock"), &mut || Duration::ZERO).unwrap();
+        command::command_with_elapsed(
+            &repair,
+            &mut repeated,
+            || panic!("archive repair sampled a second clock"),
+            &mut || Duration::ZERO,
+        )
+        .unwrap();
         let repaired = value(&repeated);
         outcome(&repaired, Some("executed"));
         for flag in ["history_anchor_retained", "topology_checkpoint_retained"] {
@@ -168,10 +263,19 @@ fn late_native_archive_failure_repairs_only_the_acknowledged_receipt_without_ano
         }
         let current = checkpoint(&root, 4);
         same_source(&saved, &current);
-        assert_eq!(current.history_anchor().revision(), after.publication.revision);
-        assert_eq!(fs::read(case.config.store.join("delivery.bin")).unwrap(), canonical);
+        assert_eq!(
+            current.history_anchor().revision(),
+            after.publication.revision
+        );
+        assert_eq!(
+            fs::read(case.config.store.join("delivery.bin")).unwrap(),
+            canonical
+        );
         assert_eq!(progress(&case).publication, after.publication);
-        assert_eq!(fs::read(&collision).unwrap(), b"independent archive arrived after admission");
+        assert_eq!(
+            fs::read(&collision).unwrap(),
+            b"independent archive arrived after admission"
+        );
     }
 }
 
@@ -188,11 +292,19 @@ fn failed_native_canonical_write_returns_no_receipt_or_archive_and_retries_the_o
     let staging = case.config.store.join("delivery.pending");
     let mut output = Vec::new();
     let calls = Cell::new(0);
-    assert!(command::command_with_elapsed(&args, &mut output, || {
-        calls.set(calls.get() + 1);
-        fs::create_dir(&staging).unwrap();
-        ElapsedTick(1001)
-    }, &mut || Duration::ZERO).is_err());
+    assert!(
+        command::command_with_elapsed(
+            &args,
+            &mut output,
+            || {
+                calls.set(calls.get() + 1);
+                fs::create_dir(&staging).unwrap();
+                ElapsedTick(1001)
+            },
+            &mut || Duration::ZERO
+        )
+        .is_err()
+    );
     assert_eq!(calls.get(), 1);
     assert!(output.is_empty());
     assert_eq!(fs::read(&canonical).unwrap(), bytes);
@@ -201,21 +313,30 @@ fn failed_native_canonical_write_returns_no_receipt_or_archive_and_retries_the_o
     assert_eq!(progress(&case).publication, before.publication);
     assert!(checkpoint(&root, 1) == saved);
     fs::remove_dir(&staging).unwrap();
-    command::command_with_elapsed(&args, &mut output, || ElapsedTick(1001),
-        &mut || Duration::ZERO).unwrap();
+    command::command_with_elapsed(&args, &mut output, || ElapsedTick(1001), &mut || {
+        Duration::ZERO
+    })
+    .unwrap();
     outcome(&value(&output), Some("executed"));
     let after = progress(&case);
     assert_eq!(after.publication.revision, before.publication.revision + 3);
     assert_eq!(after.publication.executions, 1);
-    assert_eq!(after.publication.control.ledger.charged, before.publication.control.ledger.charged);
+    assert_eq!(
+        after.publication.control.ledger.charged,
+        before.publication.control.ledger.charged
+    );
     same_computation(&before, &after);
     same_source(&saved, &checkpoint(&root, 2));
 }
 
 struct BrokenOutput;
 impl Write for BrokenOutput {
-    fn write(&mut self, _: &[u8]) -> io::Result<usize> { Err(io::ErrorKind::BrokenPipe.into()) }
-    fn flush(&mut self) -> io::Result<()> { Ok(()) }
+    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+        Err(io::ErrorKind::BrokenPipe.into())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 #[test]
@@ -227,16 +348,24 @@ fn native_output_failure_and_late_deadline_keep_acknowledged_custody_for_no_cloc
         remove_live(&root);
         let args = args(&root, &case, 1, 2);
         let committed = Cell::new(false);
-        let clock = || { committed.set(true); ElapsedTick(1001) };
+        let clock = || {
+            committed.set(true);
+            ElapsedTick(1001)
+        };
         let error = if late_deadline {
             let mut output = Vec::new();
-            let result = command::command_with_elapsed(&args, &mut output, clock,
-                &mut || if committed.get() { Duration::MAX } else { Duration::ZERO });
+            let result = command::command_with_elapsed(&args, &mut output, clock, &mut || {
+                if committed.get() {
+                    Duration::MAX
+                } else {
+                    Duration::ZERO
+                }
+            });
             assert!(output.is_empty());
             result.unwrap_err()
         } else {
-            command::command_with_elapsed(&args, &mut BrokenOutput, clock,
-                &mut || Duration::ZERO).unwrap_err()
+            command::command_with_elapsed(&args, &mut BrokenOutput, clock, &mut || Duration::ZERO)
+                .unwrap_err()
         };
         assert!(committed.get());
         assert!(error.contains("acknowledged at revision"), "{error}");
@@ -248,12 +377,19 @@ fn native_output_failure_and_late_deadline_keep_acknowledged_custody_for_no_cloc
         let mut repair = fixture::args(&root, &case, 1, 3);
         repair.push("--recover-receipt-checkpoint".into());
         let mut output = Vec::new();
-        command::command_with_elapsed(&repair, &mut output,
+        command::command_with_elapsed(
+            &repair,
+            &mut output,
             || panic!("post-acknowledgment failure repeated recovery"),
-            &mut || Duration::ZERO).unwrap();
+            &mut || Duration::ZERO,
+        )
+        .unwrap();
         outcome(&value(&output), Some("executed"));
         assert!(checkpoint(&root, 3) == retained);
-        assert_eq!(fs::read(case.config.store.join("delivery.bin")).unwrap(), canonical);
+        assert_eq!(
+            fs::read(case.config.store.join("delivery.bin")).unwrap(),
+            canonical
+        );
         same_computation(&before, &progress(&case));
     }
 }

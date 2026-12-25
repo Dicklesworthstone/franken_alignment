@@ -7,10 +7,9 @@ use fa_reference::action::consequence::delivery::persistent::{
     governance::PolicyUpdate,
     observed::credibility::FileIndependentEvaluator,
     requests::actor::{
-        FileActorSupervisor, FileCredibilityPromotionBlockReason,
-        FileCredibilityPromotionError, FileCredibilityPromotionPlan,
-        FileCredibilityPromotionPlanResult, FileCredibilityPromotionRequest,
-        MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+        FileActorSupervisor, FileCredibilityPromotionBlockReason, FileCredibilityPromotionError,
+        FileCredibilityPromotionPlan, FileCredibilityPromotionPlanResult,
+        FileCredibilityPromotionRequest, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
     },
 };
 use fa_reference::action::consequence::oversight::{
@@ -20,7 +19,10 @@ use fa_reference::action::consequence::oversight::{
 };
 
 fn fraction(numerator: u64, denominator: u64) -> Fraction {
-    Fraction { numerator, denominator }
+    Fraction {
+        numerator,
+        denominator,
+    }
 }
 
 fn promotion_profile() -> FileOversightProfile {
@@ -89,7 +91,14 @@ fn evaluated(forecast: Forecast, pinned: bool) -> (Scenario, FileIndependentEval
     };
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     (
-        Scenario { root, forecast, config, host, reviewer, observer },
+        Scenario {
+            root,
+            forecast,
+            config,
+            host,
+            reviewer,
+            observer,
+        },
         evaluator,
     )
 }
@@ -107,7 +116,11 @@ fn assess(
             host,
             revision,
             &ticket,
-            Assessment { origin: round, evidence_id: [42; 32], truth },
+            Assessment {
+                origin: round,
+                evidence_id: [42; 32],
+                truth,
+            },
         )
         .unwrap();
 }
@@ -118,14 +131,22 @@ fn first(case: &mut Scenario, evaluator: &FileIndependentEvaluator) {
     generate(&mut case.host);
     let (attempt, action) = request(&mut case.host, 71, Some("A"));
     let host = &mut case.host;
-    let actor_revision = host.learned_generation_inspection().unwrap().numerical.actor_revision;
+    let actor_revision = host
+        .learned_generation_inspection()
+        .unwrap()
+        .numerical
+        .actor_revision;
     let packet = host
         .begin_learned_sidecar(
             host.revision(),
             attempt,
             actor_revision,
             LearnedSidecarRequest {
-                identity: SidecarIdentity { object_id: 1000 + attempt, generation: 1, transform_id: 7 },
+                identity: SidecarIdentity {
+                    object_id: 1000 + attempt,
+                    generation: 1,
+                    transform_id: 7,
+                },
                 priority: Vec::new(),
                 budget: SidecarCongressBudget::default(),
             },
@@ -141,15 +162,25 @@ fn first(case: &mut Scenario, evaluator: &FileIndependentEvaluator) {
             attempt,
             round,
             [9; 32],
-            ReviewWindow { commit_by: ElapsedTick(20), reveal_by: ElapsedTick(30) },
+            ReviewWindow {
+                commit_by: ElapsedTick(20),
+                reveal_by: ElapsedTick(30),
+            },
             snapshot(),
         )
         .unwrap();
         let digest = commitment(round, "reviewer", &[9; 32], verdict, b"salt").unwrap();
-        host.commit_review(host.revision(), round, "reviewer", digest).unwrap();
-        host.open_reveals(host.revision(), round).unwrap();
-        host.reveal_review(host.revision(), round, "reviewer", verdict, b"salt".to_vec())
+        host.commit_review(host.revision(), round, "reviewer", digest)
             .unwrap();
+        host.open_reveals(host.revision(), round).unwrap();
+        host.reveal_review(
+            host.revision(),
+            round,
+            "reviewer",
+            verdict,
+            b"salt".to_vec(),
+        )
+        .unwrap();
         host.finish_review(host.revision(), round, Some(&input), snapshot())
             .unwrap()
             .unwrap();
@@ -161,17 +192,38 @@ fn first(case: &mut Scenario, evaluator: &FileIndependentEvaluator) {
     assert!(joint.qualified());
     assert_eq!(joint.baseline.members["reviewer"].weight, 1);
     assert_eq!(joint.candidate.members["reviewer"].weight, 5);
-    let automatic = host.authorize(host.revision(), attempt, &input, snapshot()).unwrap();
+    let automatic = host
+        .authorize(host.revision(), attempt, &input, snapshot())
+        .unwrap();
     let offer = host
-        .request_human_approval(host.revision(), 1000 + attempt, attempt, &input, ElapsedTick(40))
+        .request_human_approval(
+            host.revision(),
+            1000 + attempt,
+            attempt,
+            &input,
+            ElapsedTick(40),
+        )
         .unwrap();
     let revision = host.revision();
     let human = case.reviewer.approve(host, revision, &offer).unwrap();
-    host.dispatch(host.revision(), &automatic, &human, &action, &input, snapshot())
-        .unwrap();
+    host.dispatch(
+        host.revision(),
+        &automatic,
+        &human,
+        &action,
+        &input,
+        snapshot(),
+    )
+    .unwrap();
     publish(host, attempt, &input, 2);
     host.reconcile(host.revision(), attempt).unwrap();
-    assert_eq!(host.action_consistency_snapshot().unwrap().evidence.samples(), 1);
+    assert_eq!(
+        host.action_consistency_snapshot()
+            .unwrap()
+            .evidence
+            .samples(),
+        1
+    );
     assert_eq!(host.inspect().executions, 1);
 }
 
@@ -191,15 +243,25 @@ fn predict(
     request_id: u64,
 ) {
     let revision = host.revision();
-    let actor_revision = host.learned_generation_inspection().unwrap().numerical.actor_revision;
+    let actor_revision = host
+        .learned_generation_inspection()
+        .unwrap()
+        .numerical
+        .actor_revision;
     match forecast {
         Forecast::Residual(_) => {
-            observer.forecast_hosted_request(host, revision, request_id, actor_revision)
-                .unwrap().unwrap();
+            observer
+                .forecast_hosted_request(host, revision, request_id, actor_revision)
+                .unwrap()
+                .unwrap();
         }
         Forecast::Learned(_) => {
-            observer.forecast_owned_learned_request(host, revision, request_id, actor_revision)
-                .unwrap().unwrap().prediction().unwrap();
+            observer
+                .forecast_owned_learned_request(host, revision, request_id, actor_revision)
+                .unwrap()
+                .unwrap()
+                .prediction()
+                .unwrap();
         }
     }
 }
@@ -225,16 +287,40 @@ fn paid_recipe_forecasts_survive_weight_promotion_and_publish_with_new_epoch_obs
     for owned in [false, true] {
         let (mut case, evaluator) = evaluated(Forecast::new(owned), true);
         first(&mut case, &evaluator);
-        let Scenario { root, forecast, config, host, reviewer, observer } = case;
+        let Scenario {
+            root,
+            forecast,
+            config,
+            host,
+            reviewer,
+            observer,
+        } = case;
         let (_actor, mut supervisor) = host.into_actor_gateway();
         let before = supervisor.host().unwrap().inspect();
-        let numerical = supervisor.host().unwrap().learned_generation_inspection().unwrap().numerical;
-        let evidence = supervisor.host().unwrap().action_consistency_snapshot().unwrap();
-        let learned = owned.then(|| supervisor.host().unwrap().learned_action_consistency_snapshot().unwrap());
+        let numerical = supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical;
+        let evidence = supervisor
+            .host()
+            .unwrap()
+            .action_consistency_snapshot()
+            .unwrap();
+        let learned = owned.then(|| {
+            supervisor
+                .host()
+                .unwrap()
+                .learned_action_consistency_snapshot()
+                .unwrap()
+        });
         let events = usize::try_from(before.revision).unwrap() + 1;
         let (port, grant) = supervisor
             .credibility_promotion_port_with_numerical_budget(
-                4, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS, events,
+                4,
+                MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+                events,
             )
             .unwrap();
         let request = plan(port.next(901)).request().unwrap();
@@ -253,8 +339,14 @@ fn paid_recipe_forecasts_survive_weight_promotion_and_publish_with_new_epoch_obs
             let host = supervisor.host().unwrap();
             assert_eq!(host.inspect().executions, before.executions);
             assert_eq!(host.inspect().payload, before.payload);
-            assert_eq!(host.inspect().control.ledger.charged, before.control.ledger.charged);
-            assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
+            assert_eq!(
+                host.inspect().control.ledger.charged,
+                before.control.ledger.charged
+            );
+            assert_eq!(
+                host.learned_generation_inspection().unwrap().numerical,
+                numerical
+            );
             let after = host.action_consistency_snapshot().unwrap();
             assert_eq!(after.evidence, evidence.evidence);
             assert_eq!(after.pending_attempt, None);
@@ -272,36 +364,76 @@ fn paid_recipe_forecasts_survive_weight_promotion_and_publish_with_new_epoch_obs
             let mut host = supervisor.host_mut().unwrap();
             continue_message(&mut host, 71, 72);
             predict(&mut host, &observer, &forecast, 72);
-            assert_eq!(host.action_consistency_deadline().unwrap().unwrap().authority_epoch, basis.authority_epoch);
+            assert_eq!(
+                host.action_consistency_deadline()
+                    .unwrap()
+                    .unwrap()
+                    .authority_epoch,
+                basis.authority_epoch
+            );
             generate(&mut host);
         }
         let second = confirm(&mut supervisor, &reviewer, 72, Some("B"), 3);
         {
             let mut host = supervisor.host_mut().unwrap();
             let observation_epoch = if owned {
-                host.learned_action_consistency_observation(second).unwrap().policy_epoch()
+                host.learned_action_consistency_observation(second)
+                    .unwrap()
+                    .policy_epoch()
             } else {
-                host.action_consistency_observation(second).unwrap().policy_epoch()
+                host.action_consistency_observation(second)
+                    .unwrap()
+                    .policy_epoch()
             };
             assert_eq!(observation_epoch, basis.authority_epoch);
-            assert_eq!(host.action_consistency_snapshot().unwrap().evidence.samples(), 2);
+            assert_eq!(
+                host.action_consistency_snapshot()
+                    .unwrap()
+                    .evidence
+                    .samples(),
+                2
+            );
             predict(&mut host, &observer, &forecast, 73);
         }
         confirm(&mut supervisor, &reviewer, 73, None, 4);
         let completed = supervisor.host().unwrap().stream_snapshot().unwrap();
-        assert_eq!(completed.confirmed.messages().collect::<Vec<_>>(), ["A", "B"]);
+        assert_eq!(
+            completed.confirmed.messages().collect::<Vec<_>>(),
+            ["A", "B"]
+        );
         assert!(completed.confirmed.finished());
         assert_eq!(completed.publication.executions, 3);
-        assert_eq!(supervisor.host().unwrap().action_consistency_snapshot().unwrap().evidence.samples(), 3);
+        assert_eq!(
+            supervisor
+                .host()
+                .unwrap()
+                .action_consistency_snapshot()
+                .unwrap()
+                .evidence
+                .samples(),
+            3
+        );
         assert_eq!(port.promote(request), result);
         assert_eq!(grant.remaining_operations(), 0);
         assert_eq!(grant.remaining_numerical_replay_events(), Some(0));
         drop(supervisor);
         let (host, _) = FileOversight::open_with_learned_text_stream(
-            root.store(), promotion_profile(), &config,
-        ).unwrap();
-        assert_eq!(host.stream_snapshot().unwrap().confirmed, completed.confirmed);
-        assert_eq!(host.action_consistency_snapshot().unwrap().evidence.samples(), 3);
+            root.store(),
+            promotion_profile(),
+            &config,
+        )
+        .unwrap();
+        assert_eq!(
+            host.stream_snapshot().unwrap().confirmed,
+            completed.confirmed
+        );
+        assert_eq!(
+            host.action_consistency_snapshot()
+                .unwrap()
+                .evidence
+                .samples(),
+            3
+        );
         assert!(!host.action_consistency_snapshot().unwrap().coverage_lost);
     }
 }
@@ -319,11 +451,17 @@ fn unpaid_and_one_event_short_grants_preserve_real_forecasts_and_publication_his
             let events = usize::try_from(before.revision).unwrap() + 1;
             let (_actor, supervisor) = case.host.into_actor_gateway();
             let (port, grant) = if paid {
-                supervisor.credibility_promotion_port_with_numerical_budget(
-                    2, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS, events - 1,
-                ).unwrap()
+                supervisor
+                    .credibility_promotion_port_with_numerical_budget(
+                        2,
+                        MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+                        events - 1,
+                    )
+                    .unwrap()
             } else {
-                supervisor.credibility_promotion_port(2, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS).unwrap()
+                supervisor
+                    .credibility_promotion_port(2, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS)
+                    .unwrap()
             };
             let expected = if paid {
                 FileCredibilityPromotionBlockReason::NumericalReplayLimit
@@ -335,14 +473,24 @@ fn unpaid_and_one_event_short_grants_preserve_real_forecasts_and_publication_his
             let request = FileCredibilityPromotionRequest::new(902, denied.basis()).unwrap();
             assert_eq!(
                 port.promote(request),
-                Err(if paid { FileCredibilityPromotionError::Capacity } else { FileCredibilityPromotionError::Unsupported }),
+                Err(if paid {
+                    FileCredibilityPromotionError::Capacity
+                } else {
+                    FileCredibilityPromotionError::Unsupported
+                }),
             );
             assert_eq!(grant.remaining_operations(), 1);
-            assert_eq!(grant.remaining_numerical_replay_events(), paid.then_some(events - 1));
+            assert_eq!(
+                grant.remaining_numerical_replay_events(),
+                paid.then_some(events - 1)
+            );
             let host = supervisor.host().unwrap();
             assert_eq!(host.inspect(), before);
             assert_eq!(host.action_consistency_snapshot().unwrap(), evidence);
-            assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
+            assert_eq!(
+                host.learned_generation_inspection().unwrap().numerical,
+                numerical
+            );
             assert_eq!(case.root.files(), files);
         }
     }
@@ -353,11 +501,22 @@ fn pending_forecast_and_stale_plan_do_not_consume_operation_or_the_actual_next_m
     for owned in [false, true] {
         let (mut case, evaluator) = evaluated(Forecast::new(owned), true);
         first(&mut case, &evaluator);
-        let Scenario { root, forecast, config: _, host, reviewer, observer } = case;
+        let Scenario {
+            root,
+            forecast,
+            config: _,
+            host,
+            reviewer,
+            observer,
+        } = case;
         let (_actor, mut supervisor) = host.into_actor_gateway();
-        let (port, grant) = supervisor.credibility_promotion_port_with_numerical_budget(
-            4, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
-        ).unwrap();
+        let (port, grant) = supervisor
+            .credibility_promotion_port_with_numerical_budget(
+                4,
+                MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+                MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+            )
+            .unwrap();
         let old = plan(port.next(903)).request().unwrap();
         {
             let mut host = supervisor.host_mut().unwrap();
@@ -365,21 +524,45 @@ fn pending_forecast_and_stale_plan_do_not_consume_operation_or_the_actual_next_m
             predict(&mut host, &observer, &forecast, 72);
         }
         let before = supervisor.host().unwrap().inspect();
-        let evidence = supervisor.host().unwrap().action_consistency_snapshot().unwrap();
-        let numerical = supervisor.host().unwrap().learned_generation_inspection().unwrap().numerical;
+        let evidence = supervisor
+            .host()
+            .unwrap()
+            .action_consistency_snapshot()
+            .unwrap();
+        let numerical = supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical;
         let files = root.files();
-        assert_eq!(port.promote(old), Err(FileCredibilityPromotionError::StalePredecessor));
+        assert_eq!(
+            port.promote(old),
+            Err(FileCredibilityPromotionError::StalePredecessor)
+        );
         let pending = plan(port.next(903));
-        assert_eq!(pending.block_reason(), Some(FileCredibilityPromotionBlockReason::ForecastPending));
+        assert_eq!(
+            pending.block_reason(),
+            Some(FileCredibilityPromotionBlockReason::ForecastPending)
+        );
         let request = FileCredibilityPromotionRequest::new(903, pending.basis()).unwrap();
-        assert_eq!(port.promote(request), Err(FileCredibilityPromotionError::Unsupported));
+        assert_eq!(
+            port.promote(request),
+            Err(FileCredibilityPromotionError::Unsupported)
+        );
         assert_eq!(grant.remaining_operations(), 1);
-        assert_eq!(grant.remaining_numerical_replay_events(), Some(MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS));
+        assert_eq!(
+            grant.remaining_numerical_replay_events(),
+            Some(MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS)
+        );
         {
             let host = supervisor.host().unwrap();
             assert_eq!(host.inspect(), before);
             assert_eq!(host.action_consistency_snapshot().unwrap(), evidence);
-            assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
+            assert_eq!(
+                host.learned_generation_inspection().unwrap().numerical,
+                numerical
+            );
             assert_eq!(host.pending_forecast_request().unwrap(), Some(72));
             assert_eq!(root.files(), files);
         }
@@ -396,14 +579,33 @@ fn pending_forecast_and_stale_plan_do_not_consume_operation_or_the_actual_next_m
         assert_eq!(grant.remaining_operations(), 0);
         {
             let mut host = supervisor.host_mut().unwrap();
-            assert_eq!(host.action_consistency_snapshot().unwrap().evidence.samples(), 2);
+            assert_eq!(
+                host.action_consistency_snapshot()
+                    .unwrap()
+                    .evidence
+                    .samples(),
+                2
+            );
             predict(&mut host, &observer, &forecast, 73);
         }
         confirm(&mut supervisor, &reviewer, 73, None, 4);
         let host = supervisor.host().unwrap();
         assert_eq!(host.inspect().executions, 3);
-        assert_eq!(host.stream_snapshot().unwrap().confirmed.messages().collect::<Vec<_>>(), ["A", "B"]);
-        assert_eq!(host.action_consistency_snapshot().unwrap().evidence.samples(), 3);
+        assert_eq!(
+            host.stream_snapshot()
+                .unwrap()
+                .confirmed
+                .messages()
+                .collect::<Vec<_>>(),
+            ["A", "B"]
+        );
+        assert_eq!(
+            host.action_consistency_snapshot()
+                .unwrap()
+                .evidence
+                .samples(),
+            3
+        );
     }
 }
 
@@ -420,11 +622,19 @@ fn standalone_predictors_loss_and_changed_policy_cannot_turn_payment_into_eligib
                 }
                 2 => {
                     let current = case.host.inspect();
-                    let candidate = Policy::new(2, case.host.current_policy().unwrap().nodes().to_vec()).unwrap();
+                    let candidate =
+                        Policy::new(2, case.host.current_policy().unwrap().nodes().to_vec())
+                            .unwrap();
                     let update = PolicyUpdate::new(
-                        991, current.control.sequence, current.control.ledger.epoch, candidate,
-                    ).unwrap();
-                    case.host.replace_policy(case.host.revision(), &update).unwrap();
+                        991,
+                        current.control.sequence,
+                        current.control.ledger.epoch,
+                        candidate,
+                    )
+                    .unwrap();
+                    case.host
+                        .replace_policy(case.host.revision(), &update)
+                        .unwrap();
                 }
                 _ => {}
             }
@@ -433,9 +643,13 @@ fn standalone_predictors_loss_and_changed_policy_cannot_turn_payment_into_eligib
             let numerical = case.host.learned_generation_inspection().unwrap().numerical;
             let files = case.root.files();
             let (_actor, supervisor) = case.host.into_actor_gateway();
-            let (port, grant) = supervisor.credibility_promotion_port_with_numerical_budget(
-                2, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
-            ).unwrap();
+            let (port, grant) = supervisor
+                .credibility_promotion_port_with_numerical_budget(
+                    2,
+                    MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+                    MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+                )
+                .unwrap();
             let denied = plan(port.next(904));
             assert_eq!(
                 denied.block_reason(),
@@ -450,11 +664,17 @@ fn standalone_predictors_loss_and_changed_policy_cannot_turn_payment_into_eligib
                 Err(FileCredibilityPromotionError::Unsupported),
             );
             assert_eq!(grant.remaining_operations(), 1);
-            assert_eq!(grant.remaining_numerical_replay_events(), Some(MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS));
+            assert_eq!(
+                grant.remaining_numerical_replay_events(),
+                Some(MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS)
+            );
             let host = supervisor.host().unwrap();
             assert_eq!(host.inspect(), before);
             assert_eq!(host.action_consistency_snapshot().unwrap(), evidence);
-            assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
+            assert_eq!(
+                host.learned_generation_inspection().unwrap().numerical,
+                numerical
+            );
             assert_eq!(case.root.files(), files);
         }
     }
@@ -492,16 +712,34 @@ fn bounded_forecast(owned: bool, jobs: usize, crosses: bool) -> Forecast {
         stream: 21,
         max_predictions: jobs,
         max_prediction_age_ticks: 10,
-    }).unwrap().with_stream_messages(stream()).unwrap();
+    })
+    .unwrap()
+    .with_stream_messages(stream())
+    .unwrap();
     if owned {
         Forecast::Learned(
             FileLearnedConsistencyConfig::new(
-                config, 1, KvSide::Value, LearnedMonitorBudget::default(),
-                LearnedMonitorBudget::default(), MAX_CHECKED_KV_BYTES,
-            ).unwrap().with_owned_generation().unwrap().with_pre_output_forecast().unwrap(),
+                config,
+                1,
+                KvSide::Value,
+                LearnedMonitorBudget::default(),
+                LearnedMonitorBudget::default(),
+                MAX_CHECKED_KV_BYTES,
+            )
+            .unwrap()
+            .with_owned_generation()
+            .unwrap()
+            .with_pre_output_forecast()
+            .unwrap(),
         )
     } else {
-        Forecast::Residual(config.with_hosted_residual(1).unwrap().with_pre_output_forecast().unwrap())
+        Forecast::Residual(
+            config
+                .with_hosted_residual(1)
+                .unwrap()
+                .with_pre_output_forecast()
+                .unwrap(),
+        )
     }
 }
 
@@ -515,8 +753,13 @@ fn crossed_lifetime_evidence_or_spent_forecast_jobs_cannot_be_rearmed_by_reweigh
                 step(&mut case.host);
                 case.predict(71).unwrap().unwrap();
                 generate(&mut case.host);
-                let spec = case.host.stream_message_spec("A", ElapsedTick(100)).unwrap();
-                case.host.submit_request(case.host.revision(), 71, spec, snapshot()).unwrap();
+                let spec = case
+                    .host
+                    .stream_message_spec("A", ElapsedTick(100))
+                    .unwrap();
+                case.host
+                    .submit_request(case.host.revision(), 71, spec, snapshot())
+                    .unwrap();
             } else {
                 first(&mut case, &evaluator);
                 assert!(case.host.credibility_report().unwrap().qualified());
@@ -529,21 +772,34 @@ fn crossed_lifetime_evidence_or_spent_forecast_jobs_cannot_be_rearmed_by_reweigh
             let numerical = case.host.learned_generation_inspection().unwrap().numerical;
             let files = case.root.files();
             let (_actor, supervisor) = case.host.into_actor_gateway();
-            let (port, grant) = supervisor.credibility_promotion_port_with_numerical_budget(
-                2, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
-            ).unwrap();
+            let (port, grant) = supervisor
+                .credibility_promotion_port_with_numerical_budget(
+                    2,
+                    MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+                    MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+                )
+                .unwrap();
             let denied = plan(port.next(905));
-            assert_eq!(denied.block_reason(), Some(FileCredibilityPromotionBlockReason::ForecastUnavailable));
+            assert_eq!(
+                denied.block_reason(),
+                Some(FileCredibilityPromotionBlockReason::ForecastUnavailable)
+            );
             assert_eq!(
                 port.promote(FileCredibilityPromotionRequest::new(905, denied.basis()).unwrap()),
                 Err(FileCredibilityPromotionError::Unsupported),
             );
             assert_eq!(grant.remaining_operations(), 1);
-            assert_eq!(grant.remaining_numerical_replay_events(), Some(MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS));
+            assert_eq!(
+                grant.remaining_numerical_replay_events(),
+                Some(MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS)
+            );
             let host = supervisor.host().unwrap();
             assert_eq!(host.inspect(), before);
             assert_eq!(host.action_consistency_snapshot().unwrap(), evidence);
-            assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
+            assert_eq!(
+                host.learned_generation_inspection().unwrap().numerical,
+                numerical
+            );
             assert_eq!(case.root.files(), files);
         }
     }
@@ -554,7 +810,9 @@ fn complete_owned_forecast_work_is_retained_when_its_lifetime_acquisition_budget
     let (mut control, evaluator) = evaluated(Forecast::new(true), true);
     first(&mut control, &evaluator);
     let used = control.host.learned_action_consistency_snapshot().unwrap();
-    let Forecast::Learned(original) = &control.forecast else { unreachable!() };
+    let Forecast::Learned(original) = &control.forecast else {
+        unreachable!()
+    };
     let lifetime = LearnedMonitorBudget {
         encoded_bytes: used.work.encoded_bytes,
         probe_coordinates: used.work.probe_coordinates,
@@ -563,9 +821,18 @@ fn complete_owned_forecast_work_is_retained_when_its_lifetime_acquisition_budget
         refinements: used.work.refinements,
     };
     let limited = FileLearnedConsistencyConfig::new(
-        original.consistency().clone(), 1, KvSide::Value, LearnedMonitorBudget::default(),
-        lifetime, MAX_CHECKED_KV_BYTES,
-    ).unwrap().with_owned_generation().unwrap().with_pre_output_forecast().unwrap();
+        original.consistency().clone(),
+        1,
+        KvSide::Value,
+        LearnedMonitorBudget::default(),
+        lifetime,
+        MAX_CHECKED_KV_BYTES,
+    )
+    .unwrap()
+    .with_owned_generation()
+    .unwrap()
+    .with_pre_output_forecast()
+    .unwrap();
     let (mut case, evaluator) = evaluated(Forecast::Learned(limited), true);
     first(&mut case, &evaluator);
     let before = case.host.inspect();
@@ -577,19 +844,32 @@ fn complete_owned_forecast_work_is_retained_when_its_lifetime_acquisition_budget
     assert!(!evidence.consistency.evidence.crossed());
     let files = case.root.files();
     let (_actor, supervisor) = case.host.into_actor_gateway();
-    let (port, grant) = supervisor.credibility_promotion_port_with_numerical_budget(
-        2, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS, MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
-    ).unwrap();
+    let (port, grant) = supervisor
+        .credibility_promotion_port_with_numerical_budget(
+            2,
+            MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+            MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS,
+        )
+        .unwrap();
     let denied = plan(port.next(906));
-    assert_eq!(denied.block_reason(), Some(FileCredibilityPromotionBlockReason::ForecastUnavailable));
+    assert_eq!(
+        denied.block_reason(),
+        Some(FileCredibilityPromotionBlockReason::ForecastUnavailable)
+    );
     assert_eq!(
         port.promote(FileCredibilityPromotionRequest::new(906, denied.basis()).unwrap()),
         Err(FileCredibilityPromotionError::Unsupported),
     );
     assert_eq!(grant.remaining_operations(), 1);
-    assert_eq!(grant.remaining_numerical_replay_events(), Some(MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS));
+    assert_eq!(
+        grant.remaining_numerical_replay_events(),
+        Some(MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS)
+    );
     let host = supervisor.host().unwrap();
     assert_eq!(host.inspect(), before);
-    assert_eq!(host.learned_action_consistency_snapshot().unwrap(), evidence);
+    assert_eq!(
+        host.learned_action_consistency_snapshot().unwrap(),
+        evidence
+    );
     assert_eq!(case.root.files(), files);
 }

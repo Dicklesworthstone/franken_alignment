@@ -10,7 +10,11 @@ use fa_reference::product_frontier::{
 };
 use fa_reference::witness::{AdapterDomainInput, DomainClosure, DomainProjection, SnapshotEntry};
 
-pub(super) fn witness_inputs(reader: &Reader, revision: u64, keys: &[u64]) -> FilePublicationInputs {
+pub(super) fn witness_inputs(
+    reader: &Reader,
+    revision: u64,
+    keys: &[u64],
+) -> FilePublicationInputs {
     let key = ProjectionKey {
         source: 40,
         branch: reader.profile.delivery.scope.branch,
@@ -48,7 +52,10 @@ pub(super) fn witness_inputs(reader: &Reader, revision: u64, keys: &[u64]) -> Fi
     )
 }
 
-pub(super) fn publication(root: &Root, reader: &Reader) -> (PublicationProfile, FilePublicationProducer) {
+pub(super) fn publication(
+    root: &Root,
+    reader: &Reader,
+) -> (PublicationProfile, FilePublicationProducer) {
     selected_publication(root, reader, false, false, ElapsedTick(1000), 5000)
 }
 
@@ -60,8 +67,20 @@ pub(super) fn joint_publication(
 }
 
 /// Return the profile backed by the producer's original durable image.
-pub(super) fn evaluated_publication(root: &Root, reader: &Reader, fallback: bool) -> PublicationProfile {
-    selected_publication(root, reader, false, fallback, crate::workflow::clock(), 120_000).0
+pub(super) fn evaluated_publication(
+    root: &Root,
+    reader: &Reader,
+    fallback: bool,
+) -> PublicationProfile {
+    selected_publication(
+        root,
+        reader,
+        false,
+        fallback,
+        crate::workflow::clock(),
+        120_000,
+    )
+    .0
 }
 
 fn selected_publication(
@@ -86,7 +105,12 @@ fn selected_publication(
         now,
     )
     .unwrap();
-    let document = witness_document(&root.0.join("producer/delivery.bin"), reader, fallback, max_age);
+    let document = witness_document(
+        &root.0.join("producer/delivery.bin"),
+        reader,
+        fallback,
+        max_age,
+    );
     let document = if joint {
         format!(
             r#"{{"schema":"fa.supervised-joint-publication/1","joint":{{"id":9,"generation":1,"minimum_safe_roots":2,"minimum_violation_roots":2,"maximum_escape_ppm":0,"maximum_false_stop_ppm":0,"max_cases":8,"max_member_outcomes":32}},"publication":{document}}}"#,
@@ -108,7 +132,10 @@ pub(super) fn witness_document(
 ) -> String {
     let scope = reader.profile.delivery.scope;
     let (schema, history) = if fallback {
-        ("fa.supervised-witnesses/5", r#","history":"exact_current_snapshot""#)
+        (
+            "fa.supervised-witnesses/5",
+            r#","history":"exact_current_snapshot""#,
+        )
     } else {
         ("fa.supervised-witnesses/3", "")
     };

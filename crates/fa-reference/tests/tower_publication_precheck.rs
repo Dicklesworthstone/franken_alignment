@@ -825,7 +825,11 @@ fn fresh_precheck_requires_full_original_scope_even_through_the_same_gateway() {
         host.enable_file_source(
             host.revision(),
             FileSourcePolicy {
-                source: StateSource { scope, source: 51, generation: 1 },
+                source: StateSource {
+                    scope,
+                    source: 51,
+                    generation: 1,
+                },
                 limits: StateLimits::default(),
                 freshness: StateFreshness::new(5).unwrap(),
             },
@@ -833,7 +837,11 @@ fn fresh_precheck_requires_full_original_scope_even_through_the_same_gateway() {
         .unwrap();
         host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
         let evidence = EvidenceSnapshot::new(
-            EvidenceIdentity { source: 51, generation: 1, scope },
+            EvidenceIdentity {
+                source: 51,
+                generation: 1,
+                scope,
+            },
             snapshot(b"ok"),
             BTreeMap::from([
                 ("alpha".to_owned(), PRIVATE_INPUT.to_vec()),
@@ -842,8 +850,7 @@ fn fresh_precheck_requires_full_original_scope_even_through_the_same_gateway() {
         )
         .unwrap();
         std::fs::write(source_path(root), evidence.encode()).unwrap();
-        let mut source = FileEvidenceSource::new(source_path(root), 51, scope, 1_048_576)
-            .unwrap();
+        let mut source = FileEvidenceSource::new(source_path(root), 51, scope, 1_048_576).unwrap();
         host.refresh_file_source(host.revision(), &mut source, ElapsedTick(1))
             .unwrap();
         (host, source)

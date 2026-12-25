@@ -302,10 +302,16 @@ impl FileOversight {
         self.check_source_admission(&event)?;
         // A malformed/regressing observation cannot be forgotten in favor of a
         // prior quiet producer generation. Recovery fences every old effect key.
-        self.fault = Some(JournalFailure { operation: JournalIo::Stage,
-            kind: io::ErrorKind::Other, replacement_may_be_visible: false });
-        if self.events.len() >= self.profile.delivery.limits.events { return Err(Error::Limit.into()); }
-        let bytes = journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
+        self.fault = Some(JournalFailure {
+            operation: JournalIo::Stage,
+            kind: io::ErrorKind::Other,
+            replacement_may_be_visible: false,
+        });
+        if self.events.len() >= self.profile.delivery.limits.events {
+            return Err(Error::Limit.into());
+        }
+        let bytes =
+            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
         let (mut candidate, retain_replay) = self.replay_control_candidate()?;
         let result = candidate.apply(&event)?;
         match self.persist_control_candidate(event, bytes, candidate, result, retain_replay)? {

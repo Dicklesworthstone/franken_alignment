@@ -2,8 +2,8 @@
 //! No live owner, role, fresh observation or recovered effect envelope escapes.
 use super::super::super::{BaseEvent, Event};
 use super::{
-    FileGuardedRecovery, FileGuardedRecoveryStatus, FileHistoryAnchor,
-    FileOversightProfile, JournalError, Machine, Transition, journal, storage,
+    FileGuardedRecovery, FileGuardedRecoveryStatus, FileHistoryAnchor, FileOversightProfile,
+    JournalError, Machine, Transition, journal, storage,
 };
 use crate::Error;
 use crate::action::consequence::delivery::persistent::{
@@ -46,8 +46,7 @@ impl FileAbandonedHistory {
     // Shared ORIGINAL persistence boundary for completely verified private
     // recovery machines. Each concrete cursor must first enforce its complete
     // independent guard contract; no public caller or weaker cursor escapes.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn finish_verified(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn finish_verified(
         profile: FileOversightProfile,
         store: storage::Store,
         canonical: Vec<u8>,
@@ -137,7 +136,12 @@ impl FileGuardedRecovery {
         }
         check(&self)?;
         FileAbandonedHistory::finish_verified(
-            self.profile, self.store, self.canonical, self.events, self.machine, request,
+            self.profile,
+            self.store,
+            self.canonical,
+            self.events,
+            self.machine,
+            request,
         )
     }
 }

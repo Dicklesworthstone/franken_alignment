@@ -67,7 +67,10 @@ fn denied_corpus_is_complete_in_all_six_guarded_modes_and_releases_the_writer() 
             assert_eq!(history.files(), before);
             // The report holds no writer, owner or role. Repeat the exact
             // anchored replay while the first immutable result remains alive.
-            assert_eq!(replay(&history, candidate(2, 4096), limits()).unwrap(), result);
+            assert_eq!(
+                replay(&history, candidate(2, 4096), limits()).unwrap(),
+                result
+            );
             assert_eq!(history.files(), before);
         }
     }
@@ -104,28 +107,46 @@ fn real_message_finish_and_review_cases_cannot_be_selectively_dropped() {
                 .count(),
             1
         );
-        assert!(report.cases().iter().any(|case| {
-            case.id() == ReplayCaseId::Proposal(history.attempt)
-        }));
+        assert!(
+            report
+                .cases()
+                .iter()
+                .any(|case| { case.id() == ReplayCaseId::Proposal(history.attempt) })
+        );
         assert!(report.cases().iter().any(|case| {
             matches!(case.id(), ReplayCaseId::Review { attempt, round: 101, .. }
                 if attempt == history.attempt)
                 && case.original_consequence().is_some()
         }));
-        assert!(report.cases().iter().all(|case| case.delta() == PolicyDelta::Unchanged));
+        assert!(
+            report
+                .cases()
+                .iter()
+                .all(|case| case.delta() == PolicyDelta::Unchanged)
+        );
         assert_eq!(
             finish(
                 history_cursor(&history).ready().unwrap(),
                 candidate(2, 4096),
-                ReplayLimits { cases: 2, ..limits() },
+                ReplayLimits {
+                    cases: 2,
+                    ..limits()
+                },
             )
             .unwrap_err(),
             Error::Limit.into()
         );
         // A proposal-specific experiment cannot turn the corpus into a
         // favorable single-case campaign: the finalizer uses the same broker.
-        let selected = history_cursor(&history).select(72).unwrap().ready().unwrap();
-        assert_eq!(finish(selected, candidate(2, 4096), limits()).unwrap(), result);
+        let selected = history_cursor(&history)
+            .select(72)
+            .unwrap()
+            .ready()
+            .unwrap();
+        assert_eq!(
+            finish(selected, candidate(2, 4096), limits()).unwrap(),
+            result
+        );
         assert_eq!(history.files(), before);
     }
 }
@@ -149,7 +170,10 @@ fn unknown_publications_stay_charged_when_candidate_policy_would_block_them() {
         assert_eq!(report.cases().len(), 2);
         assert_eq!(report.newly_blocked().len(), 2);
         assert!(report.newly_reviewable().is_empty());
-        assert_eq!(observe(&history.ready().port(71, None).unwrap()), history.original);
+        assert_eq!(
+            observe(&history.ready().port(71, None).unwrap()),
+            history.original
+        );
         assert_eq!(history.files(), before);
     }
 }
@@ -196,9 +220,27 @@ fn incomplete_stale_empty_and_over_budget_comparisons_have_no_partial_result() {
                 Error::Stale.into()
             );
             for (allowance, expected) in [
-                (ReplayLimits { cases: 0, ..limits() }, Error::InvalidInput),
-                (ReplayLimits { input_bytes: 0, ..limits() }, Error::InvalidInput),
-                (ReplayLimits { input_bytes: 1, ..limits() }, Error::Limit),
+                (
+                    ReplayLimits {
+                        cases: 0,
+                        ..limits()
+                    },
+                    Error::InvalidInput,
+                ),
+                (
+                    ReplayLimits {
+                        input_bytes: 0,
+                        ..limits()
+                    },
+                    Error::InvalidInput,
+                ),
+                (
+                    ReplayLimits {
+                        input_bytes: 1,
+                        ..limits()
+                    },
+                    Error::Limit,
+                ),
             ] {
                 assert_eq!(
                     replay(&history, candidate(2, 4096), allowance).unwrap_err(),
@@ -209,12 +251,18 @@ fn incomplete_stale_empty_and_over_budget_comparisons_have_no_partial_result() {
             let report = replay(&history, candidate(2, 4096), limits()).unwrap().1;
             let case = &report.cases()[0];
             let retained_bytes = case.action().spec().payload.len();
-            assert!(retained_bytes > 2, "charge the encoded frame, not only decoded OK");
+            assert!(
+                retained_bytes > 2,
+                "charge the encoded frame, not only decoded OK"
+            );
             assert!(case.action().spec().required_witnesses.is_empty());
             assert!(case.original().witnesses().is_empty());
             assert!(case.candidate().unwrap().witnesses().is_empty());
             assert_eq!(report.input_bytes(), retained_bytes);
-            let exact = ReplayLimits { cases: 1, input_bytes: retained_bytes };
+            let exact = ReplayLimits {
+                cases: 1,
+                input_bytes: retained_bytes,
+            };
             assert_eq!(
                 replay(&history, candidate(2, 4096), exact)
                     .unwrap()
@@ -226,7 +274,10 @@ fn incomplete_stale_empty_and_over_budget_comparisons_have_no_partial_result() {
                 replay(
                     &history,
                     candidate(2, 4096),
-                    ReplayLimits { input_bytes: retained_bytes - 1, ..exact },
+                    ReplayLimits {
+                        input_bytes: retained_bytes - 1,
+                        ..exact
+                    },
                 )
                 .unwrap_err(),
                 Error::Limit.into()
@@ -246,12 +297,17 @@ fn incomplete_stale_empty_and_over_budget_comparisons_have_no_partial_result() {
 #[test]
 fn prior_policy_records_are_not_relabelled_as_the_effective_policy_corpus() {
     for lane in LANES {
-        let history =
-            DeniedHistory::build(lane, true, Admission::Reviewing, false, true, false);
+        let history = DeniedHistory::build(lane, true, Admission::Reviewing, false, true, false);
         let before = history.files();
         assert_eq!(history.expected.oversight.effective_policy.generation(), 2);
         assert_eq!(
-            history.investigate(REQUEST).unwrap().origin().proposal().policy.generation(),
+            history
+                .investigate(REQUEST)
+                .unwrap()
+                .origin()
+                .proposal()
+                .policy
+                .generation(),
             1
         );
         assert_eq!(
@@ -327,7 +383,11 @@ fn each_original_floor_and_guard_still_qualifies_the_report() {
             }
             if lane != Lane::Plain {
                 let model = numerical::model(&[u32::from(b'O'), u32::from(b'K'), numerical::END]);
-                let mode = if lane == Lane::Raw { Mode::Raw } else { Mode::Owned };
+                let mode = if lane == Lane::Raw {
+                    Mode::Raw
+                } else {
+                    Mode::Owned
+                };
                 let other = recipe(&model, source(&model), mode, false);
                 let mut wrong = history.expected.clone();
                 wrong.prediction = Some(prediction(&other));
@@ -401,7 +461,10 @@ fn full_ordinary_capacity_and_unusable_staging_are_observable_without_cleanup() 
     std::fs::remove_file(&staging).unwrap();
     std::fs::create_dir(&staging).unwrap();
     let before = history.files();
-    assert_eq!(replay(&history, candidate(2, 4096), limits()).unwrap(), result);
+    assert_eq!(
+        replay(&history, candidate(2, 4096), limits()).unwrap(),
+        result
+    );
     assert!(staging.is_dir());
     assert_eq!(history.files(), before);
 }

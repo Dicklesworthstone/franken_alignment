@@ -6,15 +6,21 @@ use fa_reference::Snapshot;
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use fa_reference::action::consequence::delivery::persistent::{
     FileDeliveryProfile, FilePermit, JournalLimits, RecoveryReserve,
-    observed::{FileHumanReviewer, FileOversight, FileOversightProfile,
-        credibility::FileIndependentEvaluator},
+    observed::{
+        FileHumanReviewer, FileOversight, FileOversightProfile,
+        credibility::FileIndependentEvaluator,
+    },
 };
 use fa_reference::action::consequence::gate::containment::session::policy::{Policy, Predicate};
-use fa_reference::action::consequence::gate::containment::{ActorState, RestartGrade, RestartProfile};
+use fa_reference::action::consequence::gate::containment::{
+    ActorState, RestartGrade, RestartProfile,
+};
 use fa_reference::action::consequence::oversight::credibility::{
     Assessment, EvaluationProtocol, Fraction, GroundTruth,
 };
-use fa_reference::action::consequence::oversight::evidence_source::{EvidenceIdentity, EvidenceSnapshot};
+use fa_reference::action::consequence::oversight::evidence_source::{
+    EvidenceIdentity, EvidenceSnapshot,
+};
 use fa_reference::action::consequence::oversight::human::HumanReviewPolicy;
 use fa_reference::action::consequence::oversight::joint_credibility::{
     JointPromotionPolicy, JointReplayBudget,
@@ -274,13 +280,7 @@ pub fn review(
 
 /// Complete the SAME original review after an eligibility preview; no replay
 /// fixture or replacement round supplies its missing member outcomes.
-pub fn finish(
-    host: &mut FileOversight,
-    id: u64,
-    inputs: &CommitteeInput,
-    a: Verdict,
-    b: Verdict,
-) {
+pub fn finish(host: &mut FileOversight, id: u64, inputs: &CommitteeInput, a: Verdict, b: Verdict) {
     for (name, verdict) in [("a", a), ("b", b)] {
         let digest = commitment(id + 100, name, &[id as u8; 32], verdict, b"salt").unwrap();
         host.commit_review(host.revision(), id + 100, name, digest)

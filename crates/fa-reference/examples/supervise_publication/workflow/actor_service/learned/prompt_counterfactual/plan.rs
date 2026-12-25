@@ -1,10 +1,10 @@
 //! A closed independent L7 recipe. It contains no live configuration or authority.
+use super::super::super::tokenizer::TokenizerInput;
+use super::super::recipe::weights::WeightsInput;
 use super::super::{
     fields::{Fields, MAX_ASSET_BYTES, path},
     recipe,
 };
-use super::super::recipe::weights::WeightsInput;
-use super::super::super::tokenizer::TokenizerInput;
 use fa_reference::action::consequence::activation::{
     monitor::decoder::sampled::generation::tokenizer::TokenizationBudget,
     tensor::kv::decoder::{
@@ -16,9 +16,7 @@ use fa_reference::action::consequence::activation::{
                 controlled::{ControlledPromptBudget, PromptControl, PromptControls},
             },
         },
-        sampling::monitored::{
-            GenerationBudget, GenerationTelemetryBudget, MAX_GENERATION_TOKENS,
-        },
+        sampling::monitored::{GenerationBudget, GenerationTelemetryBudget, MAX_GENERATION_TOKENS},
     },
 };
 use std::{collections::BTreeSet, path::PathBuf};
@@ -95,12 +93,11 @@ impl Plan {
         let stream = model.number("stream")?;
         let evaluation_origin = model.number("evaluation_origin")?;
         model.end()?;
-        if context == 0
-            || context > MAX_GENERATION_TOKENS
-            || stream == 0
-            || evaluation_origin == 0
+        if context == 0 || context > MAX_GENERATION_TOKENS || stream == 0 || evaluation_origin == 0
         {
-            return Err("prompt experiment requires an explicit bounded model/source identity".into());
+            return Err(
+                "prompt experiment requires an explicit bounded model/source identity".into(),
+            );
         }
         let mut files = root.object("files")?;
         let files_value = Files {
@@ -123,7 +120,9 @@ impl Plan {
             || max_new_tokens > MAX_GENERATION_TOKENS
             || stops.len() != stop_tokens.len()
         {
-            return Err("prompt experiment needs a finite token horizon and unique stop IDs".into());
+            return Err(
+                "prompt experiment needs a finite token horizon and unique stop IDs".into(),
+            );
         }
         let tokenization = recipe::tokenization(generation.object("tokenization")?)?;
         let generation_value = GenerationBudget {

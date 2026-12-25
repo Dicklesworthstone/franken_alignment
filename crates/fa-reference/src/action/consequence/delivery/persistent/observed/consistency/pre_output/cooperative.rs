@@ -256,7 +256,10 @@ impl<P> FilePreOutputStepper<P> {
                     let revision = host.revision();
                     carry.retain_for_control(host, revision)?;
                 }
-                FilePreOutputQuantum::Completed { result, replayed_events }
+                FilePreOutputQuantum::Completed {
+                    result,
+                    replayed_events,
+                }
             }
         };
         self.finalization_interrupted = false;

@@ -3,7 +3,9 @@
 use super::super::evidence::FileEvidenceReport;
 use super::super::learned::evidence::policy_file_provider;
 use super::super::{JournalError, Phase, observe, sample};
-use super::{FileNativeDriverProgress, FileNativeSupervisedDriver, LearnedWorkerRound, NativeReviewStatus};
+use super::{
+    FileNativeDriverProgress, FileNativeSupervisedDriver, LearnedWorkerRound, NativeReviewStatus,
+};
 use crate::Error;
 use crate::action::ElapsedTick;
 use crate::action::consequence::delivery::persistent::requests::actor::FileConveneTicket;
@@ -33,7 +35,9 @@ impl FileNativeSupervisedDriver {
         if blocked.is_some() || basis.held_round != self.review.round().round {
             return None;
         }
-        self.review.check_held_successor(&host, basis.recorded_at?).ok()
+        self.review
+            .check_held_successor(&host, basis.recorded_at?)
+            .ok()
     }
 
     /// Current eligibility to wait for the next fixed native slot. A live
@@ -148,12 +152,9 @@ impl FileNativeSupervisedDriver {
                 return Err(Error::Binding.into());
             }
             let revision = owner.review.revision();
-            owner.review.convene_held(
-                &mut host,
-                revision,
-                now,
-                captured.evidence.snapshot,
-            )?;
+            owner
+                .review
+                .convene_held(&mut host, revision, now, captured.evidence.snapshot)?;
             let opened = host.convene_opened(ticket.request(), ticket.round())?;
             let job = owner.driver.job.as_mut().ok_or(Error::Missing)?;
             job.control_sequence = None;

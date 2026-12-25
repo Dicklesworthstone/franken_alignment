@@ -2,14 +2,14 @@
 //! Independently loaded successors are fixed before a grant exists. A wire
 //! request selects their IDs; it cannot provide graphs, paths, limits or cuts.
 use super::{FileActorPort, FileActorSupervisor, Knowledge, OwnerRef, UnknownReason};
-use crate::action::consequence::delivery::persistent::{JournalError, observed::FileOversight};
-use crate::action::consequence::delivery::persistent::observed::mediation::source::{
-    FileTopologySource, TopologyRefresh, TopologySourceWork, TOPOLOGY_REFRESH_READ_BYTES,
-};
+use crate::Error;
 use crate::action::consequence::delivery::TopologyChange;
+use crate::action::consequence::delivery::persistent::observed::mediation::source::{
+    FileTopologySource, TOPOLOGY_REFRESH_READ_BYTES, TopologyRefresh, TopologySourceWork,
+};
+use crate::action::consequence::delivery::persistent::{JournalError, observed::FileOversight};
 use crate::action::{ElapsedTick, Scope};
 use crate::perimeter_inventory::topology::LoadedAuthorityTopology;
-use crate::Error;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -21,15 +21,25 @@ pub const MAX_TOPOLOGY_CONTROL_SELECTIONS: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileTopologyError {
-    MalformedRequest, IdempotencyConflict, StalePredecessor, Capacity, Unsupported, Unavailable,
+    MalformedRequest,
+    IdempotencyConflict,
+    StalePredecessor,
+    Capacity,
+    Unsupported,
+    Unavailable,
 }
 impl fmt::Display for FileTopologyError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{self:?}") }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
 }
 impl std::error::Error for FileTopologyError {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileTopologyAction { Refresh, Rebind { selection: u64 } }
+pub enum FileTopologyAction {
+    Refresh,
+    Rebind { selection: u64 },
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileTopologyBasis {
@@ -52,24 +62,46 @@ pub struct FileTopologyRequest {
     action: FileTopologyAction,
 }
 impl FileTopologyRequest {
-    pub fn new(operation: u64, expected: FileTopologyBasis, action: FileTopologyAction)
-        -> Result<Self, FileTopologyError>
-    {
-        if operation == 0 || expected.graph_generation == 0 || expected.inventory_generation == 0
-            || matches!(action, FileTopologyAction::Rebind { selection: 0 }) {
+    pub fn new(
+        operation: u64,
+        expected: FileTopologyBasis,
+        action: FileTopologyAction,
+    ) -> Result<Self, FileTopologyError> {
+        if operation == 0
+            || expected.graph_generation == 0
+            || expected.inventory_generation == 0
+            || matches!(action, FileTopologyAction::Rebind { selection: 0 })
+        {
             return Err(FileTopologyError::MalformedRequest);
         }
-        Ok(Self { operation, expected, action })
+        Ok(Self {
+            operation,
+            expected,
+            action,
+        })
     }
-    pub fn operation(&self) -> u64 { self.operation }
-    pub fn expected(&self) -> FileTopologyBasis { self.expected }
-    pub fn action(&self) -> FileTopologyAction { self.action }
+    pub fn operation(&self) -> u64 {
+        self.operation
+    }
+    pub fn expected(&self) -> FileTopologyBasis {
+        self.expected
+    }
+    pub fn action(&self) -> FileTopologyAction {
+        self.action
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileTopologyBlockReason {
-    OutsideOpportunity, Stopped, Suspended, PendingOperation, OperationAlreadyUsed,
-    OperationLimit, SourceBudgetExhausted, UnknownSelection, StaleSelection,
+    OutsideOpportunity,
+    Stopped,
+    Suspended,
+    PendingOperation,
+    OperationAlreadyUsed,
+    OperationLimit,
+    SourceBudgetExhausted,
+    UnknownSelection,
+    StaleSelection,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileTopologyPlan {
@@ -79,23 +111,46 @@ pub struct FileTopologyPlan {
     block_reason: Option<FileTopologyBlockReason>,
 }
 impl FileTopologyPlan {
-    pub fn basis(&self) -> FileTopologyBasis { self.basis }
-    pub fn operation(&self) -> u64 { self.operation }
-    pub fn action(&self) -> FileTopologyAction { self.action }
-    pub fn block_reason(&self) -> Option<FileTopologyBlockReason> { self.block_reason }
-    pub fn can_apply(&self) -> bool { self.block_reason.is_none() }
+    pub fn basis(&self) -> FileTopologyBasis {
+        self.basis
+    }
+    pub fn operation(&self) -> u64 {
+        self.operation
+    }
+    pub fn action(&self) -> FileTopologyAction {
+        self.action
+    }
+    pub fn block_reason(&self) -> Option<FileTopologyBlockReason> {
+        self.block_reason
+    }
+    pub fn can_apply(&self) -> bool {
+        self.block_reason.is_none()
+    }
     pub fn request(&self) -> Option<FileTopologyRequest> {
         self.can_apply().then_some(FileTopologyRequest {
-            operation: self.operation, expected: self.basis, action: self.action,
+            operation: self.operation,
+            expected: self.basis,
+            action: self.action,
         })
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileTopologyOutcome { Pending, Rebound, Completed, Failed }
+pub enum FileTopologyOutcome {
+    Pending,
+    Rebound,
+    Completed,
+    Failed,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileTopologyFailure {
-    Interrupted, OpportunityClosed, Stopped, Suspended, StalePredecessor,
-    SourceChanged, SourceBudgetExhausted, NativeRefusal,
+    Interrupted,
+    OpportunityClosed,
+    Stopped,
+    Suspended,
+    StalePredecessor,
+    SourceChanged,
+    SourceBudgetExhausted,
+    NativeRefusal,
 }
 /// Acknowledged rebind is separate from the fresh independent check. Completed
 /// is not synonymous with Verified: native source/checker refusals are retained.
@@ -115,14 +170,29 @@ pub struct FileTopologyReceipt {
     failure: Option<FileTopologyFailure>,
 }
 impl FileTopologyReceipt {
-    pub fn request(&self) -> &FileTopologyRequest { &self.request }
-    pub fn outcome(&self) -> FileTopologyOutcome { self.outcome }
-    pub fn after(&self) -> Option<FileTopologyBasis> { self.after }
-    pub fn rebind(&self) -> Option<&TopologyChange> { self.rebind.as_ref() }
-    pub fn refresh(&self) -> Option<&TopologyRefresh> { self.refresh.as_ref() }
-    pub fn failure(&self) -> Option<FileTopologyFailure> { self.failure }
+    pub fn request(&self) -> &FileTopologyRequest {
+        &self.request
+    }
+    pub fn outcome(&self) -> FileTopologyOutcome {
+        self.outcome
+    }
+    pub fn after(&self) -> Option<FileTopologyBasis> {
+        self.after
+    }
+    pub fn rebind(&self) -> Option<&TopologyChange> {
+        self.rebind.as_ref()
+    }
+    pub fn refresh(&self) -> Option<&TopologyRefresh> {
+        self.refresh.as_ref()
+    }
+    pub fn failure(&self) -> Option<FileTopologyFailure> {
+        self.failure
+    }
     pub fn terminal(&self) -> bool {
-        matches!(self.outcome, FileTopologyOutcome::Completed | FileTopologyOutcome::Failed)
+        matches!(
+            self.outcome,
+            FileTopologyOutcome::Completed | FileTopologyOutcome::Failed
+        )
     }
 }
 pub type FileTopologyPlanObservation = Knowledge<FileTopologyPlan, FileTopologyBasis>;
@@ -152,18 +222,29 @@ struct State {
 /// fn no_refill(grant: FileSupervisorTopologyGrant) { grant.clone(); }
 /// ```
 #[must_use = "retain the original finite topology-control custody"]
-pub struct FileSupervisorTopologyGrant { grant: Rc<Grant> }
+pub struct FileSupervisorTopologyGrant {
+    grant: Rc<Grant>,
+}
 impl FileSupervisorTopologyGrant {
-    pub fn remaining_queries(&self) -> usize { self.grant.queries.get() }
-    pub fn remaining_operations(&self) -> usize { self.grant.operations.get() }
-    pub fn selections(&self) -> usize { self.grant.selections.len() }
-    pub fn revoke(self) { drop(self); }
+    pub fn remaining_queries(&self) -> usize {
+        self.grant.queries.get()
+    }
+    pub fn remaining_operations(&self) -> usize {
+        self.grant.operations.get()
+    }
+    pub fn selections(&self) -> usize {
+        self.grant.selections.len()
+    }
+    pub fn revoke(self) {
+        drop(self);
+    }
 }
 impl fmt::Debug for FileSupervisorTopologyGrant {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileSupervisorTopologyGrant")
             .field("remaining_queries", &self.remaining_queries())
-            .field("remaining_operations", &self.remaining_operations()).finish_non_exhaustive()
+            .field("remaining_operations", &self.remaining_operations())
+            .finish_non_exhaustive()
     }
 }
 /// Queue data without holding an original source or owner lock.
@@ -181,7 +262,9 @@ pub struct FileSupervisorTopologyPort {
     scope: Scope,
 }
 impl fmt::Debug for FileSupervisorTopologyPort {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str("FileSupervisorTopologyPort { .. }") }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("FileSupervisorTopologyPort { .. }")
+    }
 }
 
 /// Lives in the original FileDriverTopology, including custody handoffs. Its
@@ -193,60 +276,122 @@ pub(in crate::action::consequence::delivery::persistent) struct DriverTopologyCo
     issuer: Weak<()>,
 }
 impl fmt::Debug for DriverTopologyControl {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str("DriverTopologyControl { .. }") }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("DriverTopologyControl { .. }")
+    }
 }
 impl DriverTopologyControl {
     pub(in crate::action::consequence::delivery::persistent) fn install(
-        supervisor: &FileActorSupervisor<FileOversight>, source: &FileTopologySource,
-        queries: usize, operations: usize, selections: Vec<(u64, LoadedAuthorityTopology)>,
-    ) -> Result<(Self, FileSupervisorTopologyPort, FileSupervisorTopologyGrant), JournalError> {
-        if queries == 0 || operations == 0 { return Err(Error::InvalidInput.into()); }
-        if queries > MAX_TOPOLOGY_CONTROL_QUERIES || operations > MAX_TOPOLOGY_CONTROL_OPERATIONS
-            || selections.len() > MAX_TOPOLOGY_CONTROL_SELECTIONS { return Err(Error::Limit.into()); }
+        supervisor: &FileActorSupervisor<FileOversight>,
+        source: &FileTopologySource,
+        queries: usize,
+        operations: usize,
+        selections: Vec<(u64, LoadedAuthorityTopology)>,
+    ) -> Result<
+        (
+            Self,
+            FileSupervisorTopologyPort,
+            FileSupervisorTopologyGrant,
+        ),
+        JournalError,
+    > {
+        if queries == 0 || operations == 0 {
+            return Err(Error::InvalidInput.into());
+        }
+        if queries > MAX_TOPOLOGY_CONTROL_QUERIES
+            || operations > MAX_TOPOLOGY_CONTROL_OPERATIONS
+            || selections.len() > MAX_TOPOLOGY_CONTROL_SELECTIONS
+        {
+            return Err(Error::Limit.into());
+        }
         let host = supervisor.host()?;
-        if host.storage_failure().is_some() { return Err(JournalError::Unavailable); }
+        if host.storage_failure().is_some() {
+            return Err(JournalError::Unavailable);
+        }
         let current = source.expected();
-        if &host.mediation_snapshot()?.graph != current.graph() { return Err(Error::Binding.into()); }
+        if &host.mediation_snapshot()?.graph != current.graph() {
+            return Err(Error::Binding.into());
+        }
         let before = current.graph().spec();
         let mut selected = BTreeMap::new();
         for (id, next) in selections {
             let after = next.graph().spec();
-            if id == 0 { return Err(Error::InvalidInput.into()); }
-            if after.generation <= before.generation || after.inventory_generation <= before.inventory_generation {
+            if id == 0 {
+                return Err(Error::InvalidInput.into());
+            }
+            if after.generation <= before.generation
+                || after.inventory_generation <= before.inventory_generation
+            {
                 return Err(Error::Stale.into());
             }
-            if after.scope != before.scope || after.target != before.target
-                || after.family.scope != before.family.scope || after.family.family != before.family.family
+            if after.scope != before.scope
+                || after.target != before.target
+                || after.family.scope != before.family.scope
+                || after.family.family != before.family.family
                 || next.source_limits() != source.limits()
-                || next.check_edge_budget() != current.check_edge_budget() {
+                || next.check_edge_budget() != current.check_edge_budget()
+            {
                 return Err(Error::Binding.into());
             }
-            if selected.insert(id, next).is_some() { return Err(Error::Duplicate.into()); }
+            if selected.insert(id, next).is_some() {
+                return Err(Error::Duplicate.into());
+            }
         }
         let scope = host.actor_explanation_scope();
         let issuer = host.journal_tail_identity();
         let source_token = Rc::new(());
         let grant = Rc::new(Grant {
-            queries: Cell::new(queries), operations: Cell::new(operations), selections: selected,
-            state: RefCell::new(State { opportunity: false, source_current: true, expected: current.clone(),
-                work: source.work(), active: None, records: BTreeMap::new() }),
+            queries: Cell::new(queries),
+            operations: Cell::new(operations),
+            selections: selected,
+            state: RefCell::new(State {
+                opportunity: false,
+                source_current: true,
+                expected: current.clone(),
+                work: source.work(),
+                active: None,
+                records: BTreeMap::new(),
+            }),
         });
         let owner = Rc::downgrade(&supervisor.owner);
-        let port = FileSupervisorTopologyPort { owner: owner.clone(), grant: Rc::downgrade(&grant),
-            source: Rc::downgrade(&source_token), issuer: issuer.clone(), scope };
-        Ok((Self { grant: Rc::downgrade(&grant), _source: source_token, owner, issuer },
-            port, FileSupervisorTopologyGrant { grant }))
+        let port = FileSupervisorTopologyPort {
+            owner: owner.clone(),
+            grant: Rc::downgrade(&grant),
+            source: Rc::downgrade(&source_token),
+            issuer: issuer.clone(),
+            scope,
+        };
+        Ok((
+            Self {
+                grant: Rc::downgrade(&grant),
+                _source: source_token,
+                owner,
+                issuer,
+            },
+            port,
+            FileSupervisorTopologyGrant { grant },
+        ))
     }
 
     pub(in crate::action::consequence::delivery::persistent) fn set_opportunity(
-        &self, host: &FileOversight, source: &FileTopologySource, open: bool,
+        &self,
+        host: &FileOversight,
+        source: &FileTopologySource,
+        open: bool,
     ) -> Result<(), FileTopologyError> {
         let grant = self.grant.upgrade().ok_or(FileTopologyError::Unavailable)?;
         self.check_host(host)?;
-        let mut state = grant.state.try_borrow_mut().map_err(|_| FileTopologyError::Unavailable)?;
-        if open && state.active.is_some() { return Err(FileTopologyError::Unsupported); }
+        let mut state = grant
+            .state
+            .try_borrow_mut()
+            .map_err(|_| FileTopologyError::Unavailable)?;
+        if open && state.active.is_some() {
+            return Err(FileTopologyError::Unsupported);
+        }
         let current = host.inspect();
-        if open && (current.stop.is_some() || current.control.suspended) { return Err(FileTopologyError::Unsupported); }
+        if open && (current.stop.is_some() || current.control.suspended) {
+            return Err(FileTopologyError::Unsupported);
+        }
         state.opportunity = open;
         state.expected = source.expected().clone();
         state.work = source.work();
@@ -258,7 +403,8 @@ impl DriverTopologyControl {
     /// It never changes the independent selection or refunds a queued operation.
     pub(in crate::action::consequence::delivery::persistent) fn external_change(&self) {
         if let Some(grant) = self.grant.upgrade()
-            && let Ok(mut state) = grant.state.try_borrow_mut() {
+            && let Ok(mut state) = grant.state.try_borrow_mut()
+        {
             state.opportunity = false;
             state.source_current = false;
         }
@@ -267,12 +413,17 @@ impl DriverTopologyControl {
     /// Publish a current source projection only after the original operation
     /// returned an acknowledged result. Unwind/error leaves it unavailable.
     pub(in crate::action::consequence::delivery::persistent) fn source_observed(
-        &self, host: &FileOversight, source: &FileTopologySource,
+        &self,
+        host: &FileOversight,
+        source: &FileTopologySource,
     ) {
         if let Some(grant) = self.grant.upgrade()
-            && let Ok(mut state) = grant.state.try_borrow_mut() {
+            && let Ok(mut state) = grant.state.try_borrow_mut()
+        {
             state.source_current = self.check_host(host).is_ok()
-                && host.mediation_snapshot().is_ok_and(|current| &current.graph == source.expected().graph());
+                && host
+                    .mediation_snapshot()
+                    .is_ok_and(|current| &current.graph == source.expected().graph());
             if state.source_current {
                 state.expected = source.expected().clone();
                 state.work = source.work();
@@ -281,8 +432,10 @@ impl DriverTopologyControl {
     }
 
     fn check_host(&self, host: &FileOversight) -> Result<(), FileTopologyError> {
-        if self.owner.upgrade().is_none() || host.storage_failure().is_some()
-            || !Weak::ptr_eq(&self.issuer, &host.journal_tail_identity()) {
+        if self.owner.upgrade().is_none()
+            || host.storage_failure().is_some()
+            || !Weak::ptr_eq(&self.issuer, &host.journal_tail_identity())
+        {
             return Err(FileTopologyError::Unavailable);
         }
         Ok(())
@@ -291,27 +444,51 @@ impl DriverTopologyControl {
     /// At most ONE original operation per turn. Rebind always yields before
     /// refreshing files/checking the new cut, allowing a new independent Stop.
     pub(in crate::action::consequence::delivery::persistent) fn advance(
-        &self, host: &mut FileOversight, source: &mut FileTopologySource,
+        &self,
+        host: &mut FileOversight,
+        source: &mut FileTopologySource,
     ) -> Result<Option<FileTopologyReceipt>, FileTopologyError> {
         let grant = self.grant.upgrade().ok_or(FileTopologyError::Unavailable)?;
         self.check_host(host)?;
-        let mut state = grant.state.try_borrow_mut().map_err(|_| FileTopologyError::Unavailable)?;
-        let Some(operation) = state.active else { return Ok(None); };
-        let mut receipt = state.records.get(&operation).cloned().ok_or(FileTopologyError::Unavailable)?;
-        if receipt.terminal() { state.active = None; return Ok(Some(receipt)); }
+        let mut state = grant
+            .state
+            .try_borrow_mut()
+            .map_err(|_| FileTopologyError::Unavailable)?;
+        let Some(operation) = state.active else {
+            return Ok(None);
+        };
+        let mut receipt = state
+            .records
+            .get(&operation)
+            .cloned()
+            .ok_or(FileTopologyError::Unavailable)?;
+        if receipt.terminal() {
+            state.active = None;
+            return Ok(Some(receipt));
+        }
         let expected = receipt.after.unwrap_or(receipt.request.expected);
         let actual = basis(host, source.expected(), source.work()).map_err(native_error)?;
         let current = host.inspect();
-        let failure = if !state.opportunity { Some(FileTopologyFailure::OpportunityClosed) }
-            else if current.stop.is_some() { Some(FileTopologyFailure::Stopped) }
-            else if current.control.suspended { Some(FileTopologyFailure::Suspended) }
-            else if expected != actual { Some(FileTopologyFailure::StalePredecessor) }
-            else if state.expected != *source.expected() { Some(FileTopologyFailure::SourceChanged) }
-            else if !source_capacity(source.expected(), source.work()) { Some(FileTopologyFailure::SourceBudgetExhausted) }
-            else { None };
+        let failure = if !state.opportunity {
+            Some(FileTopologyFailure::OpportunityClosed)
+        } else if current.stop.is_some() {
+            Some(FileTopologyFailure::Stopped)
+        } else if current.control.suspended {
+            Some(FileTopologyFailure::Suspended)
+        } else if expected != actual {
+            Some(FileTopologyFailure::StalePredecessor)
+        } else if state.expected != *source.expected() {
+            Some(FileTopologyFailure::SourceChanged)
+        } else if !source_capacity(source.expected(), source.work()) {
+            Some(FileTopologyFailure::SourceBudgetExhausted)
+        } else {
+            None
+        };
         if let Some(failure) = failure {
-            receipt.outcome = FileTopologyOutcome::Failed; receipt.failure = Some(failure);
-            state.active = None; state.records.insert(operation, receipt.clone());
+            receipt.outcome = FileTopologyOutcome::Failed;
+            receipt.failure = Some(failure);
+            state.active = None;
+            state.records.insert(operation, receipt.clone());
             return Ok(Some(receipt));
         }
         // A panic cannot leave a resumable entry after an unknown native write.
@@ -323,33 +500,48 @@ impl DriverTopologyControl {
         state.active = None;
         let result = match (previous_phase, receipt.request.action) {
             (FileTopologyOutcome::Pending, FileTopologyAction::Rebind { selection }) => {
-                let selected = grant.selections.get(&selection).ok_or(FileTopologyError::Unsupported)?.clone();
-                source.rebind_next(host, actual.journal_revision, selected).map(|change| {
-                    receipt.rebind = change; receipt.outcome = FileTopologyOutcome::Rebound;
-                })
+                let selected = grant
+                    .selections
+                    .get(&selection)
+                    .ok_or(FileTopologyError::Unsupported)?
+                    .clone();
+                source
+                    .rebind_next(host, actual.journal_revision, selected)
+                    .map(|change| {
+                        receipt.rebind = change;
+                        receipt.outcome = FileTopologyOutcome::Rebound;
+                    })
             }
             (FileTopologyOutcome::Pending, FileTopologyAction::Refresh)
-            | (FileTopologyOutcome::Rebound, FileTopologyAction::Rebind { .. }) => {
-                source.refresh_next(host, actual.journal_revision).map(|report| {
-                    receipt.refresh = Some(report); receipt.outcome = FileTopologyOutcome::Completed;
-                })
-            }
+            | (FileTopologyOutcome::Rebound, FileTopologyAction::Rebind { .. }) => source
+                .refresh_next(host, actual.journal_revision)
+                .map(|report| {
+                    receipt.refresh = Some(report);
+                    receipt.outcome = FileTopologyOutcome::Completed;
+                }),
             _ => return Err(FileTopologyError::Unavailable),
         };
         state.expected = source.expected().clone();
         state.work = source.work();
         match result {
             Ok(()) => {
-                receipt.after = Some(basis(host, source.expected(), source.work()).map_err(native_error)?);
+                receipt.after =
+                    Some(basis(host, source.expected(), source.work()).map_err(native_error)?);
                 state.source_current = true;
                 receipt.failure = None;
-                if receipt.outcome == FileTopologyOutcome::Rebound { state.active = Some(operation); }
+                if receipt.outcome == FileTopologyOutcome::Rebound {
+                    state.active = Some(operation);
+                }
             }
-            Err(_) => { receipt.failure = Some(FileTopologyFailure::NativeRefusal); }
+            Err(_) => {
+                receipt.failure = Some(FileTopologyFailure::NativeRefusal);
+            }
         }
         state.records.insert(operation, receipt.clone());
         // A poisoned original owner has no usable cached result.
-        if host.storage_failure().is_some() { return Err(FileTopologyError::Unavailable); }
+        if host.storage_failure().is_some() {
+            return Err(FileTopologyError::Unavailable);
+        }
         Ok(Some(receipt))
     }
 }
@@ -359,16 +551,28 @@ impl FileSupervisorTopologyPort {
         Weak::ptr_eq(&self.owner, &actor.owner) && self.scope == actor.scope
     }
     pub(crate) fn capability_snapshot(&self) -> super::FileOperatorCapabilityObservation {
-        super::capabilities::observe(&self.owner, &self.grant, self.scope, "supervisor_topology",
-            |grant| self.source.upgrade().map(|_| (self.issuer.clone(),
-                super::FileOperatorCapabilityBudget::new(&[
-                    ("remaining_queries", grant.queries.get()),
-                    ("remaining_operations", grant.operations.get()),
-                    ("selections", grant.selections.len()),
-                ]))))
+        super::capabilities::observe(
+            &self.owner,
+            &self.grant,
+            self.scope,
+            "supervisor_topology",
+            |grant| {
+                self.source.upgrade().map(|_| {
+                    (
+                        self.issuer.clone(),
+                        super::FileOperatorCapabilityBudget::new(&[
+                            ("remaining_queries", grant.queries.get()),
+                            ("remaining_operations", grant.operations.get()),
+                            ("selections", grant.selections.len()),
+                        ]),
+                    )
+                })
+            },
+        )
     }
     fn live(&self, host: &FileOversight) -> bool {
-        self.source.upgrade().is_some() && host.storage_failure().is_none()
+        self.source.upgrade().is_some()
+            && host.storage_failure().is_none()
             && host.actor_explanation_scope() == self.scope
             && Weak::ptr_eq(&self.issuer, &host.journal_tail_identity())
     }
@@ -376,88 +580,172 @@ impl FileSupervisorTopologyPort {
         if operation == 0 || matches!(action, FileTopologyAction::Rebind { selection: 0 }) {
             return Err(FileTopologyError::MalformedRequest);
         }
-        let Some(grant) = self.grant.upgrade() else { return Ok(withheld()); };
-        let Some(owner) = self.owner.upgrade() else { return Ok(unknown()); };
-        let Ok(owner) = owner.try_borrow() else { return Ok(unknown()); };
-        if !self.live(&owner.host) { return Ok(unknown()); }
-        let state = grant.state.try_borrow().map_err(|_| FileTopologyError::Unavailable)?;
-        if !state.source_current { return Ok(unknown()); }
+        let Some(grant) = self.grant.upgrade() else {
+            return Ok(withheld());
+        };
+        let Some(owner) = self.owner.upgrade() else {
+            return Ok(unknown());
+        };
+        let Ok(owner) = owner.try_borrow() else {
+            return Ok(unknown());
+        };
+        if !self.live(&owner.host) {
+            return Ok(unknown());
+        }
+        let state = grant
+            .state
+            .try_borrow()
+            .map_err(|_| FileTopologyError::Unavailable)?;
+        if !state.source_current {
+            return Ok(unknown());
+        }
         let remaining = grant.queries.get();
-        if remaining == 0 { return Err(FileTopologyError::Capacity); }
+        if remaining == 0 {
+            return Err(FileTopologyError::Capacity);
+        }
         grant.queries.set(remaining - 1);
         let basis = basis(&owner.host, &state.expected, state.work).map_err(native_error)?;
         let block_reason = if state.records.contains_key(&operation) {
             Some(FileTopologyBlockReason::OperationAlreadyUsed)
-        } else { blocked(&owner.host, &grant, &state, action) };
-        Ok(Knowledge::Known { value: FileTopologyPlan { basis, operation, action, block_reason }, basis })
+        } else {
+            blocked(&owner.host, &grant, &state, action)
+        };
+        Ok(Knowledge::Known {
+            value: FileTopologyPlan {
+                basis,
+                operation,
+                action,
+                block_reason,
+            },
+            basis,
+        })
     }
     /// Queue immutable data only. Original file reads, revocation and cut
     /// certification execute later through the trusted original driver.
     pub fn apply(&self, input: FileTopologyRequest) -> FileTopologyResult {
-        let Some(grant) = self.grant.upgrade() else { return Ok(withheld()); };
-        let Some(owner) = self.owner.upgrade() else { return Ok(unknown()); };
-        let Ok(mut owner) = owner.try_borrow_mut() else { return Ok(unknown()); };
-        if !self.live(&owner.host) { return Ok(unknown()); }
-        let mut state = grant.state.try_borrow_mut().map_err(|_| FileTopologyError::Unavailable)?;
+        let Some(grant) = self.grant.upgrade() else {
+            return Ok(withheld());
+        };
+        let Some(owner) = self.owner.upgrade() else {
+            return Ok(unknown());
+        };
+        let Ok(mut owner) = owner.try_borrow_mut() else {
+            return Ok(unknown());
+        };
+        if !self.live(&owner.host) {
+            return Ok(unknown());
+        }
+        let mut state = grant
+            .state
+            .try_borrow_mut()
+            .map_err(|_| FileTopologyError::Unavailable)?;
         if let Some(record) = state.records.get(&input.operation) {
-            if record.request != input { return Err(FileTopologyError::IdempotencyConflict); }
+            if record.request != input {
+                return Err(FileTopologyError::IdempotencyConflict);
+            }
             return Ok(known(record.clone()));
         }
-        if !state.source_current { return Ok(unknown()); }
-        if input.expected != basis(&owner.host, &state.expected, state.work).map_err(native_error)? {
+        if !state.source_current {
+            return Ok(unknown());
+        }
+        if input.expected
+            != basis(&owner.host, &state.expected, state.work).map_err(native_error)?
+        {
             return Err(FileTopologyError::StalePredecessor);
         }
         if let Some(reason) = blocked(&owner.host, &grant, &state, input.action) {
             return Err(match reason {
-                FileTopologyBlockReason::OperationLimit | FileTopologyBlockReason::SourceBudgetExhausted => FileTopologyError::Capacity,
+                FileTopologyBlockReason::OperationLimit
+                | FileTopologyBlockReason::SourceBudgetExhausted => FileTopologyError::Capacity,
                 _ => FileTopologyError::Unsupported,
             });
         }
         grant.operations.set(grant.operations.get() - 1);
-        let receipt = FileTopologyReceipt { request: input, outcome: FileTopologyOutcome::Pending,
-            after: None, rebind: None, refresh: None, failure: None };
-        state.records.insert(input.operation, receipt.clone()); state.active = Some(input.operation);
+        let receipt = FileTopologyReceipt {
+            request: input,
+            outcome: FileTopologyOutcome::Pending,
+            after: None,
+            rebind: None,
+            refresh: None,
+            failure: None,
+        };
+        state.records.insert(input.operation, receipt.clone());
+        state.active = Some(input.operation);
         owner.snapshot = None;
         Ok(known(receipt))
     }
 }
-fn blocked(host: &FileOversight, grant: &Grant, state: &State, action: FileTopologyAction)
-    -> Option<FileTopologyBlockReason>
-{
+fn blocked(
+    host: &FileOversight,
+    grant: &Grant,
+    state: &State,
+    action: FileTopologyAction,
+) -> Option<FileTopologyBlockReason> {
     use FileTopologyBlockReason::*;
-    if !state.opportunity { return Some(OutsideOpportunity); }
+    if !state.opportunity {
+        return Some(OutsideOpportunity);
+    }
     let current = host.inspect();
-    if current.stop.is_some() { return Some(Stopped); }
-    if current.control.suspended { return Some(Suspended); }
-    if state.active.is_some() { return Some(PendingOperation); }
-    if grant.operations.get() == 0 { return Some(OperationLimit); }
-    if !source_capacity(&state.expected, state.work) { return Some(SourceBudgetExhausted); }
+    if current.stop.is_some() {
+        return Some(Stopped);
+    }
+    if current.control.suspended {
+        return Some(Suspended);
+    }
+    if state.active.is_some() {
+        return Some(PendingOperation);
+    }
+    if grant.operations.get() == 0 {
+        return Some(OperationLimit);
+    }
+    if !source_capacity(&state.expected, state.work) {
+        return Some(SourceBudgetExhausted);
+    }
     if let FileTopologyAction::Rebind { selection } = action {
-        let Some(next) = grant.selections.get(&selection) else { return Some(UnknownSelection); };
-        let before = state.expected.graph().spec(); let after = next.graph().spec();
-        if after.generation <= before.generation || after.inventory_generation <= before.inventory_generation {
+        let Some(next) = grant.selections.get(&selection) else {
+            return Some(UnknownSelection);
+        };
+        let before = state.expected.graph().spec();
+        let after = next.graph().spec();
+        if after.generation <= before.generation
+            || after.inventory_generation <= before.inventory_generation
+        {
             return Some(StaleSelection);
         }
     }
     None
 }
 fn source_capacity(expected: &LoadedAuthorityTopology, work: TopologySourceWork) -> bool {
-    work.checks.checked_add(1).is_some_and(|v| v <= expected.source_limits().checks)
-        && work.reserved_read_bytes.checked_add(TOPOLOGY_REFRESH_READ_BYTES)
+    work.checks
+        .checked_add(1)
+        .is_some_and(|v| v <= expected.source_limits().checks)
+        && work
+            .reserved_read_bytes
+            .checked_add(TOPOLOGY_REFRESH_READ_BYTES)
             .is_some_and(|v| v <= expected.source_limits().read_bytes)
 }
-fn basis(host: &FileOversight, expected: &LoadedAuthorityTopology, work: TopologySourceWork)
-    -> Result<FileTopologyBasis, JournalError>
-{
+fn basis(
+    host: &FileOversight,
+    expected: &LoadedAuthorityTopology,
+    work: TopologySourceWork,
+) -> Result<FileTopologyBasis, JournalError> {
     let current = host.inspect();
     let graph = host.mediation_snapshot()?.graph;
-    if &graph != expected.graph() { return Err(Error::Binding.into()); }
-    Ok(FileTopologyBasis { scope: host.actor_explanation_scope(),
-        journal_revision: current.revision, control_sequence: current.control.sequence,
-        actor_revision: host.actor_snapshot()?.actor_revision, authority_epoch: current.control.ledger.epoch,
-        recorded_at: current.control.ledger.elapsed, graph_generation: graph.spec().generation,
+    if &graph != expected.graph() {
+        return Err(Error::Binding.into());
+    }
+    Ok(FileTopologyBasis {
+        scope: host.actor_explanation_scope(),
+        journal_revision: current.revision,
+        control_sequence: current.control.sequence,
+        actor_revision: host.actor_snapshot()?.actor_revision,
+        authority_epoch: current.control.ledger.epoch,
+        recorded_at: current.control.ledger.elapsed,
+        graph_generation: graph.spec().generation,
         inventory_generation: graph.spec().inventory_generation,
-        source_checks: work.checks, source_read_bytes: work.reserved_read_bytes })
+        source_checks: work.checks,
+        source_read_bytes: work.reserved_read_bytes,
+    })
 }
 fn native_error(error: JournalError) -> FileTopologyError {
     match error {
@@ -467,7 +755,18 @@ fn native_error(error: JournalError) -> FileTopologyError {
     }
 }
 fn known(receipt: FileTopologyReceipt) -> FileTopologyObservation {
-    Knowledge::Known { basis: receipt.after.unwrap_or(receipt.request.expected), value: receipt }
+    Knowledge::Known {
+        basis: receipt.after.unwrap_or(receipt.request.expected),
+        value: receipt,
+    }
 }
-fn unknown<T>() -> Knowledge<T, FileTopologyBasis> { Knowledge::Unknown { reason: UnknownReason::ControllerUnavailable } }
-fn withheld<T>() -> Knowledge<T, FileTopologyBasis> { Knowledge::Withheld { authority_required: "supervisor_topology" } }
+fn unknown<T>() -> Knowledge<T, FileTopologyBasis> {
+    Knowledge::Unknown {
+        reason: UnknownReason::ControllerUnavailable,
+    }
+}
+fn withheld<T>() -> Knowledge<T, FileTopologyBasis> {
+    Knowledge::Withheld {
+        authority_required: "supervisor_topology",
+    }
+}

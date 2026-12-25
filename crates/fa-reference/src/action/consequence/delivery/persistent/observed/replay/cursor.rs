@@ -5,8 +5,8 @@ use super::super::Transition;
 use super::{
     CommitteeInput, Error, Event, FileDeliverySnapshot, FileOversight, FileOversightProfile,
     FileRefinedReviewReplay, FileReviewCompletion, FileReviewCompletionAudit, FileReviewReplay,
-    JournalError, KvGroup, Machine, ObservedDecisionArchive, ObservedReceipt,
-    ObservedReviewAnchor, Path, Snapshot, journal, storage,
+    JournalError, KvGroup, Machine, ObservedDecisionArchive, ObservedReceipt, ObservedReviewAnchor,
+    Path, Snapshot, journal, storage,
 };
 use super::{DecoderEvent, FileLearnedSidecarFinish, LearnedEvent, SidecarEvent, finish_round};
 use super::{FileReviewEffectReplay, effect::EffectTrace};
@@ -470,29 +470,32 @@ impl FileReviewReplayCursor {
         let anchor = self.anchor.ok_or(Error::Incomplete)?;
         let begin_revision = (self.begin + 1) as u64;
         let review = match completed.outcome {
-            CompletedOutcome::Applied { application, inputs, snapshot } => {
-                FileReviewCompletion::Applied(FileReviewReplay {
-                    begin_revision,
-                    anchor,
-                    archive: completed.archive,
-                    application,
-                    application_inputs: inputs,
-                    application_snapshot: snapshot,
-                    completed: completed.state,
-                    journal,
-                })
-            }
-            CompletedOutcome::Refined { group, input_revision } => {
-                FileReviewCompletion::Refined(FileRefinedReviewReplay {
-                    begin_revision,
-                    anchor,
-                    archive: completed.archive,
-                    group,
-                    input_revision,
-                    completed: completed.state,
-                    journal,
-                })
-            }
+            CompletedOutcome::Applied {
+                application,
+                inputs,
+                snapshot,
+            } => FileReviewCompletion::Applied(FileReviewReplay {
+                begin_revision,
+                anchor,
+                archive: completed.archive,
+                application,
+                application_inputs: inputs,
+                application_snapshot: snapshot,
+                completed: completed.state,
+                journal,
+            }),
+            CompletedOutcome::Refined {
+                group,
+                input_revision,
+            } => FileReviewCompletion::Refined(FileRefinedReviewReplay {
+                begin_revision,
+                anchor,
+                archive: completed.archive,
+                group,
+                input_revision,
+                completed: completed.state,
+                journal,
+            }),
         };
         Ok(FileReviewCompletionAudit { review, effect })
     }

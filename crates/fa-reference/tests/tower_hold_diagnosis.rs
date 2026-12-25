@@ -26,8 +26,8 @@ use fa_reference::tower::publication::{
 };
 use fa_reference::tower::router::{RoutedResponse, TowerRouter};
 use fa_reference::tower::{
-    ENVELOPE_FIELDS, ReadArguments, ReasonCode, TowerAccess, TowerBuilder,
-    TowerEncodingError, TowerLimits, TowerRequest, Verb, encode_request,
+    ENVELOPE_FIELDS, ReadArguments, ReasonCode, TowerAccess, TowerBuilder, TowerEncodingError,
+    TowerLimits, TowerRequest, Verb, encode_request,
 };
 use std::collections::BTreeSet;
 use support::{Directory, Port, create, observe, oversight, profile, ready};
@@ -80,19 +80,36 @@ fn known(response: &PublicationResponse) -> &FileHoldDiagnosis {
     };
     assert_eq!(value.basis(), *basis);
     assert!(response.envelope.reason_code.is_none());
-    assert!(matches!(response.envelope.generation, Knowledge::Unknown { .. }));
-    assert!(matches!(response.envelope.control_seq, Knowledge::Unknown { .. }));
-    assert!(matches!(response.envelope.source_frontiers, Knowledge::Unknown { .. }));
-    assert!(matches!(response.envelope.affordances, Knowledge::Unknown { .. }));
+    assert!(matches!(
+        response.envelope.generation,
+        Knowledge::Unknown { .. }
+    ));
+    assert!(matches!(
+        response.envelope.control_seq,
+        Knowledge::Unknown { .. }
+    ));
+    assert!(matches!(
+        response.envelope.source_frontiers,
+        Knowledge::Unknown { .. }
+    ));
+    assert!(matches!(
+        response.envelope.affordances,
+        Knowledge::Unknown { .. }
+    ));
     value
 }
 
 fn unknown(response: &PublicationResponse) {
     assert!(matches!(
         native(response),
-        Ok(ActorKnowledge::Unknown { reason: ActorUnknown::ControllerUnavailable })
+        Ok(ActorKnowledge::Unknown {
+            reason: ActorUnknown::ControllerUnavailable
+        })
     ));
-    assert_eq!(response.envelope.reason_code, Some(ReasonCode::LowerLayerUnverified));
+    assert_eq!(
+        response.envelope.reason_code,
+        Some(ReasonCode::LowerLayerUnverified)
+    );
 }
 
 fn fact(value: &FileHoldDiagnosis, condition: FileHoldCondition) -> Option<bool> {
@@ -102,11 +119,16 @@ fn fact(value: &FileHoldDiagnosis, condition: FileHoldCondition) -> Option<bool>
         .find(|predicate| predicate.condition() == condition)
         .expect("condition is retained");
     match predicate.satisfied() {
-        ActorKnowledge::Known { value: satisfied, basis } => {
+        ActorKnowledge::Known {
+            value: satisfied,
+            basis,
+        } => {
             assert_eq!(*basis, value.basis());
             Some(*satisfied)
         }
-        ActorKnowledge::Unknown { reason: ActorUnknown::ControllerUnavailable } => None,
+        ActorKnowledge::Unknown {
+            reason: ActorUnknown::ControllerUnavailable,
+        } => None,
         other => panic!("unexpected predicate knowledge: {other:?}"),
     }
 }
@@ -136,11 +158,16 @@ fn field<'a>(value: &'a Json, name: &str) -> &'a Json {
 }
 
 fn document(response: &PublicationResponse) -> Json {
-    strict_json::parse(response.to_json().unwrap().as_bytes(), KNOWLEDGE_JSON_LIMITS).unwrap()
+    strict_json::parse(
+        response.to_json().unwrap().as_bytes(),
+        KNOWLEDGE_JSON_LIMITS,
+    )
+    .unwrap()
 }
 
 #[test]
-fn original_diagnosis_tracks_review_authorization_and_real_publication_without_spending_authority() {
+fn original_diagnosis_tracks_review_authorization_and_real_publication_without_spending_authority()
+{
     let root = Directory::new();
     let (actor, mut supervisor, reviewer, proposal) = create(&root);
     let mut facade = tower(actor.clone());
@@ -163,19 +190,31 @@ fn original_diagnosis_tracks_review_authorization_and_real_publication_without_s
     assert_ne!(value.basis().attempt, 701);
     assert_eq!(value.basis().request_generation, 0);
     assert_eq!(value.stage(), ActionState::Reviewing);
-    assert_eq!(fact(value, FileHoldCondition::RecordedStageAuthorized), Some(false));
-    assert_eq!(fact(value, FileHoldCondition::DispatchNotRecorded), Some(true));
+    assert_eq!(
+        fact(value, FileHoldCondition::RecordedStageAuthorized),
+        Some(false)
+    );
+    assert_eq!(
+        fact(value, FileHoldCondition::DispatchNotRecorded),
+        Some(true)
+    );
     no_live_permission(value);
     assert_eq!(image(&root), before);
     assert_eq!(supervisor.host().unwrap().inspect(), state);
-    assert_eq!(actor.poll(&ticket), ActorKnowledge::Pending { request: 701 });
+    assert_eq!(
+        actor.poll(&ticket),
+        ActorKnowledge::Pending { request: 701 }
+    );
 
     let keys = ready(&mut supervisor, &reviewer, 701);
     let before = image(&root);
     let authorized = diagnose(&mut facade, 701);
     let value = known(&authorized);
     assert_eq!(value.stage(), ActionState::Authorized);
-    assert_eq!(fact(value, FileHoldCondition::RecordedStageAuthorized), Some(true));
+    assert_eq!(
+        fact(value, FileHoldCondition::RecordedStageAuthorized),
+        Some(true)
+    );
     assert_eq!(value.basis().request_generation, 0);
     no_live_permission(value);
     assert_eq!(image(&root), before);
@@ -192,14 +231,23 @@ fn original_diagnosis_tracks_review_authorization_and_real_publication_without_s
     let completed = diagnose(&mut facade, 701);
     let value = known(&completed);
     assert_eq!(value.stage(), ActionState::Confirmed);
-    assert_eq!(fact(value, FileHoldCondition::DispatchNotRecorded), Some(false));
-    assert_eq!(fact(value, FileHoldCondition::RecordedStageAuthorized), Some(false));
+    assert_eq!(
+        fact(value, FileHoldCondition::DispatchNotRecorded),
+        Some(false)
+    );
+    assert_eq!(
+        fact(value, FileHoldCondition::RecordedStageAuthorized),
+        Some(false)
+    );
     assert!(value.basis().journal_revision > known(&pending).basis().journal_revision);
     no_live_permission(value);
     assert_eq!(known(&pending).stage(), ActionState::Reviewing);
     assert_eq!(image(&root), before);
     assert_eq!(supervisor.host().unwrap().inspect().executions, 1);
-    assert_eq!(supervisor.host().unwrap().inspect().control.ledger.charged, 16);
+    assert_eq!(
+        supervisor.host().unwrap().inspect().control.ledger.charged,
+        16
+    );
     assert_eq!(grant.remaining_queries(), 0);
 }
 
@@ -234,7 +282,10 @@ fn independent_disclosure_and_caller_checks_precede_any_native_diagnosis() {
     facade.set_inspection(Some(inspection)).unwrap();
     let (explanation, _explanation_grant) = supervisor.explanation_port(1).unwrap();
     facade.set_explanation(Some(explanation)).unwrap();
-    refused(&diagnose(&mut facade, 701), ReasonCode::CapabilityUnsupported);
+    refused(
+        &diagnose(&mut facade, 701),
+        ReasonCode::CapabilityUnsupported,
+    );
     let (port, grant) = supervisor.hold_diagnosis_port(1).unwrap();
     facade.set_hold_diagnosis(Some(port)).unwrap();
     let actor_after = facade.dispatch(&access(false), query.clone());
@@ -244,7 +295,11 @@ fn independent_disclosure_and_caller_checks_precede_any_native_diagnosis() {
     no_authority.granted_authorities.clear();
     let mut no_plane = CallerScope::full_tenant_access("1");
     no_plane.allowed_planes.clear();
-    for scope in [no_authority, no_plane, CallerScope::full_tenant_access("foreign")] {
+    for scope in [
+        no_authority,
+        no_plane,
+        CallerScope::full_tenant_access("foreign"),
+    ] {
         refused(
             &facade.dispatch(&TowerAccess::new(scope, true, Vec::new(), 0), query.clone()),
             ReasonCode::DeniedByPolicy,
@@ -252,10 +307,16 @@ fn independent_disclosure_and_caller_checks_precede_any_native_diagnosis() {
     }
     let mut stale = query.clone();
     stale.address.generation = Some(REGISTRATION - 1);
-    refused(&facade.dispatch(&access(true), stale), ReasonCode::StaleGeneration);
+    refused(
+        &facade.dispatch(&access(true), stale),
+        ReasonCode::StaleGeneration,
+    );
     let mut malformed = query.clone();
     malformed.arguments = ReadArguments::Next { max_cost: 1 };
-    refused(&facade.dispatch(&access(true), malformed), ReasonCode::IntegrityFailure);
+    refused(
+        &facade.dispatch(&access(true), malformed),
+        ReasonCode::IntegrityFailure,
+    );
     let mut malformed = query.clone();
     malformed.address.id = malformed.address.id.replacen("-701", "-0701", 1);
     refused(
@@ -270,7 +331,10 @@ fn independent_disclosure_and_caller_checks_precede_any_native_diagnosis() {
     );
     let mut run = query.clone();
     run.address = facade.mount_address().clone();
-    refused(&facade.dispatch(&access(true), run), ReasonCode::MissingRequiredObservation);
+    refused(
+        &facade.dispatch(&access(true), run),
+        ReasonCode::MissingRequiredObservation,
+    );
     let document = encode_request(&query).unwrap();
     let extra = document.replacen('{', "{\"operator\":true,", 1);
     refused(
@@ -301,7 +365,10 @@ fn shared_allowance_revocation_and_same_scope_foreign_owner_cannot_be_bypassed_b
     second.set_hold_diagnosis(Some(port.clone())).unwrap();
     known(&diagnose(&mut first, 701));
     assert!(first.set_hold_diagnosis(Some(foreign_port)).is_err());
-    refused(&diagnose(&mut first, 701), ReasonCode::CapabilityUnsupported);
+    refused(
+        &diagnose(&mut first, 701),
+        ReasonCode::CapabilityUnsupported,
+    );
     assert_eq!(grant.remaining_queries(), 2);
     assert_eq!(foreign_grant.remaining_queries(), 2);
     first.set_hold_diagnosis(Some(port.clone())).unwrap();
@@ -310,9 +377,15 @@ fn shared_allowance_revocation_and_same_scope_foreign_owner_cannot_be_bypassed_b
     known(&first.dispatch(&access(true), repeated.clone()));
     known(&second.dispatch(&access(true), repeated));
     assert_eq!(grant.remaining_queries(), 0);
-    assert_eq!(native(&diagnose(&mut second, 701)), &Err(ActorError::Capacity));
+    assert_eq!(
+        native(&diagnose(&mut second, 701)),
+        &Err(ActorError::Capacity)
+    );
     second.set_hold_diagnosis(Some(port)).unwrap();
-    assert_eq!(native(&diagnose(&mut second, 701)), &Err(ActorError::Capacity));
+    assert_eq!(
+        native(&diagnose(&mut second, 701)),
+        &Err(ActorError::Capacity)
+    );
 
     let (port, live_grant) = supervisor.hold_diagnosis_port(2).unwrap();
     first.set_hold_diagnosis(Some(port.clone())).unwrap();
@@ -324,9 +397,14 @@ fn shared_allowance_revocation_and_same_scope_foreign_owner_cannot_be_bypassed_b
     for response in [diagnose(&mut first, 701), diagnose(&mut second, 701)] {
         assert_eq!(
             native(&response),
-            &Ok(ActorKnowledge::Withheld { authority_required: "supervisor_hold_diagnosis" })
+            &Ok(ActorKnowledge::Withheld {
+                authority_required: "supervisor_hold_diagnosis"
+            })
         );
-        assert_eq!(response.envelope.reason_code, Some(ReasonCode::DeniedByPolicy));
+        assert_eq!(
+            response.envelope.reason_code,
+            Some(ReasonCode::DeniedByPolicy)
+        );
     }
 }
 
@@ -398,13 +476,28 @@ fn canonical_report_keeps_recorded_predicate_bases_and_every_live_gate_unknown()
     let result = field(&parsed, "result");
     assert_eq!(field(result, "kind").as_str(), Some("hold-diagnosis"));
     let report = field(result, "value");
-    assert_eq!(field(report, "schema").as_str(), Some("fa.publication-hold-diagnosis/1"));
+    assert_eq!(
+        field(report, "schema").as_str(),
+        Some("fa.publication-hold-diagnosis/1")
+    );
     assert_eq!(field(report, "operation").as_str(), Some("why-held"));
-    assert_eq!(field(report, "scope").as_str(), Some("recorded_publication_state"));
+    assert_eq!(
+        field(report, "scope").as_str(),
+        Some("recorded_publication_state")
+    );
     assert_eq!(field(report, "request").as_str(), Some("701"));
-    assert_eq!(field(report, "registration").as_str(), Some("fa://1/run/3@41"));
-    assert_eq!(field(report, "current_eligibility").as_str(), Some("not_observed"));
-    assert_eq!(field(report, "blocker_completeness").as_str(), Some("recorded_conditions_only"));
+    assert_eq!(
+        field(report, "registration").as_str(),
+        Some("fa://1/run/3@41")
+    );
+    assert_eq!(
+        field(report, "current_eligibility").as_str(),
+        Some("not_observed")
+    );
+    assert_eq!(
+        field(report, "blocker_completeness").as_str(),
+        Some("recorded_conditions_only")
+    );
     assert_eq!(field(report, "effect_authority").as_bool(), Some(false));
     let knowledge = field(report, "knowledge");
     let basis = field(knowledge, "basis");
@@ -413,7 +506,9 @@ fn canonical_report_keeps_recorded_predicate_bases_and_every_live_gate_unknown()
         field(basis, "journal_revision").as_str(),
         Some(value.basis().journal_revision.to_string().as_str())
     );
-    let predicates = field(field(knowledge, "value"), "predicates").as_array().unwrap();
+    let predicates = field(field(knowledge, "value"), "predicates")
+        .as_array()
+        .unwrap();
     let expected = [
         "recorded_admission_open",
         "recorded_not_suspended",
@@ -436,11 +531,19 @@ fn canonical_report_keeps_recorded_predicate_bases_and_every_live_gate_unknown()
             assert!(field(truth, "value").as_bool().is_some());
         } else {
             assert_eq!(field(truth, "state").as_str(), Some("unknown"));
-            assert_eq!(field(truth, "reason").as_str(), Some("controller_unavailable"));
+            assert_eq!(
+                field(truth, "reason").as_str(),
+                Some("controller_unavailable")
+            );
         }
     }
     let json = response.to_json().unwrap();
-    for private in ["PRIVATE-SOURCE-BYTES", "published", "Approve this exact publication?", "exact-view-file-v1"] {
+    for private in [
+        "PRIVATE-SOURCE-BYTES",
+        "published",
+        "Approve this exact publication?",
+        "exact-view-file-v1",
+    ] {
         assert!(!json.contains(private), "private bytes leaked: {private}");
     }
     assert!(json.len() <= PublicationLimits::default().max_response_bytes);
@@ -469,7 +572,10 @@ fn sealed_query_and_registration_reject_relabeling_for_known_unknown_withheld_an
     assert_eq!(native(&exhausted), &Err(ActorError::Capacity));
     grant.revoke();
     let revoked = diagnose(&mut facade, 701);
-    assert!(matches!(native(&revoked), Ok(ActorKnowledge::Withheld { .. })));
+    assert!(matches!(
+        native(&revoked),
+        Ok(ActorKnowledge::Withheld { .. })
+    ));
     for response in [known_response, unknown_response, exhausted, revoked] {
         response.to_json().unwrap();
         let mut subjects = Vec::new();
@@ -488,7 +594,10 @@ fn sealed_query_and_registration_reject_relabeling_for_known_unknown_withheld_an
         for changed in subjects {
             let mut relabeled = response.clone();
             relabeled.envelope.address = changed;
-            assert_eq!(relabeled.to_json(), Err(TowerEncodingError::InvalidKnowledge));
+            assert_eq!(
+                relabeled.to_json(),
+                Err(TowerEncodingError::InvalidKnowledge)
+            );
         }
     }
 
@@ -503,11 +612,17 @@ fn sealed_query_and_registration_reject_relabeling_for_known_unknown_withheld_an
     unversioned.to_json().unwrap();
     let mut relabeled = unversioned;
     relabeled.envelope.address.generation = Some(REGISTRATION);
-    assert_eq!(relabeled.to_json(), Err(TowerEncodingError::InvalidKnowledge));
+    assert_eq!(
+        relabeled.to_json(),
+        Err(TowerEncodingError::InvalidKnowledge)
+    );
 }
 
 fn imported_native_decoy(address: &Address) -> fa_reference::tower::ReferenceTower {
-    let declared = ScopedProof::Declared { scope_id: 71, generation: 7 };
+    let declared = ScopedProof::Declared {
+        scope_id: 71,
+        generation: 7,
+    };
     let basis = Basis::new(
         BasisIdentity {
             subject_id: 72,
@@ -577,7 +692,10 @@ fn native_router_never_falls_back_to_imported_evidence_when_diagnosis_is_unavail
     let RoutedResponse::Publication(revoked) = router.dispatch(&access(true), query.clone()) else {
         panic!("revocation selected an imported fallback");
     };
-    assert!(matches!(native(&revoked), Ok(ActorKnowledge::Withheld { .. })));
+    assert!(matches!(
+        native(&revoked),
+        Ok(ActorKnowledge::Withheld { .. })
+    ));
     let mut stale = query;
     stale.address.generation = Some(7);
     let RoutedResponse::Publication(stale) = router.dispatch(&access(true), stale) else {
@@ -606,7 +724,10 @@ fn unknown_and_explicitly_abandoned_effects_remain_charged_with_no_new_dispatch_
     let unresolved = diagnose(&mut facade, 701);
     let value = known(&unresolved);
     assert_eq!(value.stage(), ActionState::Unknown);
-    assert_eq!(fact(value, FileHoldCondition::DispatchNotRecorded), Some(false));
+    assert_eq!(
+        fact(value, FileHoldCondition::DispatchNotRecorded),
+        Some(false)
+    );
     no_live_permission(value);
     assert_eq!(image(&root), before);
     {
@@ -628,13 +749,21 @@ fn unknown_and_explicitly_abandoned_effects_remain_charged_with_no_new_dispatch_
     let abandoned = diagnose(&mut facade, 701);
     let value = known(&abandoned);
     assert_eq!(value.stage(), ActionState::IrrecoverablyUnknown);
-    assert_eq!(fact(value, FileHoldCondition::DispatchNotRecorded), Some(false));
+    assert_eq!(
+        fact(value, FileHoldCondition::DispatchNotRecorded),
+        Some(false)
+    );
     no_live_permission(value);
     assert_eq!(image(&root), before);
-    assert_eq!(supervisor.host().unwrap().inspect().control.ledger.charged, 16);
+    assert_eq!(
+        supervisor.host().unwrap().inspect().control.ledger.charged,
+        16
+    );
     assert_eq!(
         actor.poll(&ticket),
-        ActorKnowledge::Unknown { reason: ActorUnknown::OutcomeUnknown }
+        ActorKnowledge::Unknown {
+            reason: ActorUnknown::OutcomeUnknown
+        }
     );
     assert_eq!(grant.remaining_queries(), 0);
 }

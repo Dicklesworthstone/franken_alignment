@@ -158,7 +158,8 @@ fn raw_predictor_dispatch_and_unknown_cannot_enter_event_only_resolution() {
                     max_prediction_age_ticks: 10,
                 })
                 .unwrap();
-                host.enable_action_consistency(host.revision(), config).unwrap()
+                host.enable_action_consistency(host.revision(), config)
+                    .unwrap()
             });
             host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
             if let Some(observer) = observer {
@@ -216,7 +217,9 @@ fn raw_predictor_dispatch_and_unknown_cannot_enter_event_only_resolution() {
                 .resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS)
                 .unwrap();
             let before = supervisor.host().unwrap().inspect();
-            supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+            supervisor
+                .set_snapshot(before.revision, Some(snapshot()))
+                .unwrap();
             let files = root.files();
             let offered = plan(port.next(901, 171));
             assert_eq!(offered.stage(), expected_stage);
@@ -236,13 +239,20 @@ fn raw_predictor_dispatch_and_unknown_cannot_enter_event_only_resolution() {
                 assert_eq!(offered.request(), None);
                 let clone = port.clone();
                 for selected in [&port, &clone] {
-                    assert_eq!(selected.resolve(input), Err(FileResolutionError::Unsupported));
+                    assert_eq!(
+                        selected.resolve(input),
+                        Err(FileResolutionError::Unsupported)
+                    );
                 }
                 assert_eq!(grant.remaining_operations(), 1);
                 assert!(supervisor.owner.borrow().snapshot.is_some());
                 assert_eq!(supervisor.host().unwrap().inspect(), before);
                 assert_eq!(
-                    supervisor.host().unwrap().action_consistency_snapshot().unwrap(),
+                    supervisor
+                        .host()
+                        .unwrap()
+                        .action_consistency_snapshot()
+                        .unwrap(),
                     forecast.unwrap()
                 );
                 assert_eq!(root.files(), files);

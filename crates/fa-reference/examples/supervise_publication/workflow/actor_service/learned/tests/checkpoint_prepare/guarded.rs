@@ -639,7 +639,10 @@ fn prepared_history_reserves_missing_witness_and_credential_names_before_creatio
             &mut Vec::new(),
         )
         .unwrap_err();
-        assert!(error.contains("output conflicts with an independently selected input"), "{error}");
+        assert!(
+            error.contains("output conflicts with an independently selected input"),
+            "{error}"
+        );
         assert!(!case.config.store.exists());
         assert!(!root.0.join(name).exists());
     }

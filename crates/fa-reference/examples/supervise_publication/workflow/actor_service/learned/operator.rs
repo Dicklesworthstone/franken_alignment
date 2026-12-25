@@ -161,7 +161,14 @@ impl Selection {
                 "learned promotion requires an explicitly governed resident sequence".into(),
             );
         }
-        self.check_selected(config, loaded, actor, peers, precheck, Admission::FirstMessage)
+        self.check_selected(
+            config,
+            loaded,
+            actor,
+            peers,
+            precheck,
+            Admission::FirstMessage,
+        )
     }
 
     pub(super) fn check_governed(
@@ -177,7 +184,14 @@ impl Selection {
                 "learned governor requires an explicit numerical promotion allowance".into(),
             );
         }
-        self.check_selected(config, loaded, actor, peers, precheck, Admission::GovernedFirstMessage)
+        self.check_selected(
+            config,
+            loaded,
+            actor,
+            peers,
+            precheck,
+            Admission::GovernedFirstMessage,
+        )
     }
 
     /// Later governed entries retain the first Message's selected opportunity
@@ -191,8 +205,14 @@ impl Selection {
         peers: &PeerProfile,
         precheck: Option<&precheck::Settings>,
     ) -> Result<(), String> {
-        self.check_selected(config, loaded, actor, peers, precheck,
-            Admission::GovernedResidentSuccessor)
+        self.check_selected(
+            config,
+            loaded,
+            actor,
+            peers,
+            precheck,
+            Admission::GovernedResidentSuccessor,
+        )
     }
 
     /// A later entry uses the original first Message's already selected control
@@ -206,7 +226,14 @@ impl Selection {
         peers: &PeerProfile,
         precheck: Option<&precheck::Settings>,
     ) -> Result<(), String> {
-        self.check_selected(config, loaded, actor, peers, precheck, Admission::ResidentSuccessor)
+        self.check_selected(
+            config,
+            loaded,
+            actor,
+            peers,
+            precheck,
+            Admission::ResidentSuccessor,
+        )
     }
 
     fn check_selected(
@@ -218,10 +245,14 @@ impl Selection {
         precheck: Option<&precheck::Settings>,
         admission: Admission,
     ) -> Result<(), String> {
-        let governed = matches!(admission,
-            Admission::GovernedFirstMessage | Admission::GovernedResidentSuccessor);
-        let successor = matches!(admission,
-            Admission::ResidentSuccessor | Admission::GovernedResidentSuccessor);
+        let governed = matches!(
+            admission,
+            Admission::GovernedFirstMessage | Admission::GovernedResidentSuccessor
+        );
+        let successor = matches!(
+            admission,
+            Admission::ResidentSuccessor | Admission::GovernedResidentSuccessor
+        );
         if self.generation == 0 {
             return Err(USAGE.into());
         }
@@ -234,7 +265,8 @@ impl Selection {
             && (loaded.process.is_some() == loaded.native.is_some())
         {
             return Err(
-                "learned held-review convening requires one original native or process sequence".into(),
+                "learned held-review convening requires one original native or process sequence"
+                    .into(),
             );
         }
         if let Some(reset) = &self.settings.stream_reset {
@@ -246,19 +278,28 @@ impl Selection {
                 super::recovery::check_governed_prediction(loaded, Some(config))?;
             }
             if loaded.generation.required_pre_output_forecast().is_some()
-                || (loaded.generation.required_owned_pre_output_forecast().is_some()
-                    && !loaded.generation.requires_owned_forecast_stream_restart_audit())
+                || (loaded
+                    .generation
+                    .required_owned_pre_output_forecast()
+                    .is_some()
+                    && !loaded
+                        .generation
+                        .requires_owned_forecast_stream_restart_audit())
             {
                 return Err("live stream reset requires no predictor, or the original owned prompt-audit recipe".into());
             }
-            if loaded.generation.requires_owned_forecast_stream_restart_audit()
+            if loaded
+                .generation
+                .requires_owned_forecast_stream_restart_audit()
                 && reset.pause_after_sampled_draws != 0
             {
                 return Err("predictive live reset must pause at the original unsampled prompt before acquiring its first forecast".into());
             }
             if successor {
                 if loaded.checkpoint_on_generation.is_some() {
-                    return Err("a resident successor cannot select another live reset opportunity".into());
+                    return Err(
+                        "a resident successor cannot select another live reset opportunity".into(),
+                    );
                 }
             } else {
                 let checkpoint = loaded.checkpoint_on_generation.as_ref()
@@ -273,7 +314,10 @@ impl Selection {
         }
         if let Some(topology) = &self.settings.topology_control {
             let predictive = loaded.generation.required_pre_output_forecast().is_some()
-                || loaded.generation.required_owned_pre_output_forecast().is_some();
+                || loaded
+                    .generation
+                    .required_owned_pre_output_forecast()
+                    .is_some();
             if governed && predictive {
                 super::recovery::check_governed_prediction(loaded, Some(config))?;
             }
@@ -292,7 +336,8 @@ impl Selection {
             .map(|settings| settings.socket_path())
             .into_iter()
             .collect::<Vec<_>>();
-        self.settings.check_learned_host(config, actor, peers, &extra)?;
+        self.settings
+            .check_learned_host(config, actor, peers, &extra)?;
         let socket = fields::resolve_root(&self.settings.socket)?;
         if socket.starts_with(fields::resolve_root(&config.store)?) {
             return Err(

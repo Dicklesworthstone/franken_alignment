@@ -112,7 +112,9 @@ impl PublicationProfile {
     /// exact-snapshot fallback policy alongside its native accounting contract.
     pub(crate) fn check_native_evaluation(&self) -> Result<(), String> {
         if self.joint.is_some() {
-            return Err("native evaluation does not compose held-out publication qualification".into());
+            return Err(
+                "native evaluation does not compose held-out publication qualification".into(),
+            );
         }
         // Waiting is request-local orchestration over the SAME native feed
         // contract. execute_serviced retains one PreparedPublication, its finite

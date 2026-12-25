@@ -1,13 +1,13 @@
 //! Two real effects through one mediated owner; each later effect still buys
 //! its own source check, fresh independent review and one-shot publication keys.
+#[path = "series/andon.rs"]
+mod andon;
 #[path = "series/cancellation.rs"]
 mod cancellation;
 #[path = "series/convening.rs"]
 mod convening;
 #[path = "series/narrowing.rs"]
 mod narrowing;
-#[path = "series/andon.rs"]
-mod andon;
 
 use super::*;
 use crate::workflow::actor_service::series::{self as service, Options};

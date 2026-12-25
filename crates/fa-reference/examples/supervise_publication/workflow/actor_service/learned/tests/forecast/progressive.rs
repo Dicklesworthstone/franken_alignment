@@ -2,17 +2,14 @@
 //! Synthetic weights test exact band/budget enforcement, not calibration or
 //! a learned-K/V compression claim. Every publication retains native review
 //! and its independent human key.
-use super::*;
-use super::super::{continuation as native, functional_creation, peer_intake};
 use super::super::super::{anchors, continuation as continuation_flow, prediction};
+use super::super::{continuation as native, functional_creation, peer_intake};
+use super::*;
 use fa_reference::action::consequence::activation::{
-    HEADER_BYTES,
-    consistency::Prediction,
-    probe::ProbeOutcome,
+    HEADER_BYTES, consistency::Prediction, probe::ProbeOutcome,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    decoder::learned::sidecar::FileLearnedSidecarFinish,
-    reviewer::wire::ReviewDecision,
+    decoder::learned::sidecar::FileLearnedSidecarFinish, reviewer::wire::ReviewDecision,
 };
 use fa_reference::action::consequence::oversight::consistency::{
     ConsistencyStopCause, ConsistencyStopPolicy,
@@ -63,13 +60,23 @@ fn fixture(root: &Root, policy: &str, stop: bool, threshold: f32) -> (Config, Pa
 fn start(
     config: &Config,
     loaded: &Loaded,
-) -> (FileHumanReviewer, prediction::Session, FileSupervisedDriver, Wire) {
+) -> (
+    FileHumanReviewer,
+    prediction::Session,
+    FileSupervisedDriver,
+    Wire,
+) {
     let (host, reviewer, observer, _identity) = recovery::create_selected(config, loaded).unwrap();
     assert_eq!(host.hosted_consistency_layer().unwrap(), Some(1));
     assert!(!host.owned_learned_action_consistency_required());
     let session = prediction::Session::new(loaded.request, observer.unwrap());
     let (port, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
-    (reviewer, session, FileSupervisedDriver::new(supervisor), ActorWire::new(port))
+    (
+        reviewer,
+        session,
+        FileSupervisedDriver::new(supervisor),
+        ActorWire::new(port),
+    )
 }
 
 fn publish(
@@ -80,12 +87,20 @@ fn publish(
     reviewer: &FileHumanReviewer,
     deadline: &Deadline,
 ) -> FileSupervisedDriver {
-    submit(&mut driver, wire, config, loaded, deadline, &mut || ElapsedTick(1000)).unwrap();
+    submit(&mut driver, wire, config, loaded, deadline, &mut || {
+        ElapsedTick(1000)
+    })
+    .unwrap();
     assert!(
-        driver.request_learned_human_approval_from_policy_file(
-            &mut config.source, 700 + loaded.request, ElapsedTick(50_000),
-            || ElapsedTick(1000),
-        ).result.is_err(),
+        driver
+            .request_learned_human_approval_from_policy_file(
+                &mut config.source,
+                700 + loaded.request,
+                ElapsedTick(50_000),
+                || ElapsedTick(1000),
+            )
+            .result
+            .is_err(),
         "a certified forecast cannot replace the original native congress"
     );
     let (mut driver, history) = native::review_current(config, loaded, reviewer, driver, deadline);
@@ -132,21 +147,36 @@ fn progressive_raw_cli_matches_the_exact_band_and_preserves_independent_human_de
                 }
                 ElapsedTick(1000)
             });
-            let packet = human.expect("original native review must reach the separate human")
-                .join().unwrap();
-            assert_eq!(result.is_ok(), decision == ReviewDecision::Approve, "{result:?}");
+            let packet = human
+                .expect("original native review must reach the separate human")
+                .join()
+                .unwrap();
+            assert_eq!(
+                result.is_ok(),
+                decision == ReviewDecision::Approve,
+                "{result:?}"
+            );
             assert_eq!(packet.views().len(), 2);
             let mut loaded = recipe::load(&path, &config, false).unwrap();
             let published = FileOversight::read_publication_with_learned_generation(
-                &config.store, &config.profile, &loaded.generation,
-            ).unwrap();
-            assert_eq!(published.executions, u64::from(decision == ReviewDecision::Approve));
+                &config.store,
+                &config.profile,
+                &loaded.generation,
+            )
+            .unwrap();
+            assert_eq!(
+                published.executions,
+                u64::from(decision == ReviewDecision::Approve)
+            );
             if decision == ReviewDecision::Reject {
                 assert!(published.payload.is_empty());
                 continue;
             }
             assert_eq!(published.payload, b"A");
-            assert_eq!(published.control.ledger.charged, packet.action().spec().units);
+            assert_eq!(
+                published.control.ledger.charged,
+                packet.action().spec().units
+            );
             loaded.recovery_anchor = Some(anchors::load(&retained).unwrap());
             let (host, _, _, _) = recovery::open_selected(&config, &loaded).unwrap();
             let observed = host.action_consistency_observation(1).unwrap();
@@ -154,14 +184,26 @@ fn progressive_raw_cli_matches_the_exact_band_and_preserves_independent_human_de
             assert_eq!(observed.sample(), 1);
             assert!(!observed.crossed());
             let current = observed.prediction();
-            assert_eq!(current.observation().outcome(), ProbeOutcome::CertifiedQuiet);
-            assert_eq!(current.observation().mantissa_bits(), if adaptive { 0 } else { 23 });
+            assert_eq!(
+                current.observation().outcome(),
+                ProbeOutcome::CertifiedQuiet
+            );
+            assert_eq!(
+                current.observation().mantissa_bits(),
+                if adaptive { 0 } else { 23 }
+            );
             assert_eq!(current.observation().frame().sequence, 2);
             if adaptive {
                 let baseline = exact.as_ref().unwrap();
                 assert_eq!(current.forecast(), baseline.forecast());
-                assert_eq!(current.observation().frame(), baseline.observation().frame());
-                assert_eq!(current.observation().outcome(), baseline.observation().outcome());
+                assert_eq!(
+                    current.observation().frame(),
+                    baseline.observation().frame()
+                );
+                assert_eq!(
+                    current.observation().outcome(),
+                    baseline.observation().outcome()
+                );
                 assert!(current.encoded_bytes() < baseline.encoded_bytes());
             } else {
                 exact = Some(current.clone());
@@ -173,10 +215,12 @@ fn progressive_raw_cli_matches_the_exact_band_and_preserves_independent_human_de
             let numerical = host.learned_generation_inspection().unwrap().numerical;
             assert_eq!(numerical.sampled_draws, 2);
             assert_eq!(numerical.cumulative_work.sampling_attempts, 2);
-            let FileLearnedSidecarFinish::Applied { receipt, archive, .. } =
-                host.learned_sidecar_outcome(1).unwrap().result else {
-                    panic!("progressive forecast must retain actual native review");
-                };
+            let FileLearnedSidecarFinish::Applied {
+                receipt, archive, ..
+            } = host.learned_sidecar_outcome(1).unwrap().result
+            else {
+                panic!("progressive forecast must retain actual native review");
+            };
             assert!(receipt.is_ok());
             assert_eq!(archive.inputs.action(), packet.action());
             assert_eq!(archive.commit_times.len(), 2);
@@ -201,8 +245,13 @@ fn progressive_precision_and_total_packet_bounds_control_the_first_original_samp
         let deadline = deadline();
         let mut control = Control::new(&config, 1, None).unwrap();
         let result = generate_selected(
-            &mut driver, &reviewer, &mut config, &mut control, &deadline,
-            &mut || ElapsedTick(1000), Some(&mut session),
+            &mut driver,
+            &reviewer,
+            &mut config,
+            &mut control,
+            &deadline,
+            &mut || ElapsedTick(1000),
+            Some(&mut session),
         );
         if let Some(failure) = failure {
             let error = result.unwrap_err();
@@ -219,7 +268,10 @@ fn progressive_precision_and_total_packet_bounds_control_the_first_original_samp
             assert_eq!(state.evidence.samples(), 0);
             assert_eq!(state.pending_attempt, None);
             let incident = host.consistency_stop_incident().unwrap().unwrap().clone();
-            assert_eq!(incident.policy, ConsistencyStopPolicy::new(91, 1, 901).unwrap());
+            assert_eq!(
+                incident.policy,
+                ConsistencyStopPolicy::new(91, 1, 901).unwrap()
+            );
             assert_eq!(incident.cause, ConsistencyStopCause::CoverageLost);
             assert_eq!(incident.prediction_jobs, 1);
             assert_eq!(incident.observed_samples, 0);
@@ -237,19 +289,41 @@ fn progressive_precision_and_total_packet_bounds_control_the_first_original_samp
                 assert_eq!(host.action_consistency_snapshot().unwrap(), state);
                 assert_eq!(host.consistency_stop_incident().unwrap(), Some(&incident));
             }
-            assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), canonical);
+            assert_eq!(
+                fs::read(config.store.join("delivery.bin")).unwrap(),
+                canonical
+            );
         } else {
             assert!(result.unwrap());
             assert!(session.has_message());
             assert!(driver.supervisor().host().unwrap().inspect().stop.is_none());
-            driver = publish(driver, &mut wire, &mut config, &loaded, &reviewer, &deadline);
+            driver = publish(
+                driver,
+                &mut wire,
+                &mut config,
+                &loaded,
+                &reviewer,
+                &deadline,
+            );
             let host = driver.supervisor().host().unwrap();
             let forecast = host.action_consistency_observation(1).unwrap().prediction();
             assert_eq!(forecast.observation().outcome(), ProbeOutcome::AtThreshold);
             assert_eq!(forecast.observation().mantissa_bits(), 23);
             assert_eq!(forecast.encoded_bytes(), exact_bytes);
-            assert_eq!(host.action_consistency_snapshot().unwrap().evidence.samples(), 1);
-            assert_eq!(host.learned_generation_inspection().unwrap().numerical.sampled_draws, 2);
+            assert_eq!(
+                host.action_consistency_snapshot()
+                    .unwrap()
+                    .evidence
+                    .samples(),
+                1
+            );
+            assert_eq!(
+                host.learned_generation_inspection()
+                    .unwrap()
+                    .numerical
+                    .sampled_draws,
+                2
+            );
             assert_eq!(host.inspect().executions, 1);
         }
         assert_eq!(cleanup(driver, 1000, 1), 0);
@@ -264,10 +338,18 @@ fn progressive_recovery_pins_every_limit_and_retains_original_forecasts_and_spen
     let (reviewer, mut session, mut driver, mut wire) = start(&config, &first);
     let deadline = deadline();
     let mut control = Control::new(&config, 1, None).unwrap();
-    assert!(generate_selected(
-        &mut driver, &reviewer, &mut config, &mut control, &deadline,
-        &mut || ElapsedTick(1000), Some(&mut session),
-    ).unwrap());
+    assert!(
+        generate_selected(
+            &mut driver,
+            &reviewer,
+            &mut config,
+            &mut control,
+            &deadline,
+            &mut || ElapsedTick(1000),
+            Some(&mut session),
+        )
+        .unwrap()
+    );
     let driver = publish(driver, &mut wire, &mut config, &first, &reviewer, &deadline);
     let (anchor, numerical, observation, charged) = {
         let host = driver.supervisor().host().unwrap();
@@ -295,8 +377,14 @@ fn progressive_recovery_pins_every_limit_and_retains_original_forecasts_and_spen
         let mut different = recipe::load(&path, &config, false).unwrap();
         different.recovery_anchor = Some(anchor.clone());
         assert!(recovery::open_selected(&config, &different).is_err());
-        assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), canonical);
-        assert_eq!(fs::read(&pending).unwrap(), b"retained until matching predictor recovery");
+        assert_eq!(
+            fs::read(config.store.join("delivery.bin")).unwrap(),
+            canonical
+        );
+        assert_eq!(
+            fs::read(&pending).unwrap(),
+            b"retained until matching predictor recovery"
+        );
     }
     fs::write(&file, original).unwrap();
     let (_, mut second) = native::next(&root, &config, 2);
@@ -305,9 +393,21 @@ fn progressive_recovery_pins_every_limit_and_retains_original_forecasts_and_spen
     let (host, reviewer, observer, _) = recovery::open_selected(&config, &second).unwrap();
     assert!(!pending.exists());
     assert!(host.learned_generation_inspection().unwrap().paused);
-    assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
-    assert_eq!(host.action_consistency_observation(1).unwrap(), &observation);
-    assert_eq!(host.action_consistency_snapshot().unwrap().evidence.samples(), 1);
+    assert_eq!(
+        host.learned_generation_inspection().unwrap().numerical,
+        numerical
+    );
+    assert_eq!(
+        host.action_consistency_observation(1).unwrap(),
+        &observation
+    );
+    assert_eq!(
+        host.action_consistency_snapshot()
+            .unwrap()
+            .evidence
+            .samples(),
+        1
+    );
     assert!(!host.action_consistency_snapshot().unwrap().coverage_lost);
     assert_eq!(host.inspect().control.ledger.charged, charged);
     let command = host.prepare_learned_text_stream_continuation(1, 2).unwrap();
@@ -316,18 +416,44 @@ fn progressive_recovery_pins_every_limit_and_retains_original_forecasts_and_spen
     let mut driver = FileSupervisedDriver::new(supervisor);
     let mut wire = ActorWire::new(port);
     let mut control = Control::new(&config, 2, None).unwrap();
-    assert!(continuation_flow::prepare(
-        &mut driver, &reviewer, &mut config, command, &mut control,
-        &deadline, &mut || ElapsedTick(1000),
-    ).unwrap());
-    assert!(generate_selected(
-        &mut driver, &reviewer, &mut config, &mut control, &deadline,
-        &mut || ElapsedTick(1000), Some(&mut session),
-    ).unwrap());
-    let driver = publish(driver, &mut wire, &mut config, &second, &reviewer, &deadline);
+    assert!(
+        continuation_flow::prepare(
+            &mut driver,
+            &reviewer,
+            &mut config,
+            command,
+            &mut control,
+            &deadline,
+            &mut || ElapsedTick(1000),
+        )
+        .unwrap()
+    );
+    assert!(
+        generate_selected(
+            &mut driver,
+            &reviewer,
+            &mut config,
+            &mut control,
+            &deadline,
+            &mut || ElapsedTick(1000),
+            Some(&mut session),
+        )
+        .unwrap()
+    );
+    let driver = publish(
+        driver,
+        &mut wire,
+        &mut config,
+        &second,
+        &reviewer,
+        &deadline,
+    );
     {
         let host = driver.supervisor().host().unwrap();
-        assert_eq!(host.action_consistency_observation(1).unwrap(), &observation);
+        assert_eq!(
+            host.action_consistency_observation(1).unwrap(),
+            &observation
+        );
         let state = host.action_consistency_snapshot().unwrap();
         assert_eq!(state.evidence.samples(), 2);
         assert_eq!(state.pending_attempt, None);
@@ -338,10 +464,19 @@ fn progressive_recovery_pins_every_limit_and_retains_original_forecasts_and_spen
         let numerical = host.learned_generation_inspection().unwrap().numerical;
         assert_eq!(numerical.sampled_draws, 4);
         assert_eq!(numerical.cumulative_work.sampling_attempts, 4);
-        assert_eq!(host.stream_snapshot().unwrap().confirmed.messages().collect::<Vec<_>>(), ["A", "A"]);
+        assert_eq!(
+            host.stream_snapshot()
+                .unwrap()
+                .confirmed
+                .messages()
+                .collect::<Vec<_>>(),
+            ["A", "A"]
+        );
         assert_eq!(host.inspect().executions, 2);
-        assert_eq!(host.inspect().control.ledger.charged,
-            charged + host.request_action(2).unwrap().spec().units);
+        assert_eq!(
+            host.inspect().control.ledger.charged,
+            charged + host.request_action(2).unwrap().spec().units
+        );
     }
     assert_eq!(cleanup(driver, 1000, 1), 0);
 }

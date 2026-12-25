@@ -1,8 +1,8 @@
 //! Historical startup retains an unbound source observer, never a live source.
 //! The original native cursor and checkpoint reducer own every semantic check.
 use super::super::{
-    Config, Control, Custody, Deadline, ElapsedTick, FileOversight, RecoveryReserve,
-    SubmitProfile, TopologySelection, debug, guarded, stop_recovery,
+    Config, Control, Custody, Deadline, ElapsedTick, FileOversight, RecoveryReserve, SubmitProfile,
+    TopologySelection, debug, guarded, stop_recovery,
 };
 use crate::workflow::continuation::{
     checkpoint::{self, AcknowledgedOutput},
@@ -90,7 +90,11 @@ impl Recovery {
                 // The complete source cut must cover every original event.
                 // An older work budget cannot silently cover a later suffix.
                 history.check_extent(run.progress().total_events)?;
-                Self::Mediated { run, history, output }
+                Self::Mediated {
+                    run,
+                    history,
+                    output,
+                }
             }
             None => Self::Ordinary(
                 FileOversight::begin_open_andon_guarded(
@@ -145,7 +149,11 @@ impl Recovery {
     {
         match self {
             Self::Ordinary(run) => stop_recovery(run, custody, control, deadline, time),
-            Self::Mediated { run, history, output } => super::super::topology::stop_recovery(
+            Self::Mediated {
+                run,
+                history,
+                output,
+            } => super::super::topology::stop_recovery(
                 config, run, &history, custody, &output, control, deadline, time,
             ),
         }
@@ -153,11 +161,25 @@ impl Recovery {
 
     pub(super) fn finish(
         self,
-    ) -> Result<(FileOversight, FileEvaluatedOversightRoles, Option<HistoricalTopology>), JournalError> {
+    ) -> Result<
+        (
+            FileOversight,
+            FileEvaluatedOversightRoles,
+            Option<HistoricalTopology>,
+        ),
+        JournalError,
+    > {
         match self {
             Self::Ordinary(run) => run.finish().map(|(host, roles)| (host, roles, None)),
-            Self::Mediated { run, history, output } => {
-                let original = history.checkpoint().expect("v2 source custody admitted").clone();
+            Self::Mediated {
+                run,
+                history,
+                output,
+            } => {
+                let original = history
+                    .checkpoint()
+                    .expect("v2 source custody admitted")
+                    .clone();
                 // This is the original Fence only. No clock observation, Sweep,
                 // next-source load or source certification can be introduced.
                 let (host, roles) = run.finish()?;
@@ -191,10 +213,16 @@ impl Retention {
     pub(super) fn retain(&self, host: &FileOversight) -> Result<(), String> {
         // Capture before either independent write. Keeping the original unbound
         // observer rules out unjournaled source work throughout this service.
-        let source = self.source.as_ref().map(|source| {
-            source.observer.evaluated_topology_checkpoint(host, &source.original)
-                .map_err(debug)
-        }).transpose();
+        let source = self
+            .source
+            .as_ref()
+            .map(|source| {
+                source
+                    .observer
+                    .evaluated_topology_checkpoint(host, &source.original)
+                    .map_err(debug)
+            })
+            .transpose();
         let history = self.history.retain(host);
         let source = source.and_then(|saved| match (&self.source, saved) {
             (Some(source), Some(saved)) => source.output.retain(&saved),

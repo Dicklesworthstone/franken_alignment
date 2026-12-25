@@ -10,18 +10,36 @@ use std::path::PathBuf;
 impl Config {
     /// Export uses the same independently loaded original numerical recipes as
     /// the auditor. A recipe requiring an owned predictor has no generic fallback.
-    pub(crate) fn begin_learned_review_export(&self, path: &Path, round: u64,
-        anchor: &FileHistoryAnchor, checkpoint: &mut impl FnMut() -> Result<(), String>,
+    pub(crate) fn begin_learned_review_export(
+        &self,
+        path: &Path,
+        round: u64,
+        anchor: &FileHistoryAnchor,
+        checkpoint: &mut impl FnMut() -> Result<(), String>,
     ) -> Result<FileReviewReplayCursor, String> {
         checkpoint()?;
         let loaded = recipe::load(path, self, false)?;
         checkpoint()?;
         let cursor = match loaded.generation.required_owned_pre_output_forecast() {
-            Some(predictor) => FileOversight::begin_read_review_replay_anchored_with_owned_learned_consistency(
-                &self.store, &self.profile, &loaded.generation, predictor, round, anchor),
+            Some(predictor) => {
+                FileOversight::begin_read_review_replay_anchored_with_owned_learned_consistency(
+                    &self.store,
+                    &self.profile,
+                    &loaded.generation,
+                    predictor,
+                    round,
+                    anchor,
+                )
+            }
             None => FileOversight::begin_read_review_replay_anchored_with_learned_generation(
-                &self.store, &self.profile, &loaded.generation, round, anchor),
-        }.map_err(debug)?;
+                &self.store,
+                &self.profile,
+                &loaded.generation,
+                round,
+                anchor,
+            ),
+        }
+        .map_err(debug)?;
         checkpoint()?;
         Ok(cursor)
     }
@@ -29,8 +47,11 @@ impl Config {
     /// Admit original assets without a live native roster, then bind them to one
     /// historical image. Caller checkpoints retain the invocation's ORIGINAL
     /// elapsed allowance; loading and one event remain cooperative boundaries.
-    pub(crate) fn begin_learned_situation(&self, path: &Path,
-        anchor: Option<&FileHistoryAnchor>, checkpoint: &mut impl FnMut() -> Result<(), String>,
+    pub(crate) fn begin_learned_situation(
+        &self,
+        path: &Path,
+        anchor: Option<&FileHistoryAnchor>,
+        checkpoint: &mut impl FnMut() -> Result<(), String>,
     ) -> Result<FileSituationReplay, String> {
         checkpoint()?;
         // Same checkpoint-source/tokenizer/fit/monitor/predictor admission used
@@ -45,8 +66,12 @@ impl Config {
 
     /// The same fleet loader used by shutdown intake, but only its numerical
     /// data admission: no recovery requirements, coordinator or roles are used.
-    pub(crate) fn begin_learned_fleet_situation(&self, path: &Path,
-        anchor: Option<&FileHistoryAnchor>, remaining: &mut usize, forbidden: &[PathBuf],
+    pub(crate) fn begin_learned_fleet_situation(
+        &self,
+        path: &Path,
+        anchor: Option<&FileHistoryAnchor>,
+        remaining: &mut usize,
+        forbidden: &[PathBuf],
         checkpoint: &mut impl FnMut() -> Result<(), String>,
     ) -> Result<FileSituationReplay, String> {
         checkpoint()?;
@@ -57,7 +82,9 @@ impl Config {
         *remaining -= reservation;
         let mut available = reservation;
         let loaded = recipe::load_for_fleet(path, self, &mut available, forbidden);
-        if loaded.is_ok() { *remaining += available; }
+        if loaded.is_ok() {
+            *remaining += available;
+        }
         checkpoint()?;
         let replay = bind(self, &loaded?, anchor)?;
         checkpoint()?;
@@ -65,13 +92,25 @@ impl Config {
     }
 }
 
-fn bind(config: &Config, loaded: &Loaded, anchor: Option<&FileHistoryAnchor>)
-    -> Result<FileSituationReplay, String>
-{
+fn bind(
+    config: &Config,
+    loaded: &Loaded,
+    anchor: Option<&FileHistoryAnchor>,
+) -> Result<FileSituationReplay, String> {
     match loaded.generation.required_owned_pre_output_forecast() {
         Some(predictor) => FileOversight::begin_read_situation_with_owned_learned_consistency(
-            &config.store, &config.profile, &loaded.generation, predictor, anchor),
+            &config.store,
+            &config.profile,
+            &loaded.generation,
+            predictor,
+            anchor,
+        ),
         None => FileOversight::begin_read_situation_with_learned_generation(
-            &config.store, &config.profile, &loaded.generation, anchor),
-    }.map_err(debug)
+            &config.store,
+            &config.profile,
+            &loaded.generation,
+            anchor,
+        ),
+    }
+    .map_err(debug)
 }

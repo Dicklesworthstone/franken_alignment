@@ -7,11 +7,15 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
         evaluation::andon::FileAndonRecoveryRequirements,
     },
 };
+use fa_reference::action::consequence::delivery::persistent::{
+    RecoveryReserve,
+    observed::{FileOversight, guarded::evaluation::FileEvaluatedOversightRoles},
+};
 use fa_reference::action::consequence::delivery::publication_gate::PublicationLimits;
-use fa_reference::action::consequence::delivery::persistent::{RecoveryReserve,
-    observed::{FileOversight, guarded::evaluation::FileEvaluatedOversightRoles}};
-use fa_reference::action::consequence::oversight::joint_credibility::{JointPromotionPolicy, JointReplayBudget};
 use fa_reference::action::consequence::oversight::credibility::{EvaluationProtocol, Fraction};
+use fa_reference::action::consequence::oversight::joint_credibility::{
+    JointPromotionPolicy, JointReplayBudget,
+};
 use fa_reference::round::review::andon::{AndonBudget, LedgerIdentity, MAX_WINDOWS};
 use fa_reference::strict_json::{self, Json, Limits};
 use std::{collections::BTreeMap, path::Path};
@@ -77,7 +81,13 @@ impl Settings {
                 return Err("current windows omit or change an initial window".into());
             }
         }
-        Ok(Self { protocol, config, windows: current.windows().to_vec(), minimum_evaluation_revision, joint })
+        Ok(Self {
+            protocol,
+            config,
+            windows: current.windows().to_vec(),
+            minimum_evaluation_revision,
+            joint,
+        })
     }
     pub(super) fn creation(&self) -> Result<(), String> {
         if self.minimum_evaluation_revision != 0 || self.windows != self.config.windows() {
@@ -87,58 +97,116 @@ impl Settings {
         }
         Ok(())
     }
-    pub(super) fn requirements(&self, config: &Config, minimum: FileRecoveryFloor)
-        -> Result<FileAndonRecoveryRequirements, String>
-    {
+    pub(super) fn requirements(
+        &self,
+        config: &Config,
+        minimum: FileRecoveryFloor,
+    ) -> Result<FileAndonRecoveryRequirements, String> {
         self.recovery_requirements(FileRecoveryRequirements {
-            guards: guards(config), effective_policy: config.profile.delivery.policy.clone(),
-            credential_epoch: None, minimum,
+            guards: guards(config),
+            effective_policy: config.profile.delivery.policy.clone(),
+            credential_epoch: None,
+            minimum,
         })
     }
 
-    pub(super) fn recovery_requirements(&self, base: FileRecoveryRequirements)
-        -> Result<FileAndonRecoveryRequirements, String>
-    {
+    pub(super) fn recovery_requirements(
+        &self,
+        base: FileRecoveryRequirements,
+    ) -> Result<FileAndonRecoveryRequirements, String> {
         let expected = FileAndonRecoveryRequirements::new(
-            base, self.config.clone(), self.windows.clone(), self.minimum_evaluation_revision,
-        ).map_err(debug)?;
-        match self.joint { Some(policy) => expected.require_joint(policy).map_err(debug), None => Ok(expected) }
+            base,
+            self.config.clone(),
+            self.windows.clone(),
+            self.minimum_evaluation_revision,
+        )
+        .map_err(debug)?;
+        match self.joint {
+            Some(policy) => expected.require_joint(policy).map_err(debug),
+            None => Ok(expected),
+        }
     }
 
     /// Both executable consumers select the exact same native first-image profile.
     /// A /2 error never falls back to /1, including reserved live publication.
-    pub(super) fn create(&self, config: &Config, reserve: Option<RecoveryReserve>)
-        -> Result<(FileOversight, FileEvaluatedOversightRoles), String>
-    {
+    pub(super) fn create(
+        &self,
+        config: &Config,
+        reserve: Option<RecoveryReserve>,
+    ) -> Result<(FileOversight, FileEvaluatedOversightRoles), String> {
         self.creation()?;
         match (self.joint, reserve) {
             (Some(policy), Some(reserve)) => FileOversight::create_joint_andon_guarded_reserved(
-                &config.store, config.profile.clone(), &guards(config), None,
-                self.protocol.clone(), policy, &self.config, reserve),
+                &config.store,
+                config.profile.clone(),
+                &guards(config),
+                None,
+                self.protocol.clone(),
+                policy,
+                &self.config,
+                reserve,
+            ),
             (Some(policy), None) => FileOversight::create_joint_andon_guarded(
-                &config.store, config.profile.clone(), &guards(config), None,
-                self.protocol.clone(), policy, &self.config),
+                &config.store,
+                config.profile.clone(),
+                &guards(config),
+                None,
+                self.protocol.clone(),
+                policy,
+                &self.config,
+            ),
             (None, Some(reserve)) => FileOversight::create_andon_guarded_reserved(
-                &config.store, config.profile.clone(), &guards(config), None,
-                self.protocol.clone(), &self.config, reserve),
+                &config.store,
+                config.profile.clone(),
+                &guards(config),
+                None,
+                self.protocol.clone(),
+                &self.config,
+                reserve,
+            ),
             (None, None) => FileOversight::create_andon_guarded(
-                &config.store, config.profile.clone(), &guards(config), None,
-                self.protocol.clone(), &self.config),
-        }.map_err(debug)
+                &config.store,
+                config.profile.clone(),
+                &guards(config),
+                None,
+                self.protocol.clone(),
+                &self.config,
+            ),
+        }
+        .map_err(debug)
     }
 
-    pub(super) fn create_checked(&self, config: &Config, publication: PublicationLimits,
-        reserve: RecoveryReserve) -> Result<(FileOversight, FileEvaluatedOversightRoles), String>
-    {
+    pub(super) fn create_checked(
+        &self,
+        config: &Config,
+        publication: PublicationLimits,
+        reserve: RecoveryReserve,
+    ) -> Result<(FileOversight, FileEvaluatedOversightRoles), String> {
         self.creation()?;
         match self.joint {
             Some(policy) => FileOversight::create_checked_joint_andon_guarded_reserved(
-                &config.store, config.profile.clone(), &guards(config), None,
-                self.protocol.clone(), policy, &self.config, publication, reserve),
+                &config.store,
+                config.profile.clone(),
+                &guards(config),
+                None,
+                self.protocol.clone(),
+                policy,
+                &self.config,
+                publication,
+                reserve,
+            ),
             None => FileOversight::create_checked_andon_guarded_reserved(
-                &config.store, config.profile.clone(), &guards(config), None,
-                self.protocol.clone(), &self.config, publication, reserve),
-        }.map_err(debug)
+                &config.store,
+                config.profile.clone(),
+                &guards(config),
+                None,
+                self.protocol.clone(),
+                &self.config,
+                publication,
+                reserve,
+            ),
+        }
+        .map_err(debug)
     }
 }
 
@@ -225,6 +293,7 @@ fn joint_policy(value: Json) -> Result<JointPromotionPolicy, String> {
         cases: usize::try_from(number(&mut work, "cases")?).map_err(debug)?,
         member_outcomes: usize::try_from(number(&mut work, "member_outcomes")?).map_err(debug)?,
     };
-    end(work)?; end(fields)?;
+    end(work)?;
+    end(fields)?;
     JointPromotionPolicy::new(id, generation, escape, benign, budget).map_err(debug)
 }

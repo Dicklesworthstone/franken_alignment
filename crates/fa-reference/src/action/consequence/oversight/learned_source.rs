@@ -133,8 +133,17 @@ impl DecoderModel {
             evaluation_origin: config.evaluation_origin,
             generation: config.monitor_generation,
             availability: Cell::new(LearnedAvailability::Empty),
-            prefix: RefCell::new(Prefix { tokens, audit: None }) });
-        Ok(ObservedLearnedGeneration { run, shared, text: None, restart_forecast_audit: None })
+            prefix: RefCell::new(Prefix {
+                tokens,
+                audit: None,
+            }),
+        });
+        Ok(ObservedLearnedGeneration {
+            run,
+            shared,
+            text: None,
+            restart_forecast_audit: None,
+        })
     }
 }
 impl ObservedLearnedGeneration {
@@ -162,11 +171,21 @@ impl ObservedLearnedGeneration {
     /// Stale calls are free. Once actual work starts, a caught unwind or error
     /// cannot leave an older quiet observation eligible at the effect gate.
     pub fn advance(&mut self, expected_position: u64) -> Result<Rc<GenerationEvent>, Error> {
-        if !self.run.status().is_active() || !matches!(self.shared.availability.get(),
-            LearnedAvailability::Empty | LearnedAvailability::Ready) { return Err(Error::WrongState); }
-        if expected_position != self.run.position() { return Err(Error::Stale); }
+        if !self.run.status().is_active()
+            || !matches!(
+                self.shared.availability.get(),
+                LearnedAvailability::Empty | LearnedAvailability::Ready
+            )
+        {
+            return Err(Error::WrongState);
+        }
+        if expected_position != self.run.position() {
+            return Err(Error::Stale);
+        }
         self.restart_forecast_audit = None;
-        self.shared.availability.set(LearnedAvailability::InProgress);
+        self.shared
+            .availability
+            .set(LearnedAvailability::InProgress);
         match self.advance_inner(expected_position) {
             Ok(event) => Ok(event),
             Err(error) => {

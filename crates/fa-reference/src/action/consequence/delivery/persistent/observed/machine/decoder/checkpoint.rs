@@ -37,7 +37,9 @@ impl Machine {
         id: u64,
     ) -> Result<FileDecoderCheckpointInfo, Error> {
         let state = self.decoder.as_ref().ok_or(Error::Incomplete)?;
-        if state.checkpoints.stream_captures.contains_key(&id) { return Err(Error::Binding); }
+        if state.checkpoints.stream_captures.contains_key(&id) {
+            return Err(Error::Binding);
+        }
         Ok(state
             .checkpoints
             .captures
@@ -65,7 +67,7 @@ impl Machine {
     ) -> Result<Option<Result<HostedResetReceipt, Error>>, Error> {
         let control = match request {
             CheckpointRequest::Reset { control, .. }
-                | CheckpointRequest::StreamReset { control, .. } => control,
+            | CheckpointRequest::StreamReset { control, .. } => control,
             _ => return Err(Error::InvalidInput),
         };
         let state = self.decoder.as_ref().ok_or(Error::Incomplete)?;
@@ -91,8 +93,12 @@ impl Machine {
         }
         let state = self.decoder.as_ref().ok_or(Error::Incomplete)?;
         match request {
-            CheckpointRequest::Capture { checkpoint, epoch, .. }
-                | CheckpointRequest::StreamCapture { checkpoint, epoch, .. } => {
+            CheckpointRequest::Capture {
+                checkpoint, epoch, ..
+            }
+            | CheckpointRequest::StreamCapture {
+                checkpoint, epoch, ..
+            } => {
                 if state.paused {
                     return Err(Error::Incomplete);
                 }
@@ -100,10 +106,13 @@ impl Machine {
                     return Err(Error::Stale);
                 }
                 if state.checkpoints.captures.contains_key(checkpoint)
-                    || state.checkpoints.stream_captures.contains_key(checkpoint) {
+                    || state.checkpoints.stream_captures.contains_key(checkpoint)
+                {
                     return Err(Error::Duplicate);
                 }
-                if state.checkpoints.captures.len() + state.checkpoints.stream_captures.len() >= MAX_CHECKPOINTS {
+                if state.checkpoints.captures.len() + state.checkpoints.stream_captures.len()
+                    >= MAX_CHECKPOINTS
+                {
                     return Err(Error::Limit);
                 }
             }
@@ -111,12 +120,21 @@ impl Machine {
                 checkpoint,
                 control,
                 ..
-            } | CheckpointRequest::StreamReset { checkpoint, control, .. } => {
+            }
+            | CheckpointRequest::StreamReset {
+                checkpoint,
+                control,
+                ..
+            } => {
                 let exists = if matches!(request, CheckpointRequest::StreamReset { .. }) {
-                    if state.checkpoints.captures.contains_key(checkpoint) { return Err(Error::Binding); }
+                    if state.checkpoints.captures.contains_key(checkpoint) {
+                        return Err(Error::Binding);
+                    }
                     state.checkpoints.stream_captures.contains_key(checkpoint)
                 } else {
-                    if state.checkpoints.stream_captures.contains_key(checkpoint) { return Err(Error::Binding); }
+                    if state.checkpoints.stream_captures.contains_key(checkpoint) {
+                        return Err(Error::Binding);
+                    }
                     state.checkpoints.captures.contains_key(checkpoint)
                 };
                 if !exists {
@@ -136,7 +154,11 @@ impl Machine {
             CheckpointRequest::StreamCapture { after_request, .. } => {
                 self.decoder_stream_capture_basis(*after_request)?;
             }
-            CheckpointRequest::StreamReset { checkpoint, first_incident_sequence, .. } => {
+            CheckpointRequest::StreamReset {
+                checkpoint,
+                first_incident_sequence,
+                ..
+            } => {
                 self.check_decoder_stream_reset_boundary(*checkpoint, *first_incident_sequence)?;
             }
             _ => {}
@@ -186,18 +208,36 @@ impl Machine {
                     .insert(*checkpoint, (info, handle));
                 self.check_decoder_checkpoint_retention()?;
             }
-            CheckpointRequest::StreamCapture { checkpoint, actor_revision, epoch, after_request } => {
-                self.execute_decoder_stream_capture(*checkpoint, *actor_revision, *epoch, *after_request)?;
+            CheckpointRequest::StreamCapture {
+                checkpoint,
+                actor_revision,
+                epoch,
+                after_request,
+            } => {
+                self.execute_decoder_stream_capture(
+                    *checkpoint,
+                    *actor_revision,
+                    *epoch,
+                    *after_request,
+                )?;
             }
             CheckpointRequest::Reset {
                 checkpoint,
                 control,
                 budget,
-            } | CheckpointRequest::StreamReset { checkpoint, control, budget, .. } => {
+            }
+            | CheckpointRequest::StreamReset {
+                checkpoint,
+                control,
+                budget,
+                ..
+            } => {
                 let history = &self.decoder.as_ref().expect("checked decoder").checkpoints;
                 let handle = if matches!(request, CheckpointRequest::StreamReset { .. }) {
                     history.stream_captures[checkpoint].native.clone()
-                } else { history.captures[checkpoint].1.clone() };
+                } else {
+                    history.captures[checkpoint].1.clone()
+                };
                 let before = self.broker.hosted_recovery_usage()?;
                 let sequence = self.broker.inspect().sequence;
                 let already_stopped = self.broker.stop_receipt().is_some();
@@ -267,11 +307,14 @@ impl Machine {
         write_work(&mut w, self.broker.hosted_decoder()?.numerical)?;
         match request {
             CheckpointRequest::Capture { checkpoint, .. }
-                | CheckpointRequest::StreamCapture { checkpoint, .. } => {
+            | CheckpointRequest::StreamCapture { checkpoint, .. } => {
                 let is_stream = matches!(request, CheckpointRequest::StreamCapture { .. });
                 w.u8(if is_stream { 3 } else { 0 })?;
-                let info = if is_stream { self.decoder_stream_checkpoint_info(*checkpoint)? }
-                    else { self.decoder_checkpoint_info(*checkpoint)? };
+                let info = if is_stream {
+                    self.decoder_stream_checkpoint_info(*checkpoint)?
+                } else {
+                    self.decoder_checkpoint_info(*checkpoint)?
+                };
                 for value in [
                     info.checkpoint,
                     info.actor_revision,
@@ -282,10 +325,12 @@ impl Machine {
                 ] {
                     w.u64(value)?;
                 }
-                if is_stream { self.write_decoder_stream_basis(&mut w, *checkpoint)?; }
+                if is_stream {
+                    self.write_decoder_stream_basis(&mut w, *checkpoint)?;
+                }
             }
             CheckpointRequest::Reset { control, .. }
-                | CheckpointRequest::StreamReset { control, .. } => {
+            | CheckpointRequest::StreamReset { control, .. } => {
                 match self.decoder_reset_result(control.operation)? {
                     Err(error) => {
                         w.u8(1)?;
@@ -344,7 +389,12 @@ impl Machine {
                         }
                     }
                 }
-                if let CheckpointRequest::StreamReset { checkpoint, first_incident_sequence, .. } = request {
+                if let CheckpointRequest::StreamReset {
+                    checkpoint,
+                    first_incident_sequence,
+                    ..
+                } = request
+                {
                     w.raw(b"FADSTR\0\x01")?;
                     w.u64(*first_incident_sequence)?;
                     self.write_decoder_stream_basis(&mut w, *checkpoint)?;

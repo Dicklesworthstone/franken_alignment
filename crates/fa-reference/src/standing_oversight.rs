@@ -637,10 +637,14 @@ pub mod batch_oracle {
             StandingQueryFamily::InvalidatedHeldProposal => {
                 for &(f1, w1) in &active_facts {
                     let (proposal, key, observed) = match f1.kind {
-                        BaseFactKind::HeldProposalDependency { proposal, key } => (proposal, key, None),
-                        BaseFactKind::HeldRevisionDependency { proposal, key, observed_revision } => {
-                            (proposal, key, Some(observed_revision))
+                        BaseFactKind::HeldProposalDependency { proposal, key } => {
+                            (proposal, key, None)
                         }
+                        BaseFactKind::HeldRevisionDependency {
+                            proposal,
+                            key,
+                            observed_revision,
+                        } => (proposal, key, Some(observed_revision)),
                         _ => continue,
                     };
                     for &(f2, w2) in &active_facts {
@@ -909,10 +913,13 @@ impl FactIndexes {
             (Query::InvalidatedHeldProposal, Fact::InvalidatedKey { key, .. }) => {
                 [Some(Index::Invalidated(key)), None, None]
             }
-            (Query::SharedHelperFailureCohort, Fact::CohortFailure { cohort, failure_id }
-                | Fact::HelperFailure { cohort, failure_id, .. }) => {
-                [Some(Index::Cohort(cohort, failure_id)), None, None]
-            }
+            (
+                Query::SharedHelperFailureCohort,
+                Fact::CohortFailure { cohort, failure_id }
+                | Fact::HelperFailure {
+                    cohort, failure_id, ..
+                },
+            ) => [Some(Index::Cohort(cohort, failure_id)), None, None],
             _ => [None; 3],
         }
     }
@@ -1305,9 +1312,14 @@ impl IncrementalOversightEngine {
                 for id in self.indexes.ids(FactIndexKey::HeldKey(key)) {
                     *work += 1;
                     match self.snapshot.facts[&id].0.kind {
-                        BaseFactKind::HeldProposalDependency { proposal, .. } => insert(proposal, key),
-                        BaseFactKind::HeldRevisionDependency { proposal, observed_revision, .. }
-                            if revision > observed_revision => insert(proposal, key),
+                        BaseFactKind::HeldProposalDependency { proposal, .. } => {
+                            insert(proposal, key)
+                        }
+                        BaseFactKind::HeldRevisionDependency {
+                            proposal,
+                            observed_revision,
+                            ..
+                        } if revision > observed_revision => insert(proposal, key),
                         _ => {}
                     }
                 }
@@ -1489,7 +1501,9 @@ impl IncrementalOversightEngine {
                     let (read, read_weight) = self.snapshot.facts[&first];
                     let observed = match read.kind {
                         BaseFactKind::HeldProposalDependency { .. } => None,
-                        BaseFactKind::HeldRevisionDependency { observed_revision, .. } => Some(observed_revision),
+                        BaseFactKind::HeldRevisionDependency {
+                            observed_revision, ..
+                        } => Some(observed_revision),
                         _ => return Err(StandingOversightError::OracleDivergenceDetected),
                     };
                     for second in self.indexes.ids(Index::Invalidated(target)) {

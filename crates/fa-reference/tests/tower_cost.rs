@@ -3,10 +3,10 @@
 #![cfg(unix)]
 #![forbid(unsafe_code)]
 
-#[path = "support/file_decoder.rs"]
-mod native;
 #[path = "support/restart_model.rs"]
 mod learned;
+#[path = "support/file_decoder.rs"]
+mod native;
 #[path = "support/file_oversight_actor.rs"]
 mod support;
 
@@ -42,8 +42,8 @@ use fa_reference::tower::publication::{
     PublicationTower,
 };
 use fa_reference::tower::{
-    ReadArguments, ReasonCode, ResponseStatus, TowerAccess, TowerEncodingError,
-    TowerInstallError, TowerRequest, Verb,
+    ReadArguments, ReasonCode, ResponseStatus, TowerAccess, TowerEncodingError, TowerInstallError,
+    TowerRequest, Verb,
 };
 use std::collections::BTreeSet;
 use support::{Port, Supervisor};
@@ -53,7 +53,12 @@ fn mount() -> Address {
 }
 
 fn access(operator: bool) -> TowerAccess {
-    TowerAccess::new(CallerScope::full_tenant_access("1"), operator, Vec::new(), 0)
+    TowerAccess::new(
+        CallerScope::full_tenant_access("1"),
+        operator,
+        Vec::new(),
+        0,
+    )
 }
 
 fn query() -> TowerRequest {
@@ -87,11 +92,16 @@ fn known(response: &PublicationResponse) -> &FileCostSnapshot {
 }
 
 fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
-    path.iter().fold(value, |value, key| value.get(key).unwrap())
+    path.iter()
+        .fold(value, |value, key| value.get(key).unwrap())
 }
 
 fn json(response: &PublicationResponse) -> Json {
-    strict_json::parse(response.to_json().unwrap().as_bytes(), KNOWLEDGE_JSON_LIMITS).unwrap()
+    strict_json::parse(
+        response.to_json().unwrap().as_bytes(),
+        KNOWLEDGE_JSON_LIMITS,
+    )
+    .unwrap()
 }
 
 fn assert_unknown(value: &Json, reason: &str) {
@@ -120,38 +130,50 @@ fn learned_profile() -> FileOversightProfile {
     let mut restart = profile.delivery.actor.profile();
     restart.model_generation = 3;
     restart.tokenizer_generation = 4;
-    profile.delivery.actor = ActorState::new(
-        restart, Vec::new(), vec![0], vec![0], 0,
-    ).unwrap();
+    profile.delivery.actor = ActorState::new(restart, Vec::new(), vec![0], vec![0], 0).unwrap();
     profile
 }
 
 fn learned_recipe(mode: u8) -> (FileLearnedConfig, KvRestartBudget) {
     let model = learned::model();
     let policy = learned::policy(&model, mode, 1);
-    let restart = KvRestartBudget { cache_values: MAX_MODEL_KV_VALUES, audit: policy.allowance() };
+    let restart = KvRestartBudget {
+        cache_values: MAX_MODEL_KV_VALUES,
+        audit: policy.allowance(),
+    };
     let source = LearnedSourceConfig {
         stream: 21,
         evaluation_origin: 201,
         monitor_generation: 31,
         spec: GenerationSpec::new(
-            vec![0], 3, BTreeSet::new(),
+            vec![0],
+            3,
+            BTreeSet::new(),
             SamplingStart {
                 policy: SamplingPolicy::new(1, 1, 3, 0.8, 1, 1.0).unwrap(),
-                stream: 71, seed: 173,
+                stream: 71,
+                seed: 173,
             },
-        ).unwrap(),
+        )
+        .unwrap(),
         policy,
         budget: GenerationBudget::default(),
         telemetry: GenerationTelemetryBudget::default(),
     };
-    (FileLearnedConfig::new(model, source, LearnedDecoderBindingLimits::default()).unwrap(), restart)
+    (
+        FileLearnedConfig::new(model, source, LearnedDecoderBindingLimits::default()).unwrap(),
+        restart,
+    )
 }
 
-fn create_learned(root: &native::Directory, mode: u8) -> (FileOversight, FileLearnedConfig, KvRestartBudget) {
+fn create_learned(
+    root: &native::Directory,
+    mode: u8,
+) -> (FileOversight, FileLearnedConfig, KvRestartBudget) {
     let (recipe, budget) = learned_recipe(mode);
     let (mut host, _) = FileOversight::create(root.store(), learned_profile()).unwrap();
-    host.enable_learned_generation(host.revision(), recipe.clone()).unwrap();
+    host.enable_learned_generation(host.revision(), recipe.clone())
+        .unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     (host, recipe, budget)
 }
@@ -159,7 +181,8 @@ fn create_learned(root: &native::Directory, mode: u8) -> (FileOversight, FileLea
 fn learned_step(host: &mut FileOversight) {
     let original = host.learned_generation_inspection().unwrap().numerical;
     host.advance_learned_generation(host.revision(), original.actor_revision, original.position)
-        .unwrap().unwrap();
+        .unwrap()
+        .unwrap();
 }
 
 #[test]
@@ -167,7 +190,10 @@ fn held_decoder_work_is_exact_and_reading_it_cannot_change_the_owner_or_publish(
     let root = native::Directory::new();
     let (mut host, _, _) = native::create_decoder(&root, 1.5);
     native::forced(&mut host, 0);
-    assert!(matches!(native::sampled(&mut host), MonitoredSampledStep::Held(_)));
+    assert!(matches!(
+        native::sampled(&mut host),
+        MonitoredSampledStep::Held(_)
+    ));
     let expected = host.decoder_inspection().unwrap().numerical;
     assert_eq!(expected.numerical.tokens, 2);
     let (actor, supervisor) = host.into_actor_gateway();
@@ -181,7 +207,10 @@ fn held_decoder_work_is_exact_and_reading_it_cannot_change_the_owner_or_publish(
     };
     assert_eq!(snapshot.basis().journal_revision, before.revision);
     assert_eq!(snapshot.basis().control_sequence, before.control.sequence);
-    assert_eq!(snapshot.basis().authority_epoch, before.control.ledger.epoch);
+    assert_eq!(
+        snapshot.basis().authority_epoch,
+        before.control.ledger.epoch
+    );
     assert_eq!(snapshot.basis().recorded_at, before.control.ledger.elapsed);
     assert_eq!(value.actor_revision(), expected.actor_revision);
     assert_eq!(value.position(), expected.position);
@@ -196,7 +225,10 @@ fn held_decoder_work_is_exact_and_reading_it_cannot_change_the_owner_or_publish(
     let body = field(&document, &["result", "value"]);
     assert_eq!(field(body, &["schema"]).as_str(), Some("fa.cost/1"));
     assert_eq!(field(body, &["operation"]).as_str(), Some("cost"));
-    assert_eq!(field(body, &["disclosure"]).as_str(), Some("recorded_logical_cost"));
+    assert_eq!(
+        field(body, &["disclosure"]).as_str(),
+        Some("recorded_logical_cost")
+    );
     assert_eq!(field(body, &["effect_authority"]).as_bool(), Some(false));
     let knowledge = field(body, &["knowledge"]);
     let costs = field(knowledge, &["value"]);
@@ -204,7 +236,10 @@ fn held_decoder_work_is_exact_and_reading_it_cannot_change_the_owner_or_publish(
     assert_eq!(field(numerical, &["basis"]), field(knowledge, &["basis"]));
     let measured = field(numerical, &["value"]);
     assert_eq!(field(measured, &["profile"]).as_str(), Some("decoder"));
-    assert_eq!(field(measured, &["numerical", "tokens"]).as_str(), Some("2"));
+    assert_eq!(
+        field(measured, &["numerical", "tokens"]).as_str(),
+        Some("2")
+    );
     assert_eq!(field(measured, &["sampled_draws"]).as_str(), Some("1"));
     assert_eq!(
         field(measured, &["numerical_scope"]).as_str(),
@@ -217,12 +252,25 @@ fn held_decoder_work_is_exact_and_reading_it_cannot_change_the_owner_or_publish(
     for name in ["physical_latency", "currency", "control_overhead"] {
         assert_unknown(field(costs, &[name]), "not_observed");
     }
-    for excluded in ["status", "logits", "tokens", "cache", "sampler", "verdict", "payload"] {
+    for excluded in [
+        "status", "logits", "tokens", "cache", "sampler", "verdict", "payload",
+    ] {
         assert!(measured.get(excluded).is_none());
     }
     assert_eq!(supervisor.host().unwrap().inspect(), before);
-    assert_eq!(supervisor.host().unwrap().decoder_inspection().unwrap().numerical, expected);
-    assert_eq!(std::fs::read(root.store().join("delivery.bin")).unwrap(), bytes);
+    assert_eq!(
+        supervisor
+            .host()
+            .unwrap()
+            .decoder_inspection()
+            .unwrap()
+            .numerical,
+        expected
+    );
+    assert_eq!(
+        std::fs::read(root.store().join("delivery.bin")).unwrap(),
+        bytes
+    );
     assert_eq!(before.executions, 0);
     assert_eq!(before.control.ledger.charged, 0);
     assert_eq!(grant.remaining_queries(), 0);
@@ -234,19 +282,29 @@ fn learned_reset_serializes_active_and_cumulative_counters_as_distinct_original_
     let (mut host, _, budget) = create_learned(&root, 0);
     learned_step(&mut host);
     let prefix = host.learned_generation_inspection().unwrap().numerical;
-    let saved = host.capture_learned_checkpoint(
-        host.revision(), 7, prefix.actor_revision, host.inspect().control.ledger.epoch,
-    ).unwrap();
+    let saved = host
+        .capture_learned_checkpoint(
+            host.revision(),
+            7,
+            prefix.actor_revision,
+            host.inspect().control.ledger.epoch,
+        )
+        .unwrap();
     learned_step(&mut host);
     let advanced = host.learned_generation_inspection().unwrap().numerical;
     let request = reset_request(&host, 1, advanced.actor_revision);
-    let receipt = host.reset_learned_checkpoint(host.revision(), &saved, request, budget)
-        .unwrap().unwrap();
+    let receipt = host
+        .reset_learned_checkpoint(host.revision(), &saved, request, budget)
+        .unwrap()
+        .unwrap();
     assert!(receipt.control.restored);
     let expected = host.learned_generation_inspection().unwrap().numerical;
     assert_eq!(expected.work, prefix.work);
     assert!(expected.work.admitted_tokens < expected.cumulative_work.admitted_tokens);
-    assert!(expected.cumulative_telemetry.source_check_values > advanced.cumulative_telemetry.source_check_values);
+    assert!(
+        expected.cumulative_telemetry.source_check_values
+            > advanced.cumulative_telemetry.source_check_values
+    );
 
     let (actor, supervisor) = host.into_actor_gateway();
     let (mut tower, grant) = install(actor, &supervisor, 1);
@@ -266,8 +324,14 @@ fn learned_reset_serializes_active_and_cumulative_counters_as_distinct_original_
     assert_eq!(field(numerical, &["basis"]), field(knowledge, &["basis"]));
     let measured = field(numerical, &["value"]);
     assert_eq!(field(measured, &["profile"]).as_str(), Some("learned"));
-    assert_eq!(field(measured, &["work_scope"]).as_str(), Some("active_timeline"));
-    assert_eq!(field(measured, &["telemetry_scope"]).as_str(), Some("active_timeline"));
+    assert_eq!(
+        field(measured, &["work_scope"]).as_str(),
+        Some("active_timeline")
+    );
+    assert_eq!(
+        field(measured, &["telemetry_scope"]).as_str(),
+        Some("active_timeline")
+    );
     assert_eq!(
         field(measured, &["cumulative_scope"]).as_str(),
         Some("including_abandoned_continuations")
@@ -278,15 +342,38 @@ fn learned_reset_serializes_active_and_cumulative_counters_as_distinct_original_
     );
     assert_eq!(
         field(measured, &["cumulative_work", "admitted_tokens"]).as_str(),
-        Some(expected.cumulative_work.admitted_tokens.to_string().as_str())
+        Some(
+            expected
+                .cumulative_work
+                .admitted_tokens
+                .to_string()
+                .as_str()
+        )
     );
     assert_eq!(
         field(measured, &["cumulative_telemetry", "source_check_values"]).as_str(),
-        Some(expected.cumulative_telemetry.source_check_values.to_string().as_str())
+        Some(
+            expected
+                .cumulative_telemetry
+                .source_check_values
+                .to_string()
+                .as_str()
+        )
     );
     assert_eq!(supervisor.host().unwrap().inspect(), before);
-    assert_eq!(supervisor.host().unwrap().learned_generation_inspection().unwrap().numerical, expected);
-    assert_eq!(std::fs::read(root.store().join("delivery.bin")).unwrap(), bytes);
+    assert_eq!(
+        supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical,
+        expected
+    );
+    assert_eq!(
+        std::fs::read(root.store().join("delivery.bin")).unwrap(),
+        bytes
+    );
     assert_eq!(before.executions, 0);
     assert_eq!(grant.remaining_queries(), 0);
 }
@@ -303,8 +390,11 @@ fn absent_numerical_source_stays_unknown_and_cost_discovery_never_spends_a_query
     let PublicationResult::OperatorCapabilities(linked) = &response.result else {
         panic!("operator discovery");
     };
-    let entry = linked.entries().iter()
-        .find(|entry| entry.kind() == OperatorCapabilityKind::Cost).unwrap();
+    let entry = linked
+        .entries()
+        .iter()
+        .find(|entry| entry.kind() == OperatorCapabilityKind::Cost)
+        .unwrap();
     assert!(entry.configured());
     assert!(entry.route_connected());
     assert!(entry.purpose_allowed());
@@ -317,7 +407,10 @@ fn absent_numerical_source_stays_unknown_and_cost_discovery_never_spends_a_query
     assert!(known(&response).numerical().is_none());
     let document = json(&response);
     let costs = field(&document, &["result", "value", "knowledge", "value"]);
-    assert_unknown(field(costs, &["numerical"]), "numerical_source_not_installed");
+    assert_unknown(
+        field(costs, &["numerical"]),
+        "numerical_source_not_installed",
+    );
     for name in ["physical_latency", "currency", "control_overhead"] {
         assert_unknown(field(costs, &[name]), "not_observed");
     }
@@ -331,22 +424,41 @@ fn unauthorized_or_misbound_reads_cannot_spend_the_original_cost_grant() {
     let (actor, supervisor) = host.into_actor_gateway();
     let (mut tower, grant) = install(actor, &supervisor, 1);
     let actor = tower.dispatch(&access(false), query());
-    assert!(matches!(actor.result, PublicationResult::Refused(Knowledge::Withheld { .. })));
+    assert!(matches!(
+        actor.result,
+        PublicationResult::Refused(Knowledge::Withheld { .. })
+    ));
     let foreign = TowerAccess::new(CallerScope::full_tenant_access("2"), true, Vec::new(), 0);
-    assert!(matches!(tower.dispatch(&foreign, query()).result,
-        PublicationResult::Refused(Knowledge::Withheld { .. })));
+    assert!(matches!(
+        tower.dispatch(&foreign, query()).result,
+        PublicationResult::Refused(Knowledge::Withheld { .. })
+    ));
     for (address, reason) in [
-        (Address::new("1", Noun::Run, "3", Some(40)).unwrap(), ReasonCode::StaleGeneration),
-        (Address::new("1", Noun::Run, "9", Some(41)).unwrap(), ReasonCode::MissingRequiredObservation),
+        (
+            Address::new("1", Noun::Run, "3", Some(40)).unwrap(),
+            ReasonCode::StaleGeneration,
+        ),
+        (
+            Address::new("1", Noun::Run, "9", Some(41)).unwrap(),
+            ReasonCode::MissingRequiredObservation,
+        ),
     ] {
         let mut request = query();
         request.address = address;
-        assert_eq!(tower.dispatch(&access(true), request).envelope.reason_code, Some(reason));
+        assert_eq!(
+            tower.dispatch(&access(true), request).envelope.reason_code,
+            Some(reason)
+        );
     }
     let mut malformed = query();
     malformed.arguments = ReadArguments::OperatorCapabilities;
-    assert_eq!(tower.dispatch(&access(true), malformed).envelope.reason_code,
-        Some(ReasonCode::IntegrityFailure));
+    assert_eq!(
+        tower
+            .dispatch(&access(true), malformed)
+            .envelope
+            .reason_code,
+        Some(ReasonCode::IntegrityFailure)
+    );
     assert_eq!(grant.remaining_queries(), 1);
 
     // The explicit mount still supplies the basis of a legal generationless read.
@@ -364,16 +476,21 @@ fn repeated_queries_and_reinstalling_a_port_cannot_replenish_its_shared_budget()
     let (host, _) = support::oversight::create(&root);
     let (actor, supervisor) = host.into_actor_gateway();
     let (port, grant) = supervisor.cost_port(2).unwrap();
-    let mut tower = PublicationTower::new_control_operator(
-        mount(), actor, PublicationLimits::default(),
-    ).unwrap();
+    let mut tower =
+        PublicationTower::new_control_operator(mount(), actor, PublicationLimits::default())
+            .unwrap();
     tower.set_cost(Some(port.clone())).unwrap();
     let mut request = query();
     request.idempotency_key = Some("same-read".into());
     known(&tower.dispatch(&access(true), request.clone()));
     tower.set_cost(None).unwrap();
-    assert_eq!(tower.dispatch(&access(true), request.clone()).envelope.reason_code,
-        Some(ReasonCode::CapabilityUnsupported));
+    assert_eq!(
+        tower
+            .dispatch(&access(true), request.clone())
+            .envelope
+            .reason_code,
+        Some(ReasonCode::CapabilityUnsupported)
+    );
     tower.set_cost(Some(port)).unwrap();
     known(&tower.dispatch(&access(true), request.clone()));
     let exhausted = tower.dispatch(&access(true), request);
@@ -381,7 +498,10 @@ fn repeated_queries_and_reinstalling_a_port_cannot_replenish_its_shared_budget()
         panic!("original native capacity");
     };
     assert_eq!(linked.native(), &Err(ActorError::Capacity));
-    assert_eq!(exhausted.envelope.reason_code, Some(ReasonCode::BudgetExhausted));
+    assert_eq!(
+        exhausted.envelope.reason_code,
+        Some(ReasonCode::BudgetExhausted)
+    );
     exhausted.to_json().unwrap();
     assert_eq!(grant.remaining_queries(), 0);
 }
@@ -396,13 +516,18 @@ fn equal_scope_foreign_ports_withdraw_old_access_and_borrowed_or_lost_custody_is
     let (_, foreign_supervisor) = foreign.into_actor_gateway();
     let (port, grant) = supervisor.cost_port(2).unwrap();
     let (foreign_port, foreign_grant) = foreign_supervisor.cost_port(1).unwrap();
-    let mut tower = PublicationTower::new_control_operator(
-        mount(), actor, PublicationLimits::default(),
-    ).unwrap();
+    let mut tower =
+        PublicationTower::new_control_operator(mount(), actor, PublicationLimits::default())
+            .unwrap();
     tower.set_cost(Some(port.clone())).unwrap();
-    assert_eq!(tower.set_cost(Some(foreign_port)), Err(TowerInstallError::SnapshotMismatch));
-    assert_eq!(tower.dispatch(&access(true), query()).envelope.reason_code,
-        Some(ReasonCode::CapabilityUnsupported));
+    assert_eq!(
+        tower.set_cost(Some(foreign_port)),
+        Err(TowerInstallError::SnapshotMismatch)
+    );
+    assert_eq!(
+        tower.dispatch(&access(true), query()).envelope.reason_code,
+        Some(ReasonCode::CapabilityUnsupported)
+    );
     assert_eq!(grant.remaining_queries(), 2);
     assert_eq!(foreign_grant.remaining_queries(), 1);
     tower.set_cost(Some(port)).unwrap();
@@ -412,10 +537,16 @@ fn equal_scope_foreign_ports_withdraw_old_access_and_borrowed_or_lost_custody_is
         let PublicationResult::Cost(linked) = &response.result else {
             panic!("original borrowed owner");
         };
-        assert_eq!(linked.native(), &Ok(NativeKnowledge::Unknown {
-            reason: NativeUnknownReason::ControllerUnavailable,
-        }));
-        assert_eq!(response.envelope.reason_code, Some(ReasonCode::LowerLayerUnverified));
+        assert_eq!(
+            linked.native(),
+            &Ok(NativeKnowledge::Unknown {
+                reason: NativeUnknownReason::ControllerUnavailable,
+            })
+        );
+        assert_eq!(
+            response.envelope.reason_code,
+            Some(ReasonCode::LowerLayerUnverified)
+        );
         response.to_json().unwrap();
     }
     assert_eq!(grant.remaining_queries(), 2);
@@ -425,14 +556,20 @@ fn equal_scope_foreign_ports_withdraw_old_access_and_borrowed_or_lost_custody_is
     let PublicationResult::Cost(linked) = &unavailable.result else {
         panic!("original unavailable owner");
     };
-    assert_eq!(linked.native(), &Ok(NativeKnowledge::Unknown {
-        reason: NativeUnknownReason::ControllerUnavailable,
-    }));
+    assert_eq!(
+        linked.native(),
+        &Ok(NativeKnowledge::Unknown {
+            reason: NativeUnknownReason::ControllerUnavailable,
+        })
+    );
     assert_eq!(grant.remaining_queries(), 1);
     unavailable.to_json().unwrap();
     grant.revoke();
     let revoked = tower.dispatch(&access(true), query());
-    assert_eq!(revoked.envelope.reason_code, Some(ReasonCode::DeniedByPolicy));
+    assert_eq!(
+        revoked.envelope.reason_code,
+        Some(ReasonCode::DeniedByPolicy)
+    );
     revoked.to_json().unwrap();
 }
 

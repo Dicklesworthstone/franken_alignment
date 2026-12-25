@@ -20,7 +20,12 @@ impl NativeHold {
         let mut tower =
             PublicationTower::new(mount(), actor, PublicationLimits::default()).unwrap();
         tower.set_hold_diagnosis(Some(port)).unwrap();
-        Self { tower, supervisor, grant, _storage: storage }
+        Self {
+            tower,
+            supervisor,
+            grant,
+            _storage: storage,
+        }
     }
 
     fn exchange(&mut self, request: &TowerRequest) -> String {
@@ -36,9 +41,14 @@ impl NativeHold {
             Vec::new(),
             0,
         );
-        let response = self.tower.exchange(&access, encode_request(request).unwrap().as_bytes());
+        let response = self
+            .tower
+            .exchange(&access, encode_request(request).unwrap().as_bytes());
         assert_eq!(self.supervisor.host().unwrap().inspect(), before);
-        assert_eq!(fs::read(self._storage.store().join("delivery.bin")).unwrap(), bytes);
+        assert_eq!(
+            fs::read(self._storage.store().join("delivery.bin")).unwrap(),
+            bytes
+        );
         response.to_json().unwrap()
     }
 }
@@ -46,8 +56,13 @@ impl NativeHold {
 fn request(key: u64) -> TowerRequest {
     TowerRequest::new(
         "operator-hold",
-        Address::new("1", Noun::Attempt, format!("request-3-2-4-5-{key}"), Some(GENERATION))
-            .unwrap(),
+        Address::new(
+            "1",
+            Noun::Attempt,
+            format!("request-3-2-4-5-{key}"),
+            Some(GENERATION),
+        )
+        .unwrap(),
         Verb::WhyHeld,
     )
 }
@@ -58,7 +73,10 @@ fn settings(root: &Directory) -> PathBuf {
     let selected = original
         .replace("\"inspection_queries\":3", "\"inspection_queries\":0")
         .replace("\"explanation_queries\":2", "\"explanation_queries\":0")
-        .replace("\"explanation_replay_events\":1024", "\"explanation_replay_events\":0")
+        .replace(
+            "\"explanation_replay_events\":1024",
+            "\"explanation_replay_events\":0",
+        )
         .replace("policy_and_selected_witnesses", "none")
         .replacen(
             '{',
@@ -66,7 +84,10 @@ fn settings(root: &Directory) -> PathBuf {
             1,
         );
     let settings = OperatorSettings::decode(selected.as_bytes()).unwrap();
-    assert_eq!((settings.inspection_queries, settings.explanation_queries), (0, 0));
+    assert_eq!(
+        (settings.inspection_queries, settings.explanation_queries),
+        (0, 0)
+    );
     assert!(settings.policy_replay.is_none());
     assert!(settings.review_explanation.is_none());
     assert_eq!(settings.hold_diagnosis.unwrap().queries, 2);
@@ -83,7 +104,8 @@ fn authenticate(socket: &UnixStream) {
 }
 
 fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
-    path.iter().fold(value, |value, key| value.get(key).unwrap())
+    path.iter()
+        .fold(value, |value, key| value.get(key).unwrap())
 }
 
 #[test]
@@ -92,10 +114,22 @@ fn genuine_hold_reply_requires_exact_request_registration_basis_and_unknown_live
     let mut native = NativeHold::new(2);
     let original = native.exchange(&query);
     let parsed = parse_response(original.as_bytes(), &query).unwrap();
-    assert_eq!(field(&parsed, &["result", "kind"]).as_str(), Some("hold-diagnosis"));
     assert_eq!(
-        field(&parsed, &["result", "value", "knowledge", "basis", "request_generation"])
-            .as_str(),
+        field(&parsed, &["result", "kind"]).as_str(),
+        Some("hold-diagnosis")
+    );
+    assert_eq!(
+        field(
+            &parsed,
+            &[
+                "result",
+                "value",
+                "knowledge",
+                "basis",
+                "request_generation"
+            ]
+        )
+        .as_str(),
         Some("0")
     );
     assert_eq!(native.grant.remaining_queries(), 1);
@@ -108,23 +142,39 @@ fn genuine_hold_reply_requires_exact_request_registration_basis_and_unknown_live
     wrong.arguments = ReadArguments::Next { max_cost: 1 };
     assert!(validate_response(original.as_bytes(), &wrong).is_err());
     for damaged in [
-        original.replace("fa.publication-hold-diagnosis/1", "fa.publication-hold-diagnosis/2"),
+        original.replace(
+            "fa.publication-hold-diagnosis/1",
+            "fa.publication-hold-diagnosis/2",
+        ),
         original.replace("\"kind\":\"hold-diagnosis\"", "\"kind\":\"explanation\""),
         original.replace("\"request\":\"7\"", "\"request\":\"8\""),
         original.replace("\"request\":\"7\"", "\"request\":\"07\""),
         original.replace("\"principal\":\"2\"", "\"principal\":\"22\""),
         original.replace("\"purpose\":\"effect\"", "\"purpose\":\"experiment\""),
-        original.replacen("\"request_generation\":\"0\"", "\"request_generation\":\"1\"", 1),
+        original.replacen(
+            "\"request_generation\":\"0\"",
+            "\"request_generation\":\"1\"",
+            1,
+        ),
         original.replace(
             &format!("\"registration\":\"{}\"", mount().canonical_string()),
             &format!("\"registration\":\"fa://1/run/3@{}\"", GENERATION + 1),
         ),
         original.replace("\"effect_authority\":false", "\"effect_authority\":true"),
         original.replace("\"clock_read\":false", "\"clock_read\":true"),
-        original.replace("\"live_evidence_read\":false", "\"live_evidence_read\":true"),
-        original.replace("\"current_eligibility\":\"not_observed\"", "\"current_eligibility\":\"known\""),
+        original.replace(
+            "\"live_evidence_read\":false",
+            "\"live_evidence_read\":true",
+        ),
+        original.replace(
+            "\"current_eligibility\":\"not_observed\"",
+            "\"current_eligibility\":\"known\"",
+        ),
         original.replace("recorded_conditions_only", "complete_dispatch_predicates"),
-        original.replace("\"condition\":\"final_publication_eligibility\"", "\"condition\":\"current_clock\""),
+        original.replace(
+            "\"condition\":\"final_publication_eligibility\"",
+            "\"condition\":\"current_clock\"",
+        ),
         original.replace(
             "\"state\":\"unknown\",\"reason\":\"controller_unavailable\"",
             "\"state\":\"known\",\"value\":true",
@@ -179,13 +229,20 @@ fn authenticated_client_preserves_native_known_unknown_and_exhausted_diagnoses()
             socket.flush().unwrap();
             replies.push(response);
         }
-        assert_eq!(socket.read(&mut [0_u8]).unwrap(), 0, "unexpected automatic hold retry");
+        assert_eq!(
+            socket.read(&mut [0_u8]).unwrap(),
+            0,
+            "unexpected automatic hold retry"
+        );
         assert_eq!(native.grant.remaining_queries(), 0);
         replies
     });
     let mut output = Vec::new();
     operator_command(&args(&profile, &documents), &mut output).unwrap();
-    assert_eq!(output, (server.join().unwrap().join("\n") + "\n").as_bytes());
+    assert_eq!(
+        output,
+        (server.join().unwrap().join("\n") + "\n").as_bytes()
+    );
 }
 
 #[test]

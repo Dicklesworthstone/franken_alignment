@@ -56,7 +56,9 @@ impl FileOversight {
             Ok(info) => {
                 if info.actor_revision != actor_revision
                     || info.authority_epoch != authority_epoch
-                    || self.machine.decoder_stream_checkpoint_after_request(checkpoint)?
+                    || self
+                        .machine
+                        .decoder_stream_checkpoint_after_request(checkpoint)?
                         != after_request
                 {
                     return Err(Error::Binding.into());
@@ -90,7 +92,9 @@ impl FileOversight {
         Ok(FileDecoderStreamCheckpoint {
             issuer: Rc::clone(&self.issuer),
             info: self.machine.decoder_stream_checkpoint_info(checkpoint)?,
-            after_request: self.machine.decoder_stream_checkpoint_after_request(checkpoint)?,
+            after_request: self
+                .machine
+                .decoder_stream_checkpoint_after_request(checkpoint)?,
         })
     }
 
@@ -102,8 +106,13 @@ impl FileOversight {
             return Err(JournalError::Unavailable);
         }
         if !Rc::ptr_eq(&self.issuer, &checkpoint.issuer)
-            || self.machine.decoder_stream_checkpoint_info(checkpoint.id())? != checkpoint.info
-            || self.machine.decoder_stream_checkpoint_after_request(checkpoint.id())?
+            || self
+                .machine
+                .decoder_stream_checkpoint_info(checkpoint.id())?
+                != checkpoint.info
+            || self
+                .machine
+                .decoder_stream_checkpoint_after_request(checkpoint.id())?
                 != checkpoint.after_request
         {
             return Err(Error::Binding.into());

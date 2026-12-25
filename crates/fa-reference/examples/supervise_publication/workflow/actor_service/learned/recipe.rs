@@ -1,12 +1,11 @@
 //! Bounded, independently provisioned learned generation and native review inputs.
-#[path = "weights.rs"]
-pub(super) mod weights;
 #[path = "joint.rs"]
 pub(super) mod joint;
 #[path = "recovery_policy.rs"]
 mod recovery_policy;
-use joint::HeldOutJointPolicy;
-use weights::WeightsInput;
+#[path = "weights.rs"]
+pub(super) mod weights;
+use super::super::tokenizer::TokenizerInput;
 use super::{
     fields::{Assets, Fields, MAX_DATA_BYTES, path},
     fit,
@@ -15,7 +14,6 @@ use super::{
     native::NativeRoster,
     process::ProcessRecipe,
 };
-use super::super::tokenizer::TokenizerInput;
 use crate::config::{Config, debug, read_regular};
 use fa_reference::action::consequence::activation::monitor::{
     decoder::sampled::{
@@ -41,7 +39,8 @@ use fa_reference::action::consequence::activation::tensor::kv::experiment::KvSid
 use fa_reference::action::consequence::activation::tensor::kv::model::learned::replay::archive::MAX_FIT_ARCHIVE_BYTES;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor;
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    decoder::learned::FileLearnedConfig, guarded::{FileCampaignRequirement, FileRecoveryFloor},
+    decoder::learned::FileLearnedConfig,
+    guarded::{FileCampaignRequirement, FileRecoveryFloor},
     helpers::learned::native::{NativeReviewCost, NativeReviewLimits},
 };
 use fa_reference::action::consequence::delivery::stream::StreamProfile;
@@ -58,8 +57,10 @@ use fa_reference::action::consequence::oversight::{
         SidecarCongressBudget, SidecarIdentity,
     },
 };
+use joint::HeldOutJointPolicy;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use weights::WeightsInput;
 
 const MAX_RECIPE_BYTES: usize = 64 * 1024;
 
@@ -95,14 +96,32 @@ pub(super) struct Loaded {
     pub process: Option<ProcessRecipe>,
 }
 struct Recipe {
-    request: u64, ttl_ms: u64, assets_bytes: usize,
-    identity: DecoderIdentity, context: usize, stream: u64, evaluation_origin: u64, monitor_generation: u64,
-    publication: StreamProfile, binding: LearnedDecoderBindingLimits, floor: FileRecoveryFloor,
-    files: Files, max_new_tokens: usize, max_output_bytes: usize, stop_tokens: BTreeSet<u32>,
-    tokenization: TokenizationBudget, budget: GenerationBudget, telemetry: GenerationTelemetryBudget,
-    sidecar: SidecarIdentity, disclosure: SidecarCongressBudget, native_limits: NativeReviewLimits,
-    priority: Vec<KvGroup>, rounds: Vec<u64>, continuation: bool,
-    process: Option<ProcessRecipe>, joint: Option<HeldOutJointPolicy>,
+    request: u64,
+    ttl_ms: u64,
+    assets_bytes: usize,
+    identity: DecoderIdentity,
+    context: usize,
+    stream: u64,
+    evaluation_origin: u64,
+    monitor_generation: u64,
+    publication: StreamProfile,
+    binding: LearnedDecoderBindingLimits,
+    floor: FileRecoveryFloor,
+    files: Files,
+    max_new_tokens: usize,
+    max_output_bytes: usize,
+    stop_tokens: BTreeSet<u32>,
+    tokenization: TokenizationBudget,
+    budget: GenerationBudget,
+    telemetry: GenerationTelemetryBudget,
+    sidecar: SidecarIdentity,
+    disclosure: SidecarCongressBudget,
+    native_limits: NativeReviewLimits,
+    priority: Vec<KvGroup>,
+    rounds: Vec<u64>,
+    continuation: bool,
+    process: Option<ProcessRecipe>,
+    joint: Option<HeldOutJointPolicy>,
     computed_identity: Option<super::identity::profile::Profile>,
     checked_publication: Option<PathBuf>,
     credential: Option<PathBuf>,
@@ -110,13 +129,28 @@ struct Recipe {
     expected_campaigns: Option<FileCampaignRequirement>,
 }
 struct Files {
-    configuration: PathBuf, weights: WeightsInput, tokenizer: TokenizerInput, sampling: PathBuf,
-    prompt: PathBuf, fit_binding: PathBuf, fit_archive: PathBuf, monitor: PathBuf, native: Option<PathBuf>,
+    configuration: PathBuf,
+    weights: WeightsInput,
+    tokenizer: TokenizerInput,
+    sampling: PathBuf,
+    prompt: PathBuf,
+    fit_binding: PathBuf,
+    fit_archive: PathBuf,
+    monitor: PathBuf,
+    native: Option<PathBuf>,
     forecast: Option<PathBuf>,
 }
 
 pub(super) fn load(file: &Path, config: &Config, require_native: bool) -> Result<Loaded, String> {
-    load_selected(file, config, if require_native { LoadMode::Publication } else { LoadMode::Historical })
+    load_selected(
+        file,
+        config,
+        if require_native {
+            LoadMode::Publication
+        } else {
+            LoadMode::Historical
+        },
+    )
 }
 
 /// Fresh prompt preparation needs the independently resolved nonsecret
@@ -156,10 +190,14 @@ pub(super) struct EvaluatedRecipe(Recipe);
 impl EvaluatedRecipe {
     pub(super) fn read(file: &Path, config: &Config, recovering: bool) -> Result<Self, String> {
         let recipe = Recipe::decode(&read_regular(file, MAX_RECIPE_BYTES)?)?;
-        if !recipe.continuation || recipe.joint.is_some()
+        if !recipe.continuation
+            || recipe.joint.is_some()
             || recipe.expected_campaigns.is_some()
-            || (!recovering && recipe.expected_policy.as_ref()
-                .is_some_and(|policy| policy != &config.profile.delivery.policy))
+            || (!recovering
+                && recipe
+                    .expected_policy
+                    .as_ref()
+                    .is_some_and(|policy| policy != &config.profile.delivery.policy))
         {
             return Err("resident learned evaluation requires an original non-joint recipe without campaign recovery expectations".into());
         }
@@ -178,15 +216,22 @@ impl EvaluatedRecipe {
     ) -> Result<Self, String> {
         let recipe = Recipe::decode(&read_regular(file, MAX_RECIPE_BYTES)?)?;
         if !recipe.continuation || recipe.joint.is_some() {
-            return Err("governed resident learned evaluation requires a non-joint continuation recipe".into());
+            return Err(
+                "governed resident learned evaluation requires a non-joint continuation recipe"
+                    .into(),
+            );
         }
         if recovering {
             if recipe.expected_policy.is_none() || recipe.expected_campaigns != Some(campaigns) {
                 return Err("governed evaluated recovery requires a complete effective policy and exact original campaign limits in every recipe".into());
             }
-        } else if recipe.expected_policy.as_ref()
+        } else if recipe
+            .expected_policy
+            .as_ref()
             .is_some_and(|policy| policy != &config.profile.delivery.policy)
-            || recipe.expected_campaigns.is_some_and(|expected| expected != campaigns)
+            || recipe
+                .expected_campaigns
+                .is_some_and(|expected| expected != campaigns)
         {
             return Err("governed evaluated creation disagrees with its independent bootstrap policy or campaign limits".into());
         }
@@ -206,19 +251,31 @@ impl EvaluatedRecipe {
         let weights = match &recipe.files.weights {
             WeightsInput::Single(path) | WeightsInput::Source(path) => path.as_path(),
         };
-        let mut paths = vec![recipe.files.configuration.as_path(), weights,
-            Path::new(recipe.files.tokenizer.path()), recipe.files.sampling.as_path(),
-            recipe.files.prompt.as_path(), recipe.files.fit_binding.as_path(),
-            recipe.files.fit_archive.as_path(), recipe.files.monitor.as_path()];
+        let mut paths = vec![
+            recipe.files.configuration.as_path(),
+            weights,
+            Path::new(recipe.files.tokenizer.path()),
+            recipe.files.sampling.as_path(),
+            recipe.files.prompt.as_path(),
+            recipe.files.fit_binding.as_path(),
+            recipe.files.fit_archive.as_path(),
+            recipe.files.monitor.as_path(),
+        ];
         paths.extend(recipe.files.native.iter().map(PathBuf::as_path));
         paths.extend(recipe.files.forecast.iter().map(PathBuf::as_path));
         paths.extend(recipe.checked_publication.iter().map(PathBuf::as_path));
         paths.extend(recipe.credential.iter().map(PathBuf::as_path));
-        if let Some(identity) = &recipe.computed_identity { paths.extend(identity.input_paths()); }
+        if let Some(identity) = &recipe.computed_identity {
+            paths.extend(identity.input_paths());
+        }
         paths
     }
 
-    pub(super) fn freeze(self, protected: &[PathBuf], governed: bool) -> Result<FrozenRecipe, String> {
+    pub(super) fn freeze(
+        self,
+        protected: &[PathBuf],
+        governed: bool,
+    ) -> Result<FrozenRecipe, String> {
         // Reuse the existing complete-closure path guard, conjoined with this
         // recipe's original byte ceiling. This grants no fleet or live rights.
         let mut assets = Assets::for_fleet(self.0.assets_bytes, protected)?;
@@ -279,24 +336,43 @@ impl FrozenRecipe {
         // Only a governed sequence needs all forecast domains before any weights.
         // The same protected budget follows the frozen artifact into model loading.
         let forecast = if governed {
-            let selected = recipe.files.forecast.as_ref()
-                .map(|path| ForecastInput::load(path, &mut assets)).transpose()?;
+            let selected = recipe
+                .files
+                .forecast
+                .as_ref()
+                .map(|path| ForecastInput::load(path, &mut assets))
+                .transpose()?;
             if let Some(input) = &selected {
-                check_governed_predictor(input.consistency(), recipe.expected_policy.as_ref(), None)?;
+                check_governed_predictor(
+                    input.consistency(),
+                    recipe.expected_policy.as_ref(),
+                    None,
+                )?;
             }
             selected
-        } else { None };
-        Ok(Self { recipe, forecast, assets })
+        } else {
+            None
+        };
+        Ok(Self {
+            recipe,
+            forecast,
+            assets,
+        })
     }
 
     pub(super) fn forecast_domain(&self) -> Option<ConsistencyPolicyDomain> {
-        self.forecast.as_ref().and_then(|selected| selected.consistency().policy_domain())
+        self.forecast
+            .as_ref()
+            .and_then(|selected| selected.consistency().policy_domain())
     }
 
     pub(super) fn check_bootstrap(&self, config: &Config) -> Result<(), String> {
         if let Some(forecast) = &self.forecast {
-            check_governed_predictor(forecast.consistency(), self.recipe.expected_policy.as_ref(),
-                Some(&config.profile.delivery.policy))?;
+            check_governed_predictor(
+                forecast.consistency(),
+                self.recipe.expected_policy.as_ref(),
+                Some(&config.profile.delivery.policy),
+            )?;
         }
         Ok(())
     }
@@ -314,7 +390,11 @@ impl FrozenRecipe {
     }
 
     pub(super) fn load(self, config: &Config) -> Result<Loaded, String> {
-        let Self { recipe, forecast, mut assets } = self;
+        let Self {
+            recipe,
+            forecast,
+            mut assets,
+        } = self;
         load_with_forecast(recipe, config, LoadMode::Publication, &mut assets, forecast)
     }
 }
@@ -325,11 +405,16 @@ pub(super) fn check_governed_predictor(
     effective: Option<&Policy>,
     bootstrap: Option<&Policy>,
 ) -> Result<(), String> {
-    let domain = predictor.policy_domain().ok_or("governed prediction requires a predeclared exact policy domain")?;
+    let domain = predictor
+        .policy_domain()
+        .ok_or("governed prediction requires a predeclared exact policy domain")?;
     if bootstrap.is_some_and(|policy| domain.policies().first() != Some(policy))
         || effective.is_some_and(|policy| !domain.policies().contains(policy))
     {
-        return Err("governed forecast domain disagrees with the exact bootstrap or effective policy".into());
+        return Err(
+            "governed forecast domain disagrees with the exact bootstrap or effective policy"
+                .into(),
+        );
     }
     Ok(())
 }
@@ -350,9 +435,12 @@ pub(super) fn check_creation(config: &Config, loaded: &Loaded) -> Result<(), Str
 /// cumulative input allowance. No live reviewer input is loaded. Failed intake
 /// aborts the caller's preparation; successful reads and failed streamed weight
 /// reads remain charged even when a later guard/asset refuses.
-pub(super) fn load_for_fleet(file: &Path, config: &Config, remaining: &mut usize,
-    forbidden: &[PathBuf]) -> Result<Loaded, String>
-{
+pub(super) fn load_for_fleet(
+    file: &Path,
+    config: &Config,
+    remaining: &mut usize,
+    forbidden: &[PathBuf],
+) -> Result<Loaded, String> {
     let mut assets = Assets::for_fleet(*remaining, forbidden)?;
     let result = (|| {
         let recipe = Recipe::decode(&assets.read(file, MAX_RECIPE_BYTES)?)?;
@@ -363,15 +451,22 @@ pub(super) fn load_for_fleet(file: &Path, config: &Config, remaining: &mut usize
     result
 }
 
-fn load_recipe(recipe: Recipe, config: &Config, mode: LoadMode,
-    assets: &mut Assets) -> Result<Loaded, String>
-{
+fn load_recipe(
+    recipe: Recipe,
+    config: &Config,
+    mode: LoadMode,
+    assets: &mut Assets,
+) -> Result<Loaded, String> {
     load_with_forecast(recipe, config, mode, assets, None)
 }
 
-fn load_with_forecast(recipe: Recipe, config: &Config, mode: LoadMode,
-    assets: &mut Assets, forecast: Option<ForecastInput>) -> Result<Loaded, String>
-{
+fn load_with_forecast(
+    recipe: Recipe,
+    config: &Config,
+    mode: LoadMode,
+    assets: &mut Assets,
+    forecast: Option<ForecastInput>,
+) -> Result<Loaded, String> {
     let require_native = mode == LoadMode::Publication;
     if recipe.identity.tenant != config.profile.delivery.scope.tenant
         || !config.profile.delivery.initial_payload.is_empty()
@@ -397,20 +492,36 @@ fn load_with_forecast(recipe: Recipe, config: &Config, mode: LoadMode,
     if let Some(process) = &recipe.process {
         process.check_roster(config)?;
     }
-    let mut credential = recipe.credential.as_ref()
-        .map(|path| super::credential::Selection::load(path, config, assets,
-            mode != LoadMode::Historical)).transpose()?;
-    let publication = recipe.checked_publication.as_ref()
-        .map(|path| super::checked::load(path, config, assets)).transpose()?;
-    let identity_registration = recipe.computed_identity.as_ref()
-        .map(|identity| identity.registration(assets)).transpose()?;
+    let mut credential = recipe
+        .credential
+        .as_ref()
+        .map(|path| {
+            super::credential::Selection::load(path, config, assets, mode != LoadMode::Historical)
+        })
+        .transpose()?;
+    let publication = recipe
+        .checked_publication
+        .as_ref()
+        .map(|path| super::checked::load(path, config, assets))
+        .transpose()?;
+    let identity_registration = recipe
+        .computed_identity
+        .as_ref()
+        .map(|identity| identity.registration(assets))
+        .transpose()?;
     // The independent binding is never obtained from the archive it checks.
     // Closed probe/fit data admission precedes any model weight ingestion.
     let binding = fit::binding(&assets.read(&recipe.files.fit_binding, MAX_DATA_BYTES)?)?;
-    let monitor = MonitorInput::decode(&assets.read(&recipe.files.monitor, MAX_KV_MONITOR_ARTIFACT_BYTES)?)?;
+    let monitor =
+        MonitorInput::decode(&assets.read(&recipe.files.monitor, MAX_KV_MONITOR_ARTIFACT_BYTES)?)?;
     let forecast = match forecast {
         Some(selected) => Some(selected),
-        None => recipe.files.forecast.as_ref().map(|path| ForecastInput::load(path, assets)).transpose()?,
+        None => recipe
+            .files
+            .forecast
+            .as_ref()
+            .map(|path| ForecastInput::load(path, assets))
+            .transpose()?,
     };
     let configuration = assets.read(&recipe.files.configuration, MAX_CONFIG_BYTES)?;
     let negotiated =
@@ -453,9 +564,15 @@ fn load_with_forecast(recipe: Recipe, config: &Config, mode: LoadMode,
         }
     }
     let bound = (8 + MAX_WEIGHT_HEADER_BYTES + 4 * negotiated.profile().parameter_count())
-        .min(MAX_WEIGHT_FILE_BYTES).min(config.profile.delivery.limits.bytes);
-    let model = recipe.files.weights.load(&configuration, &negotiated, assets, bound)?;
-    let forecast = forecast.map(|input| input.bind(&model, recipe.stream, recipe.publication)).transpose()?;
+        .min(MAX_WEIGHT_FILE_BYTES)
+        .min(config.profile.delivery.limits.bytes);
+    let model = recipe
+        .files
+        .weights
+        .load(&configuration, &negotiated, assets, bound)?;
+    let forecast = forecast
+        .map(|input| input.bind(&model, recipe.stream, recipe.publication))
+        .transpose()?;
     let archive = assets.read(&recipe.files.fit_archive, MAX_FIT_ARCHIVE_BYTES)?;
     let codec = fit::replay(&archive, &binding, MAX_FIT_ARCHIVE_BYTES)?;
     let monitor = monitor.bind_with_tokenizer(&model, &tokenizer, codec)?;
@@ -496,40 +613,86 @@ fn load_with_forecast(recipe: Recipe, config: &Config, mode: LoadMode,
         .map_err(debug)?;
     let generation = if let Some(forecast) = forecast {
         forecast.pin(generation)?
-    } else { generation };
+    } else {
+        generation
+    };
     let generation = if let Some(joint) = recipe.joint {
-        generation.with_required_held_out_joint(joint).map_err(debug)?
-    } else { generation };
-    let generation = if let Some(registration) = identity_registration {
-        generation.with_required_computed_identity_registration(registration).map_err(debug)?
-    } else { generation };
-    let generation = if let Some(publication) = &publication {
-        generation.with_required_publication_validation(publication.learned_profile(&config.profile)?)
+        generation
+            .with_required_held_out_joint(joint)
             .map_err(debug)?
-    } else { generation };
+    } else {
+        generation
+    };
+    let generation = if let Some(registration) = identity_registration {
+        generation
+            .with_required_computed_identity_registration(registration)
+            .map_err(debug)?
+    } else {
+        generation
+    };
+    let generation = if let Some(publication) = &publication {
+        generation
+            .with_required_publication_validation(publication.learned_profile(&config.profile)?)
+            .map_err(debug)?
+    } else {
+        generation
+    };
     let generation = if let Some(credential) = &credential {
-        generation.with_required_credential_policy(credential.policy.clone()).map_err(debug)?
-    } else { generation };
+        generation
+            .with_required_credential_policy(credential.policy.clone())
+            .map_err(debug)?
+    } else {
+        generation
+    };
     let native = if require_native {
-        recipe.files.native.as_ref().map(|path| {
-            let roster = NativeRoster::load(path, config, assets)?;
-            roster.check_limits(&recipe.native_limits, recipe.rounds.len())?;
-            Ok::<_, String>(roster)
-        }).transpose()?
-    } else { None };
-    if let Some(credential) = credential.as_mut() { credential.retain_allowance(assets); }
-    Ok(Loaded { request: recipe.request, ttl_ms: recipe.ttl_ms, generation, stream: recipe.publication,
-        floor: recipe.floor, recovery_anchor: None, anchor_output: None, topology: None,
+        recipe
+            .files
+            .native
+            .as_ref()
+            .map(|path| {
+                let roster = NativeRoster::load(path, config, assets)?;
+                roster.check_limits(&recipe.native_limits, recipe.rounds.len())?;
+                Ok::<_, String>(roster)
+            })
+            .transpose()?
+    } else {
+        None
+    };
+    if let Some(credential) = credential.as_mut() {
+        credential.retain_allowance(assets);
+    }
+    Ok(Loaded {
+        request: recipe.request,
+        ttl_ms: recipe.ttl_ms,
+        generation,
+        stream: recipe.publication,
+        floor: recipe.floor,
+        recovery_anchor: None,
+        anchor_output: None,
+        topology: None,
         checkpoint_on_generation: None,
-        expected_policy: recipe.expected_policy.unwrap_or_else(|| config.profile.delivery.policy.clone()),
+        expected_policy: recipe
+            .expected_policy
+            .unwrap_or_else(|| config.profile.delivery.policy.clone()),
         expected_campaigns: recipe.expected_campaigns,
         creation_campaigns: None,
-        identity: recipe.computed_identity.map(|identity| identity.selection), publication, credential,
-        evidence: LearnedEvidenceLimits { token_ids: recipe.binding.evidence.token_ids,
-            score_words: recipe.binding.evidence.score_words, encoded_bytes: recipe.binding.encoded_bytes },
-        sidecar: recipe.sidecar, disclosure: recipe.disclosure, native_limits: recipe.native_limits,
-        priority: recipe.priority, rounds: recipe.rounds,
-        probes: monitor.probes, native, process: recipe.process })
+        identity: recipe.computed_identity.map(|identity| identity.selection),
+        publication,
+        credential,
+        evidence: LearnedEvidenceLimits {
+            token_ids: recipe.binding.evidence.token_ids,
+            score_words: recipe.binding.evidence.score_words,
+            encoded_bytes: recipe.binding.encoded_bytes,
+        },
+        sidecar: recipe.sidecar,
+        disclosure: recipe.disclosure,
+        native_limits: recipe.native_limits,
+        priority: recipe.priority,
+        rounds: recipe.rounds,
+        probes: monitor.probes,
+        native,
+        process: recipe.process,
+    })
 }
 impl Recipe {
     fn decode(bytes: &[u8]) -> Result<Self, String> {
@@ -604,16 +767,32 @@ impl Recipe {
         let files_value = Files {
             configuration: files.path("model_config")?,
             weights: WeightsInput::parse(files.take("weights")?, version >= 3)?,
-            tokenizer: TokenizerInput::parse(files.take("tokenizer")?, true)?, sampling: files.path("sampling")?,
-            prompt: files.path("prompt")?, fit_binding: files.path("fit_binding")?, fit_archive: files.path("fit_archive")?,
+            tokenizer: TokenizerInput::parse(files.take("tokenizer")?, true)?,
+            sampling: files.path("sampling")?,
+            prompt: files.path("prompt")?,
+            fit_binding: files.path("fit_binding")?,
+            fit_archive: files.path("fit_archive")?,
             monitor: files.path("monitor")?,
-            native: if version == 6 { None } else { Some(files.path("native_roster")?) },
+            native: if version == 6 {
+                None
+            } else {
+                Some(files.path("native_roster")?)
+            },
             forecast: if version == 6 {
                 match files.take("forecast")? {
                     fa_reference::strict_json::Json::Null => None,
-                    value => Some(path(value.as_str().ok_or("forecast must be null or an absolute path")?)?),
+                    value => Some(path(
+                        value
+                            .as_str()
+                            .ok_or("forecast must be null or an absolute path")?,
+                    )?),
                 }
-            } else if version == 5 { Some(files.path("forecast")?) } else { None } };
+            } else if version == 5 {
+                Some(files.path("forecast")?)
+            } else {
+                None
+            },
+        };
         path(files_value.tokenizer.path())?;
         files.end()?;
         let mut text = root.object("text")?;
@@ -690,66 +869,94 @@ impl Recipe {
             }
             (rounds, NativeReviewLimits::default(), Some(process))
         } else {
-        let mut native = root.object("native_review")?;
-        let rounds = if progressive {
-            let ids = native.array("round_ids", MAX_SIDECAR_REFINEMENT_ROUNDS)?;
-            let mut unique = BTreeSet::new();
-            let mut rounds = Vec::new();
-            for id in ids {
-                let id = id
-                    .as_u64()
-                    .ok_or("native round IDs must be unsigned integers")?;
-                if id == 0 || !unique.insert(id) {
-                    return Err("native round IDs must be nonzero and unique".into());
+            let mut native = root.object("native_review")?;
+            let rounds = if progressive {
+                let ids = native.array("round_ids", MAX_SIDECAR_REFINEMENT_ROUNDS)?;
+                let mut unique = BTreeSet::new();
+                let mut rounds = Vec::new();
+                for id in ids {
+                    let id = id
+                        .as_u64()
+                        .ok_or("native round IDs must be unsigned integers")?;
+                    if id == 0 || !unique.insert(id) {
+                        return Err("native round IDs must be nonzero and unique".into());
+                    }
+                    rounds.push(id);
                 }
-                rounds.push(id);
-            }
-            if rounds.is_empty()
-                || rounds.len() != disclosure_value.rounds
-                || rounds.len() > priority.len() + 1
+                if rounds.is_empty()
+                    || rounds.len() != disclosure_value.rounds
+                    || rounds.len() > priority.len() + 1
+                {
+                    return Err("native schedule must match the disclosure round budget and retained priority ladder".into());
+                }
+                rounds
+            } else {
+                vec![request]
+            };
+            let native_limits = NativeReviewLimits {
+                polls: native.size("polls")?,
+                probes: LearnedProbeWork {
+                    coordinates: native.size("probe_coordinates")?,
+                    reconstruction_products: native.number("reconstruction_products")?,
+                },
+                native: NativeReviewCost {
+                    evaluations: native.size("evaluations")?,
+                    scalar_products: native.number("scalar_products")?,
+                    sampling_entries: native.number("sampling_entries")?,
+                },
+                ..NativeReviewLimits::default()
+            };
+            native.end()?;
+            let caps = NativeReviewLimits::default();
+            if native_limits.polls == 0
+                || native_limits.polls > caps.polls
+                || native_limits.probes.coordinates > caps.probes.coordinates
+                || native_limits.probes.reconstruction_products
+                    > caps.probes.reconstruction_products
+                || native_limits.native.evaluations == 0
+                || native_limits.native.evaluations > caps.native.evaluations
+                || native_limits.native.scalar_products > caps.native.scalar_products
+                || native_limits.native.sampling_entries > caps.native.sampling_entries
             {
-                return Err("native schedule must match the disclosure round budget and retained priority ladder".into());
+                return Err("native review requires explicit nonzero finite work bounds".into());
             }
-            rounds
-        } else {
-            vec![request]
-        };
-        let native_limits = NativeReviewLimits {
-            polls: native.size("polls")?,
-            probes: LearnedProbeWork {
-                coordinates: native.size("probe_coordinates")?,
-                reconstruction_products: native.number("reconstruction_products")?,
-            },
-            native: NativeReviewCost {
-                evaluations: native.size("evaluations")?,
-                scalar_products: native.number("scalar_products")?,
-                sampling_entries: native.number("sampling_entries")?,
-            },
-            ..NativeReviewLimits::default()
-        };
-        native.end()?;
-        let caps = NativeReviewLimits::default();
-        if native_limits.polls == 0
-            || native_limits.polls > caps.polls
-            || native_limits.probes.coordinates > caps.probes.coordinates
-            || native_limits.probes.reconstruction_products > caps.probes.reconstruction_products
-            || native_limits.native.evaluations == 0
-            || native_limits.native.evaluations > caps.native.evaluations
-            || native_limits.native.scalar_products > caps.native.scalar_products
-            || native_limits.native.sampling_entries > caps.native.sampling_entries
-        {
-            return Err("native review requires explicit nonzero finite work bounds".into());
-        }
 
             (rounds, native_limits, None)
         };
         root.end()?;
-        Ok(Self { request, ttl_ms, assets_bytes, identity, context, stream, evaluation_origin, monitor_generation,
-            publication: publication_value, binding: binding_value, floor: floor_value, files: files_value,
-            max_new_tokens, max_output_bytes, stop_tokens, tokenization, budget, telemetry,
-            sidecar: sidecar_identity, disclosure: disclosure_value, native_limits, priority, rounds,
-            continuation: version >= 4, process, joint, computed_identity, checked_publication, credential,
-            expected_policy, expected_campaigns })
+        Ok(Self {
+            request,
+            ttl_ms,
+            assets_bytes,
+            identity,
+            context,
+            stream,
+            evaluation_origin,
+            monitor_generation,
+            publication: publication_value,
+            binding: binding_value,
+            floor: floor_value,
+            files: files_value,
+            max_new_tokens,
+            max_output_bytes,
+            stop_tokens,
+            tokenization,
+            budget,
+            telemetry,
+            sidecar: sidecar_identity,
+            disclosure: disclosure_value,
+            native_limits,
+            priority,
+            rounds,
+            continuation: version >= 4,
+            process,
+            joint,
+            computed_identity,
+            checked_publication,
+            credential,
+            expected_policy,
+            expected_campaigns,
+        })
     }
 }
 fn priority(groups: Vec<fa_reference::strict_json::Json>) -> Result<Vec<KvGroup>, String> {

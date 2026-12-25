@@ -1,15 +1,12 @@
 //! Ordinary prompt containment uses the original numerical owner and journal.
 //! Synthetic weights exercise custody/accounting; they do not qualify a model.
 use super::*;
-use crate::{Error, Snapshot};
-use crate::action::{ElapsedTick, ResolvedTarget};
 use crate::action::consequence::activation::{
     consistency::{BinaryForecast, ErrorBudget, ForecastRegistration},
     monitor::learned::LearnedMonitorBudget,
     probe::learned::MAX_CHECKED_KV_BYTES,
     tensor::kv::{
-        decoder::monitoring::restart::KvRestartBudget,
-        experiment::KvSide,
+        decoder::monitoring::restart::KvRestartBudget, experiment::KvSide,
         model::MAX_MODEL_KV_VALUES,
     },
 };
@@ -18,11 +15,11 @@ use crate::action::consequence::delivery::{
         JournalIo, RecoveryReserve,
         observed::{
             FileHumanReviewer, FileOversight, FileOversightProfile,
-            containment::FileResetRequest,
             consistency::{
                 FileConsistencyConfig, FileConsistencyParameters,
                 learned::FileLearnedConsistencyConfig,
             },
+            containment::FileResetRequest,
             decoder::learned::{
                 FileLearnedConfig, FileLearnedRecoveryStatus, FileLearnedStreamControlReceipt,
                 FileLearnedStreamNarrowControl,
@@ -39,9 +36,10 @@ use crate::action::consequence::delivery::{
 };
 use crate::action::consequence::gate::ReviewBinding;
 use crate::action::consequence::oversight::{
-    decoder_monitoring::LearnedDecoderBindingLimits,
-    learned_source::LearnedEvidenceLimits,
+    decoder_monitoring::LearnedDecoderBindingLimits, learned_source::LearnedEvidenceLimits,
 };
+use crate::action::{ElapsedTick, ResolvedTarget};
+use crate::{Error, Snapshot};
 
 #[path = "../../../decoder/learned/config/text/intake/tests/fixture.rs"]
 mod fixture;
@@ -61,7 +59,11 @@ fn generation(prompt: &str) -> FileLearnedConfig {
     let (model, tokenizer, mut source) = recipe();
     source.prompt = prompt.into();
     FileLearnedConfig::new_text_stream(
-        model, tokenizer, source, LearnedDecoderBindingLimits::default(), stream(),
+        model,
+        tokenizer,
+        source,
+        LearnedDecoderBindingLimits::default(),
+        stream(),
     )
     .unwrap()
     .with_required_sidecar()
@@ -102,11 +104,19 @@ fn prepared_at(
     root: &Directory,
     prompt: &str,
     steps: usize,
-) -> (FileOversight, FileLearnedConfig, FileLearnedStreamNarrowRequest) {
+) -> (
+    FileOversight,
+    FileLearnedConfig,
+    FileLearnedStreamNarrowRequest,
+) {
     let generation = generation(prompt);
     let (mut host, _) = FileOversight::create_guarded_with_learned_generation_reserved(
-        root.store(), delivery_profile(), &guards(), None,
-        generation.clone(), RecoveryReserve::terminal(),
+        root.store(),
+        delivery_profile(),
+        &guards(),
+        None,
+        generation.clone(),
+        RecoveryReserve::terminal(),
     )
     .unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
@@ -114,25 +124,35 @@ fn prepared_at(
         step(&mut host);
     }
     let n = host.learned_generation_inspection().unwrap().numerical;
-    let saved = host.capture_learned_stream_checkpoint(
-        host.revision(), 1, n.actor_revision, host.inspect().control.ledger.epoch,
-    )
-    .unwrap();
+    let saved = host
+        .capture_learned_stream_checkpoint(
+            host.revision(),
+            1,
+            n.actor_revision,
+            host.inspect().control.ledger.epoch,
+        )
+        .unwrap();
     let control = host.inspect().control;
     let target = host.inspect().target;
     let request = FileLearnedStreamNarrowRequest::new(
-        host.revision(), *saved.info(),
+        host.revision(),
+        *saved.info(),
         FileLearnedStreamNarrowControl {
             operation: 800,
             expected_control_sequence: control.sequence,
             expected_actor_revision: n.actor_revision,
             expected_authority_epoch: control.ledger.epoch,
             binding: ReviewBinding {
-                round: 800, reducer_generation: 1, evidence_root: [8; 32],
+                round: 800,
+                reducer_generation: 1,
+                evidence_root: [8; 32],
             },
             retained_targets: vec![
                 target,
-                ResolvedTarget { expected_version: target.expected_version + 1, ..target },
+                ResolvedTarget {
+                    expected_version: target.expected_version + 1,
+                    ..target
+                },
             ],
         },
     )
@@ -140,7 +160,13 @@ fn prepared_at(
     (host, generation, request)
 }
 
-fn prepared(root: &Directory) -> (FileOversight, FileLearnedConfig, FileLearnedStreamNarrowRequest) {
+fn prepared(
+    root: &Directory,
+) -> (
+    FileOversight,
+    FileLearnedConfig,
+    FileLearnedStreamNarrowRequest,
+) {
     prepared_at(root, "p", 1)
 }
 
@@ -152,7 +178,11 @@ fn begin(
     profile: FileOversightProfile,
 ) -> FileGuardedLearnedRecovery {
     FileOversight::begin_open_guarded_anchored_with_learned_generation(
-        root.store(), profile, required, generation, anchor,
+        root.store(),
+        profile,
+        required,
+        generation,
+        anchor,
     )
     .unwrap()
     .require_recovery_reserve(RecoveryReserve::terminal())
@@ -174,7 +204,13 @@ fn recovery(
     required: &FileRecoveryRequirements,
     anchor: &FileHistoryAnchor,
 ) -> FileGuardedLearnedRecovery {
-    ready(begin(root, generation, required, anchor, delivery_profile()))
+    ready(begin(
+        root,
+        generation,
+        required,
+        anchor,
+        delivery_profile(),
+    ))
 }
 
 #[test]
@@ -192,7 +228,10 @@ fn ordinary_live_and_offline_narrow_preserve_work_and_retry_one_original_event()
         let live_receipt = if live {
             let receipt = host.narrow_learned_stream_checkpoint(&request).unwrap();
             let canonical = bytes(&root);
-            assert_eq!(host.narrow_learned_stream_checkpoint(&request).unwrap(), receipt);
+            assert_eq!(
+                host.narrow_learned_stream_checkpoint(&request).unwrap(),
+                receipt
+            );
             assert_eq!(bytes(&root), canonical);
             let current = host.stream_snapshot().unwrap();
             assert_eq!(current.confirmed_target, audience.confirmed_target);
@@ -204,29 +243,48 @@ fn ordinary_live_and_offline_narrow_preserve_work_and_retry_one_original_event()
         };
         drop(host);
         let result = recovery(&root, &generation, &required, &anchor)
-            .finish_narrowed_stream_checkpoint(&request).unwrap();
+            .finish_narrowed_stream_checkpoint(&request)
+            .unwrap();
         assert_eq!(result.appended_events(), usize::from(!live));
         assert_eq!(result.snapshot().revision, before.revision + 1);
-        assert_eq!(result.snapshot().control.sequence, before.control.sequence + 1);
-        assert_eq!(result.snapshot().control.ledger.epoch, before.control.ledger.epoch + 1);
-        assert_eq!(result.snapshot().control.ledger.charged, before.control.ledger.charged);
+        assert_eq!(
+            result.snapshot().control.sequence,
+            before.control.sequence + 1
+        );
+        assert_eq!(
+            result.snapshot().control.ledger.epoch,
+            before.control.ledger.epoch + 1
+        );
+        assert_eq!(
+            result.snapshot().control.ledger.charged,
+            before.control.ledger.charged
+        );
         assert_eq!(result.snapshot().executions, before.executions);
         assert_eq!(result.numerical(), &numerical);
         assert_eq!(result.recovery_usage(), usage);
-        let FileLearnedStreamControlReceipt::Narrowed { request: original, receipt } = result.receipt()
-        else { panic!("original narrow receipt"); };
+        let FileLearnedStreamControlReceipt::Narrowed {
+            request: original,
+            receipt,
+        } = result.receipt()
+        else {
+            panic!("original narrow receipt");
+        };
         assert_eq!(original, &request);
         assert_eq!(receipt.incident_count, 0);
         assert_eq!(receipt.refunded_units, 0);
         assert!(receipt.cancelled.is_empty());
         assert!(receipt.ceiling.contains(before.target));
-        assert!(!receipt.ceiling.contains(ResolvedTarget { object: before.target.object + 1, ..before.target }));
+        assert!(!receipt.ceiling.contains(ResolvedTarget {
+            object: before.target.object + 1,
+            ..before.target
+        }));
         if let Some(live_receipt) = live_receipt {
             assert_eq!(receipt, &live_receipt);
         }
         let canonical = bytes(&root);
         let again = recovery(&root, &generation, &required, &anchor)
-            .finish_narrowed_stream_checkpoint(&request).unwrap();
+            .finish_narrowed_stream_checkpoint(&request)
+            .unwrap();
         assert_eq!(again.appended_events(), 0);
         assert_eq!(again.receipt(), result.receipt());
         assert_eq!(again.snapshot(), result.snapshot());
@@ -246,9 +304,11 @@ fn ordinary_prompt_narrowing_supplies_the_real_reset_frontier_and_resumes_genera
     let initial_work = numerical.cumulative_work;
     drop(host);
     let narrowed = recovery(&root, &generation, &required, &anchor)
-        .finish_narrowed_stream_checkpoint(&request).unwrap();
-    let FileLearnedStreamControlReceipt::Narrowed { receipt, .. } = narrowed.receipt()
-    else { panic!("native consequence"); };
+        .finish_narrowed_stream_checkpoint(&request)
+        .unwrap();
+    let FileLearnedStreamControlReceipt::Narrowed { receipt, .. } = narrowed.receipt() else {
+        panic!("native consequence");
+    };
     let first = receipt.sequence;
     assert!(first > request.checkpoint().control_sequence);
     let state = narrowed.snapshot();
@@ -259,20 +319,32 @@ fn ordinary_prompt_narrowing_supplies_the_real_reset_frontier_and_resumes_genera
             expected_control_sequence: state.control.sequence,
             expected_actor_revision: narrowed.numerical().actor_revision,
             expected_authority_epoch: state.control.ledger.epoch,
-            binding: ReviewBinding { round: 900, reducer_generation: 1, evidence_root: [9; 32] },
+            binding: ReviewBinding {
+                round: 900,
+                reducer_generation: 1,
+                evidence_root: [9; 32],
+            },
             retained_targets: request.control().retained_targets.clone(),
         },
-        KvRestartBudget { cache_values: MAX_MODEL_KV_VALUES, audit: recipe().2.policy.allowance() },
+        KvRestartBudget {
+            cache_values: MAX_MODEL_KV_VALUES,
+            audit: recipe().2.policy.allowance(),
+        },
     )
     .unwrap();
     let pending = recovery(&root, &generation, &required, narrowed.history_anchor())
-        .finish_begun_stream_reset(&intent, first).unwrap();
+        .finish_begun_stream_reset(&intent, first)
+        .unwrap();
     assert_eq!(pending.appended_events(), 1);
     assert_eq!(pending.numerical(), narrowed.numerical());
     let (mut host, _) = recovery(&root, &generation, &required, pending.history_anchor())
-        .finish_pending_stream_reset(&intent, first).unwrap();
+        .finish_pending_stream_reset(&intent, first)
+        .unwrap();
     let restored = host.learned_generation_inspection().unwrap().numerical;
-    assert_eq!((restored.position, restored.sampled_draws), (numerical.position, 0));
+    assert_eq!(
+        (restored.position, restored.sampled_draws),
+        (numerical.position, 0)
+    );
     assert_eq!(restored.cumulative_work, initial_work);
     assert_eq!(host.learned_recovery_usage().unwrap().restart_attempts, 1);
     assert!(host.inspect().control.ledger.epoch > state.control.ledger.epoch);
@@ -280,11 +352,21 @@ fn ordinary_prompt_narrowing_supplies_the_real_reset_frontier_and_resumes_genera
     assert!(!host.action_consistency_required());
     assert!(!host.clock_ready());
     host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
-    host.resume_learned_generation(host.revision(), restored.actor_revision, restored.position).unwrap();
+    host.resume_learned_generation(host.revision(), restored.actor_revision, restored.position)
+        .unwrap();
     step(&mut host);
     step(&mut host);
-    assert_eq!(host.learned_text_message(LearnedEvidenceLimits::default()).unwrap().bytes(), b"aa");
-    assert_eq!(host.inspect().executions, 0, "generated text still lacks both publication keys");
+    assert_eq!(
+        host.learned_text_message(LearnedEvidenceLimits::default())
+            .unwrap()
+            .bytes(),
+        b"aa"
+    );
+    assert_eq!(
+        host.inspect().executions,
+        0,
+        "generated text still lacks both publication keys"
+    );
 }
 
 #[test]
@@ -315,19 +397,30 @@ fn changed_checkpoint_predecessor_or_audience_refuses_before_any_canonical_chang
             _ => control.retained_targets[0].generation += 1,
         }
         let changed = FileLearnedStreamNarrowRequest::new(revision, checkpoint, control).unwrap();
-        assert!(host.narrow_learned_stream_checkpoint(&changed).is_err(), "field {field}");
+        assert!(
+            host.narrow_learned_stream_checkpoint(&changed).is_err(),
+            "field {field}"
+        );
         assert_eq!(host.inspect(), before);
         assert_eq!(bytes(&root), canonical);
         drop(host);
-        assert!(recovery(&root, &generation, &required, &anchor)
-            .finish_narrowed_stream_checkpoint(&changed).is_err(), "field {field}");
+        assert!(
+            recovery(&root, &generation, &required, &anchor)
+                .finish_narrowed_stream_checkpoint(&changed)
+                .is_err(),
+            "field {field}"
+        );
         assert_eq!(bytes(&root), canonical);
         let permitted = recovery(&root, &generation, &required, &anchor)
-            .finish_narrowed_stream_checkpoint(&request).unwrap();
+            .finish_narrowed_stream_checkpoint(&request)
+            .unwrap();
         assert_eq!(permitted.appended_events(), 1);
         let canonical = bytes(&root);
-        assert!(recovery(&root, &generation, &required, &anchor)
-            .finish_narrowed_stream_checkpoint(&changed).is_err());
+        assert!(
+            recovery(&root, &generation, &required, &anchor)
+                .finish_narrowed_stream_checkpoint(&changed)
+                .is_err()
+        );
         assert_eq!(bytes(&root), canonical);
     }
 }
@@ -344,11 +437,15 @@ fn ordinary_narrowing_requires_the_complete_unsampled_prompt_and_no_pending_step
         let (mut host, generation, request) = prepared_at(&root, prompt, steps);
         if pending {
             let n = host.learned_generation_inspection().unwrap().numerical;
-            host.begin_learned_step(host.revision(), n.actor_revision, n.position).unwrap();
+            host.begin_learned_step(host.revision(), n.actor_revision, n.position)
+                .unwrap();
         }
         let request = FileLearnedStreamNarrowRequest::new(
-            host.revision(), request.checkpoint(), request.control().clone(),
-        ).unwrap();
+            host.revision(),
+            request.checkpoint(),
+            request.control().clone(),
+        )
+        .unwrap();
         let required = expected(&host);
         let anchor = host.history_anchor().unwrap();
         let canonical = bytes(&root);
@@ -361,7 +458,11 @@ fn ordinary_narrowing_requires_the_complete_unsampled_prompt_and_no_pending_step
         drop(host);
         let result = recovery(&root, &generation, &required, &anchor)
             .finish_narrowed_stream_checkpoint(&request);
-        assert_eq!(result.is_ok(), permitted, "{prompt:?} {steps} {pending}: {result:?}");
+        assert_eq!(
+            result.is_ok(),
+            permitted,
+            "{prompt:?} {steps} {pending}: {result:?}"
+        );
         if !permitted {
             assert_eq!(bytes(&root), canonical);
         } else {
@@ -381,8 +482,13 @@ fn predictor() -> FileConsistencyConfig {
         bias: 0.0,
         threshold: 0.0,
         forecast: ForecastRegistration {
-            domain: 71, generation: 1, policy_generation: 1,
-            event_prefix: b"aa".to_vec(), negative: neutral, at_threshold: neutral, positive: neutral,
+            domain: 71,
+            generation: 1,
+            policy_generation: 1,
+            event_prefix: b"aa".to_vec(),
+            negative: neutral,
+            at_threshold: neutral,
+            positive: neutral,
         },
         alpha: ErrorBudget::new(1, 2).unwrap(),
         stream: 21,
@@ -400,35 +506,63 @@ fn installed_raw_optional_and_legacy_owned_predictors_cannot_borrow_ordinary_adm
         let root = Directory::new();
         let (mut host, generation, request) = prepared(&root);
         if selection < 2 {
-            let raw = if selection == 0 { predictor() } else {
+            let raw = if selection == 0 {
+                predictor()
+            } else {
                 predictor().with_pre_output_forecast().unwrap()
             };
-            host.enable_action_consistency(host.revision(), raw).unwrap();
+            host.enable_action_consistency(host.revision(), raw)
+                .unwrap();
         } else {
             let mut owned = FileLearnedConsistencyConfig::new(
-                predictor(), 1, KvSide::Value, LearnedMonitorBudget::default(),
-                LearnedMonitorBudget::default(), MAX_CHECKED_KV_BYTES,
-            ).unwrap().with_owned_generation().unwrap();
+                predictor(),
+                1,
+                KvSide::Value,
+                LearnedMonitorBudget::default(),
+                LearnedMonitorBudget::default(),
+                MAX_CHECKED_KV_BYTES,
+            )
+            .unwrap()
+            .with_owned_generation()
+            .unwrap();
             if selection == 3 {
                 owned = owned.with_pre_output_forecast().unwrap();
             }
-            host.enable_learned_action_consistency(host.revision(), owned).unwrap();
+            host.enable_learned_action_consistency(host.revision(), owned)
+                .unwrap();
         }
         assert!(host.action_consistency_required());
         let request = FileLearnedStreamNarrowRequest::new(
-            host.revision(), request.checkpoint(), request.control().clone(),
-        ).unwrap();
+            host.revision(),
+            request.checkpoint(),
+            request.control().clone(),
+        )
+        .unwrap();
         let required = expected(&host);
         let anchor = host.history_anchor().unwrap();
         let canonical = bytes(&root);
         let numerical = host.learned_generation_inspection().unwrap().numerical;
-        assert_eq!(host.narrow_learned_stream_checkpoint(&request).err(), Some(Error::Binding.into()));
-        assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
+        assert_eq!(
+            host.narrow_learned_stream_checkpoint(&request).err(),
+            Some(Error::Binding.into())
+        );
+        assert_eq!(
+            host.learned_generation_inspection().unwrap().numerical,
+            numerical
+        );
         assert_eq!(bytes(&root), canonical);
         drop(host);
-        assert!(FileOversight::begin_open_guarded_anchored_with_learned_generation(
-            root.store(), delivery_profile(), &required, &generation, &anchor,
-        ).is_err(), "installed predictor {selection} cannot be omitted");
+        assert!(
+            FileOversight::begin_open_guarded_anchored_with_learned_generation(
+                root.store(),
+                delivery_profile(),
+                &required,
+                &generation,
+                &anchor,
+            )
+            .is_err(),
+            "installed predictor {selection} cannot be omitted"
+        );
         assert_eq!(bytes(&root), canonical);
     }
     let root = Directory::new();
@@ -441,8 +575,11 @@ fn installed_raw_optional_and_legacy_owned_predictors_cannot_borrow_ordinary_adm
 fn all_storage_acknowledgment_failures_preserve_the_exact_original_narrow_retry() {
     for live in [false, true] {
         for barrier in [
-            JournalIo::Stage, JournalIo::Write, JournalIo::FileSync,
-            JournalIo::Rename, JournalIo::DirectorySync,
+            JournalIo::Stage,
+            JournalIo::Write,
+            JournalIo::FileSync,
+            JournalIo::Rename,
+            JournalIo::DirectorySync,
         ] {
             let root = Directory::new();
             let (mut host, generation, request) = prepared(&root);
@@ -456,7 +593,10 @@ fn all_storage_acknowledgment_failures_preserve_the_exact_original_narrow_retry(
                 host.store.fail_once(barrier);
                 assert!(matches!(host.narrow_learned_stream_checkpoint(&request),
                     Err(JournalError::Io(failure)) if failure.operation == barrier));
-                assert_eq!(host.narrow_learned_stream_checkpoint(&request).err(), Some(JournalError::Unavailable));
+                assert_eq!(
+                    host.narrow_learned_stream_checkpoint(&request).err(),
+                    Some(JournalError::Unavailable)
+                );
                 drop(host);
             } else {
                 drop(host);
@@ -469,14 +609,19 @@ fn all_storage_acknowledgment_failures_preserve_the_exact_original_narrow_retry(
                 assert_eq!(bytes(&root), canonical);
             }
             let result = recovery(&root, &generation, &required, &anchor)
-                .finish_narrowed_stream_checkpoint(&request).unwrap();
-            assert_eq!(result.appended_events(), usize::from(barrier != JournalIo::DirectorySync));
+                .finish_narrowed_stream_checkpoint(&request)
+                .unwrap();
+            assert_eq!(
+                result.appended_events(),
+                usize::from(barrier != JournalIo::DirectorySync)
+            );
             assert_eq!(result.snapshot().revision, before.revision + 1);
             assert_eq!(result.numerical(), &numerical);
             assert_eq!(result.recovery_usage(), usage);
             let canonical = bytes(&root);
             let again = recovery(&root, &generation, &required, &anchor)
-                .finish_narrowed_stream_checkpoint(&request).unwrap();
+                .finish_narrowed_stream_checkpoint(&request)
+                .unwrap();
             assert_eq!(again.appended_events(), 0);
             assert_eq!(again.receipt(), result.receipt());
             assert_eq!(bytes(&root), canonical);
@@ -492,8 +637,11 @@ fn incomplete_replay_stale_independent_floor_and_terminal_only_capacity_cannot_n
     let anchor = host.history_anchor().unwrap();
     let canonical = bytes(&root);
     drop(host);
-    assert!(begin(&root, &generation, &required, &anchor, delivery_profile())
-        .finish_narrowed_stream_checkpoint(&request).is_err());
+    assert!(
+        begin(&root, &generation, &required, &anchor, delivery_profile())
+            .finish_narrowed_stream_checkpoint(&request)
+            .is_err()
+    );
     assert_eq!(bytes(&root), canonical);
     let mut wrong = required.clone();
     wrong.minimum.authority_epoch += 1;
@@ -506,7 +654,8 @@ fn incomplete_replay_stale_independent_floor_and_terminal_only_capacity_cannot_n
     assert!(run.finish_narrowed_stream_checkpoint(&request).is_err());
     assert_eq!(bytes(&root), canonical);
     let good = recovery(&root, &generation, &required, &anchor)
-        .finish_narrowed_stream_checkpoint(&request).unwrap();
+        .finish_narrowed_stream_checkpoint(&request)
+        .unwrap();
     assert_eq!(good.appended_events(), 1);
 
     for ordinary in [0, 1] {
@@ -515,7 +664,8 @@ fn incomplete_replay_stale_independent_floor_and_terminal_only_capacity_cannot_n
         let required = expected(&host);
         let events = host.events.clone();
         let mut profile = delivery_profile();
-        profile.delivery.limits.events = events.len() + ordinary + RecoveryReserve::terminal().events;
+        profile.delivery.limits.events =
+            events.len() + ordinary + RecoveryReserve::terminal().events;
         let canonical = journal::encode(&profile, host.store.identity(), &events).unwrap();
         let anchor = FileHistoryAnchor::from_acknowledged(events.len(), canonical.clone());
         drop(host);

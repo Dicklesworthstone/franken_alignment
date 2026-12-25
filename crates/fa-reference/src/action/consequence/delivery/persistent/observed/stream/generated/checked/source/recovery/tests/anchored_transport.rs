@@ -39,10 +39,7 @@ mod authenticated_stop {
     };
     use std::os::unix::net::UnixStream;
 
-    fn ready_anchored(
-        root: &Directory,
-        anchor: &FileHistoryAnchor,
-    ) -> FileGeneratedSourceRecovery {
+    fn ready_anchored(root: &Directory, anchor: &FileHistoryAnchor) -> FileGeneratedSourceRecovery {
         let mut run = begin_anchored(root, selection(1), anchor).unwrap();
         advance(&mut run);
         run
@@ -74,10 +71,7 @@ mod authenticated_stop {
         )
     }
 
-    fn offer(
-        server: &mut StopRecoveryConnection<UnixStream>,
-        client: &mut StopClient<UnixStream>,
-    ) {
+    fn offer(server: &mut StopRecoveryConnection<UnixStream>, client: &mut StopClient<UnixStream>) {
         for _ in 0..1024 {
             server.step().unwrap();
             if client.step().unwrap() == StopClientProgress::NeedsDecision {
@@ -115,7 +109,9 @@ mod authenticated_stop {
         drop(host);
         let before_bytes = canonical(&root);
         fs::write(pending(&root), b"anchor is not authenticated Stop intent").unwrap();
-        let target = ready_anchored(&root, &anchor).into_recovery_stop(701).unwrap();
+        let target = ready_anchored(&root, &anchor)
+            .into_recovery_stop(701)
+            .unwrap();
         let (mut server, mut client) = connect(target);
         offer(&mut server, &mut client);
         for _ in 0..4 {
@@ -163,7 +159,11 @@ mod authenticated_stop {
         // A previously valid pre-Stop image cannot erase the acknowledged Stop
         // once its independently retained successor anchor is required.
         fs::write(root.store().join(storage::CANONICAL), &before_bytes).unwrap();
-        fs::write(pending(&root), b"retain acknowledged Stop rollback evidence").unwrap();
+        fs::write(
+            pending(&root),
+            b"retain acknowledged Stop rollback evidence",
+        )
+        .unwrap();
         assert_eq!(
             begin_anchored(&root, selection(1), &stopped).err(),
             Some(Error::Stale.into())

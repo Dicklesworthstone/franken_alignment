@@ -314,10 +314,18 @@ fn embedded_standing_replay_requires_its_reviewed_path_and_exact_bytes() {
     let original = std::str::from_utf8(&manifest).unwrap();
     let omitted = original.replace(&entry, "");
     assert_ne!(omitted, original);
-    assert_refusal(&verify_sandbox(&sandbox, omitted.as_bytes()), "unlisted_file", relative);
+    assert_refusal(
+        &verify_sandbox(&sandbox, omitted.as_bytes()),
+        "unlisted_file",
+        relative,
+    );
 
     sandbox.write(relative, "{}\n");
-    assert_refusal(&verify_sandbox(&sandbox, &manifest), "digest_mismatch", relative);
+    assert_refusal(
+        &verify_sandbox(&sandbox, &manifest),
+        "digest_mismatch",
+        relative,
+    );
 }
 
 #[test]

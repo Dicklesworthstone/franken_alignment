@@ -23,16 +23,29 @@ impl Settings {
         Self::decode(&read_regular(path, 16384)?, actor)
     }
     pub fn decode(bytes: &[u8], actor: &Profile) -> Result<Self, String> {
-        let json = strict_json::parse(bytes, Limits { max_bytes: 16384, max_depth: 3,
-            max_items: 64, max_string_bytes: 4096 }).map_err(debug)?;
+        let json = strict_json::parse(
+            bytes,
+            Limits {
+                max_bytes: 16384,
+                max_depth: 3,
+                max_items: 64,
+                max_string_bytes: 4096,
+            },
+        )
+        .map_err(debug)?;
         let mut f = Fields::new(json)?;
         let stream = match f.text("schema")?.as_str() {
             "fa.durable-actor-client/1" => None,
             "fa.durable-actor-client/2" => {
                 let mut s = Fields::new(f.take("stream")?)?;
-                let profile = StreamProfile::new(s.number("id")?, s.number("generation")?,
-                    s.usize("max_messages")?, s.usize("max_message_bytes")?,
-                    s.usize("max_stream_bytes")?).map_err(debug)?;
+                let profile = StreamProfile::new(
+                    s.number("id")?,
+                    s.number("generation")?,
+                    s.usize("max_messages")?,
+                    s.usize("max_message_bytes")?,
+                    s.usize("max_stream_bytes")?,
+                )
+                .map_err(debug)?;
                 s.end()?;
                 Some(profile)
             }
@@ -77,8 +90,13 @@ impl Settings {
                 // Domain separation forbids treating a saved raw proposal as an
                 // intent (or vice versa). Every immutable stream field is pinned.
                 let mut bytes = b"FAOPCLIENT\0stream-intent-v1\0".to_vec();
-                for n in [profile.id(), profile.generation(), profile.max_messages() as u64,
-                    profile.max_message_bytes() as u64, profile.max_stream_bytes() as u64] {
+                for n in [
+                    profile.id(),
+                    profile.generation(),
+                    profile.max_messages() as u64,
+                    profile.max_message_bytes() as u64,
+                    profile.max_stream_bytes() as u64,
+                ] {
                     bytes.extend_from_slice(&n.to_be_bytes());
                 }
                 bytes
@@ -102,9 +120,16 @@ impl Settings {
             binding.extend_from_slice(&(part.len() as u32).to_be_bytes());
             binding.extend_from_slice(part);
         }
-        let profile = FileClientProfile::new(binding, limits, image_bytes).map_err(debug)?
-            .with_peer_policy(actor.supervisor).map_err(debug)?;
-        Ok(Self { directory, profile, drive, stream })
+        let profile = FileClientProfile::new(binding, limits, image_bytes)
+            .map_err(debug)?
+            .with_peer_policy(actor.supervisor)
+            .map_err(debug)?;
+        Ok(Self {
+            directory,
+            profile,
+            drive,
+            stream,
+        })
     }
     pub fn validate_proposal(&self, proposal: &ActorProposal) -> Result<(), String> {
         if let Some(profile) = self.stream {
@@ -115,7 +140,9 @@ impl Settings {
     /// Missing is not a nonexecution claim; the original command decides whether
     /// this mode needs an existing request. Never rewrite a retained proposal.
     pub fn validate_retained(&self, proposal: Option<&ActorProposal>) -> Result<(), String> {
-        if let Some(proposal) = proposal { self.validate_proposal(proposal)?; }
+        if let Some(proposal) = proposal {
+            self.validate_proposal(proposal)?;
+        }
         Ok(())
     }
 }

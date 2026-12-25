@@ -2,9 +2,11 @@
 //! The operator consumer must still obtain the native independent cut check.
 #[cfg(test)]
 use super::storage;
-use super::{AuthorityGraph, EvaluationProtocol, FileConsistencyConfig, FileCredentialRegistration,
+use super::{
+    AuthorityGraph, EvaluationProtocol, FileConsistencyConfig, FileCredentialRegistration,
     FileGuardSet, FileMediatedRoles, FileOversight, FileOversightProfile, JournalError,
-    PreparedGuardedBootstrap};
+    PreparedGuardedBootstrap,
+};
 use crate::action::consequence::delivery::persistent::RecoveryReserve;
 use crate::action::consequence::delivery::publication_gate::PublicationLimits;
 use std::path::Path;
@@ -40,7 +42,14 @@ impl FileOversight {
     ) -> Result<(Self, FileMediatedRoles), JournalError> {
         let predicted = prediction.is_some();
         let evaluated = evaluation.is_some();
-        let prepared = prepare(profile, guards, registration, bootstrap, prediction, evaluation)?;
+        let prepared = prepare(
+            profile,
+            guards,
+            registration,
+            bootstrap,
+            prediction,
+            evaluation,
+        )?;
         let (host, oversight) = prepared.create(directory.as_ref())?;
         let roles = FileMediatedRoles::provision(&host, oversight, predicted, evaluated);
         Ok((host, roles))
@@ -59,12 +68,25 @@ fn prepare(
 ) -> Result<PreparedGuardedBootstrap, JournalError> {
     let mut prepared = match bootstrap.publication {
         Some(publication) => PreparedGuardedBootstrap::prepare_publication_reserved(
-            profile, guards, registration, bootstrap.reserve, publication)?,
+            profile,
+            guards,
+            registration,
+            bootstrap.reserve,
+            publication,
+        )?,
         None => PreparedGuardedBootstrap::prepare_reserved(
-            profile, guards, registration, bootstrap.reserve)?,
+            profile,
+            guards,
+            registration,
+            bootstrap.reserve,
+        )?,
     };
-    if let Some(protocol) = evaluation { prepared = prepared.evaluated(protocol)?; }
-    if let Some(config) = prediction { prepared = prepared.predictive(config)?; }
+    if let Some(protocol) = evaluation {
+        prepared = prepared.evaluated(protocol)?;
+    }
+    if let Some(config) = prediction {
+        prepared = prepared.predictive(config)?;
+    }
     prepared.mediated(bootstrap.topology)
 }
 

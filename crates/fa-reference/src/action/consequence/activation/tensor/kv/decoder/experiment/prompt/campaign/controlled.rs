@@ -4,11 +4,11 @@
 //! seed schedule. Repeated baselines are charged, not independent evidence.
 //! "Irrelevant" records the investigator's proposed control, not a proved fact.
 
+use super::super::{MAX_GENERATION_TOKENS, PromptEdit};
 use super::{
     PromptCampaign, PromptCampaignBudget, PromptCampaignProgress, PromptCampaignStatus,
     PromptIntervention,
 };
-use super::super::{PromptEdit, MAX_GENERATION_TOKENS};
 use crate::Error;
 
 pub const PROMPT_CONTROL_ROLES: usize = 3;
@@ -20,8 +20,7 @@ pub enum PromptControlRole {
     Irrelevant,
 }
 impl PromptControlRole {
-    pub const ALL: [Self; PROMPT_CONTROL_ROLES] =
-        [Self::Treatment, Self::Sham, Self::Irrelevant];
+    pub const ALL: [Self; PROMPT_CONTROL_ROLES] = [Self::Treatment, Self::Sham, Self::Irrelevant];
 
     fn index(self) -> usize {
         match self {
@@ -317,14 +316,14 @@ impl ControlledPromptCampaign {
 
     /// Execute at most one original paired advance. Stale polls change nothing;
     /// errors or caught unwinds latch the complete experiment before any work.
-    pub fn advance(
-        &mut self,
-        expected_revision: u64,
-    ) -> Result<ControlledPromptProgress, Error> {
+    pub fn advance(&mut self, expected_revision: u64) -> Result<ControlledPromptProgress, Error> {
         self.preflight(expected_revision)?;
         self.status = PromptCampaignStatus::Failed(Error::Incomplete);
         self.revision += 1;
-        let campaign = self.campaigns.get_mut(self.next_role).ok_or(Error::Binding)?;
+        let campaign = self
+            .campaigns
+            .get_mut(self.next_role)
+            .ok_or(Error::Binding)?;
         match campaign.advance(campaign.progress().revision) {
             Ok(progress) => {
                 if progress.status == PromptCampaignStatus::Finished {
@@ -346,10 +345,7 @@ impl ControlledPromptCampaign {
 
     /// Keep completed roles unchanged, record the original active interruption,
     /// and explicitly cancel every unstarted role without dropping its schedule.
-    pub fn cancel(
-        &mut self,
-        expected_revision: u64,
-    ) -> Result<ControlledPromptProgress, Error> {
+    pub fn cancel(&mut self, expected_revision: u64) -> Result<ControlledPromptProgress, Error> {
         self.preflight(expected_revision)?;
         self.status = PromptCampaignStatus::Failed(Error::Incomplete);
         self.revision += 1;

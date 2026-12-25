@@ -10,7 +10,8 @@ use crate::address_resolver::Address;
 use crate::typestate_cx::PurposeTag;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OperatorCapabilityKind {    Situation,
+pub enum OperatorCapabilityKind {
+    Situation,
     JournalTail,
     RequestHistory,
     GovernanceLedger,
@@ -301,7 +302,9 @@ impl PublicationTower {
             self.stream_reset
                 .as_ref()
                 .map(|port| port.capability_snapshot()),
-            self.topology_control.as_ref().map(|port| port.capability_snapshot()),
+            self.topology_control
+                .as_ref()
+                .map(|port| port.capability_snapshot()),
         ];
         let mut index = 0;
         let entries = observations.map(|native| {

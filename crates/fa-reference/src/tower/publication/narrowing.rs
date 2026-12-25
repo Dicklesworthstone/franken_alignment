@@ -5,11 +5,11 @@ use super::{
     ActorKnowledge, ActorUnknownReason, PublicationResponse, PublicationResult, PublicationTower,
     ReadArguments, ReasonCode, TowerAccess, TowerInstallError, TowerRequest, Verb,
 };
-use crate::action::consequence::delivery::persistent::requests::actor::{
-    FileNarrowBasis, FileNarrowError, FileNarrowPlanResult, FileNarrowRequest,
-    FileNarrowResult, FileSupervisorNarrowPort,
-};
 use crate::action::ResolvedTarget;
+use crate::action::consequence::delivery::persistent::requests::actor::{
+    FileNarrowBasis, FileNarrowError, FileNarrowPlanResult, FileNarrowRequest, FileNarrowResult,
+    FileSupervisorNarrowPort,
+};
 use crate::address_resolver::Address;
 use crate::tower::request::narrowing::validate_targets;
 use crate::typestate_cx::PurposeTag;
@@ -28,13 +28,27 @@ pub struct LinkedNarrowingNext {
 }
 
 impl LinkedNarrowingNext {
-    pub fn registration(&self) -> &Address { &self.registration }
-    pub fn query_address(&self) -> &Address { &self.query_address }
-    pub fn query_operation_id(&self) -> &str { &self.query_operation_id }
-    pub fn query_idempotency_key(&self) -> Option<&str> { self.query_idempotency_key.as_deref() }
-    pub fn operation(&self) -> u64 { self.operation }
-    pub fn retained_targets(&self) -> &[ResolvedTarget] { &self.retained_targets }
-    pub fn native(&self) -> &FileNarrowPlanResult { &self.native }
+    pub fn registration(&self) -> &Address {
+        &self.registration
+    }
+    pub fn query_address(&self) -> &Address {
+        &self.query_address
+    }
+    pub fn query_operation_id(&self) -> &str {
+        &self.query_operation_id
+    }
+    pub fn query_idempotency_key(&self) -> Option<&str> {
+        self.query_idempotency_key.as_deref()
+    }
+    pub fn operation(&self) -> u64 {
+        self.operation
+    }
+    pub fn retained_targets(&self) -> &[ResolvedTarget] {
+        &self.retained_targets
+    }
+    pub fn native(&self) -> &FileNarrowPlanResult {
+        &self.native
+    }
 
     /// An executable structured command under the separately retained grant.
     /// It does not execute, reserve an operation or make an observation current.
@@ -42,19 +56,26 @@ impl LinkedNarrowingNext {
         let Ok(ActorKnowledge::Known { value, basis }) = &self.native else {
             return Ok(None);
         };
-        let Some(native) = value.request() else { return Ok(None); };
-        if value.basis() != *basis || native.expected() != *basis
-            || value.operation() != self.operation || native.operation() != self.operation
+        let Some(native) = value.request() else {
+            return Ok(None);
+        };
+        if value.basis() != *basis
+            || native.expected() != *basis
+            || value.operation() != self.operation
+            || native.operation() != self.operation
             || value.retained_targets() != self.retained_targets.as_slice()
             || native.retained_targets() != self.retained_targets.as_slice()
         {
             return Err(TowerInstallError::SnapshotMismatch);
         }
         let mut request = TowerRequest::new(
-            format!("narrow-authority-{}", self.operation), self.registration.clone(), Verb::Narrow,
+            format!("narrow-authority-{}", self.operation),
+            self.registration.clone(),
+            Verb::Narrow,
         );
         request.arguments = ReadArguments::Narrow {
-            operation: self.operation, expected: *basis,
+            operation: self.operation,
+            expected: *basis,
             retained_targets: self.retained_targets.clone(),
         };
         request.idempotency_key = Some(self.operation.to_string());
@@ -74,11 +95,21 @@ pub struct LinkedNarrowing {
 }
 
 impl LinkedNarrowing {
-    pub fn registration(&self) -> &Address { &self.registration }
-    pub fn query_address(&self) -> &Address { &self.query_address }
-    pub fn query_operation_id(&self) -> &str { &self.query_operation_id }
-    pub fn attempted(&self) -> &FileNarrowRequest { &self.attempted }
-    pub fn native(&self) -> &FileNarrowResult { &self.native }
+    pub fn registration(&self) -> &Address {
+        &self.registration
+    }
+    pub fn query_address(&self) -> &Address {
+        &self.query_address
+    }
+    pub fn query_operation_id(&self) -> &str {
+        &self.query_operation_id
+    }
+    pub fn attempted(&self) -> &FileNarrowRequest {
+        &self.attempted
+    }
+    pub fn native(&self) -> &FileNarrowResult {
+        &self.native
+    }
 }
 
 impl PublicationTower {
@@ -114,9 +145,16 @@ impl PublicationTower {
             return self.refusal(&request, ReasonCode::MissingRequiredObservation, false);
         }
         match &request.arguments {
-            ReadArguments::NarrowingNext { operation, retained_targets } if request.verb == Verb::Next => {
-                if *operation == 0 || validate_targets(retained_targets).is_err()
-                    || request.idempotency_key.as_ref().is_some_and(|key| key != &operation.to_string())
+            ReadArguments::NarrowingNext {
+                operation,
+                retained_targets,
+            } if request.verb == Verb::Next => {
+                if *operation == 0
+                    || validate_targets(retained_targets).is_err()
+                    || request
+                        .idempotency_key
+                        .as_ref()
+                        .is_some_and(|key| key != &operation.to_string())
                 {
                     return self.refusal(&request, ReasonCode::IntegrityFailure, false);
                 }
@@ -135,17 +173,27 @@ impl PublicationTower {
                     native,
                 };
                 self.bounded_response(self.response(
-                    &request, PublicationResult::NarrowingNext(linked), reason, true,
+                    &request,
+                    PublicationResult::NarrowingNext(linked),
+                    reason,
+                    true,
                 ))
             }
-            ReadArguments::Narrow { operation, expected, retained_targets } if request.verb == Verb::Narrow => {
-                if request.address != self.mount || expected.scope != self.scope
+            ReadArguments::Narrow {
+                operation,
+                expected,
+                retained_targets,
+            } if request.verb == Verb::Narrow => {
+                if request.address != self.mount
+                    || expected.scope != self.scope
                     || validate_targets(retained_targets).is_err()
                     || request.idempotency_key.as_deref() != Some(operation.to_string().as_str())
                 {
                     return self.refusal(&request, ReasonCode::IntegrityFailure, false);
                 }
-                let Ok(attempted) = FileNarrowRequest::new(*operation, *expected, retained_targets.clone()) else {
+                let Ok(attempted) =
+                    FileNarrowRequest::new(*operation, *expected, retained_targets.clone())
+                else {
                     return self.refusal(&request, ReasonCode::IntegrityFailure, false);
                 };
                 let Some(port) = &self.narrowing else {
@@ -163,7 +211,10 @@ impl PublicationTower {
                 // A retry is meaningful only under the same retained grant.
                 // Transport loss never triggers an implicit authority mutation.
                 self.bounded_response(self.response(
-                    &request, PublicationResult::Narrowing(linked), reason, false,
+                    &request,
+                    PublicationResult::Narrowing(linked),
+                    reason,
+                    false,
                 ))
             }
             _ => self.refusal(&request, ReasonCode::IntegrityFailure, false),
@@ -171,15 +222,17 @@ impl PublicationTower {
     }
 }
 
-fn narrow_reason<T>(result: &Result<ActorKnowledge<T, FileNarrowBasis>, FileNarrowError>) -> Option<ReasonCode> {
+fn narrow_reason<T>(
+    result: &Result<ActorKnowledge<T, FileNarrowBasis>, FileNarrowError>,
+) -> Option<ReasonCode> {
     match result {
         Ok(ActorKnowledge::Known { .. }) => None,
-        Ok(ActorKnowledge::Unknown { reason: ActorUnknownReason::ControllerUnavailable }) => {
-            Some(ReasonCode::LowerLayerUnverified)
-        }
-        Ok(ActorKnowledge::Withheld { authority_required: "supervisor_narrow" }) => {
-            Some(ReasonCode::DeniedByPolicy)
-        }
+        Ok(ActorKnowledge::Unknown {
+            reason: ActorUnknownReason::ControllerUnavailable,
+        }) => Some(ReasonCode::LowerLayerUnverified),
+        Ok(ActorKnowledge::Withheld {
+            authority_required: "supervisor_narrow",
+        }) => Some(ReasonCode::DeniedByPolicy),
         Err(FileNarrowError::Capacity) => Some(ReasonCode::BudgetExhausted),
         Err(FileNarrowError::Unsupported) => Some(ReasonCode::CapabilityUnsupported),
         Err(FileNarrowError::StalePredecessor) => Some(ReasonCode::StaleGeneration),

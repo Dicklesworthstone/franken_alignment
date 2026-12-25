@@ -57,19 +57,38 @@ impl FileAndonRecoveryRequirements {
                 return Err(Error::Binding);
             }
         }
-        Ok(Self { base, config, windows: inventory.windows().to_vec(), minimum_evaluation_revision, joint: None, publication: None })
+        Ok(Self {
+            base,
+            config,
+            windows: inventory.windows().to_vec(),
+            minimum_evaluation_revision,
+            joint: None,
+            publication: None,
+        })
     }
-    pub fn base(&self) -> &FileRecoveryRequirements { &self.base }
-    pub fn config(&self) -> &FileAndonConfig { &self.config }
-    pub fn windows(&self) -> &[AndonBudget] { &self.windows }
-    pub fn minimum_evaluation_revision(&self) -> u64 { self.minimum_evaluation_revision }
+    pub fn base(&self) -> &FileRecoveryRequirements {
+        &self.base
+    }
+    pub fn config(&self) -> &FileAndonConfig {
+        &self.config
+    }
+    pub fn windows(&self) -> &[AndonBudget] {
+        &self.windows
+    }
+    pub fn minimum_evaluation_revision(&self) -> u64 {
+        self.minimum_evaluation_revision
+    }
 
     pub fn require_publication(mut self, limits: PublicationLimits) -> Result<Self, Error> {
-        if self.publication.is_some() { return Err(Error::Duplicate); }
+        if self.publication.is_some() {
+            return Err(Error::Duplicate);
+        }
         self.publication = Some(limits);
         Ok(self)
     }
-    pub fn publication(&self) -> Option<PublicationLimits> { self.publication }
+    pub fn publication(&self) -> Option<PublicationLimits> {
+        self.publication
+    }
 
     // Shared by synchronous historical reads and the sealed cooperative cursor.
     // No machine or original-event importer is exposed outside guarded recovery.
@@ -191,7 +210,9 @@ impl FileAndonRecoveryRequirements {
     ) -> Result<(), Error> {
         if machine.andon_contract() != Some(&self.config)
             || machine.broker.joint_credibility_policy() != self.joint
-        { return Err(Error::Binding); }
+        {
+            return Err(Error::Binding);
+        }
         self.check_publication(events, recipe_publication)?;
         let source = machine.broker.andon_source()?;
         if source.revision() < self.minimum_evaluation_revision {
@@ -214,11 +235,17 @@ impl FileAndonRecoveryRequirements {
         events: &[Event],
         recipe_publication: Option<PublicationLimits>,
     ) -> Result<(), Error> {
-        let mut publication = recipe_publication.into_iter().chain(events.iter().filter_map(|event| match event {
-            Event::PublicationWitness(super::super::super::publication::witness_gate::WitnessEvent::Enable(limits)) => Some(*limits),
-            _ => None,
-        }));
-        if publication.next() != self.publication || publication.next().is_some() { return Err(Error::Binding); }
+        let mut publication = recipe_publication
+            .into_iter()
+            .chain(events.iter().filter_map(|event| match event {
+                Event::PublicationWitness(
+                    super::super::super::publication::witness_gate::WitnessEvent::Enable(limits),
+                ) => Some(*limits),
+                _ => None,
+            }));
+        if publication.next() != self.publication || publication.next().is_some() {
+            return Err(Error::Binding);
+        }
         Ok(())
     }
 
@@ -289,27 +316,47 @@ impl FileOversight {
     /// Create a checked native accounting owner without silently installing a
     /// recovery reserve. All gates are prepared before the sole first write.
     /// The reserved constructor remains the separate live-publication choice.
-    pub fn create_checked_andon_guarded(directory: impl AsRef<Path>, profile: FileOversightProfile,
-        guards: &FileGuardSet, registration: Option<FileCredentialRegistration<'_>>,
-        protocol: EvaluationProtocol, config: &FileAndonConfig, publication: PublicationLimits)
-        -> Result<(Self, FileEvaluatedOversightRoles), JournalError>
-    {
+    pub fn create_checked_andon_guarded(
+        directory: impl AsRef<Path>,
+        profile: FileOversightProfile,
+        guards: &FileGuardSet,
+        registration: Option<FileCredentialRegistration<'_>>,
+        protocol: EvaluationProtocol,
+        config: &FileAndonConfig,
+        publication: PublicationLimits,
+    ) -> Result<(Self, FileEvaluatedOversightRoles), JournalError> {
         let prepared = PreparedGuardedBootstrap::prepare_publication(
-            profile, guards, registration, publication)?.evaluated(protocol)?.with_andon(config)?;
+            profile,
+            guards,
+            registration,
+            publication,
+        )?
+        .evaluated(protocol)?
+        .with_andon(config)?;
         let (host, oversight) = prepared.create(directory.as_ref())?;
         let roles = FileEvaluatedOversightRoles::provision(&host, oversight);
         Ok((host, roles))
     }
 
-    pub fn create_checked_andon_guarded_reserved(directory: impl AsRef<Path>, profile: FileOversightProfile,
-        guards: &FileGuardSet, registration: Option<FileCredentialRegistration<'_>>,
-        protocol: EvaluationProtocol, config: &FileAndonConfig,
-        publication: PublicationLimits, reserve: RecoveryReserve)
-        -> Result<(Self, FileEvaluatedOversightRoles), JournalError>
-    {
+    pub fn create_checked_andon_guarded_reserved(
+        directory: impl AsRef<Path>,
+        profile: FileOversightProfile,
+        guards: &FileGuardSet,
+        registration: Option<FileCredentialRegistration<'_>>,
+        protocol: EvaluationProtocol,
+        config: &FileAndonConfig,
+        publication: PublicationLimits,
+        reserve: RecoveryReserve,
+    ) -> Result<(Self, FileEvaluatedOversightRoles), JournalError> {
         let prepared = PreparedGuardedBootstrap::prepare_publication_reserved(
-            profile, guards, registration, reserve, publication)?
-            .evaluated(protocol)?.with_andon(config)?;
+            profile,
+            guards,
+            registration,
+            reserve,
+            publication,
+        )?
+        .evaluated(protocol)?
+        .with_andon(config)?;
         let (host, oversight) = prepared.create(directory.as_ref())?;
         let roles = FileEvaluatedOversightRoles::provision(&host, oversight);
         Ok((host, roles))

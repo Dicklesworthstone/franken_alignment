@@ -183,9 +183,15 @@ impl ObservedLearnedGeneration {
         Ok(self.text.as_ref().ok_or(Error::Binding)?.output_start)
     }
 
-    pub fn text_bound(&self) -> bool { self.text.is_some() }
-    pub fn text_prompt(&self) -> Option<&str> { self.text.as_ref().map(|text| text.prompt.as_str()) }
-    pub fn text_tokenizer(&self) -> Option<&ByteBpe> { self.text.as_ref().map(|text| &text.tokenizer) }
+    pub fn text_bound(&self) -> bool {
+        self.text.is_some()
+    }
+    pub fn text_prompt(&self) -> Option<&str> {
+        self.text.as_ref().map(|text| text.prompt.as_str())
+    }
+    pub fn text_tokenizer(&self) -> Option<&ByteBpe> {
+        self.text.as_ref().map(|text| &text.tokenizer)
+    }
     pub fn text_tokenization_work(&self) -> Option<TokenizationWork> {
         self.text.as_ref().map(|text| text.tokenization)
     }

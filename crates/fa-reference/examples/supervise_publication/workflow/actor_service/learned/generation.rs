@@ -37,8 +37,14 @@ impl Session {
         }
         let current = host.learned_generation_inspection().map_err(debug)?;
         if current.pending.is_some()
-            || self.expected.as_ref().is_some_and(|expected| expected != &current.numerical) {
-            return Err("original generation predecessor changed before replay custody transfer".into());
+            || self
+                .expected
+                .as_ref()
+                .is_some_and(|expected| expected != &current.numerical)
+        {
+            return Err(
+                "original generation predecessor changed before replay custody transfer".into(),
+            );
         }
         if let Some(carry) = self.carry.take() {
             let revision = host.revision();

@@ -40,7 +40,8 @@ fn prepared(root: &Root, steps: u64, earlier_generation: bool) -> Pending {
         bootstrap::prepare(&config, &entries[0].inputs, selected, false).unwrap();
     host.refresh_file_source(host.revision(), &mut config.source, ElapsedTick(1000))
         .unwrap();
-    host.observe_time(host.revision(), ElapsedTick(1000)).unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1000))
+        .unwrap();
     if earlier_generation {
         // Preserve real work predating the selected interrupted intent.
         begin(&mut host, &entries[0].inputs, 6, 4);
@@ -48,15 +49,22 @@ fn prepared(root: &Root, steps: u64, earlier_generation: bool) -> Pending {
     let before_intent = fs::read(config.store.join("delivery.bin")).unwrap();
     begin(&mut host, &entries[0].inputs, 7, steps);
     let numerical = host.decoder_inspection().unwrap().numerical;
-    assert_eq!(numerical.position, steps + if earlier_generation { 4 } else { 0 });
-    assert_eq!(numerical.sampled_draws, steps - 2 + if earlier_generation { 2 } else { 0 });
-    assert_eq!(host.decoder_text_progress(7).unwrap().bytes().unwrap(), b"A");
+    assert_eq!(
+        numerical.position,
+        steps + if earlier_generation { 4 } else { 0 }
+    );
+    assert_eq!(
+        numerical.sampled_draws,
+        steps - 2 + if earlier_generation { 2 } else { 0 }
+    );
+    assert_eq!(
+        host.decoder_text_progress(7).unwrap().bytes().unwrap(),
+        b"A"
+    );
     assert!(
-        crate::workflow::actor_service::native::recovery::select(
-            &host, 91, &entries[0].inputs,
-        )
-        .unwrap()
-        .is_none()
+        crate::workflow::actor_service::native::recovery::select(&host, 91, &entries[0].inputs,)
+            .unwrap()
+            .is_none()
     );
     let anchor = root.0.join("pending.anchor");
     archive::export_acknowledged(&host.history_anchor().unwrap(), &anchor).unwrap();
@@ -66,7 +74,15 @@ fn prepared(root: &Root, steps: u64, earlier_generation: bool) -> Pending {
     drop(human);
     drop(host);
     config.programs = fixture::native_programs_at_epoch(root, 1);
-    Pending { config, entries, reviewer, reader, anchor, before, before_intent }
+    Pending {
+        config,
+        entries,
+        reviewer,
+        reader,
+        anchor,
+        before,
+        before_intent,
+    }
 }
 
 fn history(root: &Root, pending: &Pending) -> anchors::Selection {
@@ -85,7 +101,9 @@ fn history(root: &Root, pending: &Pending) -> anchors::Selection {
         .1
         .admit_mode(
             &pending.config,
-            &pending.entries.iter()
+            &pending
+                .entries
+                .iter()
                 .map(|entry| (&entry.actor, entry.precheck.as_ref()))
                 .collect::<Vec<_>>(),
             &pending.reviewer,
@@ -156,7 +174,10 @@ fn run_pending(steps: u64, earlier_generation: bool, singleton: bool, approve: b
     for (index, (packet, response)) in packets.iter().zip(&replies).enumerate() {
         assert!(sessions.insert(packet.binding().session));
         assert_eq!(packet.views().len(), 2);
-        assert_eq!(packet.action().spec().policy_epoch, pending.before.control.ledger.epoch + 1);
+        assert_eq!(
+            packet.action().spec().policy_epoch,
+            pending.before.control.ledger.epoch + 1
+        );
         assert_eq!(executed(response), approve);
         let frame = ReleaseFrame::decode(&packet.action().spec().payload).unwrap();
         assert_eq!(frame.prior_messages(), vec!["A"; index].as_slice());
@@ -167,12 +188,24 @@ fn run_pending(steps: u64, earlier_generation: bool, singleton: bool, approve: b
         }
     }
     let current = pending.reader.stream();
-    assert_eq!(current.publication.executions, if approve { count as u64 } else { 0 });
+    assert_eq!(
+        current.publication.executions,
+        if approve { count as u64 } else { 0 }
+    );
     assert_eq!(
         current.publication.payload,
-        if !approve { b"".as_slice() } else if singleton { b"A".as_slice() } else { b"AA".as_slice() }
+        if !approve {
+            b"".as_slice()
+        } else if singleton {
+            b"A".as_slice()
+        } else {
+            b"AA".as_slice()
+        }
     );
-    assert_eq!(current.publication.control.ledger.epoch, pending.before.control.ledger.epoch + 1);
+    assert_eq!(
+        current.publication.control.ledger.epoch,
+        pending.before.control.ledger.epoch + 1
+    );
     assert_eq!(current.publication.control.ledger.charged, charged);
     assert_eq!(current.publication.control.ledger.reserved, 0);
     assert!(current.publication.stop.is_none());
@@ -232,20 +265,36 @@ fn ordinary_continuation_rejects_changed_intent_and_later_generation_collisions_
         let mut output = Output::new(&pending.entries);
         let profiles = output.profiles.clone();
         let error = run_with_continuation(
-            pending.config, pending.entries, &pending.reviewer, None, None,
-            &history, || ElapsedTick(1001), &mut output,
+            pending.config,
+            pending.entries,
+            &pending.reviewer,
+            None,
+            None,
+            &history,
+            || ElapsedTick(1001),
+            &mut output,
         )
         .unwrap_err();
         assert!(
-            error.contains(if fault == 2 { "already exists" } else { "original text intent" }),
+            error.contains(if fault == 2 {
+                "already exists"
+            } else {
+                "original text intent"
+            }),
             "{error}"
         );
         assert!(output.documents.is_empty());
         assert!(output.join().is_empty());
         let current = pending.reader.progress(7);
         assert_eq!(current.publication.revision, pending.before.revision + 1);
-        assert_eq!(current.publication.control.ledger.epoch, pending.before.control.ledger.epoch + 1);
-        assert_eq!(current.publication.control.ledger.elapsed, pending.before.control.ledger.elapsed);
+        assert_eq!(
+            current.publication.control.ledger.epoch,
+            pending.before.control.ledger.epoch + 1
+        );
+        assert_eq!(
+            current.publication.control.ledger.elapsed,
+            pending.before.control.ledger.elapsed
+        );
         assert_eq!(current.text.command(), before.text.command());
         assert_eq!(current.text.generation_revision(), 3);
         assert_eq!(current.numerical.numerical, before.numerical.numerical);
@@ -254,7 +303,9 @@ fn ordinary_continuation_rejects_changed_intent_and_later_generation_collisions_
         assert!(current.publication.stop.is_none());
         pending.reader.no_generation(8);
         assert_eq!(
-            archive::load(history.output_path().unwrap()).unwrap().revision(),
+            archive::load(history.output_path().unwrap())
+                .unwrap()
+                .revision(),
             current.publication.revision
         );
         assert_eq!(fs::read(&pending.anchor).unwrap(), old_anchor);
@@ -272,8 +323,14 @@ fn ordinary_continuation_loses_source_without_resuming_inference_or_publishing()
     let mut output = Output::new(&pending.entries);
     let profiles = output.profiles.clone();
     let error = run_with_continuation(
-        pending.config, pending.entries, &pending.reviewer, None, None,
-        &history, || ElapsedTick(1001), &mut output,
+        pending.config,
+        pending.entries,
+        &pending.reviewer,
+        None,
+        None,
+        &history,
+        || ElapsedTick(1001),
+        &mut output,
     )
     .unwrap_err();
     assert!(!error.is_empty());
@@ -288,7 +345,9 @@ fn ordinary_continuation_loses_source_without_resuming_inference_or_publishing()
     assert!(current.publication.stop.is_some());
     pending.reader.no_generation(8);
     assert_eq!(
-        archive::load(history.output_path().unwrap()).unwrap().revision(),
+        archive::load(history.output_path().unwrap())
+            .unwrap()
+            .revision(),
         current.publication.revision
     );
     closed(&profiles, &pending.reviewer);
@@ -315,7 +374,11 @@ fn ordinary_continuation_stop_wins_before_during_and_after_original_replay() {
         let mut controller = None;
         let mut calls = 0;
         let error = run_with_continuation(
-            pending.config, pending.entries, &pending.reviewer, None, None,
+            pending.config,
+            pending.entries,
+            &pending.reviewer,
+            None,
+            None,
             &history,
             || {
                 if calls == stop_at {
@@ -343,8 +406,14 @@ fn ordinary_continuation_stop_wins_before_during_and_after_original_replay() {
             &mut output,
         )
         .unwrap_err();
-        assert!(error.starts_with("native admission Stop acknowledged at revision"), "{error}");
-        let receipt = controller.expect("replay reached the selected boundary").join().unwrap();
+        assert!(
+            error.starts_with("native admission Stop acknowledged at revision"),
+            "{error}"
+        );
+        let receipt = controller
+            .expect("replay reached the selected boundary")
+            .join()
+            .unwrap();
         assert!(receipt.acknowledged());
         assert_eq!(receipt.binding.operation, 91);
         assert!(output.documents.is_empty());
@@ -354,12 +423,17 @@ fn ordinary_continuation_stop_wins_before_during_and_after_original_replay() {
         assert_eq!(current.text.command(), before.text.command());
         assert_eq!(current.text.generation_revision(), 3);
         assert_eq!(current.numerical.numerical, before.numerical.numerical);
-        assert_eq!(current.publication.control.ledger.elapsed, pending.before.control.ledger.elapsed);
+        assert_eq!(
+            current.publication.control.ledger.elapsed,
+            pending.before.control.ledger.elapsed
+        );
         assert_eq!(current.publication.executions, 0);
         assert_eq!(current.publication.control.ledger.charged, 0);
         pending.reader.no_generation(8);
         assert_eq!(
-            archive::load(history.output_path().unwrap()).unwrap().revision(),
+            archive::load(history.output_path().unwrap())
+                .unwrap()
+                .revision(),
             current.publication.revision
         );
         assert_eq!(fs::read(&pending.anchor).unwrap(), old_anchor);
@@ -377,10 +451,19 @@ fn ordinary_continuation_refuses_a_rolled_back_store_before_fencing_or_source_wo
     fs::remove_file(pending.config.source.path()).unwrap();
     let mut output = Output::new(&pending.entries);
     let profiles = output.profiles.clone();
-    assert!(run_with_continuation(
-        pending.config, pending.entries, &pending.reviewer, None, None,
-        &history, || ElapsedTick(1001), &mut output,
-    ).is_err());
+    assert!(
+        run_with_continuation(
+            pending.config,
+            pending.entries,
+            &pending.reviewer,
+            None,
+            None,
+            &history,
+            || ElapsedTick(1001),
+            &mut output,
+        )
+        .is_err()
+    );
     assert_eq!(fs::read(canonical).unwrap(), pending.before_intent);
     assert!(!history.output_path().unwrap().exists());
     assert!(output.documents.is_empty());
@@ -399,15 +482,29 @@ fn ordinary_continuation_reserves_delayed_publication_inputs_before_the_recovery
         root.0.display(), output_path.display(),
     ).as_bytes()).unwrap();
     let canonical = fs::read(pending.reader.store.join("delivery.bin")).unwrap();
-    let profiles = pending.entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
+    let profiles = pending
+        .entries
+        .iter()
+        .map(|entry| entry.actor.clone())
+        .collect::<Vec<_>>();
     let mut output = Vec::new();
     let error = run_with_continuation(
-        pending.config, pending.entries, &pending.reviewer, Some(&publication), None,
-        &history, || panic!("aliased delayed witness acquired a clock"), &mut output,
-    ).unwrap_err();
+        pending.config,
+        pending.entries,
+        &pending.reviewer,
+        Some(&publication),
+        None,
+        &history,
+        || panic!("aliased delayed witness acquired a clock"),
+        &mut output,
+    )
+    .unwrap_err();
     assert!(error.contains("history custody overlaps"), "{error}");
     assert!(output.is_empty());
     assert!(!output_path.exists());
-    assert_eq!(fs::read(pending.reader.store.join("delivery.bin")).unwrap(), canonical);
+    assert_eq!(
+        fs::read(pending.reader.store.join("delivery.bin")).unwrap(),
+        canonical
+    );
     closed(&profiles, &pending.reviewer);
 }

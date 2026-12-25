@@ -5,7 +5,10 @@ use super::super::{fields, operator, recovery, topology};
 use super::{Config, Entry, LearnedTextRelease, PeerProfile};
 pub(super) use crate::workflow::actor_service::governor::Settings;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileCampaignRequirement;
-use std::{collections::BTreeSet, path::{Path, PathBuf}};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 const INVALID: &str = "learned governor requires a new resident sequence with --campaign-profile, or explicit recovery with --history-anchor; both require paired --operator-profile/--tower-generation, and governed topology recovery requires an exact paired v2 source checkpoint";
 
@@ -54,8 +57,7 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
                 | "--retain-history-anchor"
                 | "--checkpoint-before-generation"
                 | "--topology-profile"
-        )
-        {
+        ) {
             return Err(INVALID.into());
         }
         let value = args.get(at + 1).ok_or(INVALID)?;
@@ -70,8 +72,8 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
         at += 2;
     }
     if !["--operator-profile", "--tower-generation"]
-    .iter()
-    .all(|flag| seen.contains(flag))
+        .iter()
+        .all(|flag| seen.contains(flag))
     {
         return Err(INVALID.into());
     }
@@ -99,7 +101,9 @@ pub(super) fn check_selection(
     }
     if let Some(governor) = governor {
         if continuing && campaigns.is_some() {
-            return Err("learned governor recovery cannot install a creation campaign guard".into());
+            return Err(
+                "learned governor recovery cannot install a creation campaign guard".into(),
+            );
         }
         if !continuing && campaigns != Some(governor.campaign_requirement()) {
             return Err(
@@ -122,12 +126,15 @@ pub(super) fn check(
     credibility: Option<&Path>,
 ) -> Result<(), String> {
     if !continuing && credibility.is_some() {
-        return Err("learned governor credibility activation requires explicit live recovery".into());
+        return Err(
+            "learned governor credibility activation requires explicit live recovery".into(),
+        );
     }
     if let Some(credibility) = credibility {
         settings.check_custody_paths(&[credibility])?;
     }
-    if !continuing && entries
+    if !continuing
+        && entries
             .iter()
             .filter(|entry| entry.release == LearnedTextRelease::Message)
             .count()
@@ -202,10 +209,13 @@ pub(super) fn check(
         }
         if let Some(selected) = loaded.topology.as_ref() {
             let (mut reserved, output) = match selected {
-                topology::Selection::Create(selected) =>
-                    (selected.input_paths().to_vec(), selected.acknowledged_output()),
-                topology::Selection::Recover { selection, .. } =>
-                    (selection.input_paths(), selection.acknowledged_output()),
+                topology::Selection::Create(selected) => (
+                    selected.input_paths().to_vec(),
+                    selected.acknowledged_output(),
+                ),
+                topology::Selection::Recover { selection, .. } => {
+                    (selection.input_paths(), selection.acknowledged_output())
+                }
             };
             reserved.extend(output);
             for path in reserved {

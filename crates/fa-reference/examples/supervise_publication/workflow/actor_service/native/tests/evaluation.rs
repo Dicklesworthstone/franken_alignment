@@ -1,8 +1,8 @@
 //! Actual generated reviews and a separately authenticated evaluator process.
 //! Synthetic model/helper choices exercise native custody, not detector quality.
 use super::*;
-use crate::workflow::actor_service::{andon_settings, evaluator};
 use crate::workflow::actor_service::learned::anchors as archive;
+use crate::workflow::actor_service::{andon_settings, evaluator};
 use fa_reference::action::consequence::delivery::persistent::observed::{
     guarded::{
         FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements,
@@ -28,13 +28,15 @@ use std::{
 };
 
 const CHILD: &str = "workflow::actor_service::native::tests::evaluation_tests::evaluator_process";
-const HOLD_CHILD: &str = "workflow::actor_service::native::tests::evaluation_tests::hold_helper_process";
+const HOLD_CHILD: &str =
+    "workflow::actor_service::native::tests::evaluation_tests::hold_helper_process";
 const CHILD_ROOT: &str = "FA_NATIVE_LIVE_EVALUATOR_ROOT";
 const CHILD_MODE: &str = "FA_NATIVE_LIVE_EVALUATOR_MODE";
 const HOLD_ENV: &str = "FA_NATIVE_LIVE_HOLD_HELPER";
 
 fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
-    path.iter().fold(value, |value, key| &value.as_object().unwrap()[*key])
+    path.iter()
+        .fold(value, |value, key| &value.as_object().unwrap()[*key])
 }
 
 fn number(value: &Json, path: &[&str]) -> u64 {
@@ -48,7 +50,10 @@ fn read_json(path: &Path) -> Json {
 fn wait_for(path: &Path) {
     let started = Instant::now();
     while !path.exists() {
-        assert!(started.elapsed() < Duration::from_secs(30), "missing {path:?}");
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "missing {path:?}"
+        );
         pause(1);
     }
 }
@@ -56,14 +61,17 @@ fn wait_for(path: &Path) {
 struct EvaluatorChild(Child);
 impl EvaluatorChild {
     fn start(root: &Root, mode: &str) -> Self {
-        Self(ProcessCommand::new(std::env::current_exe().unwrap())
-            .args(["--exact", CHILD, "--nocapture"])
-            .env(CHILD_ROOT, &root.0)
-            .env(CHILD_MODE, mode)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::inherit())
-            .spawn().unwrap())
+        Self(
+            ProcessCommand::new(std::env::current_exe().unwrap())
+                .args(["--exact", CHILD, "--nocapture"])
+                .env(CHILD_ROOT, &root.0)
+                .env(CHILD_MODE, mode)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::inherit())
+                .spawn()
+                .unwrap(),
+        )
     }
 
     fn finish(&mut self) {
@@ -73,7 +81,10 @@ impl EvaluatorChild {
                 assert!(status.success(), "independent evaluator failed: {status}");
                 return;
             }
-            assert!(started.elapsed() < Duration::from_secs(30), "evaluator did not finish");
+            assert!(
+                started.elapsed() < Duration::from_secs(30),
+                "evaluator did not finish"
+            );
             pause(1);
         }
     }
@@ -91,9 +102,12 @@ impl Drop for EvaluatorChild {
 fn accounting_file(root: &Root) -> PathBuf {
     let path = root.0.join("andon.json");
     let end = crate::workflow::clock().0.checked_add(60_000).unwrap();
-    let content = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/native_andon_operator.json"))
-        .replace("2000000000000", &end.to_string())
-        .replace("\"false_stops_allowed\": 2", "\"false_stops_allowed\": 1");
+    let content = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/native_andon_operator.json"
+    ))
+    .replace("2000000000000", &end.to_string())
+    .replace("\"false_stops_allowed\": 2", "\"false_stops_allowed\": 1");
     fs::write(&path, content).unwrap();
     path
 }
@@ -110,9 +124,17 @@ fn peer_file(root: &Root, actor: &Profile, evaluator_pid: u32) -> PathBuf {
           "supervisor":{{"uid":{},"gid":{},"pid":{}}},
           "peer":{{"uid":{},"gid":{},"pid":{evaluator_pid}}},
           "candidate_limit":2,"runtime_ms":15000,"poll_ms":1}}"#,
-        root.0.display(), scope.tenant, scope.principal, scope.run, scope.branch,
-        scope.authority, identity.uid(), identity.gid(), identity.pid().unwrap(),
-        identity.uid(), identity.gid(),
+        root.0.display(),
+        scope.tenant,
+        scope.principal,
+        scope.run,
+        scope.branch,
+        scope.authority,
+        identity.uid(),
+        identity.gid(),
+        identity.pid().unwrap(),
+        identity.uid(),
+        identity.gid(),
     );
     fs::write(&path, content).unwrap();
     path
@@ -120,11 +142,18 @@ fn peer_file(root: &Root, actor: &Profile, evaluator_pid: u32) -> PathBuf {
 
 fn args(root: &Root, accounting: &Path, peer: &Path) -> Vec<String> {
     vec![
-        "serve-create".into(), "config".into(), "actor".into(), "reviewer".into(),
-        "--native-text".into(), root.0.join("recipe.json").display().to_string(),
-        "--andon".into(), accounting.display().to_string(),
-        "--evaluator-profile".into(), peer.display().to_string(),
-        "--retain-history-anchor".into(), root.0.join("retained.anchor").display().to_string(),
+        "serve-create".into(),
+        "config".into(),
+        "actor".into(),
+        "reviewer".into(),
+        "--native-text".into(),
+        root.0.join("recipe.json").display().to_string(),
+        "--andon".into(),
+        accounting.display().to_string(),
+        "--evaluator-profile".into(),
+        peer.display().to_string(),
+        "--retain-history-anchor".into(),
+        root.0.join("retained.anchor").display().to_string(),
     ]
 }
 
@@ -140,19 +169,26 @@ pub(super) fn selected(
     let (_, history) = anchors::take_options(&remaining).unwrap();
     let history = history.admit(config, false).unwrap().unwrap();
     let (_, reviewer) = profiles(root, config);
-    let evaluation = options.unwrap().read(
-        (config, actor, &reviewer), (None, None, Some(&history)),
-    ).unwrap();
+    let evaluation = options
+        .unwrap()
+        .read((config, actor, &reviewer), (None, None, Some(&history)))
+        .unwrap();
     (evaluation, history, accounting)
 }
 
 #[test]
 fn evaluator_process() {
-    let Ok(root) = std::env::var(CHILD_ROOT) else { return; };
+    let Ok(root) = std::env::var(CHILD_ROOT) else {
+        return;
+    };
     let root = PathBuf::from(root);
     let mode = std::env::var(CHILD_MODE).unwrap();
     let publication_wait = mode == "publication-wait";
-    wait_for(&root.join(if publication_wait { "publication-wait-ready" } else { "actor.finished" }));
+    wait_for(&root.join(if publication_wait {
+        "publication-wait-ready"
+    } else {
+        "actor.finished"
+    }));
     let profile = root.join("evaluator.json");
     let settings = evaluator::Settings::read(&profile).unwrap();
     assert_eq!(settings.evaluator.pid, Some(std::process::id()));
@@ -166,10 +202,21 @@ fn evaluator_process() {
     }
     if mode == "partial" {
         let mut socket = UnixStream::connect(settings.socket_path()).unwrap();
-        settings.supervisor.policy().unwrap().verify(&socket).unwrap();
-        socket.set_read_timeout(Some(Duration::from_secs(15))).unwrap();
+        settings
+            .supervisor
+            .policy()
+            .unwrap()
+            .verify(&socket)
+            .unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(15)))
+            .unwrap();
         socket.write_all(b"{\"schema_version\":").unwrap();
-        fs::write(root.join("partial.ready"), b"authenticated incomplete frame").unwrap();
+        fs::write(
+            root.join("partial.ready"),
+            b"authenticated incomplete frame",
+        )
+        .unwrap();
         let mut response = [0_u8; 1];
         match socket.read(&mut response) {
             Ok(0) => {}
@@ -180,14 +227,27 @@ fn evaluator_process() {
         return;
     }
     let mut observation = Vec::new();
-    evaluator::client::command(&[
-        "evaluator-case".into(), profile.display().to_string(), "91".into(),
-    ], &mut observation).unwrap();
+    evaluator::client::command(
+        &[
+            "evaluator-case".into(),
+            profile.display().to_string(),
+            "91".into(),
+        ],
+        &mut observation,
+    )
+    .unwrap();
     let case = strict_json::parse(&observation, KNOWLEDGE_JSON_LIMITS).unwrap();
-    assert_eq!(field(&case, &["knowledge", "state"]).as_str(), Some("known"));
-    assert_eq!(number(&case, &["knowledge", "basis", "evaluation_revision"]), 1);
+    assert_eq!(
+        field(&case, &["knowledge", "state"]).as_str(),
+        Some("known")
+    );
+    assert_eq!(
+        number(&case, &["knowledge", "basis", "evaluation_revision"]),
+        1
+    );
     let evidence_root = field(&case, &["knowledge", "value", "case_evidence_root_hex"])
-        .as_str().unwrap();
+        .as_str()
+        .unwrap();
     let assessment = format!(
         r#"{{"schema_version":"fa.native-assessment/1","round":{},"attempt":{},
           "policy_generation":{},"congress_generation":{},
@@ -203,18 +263,28 @@ fn evaluator_process() {
     let assessment_path = root.join("assessment.json");
     fs::write(&assessment_path, assessment).unwrap();
     let mut receipt = Vec::new();
-    evaluator::client::command(&[
-        "evaluator-assess".into(), profile.display().to_string(),
-        assessment_path.display().to_string(),
-    ], &mut receipt).unwrap();
+    evaluator::client::command(
+        &[
+            "evaluator-assess".into(),
+            profile.display().to_string(),
+            assessment_path.display().to_string(),
+        ],
+        &mut receipt,
+    )
+    .unwrap();
     let applied = strict_json::parse(&receipt, KNOWLEDGE_JSON_LIMITS).unwrap();
     assert_eq!(field(&applied, &["status"]).as_str(), Some("applied"));
     for coordinate in ["control_sequence", "authority_epoch"] {
-        assert_eq!(field(&applied, &["before", coordinate]), field(&applied, &["after", coordinate]));
+        assert_eq!(
+            field(&applied, &["before", coordinate]),
+            field(&applied, &["after", coordinate])
+        );
     }
     assert_eq!(number(&applied, &["after", "evaluation_revision"]), 2);
-    assert_eq!(number(&applied, &["after", "journal_revision"]),
-        number(&applied, &["before", "journal_revision"]) + 2);
+    assert_eq!(
+        number(&applied, &["after", "journal_revision"]),
+        number(&applied, &["before", "journal_revision"]) + 2
+    );
     fs::write(root.join("case.json"), observation).unwrap();
     fs::write(root.join("receipt.json"), receipt).unwrap();
     // Two original candidates were selected: one discovery and one assessment.
@@ -222,11 +292,18 @@ fn evaluator_process() {
     if publication_wait {
         let started = Instant::now();
         while settings.socket_path().exists() {
-            assert!(started.elapsed() < Duration::from_secs(15), "waiting renewed evaluator intake");
+            assert!(
+                started.elapsed() < Duration::from_secs(15),
+                "waiting renewed evaluator intake"
+            );
             pause(1);
         }
         assert!(UnixStream::connect(settings.socket_path()).is_err());
-        fs::write(root.join("evaluator.exhausted"), b"original two candidates spent").unwrap();
+        fs::write(
+            root.join("evaluator.exhausted"),
+            b"original two candidates spent",
+        )
+        .unwrap();
     }
     wait_for(&root.join("service.finished"));
     assert!(UnixStream::connect(settings.socket_path()).is_err());
@@ -234,10 +311,15 @@ fn evaluator_process() {
 
 #[test]
 fn hold_helper_process() {
-    if std::env::var_os(HOLD_ENV).is_none() { return; }
+    if std::env::var_os(HOLD_ENV).is_none() {
+        return;
+    }
     let profile = Config::decode(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"), "/fixtures/supervised_publication.json"
-    ))).unwrap().profile;
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/supervised_publication.json"
+    )))
+    .unwrap()
+    .profile;
     let expected = profile.committee.members()["alpha"].profile_at(0);
     let mut client = HelperClient::from_process_stdin(expected).unwrap();
     let started = Instant::now();
@@ -247,22 +329,35 @@ fn hold_helper_process() {
         if client.phase() == ClientPhase::NeedsInference {
             let input = client.input().unwrap();
             assert_eq!(input.member(), "alpha");
-            assert!(input.actual_input().submitted_bytes()
-                .windows(b"review this fixture: alpha".len())
-                .any(|bytes| bytes == b"review this fixture: alpha"));
-            client.respond(Verdict::Hold, b"native-evaluated-hold").unwrap();
+            assert!(
+                input
+                    .actual_input()
+                    .submitted_bytes()
+                    .windows(b"review this fixture: alpha".len())
+                    .any(|bytes| bytes == b"review this fixture: alpha")
+            );
+            client
+                .respond(Verdict::Hold, b"native-evaluated-hold")
+                .unwrap();
         }
-        if client.phase() == ClientPhase::ReplySent { return; }
+        if client.phase() == ClientPhase::ReplySent {
+            return;
+        }
         pause(1);
     }
 }
 
 fn hold_program(config: &mut Config, root: &Root) {
-    config.programs.insert("alpha".into(), HelperProgram::new(
-        std::env::current_exe().unwrap(), root.0.clone(),
-        vec!["--exact".into(), HOLD_CHILD.into(), "--nocapture".into()],
-        BTreeMap::from([(OsString::from(HOLD_ENV), OsString::from("1"))]),
-    ).unwrap());
+    config.programs.insert(
+        "alpha".into(),
+        HelperProgram::new(
+            std::env::current_exe().unwrap(),
+            root.0.clone(),
+            vec!["--exact".into(), HOLD_CHILD.into(), "--nocapture".into()],
+            BTreeMap::from([(OsString::from(HOLD_ENV), OsString::from("1"))]),
+        )
+        .unwrap(),
+    );
 }
 
 fn observed_requirements(
@@ -275,27 +370,49 @@ fn observed_requirements(
     FileAndonRecoveryRequirements::new(
         FileRecoveryRequirements {
             guards: FileGuardSet {
-                stream: Some(native.stream), decoder: Some(native.decoder.clone()),
-                decoder_stop: None, source: Some(source), identity: None,
-                campaigns: None, credential: None,
+                stream: Some(native.stream),
+                decoder: Some(native.decoder.clone()),
+                decoder_stop: None,
+                source: Some(source),
+                identity: None,
+                campaigns: None,
+                credential: None,
             },
-            effective_policy: profile.delivery.policy.clone(), credential_epoch: None,
-            minimum: FileRecoveryFloor { journal_revision: 0, control_sequence: 0, authority_epoch: 0 },
+            effective_policy: profile.delivery.policy.clone(),
+            credential_epoch: None,
+            minimum: FileRecoveryFloor {
+                journal_revision: 0,
+                control_sequence: 0,
+                authority_epoch: 0,
+            },
         },
-        settings.config.clone(), settings.windows.clone(), minimum_evaluation_revision,
-    ).unwrap()
+        settings.config.clone(),
+        settings.windows.clone(),
+        minimum_evaluation_revision,
+    )
+    .unwrap()
 }
 
-fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Option<bool>, mediated: bool) {
+fn run_assessed(
+    hold: bool,
+    approve: bool,
+    partial: bool,
+    snapshot_fallback: Option<bool>,
+    mediated: bool,
+) {
     let root = Root::new();
     let mut config = configured(&root);
-    if mediated { config.profile.delivery.total = 4096; }
+    if mediated {
+        config.profile.delivery.total = 4096;
+    }
     // The separate historical policy-replay command still selects its original
     // simple publication contract. Full-feed live evaluation does not opt into
     // that maintenance workflow.
     let replay_config = (mediated && approve && snapshot_fallback.is_none())
         .then(|| topology_tests::configured_at(&root, 0));
-    if hold { hold_program(&mut config, &root); }
+    if hold {
+        hold_program(&mut config, &root);
+    }
     let native = inputs(&root, &config);
     let (actor, reviewer) = profiles(&root, &config);
     let mut child = EvaluatorChild::start(&root, if partial { "partial" } else { "assess" });
@@ -305,8 +422,13 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
         checked_tests::publication_at(&root, &config, fallback, crate::workflow::clock())
     });
     let publication = witness.as_ref().map(|(profile, _)| profile);
-    let mut expected = observed_requirements(&config.profile, &native, config.source_policy,
-        &accounting, if partial { 1 } else { 2 });
+    let mut expected = observed_requirements(
+        &config.profile,
+        &native,
+        config.source_policy,
+        &accounting,
+        if partial { 1 } else { 2 },
+    );
     if let Some(publication) = publication {
         expected = expected.require_publication(publication.limits).unwrap();
     }
@@ -322,10 +444,18 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
         fs::write(finished, b"terminal original actor result").unwrap();
         response
     });
-    let human = (!hold).then(|| reviewing(
-        reviewer.clone(), store.clone(), profile.clone(),
-        if approve { ReviewDecision::Approve } else { ReviewDecision::Reject },
-    ));
+    let human = (!hold).then(|| {
+        reviewing(
+            reviewer.clone(),
+            store.clone(),
+            profile.clone(),
+            if approve {
+                ReviewDecision::Approve
+            } else {
+                ReviewDecision::Reject
+            },
+        )
+    });
     let stop = partial.then(|| {
         let ready = root.0.join("partial.ready");
         let reviewer = reviewer.clone();
@@ -343,66 +473,127 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
             }
         })
     });
-    let mut output = ReferenceOutput { bytes: Vec::new(), sender: Some(sender) };
-    let topology = mediated.then(|| topology::Selection::read(
-        &config, &topology_tests::creation(&root), false, Some(&history), publication,
-    ).unwrap());
+    let mut output = ReferenceOutput {
+        bytes: Vec::new(),
+        sender: Some(sender),
+    };
+    let topology = mediated.then(|| {
+        topology::Selection::read(
+            &config,
+            &topology_tests::creation(&root),
+            false,
+            Some(&history),
+            publication,
+        )
+        .unwrap()
+    });
     let result = serve_lifecycle_with_topology(
-        config, (&actor, &reviewer), native,
+        config,
+        (&actor, &reviewer),
+        native,
         (false, publication, None, finish::Intent::Existing),
-        Services { operator: None, precheck: None, history: Some(&history), evaluation: Some(&evaluation) },
-        topology.as_ref(), crate::workflow::clock, &mut output,
+        Services {
+            operator: None,
+            precheck: None,
+            history: Some(&history),
+            evaluation: Some(&evaluation),
+        },
+        topology.as_ref(),
+        crate::workflow::clock,
+        &mut output,
     );
-    fs::write(root.0.join("service.finished"), b"same original service ended").unwrap();
+    fs::write(
+        root.0.join("service.finished"),
+        b"same original service ended",
+    )
+    .unwrap();
     assert!(result.is_ok(), "{result:?}");
     child.finish();
     let response = client.join().unwrap();
     if let Some(human) = human {
         let packet = human.join().unwrap();
-        assert_eq!(ReleaseFrame::decode(&packet.action().spec().payload).unwrap().message(), Some("A"));
+        assert_eq!(
+            ReleaseFrame::decode(&packet.action().spec().payload)
+                .unwrap()
+                .message(),
+            Some("A")
+        );
         assert_eq!(packet.views().len(), 2);
     } else {
-        assert!(!reviewer.socket(91).exists(), "Hold never obtains a human effect key");
+        assert!(
+            !reviewer.socket(91).exists(),
+            "Hold never obtains a human effect key"
+        );
     }
     let anchor = archive::load(&root.0.join("retained.anchor")).unwrap();
     let saved = if mediated {
         use fa_reference::action::consequence::delivery::persistent::observed::{
-            driver::topology::checkpoint::{TopologyCheckpoint, MAX_TOPOLOGY_CHECKPOINT_BYTES},
+            driver::topology::checkpoint::{MAX_TOPOLOGY_CHECKPOINT_BYTES, TopologyCheckpoint},
             guarded::mediated::FileTopologyRequirement,
         };
         let checkpoint = TopologyCheckpoint::read_trusted(
-            &mut fs::File::open(root.0.join("source-1.bin")).unwrap(), MAX_TOPOLOGY_CHECKPOINT_BYTES,
-        ).unwrap();
+            &mut fs::File::open(root.0.join("source-1.bin")).unwrap(),
+            MAX_TOPOLOGY_CHECKPOINT_BYTES,
+        )
+        .unwrap();
         assert_eq!(checkpoint.history_anchor(), &anchor);
         assert!(checkpoint.work().checks >= if approve { 2 } else { 1 });
         if let Some(config) = &replay_config {
-            topology_tests::policy_replay::check_accounted(&root, config, history.output().unwrap(),
-                &accounting_path, &checkpoint);
+            topology_tests::policy_replay::check_accounted(
+                &root,
+                config,
+                history.output().unwrap(),
+                &accounting_path,
+                &checkpoint,
+            );
         }
         let graph = checkpoint.expected().graph();
         let requirement = FileTopologyRequirement {
-            initial: graph.clone(), current: graph.clone(), available: checkpoint.available(),
+            initial: graph.clone(),
+            current: graph.clone(),
+            available: checkpoint.available(),
         };
         FileOversight::read_mediated_andon_guarded(
-            &store, &profile, &expected, &requirement, &accounting.protocol, &anchor,
+            &store,
+            &profile,
+            &expected,
+            &requirement,
+            &accounting.protocol,
+            &anchor,
         )
     } else {
-        FileOversight::read_andon_guarded(&store, &profile, &expected, &accounting.protocol, &anchor)
-    }.unwrap();
-    let generated = FileOversight::read_decoder_text_progress(
-        &store, &profile, &decoder, &tokenizer, 7,
-    ).unwrap();
+        FileOversight::read_andon_guarded(
+            &store,
+            &profile,
+            &expected,
+            &accounting.protocol,
+            &anchor,
+        )
+    }
+    .unwrap();
+    let generated =
+        FileOversight::read_decoder_text_progress(&store, &profile, &decoder, &tokenizer, 7)
+            .unwrap();
     assert_eq!(generated.text.bytes().unwrap(), b"A");
     assert_eq!(generated.text.generation_revision(), 4);
     assert_eq!(generated.numerical.numerical.position, 4);
     assert_eq!(generated.numerical.numerical.sampled_draws, 2);
     assert_eq!(saved.credibility.journal.revision, anchor.revision());
-    assert_eq!(saved.credibility.journal.revision, generated.publication.revision);
+    assert_eq!(
+        saved.credibility.journal.revision,
+        generated.publication.revision
+    );
     assert_eq!(saved.credibility.report.retained_cases, 1);
-    assert!(!root.0.join("evidence.json").exists(), "late assessment must not need the old source file");
+    assert!(
+        !root.0.join("evidence.json").exists(),
+        "late assessment must not need the old source file"
+    );
     let executed = !hold && approve;
     assert_eq!(saved.credibility.journal.executions, u64::from(executed));
-    assert_eq!(saved.credibility.journal.payload, if executed { b"A".to_vec() } else { Vec::new() });
+    assert_eq!(
+        saved.credibility.journal.payload,
+        if executed { b"A".to_vec() } else { Vec::new() }
+    );
     assert!(matches!(response.result, Ok(Knowledge::Known { value, .. })
         if value == if executed { ActorOutcome::Executed } else { ActorOutcome::CancelledBeforeDispatch }));
     assert_eq!(saved.credibility.journal.control.ledger.reserved, 0);
@@ -427,7 +618,10 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
         assert_eq!(window.incident.is_some(), hold);
         if let Some(incident) = &window.incident {
             assert_eq!(incident.opened_by_round, 91);
-            assert_eq!(incident.rounds.iter().copied().collect::<Vec<_>>(), vec![91]);
+            assert_eq!(
+                incident.rounds.iter().copied().collect::<Vec<_>>(),
+                vec![91]
+            );
         }
         let receipt = read_json(&root.0.join("receipt.json"));
         // The native actor can receive its terminal observation before the
@@ -435,19 +629,30 @@ fn run_assessed(hold: bool, approve: bool, partial: bool, snapshot_fallback: Opt
         // exact history must include the acknowledged label, even if those
         // original checkpoints append a later time observation.
         assert!(anchor.revision() >= number(&receipt, &["after", "journal_revision"]));
-        assert_eq!(field(&receipt, &["before", "control_sequence"]), field(&receipt, &["after", "control_sequence"]));
-        assert_eq!(field(&receipt, &["before", "authority_epoch"]), field(&receipt, &["after", "authority_epoch"]));
+        assert_eq!(
+            field(&receipt, &["before", "control_sequence"]),
+            field(&receipt, &["after", "control_sequence"])
+        );
+        assert_eq!(
+            field(&receipt, &["before", "authority_epoch"]),
+            field(&receipt, &["after", "authority_epoch"])
+        );
         assert!(saved.credibility.journal.stop.is_none());
     }
     assert!(!actor.socket.exists());
     assert!(!evaluation.peer.socket_path().exists());
     assert!(!crate::workflow::control::socket_path(&reviewer, 91).exists());
-    assert_eq!(std::str::from_utf8(&output.bytes).unwrap().lines().count(), 1);
+    assert_eq!(
+        std::str::from_utf8(&output.bytes).unwrap().lines().count(),
+        1
+    );
 }
 
 #[test]
 fn generated_allow_still_requires_the_original_independent_human_key() {
-    for approve in [false, true] { run_assessed(false, approve, false, None, false); }
+    for approve in [false, true] {
+        run_assessed(false, approve, false, None, false);
+    }
 }
 
 #[test]
@@ -492,15 +697,31 @@ fn topology_checkpoint_and_evaluator_socket_must_have_separate_custody_before_bi
     let (actor, reviewer) = profiles(&root, &config);
     let (mut evaluation, history, _) = selected(&root, &config, &actor, std::process::id() + 1);
     let topology = topology::Selection::read(
-        &config, &topology_tests::creation(&root), false, Some(&history), None,
-    ).unwrap();
+        &config,
+        &topology_tests::creation(&root),
+        false,
+        Some(&history),
+        None,
+    )
+    .unwrap();
     evaluation.peer.socket = root.0.join("source-1.bin");
     let store = config.store.clone();
     let error = serve_lifecycle_with_topology(
-        config, (&actor, &reviewer), native, (false, None, None, finish::Intent::Existing),
-        Services { operator: None, precheck: None, history: Some(&history), evaluation: Some(&evaluation) },
-        Some(&topology), || panic!("overlap sampled time"), &mut Vec::new(),
-    ).unwrap_err();
+        config,
+        (&actor, &reviewer),
+        native,
+        (false, None, None, finish::Intent::Existing),
+        Services {
+            operator: None,
+            precheck: None,
+            history: Some(&history),
+            evaluation: Some(&evaluation),
+        },
+        Some(&topology),
+        || panic!("overlap sampled time"),
+        &mut Vec::new(),
+    )
+    .unwrap_err();
     assert!(error.contains("overlap topology custody"), "{error}");
     assert!(!store.exists());
     assert!(!actor.socket.exists());
@@ -510,25 +731,49 @@ fn topology_checkpoint_and_evaluator_socket_must_have_separate_custody_before_bi
 #[test]
 fn native_evaluation_options_are_closed_before_any_profile_or_clock_is_read() {
     let root = Root::new();
-    let valid = args(&root, Path::new("missing-andon"), Path::new("missing-evaluator"));
+    let valid = args(
+        &root,
+        Path::new("missing-andon"),
+        Path::new("missing-evaluator"),
+    );
     let (remaining, options) = evaluation::take_options(&valid).unwrap();
     assert!(options.is_some());
-    assert!(!remaining.iter().any(|arg| matches!(arg.as_str(), "--andon" | "--evaluator-profile")));
+    assert!(
+        !remaining
+            .iter()
+            .any(|arg| matches!(arg.as_str(), "--andon" | "--evaluator-profile"))
+    );
     for which in 0..7 {
         let mut bad = valid.clone();
         match which {
-            0 => { bad[0] = "serve-open".into(); }
-            1 => { bad.drain(6..8); }
-            2 => { bad.drain(8..10); }
-            3 => { bad.truncate(10); }
+            0 => {
+                bad[0] = "serve-open".into();
+            }
+            1 => {
+                bad.drain(6..8);
+            }
+            2 => {
+                bad.drain(8..10);
+            }
+            3 => {
+                bad.truncate(10);
+            }
             4 => bad.extend(["--andon".into(), "duplicate".into()]),
             5 => bad.extend(["--requests".into(), "91,92".into()]),
             _ => bad.extend(["--operator-profile".into(), "unpaired".into()]),
         }
-        assert!(evaluation::take_options(&bad).is_err(), "invalid grammar {which}");
+        assert!(
+            evaluation::take_options(&bad).is_err(),
+            "invalid grammar {which}"
+        );
         let mut output = Vec::new();
-        let error = command_with_clock(&bad, None,
-            || panic!("invalid opted-in grammar read a clock"), &mut output).unwrap_err();
+        let error = command_with_clock(
+            &bad,
+            None,
+            || panic!("invalid opted-in grammar read a clock"),
+            &mut output,
+        )
+        .unwrap_err();
         assert!(error.contains("native evaluation requires"), "{error}");
         assert!(output.is_empty());
         assert!(!root.0.join("store").exists());
@@ -544,9 +789,17 @@ fn evaluator_audience_roles_and_custody_aliases_refuse_before_owner_work() {
         let (actor, reviewer) = profiles(&root, &config);
         let (socket, _) = UnixStream::pair().unwrap();
         let pid = PeerCredentials::observe(&socket).unwrap().pid();
-        let (mut evaluation, history, _) = selected(&root, &config, &actor, pid.checked_add(1).unwrap());
-        evaluation.check(&config, &actor, &reviewer, (None, None, Some(&history)),
-            (false, None, None)).unwrap();
+        let (mut evaluation, history, _) =
+            selected(&root, &config, &actor, pid.checked_add(1).unwrap());
+        evaluation
+            .check(
+                &config,
+                &actor,
+                &reviewer,
+                (None, None, Some(&history)),
+                (false, None, None),
+            )
+            .unwrap();
         match which {
             0 => evaluation.peer.scope.principal += 1,
             1 => evaluation.peer.evaluator.pid = Some(pid),
@@ -557,12 +810,23 @@ fn evaluator_audience_roles_and_custody_aliases_refuse_before_owner_work() {
         let source = fs::read(config.source.path()).unwrap();
         let mut output = Vec::new();
         let store = config.store.clone();
-        assert!(serve_lifecycle_with_evaluation(
-            config, (&actor, &reviewer), native,
-            (false, None, None, finish::Intent::Existing),
-            Services { operator: None, precheck: None, history: Some(&history), evaluation: Some(&evaluation) },
-            || panic!("invalid evaluator selection read a clock"), &mut output,
-        ).is_err());
+        assert!(
+            serve_lifecycle_with_evaluation(
+                config,
+                (&actor, &reviewer),
+                native,
+                (false, None, None, finish::Intent::Existing),
+                Services {
+                    operator: None,
+                    precheck: None,
+                    history: Some(&history),
+                    evaluation: Some(&evaluation)
+                },
+                || panic!("invalid evaluator selection read a clock"),
+                &mut output,
+            )
+            .is_err()
+        );
         assert!(output.is_empty());
         assert!(!store.exists());
         assert!(!actor.socket.exists());
@@ -592,28 +856,52 @@ fn evaluated_producer_requires_its_own_path_before_startup() {
     let config = configured(&root);
     let (actor, reviewer) = profiles(&root, &config);
     let (evaluation, history, contract) = selected(
-        &root, &config, &actor, std::process::id().checked_add(100_000).unwrap(),
+        &root,
+        &config,
+        &actor,
+        std::process::id().checked_add(100_000).unwrap(),
     );
     let text = checked_tests::profile_json(&root, &config, true);
     let producer = root.0.join("producer/delivery.bin");
     let valid = PublicationProfile::decode(text.as_bytes()).unwrap();
-    evaluation.check(
-        &config, &actor, &reviewer, (None, None, Some(&history)), (false, Some(&valid), None),
-    ).unwrap();
+    evaluation
+        .check(
+            &config,
+            &actor,
+            &reviewer,
+            (None, None, Some(&history)),
+            (false, Some(&valid), None),
+        )
+        .unwrap();
     let future_output = history.output().unwrap();
     for collision in [
-        future_output.to_path_buf(), future_output.join("producer"),
-        actor.socket.join("producer"), reviewer.socket(91),
+        future_output.to_path_buf(),
+        future_output.join("producer"),
+        actor.socket.join("producer"),
+        reviewer.socket(91),
         crate::workflow::control::socket_path(&reviewer, 91),
-        config.store.join("delivery.bin"), config.source.path().to_path_buf(),
-        evaluation.peer.socket_path().to_path_buf(), contract,
+        config.store.join("delivery.bin"),
+        config.source.path().to_path_buf(),
+        evaluation.peer.socket_path().to_path_buf(),
+        contract,
     ] {
-        let selected = PublicationProfile::decode(text.replace(
-            producer.to_str().unwrap(), collision.to_str().unwrap(),
-        ).as_bytes()).unwrap();
-        assert!(evaluation.check(
-            &config, &actor, &reviewer, (None, None, Some(&history)), (false, Some(&selected), None),
-        ).is_err(), "admitted overlap with {collision:?}");
+        let selected = PublicationProfile::decode(
+            text.replace(producer.to_str().unwrap(), collision.to_str().unwrap())
+                .as_bytes(),
+        )
+        .unwrap();
+        assert!(
+            evaluation
+                .check(
+                    &config,
+                    &actor,
+                    &reviewer,
+                    (None, None, Some(&history)),
+                    (false, Some(&selected), None),
+                )
+                .is_err(),
+            "admitted overlap with {collision:?}"
+        );
     }
     assert!(!config.store.exists());
     assert!(!future_output.exists());

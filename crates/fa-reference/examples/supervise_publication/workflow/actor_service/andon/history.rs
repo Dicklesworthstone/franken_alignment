@@ -3,12 +3,12 @@
 //! no actor intake, source acquisition, review or effect reconciliation occurs.
 #[path = "history/recovery.rs"]
 mod recovery;
+use super::super::pause;
 use super::{
-    Config, Control, Deadline, Duration, ElapsedTick, FileGuardedRecoveryStatus,
-    Instant, Mode, PeerProfile, Profile, PublicationProfile, Retention, Selection, TopologySelection,
+    Config, Control, Deadline, Duration, ElapsedTick, FileGuardedRecoveryStatus, Instant, Mode,
+    PeerProfile, Profile, PublicationProfile, Retention, Selection, TopologySelection,
     check_deployment, check_paths, debug, destination, evaluator, guarded, plus, series,
 };
-use super::super::pause;
 use std::path::PathBuf;
 
 pub(in super::super) fn serve<F>(
@@ -37,7 +37,15 @@ pub(in super::super) fn serve_with_topology<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
-    serve_selected(config, actor, reviewer, publication, selected, Some(topology), time)
+    serve_selected(
+        config,
+        actor,
+        reviewer,
+        publication,
+        selected,
+        Some(topology),
+        time,
+    )
 }
 
 fn serve_selected<F>(
@@ -109,7 +117,8 @@ where
         );
     }
     custody_paths.push(history_output);
-    let source_output = topology.as_ref()
+    let source_output = topology
+        .as_ref()
         .map(|topology| topology.admit_output(&config, &custody_paths))
         .transpose()?;
     custody_paths.extend(source_output.as_ref().map(|output| output.path()));
@@ -135,8 +144,15 @@ where
     deadline.check(time())?;
     let mut control = Control::new(&config, actor.request, Some(reviewer))?;
     let (mut recovery, mut pending) = recovery::Recovery::begin(
-        &config, settings, profile, validation, &custody,
-        topology.zip(source_output), &mut control, &deadline, &mut time,
+        &config,
+        settings,
+        profile,
+        validation,
+        &custody,
+        topology.zip(source_output),
+        &mut control,
+        &deadline,
+        &mut time,
     )?;
     loop {
         deadline.check(time())?;
@@ -163,7 +179,10 @@ where
     }
     // No Time/Sweep reconciliation: unknown delivery liabilities stay charged.
     let (host, roles, source) = recovery.finish().map_err(guarded::unconfirmed)?;
-    let retention = recovery::Retention { history: Retention::Recovery(custody), source };
+    let retention = recovery::Retention {
+        history: Retention::Recovery(custody),
+        source,
+    };
     if let Err(error) = check_deployment(&config, &host, publication) {
         return Err(retention.failure(&host, error));
     }

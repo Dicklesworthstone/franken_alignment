@@ -23,7 +23,11 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
         let peer = peer_file(&root, &entries[0].actor, child.0.id());
         let mut args = inputs(&root, &config, &paths[..2], &entries[..2]);
         let first_history = root.0.join("messages.anchor");
-        let output = args.iter().position(|arg| arg == "--retain-history-anchor").unwrap() + 1;
+        let output = args
+            .iter()
+            .position(|arg| arg == "--retain-history-anchor")
+            .unwrap()
+            + 1;
         args[output] = first_history.display().to_string();
         select(&mut args, &accounting, &peer, &source);
 
@@ -33,7 +37,11 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
         assert_eq!(peers.seen_human, [true, true, false]);
         assert_eq!(peers.seen_actor, [true, true, false]);
         let (responses, packets) = peers.join();
-        assert!(responses[..2].iter().all(|r| confirmed(r.as_ref().unwrap())));
+        assert!(
+            responses[..2]
+                .iter()
+                .all(|r| confirmed(r.as_ref().unwrap()))
+        );
         let first = packets[0].as_ref().unwrap();
         let second = packets[1].as_ref().unwrap();
         assert_ne!(first.binding().session, second.binding().session);
@@ -48,10 +56,15 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
         );
         let previous = topology::checkpoint(&root, 1);
         assert!(previous.available());
-        assert_eq!(previous.history_anchor(), &archive::load(&first_history).unwrap());
+        assert_eq!(
+            previous.history_anchor(),
+            &archive::load(&first_history).unwrap()
+        );
         assert_eq!(published.revision, previous.history_anchor().revision());
         let labels = read_json(&root.0.join("receipt-messages.json"));
-        assert!(previous.history_anchor().revision() >= number(&labels, &["after", "journal_revision"]));
+        assert!(
+            previous.history_anchor().revision() >= number(&labels, &["after", "journal_revision"])
+        );
         assert!(previous.work().checks >= 4);
         let saved_history = fs::read(&first_history).unwrap();
         let saved_source = fs::read(root.0.join("source-1.bin")).unwrap();
@@ -109,16 +122,25 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
         );
         assert_eq!(finished.control.ledger.reserved, 0);
         let saved = topology::checkpoint(&root, 2);
-        assert_eq!(saved.history_anchor(), &archive::load(&root.0.join("final.anchor")).unwrap());
+        assert_eq!(
+            saved.history_anchor(),
+            &archive::load(&root.0.join("final.anchor")).unwrap()
+        );
         assert_eq!(saved.history_anchor().revision(), finished.revision);
         assert!(saved.available());
         assert!(saved.work().checks > previous.work().checks);
-        assert_eq!(saved.work().reserved_read_bytes, saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES);
+        assert_eq!(
+            saved.work().reserved_read_bytes,
+            saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES
+        );
         assert!(saved.last_operation() > previous.last_operation());
         assert_eq!(saved.expected().graph().spec().generation, 2);
         let final_label = read_json(&root.0.join("receipt-final.json"));
         assert!(number(&final_label, &["after", "evaluation_revision"]) > minimum);
-        assert!(saved.history_anchor().revision() >= number(&final_label, &["after", "journal_revision"]));
+        assert!(
+            saved.history_anchor().revision()
+                >= number(&final_label, &["after", "journal_revision"])
+        );
         assert_eq!(fs::read(&first_history).unwrap(), saved_history);
         assert_eq!(fs::read(root.0.join("source-1.bin")).unwrap(), saved_source);
         quiescent(&root);
@@ -136,17 +158,35 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
             root.0.join("unused-live.json").display(), root.0.join("unused-inventory.json").display(),
             saved.last_operation() + 1, root.0.join("source-2.bin").display(),
         )).unwrap();
-        custody::admit(&reader.config, &mut loaded, Some(&historical), custody::Mode::Historical).unwrap();
+        custody::admit(
+            &reader.config,
+            &mut loaded,
+            Some(&historical),
+            custody::Mode::Historical,
+        )
+        .unwrap();
         let settings = andon_settings::Settings::read(&accounting).unwrap();
         let expected = FileAndonRecoveryRequirements::new(
-            recovery::requirements(&reader.config, &loaded), settings.config.clone(),
-            settings.windows.clone(), number(&final_label, &["after", "evaluation_revision"]),
-        ).unwrap().require_joint(settings.joint.unwrap()).unwrap();
-        let required = if let Some(prediction) = loaded.generation.required_owned_pre_output_forecast() {
-            FileAndonPredictor::Owned(prediction.clone())
-        } else {
-            FileAndonPredictor::Raw(loaded.generation.required_pre_output_forecast().unwrap().clone())
-        };
+            recovery::requirements(&reader.config, &loaded),
+            settings.config.clone(),
+            settings.windows.clone(),
+            number(&final_label, &["after", "evaluation_revision"]),
+        )
+        .unwrap()
+        .require_joint(settings.joint.unwrap())
+        .unwrap();
+        let required =
+            if let Some(prediction) = loaded.generation.required_owned_pre_output_forecast() {
+                FileAndonPredictor::Owned(prediction.clone())
+            } else {
+                FileAndonPredictor::Raw(
+                    loaded
+                        .generation
+                        .required_pre_output_forecast()
+                        .unwrap()
+                        .clone(),
+                )
+            };
         let history = custody::history(&loaded).unwrap().unwrap();
         let mut cursor =
             FileOversight::begin_open_predictive_mediated_andon_guarded_anchored_with_learned_generation(
@@ -155,7 +195,9 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
                 loaded.recovery_anchor.as_ref().unwrap(),
             ).unwrap().require_recovery_reserve(RecoveryReserve::terminal()).unwrap();
         while cursor.progress().status == FileLearnedRecoveryStatus::Replaying {
-            cursor.advance(cursor.progress().replayed_events, 1).unwrap();
+            cursor
+                .advance(cursor.progress().replayed_events, 1)
+                .unwrap();
         }
         assert_eq!(cursor.progress().status, FileLearnedRecoveryStatus::Ready);
         let (host, roles) = cursor.finish().unwrap();
@@ -173,13 +215,15 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
             assert!(!learned.has_unreported_work);
         }
         assert_eq!(host.inspect().executions, 3);
-        assert_eq!(host.inspect().control.ledger.charged, finished.control.ledger.charged);
+        assert_eq!(
+            host.inspect().control.ledger.charged,
+            finished.control.ledger.charged
+        );
         assert_eq!(host.credibility_report().unwrap().benign_origins, 3);
         assert_eq!(host.credibility_report().unwrap().pending_cases, 0);
         assert!(host.stream_snapshot().unwrap().confirmed.finished());
         assert!(host.mediation_snapshot().unwrap().accepted.is_none());
         assert!(!root.0.join("unused-live.json").exists());
         assert!(!root.0.join("unused-inventory.json").exists());
-
     }
 }

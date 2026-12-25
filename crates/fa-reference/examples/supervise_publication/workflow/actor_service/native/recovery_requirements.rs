@@ -36,7 +36,9 @@ impl Selection {
         Self::read_with(path, config, |schema, value| {
             if schema == "fa.native-historical-policy/1" {
                 if value != Json::Null {
-                    return Err("direct historical policy requires explicitly absent campaigns".into());
+                    return Err(
+                        "direct historical policy requires explicitly absent campaigns".into(),
+                    );
                 }
                 return Ok(None);
             }
@@ -248,7 +250,10 @@ mod tests {
             ),
             DOCUMENT.replace("\"control_sequence\":9", "\"control_sequence\":-1"),
         ] {
-            assert!(Selection::decode_with(changed.as_bytes(), governed_campaigns).is_err(), "{changed}");
+            assert!(
+                Selection::decode_with(changed.as_bytes(), governed_campaigns).is_err(),
+                "{changed}"
+            );
         }
     }
 }

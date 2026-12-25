@@ -123,16 +123,35 @@ fn dispatch(fixture: &mut Fixture, request: u64) -> u64 {
     let inputs = native::inputs(&action, b"original review evidence");
     native::review_existing(&mut host, attempt, request + 100, &inputs);
     let revision = host.revision();
-    let automatic = host.authorize(revision, attempt, &inputs, native::snapshot()).unwrap();
+    let automatic = host
+        .authorize(revision, attempt, &inputs, native::snapshot())
+        .unwrap();
     let revision = host.revision();
     let now = host.inspect().control.ledger.elapsed.unwrap();
-    let pending = host.request_human_approval(
-        revision, request + 1_000, attempt, &inputs, ElapsedTick(now.0 + 30),
-    ).unwrap();
+    let pending = host
+        .request_human_approval(
+            revision,
+            request + 1_000,
+            attempt,
+            &inputs,
+            ElapsedTick(now.0 + 30),
+        )
+        .unwrap();
     let revision = host.revision();
-    let human = fixture.human.approve(&mut host, revision, &pending).unwrap();
+    let human = fixture
+        .human
+        .approve(&mut host, revision, &pending)
+        .unwrap();
     let revision = host.revision();
-    host.dispatch(revision, &automatic, &human, &action, &inputs, native::snapshot()).unwrap();
+    host.dispatch(
+        revision,
+        &automatic,
+        &human,
+        &action,
+        &inputs,
+        native::snapshot(),
+    )
+    .unwrap();
     attempt
 }
 
@@ -141,7 +160,10 @@ fn unknown(fixture: &mut Fixture, request: u64) -> u64 {
     let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
     let revision = host.revision();
     host.reconcile(revision, attempt).unwrap();
-    assert_eq!(host.inspect().control.ledger.stages[&attempt], ActionState::Unknown);
+    assert_eq!(
+        host.inspect().control.ledger.stages[&attempt],
+        ActionState::Unknown
+    );
     attempt
 }
 
@@ -183,10 +205,7 @@ fn abandonment_profile_is_separate_closed_and_numerical_work_is_explicit() {
         selection(MAX_ABANDONMENT_QUERIES + 1, 1, 1),
         selection(1, MAX_ABANDONMENT_OPERATIONS + 1, 1),
         selection(1, 1, MAX_ABANDONMENT_REPLAY_EVENTS + 1),
-        selection(1, 1, 1).replace(
-            "abandon_unknown_requests",
-            "reconcile_existing_receipts",
-        ),
+        selection(1, 1, 1).replace("abandon_unknown_requests", "reconcile_existing_receipts"),
         selection(1, 1, 1).replace("\"operations\":1", "\"operations\":\"1\""),
         selection(1, 1, 1).replacen('{', "{\"clock\":999999,", 1),
         selection(1, 1, 1).replacen('{', "{\"operations\":1,", 1),
@@ -223,11 +242,15 @@ fn abandonment_profile_is_separate_closed_and_numerical_work_is_explicit() {
     assert!(Settings::decode(selected(&only, &duplicate).as_bytes()).is_err());
 }
 
-
 #[test]
 fn authenticated_abandonment_preserves_liability_other_requests_and_original_retry() {
     let mut fixture = fixture(3, 1);
-    fixture.settings.abandonment.as_mut().unwrap().numerical_replay_events = Some(1);
+    fixture
+        .settings
+        .abandonment
+        .as_mut()
+        .unwrap()
+        .numerical_replay_events = Some(1);
     fixture.submit(7);
     let abandoned = unknown(&mut fixture, 7);
     fixture.submit(8);
@@ -240,31 +263,57 @@ fn authenticated_abandonment_preserves_liability_other_requests_and_original_ret
     let plan = fixture.query(&mut service, next(&fixture, 901));
     let command = action(&fixture, &plan, 901);
     assert_eq!(fixture.files(), files);
-    assert_eq!(fixture.driver.supervisor().host().unwrap().inspect(), before);
+    assert_eq!(
+        fixture.driver.supervisor().host().unwrap().inspect(),
+        before
+    );
     assert_eq!(remaining(&service), (2, 1));
 
     let response = fixture.query(&mut service, command.clone());
     known(&response, "abandonment");
     assert_eq!(
-        field(&response, &["result", "value", "knowledge", "value", "stage"]).as_str(),
+        field(
+            &response,
+            &["result", "value", "knowledge", "value", "stage"]
+        )
+        .as_str(),
         Some("irrecoverably_unknown")
     );
     assert_eq!(
-        field(&response, &["result", "value", "knowledge", "value", "charged_units"]).as_str(),
+        field(
+            &response,
+            &["result", "value", "knowledge", "value", "charged_units"]
+        )
+        .as_str(),
         Some(fixture.proposal().units.to_string().as_str())
     );
     let after = fixture.driver.supervisor().host().unwrap().inspect();
     assert_eq!(after.revision, before.revision + 1);
-    assert_eq!(after.control.ledger.stages[&abandoned], ActionState::IrrecoverablyUnknown);
-    assert_eq!(after.control.ledger.stages[&unrelated], before.control.ledger.stages[&unrelated]);
+    assert_eq!(
+        after.control.ledger.stages[&abandoned],
+        ActionState::IrrecoverablyUnknown
+    );
+    assert_eq!(
+        after.control.ledger.stages[&unrelated],
+        before.control.ledger.stages[&unrelated]
+    );
     assert_eq!(after.control.ledger.charged, before.control.ledger.charged);
-    assert_eq!(after.control.ledger.reserved, before.control.ledger.reserved);
+    assert_eq!(
+        after.control.ledger.reserved,
+        before.control.ledger.reserved
+    );
     assert_eq!(after.control.ledger.elapsed, before.control.ledger.elapsed);
     assert_eq!(after.executions, before.executions);
     assert!(after.stop.is_none());
     assert_eq!(remaining(&service), (2, 0));
     assert_eq!(
-        service.active.as_ref().unwrap().abandonment.as_ref().unwrap()
+        service
+            .active
+            .as_ref()
+            .unwrap()
+            .abandonment
+            .as_ref()
+            .unwrap()
             .remaining_numerical_replay_events(),
         Some(1)
     );
@@ -276,12 +325,18 @@ fn authenticated_abandonment_preserves_liability_other_requests_and_original_ret
     let progressed = fixture.driver.supervisor().host().unwrap().inspect();
     let files = fixture.files();
     assert_eq!(fixture.query(&mut service, command.clone()), response);
-    assert_eq!(fixture.driver.supervisor().host().unwrap().inspect(), progressed);
+    assert_eq!(
+        fixture.driver.supervisor().host().unwrap().inspect(),
+        progressed
+    );
     assert_eq!(fixture.files(), files);
     assert_eq!(remaining(&service), (2, 0));
     // A same-grant cached retry must not destroy the later unused snapshot.
     let ticket = fixture.port.submit(10, &fixture.proposal()).unwrap();
-    assert_eq!(fixture.port.poll(&ticket), Knowledge::Pending { request: 10 });
+    assert_eq!(
+        fixture.port.poll(&ticket),
+        Knowledge::Pending { request: 10 }
+    );
     let files = fixture.files();
     let mut changed = command;
     if let ReadArguments::AbandonUnknown { expected, .. } = &mut changed.arguments {
@@ -347,7 +402,6 @@ fn abandonment_authority_does_not_enable_intake_hold_or_unselected_reconciliatio
     assert_eq!(fixture.config.source.status().read_attempts, 0);
 }
 
-
 #[test]
 fn stale_abandonment_and_dispatching_requests_preserve_work_and_liability() {
     let mut original = fixture(4, 2);
@@ -379,12 +433,19 @@ fn stale_abandonment_and_dispatching_requests_preserve_work_and_liability() {
     pending.submit(7);
     let attempt = dispatch(&mut pending, 7);
     let state = pending.driver.supervisor().host().unwrap().inspect();
-    assert_eq!(state.control.ledger.stages[&attempt], ActionState::Dispatching);
+    assert_eq!(
+        state.control.ledger.stages[&attempt],
+        ActionState::Dispatching
+    );
     let files = pending.files();
     let mut other = pending.start();
     let plan = pending.query(&mut other, next(&pending, 904));
     assert_eq!(
-        field(&plan, &["result", "value", "knowledge", "value", "block_reason"]).as_str(),
+        field(
+            &plan,
+            &["result", "value", "knowledge", "value", "block_reason"]
+        )
+        .as_str(),
         Some("not_unknown")
     );
     assert!(field(&plan, &["result", "value", "knowledge", "value", "action"]).is_null());

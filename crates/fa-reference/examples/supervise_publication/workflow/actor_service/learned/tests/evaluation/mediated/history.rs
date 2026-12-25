@@ -26,7 +26,9 @@ fn prepared_kind(root: &Root, joint: bool, hold: bool, predictor: Option<bool>) 
     let mut config = configured(root);
     let path = native::write(root);
     if let Some(owned) = predictor {
-        crate::workflow::actor_service::learned::tests::forecast::install(root, &path, owned, 60_000);
+        crate::workflow::actor_service::learned::tests::forecast::install(
+            root, &path, owned, 60_000,
+        );
     }
     if hold {
         native::provision_response(root, b"hold");

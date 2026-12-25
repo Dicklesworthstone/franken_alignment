@@ -1,8 +1,8 @@
 //! One original narrowing grant and exact target ceiling span native Message,
 //! Message and Finish handoffs. Synthetic weights/helpers test the workflow,
 //! not model quality or a qualified deployment.
-use super::*;
 use super::super::operator_tests as tower;
+use super::*;
 use fa_reference::action::ResolvedTarget;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::client::{
     ReviewClientPhase, ReviewerClient,
@@ -41,7 +41,9 @@ fn operator_profile(root: &Root, actor: &Profile) -> PathBuf {
 }
 
 fn offer(profile: &PeerProfile, request: u64) -> ReviewerClient<UnixStream> {
-    let mut client = profile.connect_client_waiting(request, Duration::from_secs(20)).unwrap();
+    let mut client = profile
+        .connect_client_waiting(request, Duration::from_secs(20))
+        .unwrap();
     let started = Instant::now();
     loop {
         assert!(started.elapsed() < Duration::from_secs(20));
@@ -89,15 +91,29 @@ fn approve(mut client: ReviewerClient<UnixStream>) {
 }
 
 fn next(actor: &Profile, operation: u64, retained_targets: Vec<ResolvedTarget>) -> TowerRequest {
-    let mut request = tower::request(actor, &format!("resident-topology-narrow-plan-{operation}"), Verb::Next);
-    request.arguments = ReadArguments::NarrowingNext { operation, retained_targets };
+    let mut request = tower::request(
+        actor,
+        &format!("resident-topology-narrow-plan-{operation}"),
+        Verb::Next,
+    );
+    request.arguments = ReadArguments::NarrowingNext {
+        operation,
+        retained_targets,
+    };
     request
 }
 
-fn narrow_request(actor: &Profile, operation: u64, state: &FileDeliverySnapshot,
-    retained_targets: Vec<ResolvedTarget>) -> TowerRequest
-{
-    let mut request = tower::request(actor, &format!("narrow-authority-{operation}"), Verb::Narrow);
+fn narrow_request(
+    actor: &Profile,
+    operation: u64,
+    state: &FileDeliverySnapshot,
+    retained_targets: Vec<ResolvedTarget>,
+) -> TowerRequest {
+    let mut request = tower::request(
+        actor,
+        &format!("narrow-authority-{operation}"),
+        Verb::Narrow,
+    );
     request.idempotency_key = Some(operation.to_string());
     request.arguments = ReadArguments::Narrow {
         operation,
@@ -117,15 +133,23 @@ fn run_sequence(retain_successors: bool) {
     let root = Root::new();
     let (mut config, mut entries, peers) = selected(&root, true);
     config.profile.delivery.total = 4096;
-    for entry in &mut entries { entry.actor.reply_ms = 1000; }
+    for entry in &mut entries {
+        entry.actor.reply_ms = 1000;
+    }
     let target = config.profile.delivery.target;
     // Target ceilings bind the exact version, including versions of later
     // Message and Finish releases. Retaining v1 does not silently retain v2.
-    let targets: Vec<_> = (0..3).map(|offset| ResolvedTarget {
-        expected_version: target.expected_version + offset,
-        ..target
-    }).collect();
-    let retained = if retain_successors { targets.clone() } else { vec![target] };
+    let targets: Vec<_> = (0..3)
+        .map(|offset| ResolvedTarget {
+            expected_version: target.expected_version + offset,
+            ..target
+        })
+        .collect();
+    let retained = if retain_successors {
+        targets.clone()
+    } else {
+        vec![target]
+    };
     let reader = Reader::new(&config, &entries[0]);
     let peer_store = reader.store.clone();
     let peer_profile = reader.profile.clone();
@@ -143,8 +167,12 @@ fn run_sequence(retain_successors: bool) {
     let peer = thread::spawn(move || {
         // Keep Rc-backed native recipes inside their owning thread. This is
         // independent read-only replay, never a replacement live supervisor.
-        let replay = recipe::load(&peer_recipe, actor.scope.tenant,
-            peer_profile.delivery.limits.bytes).unwrap();
+        let replay = recipe::load(
+            &peer_recipe,
+            actor.scope.tenant,
+            peer_profile.delivery.limits.bytes,
+        )
+        .unwrap();
         let peer_reader = Reader {
             store: peer_store,
             profile: peer_profile,
@@ -166,20 +194,51 @@ fn run_sequence(retain_successors: bool) {
             let mut socket = tower::connect(&settings);
             let inode = fs::metadata(&settings.socket).unwrap().ino();
             if let Some(original) = original_inode {
-                assert_eq!(inode, original, "native handoff replaced the original listener");
+                assert_eq!(
+                    inode, original,
+                    "native handoff replaced the original listener"
+                );
             } else {
                 original_inode = Some(inode);
             }
             let client = if index == 0 {
                 let numerical = peer_reader.progress(7).numerical.numerical;
-                let plan = tower::exchange(&mut socket,
-                    &next(&actor, OPERATION, peer_retained.clone()), settings.response_bytes);
-                assert_eq!(tower::field(&plan, &["result", "value", "knowledge", "value", "can_narrow"]).as_bool(), Some(true));
+                let plan = tower::exchange(
+                    &mut socket,
+                    &next(&actor, OPERATION, peer_retained.clone()),
+                    settings.response_bytes,
+                );
+                assert_eq!(
+                    tower::field(
+                        &plan,
+                        &["result", "value", "knowledge", "value", "can_narrow"]
+                    )
+                    .as_bool(),
+                    Some(true)
+                );
                 let command = narrow_request(&actor, OPERATION, &before, peer_retained.clone());
                 let response = tower::exchange(&mut socket, &command, settings.response_bytes);
-                assert_eq!(tower::field(&response, &["result", "value", "knowledge", "state"]).as_str(), Some("known"));
-                assert_eq!(tower::field(&response, &["result", "value", "knowledge", "value", "refunded_units"]).as_str(), Some("0"));
-                assert!(tower::field(&response, &["result", "value", "knowledge", "value", "cancelled"]).as_array().unwrap().is_empty());
+                assert_eq!(
+                    tower::field(&response, &["result", "value", "knowledge", "state"]).as_str(),
+                    Some("known")
+                );
+                assert_eq!(
+                    tower::field(
+                        &response,
+                        &["result", "value", "knowledge", "value", "refunded_units"]
+                    )
+                    .as_str(),
+                    Some("0")
+                );
+                assert!(
+                    tower::field(
+                        &response,
+                        &["result", "value", "knowledge", "value", "cancelled"]
+                    )
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+                );
                 let mut narrowed = before.clone();
                 narrowed.revision += 1;
                 narrowed.control.sequence += 1;
@@ -206,23 +265,49 @@ fn run_sequence(retain_successors: bool) {
                 let journal = fs::read(peer_reader.store.join("delivery.bin")).unwrap();
                 let numerical = peer_reader.progress(8).numerical.numerical;
                 let (command, receipt) = recorded.as_ref().unwrap();
-                assert_eq!(&tower::exchange(&mut socket, command, settings.response_bytes), receipt,
-                    "handoff must retain the exact original acknowledgment");
-                let blocked = tower::exchange(&mut socket,
-                    &next(&actor, OPERATION + index as u64, peer_retained.clone()), settings.response_bytes);
+                assert_eq!(
+                    &tower::exchange(&mut socket, command, settings.response_bytes),
+                    receipt,
+                    "handoff must retain the exact original acknowledgment"
+                );
+                let blocked = tower::exchange(
+                    &mut socket,
+                    &next(&actor, OPERATION + index as u64, peer_retained.clone()),
+                    settings.response_bytes,
+                );
                 if index == 1 {
-                    assert_eq!(tower::field(&blocked, &["result", "value", "knowledge", "value", "block_reason"]).as_str(), Some("operation_limit"));
+                    assert_eq!(
+                        tower::field(
+                            &blocked,
+                            &["result", "value", "knowledge", "value", "block_reason"]
+                        )
+                        .as_str(),
+                        Some("operation_limit")
+                    );
                     // Current basis and a new idempotency key cannot replenish
                     // the single spent mutation allowance at a new release.
-                    let command = narrow_request(&actor, OPERATION + 1, &before, peer_retained.clone());
+                    let command =
+                        narrow_request(&actor, OPERATION + 1, &before, peer_retained.clone());
                     let refused = tower::exchange(&mut socket, &command, settings.response_bytes);
-                    assert_eq!(tower::field(&refused, &["envelope", "reason_code"]).as_str(), Some("BudgetExhausted"));
-                    assert_eq!(tower::field(&refused, &["result", "value", "error", "code"]).as_str(), Some("capacity"));
+                    assert_eq!(
+                        tower::field(&refused, &["envelope", "reason_code"]).as_str(),
+                        Some("BudgetExhausted")
+                    );
+                    assert_eq!(
+                        tower::field(&refused, &["result", "value", "error", "code"]).as_str(),
+                        Some("capacity")
+                    );
                 } else {
-                    assert_eq!(tower::field(&blocked, &["envelope", "reason_code"]).as_str(), Some("BudgetExhausted"),
-                        "Finish must retain the same two spent query allowances");
+                    assert_eq!(
+                        tower::field(&blocked, &["envelope", "reason_code"]).as_str(),
+                        Some("BudgetExhausted"),
+                        "Finish must retain the same two spent query allowances"
+                    );
                 }
-                assert_eq!(fs::read(peer_reader.store.join("delivery.bin")).unwrap(), journal);
+                assert_eq!(
+                    fs::read(peer_reader.store.join("delivery.bin")).unwrap(),
+                    journal
+                );
                 assert_eq!(peer_reader.publication(), before);
                 assert_eq!(peer_reader.progress(8).numerical.numerical, numerical);
                 drop(socket);
@@ -236,16 +321,36 @@ fn run_sequence(retain_successors: bool) {
     });
     let mut output = Output::new(&entries);
     let profiles = output.profiles.clone();
-    let result = mediated::run(config, entries, &peers, None, Mode::Create, &custody,
-        || ElapsedTick(1000), &mut output);
+    let result = mediated::run(
+        config,
+        entries,
+        &peers,
+        None,
+        Mode::Create,
+        &custody,
+        || ElapsedTick(1000),
+        &mut output,
+    );
     let packets = peer.join().unwrap();
     let documents = output.documents.clone();
     let replies = output.join();
     let state = reader.stream();
-    assert_eq!(state.publication.control.ceiling.as_ref().unwrap().targets(), retained);
+    assert_eq!(
+        state
+            .publication
+            .control
+            .ceiling
+            .as_ref()
+            .unwrap()
+            .targets(),
+        retained
+    );
     assert_eq!(state.publication.control.ledger.epoch, 0);
     let saved = checkpoint(&root, 1);
-    assert_eq!(saved.history_anchor().revision(), state.publication.revision);
+    assert_eq!(
+        saved.history_anchor().revision(),
+        state.publication.revision
+    );
     assert!(saved.available());
     if retain_successors {
         assert!(result.is_ok(), "{result:?}");
@@ -253,12 +358,23 @@ fn run_sequence(retain_successors: bool) {
         complete(&reader, &replies, &packets);
         assert_eq!(saved.work().checks, 6);
     } else {
-        assert!(result.is_err(), "an excluded successor version cannot continue the resident sequence");
+        assert!(
+            result.is_err(),
+            "an excluded successor version cannot continue the resident sequence"
+        );
         assert_eq!(packets.len(), 1);
         assert_eq!(replies.len(), 2);
         assert!(executed(&replies[0]));
-        assert!(matches!(&replies[1].result, Ok(Knowledge::Known { value: ActorOutcome::NotAdmitted, .. })),
-            "the excluded target must receive a terminal refusal, not await another human");
+        assert!(
+            matches!(
+                &replies[1].result,
+                Ok(Knowledge::Known {
+                    value: ActorOutcome::NotAdmitted,
+                    ..
+                })
+            ),
+            "the excluded target must receive a terminal refusal, not await another human"
+        );
         assert_eq!(documents.len(), 2);
         let Command::Submit { proposal, .. } = decode_command(&documents[1]).unwrap() else {
             panic!("second generated reference changed command kind");
@@ -266,7 +382,10 @@ fn run_sequence(retain_successors: bool) {
         assert_eq!(proposal.target, targets[1]);
         assert_eq!(state.publication.executions, 1);
         assert_eq!(state.publication.payload, b"A");
-        assert_eq!(state.publication.control.ledger.charged, packets[0].action().spec().units);
+        assert_eq!(
+            state.publication.control.ledger.charged,
+            packets[0].action().spec().units
+        );
         assert_eq!(state.publication.control.ledger.reserved, 0);
         assert_eq!(state.confirmed, state.published);
         assert!(!state.confirmed.finished());

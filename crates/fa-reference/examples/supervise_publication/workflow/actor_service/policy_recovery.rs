@@ -70,8 +70,18 @@ where
     F: FnMut() -> ElapsedTick,
 {
     serve_selected(
-        config, actor, reviewer, publication, credibility, profile, requests, generation,
-        Some(operator), Some(governor), prechecks, time,
+        config,
+        actor,
+        reviewer,
+        publication,
+        credibility,
+        profile,
+        requests,
+        generation,
+        Some(operator),
+        Some(governor),
+        prechecks,
+        time,
     )
 }
 
@@ -95,8 +105,18 @@ where
     F: FnMut() -> ElapsedTick,
 {
     serve_selected(
-        config, actor, reviewer, publication, credibility, profile, requests, generation,
-        operator, None, prechecks, time,
+        config,
+        actor,
+        reviewer,
+        publication,
+        credibility,
+        profile,
+        requests,
+        generation,
+        operator,
+        None,
+        prechecks,
+        time,
     )
 }
 
@@ -160,8 +180,11 @@ where
     }
     if let Some(governor) = governor {
         governor.check_host(
-            &config, actor, reviewer,
-            operator.expect("independent promotion operator checked above"), requests,
+            &config,
+            actor,
+            reviewer,
+            operator.expect("independent promotion operator checked above"),
+            requests,
         )?;
     }
     let custody = profile.admit(&config)?;

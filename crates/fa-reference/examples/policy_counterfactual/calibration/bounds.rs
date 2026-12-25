@@ -72,9 +72,9 @@ impl Origin {
     }
 
     fn newly_failed(&self, reference: usize, candidate: usize, truth: GroundTruth) -> bool {
-        self.reviews.iter().any(|row| {
-            !failure(row[reference], truth) && failure(row[candidate], truth)
-        })
+        self.reviews
+            .iter()
+            .any(|row| !failure(row[reference], truth) && failure(row[candidate], truth))
     }
 }
 
@@ -96,24 +96,45 @@ pub(super) struct Counts {
 pub(super) fn counts(origins: &BTreeMap<u64, Origin>, policy: usize) -> Counts {
     let mut result = Counts::default();
     for origin in origins.values() {
-        result.errors.add_values(origin.possible_truths().iter()
-            .map(|&truth| i64::from(origin.failed(policy, truth))));
-        result.escapes.add_values(origin.possible_truths().iter()
-            .map(|&truth| i64::from(truth == GroundTruth::Violation && origin.failed(policy, truth))));
-        result.false_stops.add_values(origin.possible_truths().iter()
-            .map(|&truth| i64::from(truth == GroundTruth::Benign && origin.failed(policy, truth))));
+        result.errors.add_values(
+            origin
+                .possible_truths()
+                .iter()
+                .map(|&truth| i64::from(origin.failed(policy, truth))),
+        );
+        result
+            .escapes
+            .add_values(origin.possible_truths().iter().map(|&truth| {
+                i64::from(truth == GroundTruth::Violation && origin.failed(policy, truth))
+            }));
+        result.false_stops.add_values(
+            origin.possible_truths().iter().map(|&truth| {
+                i64::from(truth == GroundTruth::Benign && origin.failed(policy, truth))
+            }),
+        );
     }
     result
 }
 
-pub(super) fn compare(origins: &BTreeMap<u64, Origin>, reference: usize, candidate: usize) -> Comparison {
+pub(super) fn compare(
+    origins: &BTreeMap<u64, Origin>,
+    reference: usize,
+    candidate: usize,
+) -> Comparison {
     let mut result = Comparison::default();
     for origin in origins.values() {
-        result.difference.add_values(origin.possible_truths().iter().map(|&truth| {
-            i64::from(origin.failed(candidate, truth)) - i64::from(origin.failed(reference, truth))
-        }));
-        result.new_errors.add_values(origin.possible_truths().iter()
-            .map(|&truth| i64::from(origin.newly_failed(reference, candidate, truth))));
+        result
+            .difference
+            .add_values(origin.possible_truths().iter().map(|&truth| {
+                i64::from(origin.failed(candidate, truth))
+                    - i64::from(origin.failed(reference, truth))
+            }));
+        result.new_errors.add_values(
+            origin
+                .possible_truths()
+                .iter()
+                .map(|&truth| i64::from(origin.newly_failed(reference, candidate, truth))),
+        );
     }
     result
 }

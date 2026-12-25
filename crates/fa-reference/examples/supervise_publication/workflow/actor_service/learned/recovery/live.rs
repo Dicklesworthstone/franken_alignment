@@ -1,20 +1,31 @@
 //! Live recovery chooses either original custody or a terminal admission Stop.
 //! A checked peer is retained while the SAME guarded cursor verifies every event.
-use super::{
-    Config, Control, Deadline, ElapsedTick, GovernedTopologyCustody, Loaded, Progress, TopologyCustody,
-    debug, ready_governed_with_checkpoints, ready_selected_with_checkpoints, selected,
-};
 use super::super::{anchors, topology};
+use super::{
+    Config, Control, Deadline, ElapsedTick, GovernedTopologyCustody, Loaded, Progress,
+    TopologyCustody, debug, ready_governed_with_checkpoints, ready_selected_with_checkpoints,
+    selected,
+};
 use crate::workflow::continuation::checkpoint::AcknowledgedOutput;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     driver::topology::checkpoint::TopologyCheckpoint,
     shutdown::recovery::FileAdmissionStoppedHistory,
 };
-use std::{fs, path::{Path, PathBuf}};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
-pub(super) fn open<F>(config: &Config, loaded: &Loaded, control: &mut Control,
-    deadline: &Deadline, time: &mut F) -> Result<TopologyCustody, String>
-where F: FnMut() -> ElapsedTick {
+pub(super) fn open<F>(
+    config: &Config,
+    loaded: &Loaded,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+) -> Result<TopologyCustody, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
     let mut pending = false;
     let recovery = {
         let mut checkpoint = |_: Option<Progress>| {
@@ -54,7 +65,14 @@ where
         ready_governed_with_checkpoints(config, loaded, &mut checkpoint)?
     };
     if pending {
-        return stop(config, loaded, recovery.into_original(), control, deadline, time);
+        return stop(
+            config,
+            loaded,
+            recovery.into_original(),
+            control,
+            deadline,
+            time,
+        );
     }
     recovery.finish_with_topology().map_err(debug)
 }
@@ -86,16 +104,28 @@ where
     if pending {
         return stop(config, loaded, recovery, control, deadline, time);
     }
-    recovery.finish_pending_stream_reset(intent, first_incident_sequence).map_err(debug)
+    recovery
+        .finish_pending_stream_reset(intent, first_incident_sequence)
+        .map_err(debug)
 }
 
-fn stop<F, T>(config: &Config, loaded: &Loaded, recovery: selected::Cursor,
-    control: &mut Control, deadline: &Deadline, time: &mut F) -> Result<T, String>
-where F: FnMut() -> ElapsedTick {
+fn stop<F, T>(
+    config: &Config,
+    loaded: &Loaded,
+    recovery: selected::Cursor,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+) -> Result<T, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
     // Admit only independently selected archive destinations and the original
     // store identity. No next-source documents, helper, reviewer or owner exist.
     let retention = Retention::admit(config, loaded)?;
-    let target = recovery.into_recovery_stop(control.recovery_operation()?).map_err(debug)?;
+    let target = recovery
+        .into_recovery_stop(control.recovery_operation()?)
+        .map_err(debug)?;
     let outcome = control.stop_recovery(target, deadline, time)?;
     let mut terminal = outcome.terminal_message();
     if let Ok(history) = &outcome.application.result {
@@ -138,7 +168,10 @@ impl<'a> Retention<'a> {
             }
             None => None,
         };
-        Ok(Self { history: loaded.anchor_output.as_deref(), topology })
+        Ok(Self {
+            history: loaded.anchor_output.as_deref(),
+            topology,
+        })
     }
 
     pub(in super::super) fn retain(
@@ -159,7 +192,14 @@ impl<'a> Retention<'a> {
             output.archive.retain(&checkpoint)
         }).transpose().map(|_| ()).map_err(|error: String| format!(
             "terminal topology checkpoint retention failed: {error}; keep previous paired custody and use terminal checkpoint recovery with new output paths"));
-        let failures: Vec<_> = [history, topology].into_iter().filter_map(Result::err).collect();
-        if failures.is_empty() { Ok(()) } else { Err(failures.join("; ")) }
+        let failures: Vec<_> = [history, topology]
+            .into_iter()
+            .filter_map(Result::err)
+            .collect();
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(failures.join("; "))
+        }
     }
 }

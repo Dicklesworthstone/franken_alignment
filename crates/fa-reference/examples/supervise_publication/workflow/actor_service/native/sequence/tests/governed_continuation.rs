@@ -3,11 +3,11 @@
 //! quality. Each resumed Message/Finish still uses real helper and peer paths.
 use super::*;
 use crate::workflow::actor_service::learned::anchors as archive;
-use std::fs;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::{
     FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements,
 };
 use fa_reference::action::consequence::gate::containment::session::policy::{Policy, Predicate};
+use std::fs;
 
 const CONTINUED_CHILD_ROOT: &str = "FA_NATIVE_CONTINUED_GOVERNOR_ROOT";
 const CONTINUED_CHILD_TEST: &str = "workflow::actor_service::native::sequence::tests::governor_tests::continuation_tests::independent_continued_governor_process";
@@ -32,7 +32,10 @@ fn independent_continued_governor_process() {
     assert_eq!(number(replay, "max_replay_events"), 4096);
     assert_eq!(number(replay, "events"), 8192);
     assert_eq!(number(replay, "remaining_events"), 8192);
-    write_complete(&root.join("continued.inspected"), b"original governor custody retained");
+    write_complete(
+        &root.join("continued.inspected"),
+        b"original governor custody retained",
+    );
 }
 
 fn continued_child(root: &Root) -> GovernorChild {
@@ -44,7 +47,6 @@ fn continued_child(root: &Root) -> GovernorChild {
             .unwrap(),
     )
 }
-
 
 struct Pending {
     config: Config,
@@ -78,14 +80,21 @@ fn prepared(root: &Root, steps: u64, earlier_generation: bool) -> Pending {
     let reader = Reader::new(&config, &entries[0]);
     let selected = bootstrap::selection(&config, &entries[0].inputs, None).unwrap();
     let (settings, _) = selections(
-        root, &entries[0].actor, std::process::id().checked_add(10_000).unwrap(),
+        root,
+        &entries[0].actor,
+        std::process::id().checked_add(10_000).unwrap(),
     );
     let (mut host, human, governor) = bootstrap::prepare_governed(
-        &config, &entries[0].inputs, selected, settings.campaign_requirement(),
-    ).unwrap();
+        &config,
+        &entries[0].inputs,
+        selected,
+        settings.campaign_requirement(),
+    )
+    .unwrap();
     host.refresh_file_source(host.revision(), &mut config.source, ElapsedTick(1000))
         .unwrap();
-    host.observe_time(host.revision(), ElapsedTick(1000)).unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1000))
+        .unwrap();
     if earlier_generation {
         // Preserve real work predating the selected interrupted intent.
         begin(&mut host, &entries[0].inputs, 6, 4);
@@ -93,15 +102,22 @@ fn prepared(root: &Root, steps: u64, earlier_generation: bool) -> Pending {
     let before_intent = fs::read(config.store.join("delivery.bin")).unwrap();
     begin(&mut host, &entries[0].inputs, 7, steps);
     let numerical = host.decoder_inspection().unwrap().numerical;
-    assert_eq!(numerical.position, steps + if earlier_generation { 4 } else { 0 });
-    assert_eq!(numerical.sampled_draws, steps - 2 + if earlier_generation { 2 } else { 0 });
-    assert_eq!(host.decoder_text_progress(7).unwrap().bytes().unwrap(), b"A");
+    assert_eq!(
+        numerical.position,
+        steps + if earlier_generation { 4 } else { 0 }
+    );
+    assert_eq!(
+        numerical.sampled_draws,
+        steps - 2 + if earlier_generation { 2 } else { 0 }
+    );
+    assert_eq!(
+        host.decoder_text_progress(7).unwrap().bytes().unwrap(),
+        b"A"
+    );
     assert!(
-        crate::workflow::actor_service::native::recovery::select(
-            &host, 91, &entries[0].inputs,
-        )
-        .unwrap()
-        .is_none()
+        crate::workflow::actor_service::native::recovery::select(&host, 91, &entries[0].inputs,)
+            .unwrap()
+            .is_none()
     );
     let anchor = root.0.join("pending.anchor");
     archive::export_acknowledged(&host.history_anchor().unwrap(), &anchor).unwrap();
@@ -112,7 +128,15 @@ fn prepared(root: &Root, steps: u64, earlier_generation: bool) -> Pending {
     drop(human);
     drop(host);
     config.programs = fixture::native_programs_at_epoch(root, 1);
-    Pending { config, entries, reviewer, reader, anchor, before, before_intent }
+    Pending {
+        config,
+        entries,
+        reviewer,
+        reader,
+        anchor,
+        before,
+        before_intent,
+    }
 }
 
 fn history(root: &Root, pending: &Pending, operator: &operator::Selection) -> anchors::Selection {
@@ -131,7 +155,9 @@ fn history(root: &Root, pending: &Pending, operator: &operator::Selection) -> an
         .1
         .admit_mode(
             &pending.config,
-            &pending.entries.iter()
+            &pending
+                .entries
+                .iter()
                 .map(|entry| (&entry.actor, entry.precheck.as_ref()))
                 .collect::<Vec<_>>(),
             &pending.reviewer,
@@ -146,7 +172,12 @@ fn chosen(
     root: &Root,
     pending: &Pending,
     pid: u32,
-) -> (live_governor::Settings, operator::Selection, FileRecoveryRequirements, anchors::Selection) {
+) -> (
+    live_governor::Settings,
+    operator::Selection,
+    FileRecoveryRequirements,
+    anchors::Selection,
+) {
     let (governor, operator) = selections(root, &pending.entries[0].actor, pid);
     let requirements = FileRecoveryRequirements {
         guards: FileGuardSet {
@@ -240,7 +271,10 @@ fn run_pending(steps: u64, earlier_generation: bool, singleton: bool, approve: b
     for (index, (packet, response)) in packets.iter().zip(&replies).enumerate() {
         assert!(sessions.insert(packet.binding().session));
         assert_eq!(packet.views().len(), 2);
-        assert_eq!(packet.action().spec().policy_epoch, pending.before.control.ledger.epoch + 1);
+        assert_eq!(
+            packet.action().spec().policy_epoch,
+            pending.before.control.ledger.epoch + 1
+        );
         assert_eq!(executed(response), approve);
         let frame = ReleaseFrame::decode(&packet.action().spec().payload).unwrap();
         assert_eq!(frame.prior_messages(), vec!["A"; index].as_slice());
@@ -251,12 +285,24 @@ fn run_pending(steps: u64, earlier_generation: bool, singleton: bool, approve: b
         }
     }
     let current = pending.reader.stream();
-    assert_eq!(current.publication.executions, if approve { count as u64 } else { 0 });
+    assert_eq!(
+        current.publication.executions,
+        if approve { count as u64 } else { 0 }
+    );
     assert_eq!(
         current.publication.payload,
-        if !approve { b"".as_slice() } else if singleton { b"A".as_slice() } else { b"AA".as_slice() }
+        if !approve {
+            b"".as_slice()
+        } else if singleton {
+            b"A".as_slice()
+        } else {
+            b"AA".as_slice()
+        }
     );
-    assert_eq!(current.publication.control.ledger.epoch, pending.before.control.ledger.epoch + 1);
+    assert_eq!(
+        current.publication.control.ledger.epoch,
+        pending.before.control.ledger.epoch + 1
+    );
     assert_eq!(current.publication.control.ledger.charged, charged);
     assert_eq!(current.publication.control.ledger.reserved, 0);
     assert!(current.publication.stop.is_none());
@@ -310,28 +356,48 @@ fn governed_continuation_rejects_changed_intent_and_later_generation_collisions_
             }
         }
         let (governor, operator, requirements, history) = chosen(
-        &root, &pending, std::process::id().checked_add(10_000).unwrap(),
-    );
+            &root,
+            &pending,
+            std::process::id().checked_add(10_000).unwrap(),
+        );
         let before = pending.reader.progress(7);
         let old_anchor = fs::read(&pending.anchor).unwrap();
         fs::remove_file(pending.config.source.path()).unwrap();
         let mut output = Output::new(&pending.entries);
         let profiles = output.profiles.clone();
         let error = run_with_governed_continuation(
-            pending.config, pending.entries, &pending.reviewer, None, &operator,
-            &history, &governor, &requirements, || ElapsedTick(1001), &mut output,
+            pending.config,
+            pending.entries,
+            &pending.reviewer,
+            None,
+            &operator,
+            &history,
+            &governor,
+            &requirements,
+            || ElapsedTick(1001),
+            &mut output,
         )
         .unwrap_err();
         assert!(
-            error.contains(if fault == 2 { "already exists" } else { "original text intent" }),
+            error.contains(if fault == 2 {
+                "already exists"
+            } else {
+                "original text intent"
+            }),
             "{error}"
         );
         assert!(output.documents.is_empty());
         assert!(output.join().is_empty());
         let current = pending.reader.progress(7);
         assert_eq!(current.publication.revision, pending.before.revision + 1);
-        assert_eq!(current.publication.control.ledger.epoch, pending.before.control.ledger.epoch + 1);
-        assert_eq!(current.publication.control.ledger.elapsed, pending.before.control.ledger.elapsed);
+        assert_eq!(
+            current.publication.control.ledger.epoch,
+            pending.before.control.ledger.epoch + 1
+        );
+        assert_eq!(
+            current.publication.control.ledger.elapsed,
+            pending.before.control.ledger.elapsed
+        );
         assert_eq!(current.text.command(), before.text.command());
         assert_eq!(current.text.generation_revision(), 3);
         assert_eq!(current.numerical.numerical, before.numerical.numerical);
@@ -340,7 +406,9 @@ fn governed_continuation_rejects_changed_intent_and_later_generation_collisions_
         assert!(current.publication.stop.is_none());
         pending.reader.no_generation(8);
         assert_eq!(
-            archive::load(history.output_path().unwrap()).unwrap().revision(),
+            archive::load(history.output_path().unwrap())
+                .unwrap()
+                .revision(),
             current.publication.revision
         );
         assert_eq!(fs::read(&pending.anchor).unwrap(), old_anchor);
@@ -353,15 +421,25 @@ fn governed_continuation_loses_source_without_resuming_inference_or_publishing()
     let root = Root::new();
     let pending = prepared(&root, 3, false);
     let (governor, operator, requirements, history) = chosen(
-        &root, &pending, std::process::id().checked_add(10_000).unwrap(),
+        &root,
+        &pending,
+        std::process::id().checked_add(10_000).unwrap(),
     );
     let before = pending.reader.progress(7);
     fs::remove_file(pending.config.source.path()).unwrap();
     let mut output = Output::new(&pending.entries);
     let profiles = output.profiles.clone();
     let error = run_with_governed_continuation(
-        pending.config, pending.entries, &pending.reviewer, None, &operator,
-        &history, &governor, &requirements, || ElapsedTick(1001), &mut output,
+        pending.config,
+        pending.entries,
+        &pending.reviewer,
+        None,
+        &operator,
+        &history,
+        &governor,
+        &requirements,
+        || ElapsedTick(1001),
+        &mut output,
     )
     .unwrap_err();
     assert!(!error.is_empty());
@@ -376,7 +454,9 @@ fn governed_continuation_loses_source_without_resuming_inference_or_publishing()
     assert!(current.publication.stop.is_some());
     pending.reader.no_generation(8);
     assert_eq!(
-        archive::load(history.output_path().unwrap()).unwrap().revision(),
+        archive::load(history.output_path().unwrap())
+            .unwrap()
+            .revision(),
         current.publication.revision
     );
     closed(&profiles, &pending.reviewer);
@@ -388,8 +468,10 @@ fn governed_continuation_stop_wins_before_during_and_after_original_replay() {
         let root = Root::new();
         let pending = prepared(&root, 3, false);
         let (governor, operator, requirements, history) = chosen(
-        &root, &pending, std::process::id().checked_add(10_000).unwrap(),
-    );
+            &root,
+            &pending,
+            std::process::id().checked_add(10_000).unwrap(),
+        );
         let before = pending.reader.progress(7);
         let canonical = fs::read(pending.reader.store.join("delivery.bin")).unwrap();
         let old_anchor = fs::read(&pending.anchor).unwrap();
@@ -405,8 +487,14 @@ fn governed_continuation_stop_wins_before_during_and_after_original_replay() {
         let mut controller = None;
         let mut calls = 0;
         let error = run_with_governed_continuation(
-            pending.config, pending.entries, &pending.reviewer, None, &operator,
-            &history, &governor, &requirements,
+            pending.config,
+            pending.entries,
+            &pending.reviewer,
+            None,
+            &operator,
+            &history,
+            &governor,
+            &requirements,
             || {
                 if calls == stop_at {
                     assert_eq!(
@@ -433,8 +521,14 @@ fn governed_continuation_stop_wins_before_during_and_after_original_replay() {
             &mut output,
         )
         .unwrap_err();
-        assert!(error.starts_with("native admission Stop acknowledged at revision"), "{error}");
-        let receipt = controller.expect("replay reached the selected boundary").join().unwrap();
+        assert!(
+            error.starts_with("native admission Stop acknowledged at revision"),
+            "{error}"
+        );
+        let receipt = controller
+            .expect("replay reached the selected boundary")
+            .join()
+            .unwrap();
         assert!(receipt.acknowledged());
         assert_eq!(receipt.binding.operation, 91);
         assert!(output.documents.is_empty());
@@ -444,12 +538,17 @@ fn governed_continuation_stop_wins_before_during_and_after_original_replay() {
         assert_eq!(current.text.command(), before.text.command());
         assert_eq!(current.text.generation_revision(), 3);
         assert_eq!(current.numerical.numerical, before.numerical.numerical);
-        assert_eq!(current.publication.control.ledger.elapsed, pending.before.control.ledger.elapsed);
+        assert_eq!(
+            current.publication.control.ledger.elapsed,
+            pending.before.control.ledger.elapsed
+        );
         assert_eq!(current.publication.executions, 0);
         assert_eq!(current.publication.control.ledger.charged, 0);
         pending.reader.no_generation(8);
         assert_eq!(
-            archive::load(history.output_path().unwrap()).unwrap().revision(),
+            archive::load(history.output_path().unwrap())
+                .unwrap()
+                .revision(),
             current.publication.revision
         );
         assert_eq!(fs::read(&pending.anchor).unwrap(), old_anchor);
@@ -462,17 +561,30 @@ fn governed_continuation_refuses_a_rolled_back_store_before_fencing_or_source_wo
     let root = Root::new();
     let pending = prepared(&root, 3, false);
     let (governor, operator, requirements, history) = chosen(
-        &root, &pending, std::process::id().checked_add(10_000).unwrap(),
+        &root,
+        &pending,
+        std::process::id().checked_add(10_000).unwrap(),
     );
     let canonical = pending.reader.store.join("delivery.bin");
     fs::write(&canonical, &pending.before_intent).unwrap();
     fs::remove_file(pending.config.source.path()).unwrap();
     let mut output = Output::new(&pending.entries);
     let profiles = output.profiles.clone();
-    assert!(run_with_governed_continuation(
-        pending.config, pending.entries, &pending.reviewer, None, &operator,
-        &history, &governor, &requirements, || ElapsedTick(1001), &mut output,
-    ).is_err());
+    assert!(
+        run_with_governed_continuation(
+            pending.config,
+            pending.entries,
+            &pending.reviewer,
+            None,
+            &operator,
+            &history,
+            &governor,
+            &requirements,
+            || ElapsedTick(1001),
+            &mut output,
+        )
+        .is_err()
+    );
     assert_eq!(fs::read(canonical).unwrap(), pending.before_intent);
     assert!(!history.output_path().unwrap().exists());
     assert!(output.documents.is_empty());
@@ -485,7 +597,9 @@ fn governed_continuation_reserves_delayed_publication_inputs_before_the_recovery
     let root = Root::new();
     let pending = prepared(&root, 3, false);
     let (governor, operator, requirements, history) = chosen(
-        &root, &pending, std::process::id().checked_add(10_000).unwrap(),
+        &root,
+        &pending,
+        std::process::id().checked_add(10_000).unwrap(),
     );
     let output_path = history.output_path().unwrap();
     let publication = PublicationProfile::decode(format!(
@@ -493,16 +607,32 @@ fn governed_continuation_reserves_delayed_publication_inputs_before_the_recovery
         root.0.display(), output_path.display(),
     ).as_bytes()).unwrap();
     let canonical = fs::read(pending.reader.store.join("delivery.bin")).unwrap();
-    let profiles = pending.entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
+    let profiles = pending
+        .entries
+        .iter()
+        .map(|entry| entry.actor.clone())
+        .collect::<Vec<_>>();
     let mut output = Vec::new();
     let error = run_with_governed_continuation(
-        pending.config, pending.entries, &pending.reviewer, Some(&publication), &operator,
-        &history, &governor, &requirements, || panic!("aliased delayed witness acquired a clock"), &mut output,
-    ).unwrap_err();
+        pending.config,
+        pending.entries,
+        &pending.reviewer,
+        Some(&publication),
+        &operator,
+        &history,
+        &governor,
+        &requirements,
+        || panic!("aliased delayed witness acquired a clock"),
+        &mut output,
+    )
+    .unwrap_err();
     assert!(error.contains("history custody overlaps"), "{error}");
     assert!(output.is_empty());
     assert!(!output_path.exists());
-    assert_eq!(fs::read(pending.reader.store.join("delivery.bin")).unwrap(), canonical);
+    assert_eq!(
+        fs::read(pending.reader.store.join("delivery.bin")).unwrap(),
+        canonical
+    );
     closed(&profiles, &pending.reviewer);
 }
 
@@ -512,15 +642,24 @@ fn governed_continuation_refuses_incomplete_or_changed_contract_before_the_origi
         let root = Root::new();
         let pending = prepared(&root, 3, false);
         let (governor, operator, mut requirements, history) = chosen(
-            &root, &pending, std::process::id().checked_add(10_000).unwrap(),
+            &root,
+            &pending,
+            std::process::id().checked_add(10_000).unwrap(),
         );
         match fault {
             0 => requirements.guards.campaigns = None,
-            1 => requirements.guards.campaigns.as_mut().unwrap().max_campaigns += 1,
-            2 => requirements.effective_policy = Policy::new(
-                1,
-                vec![Predicate::PayloadAtMost(1)],
-            ).unwrap(),
+            1 => {
+                requirements
+                    .guards
+                    .campaigns
+                    .as_mut()
+                    .unwrap()
+                    .max_campaigns += 1
+            }
+            2 => {
+                requirements.effective_policy =
+                    Policy::new(1, vec![Predicate::PayloadAtMost(1)]).unwrap()
+            }
             3 => requirements.minimum.journal_revision += 1,
             4 => requirements.minimum.control_sequence += 1,
             5 => requirements.minimum.authority_epoch += 1,
@@ -534,20 +673,41 @@ fn governed_continuation_refuses_incomplete_or_changed_contract_before_the_origi
         let before = pending.reader.progress(7);
         let mut output = Output::new(&pending.entries);
         let profiles = output.profiles.clone();
-        assert!(run_with_governed_continuation(
-            pending.config, pending.entries, &pending.reviewer, None, &operator,
-            &history, &governor, &requirements, || ElapsedTick(1001), &mut output,
-        ).is_err(), "accepted incomplete governed contract {fault}");
+        assert!(
+            run_with_governed_continuation(
+                pending.config,
+                pending.entries,
+                &pending.reviewer,
+                None,
+                &operator,
+                &history,
+                &governor,
+                &requirements,
+                || ElapsedTick(1001),
+                &mut output,
+            )
+            .is_err(),
+            "accepted incomplete governed contract {fault}"
+        );
         assert!(output.documents.is_empty());
         assert!(output.join().is_empty());
-        assert_eq!(fs::read(pending.reader.store.join("delivery.bin")).unwrap(), canonical);
-        assert_eq!(fs::read(staged).unwrap(), b"preserve original governed staging");
+        assert_eq!(
+            fs::read(pending.reader.store.join("delivery.bin")).unwrap(),
+            canonical
+        );
+        assert_eq!(
+            fs::read(staged).unwrap(),
+            b"preserve original governed staging"
+        );
         assert_eq!(fs::read(&pending.anchor).unwrap(), old_anchor);
         assert!(!history.output_path().unwrap().exists());
         let current = pending.reader.progress(7);
         assert_eq!(current.publication, before.publication);
         assert_eq!(current.text.command(), before.text.command());
-        assert_eq!(current.text.generation_revision(), before.text.generation_revision());
+        assert_eq!(
+            current.text.generation_revision(),
+            before.text.generation_revision()
+        );
         assert_eq!(current.text.bytes().unwrap(), before.text.bytes().unwrap());
         assert_eq!(current.numerical.numerical, before.numerical.numerical);
         assert!(!governor.socket.exists());
@@ -562,7 +722,9 @@ fn governed_continuation_deadline_before_or_at_ready_leaves_the_original_owner_u
         let root = Root::new();
         let pending = prepared(&root, 3, false);
         let (governor, operator, requirements, history) = chosen(
-            &root, &pending, std::process::id().checked_add(10_000).unwrap(),
+            &root,
+            &pending,
+            std::process::id().checked_add(10_000).unwrap(),
         );
         let canonical = fs::read(pending.reader.store.join("delivery.bin")).unwrap();
         let total = usize::try_from(pending.before.revision).unwrap();
@@ -570,18 +732,30 @@ fn governed_continuation_deadline_before_or_at_ready_leaves_the_original_owner_u
         let mut calls = 0;
         let mut output = Output::new(&pending.entries);
         let profiles = output.profiles.clone();
-        assert!(run_with_governed_continuation(
-            pending.config, pending.entries, &pending.reviewer, None, &operator,
-            &history, &governor, &requirements,
-            || {
-                let current = calls;
-                calls += 1;
-                ElapsedTick(if current == expires { 16_001 } else { 1001 })
-            },
-            &mut output,
-        ).is_err());
+        assert!(
+            run_with_governed_continuation(
+                pending.config,
+                pending.entries,
+                &pending.reviewer,
+                None,
+                &operator,
+                &history,
+                &governor,
+                &requirements,
+                || {
+                    let current = calls;
+                    calls += 1;
+                    ElapsedTick(if current == expires { 16_001 } else { 1001 })
+                },
+                &mut output,
+            )
+            .is_err()
+        );
         assert_eq!(calls, expires + 1);
-        assert_eq!(fs::read(pending.reader.store.join("delivery.bin")).unwrap(), canonical);
+        assert_eq!(
+            fs::read(pending.reader.store.join("delivery.bin")).unwrap(),
+            canonical
+        );
         assert!(!history.output_path().unwrap().exists());
         assert!(!governor.socket.exists());
         assert!(!operator.settings.socket.exists());

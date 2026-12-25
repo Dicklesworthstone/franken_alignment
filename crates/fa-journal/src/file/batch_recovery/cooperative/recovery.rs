@@ -42,7 +42,13 @@ impl FileJournal {
         events: Vec<Event>,
         batch_limits: BatchLimits,
     ) -> Result<FileBatchInspection, Error> {
-        begin(path.as_ref(), history, Journal::new(identity, limits)?, events, batch_limits)
+        begin(
+            path.as_ref(),
+            history,
+            Journal::new(identity, limits)?,
+            events,
+            batch_limits,
+        )
     }
 
     /// Explicit independently selected v2 profile. The complete reserve and
@@ -57,36 +63,67 @@ impl FileJournal {
         events: Vec<Event>,
         batch_limits: BatchLimits,
     ) -> Result<FileBatchInspection, Error> {
-        begin(path.as_ref(), history,
-            Journal::new_with_recovery_reserve(identity, limits, reserve)?, events, batch_limits)
+        begin(
+            path.as_ref(),
+            history,
+            Journal::new_with_recovery_reserve(identity, limits, reserve)?,
+            events,
+            batch_limits,
+        )
     }
 }
 
-fn begin(path: &Path, history: HistoryAnchor, initial: Journal, events: Vec<Event>,
-    limits: BatchLimits) -> Result<FileBatchInspection, Error>
-{
+fn begin(
+    path: &Path,
+    history: HistoryAnchor,
+    initial: Journal,
+    events: Vec<Event>,
+    limits: BatchLimits,
+) -> Result<FileBatchInspection, Error> {
     history.check_context(&initial)?;
     admit_batch(&events, limits)?;
     let anchor = BatchAnchor {
-        identity: initial.identity(), head: history.head(), encoded_len: history.encoded_len(),
+        identity: initial.identity(),
+        head: history.head(),
+        encoded_len: history.encoded_len(),
     };
     let directory = parent_directory(path)?;
     let file = OpenOptions::new().read(true).write(true).open(path)?;
     lock(&file)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a regular journal file").into());
+        return Err(
+            io::Error::new(io::ErrorKind::InvalidInput, "not a regular journal file").into(),
+        );
     }
     let extent = metadata.len();
-    if extent > initial.limits.max_total_bytes { return Err(crate::Error::Limit.into()); }
-    if extent < anchor.encoded_len { return Err(crate::Error::BehindAnchor.into()); }
+    if extent > initial.limits.max_total_bytes {
+        return Err(crate::Error::Limit.into());
+    }
+    if extent < anchor.encoded_len {
+        return Err(crate::Error::BehindAnchor.into());
+    }
     let replay = initial.replay_cursor_anchored(file.take(anchor.encoded_len), history)?;
     Ok(FileBatchInspection {
-        replay: Some(replay), file: None,
-        origin: InspectionOrigin::Recovery { minimum: anchor.head, extent, directory, matched: None },
-        candidate: None, retain_candidate: true, anchor, events, limits,
-        covered: 0, prepared: 0, records: Vec::new(), compared: 0,
-        stage: BatchInspectionStatus::ReplayPrefix, failed: false,
+        replay: Some(replay),
+        file: None,
+        origin: InspectionOrigin::Recovery {
+            minimum: anchor.head,
+            extent,
+            directory,
+            matched: None,
+        },
+        candidate: None,
+        retain_candidate: true,
+        anchor,
+        events,
+        limits,
+        covered: 0,
+        prepared: 0,
+        records: Vec::new(),
+        compared: 0,
+        stage: BatchInspectionStatus::ReplayPrefix,
+        failed: false,
         total: BatchInspectionWork::default(),
     })
 }

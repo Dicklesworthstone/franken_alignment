@@ -1,9 +1,9 @@
 //! Compare the two endpoints of an independently anchored history in one replay.
 use super::{
-    Error, FileSituation, FileSituationAttempt, FileSituationBasis, FileSituationForecast, FileSituationOrigin,
-    FileSituationReplay, FileSituationReplayProgress, FileSituationReplayStatus,
-    FileSituationSummary, JournalError, Knowledge, MAX_SITUATION_PAGE_ATTEMPTS,
-    MAX_SITUATION_REPLAY_EVENTS,
+    Error, FileSituation, FileSituationAttempt, FileSituationBasis, FileSituationForecast,
+    FileSituationOrigin, FileSituationReplay, FileSituationReplayProgress,
+    FileSituationReplayStatus, FileSituationSummary, JournalError, Knowledge,
+    MAX_SITUATION_PAGE_ATTEMPTS, MAX_SITUATION_REPLAY_EVENTS,
 };
 use std::collections::BTreeMap;
 
@@ -49,23 +49,33 @@ pub struct FileSituationChangesPage {
 
 impl FileSituationChanges {
     /// Empty comparisons still return both cuts, including forecast-only changes.
-    pub fn page(&self, offset: usize, limit: usize)
-        -> Result<Knowledge<FileSituationChangesPage, FileSituationChangesBasis>, JournalError>
-    {
-        if limit == 0 { return Err(Error::InvalidInput.into()); }
-        if limit > MAX_SITUATION_PAGE_ATTEMPTS { return Err(Error::Limit.into()); }
+    pub fn page(
+        &self,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Knowledge<FileSituationChangesPage, FileSituationChangesBasis>, JournalError> {
+        if limit == 0 {
+            return Err(Error::InvalidInput.into());
+        }
+        if limit > MAX_SITUATION_PAGE_ATTEMPTS {
+            return Err(Error::Limit.into());
+        }
         if offset > self.attempts.len() || (offset == self.attempts.len() && offset != 0) {
             return Err(Error::Binding.into());
         }
         let end = offset.saturating_add(limit).min(self.attempts.len());
         Ok(Knowledge::Known {
-            basis: FileSituationChangesBasis { before: self.before_basis, after: self.after_basis },
+            basis: FileSituationChangesBasis {
+                before: self.before_basis,
+                after: self.after_basis,
+            },
             value: FileSituationChangesPage {
                 before_summary: self.before_summary,
                 after_summary: self.after_summary,
                 before_forecast: self.before_forecast.clone(),
                 after_forecast: self.after_forecast.clone(),
-                changed_attempts: self.attempts.len(), offset,
+                changed_attempts: self.attempts.len(),
+                offset,
                 enumeration_complete: end == self.attempts.len(),
                 changes: self.attempts[offset..end].to_vec(),
             },
@@ -139,14 +149,27 @@ impl FileSituationChangesReplay {
         let before = self.before.ok_or(Error::Incomplete)?;
         let mut endpoints = BTreeMap::new();
         for row in before.attempts {
-            endpoints.insert(row.attempt, FileSituationAttemptChange { before: Some(row), after: None });
+            endpoints.insert(
+                row.attempt,
+                FileSituationAttemptChange {
+                    before: Some(row),
+                    after: None,
+                },
+            );
         }
         for row in after.attempts {
-            endpoints.entry(row.attempt)
-                .or_insert(FileSituationAttemptChange { before: None, after: None })
+            endpoints
+                .entry(row.attempt)
+                .or_insert(FileSituationAttemptChange {
+                    before: None,
+                    after: None,
+                })
                 .after = Some(row);
         }
-        let attempts = endpoints.into_values().filter(|row| row.before != row.after).collect();
+        let attempts = endpoints
+            .into_values()
+            .filter(|row| row.before != row.after)
+            .collect();
         Ok(FileSituationChanges {
             before_basis: before.basis,
             after_basis: after.basis,

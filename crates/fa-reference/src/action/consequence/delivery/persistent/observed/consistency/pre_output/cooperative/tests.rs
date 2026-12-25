@@ -227,7 +227,10 @@ fn assert_same_prediction(left: &LearnedPrediction, right: &LearnedPrediction) {
     assert_eq!(left.outcome(), right.outcome());
     assert_eq!(left.work(), right.work());
     let (left, right) = (left.view(), right.view());
-    assert_eq!(left.source().encode().unwrap(), right.source().encode().unwrap());
+    assert_eq!(
+        left.source().encode().unwrap(),
+        right.source().encode().unwrap()
+    );
     assert_eq!(left.source().report(), right.source().report());
     assert_eq!(left.revision(), right.revision());
     assert_eq!(left.materialized_values(), right.materialized_values());
@@ -235,8 +238,10 @@ fn assert_same_prediction(left: &LearnedPrediction, right: &LearnedPrediction) {
     assert_eq!(groups, right.refined_groups().collect::<Vec<_>>());
     for group in groups {
         for channel in 0..left.source().channels(group).unwrap() {
-            assert_eq!(left.interval(group, channel).unwrap().map(f32::to_bits),
-                right.interval(group, channel).unwrap().map(f32::to_bits));
+            assert_eq!(
+                left.interval(group, channel).unwrap().map(f32::to_bits),
+                right.interval(group, channel).unwrap().map(f32::to_bits)
+            );
         }
     }
 }
@@ -253,7 +258,10 @@ fn raw_and_owned_quanta_preserve_original_samples_journal_bytes_and_lifetime_wor
             let mut run = original.cooperative();
             assert_eq!(disk(&host), before); // Conversion is not a transaction.
             if let Run::Owned(run) = &run {
-                assert_same_prediction(run.forecast_report().prediction().unwrap(), run.prediction());
+                assert_same_prediction(
+                    run.forecast_report().prediction().unwrap(),
+                    run.prediction(),
+                );
             }
             while run.numerical().status.is_active() {
                 let prior = host.learned_generation_inspection().unwrap().numerical;

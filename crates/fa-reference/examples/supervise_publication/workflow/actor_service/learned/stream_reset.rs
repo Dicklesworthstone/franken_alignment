@@ -1,8 +1,8 @@
 //! Complete one independently specified original stream-reset intent before its
 //! recovery Fence. No new numerical checkpoint, reset intent, clock observation or publication is issued.
 use super::{
-    Config, Control, Deadline, Duration, ElapsedTick, FileOversight, Instant, Loaded,
-    PeerProfile, anchors, checked, debug, fields, plus, recipe, recovery, topology,
+    Config, Control, Deadline, Duration, ElapsedTick, FileOversight, Instant, Loaded, PeerProfile,
+    anchors, checked, debug, fields, plus, recipe, recovery, topology,
 };
 use crate::config::read_regular;
 use crate::workflow::continuation::checkpoint::AcknowledgedOutput;
@@ -59,7 +59,10 @@ fn arguments(args: &[String]) -> Result<(Vec<String>, Option<PathBuf>), String> 
         let flag = args[at].as_str();
         if !matches!(
             flag,
-            "--history-anchor" | "--retain-history-anchor" | "--stop-profile" | "--topology-profile"
+            "--history-anchor"
+                | "--retain-history-anchor"
+                | "--stop-profile"
+                | "--topology-profile"
         ) || !seen.insert(flag)
         {
             return Err(USAGE.into());
@@ -127,7 +130,12 @@ where
     options.admit(&config, &mut loaded, true)?;
     // Admit historical source custody plus its output destination. This does
     // not invoke selection.next, bind a source, or read any next-source files.
-    topology::admit(&config, &mut loaded, topology_profile.as_deref(), topology::Mode::Live)?;
+    topology::admit(
+        &config,
+        &mut loaded,
+        topology_profile.as_deref(),
+        topology::Mode::Live,
+    )?;
     check_selection(&loaded)?;
     deadline.check(time())?;
     let peers = stop_profile.as_deref().map(PeerProfile::read).transpose()?;
@@ -151,10 +159,17 @@ where
 /// selected owned prompt-audit profile admits predictive reset completion.
 fn check_selection(loaded: &Loaded) -> Result<(), String> {
     if loaded.generation.required_pre_output_forecast().is_some()
-        || (loaded.generation.required_owned_pre_output_forecast().is_some()
-            && !loaded.generation.requires_owned_forecast_stream_restart_audit())
+        || (loaded
+            .generation
+            .required_owned_pre_output_forecast()
+            .is_some()
+            && !loaded
+                .generation
+                .requires_owned_forecast_stream_restart_audit())
     {
-        return Err("predictive stream-reset recovery requires the owned prompt-audit reset recipe".into());
+        return Err(
+            "predictive stream-reset recovery requires the owned prompt-audit reset recipe".into(),
+        );
     }
     if loaded.generation.text_stream_profile().is_none() {
         return Err("stream-reset recovery requires the original learned text stream".into());
@@ -166,15 +181,23 @@ fn check_selection(loaded: &Loaded) -> Result<(), String> {
     }
     if let Some(selected) = loaded.topology.as_ref() {
         let topology::Selection::Recover { selection, history } = selected else {
-            return Err("topology creation inputs cannot complete a historical stream reset".into());
+            return Err(
+                "topology creation inputs cannot complete a historical stream reset".into(),
+            );
         };
         let saved = history.checkpoint()
             .ok_or("stream-reset recovery requires an exact v2 topology checkpoint; manual source minima cannot establish custody")?;
         if saved.history_anchor() != anchor {
-            return Err("stream-reset source checkpoint and input history anchor describe different cuts".into());
+            return Err(
+                "stream-reset source checkpoint and input history anchor describe different cuts"
+                    .into(),
+            );
         }
         if selection.acknowledged_output().is_none() {
-            return Err("stream-reset topology recovery requires a new retained topology checkpoint output".into());
+            return Err(
+                "stream-reset topology recovery requires a new retained topology checkpoint output"
+                    .into(),
+            );
         }
     }
     Ok(())
@@ -315,7 +338,8 @@ fn report(
     let generation = host.learned_generation_inspection().map_err(debug)?;
     let usage = host.learned_recovery_usage().map_err(debug)?;
     let actor = host.actor_snapshot().map_err(debug)?;
-    let source_retained = source_retained.map_or("null", |retained| if retained { "true" } else { "false" });
+    let source_retained =
+        source_retained.map_or("null", |retained| if retained { "true" } else { "false" });
     // Only fixed labels and bounded original numeric observations reach stdout.
     // Counters are decimal strings, preserving the entire u64 range.
     let text = format!(
@@ -371,40 +395,74 @@ pub(super) struct SourceRetention<'a> {
 impl<'a> SourceRetention<'a> {
     fn admit(config: &Config, loaded: &'a Loaded) -> Result<Option<Self>, String> {
         anchors::check_checkpoint_outputs(config, loaded)?;
-        let Some(topology::Selection::Recover { selection, history }) = loaded.topology.as_ref() else {
+        let Some(topology::Selection::Recover { selection, history }) = loaded.topology.as_ref()
+        else {
             return Ok(None);
         };
-        let saved = history.checkpoint().ok_or("missing exact stream-reset source checkpoint")?;
-        let path = selection.acknowledged_output().ok_or("missing new stream-reset source output")?;
+        let saved = history
+            .checkpoint()
+            .ok_or("missing exact stream-reset source checkpoint")?;
+        let path = selection
+            .acknowledged_output()
+            .ok_or("missing new stream-reset source output")?;
         let archive = AcknowledgedOutput::admit(config, path)?;
         if loaded.anchor_output.as_deref() == Some(archive.path()) {
-            return Err("history anchor and topology checkpoint outputs must be distinct new files".into());
+            return Err(
+                "history anchor and topology checkpoint outputs must be distinct new files".into(),
+            );
         }
         let identity = fs::canonicalize(&config.store).map_err(debug)?;
-        Ok(Some(Self { saved, archive, identity }))
+        Ok(Some(Self {
+            saved,
+            archive,
+            identity,
+        }))
     }
 
     fn retain(&self, host: &FileOversight, request: &Request) -> Result<(), String> {
-        let successor = self.saved.after_learned_stream_reset(host,
-            &request.intent, request.first_incident_sequence).map_err(debug)?;
+        let successor = self
+            .saved
+            .after_learned_stream_reset(host, &request.intent, request.first_incident_sequence)
+            .map_err(debug)?;
         self.archive.retain(&successor)
     }
 
-    pub(super) fn retain_stop(&self, config: &Config, loaded: &Loaded,
-        stopped: &FileAdmissionStoppedHistory, request: &Request,
+    pub(super) fn retain_stop(
+        &self,
+        config: &Config,
+        loaded: &Loaded,
+        stopped: &FileAdmissionStoppedHistory,
+        request: &Request,
     ) -> Result<(), String> {
-        let history = loaded.anchor_output.as_deref().ok_or_else(|| "missing new retained history output".to_owned())
+        let history = loaded
+            .anchor_output
+            .as_deref()
+            .ok_or_else(|| "missing new retained history output".to_owned())
             .and_then(|path| anchors::export_acknowledged(stopped.history_anchor(), path))
             .map_err(|error| format!("history anchor retention failed: {error}"));
-        let topology = self.saved.after_stream_reset_admission_stop(&config.profile,
-            &self.identity, stopped, &request.intent, request.first_incident_sequence)
-            .map_err(debug).and_then(|saved| self.archive.retain(&saved))
+        let topology = self
+            .saved
+            .after_stream_reset_admission_stop(
+                &config.profile,
+                &self.identity,
+                stopped,
+                &request.intent,
+                request.first_incident_sequence,
+            )
+            .map_err(debug)
+            .and_then(|saved| self.archive.retain(&saved))
             .map_err(|error| format!("terminal topology checkpoint retention failed: {error}"));
-        let failures: Vec<_> = [history, topology].into_iter().filter_map(Result::err).collect();
-        if failures.is_empty() { Ok(()) } else {
+        let failures: Vec<_> = [history, topology]
+            .into_iter()
+            .filter_map(Result::err)
+            .collect();
+        if failures.is_empty() {
+            Ok(())
+        } else {
             Err(format!(
                 "{}; preserve previous paired custody, canonical stopped history, and the Stop receipt; use --recover-stopped-stream-reset with the exact reset request and recorded Stop operation, paired inputs and new output paths",
-                failures.join("; ")))
+                failures.join("; ")
+            ))
         }
     }
 }

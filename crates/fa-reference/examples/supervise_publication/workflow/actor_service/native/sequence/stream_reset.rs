@@ -21,7 +21,10 @@ pub(super) fn check_selection(
 ) -> Result<(), String> {
     live_reset::check_selection(mode.reset(), None, selected, has_topology)?;
     if let Some(checkpoint) = mode.reset()
-        && (checkpoint == 0 || has_topology || has_governor || has_requirements
+        && (checkpoint == 0
+            || has_topology
+            || has_governor
+            || has_requirements
             || credibility.is_some()
             || history.and_then(anchors::Selection::input).is_none()
             || history.and_then(anchors::Selection::output_path).is_none())
@@ -59,8 +62,15 @@ where
 {
     let (control, reviewer, deadline) = controls;
     let Some(operation) = control.stream_reset_opportunity(
-        driver, config, saved, reviewer, deadline, entry.actor.poll_ms, time,
-    )? else {
+        driver,
+        config,
+        saved,
+        reviewer,
+        deadline,
+        entry.actor.poll_ms,
+        time,
+    )?
+    else {
         return Ok(false);
     };
     if let Some(selected) = &entry.precheck {
@@ -68,7 +78,12 @@ where
         super::super::super::precheck::check_owner_epoch(&selected.settings, &host)?;
     }
     continuation::start_after_reset(
-        driver, config, &entry.inputs, saved, operation,
-        (control, reviewer, deadline), time,
+        driver,
+        config,
+        &entry.inputs,
+        saved,
+        operation,
+        (control, reviewer, deadline),
+        time,
     )
 }

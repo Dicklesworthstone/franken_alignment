@@ -1,7 +1,7 @@
 //! Explicit per-request disclosure custody for one finite ordinary Tower schedule.
 //! All rows and their aggregate allowances are admitted before the first owner.
 //! A null row selects no bootstrap, source capture, cache or disclosure.
-use super::super::{governor, operator, Config, FileSupervisedDriver, PeerProfile, Profile};
+use super::super::{Config, FileSupervisedDriver, PeerProfile, Profile, governor, operator};
 use super::Settings;
 use crate::config::{debug, read_regular};
 use fa_reference::strict_json::{self, Json, Limits};
@@ -31,9 +31,7 @@ impl Schedule {
         inputs.extend(entries.iter().filter_map(|(_, path)| path.clone()));
         let entries = entries
             .into_iter()
-            .map(|(request, path)| {
-                Ok((request, path.as_deref().map(Settings::read).transpose()?))
-            })
+            .map(|(request, path)| Ok((request, path.as_deref().map(Settings::read).transpose()?)))
             .collect::<Result<Vec<_>, String>>()?;
         let selected = Self { entries, inputs };
         selected.check_limits()?;
@@ -64,10 +62,16 @@ impl Schedule {
         topology: Option<&super::super::super::continuation::creation::topology::Selection>,
     ) -> Result<(), String> {
         self.check_host(config, actor, reviewer, requests, Some(operator), topology)?;
-        let paths = self.inputs.iter().map(PathBuf::as_path).chain(
-            self.entries.iter().filter_map(|(_, row)|
-                row.as_ref().map(Settings::socket_path)),
-        ).collect::<Vec<_>>();
+        let paths = self
+            .inputs
+            .iter()
+            .map(PathBuf::as_path)
+            .chain(
+                self.entries
+                    .iter()
+                    .filter_map(|(_, row)| row.as_ref().map(Settings::socket_path)),
+            )
+            .collect::<Vec<_>>();
         governor.check_custody_paths(&paths)
     }
 
@@ -83,7 +87,12 @@ impl Schedule {
         operator: Option<&operator::Settings>,
         topology: Option<&super::super::super::continuation::creation::topology::Selection>,
     ) -> Result<(), String> {
-        if !self.entries.iter().map(|(key, _)| *key).eq(requests.iter().copied()) {
+        if !self
+            .entries
+            .iter()
+            .map(|(key, _)| *key)
+            .eq(requests.iter().copied())
+        {
             return Err("precheck schedule keys must exactly match the request schedule".into());
         }
         self.check_limits()?;
@@ -95,14 +104,19 @@ impl Schedule {
         let mut reserve_socket = |path: &Path| -> Result<(), String> {
             let path = resolve_path(path)?;
             if path.starts_with(&store) || !sockets.insert(path) {
-                return Err("scheduled service sockets must be distinct and outside the authority store".into());
+                return Err(
+                    "scheduled service sockets must be distinct and outside the authority store"
+                        .into(),
+                );
             }
             Ok(())
         };
         reserve_socket(&actor.socket)?;
         for &request in requests {
             reserve_socket(&reviewer.socket(request))?;
-            reserve_socket(&super::super::super::control::socket_path(reviewer, request))?;
+            reserve_socket(&super::super::super::control::socket_path(
+                reviewer, request,
+            ))?;
         }
         if let Some(settings) = operator {
             reserve_socket(&settings.socket)?;
@@ -136,12 +150,18 @@ impl Schedule {
 }
 
 fn decode(bytes: &[u8], requests: &[u64]) -> Result<Vec<(u64, Option<PathBuf>)>, String> {
-    let mut fields = Fields::new(strict_json::parse(bytes, Limits {
-        max_bytes: SCHEDULE_BYTES,
-        max_depth: 4,
-        max_items: 1024,
-        max_string_bytes: 4096,
-    }).map_err(debug)?)?;
+    let mut fields = Fields::new(
+        strict_json::parse(
+            bytes,
+            Limits {
+                max_bytes: SCHEDULE_BYTES,
+                max_depth: 4,
+                max_items: 1024,
+                max_string_bytes: 4096,
+            },
+        )
+        .map_err(debug)?,
+    )?;
     if fields.take("schema")?.as_str() != Some("fa.actor-precheck-schedule/1") {
         return Err("unsupported precheck schedule schema".into());
     }
@@ -149,7 +169,8 @@ fn decode(bytes: &[u8], requests: &[u64]) -> Result<Vec<(u64, Option<PathBuf>)>,
         return Err("precheck schedule entries must be an array".into());
     };
     fields.end()?;
-    if rows.is_empty() || rows.len() > FileSupervisedDriver::MAX_REQUEST_SEQUENCE
+    if rows.is_empty()
+        || rows.len() > FileSupervisedDriver::MAX_REQUEST_SEQUENCE
         || rows.len() != requests.len()
     {
         return Err("precheck schedule must explicitly select all 1..=64 request keys".into());
@@ -159,7 +180,9 @@ fn decode(bytes: &[u8], requests: &[u64]) -> Result<Vec<(u64, Option<PathBuf>)>,
     let mut seen = BTreeSet::new();
     for (row, &expected) in rows.into_iter().zip(requests) {
         let mut fields = Fields::new(row)?;
-        let request = fields.take("request")?.as_u64()
+        let request = fields
+            .take("request")?
+            .as_u64()
             .ok_or("precheck schedule request must be an unsigned integer")?;
         if request == 0 || request != expected || !seen.insert(request) {
             return Err("precheck schedule keys must exactly match the request schedule".into());
@@ -168,12 +191,16 @@ fn decode(bytes: &[u8], requests: &[u64]) -> Result<Vec<(u64, Option<PathBuf>)>,
             Json::Null => None,
             Json::String(value) => {
                 let path = PathBuf::from(value);
-                if !path.is_absolute() || path.file_name().is_none()
+                if !path.is_absolute()
+                    || path.file_name().is_none()
                     || path.as_os_str().as_encoded_bytes().contains(&0)
-                    || path.components().any(|part|
-                        !matches!(part, Component::RootDir | Component::Normal(_)))
+                    || path
+                        .components()
+                        .any(|part| !matches!(part, Component::RootDir | Component::Normal(_)))
                 {
-                    return Err("precheck profile paths must be absolute normalized file paths".into());
+                    return Err(
+                        "precheck profile paths must be absolute normalized file paths".into(),
+                    );
                 }
                 Some(path)
             }
@@ -194,11 +221,16 @@ impl Fields {
         }
     }
     fn take(&mut self, name: &str) -> Result<Json, String> {
-        self.0.remove(name).ok_or_else(|| format!("missing precheck schedule field {name}"))
+        self.0
+            .remove(name)
+            .ok_or_else(|| format!("missing precheck schedule field {name}"))
     }
     fn end(self) -> Result<(), String> {
-        if self.0.is_empty() { Ok(()) }
-        else { Err("unknown precheck schedule field".into()) }
+        if self.0.is_empty() {
+            Ok(())
+        } else {
+            Err("unknown precheck schedule field".into())
+        }
     }
 }
 
@@ -215,8 +247,12 @@ fn resolve_path(path: &Path) -> Result<PathBuf, String> {
                 return Ok(canonical);
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                suffix.push(ancestor.file_name()
-                    .ok_or("scheduled path needs an existing ancestor")?.to_os_string());
+                suffix.push(
+                    ancestor
+                        .file_name()
+                        .ok_or("scheduled path needs an existing ancestor")?
+                        .to_os_string(),
+                );
                 if !ancestor.pop() {
                     return Err("scheduled path needs an existing ancestor".into());
                 }

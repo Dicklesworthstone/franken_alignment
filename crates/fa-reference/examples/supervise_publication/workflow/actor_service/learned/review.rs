@@ -1,8 +1,10 @@
 //! A fixed original native sidecar sequence, preserving numerical custody to handoff.
-use super::{Config, Loaded, Deadline, ElapsedTick, FileSupervisedDriver, FileHumanReviewer,
-    debug, plus, refresh};
-use super::ingress::{self, Intake};
 use super::super::super::control::Control;
+use super::ingress::{self, Intake};
+use super::{
+    Config, Deadline, ElapsedTick, FileHumanReviewer, FileSupervisedDriver, Loaded, debug, plus,
+    refresh,
+};
 use crate::publication::PreparedPublication;
 use fa_reference::action::consequence::activation::monitor::learned::model::KvTap;
 use fa_reference::action::consequence::delivery::persistent::observed::{
@@ -46,7 +48,11 @@ pub(super) fn reserved_successors(loaded: &Loaded, operations: usize) -> usize {
     );
     (1..=ceiling)
         .rev()
-        .find(|count| native.check_limits(&loaded.native_limits, count + 1).is_ok())
+        .find(|count| {
+            native
+                .check_limits(&loaded.native_limits, count + 1)
+                .is_ok()
+        })
         .unwrap_or(0)
 }
 
@@ -137,10 +143,16 @@ where
             .native
             .as_ref()
             .ok_or("no independently admitted native model roster")?;
-        let total = rounds.len().checked_add(successors)
+        let total = rounds
+            .len()
+            .checked_add(successors)
             .ok_or("learned successor roster reservation overflow")?;
-        if total > fa_reference::action::consequence::oversight::sidecar::MAX_SIDECAR_REFINEMENT_ROUNDS {
-            return Err("learned successor roster inventory exceeds the original round bound".into());
+        if total
+            > fa_reference::action::consequence::oversight::sidecar::MAX_SIDECAR_REFINEMENT_ROUNDS
+        {
+            return Err(
+                "learned successor roster inventory exceeds the original round bound".into(),
+            );
         }
         native.check_limits(&loaded.native_limits, total)?;
         let make_members = || {
@@ -182,7 +194,8 @@ where
         // Every original helper owner is constructed before the first ballot.
         // A later Hold may select only one of these already paid, fixed owners;
         // no response-dependent recipe, model, probe or replacement is loaded.
-        let successors = (0..successors).map(|_| make_members())
+        let successors = (0..successors)
+            .map(|_| make_members())
             .collect::<Result<Vec<_>, _>>()?;
         let launch = FileNativeDriverLaunch {
             journal_revision: host.revision(),
@@ -204,125 +217,334 @@ where
         driver.start_native_learned_sequence_with_convening(launch, snapshot, now, successors)
     };
     started.map_err(|error| {
-            let error = *error;
-            (error.driver, debug(error.error))
-        })
+        let error = *error;
+        (error.driver, debug(error.error))
+    })
 }
 
 #[cfg(test)]
-pub(super) fn run<F>(driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
-    reviewer: &FileHumanReviewer, control: &mut Control, deadline: &Deadline, time: &mut F) -> Reviewed
-where F: FnMut() -> ElapsedTick {
+pub(super) fn run<F>(
+    driver: FileSupervisedDriver,
+    config: &mut Config,
+    loaded: &Loaded,
+    reviewer: &FileHumanReviewer,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+) -> Reviewed
+where
+    F: FnMut() -> ElapsedTick,
+{
     if loaded.process.is_some() {
         return super::process::run(driver, config, loaded, reviewer, control, deadline, time);
     }
-    run_serviced(driver, config, loaded, reviewer, control, deadline, time, &mut None)
+    run_serviced(
+        driver, config, loaded, reviewer, control, deadline, time, &mut None,
+    )
 }
 
-pub(super) fn run_checked<F>(driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
-    reviewer: &FileHumanReviewer, control: &mut Control, deadline: &Deadline, time: &mut F,
-    publication: Option<&PreparedPublication<'_>>) -> Reviewed
-where F: FnMut() -> ElapsedTick {
-    run_serviced_checked(driver, config, loaded, reviewer, control, deadline, time, &mut None, publication)
+pub(super) fn run_checked<F>(
+    driver: FileSupervisedDriver,
+    config: &mut Config,
+    loaded: &Loaded,
+    reviewer: &FileHumanReviewer,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+    publication: Option<&PreparedPublication<'_>>,
+) -> Reviewed
+where
+    F: FnMut() -> ElapsedTick,
+{
+    run_serviced_checked(
+        driver,
+        config,
+        loaded,
+        reviewer,
+        control,
+        deadline,
+        time,
+        &mut None,
+        publication,
+    )
 }
 
 #[cfg(test)]
-pub(super) fn run_serviced<F>(driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
-    reviewer: &FileHumanReviewer, control: &mut Control, deadline: &Deadline, time: &mut F,
-    intake: &mut Option<Intake>) -> Reviewed
-where F: FnMut() -> ElapsedTick {
-    run_serviced_checked(driver, config, loaded, reviewer, control, deadline, time, intake, None)
+pub(super) fn run_serviced<F>(
+    driver: FileSupervisedDriver,
+    config: &mut Config,
+    loaded: &Loaded,
+    reviewer: &FileHumanReviewer,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+    intake: &mut Option<Intake>,
+) -> Reviewed
+where
+    F: FnMut() -> ElapsedTick,
+{
+    run_serviced_checked(
+        driver, config, loaded, reviewer, control, deadline, time, intake, None,
+    )
 }
 
-pub(super) fn run_serviced_checked<F>(driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
-    reviewer: &FileHumanReviewer, control: &mut Control, deadline: &Deadline, time: &mut F,
-    intake: &mut Option<Intake>, publication: Option<&PreparedPublication<'_>>) -> Reviewed
-where F: FnMut() -> ElapsedTick {
-    run_serviced_checked_with_credential(driver, config, loaded, reviewer, control,
-        deadline, time, intake, publication, None)
+pub(super) fn run_serviced_checked<F>(
+    driver: FileSupervisedDriver,
+    config: &mut Config,
+    loaded: &Loaded,
+    reviewer: &FileHumanReviewer,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+    intake: &mut Option<Intake>,
+    publication: Option<&PreparedPublication<'_>>,
+) -> Reviewed
+where
+    F: FnMut() -> ElapsedTick,
+{
+    run_serviced_checked_with_credential(
+        driver,
+        config,
+        loaded,
+        reviewer,
+        control,
+        deadline,
+        time,
+        intake,
+        publication,
+        None,
+    )
 }
 
-pub(super) fn run_serviced_checked_with_credential<F>(driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
-    reviewer: &FileHumanReviewer, control: &mut Control, deadline: &Deadline, time: &mut F,
-    intake: &mut Option<Intake>, publication: Option<&PreparedPublication<'_>>,
-    credential: Option<&FileCredentialPermit>) -> Reviewed
-where F: FnMut() -> ElapsedTick {
-    run_serviced_checked_with_operator(driver, config, loaded, reviewer, control,
-        deadline, time, intake, publication, credential, &mut None)
+pub(super) fn run_serviced_checked_with_credential<F>(
+    driver: FileSupervisedDriver,
+    config: &mut Config,
+    loaded: &Loaded,
+    reviewer: &FileHumanReviewer,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+    intake: &mut Option<Intake>,
+    publication: Option<&PreparedPublication<'_>>,
+    credential: Option<&FileCredentialPermit>,
+) -> Reviewed
+where
+    F: FnMut() -> ElapsedTick,
+{
+    run_serviced_checked_with_operator(
+        driver,
+        config,
+        loaded,
+        reviewer,
+        control,
+        deadline,
+        time,
+        intake,
+        publication,
+        credential,
+        &mut None,
+    )
 }
 
-pub(super) fn run_serviced_checked_with_operator<F>(driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
-    reviewer: &FileHumanReviewer, control: &mut Control, deadline: &Deadline, time: &mut F,
-    intake: &mut Option<Intake>, publication: Option<&PreparedPublication<'_>>,
-    credential: Option<&FileCredentialPermit>, operator: &mut Option<super::operator::Service>) -> Reviewed
-where F: FnMut() -> ElapsedTick {
-    run_serviced_checked_with_services(driver, config, loaded, reviewer, control, deadline,
-        time, intake, publication, credential, operator, None)
+pub(super) fn run_serviced_checked_with_operator<F>(
+    driver: FileSupervisedDriver,
+    config: &mut Config,
+    loaded: &Loaded,
+    reviewer: &FileHumanReviewer,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+    intake: &mut Option<Intake>,
+    publication: Option<&PreparedPublication<'_>>,
+    credential: Option<&FileCredentialPermit>,
+    operator: &mut Option<super::operator::Service>,
+) -> Reviewed
+where
+    F: FnMut() -> ElapsedTick,
+{
+    run_serviced_checked_with_services(
+        driver,
+        config,
+        loaded,
+        reviewer,
+        control,
+        deadline,
+        time,
+        intake,
+        publication,
+        credential,
+        operator,
+        None,
+    )
 }
 
-pub(super) fn run_serviced_checked_with_services<F>(mut driver: FileSupervisedDriver, config: &mut Config, loaded: &Loaded,
-    reviewer: &FileHumanReviewer, control: &mut Control, deadline: &Deadline, time: &mut F,
-    intake: &mut Option<Intake>, publication: Option<&PreparedPublication<'_>>,
-    credential: Option<&FileCredentialPermit>, operator: &mut Option<super::operator::Service>,
-    mut evaluator: Option<&mut super::super::evaluator::Service>) -> Reviewed
-where F: FnMut() -> ElapsedTick {
+pub(super) fn run_serviced_checked_with_services<F>(
+    mut driver: FileSupervisedDriver,
+    config: &mut Config,
+    loaded: &Loaded,
+    reviewer: &FileHumanReviewer,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+    intake: &mut Option<Intake>,
+    publication: Option<&PreparedPublication<'_>>,
+    credential: Option<&FileCredentialPermit>,
+    operator: &mut Option<super::operator::Service>,
+    mut evaluator: Option<&mut super::super::evaluator::Service>,
+) -> Reviewed
+where
+    F: FnMut() -> ElapsedTick,
+{
     if loaded.publication.is_some() != publication.is_some() {
-        return Reviewed { driver, history: None, process: None, stop_requested: false,
-            failure: Some("learned review requires its original selected publication source".into()) };
+        return Reviewed {
+            driver,
+            history: None,
+            process: None,
+            stop_requested: false,
+            failure: Some(
+                "learned review requires its original selected publication source".into(),
+            ),
+        };
     }
     if loaded.process.is_some() {
-        return super::process::run_serviced_checked_with_services(driver, config, loaded, reviewer,
-            control, deadline, time, intake, publication, credential, operator, evaluator);
+        return super::process::run_serviced_checked_with_services(
+            driver,
+            config,
+            loaded,
+            reviewer,
+            control,
+            deadline,
+            time,
+            intake,
+            publication,
+            credential,
+            operator,
+            evaluator,
+        );
     }
     match control.checkpoint(&mut driver, reviewer, deadline, time) {
-        Ok(false) => {},
-        result => return Reviewed { driver, history: None, process: None,
-            stop_requested: matches!(result, Ok(true)), failure: result.err() },
+        Ok(false) => {}
+        result => {
+            return Reviewed {
+                driver,
+                history: None,
+                process: None,
+                stop_requested: matches!(result, Ok(true)),
+                failure: result.err(),
+            };
+        }
     }
     super::operator::checkpoint_driver(operator, &mut driver);
     match control.native_stop(&mut driver, time) {
-        Ok(false) => {},
-        result => return Reviewed { driver, history: None, process: None,
-            stop_requested: matches!(result, Ok(true)), failure: result.err() },
+        Ok(false) => {}
+        result => {
+            return Reviewed {
+                driver,
+                history: None,
+                process: None,
+                stop_requested: matches!(result, Ok(true)),
+                failure: result.err(),
+            };
+        }
     }
     if let Some(service) = evaluator.as_deref_mut() {
         service.checkpoint_driver(&mut driver);
     }
     match ingress::observe(intake, driver.supervisor_mut()) {
-        Ok(false) => {},
-        result => return Reviewed { driver, history: None, process: None,
-            stop_requested: false, failure: result.err() },
+        Ok(false) => {}
+        result => {
+            return Reviewed {
+                driver,
+                history: None,
+                process: None,
+                stop_requested: false,
+                failure: result.err(),
+            };
+        }
     }
-    let remaining = operator.as_ref()
+    let remaining = operator
+        .as_ref()
         .map_or(0, super::operator::Service::remaining_convene_operations);
     let successors = reserved_successors(loaded, remaining);
     let run = match start_with_successors(driver, config, loaded, deadline, time, successors) {
-        Ok(run) => run, Err((driver, error)) => return Reviewed {
-            driver, history: None, process: None, stop_requested: false, failure: Some(error) },
+        Ok(run) => run,
+        Err((driver, error)) => {
+            return Reviewed {
+                driver,
+                history: None,
+                process: None,
+                stop_requested: false,
+                failure: Some(error),
+            };
+        }
     };
-    run_started_with_services(run, config, loaded, reviewer, control, deadline, time,
-        intake, publication, credential, operator, evaluator)
+    run_started_with_services(
+        run,
+        config,
+        loaded,
+        reviewer,
+        control,
+        deadline,
+        time,
+        intake,
+        publication,
+        credential,
+        operator,
+        evaluator,
+    )
 }
 
 /// Drive the same original owner from initial startup through every explicitly
 /// selected successor, keeping all native reservations and work in one wrapper.
-pub(super) fn run_started<F>(run: FileNativeSupervisedDriver, config: &mut Config,
-    loaded: &Loaded, reviewer: &FileHumanReviewer, control: &mut Control,
-    deadline: &Deadline, time: &mut F, intake: &mut Option<Intake>,
-    publication: Option<&PreparedPublication<'_>>, credential: Option<&FileCredentialPermit>,
-    operator: &mut Option<super::operator::Service>) -> Reviewed
-where F: FnMut() -> ElapsedTick {
-    run_started_with_services(run, config, loaded, reviewer, control, deadline, time,
-        intake, publication, credential, operator, None)
+pub(super) fn run_started<F>(
+    run: FileNativeSupervisedDriver,
+    config: &mut Config,
+    loaded: &Loaded,
+    reviewer: &FileHumanReviewer,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+    intake: &mut Option<Intake>,
+    publication: Option<&PreparedPublication<'_>>,
+    credential: Option<&FileCredentialPermit>,
+    operator: &mut Option<super::operator::Service>,
+) -> Reviewed
+where
+    F: FnMut() -> ElapsedTick,
+{
+    run_started_with_services(
+        run,
+        config,
+        loaded,
+        reviewer,
+        control,
+        deadline,
+        time,
+        intake,
+        publication,
+        credential,
+        operator,
+        None,
+    )
 }
 
-pub(super) fn run_started_with_services<F>(mut run: FileNativeSupervisedDriver, config: &mut Config,
-    loaded: &Loaded, reviewer: &FileHumanReviewer, control: &mut Control,
-    deadline: &Deadline, time: &mut F, intake: &mut Option<Intake>,
-    publication: Option<&PreparedPublication<'_>>, credential: Option<&FileCredentialPermit>,
+pub(super) fn run_started_with_services<F>(
+    mut run: FileNativeSupervisedDriver,
+    config: &mut Config,
+    loaded: &Loaded,
+    reviewer: &FileHumanReviewer,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+    intake: &mut Option<Intake>,
+    publication: Option<&PreparedPublication<'_>>,
+    credential: Option<&FileCredentialPermit>,
     operator: &mut Option<super::operator::Service>,
-    mut evaluator: Option<&mut super::super::evaluator::Service>) -> Reviewed
-where F: FnMut() -> ElapsedTick {
+    mut evaluator: Option<&mut super::super::evaluator::Service>,
+) -> Reviewed
+where
+    F: FnMut() -> ElapsedTick,
+{
     let mut stop_requested = false;
     let result = (|| {
         loop {
@@ -335,7 +557,14 @@ where F: FnMut() -> ElapsedTick {
                 break;
             }
             super::operator::checkpoint_supervisor(operator, run.supervisor_mut());
-            if run.supervisor().host().map_err(debug)?.inspect().stop.is_some() {
+            if run
+                .supervisor()
+                .host()
+                .map_err(debug)?
+                .inspect()
+                .stop
+                .is_some()
+            {
                 stop_requested = true;
                 // Retire the original numerical/process owner before handing
                 // its driver to native stop cleanup. Cancel is a journal no-op
@@ -353,10 +582,27 @@ where F: FnMut() -> ElapsedTick {
                 break;
             }
             if run.review().status() != NativeReviewStatus::Running {
-                if continue_held(&mut run, config, control, deadline, time, intake,
-                    operator, evaluator.as_deref_mut(), &mut stop_requested)?
-                    || reserved_convening::continue_held(&mut run, config, control, deadline,
-                        time, intake, operator, evaluator.as_deref_mut(), &mut stop_requested)? {
+                if continue_held(
+                    &mut run,
+                    config,
+                    control,
+                    deadline,
+                    time,
+                    intake,
+                    operator,
+                    evaluator.as_deref_mut(),
+                    &mut stop_requested,
+                )? || reserved_convening::continue_held(
+                    &mut run,
+                    config,
+                    control,
+                    deadline,
+                    time,
+                    intake,
+                    operator,
+                    evaluator.as_deref_mut(),
+                    &mut stop_requested,
+                )? {
                     continue;
                 }
                 break;
@@ -364,7 +610,9 @@ where F: FnMut() -> ElapsedTick {
             // Waiting for an explicit successor spends no numerical quantum.
             // The SAME original sequence owns the cumulative poll ceiling.
             if run.review().polls() >= loaded.native_limits.polls {
-                return Err("original native sidecar review exhausted its finite poll budget".into());
+                return Err(
+                    "original native sidecar review exhausted its finite poll budget".into(),
+                );
             }
             let round = run.review().round().round;
             let before = run
@@ -373,24 +621,58 @@ where F: FnMut() -> ElapsedTick {
                 .get(&round)
                 .map(|record| (record.members.clone(), record.workers.clone()));
             match publication {
-                Some(publication) => { publication.step_native_learned_with_credential(&mut run,
-                    &mut config.source, time, None, credential)?; }
-                None => { match credential {
-                    Some(credential) => run.step_from_policy_file_with_credential(&mut config.source, &mut *time, None, credential),
-                    None => run.step_from_policy_file(&mut config.source, &mut *time, None),
-                }.result.map_err(debug)?; }
+                Some(publication) => {
+                    publication.step_native_learned_with_credential(
+                        &mut run,
+                        &mut config.source,
+                        time,
+                        None,
+                        credential,
+                    )?;
+                }
+                None => {
+                    match credential {
+                        Some(credential) => run.step_from_policy_file_with_credential(
+                            &mut config.source,
+                            &mut *time,
+                            None,
+                            credential,
+                        ),
+                        None => run.step_from_policy_file(&mut config.source, &mut *time, None),
+                    }
+                    .result
+                    .map_err(debug)?;
+                }
             }
-            let after = run.review().records().get(&round)
+            let after = run
+                .review()
+                .records()
+                .get(&round)
                 .map(|record| (record.members.clone(), record.workers.clone()));
             if run.review().status() == NativeReviewStatus::Running && before == after {
                 let stopped = if intake.is_some() || operator.is_some() || evaluator.is_some() {
-                    wait_for_phase_serviced(&mut run, control, config.timing.poll_ms, deadline, time,
-                        intake, operator, evaluator.as_deref_mut())?
-                } else { wait_for_phase(&mut run, control, config.timing.poll_ms, deadline, time)? };
-                if stopped { stop_requested = true; break; }
+                    wait_for_phase_serviced(
+                        &mut run,
+                        control,
+                        config.timing.poll_ms,
+                        deadline,
+                        time,
+                        intake,
+                        operator,
+                        evaluator.as_deref_mut(),
+                    )?
+                } else {
+                    wait_for_phase(&mut run, control, config.timing.poll_ms, deadline, time)?
+                };
+                if stopped {
+                    stop_requested = true;
+                    break;
+                }
                 // Request-local cancellation may retire the review while the
                 // wait correctly reports that no run-wide Stop was received.
-                if run.review().status() != NativeReviewStatus::Running { break; }
+                if run.review().status() != NativeReviewStatus::Running {
+                    break;
+                }
             }
         }
         if run.review().status() == NativeReviewStatus::Running {
@@ -422,20 +704,38 @@ where F: FnMut() -> ElapsedTick {
             Err(error) => failure = Some(error),
         }
     }
-    Reviewed { driver, history: Some(handoff.review), process: None, stop_requested, failure }
+    Reviewed {
+        driver,
+        history: Some(handoff.review),
+        process: None,
+        stop_requested,
+        failure,
+    }
 }
 
 /// Retain the original native owner while an independently admitted operator
 /// selects its next UNUSED roster. Nothing can replace models, input, windows,
 /// numerical allowances or the invocation deadline after seeing the Hold.
-fn continue_held<F>(run: &mut FileNativeSupervisedDriver, config: &mut Config,
-    control: &mut Control, deadline: &Deadline, time: &mut F,
-    intake: &mut Option<Intake>, operator: &mut Option<super::operator::Service>,
+fn continue_held<F>(
+    run: &mut FileNativeSupervisedDriver,
+    config: &mut Config,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+    intake: &mut Option<Intake>,
+    operator: &mut Option<super::operator::Service>,
     mut evaluator: Option<&mut super::super::evaluator::Service>,
-    stop_requested: &mut bool) -> Result<bool, String>
-where F: FnMut() -> ElapsedTick {
-    let Some(selected) = run.held_successor_round() else { return Ok(false); };
-    if !run.has_fixed_successor() { return Ok(false); }
+    stop_requested: &mut bool,
+) -> Result<bool, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    let Some(selected) = run.held_successor_round() else {
+        return Ok(false);
+    };
+    if !run.has_fixed_successor() {
+        return Ok(false);
+    }
     loop {
         let now = time();
         deadline.check(now)?;
@@ -445,7 +745,14 @@ where F: FnMut() -> ElapsedTick {
             return Ok(false);
         }
         super::operator::checkpoint_supervisor(operator, run.supervisor_mut());
-        if run.supervisor().host().map_err(debug)?.inspect().stop.is_some() {
+        if run
+            .supervisor()
+            .host()
+            .map_err(debug)?
+            .inspect()
+            .stop
+            .is_some()
+        {
             *stop_requested = true;
             run.cancel(run.review().revision()).map_err(debug)?;
             return Ok(false);
@@ -462,7 +769,9 @@ where F: FnMut() -> ElapsedTick {
         // The selected slot keeps the window fixed before the first review.
         if now >= selected.window.commit_by
             || !run.has_fixed_successor()
-            || run.held_successor_round().is_none_or(|current| current.round != selected.round)
+            || run
+                .held_successor_round()
+                .is_none_or(|current| current.round != selected.round)
         {
             return Ok(false);
         }
@@ -475,11 +784,17 @@ where F: FnMut() -> ElapsedTick {
             // this one ticket and opens its preprovisioned round. It performs no
             // actor sampling or replacement helper provisioning.
             run.convene_from_policy_file(&mut config.source, ticket, &mut *time)
-                .result.map_err(debug)?;
+                .result
+                .map_err(debug)?;
             return Ok(true);
         }
-        super::super::super::pause(config.timing.poll_ms.clamp(1, 50)
-            .min(selected.window.commit_by.0 - now.0));
+        super::super::super::pause(
+            config
+                .timing
+                .poll_ms
+                .clamp(1, 50)
+                .min(selected.window.commit_by.0 - now.0),
+        );
     }
 }
 
@@ -487,18 +802,37 @@ where F: FnMut() -> ElapsedTick {
 // compares only ORIGINAL member progress and worker phases before entering here.
 // Waiting spends no numerical quantum or source lease; the next real quantum
 // reacquires policy and time through the original owner.
-pub(super) fn wait_for_phase<F>(run: &mut FileNativeSupervisedDriver, control: &mut Control,
-    poll_ms: u64, deadline: &Deadline, time: &mut F) -> Result<bool, String>
-where F: FnMut() -> ElapsedTick {
-    wait_for_phase_serviced(run, control, poll_ms, deadline, time, &mut None, &mut None, None)
+pub(super) fn wait_for_phase<F>(
+    run: &mut FileNativeSupervisedDriver,
+    control: &mut Control,
+    poll_ms: u64,
+    deadline: &Deadline,
+    time: &mut F,
+) -> Result<bool, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    wait_for_phase_serviced(
+        run, control, poll_ms, deadline, time, &mut None, &mut None, None,
+    )
 }
 
-fn wait_for_phase_serviced<F>(run: &mut FileNativeSupervisedDriver, control: &mut Control,
-    poll_ms: u64, deadline: &Deadline, time: &mut F, intake: &mut Option<Intake>,
+fn wait_for_phase_serviced<F>(
+    run: &mut FileNativeSupervisedDriver,
+    control: &mut Control,
+    poll_ms: u64,
+    deadline: &Deadline,
+    time: &mut F,
+    intake: &mut Option<Intake>,
     operator: &mut Option<super::operator::Service>,
-    mut evaluator: Option<&mut super::super::evaluator::Service>) -> Result<bool, String>
-where F: FnMut() -> ElapsedTick {
-    let due = run.next_review_deadline().ok_or("running native review has no original phase deadline")?;
+    mut evaluator: Option<&mut super::super::evaluator::Service>,
+) -> Result<bool, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    let due = run
+        .next_review_deadline()
+        .ok_or("running native review has no original phase deadline")?;
     loop {
         let now = time();
         deadline.check(now)?;
@@ -507,7 +841,14 @@ where F: FnMut() -> ElapsedTick {
             return Ok(true);
         }
         super::operator::checkpoint_supervisor(operator, run.supervisor_mut());
-        if run.supervisor().host().map_err(debug)?.inspect().stop.is_some() {
+        if run
+            .supervisor()
+            .host()
+            .map_err(debug)?
+            .inspect()
+            .stop
+            .is_some()
+        {
             run.cancel(run.review().revision()).map_err(debug)?;
             return Ok(true);
         }
@@ -520,7 +861,9 @@ where F: FnMut() -> ElapsedTick {
             // it must not masquerade as a nonce-bearing run-wide Stop command.
             return Ok(false);
         }
-        if now >= due { return Ok(false); }
+        if now >= due {
+            return Ok(false);
+        }
         // Bound stop responsiveness independently of an unusually large poll
         // interval. Never advance a logical clock to simulate elapsed time.
         super::super::super::pause(poll_ms.min(50).max(1).min(due.0 - now.0));

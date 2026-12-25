@@ -2,13 +2,13 @@
 //! under a separately authenticated target restriction. The helper verdicts are
 //! synthetic fixtures and make no model-quality qualification claim.
 
-use super::*;
 use super::super::operator::{settings_document, store_files};
+use super::*;
 use crate::workflow::actor_service::operator::Settings;
-use fa_reference::action::{ResolvedTarget, Scope};
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileNarrowBasis, MAX_NARROW_REPLAY_EVENTS,
 };
+use fa_reference::action::{ResolvedTarget, Scope};
 use fa_reference::address_resolver::Address;
 use fa_reference::tower::{ReadArguments, TowerRequest, Verb, encode_request};
 
@@ -28,10 +28,17 @@ fn connect_operator(settings: &Settings) -> UnixStream {
 fn next(scope: Scope, operation: u64, retained_targets: Vec<ResolvedTarget>) -> String {
     let mut request = TowerRequest::new(
         format!("narrow-plan-{operation}"),
-        Address::parse(&format!("fa://{}/run/{}@{GENERATION}", scope.tenant, scope.run)).unwrap(),
+        Address::parse(&format!(
+            "fa://{}/run/{}@{GENERATION}",
+            scope.tenant, scope.run
+        ))
+        .unwrap(),
         Verb::Next,
     );
-    request.arguments = ReadArguments::NarrowingNext { operation, retained_targets };
+    request.arguments = ReadArguments::NarrowingNext {
+        operation,
+        retained_targets,
+    };
     encode_request(&request).unwrap()
 }
 
@@ -58,7 +65,12 @@ fn action(scope: Scope, response: &Json, retained_targets: Vec<ResolvedTarget>) 
         Address::parse(field(action, "address").as_str().unwrap()).unwrap(),
         Verb::Narrow,
     );
-    request.idempotency_key = Some(field(action, "idempotency_key").as_str().unwrap().to_owned());
+    request.idempotency_key = Some(
+        field(action, "idempotency_key")
+            .as_str()
+            .unwrap()
+            .to_owned(),
+    );
     request.arguments = ReadArguments::Narrow {
         operation: number(field(arguments, "operation")),
         expected: FileNarrowBasis {
@@ -66,7 +78,9 @@ fn action(scope: Scope, response: &Json, retained_targets: Vec<ResolvedTarget>) 
             journal_revision: number(field(basis, "journal_revision")),
             control_sequence: number(field(basis, "control_sequence")),
             authority_epoch: number(field(basis, "authority_epoch")),
-            recorded_at: basis.get("recorded_at").filter(|tick| !tick.is_null())
+            recorded_at: basis
+                .get("recorded_at")
+                .filter(|tick| !tick.is_null())
                 .map(|tick| ElapsedTick(number(tick))),
         },
         retained_targets,
@@ -86,17 +100,33 @@ fn checked(root: &Directory, config: &Config) -> PublicationProfile {
     };
     let actual = ActualHelperInput::new(
         b"Q".to_vec(),
-        InputProfileBinding { profile_id: 1, profile_bytes: Vec::new(), tokenizer_epoch: 1,
-            policy_epoch: 0, model_epoch: 1 },
-        vec![SubmittedPart { span: ByteSpan { start: 0, end: 1 }, kind: PartKind::Question }],
+        InputProfileBinding {
+            profile_id: 1,
+            profile_bytes: Vec::new(),
+            tokenizer_epoch: 1,
+            policy_epoch: 0,
+            model_epoch: 1,
+        },
+        vec![SubmittedPart {
+            span: ByteSpan { start: 0, end: 1 },
+            kind: PartKind::Question,
+        }],
         Vec::new(),
-    ).unwrap();
+    )
+    .unwrap();
     let (_producer, _) = FilePublicationProducer::create(
         root.0.join("producer"),
-        PublicationProducerProfile { source: 91, scope: config.profile.delivery.scope,
-            feed: 41, clock_domain: CLOCK_DOMAIN, after: 0 },
-        FilePublicationInputs::new(None, Some(actual)), ElapsedTick(1000),
-    ).unwrap();
+        PublicationProducerProfile {
+            source: 91,
+            scope: config.profile.delivery.scope,
+            feed: 41,
+            clock_domain: CLOCK_DOMAIN,
+            after: 0,
+        },
+        FilePublicationInputs::new(None, Some(actual)),
+        ElapsedTick(1000),
+    )
+    .unwrap();
     PublicationProfile::decode(format!(
         r#"{{"schema":"fa.supervised-whole-input/1","source":91,"producer":{{"path":"{}/producer/delivery.bin","scope":{}}},"feed":{{"source":41,"after":0,"clock":"unix_milliseconds","max_age_ms":5000,"lookup":{{"steps":10000,"bytes":1048576}}}},"limits":{{"bindings":8,"steps":10000,"value_bytes":1048576}},"requests":[]}}"#,
         root.0.display(), scope(config),
@@ -154,17 +184,32 @@ fn plain_and_checked_services_narrow_before_intake_then_complete_original_review
         });
         let human = human_for(reviewer.clone(), 7);
         let result = service::serve_tower(
-            config, &actor, &reviewer, publication.as_ref(),
-            Options { requests: &[7], open: false, credibility: None },
-            GENERATION, Some(&settings), || ElapsedTick(1000),
+            config,
+            &actor,
+            &reviewer,
+            publication.as_ref(),
+            Options {
+                requests: &[7],
+                open: false,
+                credibility: None,
+            },
+            GENERATION,
+            Some(&settings),
+            || ElapsedTick(1000),
         );
         peer.join().unwrap();
         human.join().unwrap();
         assert!(result.is_ok(), "checked={with_checked}: {result:?}");
         let after = FileOversight::read_publication(&store, &bootstrap).unwrap();
-        assert_eq!((after.executions, after.payload.as_slice()), (1, b"first".as_slice()));
+        assert_eq!(
+            (after.executions, after.payload.as_slice()),
+            (1, b"first".as_slice())
+        );
         assert_eq!(after.control.ledger.stages[&1], ActionState::Confirmed);
-        assert_eq!((after.control.ledger.charged, after.control.ledger.reserved), (7, 0));
+        assert_eq!(
+            (after.control.ledger.charged, after.control.ledger.reserved),
+            (7, 0)
+        );
         assert_eq!(after.control.ledger.epoch, 0);
         assert!(after.stop.is_none());
         assert!(!actor.socket.exists());
@@ -201,7 +246,10 @@ fn narrowing_excluded_active_review_retires_without_stop_and_schedule_keeps_the_
         let peer = std::thread::spawn(move || {
             let mut actor = connect(&actor_peer);
             let first_reply = raw_exchange(&mut actor, &first);
-            assert_eq!(field(knowledge(&first_reply), "state").as_str(), Some("pending"));
+            assert_eq!(
+                field(knowledge(&first_reply), "state").as_str(),
+                Some("pending")
+            );
             // The real helper cohort finished; the driver waits for a distinct
             // human peer. No reviewer connects or creates a human decision.
             wait(&human_socket);
@@ -215,11 +263,20 @@ fn narrowing_excluded_active_review_retires_without_stop_and_schedule_keeps_the_
             let command = action(scope, &plan, Vec::new());
             let response = raw_exchange(&mut operator, &command);
             let receipt = field(known(&response, "narrowing"), "value");
-            assert_eq!(field(receipt, "cancelled").as_array().unwrap(), &[Json::String("1".into())]);
+            assert_eq!(
+                field(receipt, "cancelled").as_array().unwrap(),
+                &[Json::String("1".into())]
+            );
             assert_eq!(field(receipt, "refunded_units").as_str(), Some("0"));
             let cancelled = raw_exchange(&mut actor, &first_poll);
-            assert_eq!(field(knowledge(&cancelled), "state").as_str(), Some("known"));
-            assert_eq!(field(knowledge(&cancelled), "value").as_str(), Some("cancelled_before_dispatch"));
+            assert_eq!(
+                field(knowledge(&cancelled), "state").as_str(),
+                Some("known")
+            );
+            assert_eq!(
+                field(knowledge(&cancelled), "value").as_str(),
+                Some("cancelled_before_dispatch")
+            );
             // The new Stop listener appears only after original helper custody
             // has been retired and the same schedule advances to request 8.
             wait(&second_control);
@@ -227,17 +284,37 @@ fn narrowing_excluded_active_review_retires_without_stop_and_schedule_keeps_the_
             assert_eq!(raw_exchange(&mut operator, &command), response);
             let blocked = raw_exchange(&mut operator, &next(scope, 803, vec![target]));
             let plan = field(known(&blocked, "narrowing-next"), "value");
-            assert_eq!(field(plan, "block_reason").as_str(), Some("operation_limit"));
-            assert!(field(plan, "effective_targets").as_array().unwrap().is_empty());
+            assert_eq!(
+                field(plan, "block_reason").as_str(),
+                Some("operation_limit")
+            );
+            assert!(
+                field(plan, "effective_targets")
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
             let second = finish(&mut actor, &second, &second_poll);
             assert_eq!(field(knowledge(&second), "state").as_str(), Some("known"));
-            assert_eq!(field(knowledge(&second), "value").as_str(), Some("not_admitted"));
+            assert_eq!(
+                field(knowledge(&second), "value").as_str(),
+                Some("not_admitted")
+            );
             assert!(!second_human.exists());
         });
         let result = service::serve_tower(
-            config, &actor, &reviewer, publication.as_ref(),
-            Options { requests: &[7, 8], open: false, credibility: None },
-            GENERATION, Some(&settings), || ElapsedTick(1000),
+            config,
+            &actor,
+            &reviewer,
+            publication.as_ref(),
+            Options {
+                requests: &[7, 8],
+                open: false,
+                credibility: None,
+            },
+            GENERATION,
+            Some(&settings),
+            || ElapsedTick(1000),
         );
         peer.join().unwrap();
         assert!(result.is_ok(), "checked={with_checked}: {result:?}");
@@ -245,7 +322,10 @@ fn narrowing_excluded_active_review_retires_without_stop_and_schedule_keeps_the_
         assert_eq!(after.control.ledger.stages[&1], ActionState::Cancelled);
         assert_eq!(after.control.ledger.stages.len(), 1);
         assert_eq!(after.control.ledger.available, bootstrap.delivery.total);
-        assert_eq!((after.control.ledger.charged, after.control.ledger.reserved), (0, 0));
+        assert_eq!(
+            (after.control.ledger.charged, after.control.ledger.reserved),
+            (0, 0)
+        );
         assert_eq!(after.control.ledger.epoch, 0);
         assert_eq!(after.executions, 0);
         assert!(after.stop.is_none());

@@ -2,12 +2,14 @@
 //! Independently supplied requirements never come from the journal being opened.
 //! No numerical, authority, storage or role-provisioning algorithm is replaced.
 
-use super::{BaseEvent, Event, FileCredentialRegistration, FileGuardSet, FileOversight,
-    FileOversightProfile, FileOversightRoles, FileRecoveryRequirements, JournalError,
-    Machine, bootstrap::PreparedGuardedBootstrap, journal, storage};
 use super::super::decoder::learned::{FileLearnedConfig, bind_history};
-use crate::action::consequence::delivery::persistent::RecoveryReserve;
+use super::{
+    BaseEvent, Event, FileCredentialRegistration, FileGuardSet, FileOversight,
+    FileOversightProfile, FileOversightRoles, FileRecoveryRequirements, JournalError, Machine,
+    bootstrap::PreparedGuardedBootstrap, journal, storage,
+};
 use crate::Error;
+use crate::action::consequence::delivery::persistent::RecoveryReserve;
 use std::path::Path;
 
 impl FileOversight {
@@ -35,12 +37,16 @@ impl FileOversight {
     /// once by learned Enable. Stream bootstrap precedes the reserve and guards.
     /// Predictive recipes require the distinct role-preserving constructors.
     pub fn create_guarded_with_learned_generation_reserved(
-        directory: impl AsRef<Path>, profile: FileOversightProfile,
-        guards: &FileGuardSet, registration: Option<FileCredentialRegistration<'_>>,
-        config: FileLearnedConfig, reserve: RecoveryReserve,
+        directory: impl AsRef<Path>,
+        profile: FileOversightProfile,
+        guards: &FileGuardSet,
+        registration: Option<FileCredentialRegistration<'_>>,
+        config: FileLearnedConfig,
+        reserve: RecoveryReserve,
     ) -> Result<(Self, FileOversightRoles), JournalError> {
         if config.required_pre_output_forecast().is_some()
-            || config.required_owned_pre_output_forecast().is_some() {
+            || config.required_owned_pre_output_forecast().is_some()
+        {
             return Err(Error::Binding.into());
         }
         let prepared = prepare_reserved(profile, guards, registration, config, reserve)?
@@ -75,14 +81,19 @@ impl FileOversight {
 
 // Shared by the plain/raw/owned role-preserving first-image adapters. The
 // native source installation remains recipe-owned, exactly as in mediation.
-pub(super) fn prepare_reserved(profile: FileOversightProfile, guards: &FileGuardSet,
-    registration: Option<FileCredentialRegistration<'_>>, config: FileLearnedConfig,
-    reserve: RecoveryReserve) -> Result<PreparedGuardedBootstrap, JournalError>
-{
+pub(super) fn prepare_reserved(
+    profile: FileOversightProfile,
+    guards: &FileGuardSet,
+    registration: Option<FileCredentialRegistration<'_>>,
+    config: FileLearnedConfig,
+    reserve: RecoveryReserve,
+) -> Result<PreparedGuardedBootstrap, JournalError> {
     check_profile(guards)?;
     let mut prepared_guards = guards.clone();
     if let Some(policy) = config.required_policy_source() {
-        if guards.source != Some(policy) { return Err(Error::Binding.into()); }
+        if guards.source != Some(policy) {
+            return Err(Error::Binding.into());
+        }
         prepared_guards.source = None;
     }
     PreparedGuardedBootstrap::prepare_reserved(profile, &prepared_guards, registration, reserve)?

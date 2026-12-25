@@ -151,10 +151,11 @@ impl FileCredibilityPromotionPlan {
     }
 
     pub fn request(&self) -> Option<FileCredibilityPromotionRequest> {
-        self.can_promote().then_some(FileCredibilityPromotionRequest {
-            operation: self.operation,
-            expected: self.basis,
-        })
+        self.can_promote()
+            .then_some(FileCredibilityPromotionRequest {
+                operation: self.operation,
+                expected: self.basis,
+            })
     }
 }
 

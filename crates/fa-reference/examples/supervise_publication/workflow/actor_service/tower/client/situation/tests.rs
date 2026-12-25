@@ -25,12 +25,12 @@ mod native;
 
 #[path = "tests/continuation.rs"]
 mod continuation;
+#[path = "tests/forecast.rs"]
+mod forecast;
 #[path = "tests/links.rs"]
 mod links;
 #[path = "tests/validation.rs"]
 mod validation;
-#[path = "tests/forecast.rs"]
-mod forecast;
 
 static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 const GENERATION: u64 = 11;

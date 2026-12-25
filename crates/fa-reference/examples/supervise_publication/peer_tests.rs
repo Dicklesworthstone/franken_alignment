@@ -1,7 +1,7 @@
 //! Actual checked workflow over the existing executable-helper fixture. These
 //! synthetic choices exercise credential plumbing, not human judgment quality.
-use crate::peers::PeerProfile;
 use super::*;
+use crate::peers::PeerProfile;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::PeerCredentials;
 use std::fs;
 use std::io::Read;

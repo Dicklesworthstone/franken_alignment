@@ -3,39 +3,67 @@
 //! exercise custody and accounting. Synthetic weights and neutral forecasts do
 //! not establish deployment model quality or empirical detector calibration.
 #![cfg(target_os = "linux")]
-use super::*;
+use super::super::sequence as resident;
 use super::continuation as native;
 use super::peer_intake as peers;
-use super::super::sequence as resident;
+use super::*;
 use crate::workflow::actor_service::Profile;
 use crate::workflow::control::socket_path;
 use fa_reference::action::consequence::delivery::{
+    persistent::{
+        FileDeliverySnapshot,
+        observed::reviewer::{
+            peer::{
+                VerifiedReviewerSocket,
+                control::{StopClientProgress, StopControlReceipt},
+            },
+            wire::{ReviewDecision, ReviewPacket},
+        },
+    },
     stream::ReleaseFrame,
-    persistent::{FileDeliverySnapshot, observed::reviewer::{
-        wire::{ReviewDecision, ReviewPacket},
-        peer::{VerifiedReviewerSocket, control::{StopClientProgress, StopControlReceipt}},
-    }},
 };
 use fa_reference::action::consequence::oversight::{
-    actor_wire::{WireResponse, client::{
-        ActorClientState, ClientError, ClientProgress, ClientSessionLimits, drive::ClientDriveBudget}},
+    actor_wire::{
+        WireResponse,
+        client::{
+            ActorClientState, ClientError, ClientProgress, ClientSessionLimits,
+            drive::ClientDriveBudget,
+        },
+    },
     helper_workers::HelperLimits,
 };
-use std::{collections::BTreeSet, io::Write, os::unix::net::UnixStream,
-    path::{Path, PathBuf}, thread::{self, JoinHandle}};
+use std::{
+    collections::BTreeSet,
+    io::Write,
+    os::unix::net::UnixStream,
+    path::{Path, PathBuf},
+    thread::{self, JoinHandle},
+};
 
-#[path = "sequence/functional.rs"] mod functional;
-#[path = "sequence/recovery.rs"] mod anchored_recovery;
-#[path = "sequence_operator.rs"] mod operator;
-#[path = "sequence_precheck.rs"] mod prechecks;
-#[path = "sequence_governor.rs"] mod governor;
-#[path = "sequence/evaluation.rs"] mod evaluation;
+#[path = "sequence/recovery.rs"]
+mod anchored_recovery;
+#[path = "sequence/evaluation.rs"]
+mod evaluation;
+#[path = "sequence/functional.rs"]
+mod functional;
+#[path = "sequence_governor.rs"]
+mod governor;
+#[path = "sequence_operator.rs"]
+mod operator;
+#[path = "sequence_precheck.rs"]
+mod prechecks;
 
-const DUE: [ElapsedTick; 3] = [ElapsedTick(50_000), ElapsedTick(49_000), ElapsedTick(48_000)];
+const DUE: [ElapsedTick; 3] = [
+    ElapsedTick(50_000),
+    ElapsedTick(49_000),
+    ElapsedTick(48_000),
+];
 
-fn selected(root: &Root, mode: Option<bool>, predictions: Option<usize>)
-    -> (Config, Vec<PathBuf>, Vec<resident::Entry>)
-{
+fn selected(
+    root: &Root,
+    mode: Option<bool>,
+    predictions: Option<usize>,
+) -> (Config, Vec<PathBuf>, Vec<resident::Entry>) {
     let config = configured(root);
     let first = native::write(root);
     if let Some(owned) = mode {
@@ -44,8 +72,15 @@ fn selected(root: &Root, mode: Option<bool>, predictions: Option<usize>)
             let path = root.0.join("forecast.json");
             let original = fs::read_to_string(&path).unwrap();
             assert!(original.contains("\"max_predictions\":8"));
-            fs::write(path, original.replacen("\"max_predictions\":8",
-                &format!("\"max_predictions\":{limit}"), 1)).unwrap();
+            fs::write(
+                path,
+                original.replacen(
+                    "\"max_predictions\":8",
+                    &format!("\"max_predictions\":{limit}"),
+                    1,
+                ),
+            )
+            .unwrap();
         }
     }
     evidence(root, &config, 1, true, false);
@@ -54,19 +89,33 @@ fn selected(root: &Root, mode: Option<bool>, predictions: Option<usize>)
     let (last, finish) = native::next(root, &config, 3);
     assert_eq!(initial.generation, message.generation);
     assert_eq!(initial.generation, finish.generation);
-    let entries = [initial, message, finish].into_iter().enumerate().map(|(index, loaded)| {
-        let mut actor = peers::actor_profile(root, &config, loaded.request);
-        actor.socket = root.0.join(format!("peers/actor-{}.sock", loaded.request));
-        resident::Entry { loaded, actor, precheck: None, release: if index == 2 {
-            LearnedTextRelease::Finish
-        } else { LearnedTextRelease::Message } }
-    }).collect();
+    let entries = [initial, message, finish]
+        .into_iter()
+        .enumerate()
+        .map(|(index, loaded)| {
+            let mut actor = peers::actor_profile(root, &config, loaded.request);
+            actor.socket = root.0.join(format!("peers/actor-{}.sock", loaded.request));
+            resident::Entry {
+                loaded,
+                actor,
+                precheck: None,
+                release: if index == 2 {
+                    LearnedTextRelease::Finish
+                } else {
+                    LearnedTextRelease::Message
+                },
+            }
+        })
+        .collect();
     (config, vec![first, second, last], entries)
 }
 
 /// Read-only decoding uses the exact independently loaded generation. It never
 /// opens a writer, acquires an observer/reviewer, fences or clears staged bytes.
-struct Reader { config: Config, loaded: Loaded }
+struct Reader {
+    config: Config,
+    loaded: Loaded,
+}
 impl Reader {
     fn new(root: &Root, path: &Path) -> Self {
         let config = configured(root);
@@ -75,17 +124,30 @@ impl Reader {
     }
     fn snapshot(&self) -> FileDeliverySnapshot {
         if let Some(predictor) = self.loaded.generation.required_owned_pre_output_forecast() {
-            FileOversight::read_publication_with_owned_learned_consistency(&self.config.store,
-                &self.config.profile, &self.loaded.generation, predictor).unwrap().publication
+            FileOversight::read_publication_with_owned_learned_consistency(
+                &self.config.store,
+                &self.config.profile,
+                &self.loaded.generation,
+                predictor,
+            )
+            .unwrap()
+            .publication
         } else {
-            FileOversight::read_publication_with_learned_generation(&self.config.store,
-                &self.config.profile, &self.loaded.generation).unwrap()
+            FileOversight::read_publication_with_learned_generation(
+                &self.config.store,
+                &self.config.profile,
+                &self.loaded.generation,
+            )
+            .unwrap()
         }
     }
 }
 
 #[derive(Clone, Copy)]
-enum Actor { Observe, Cancel }
+enum Actor {
+    Observe,
+    Cancel,
+}
 
 struct Peers {
     profiles: [Profile; 3],
@@ -105,7 +167,8 @@ impl Peers {
             reviewer: fixture::peers(root, config),
             actors: std::array::from_fn(|_| None),
             humans: std::array::from_fn(|_| None),
-            seen_actor: [false; 3], seen_human: [false; 3],
+            seen_actor: [false; 3],
+            seen_human: [false; 3],
         }
     }
     fn poll(&mut self, actors: [Option<Actor>; 3], decisions: [Option<ReviewDecision>; 3]) {
@@ -116,8 +179,18 @@ impl Peers {
                     if let Some(actor) = actors[index] {
                         let profile = self.profiles[index].clone();
                         self.actors[index] = Some(match actor {
-                            Actor::Observe => peers::actor(profile, self.release[index], DUE[index], peers::Behavior::Observe),
-                            Actor::Cancel => peers::actor(profile, self.release[index], DUE[index], peers::Behavior::Cancel),
+                            Actor::Observe => peers::actor(
+                                profile,
+                                self.release[index],
+                                DUE[index],
+                                peers::Behavior::Observe,
+                            ),
+                            Actor::Cancel => peers::actor(
+                                profile,
+                                self.release[index],
+                                DUE[index],
+                                peers::Behavior::Cancel,
+                            ),
                         });
                     }
                 }
@@ -126,44 +199,65 @@ impl Peers {
                 self.seen_human[index] = true;
                 if self.humans[index].is_none() {
                     if let Some(decision) = decisions[index] {
-                        self.humans[index] = Some(peers::human(self.reviewer.clone(),
-                            self.profiles[index].request, decision));
+                        self.humans[index] = Some(peers::human(
+                            self.reviewer.clone(),
+                            self.profiles[index].request,
+                            decision,
+                        ));
                     }
                 }
             }
         }
     }
     fn join(self) -> ([Option<WireResponse>; 3], [Option<ReviewPacket>; 3]) {
-        (self.actors.map(|peer| peer.map(|peer| peer.join().unwrap())),
-            self.humans.map(|peer| peer.map(|peer| peer.join().unwrap())))
+        (
+            self.actors
+                .map(|peer| peer.map(|peer| peer.join().unwrap())),
+            self.humans
+                .map(|peer| peer.map(|peer| peer.join().unwrap())),
+        )
     }
 }
 
 /// This fault-only peer preserves an actual ambiguous receipt OR lost transport.
 /// A failed original store may close the observation service before the peer's
 /// next Poll arrives. Neither outcome reconnects, cancels or resubmits an effect.
-fn actor_until_unknown(profile: Profile, release: LearnedTextRelease, due: ElapsedTick)
-    -> JoinHandle<Result<WireResponse, ClientError>>
-{
+fn actor_until_unknown(
+    profile: Profile,
+    release: LearnedTextRelease,
+    due: ElapsedTick,
+) -> JoinHandle<Result<WireResponse, ClientError>> {
     thread::spawn(move || {
         let socket = UnixStream::connect(&profile.socket).unwrap();
         profile.supervisor.verify(&socket).unwrap();
-        let mut client = ActorClientState::new(ClientSessionLimits::default()).unwrap()
-            .connect_unix(socket).unwrap();
-        let proposal = FileLearnedTextStreamActorPort::encode_release(profile.request, release, due).unwrap();
+        let mut client = ActorClientState::new(ClientSessionLimits::default())
+            .unwrap()
+            .connect_unix(socket)
+            .unwrap();
+        let proposal =
+            FileLearnedTextStreamActorPort::encode_release(profile.request, release, due).unwrap();
         client.submit(profile.request, &proposal).unwrap();
         let started = Instant::now();
         loop {
-            assert!(started.elapsed() < Duration::from_secs(25), "ambiguous original actor receipt timed out");
+            assert!(
+                started.elapsed() < Duration::from_secs(25),
+                "ambiguous original actor receipt timed out"
+            );
             match client.drive(ClientDriveBudget::default())?.progress {
                 ClientProgress::Response(response) => {
-                    if matches!(&response.result, Ok(Knowledge::Unknown { .. } | Knowledge::Known { .. })) {
+                    if matches!(
+                        &response.result,
+                        Ok(Knowledge::Unknown { .. } | Knowledge::Known { .. })
+                    ) {
                         return Ok(response);
                     }
-                    assert!(matches!(&response.result, Ok(Knowledge::Pending { .. })), "{response:?}");
+                    assert!(
+                        matches!(&response.result, Ok(Knowledge::Pending { .. })),
+                        "{response:?}"
+                    );
                     client.poll(profile.request).unwrap();
                 }
-                _ => {},
+                _ => {}
             }
             thread::sleep(Duration::from_millis(1));
         }
@@ -171,7 +265,13 @@ fn actor_until_unknown(profile: Profile, release: LearnedTextRelease, due: Elaps
 }
 
 fn confirmed(response: &WireResponse) -> bool {
-    matches!(&response.result, Ok(Knowledge::Known { value: ActorOutcome::Executed, .. }))
+    matches!(
+        &response.result,
+        Ok(Knowledge::Known {
+            value: ActorOutcome::Executed,
+            ..
+        })
+    )
 }
 fn quiescent(root: &Root) {
     assert_eq!(fs::read_dir(root.0.join("peers")).unwrap().count(), 0);
@@ -181,9 +281,13 @@ fn only_first(peers: &Peers) {
     assert!(!peers.seen_human[1] && !peers.seen_human[2]);
 }
 
-fn completed(reader: &Reader, result: &resident::SequenceResult,
-    replies: [Option<WireResponse>; 3], packets: [Option<ReviewPacket>; 3], mode: Option<bool>)
-{
+fn completed(
+    reader: &Reader,
+    result: &resident::SequenceResult,
+    replies: [Option<WireResponse>; 3],
+    packets: [Option<ReviewPacket>; 3],
+    mode: Option<bool>,
+) {
     assert!(result.failure.is_none(), "{:?}", result.failure);
     assert_eq!(result.cleanup_pending, 0);
     assert_eq!(result.responses.len(), 3);
@@ -220,7 +324,12 @@ fn completed(reader: &Reader, result: &resident::SequenceResult,
     assert!(stream.confirmed.finished());
     assert_eq!(stream.confirmed, stream.published);
     assert_eq!(stream.pending, None);
-    assert_eq!(host.learned_text_stream_finish_request(2, 3).unwrap().deadline, DUE[2]);
+    assert_eq!(
+        host.learned_text_stream_finish_request(2, 3)
+            .unwrap()
+            .deadline,
+        DUE[2]
+    );
     if let Some(owned) = mode {
         let prediction = host.action_consistency_snapshot().unwrap();
         assert_eq!(prediction.evidence.samples(), 3);
@@ -255,9 +364,13 @@ fn resident_native_messages_and_finish_keep_one_generation_forecast_history_and_
                     cuts[index - 1] = true;
                 }
             }
-            peers.poll([Some(Actor::Observe); 3], [Some(ReviewDecision::Approve); 3]);
+            peers.poll(
+                [Some(Actor::Observe); 3],
+                [Some(ReviewDecision::Approve); 3],
+            );
             ElapsedTick(1000)
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(cuts, [true; 2]);
         assert_eq!(peers.seen_actor, [true; 3]);
         assert_eq!(peers.seen_human, [true; 3]);
@@ -284,11 +397,20 @@ fn process_second(root: &Root, config: &Config, path: &Path, mode: Option<bool>)
         }).collect::<Vec<_>>().join(",");
         format!(r#"{{"id":{round},"members":{{{members}}}}}"#)
     }).collect::<Vec<_>>().join(",");
-    let mut raw = fs::read_to_string(path).unwrap()
+    let mut raw = fs::read_to_string(path)
+        .unwrap()
         .replace("fa.learned-publication/4", "fa.learned-publication/6")
         .replace("fa.learned-publication/5", "fa.learned-publication/6")
-        .replace(&format!(r#","native_roster":"{}/native-roster.json""#, root.0.display()), "");
-    if mode.is_none() { raw = raw.replacen("\"files\":{", "\"files\":{\"forecast\":null,", 1); }
+        .replace(
+            &format!(
+                r#","native_roster":"{}/native-roster.json""#,
+                root.0.display()
+            ),
+            "",
+        );
+    if mode.is_none() {
+        raw = raw.replacen("\"files\":{", "\"files\":{\"forecast\":null,", 1);
+    }
     let (prefix, _) = raw.split_once(r#","native_review":"#).unwrap();
     fs::write(path, format!(r#"{prefix},"process_review":{{"rounds":[{rounds}],"polls":4096,"input_bytes":{},"salt_bytes":32,"starts":6}}}}"#,
         HelperLimits::default().input_bytes)).unwrap();
@@ -309,9 +431,13 @@ fn resident_sequence_can_cross_native_process_native_review_boundaries_without_r
         let mut peers = Peers::new(&root, &config, &entries);
         let reviewer = peers.reviewer.clone();
         let result = resident::run(config, entries, &reviewer, false, None, None, || {
-            peers.poll([Some(Actor::Observe); 3], [Some(ReviewDecision::Approve); 3]);
+            peers.poll(
+                [Some(Actor::Observe); 3],
+                [Some(ReviewDecision::Approve); 3],
+            );
             ElapsedTick(1000)
-        }).unwrap();
+        })
+        .unwrap();
         let (replies, packets) = peers.join();
         completed(&reader, &result, replies, packets, mode);
         for name in ["alpha", "beta"] {
@@ -323,7 +449,8 @@ fn resident_sequence_can_cross_native_process_native_review_boundaries_without_r
 }
 
 #[test]
-fn actor_cancellation_ends_the_resident_sequence_without_starting_the_next_request_or_refunding_work() {
+fn actor_cancellation_ends_the_resident_sequence_without_starting_the_next_request_or_refunding_work()
+ {
     for mode in [None, Some(false), Some(true)] {
         let root = Root::new();
         let (config, paths, entries) = selected(&root, mode, None);
@@ -333,28 +460,51 @@ fn actor_cancellation_ends_the_resident_sequence_without_starting_the_next_reque
         let result = resident::run(config, entries, &reviewer, false, None, None, || {
             peers.poll([Some(Actor::Cancel), None, None], [None; 3]);
             ElapsedTick(1000)
-        }).unwrap();
+        })
+        .unwrap();
         assert!(result.failure.is_some());
         assert_eq!(result.cleanup_pending, 0);
         assert_eq!(result.responses.len(), 1);
-        assert!(matches!(&result.responses[0].result,
-            Ok(Knowledge::Known { value: ActorOutcome::CancelledBeforeDispatch, .. })));
+        assert!(matches!(
+            &result.responses[0].result,
+            Ok(Knowledge::Known {
+                value: ActorOutcome::CancelledBeforeDispatch,
+                ..
+            })
+        ));
         only_first(&peers);
         let (replies, packets) = peers.join();
-        assert_eq!(replies[0].as_ref().unwrap().result, result.responses[0].result);
+        assert_eq!(
+            replies[0].as_ref().unwrap().result,
+            result.responses[0].result
+        );
         assert!(packets.iter().all(Option::is_none));
         let state = reader.snapshot();
         assert_eq!(state.executions, 0);
         assert_eq!(state.control.ledger.charged, 0);
         assert_eq!(state.control.ledger.reserved, 0);
-        assert!(state.stop.is_none(), "a request-local cancellation is not a run-wide Stop");
+        assert!(
+            state.stop.is_none(),
+            "a request-local cancellation is not a run-wide Stop"
+        );
         let (host, _reviewer, _observer, _identity) =
             recovery::open_selected(&reader.config, &reader.loaded).unwrap();
         let numerical = host.learned_generation_inspection().unwrap().numerical;
         assert_eq!(numerical.position, 4);
         assert_eq!(numerical.sampled_draws, 2);
-        assert!(matches!(host.request_status(2), Err(JournalError::Contract(Error::Missing))));
-        if mode.is_some() { assert_eq!(host.action_consistency_snapshot().unwrap().evidence.samples(), 1); }
+        assert!(matches!(
+            host.request_status(2),
+            Err(JournalError::Contract(Error::Missing))
+        ));
+        if mode.is_some() {
+            assert_eq!(
+                host.action_consistency_snapshot()
+                    .unwrap()
+                    .evidence
+                    .samples(),
+                1
+            );
+        }
         drop(host);
         quiescent(&root);
     }
@@ -369,13 +519,23 @@ fn a_resident_successor_cannot_refresh_the_original_prediction_lifetime_allowanc
         let mut peers = Peers::new(&root, &config, &entries);
         let reviewer = peers.reviewer.clone();
         let result = resident::run(config, entries, &reviewer, false, None, None, || {
-            peers.poll([Some(Actor::Observe), None, None], [Some(ReviewDecision::Approve), None, None]);
+            peers.poll(
+                [Some(Actor::Observe), None, None],
+                [Some(ReviewDecision::Approve), None, None],
+            );
             ElapsedTick(1000)
-        }).unwrap();
+        })
+        .unwrap();
         assert!(result.failure.is_some());
         assert_eq!(result.cleanup_pending, 0);
         assert!(confirmed(&result.responses[0]));
-        assert!(result.responses.iter().skip(1).all(|response| !confirmed(response)));
+        assert!(
+            result
+                .responses
+                .iter()
+                .skip(1)
+                .all(|response| !confirmed(response))
+        );
         assert!(!peers.seen_human[1] && !peers.seen_human[2] && !peers.seen_actor[2]);
         let (replies, packets) = peers.join();
         assert!(confirmed(replies[0].as_ref().unwrap()));
@@ -390,8 +550,17 @@ fn a_resident_successor_cannot_refresh_the_original_prediction_lifetime_allowanc
         let numerical = host.learned_generation_inspection().unwrap().numerical;
         assert_eq!(numerical.position, 4);
         assert_eq!(numerical.sampled_draws, 2);
-        assert_eq!(host.action_consistency_snapshot().unwrap().evidence.samples(), 1);
-        assert!(matches!(host.request_status(2), Err(JournalError::Contract(Error::Missing))));
+        assert_eq!(
+            host.action_consistency_snapshot()
+                .unwrap()
+                .evidence
+                .samples(),
+            1
+        );
+        assert!(matches!(
+            host.request_status(2),
+            Err(JournalError::Contract(Error::Missing))
+        ));
         drop(host);
         quiescent(&root);
     }
@@ -412,8 +581,11 @@ fn ambiguous_dispatch_preserves_its_charge_and_cannot_open_a_resident_successor(
         let result = resident::run(config, entries, &reviewer, false, None, None, || {
             peers.poll([None; 3], [Some(ReviewDecision::Approve), None, None]);
             if fault_peer.is_none() && peers.profiles[0].socket.exists() {
-                fault_peer = Some(actor_until_unknown(peers.profiles[0].clone(),
-                    peers.release[0], DUE[0]));
+                fault_peer = Some(actor_until_unknown(
+                    peers.profiles[0].clone(),
+                    peers.release[0],
+                    DUE[0],
+                ));
             }
             if cut.is_none() && peers.humans[0].is_some() {
                 let state = reader.snapshot();
@@ -422,33 +594,58 @@ fn ambiguous_dispatch_preserves_its_charge_and_cannot_open_a_resident_successor(
                     // A new staging entry makes the next ORIGINAL atomic replace
                     // fail; it does not inject an outcome or alter canonical data.
                     let bytes = fs::read(&canonical).unwrap();
-                    fs::OpenOptions::new().write(true).create_new(true).open(&pending).unwrap()
-                        .write_all(b"test-only retained staging collision").unwrap();
+                    fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(&pending)
+                        .unwrap()
+                        .write_all(b"test-only retained staging collision")
+                        .unwrap();
                     cut = Some((state, bytes));
                 }
             }
             ElapsedTick(1000)
-        }).unwrap();
-        let (before, bytes) = cut.expect("the real publication reached its durable Dispatch boundary");
+        })
+        .unwrap();
+        let (before, bytes) =
+            cut.expect("the real publication reached its durable Dispatch boundary");
         assert!(result.failure.is_some());
         assert_eq!(result.cleanup_pending, 0);
         assert_eq!(result.responses.len(), 1);
-        assert!(matches!(&result.responses[0].result, Ok(Knowledge::Unknown { .. })));
+        assert!(matches!(
+            &result.responses[0].result,
+            Ok(Knowledge::Unknown { .. })
+        ));
         only_first(&peers);
-        let remote = fault_peer.expect("the original actor submitted this real Dispatch").join().unwrap();
+        let remote = fault_peer
+            .expect("the original actor submitted this real Dispatch")
+            .join()
+            .unwrap();
         match remote {
             Ok(response) => assert!(matches!(response.result, Ok(Knowledge::Unknown { .. }))),
-            Err(ClientError::Io(std::io::ErrorKind::UnexpectedEof
-                | std::io::ErrorKind::ConnectionAborted | std::io::ErrorKind::ConnectionReset
-                | std::io::ErrorKind::BrokenPipe) | ClientError::Disconnected) => {},
+            Err(
+                ClientError::Io(
+                    std::io::ErrorKind::UnexpectedEof
+                    | std::io::ErrorKind::ConnectionAborted
+                    | std::io::ErrorKind::ConnectionReset
+                    | std::io::ErrorKind::BrokenPipe,
+                )
+                | ClientError::Disconnected,
+            ) => {}
             Err(error) => panic!("unexpected fault-peer failure: {error:?}"),
         }
         let (replies, packets) = peers.join();
         assert!(replies.iter().all(Option::is_none));
-        assert_eq!(before.control.ledger.charged, packets[0].as_ref().unwrap().action().spec().units);
+        assert_eq!(
+            before.control.ledger.charged,
+            packets[0].as_ref().unwrap().action().spec().units
+        );
         assert_eq!(reader.snapshot(), before);
         assert_eq!(fs::read(&canonical).unwrap(), bytes);
-        assert_eq!(fs::read(&pending).unwrap(), b"test-only retained staging collision");
+        assert_eq!(
+            fs::read(&pending).unwrap(),
+            b"test-only retained staging collision"
+        );
         assert_eq!(before.control.ledger.reserved, 0);
         assert!(before.payload.is_empty());
         quiescent(&root);
@@ -458,11 +655,17 @@ fn ambiguous_dispatch_preserves_its_charge_and_cannot_open_a_resident_successor(
 fn stopping(profile: Profile, reviewer: PeerProfile) -> JoinHandle<StopControlReceipt> {
     thread::spawn(move || {
         let socket = VerifiedReviewerSocket::verify(
-            UnixStream::connect(socket_path(&reviewer, 1)).unwrap(), profile.supervisor).unwrap();
+            UnixStream::connect(socket_path(&reviewer, 1)).unwrap(),
+            profile.supervisor,
+        )
+        .unwrap();
         let mut client = socket.into_stop_client(reviewer.expected, 1).unwrap();
         let started = Instant::now();
         loop {
-            assert!(started.elapsed() < Duration::from_secs(15), "resident Stop receipt timed out");
+            assert!(
+                started.elapsed() < Duration::from_secs(15),
+                "resident Stop receipt timed out"
+            );
             match client.step().unwrap() {
                 StopClientProgress::NeedsDecision => client.request_stop().unwrap(),
                 StopClientProgress::Complete => return client.receipt().unwrap(),
@@ -483,8 +686,10 @@ fn the_original_authenticated_stop_service_survives_into_the_second_resident_req
         let original = socket_path(&reviewer, 1);
         let mut controller = None;
         let result = resident::run(config, entries, &reviewer, false, None, None, || {
-            peers.poll([Some(Actor::Observe), Some(Actor::Observe), None],
-                [Some(ReviewDecision::Approve), None, None]);
+            peers.poll(
+                [Some(Actor::Observe), Some(Actor::Observe), None],
+                [Some(ReviewDecision::Approve), None, None],
+            );
             if controller.is_none() && reviewer.socket(2).exists() {
                 assert!(original.exists());
                 assert!(!socket_path(&reviewer, 2).exists());
@@ -494,8 +699,12 @@ fn the_original_authenticated_stop_service_survives_into_the_second_resident_req
                 controller = Some(stopping(peers.profiles[0].clone(), reviewer.clone()));
             }
             ElapsedTick(1000)
-        }).unwrap();
-        let receipt = controller.expect("second request reached its fresh human boundary").join().unwrap();
+        })
+        .unwrap();
+        let receipt = controller
+            .expect("second request reached its fresh human boundary")
+            .join()
+            .unwrap();
         assert!(receipt.acknowledged() && receipt.drained());
         assert_eq!(receipt.binding.operation, 1);
         assert_eq!(result.cleanup_pending, 0);
@@ -510,7 +719,10 @@ fn the_original_authenticated_stop_service_survives_into_the_second_resident_req
         assert_eq!(state.stop.unwrap().request().operation, 1);
         assert_eq!(state.executions, 1);
         assert_eq!(state.payload, b"A");
-        assert_eq!(state.control.ledger.charged, packets[0].as_ref().unwrap().action().spec().units);
+        assert_eq!(
+            state.control.ledger.charged,
+            packets[0].as_ref().unwrap().action().spec().units
+        );
         assert_eq!(state.control.ledger.reserved, 0);
         quiescent(&root);
     }
@@ -527,9 +739,17 @@ fn every_resident_entry_is_bound_before_time_socket_or_store_creation() {
                 // generation has a different independently admitted horizon.
                 let original = fs::read_to_string(&paths[1]).unwrap();
                 assert!(original.contains("\"max_new_tokens\":4"));
-                fs::write(&paths[1], original.replacen("\"max_new_tokens\":4",
-                    "\"max_new_tokens\":5", 1).replacen("\"vocabulary_scores\":1028",
-                    "\"vocabulary_scores\":1285", 1)).unwrap();
+                fs::write(
+                    &paths[1],
+                    original
+                        .replacen("\"max_new_tokens\":4", "\"max_new_tokens\":5", 1)
+                        .replacen(
+                            "\"vocabulary_scores\":1028",
+                            "\"vocabulary_scores\":1285",
+                            1,
+                        ),
+                )
+                .unwrap();
                 entries[1].loaded = recipe::load(&paths[1], &config, true).unwrap();
                 assert_ne!(entries[0].loaded.generation, entries[1].loaded.generation);
             }
@@ -547,19 +767,19 @@ fn every_resident_entry_is_bound_before_time_socket_or_store_creation() {
         }
         let reviewer = fixture::peers(&root, &config);
         let store = config.store.clone();
-        let result = resident::run(config, entries, &reviewer, false, None, None,
-            || panic!("foreign resident entry must refuse before time"));
+        let result = resident::run(config, entries, &reviewer, false, None, None, || {
+            panic!("foreign resident entry must refuse before time")
+        });
         assert!(result.is_err());
         assert!(!store.exists());
         quiescent(&root);
     }
 }
 
-
 #[test]
 fn the_real_sequence_command_retains_one_final_topology_and_history_cut_for_all_three_releases() {
-    use super::mediated_topology;
     use super::super::anchors;
+    use super::mediated_topology;
     use fa_reference::action::consequence::delivery::persistent::observed::mediation::source::TOPOLOGY_REFRESH_READ_BYTES;
 
     for mode in [None, Some(false), Some(true)] {
@@ -568,40 +788,75 @@ fn the_real_sequence_command_retains_one_final_topology_and_history_cut_for_all_
         let (second, message) = native::next(&root, &config, 2);
         let (last, finish) = native::next(&root, &config, 3);
         let paths = [first, second, last];
-        let entries = [initial, message, finish].into_iter().enumerate().map(|(index, loaded)| {
-            let mut actor = peers::actor_profile(&root, &config, loaded.request);
-            actor.socket = root.0.join(format!("peers/actor-{}.sock", loaded.request));
-            resident::Entry { loaded, actor, precheck: None, release: if index == 2 {
-                LearnedTextRelease::Finish
-            } else { LearnedTextRelease::Message } }
-        }).collect::<Vec<_>>();
+        let entries = [initial, message, finish]
+            .into_iter()
+            .enumerate()
+            .map(|(index, loaded)| {
+                let mut actor = peers::actor_profile(&root, &config, loaded.request);
+                actor.socket = root.0.join(format!("peers/actor-{}.sock", loaded.request));
+                resident::Entry {
+                    loaded,
+                    actor,
+                    precheck: None,
+                    release: if index == 2 {
+                        LearnedTextRelease::Finish
+                    } else {
+                        LearnedTextRelease::Message
+                    },
+                }
+            })
+            .collect::<Vec<_>>();
         let reader = Reader::new(&root, &paths[0]);
         let mut peers = Peers::new(&root, &config, &entries);
         let mut selected = Vec::new();
         for (index, entry) in entries.iter().enumerate() {
             // The command loads each recipe and mandatory actor profile itself.
             // These are the existing independently provisioned peer credentials.
-            let inputs = mediated_topology::command_inputs(&root, &config, &paths[index], &entry.actor);
-            let actor = root.0.join(format!("sequence-actor-{}.json", entry.loaded.request));
+            let inputs =
+                mediated_topology::command_inputs(&root, &config, &paths[index], &entry.actor);
+            let actor = root
+                .0
+                .join(format!("sequence-actor-{}.json", entry.loaded.request));
             fs::rename(&inputs[5], &actor).unwrap();
-            selected.push(format!(r#"{{"recipe":{},"actor_profile":{},"release":"{}"}}"#,
-                quote(paths[index].to_str().unwrap()), quote(actor.to_str().unwrap()),
-                if index == 2 { "finish" } else { "message" }));
+            selected.push(format!(
+                r#"{{"recipe":{},"actor_profile":{},"release":"{}"}}"#,
+                quote(paths[index].to_str().unwrap()),
+                quote(actor.to_str().unwrap()),
+                if index == 2 { "finish" } else { "message" }
+            ));
         }
         let sequence = root.0.join("sequence.json");
-        fs::write(&sequence, format!(r#"{{"schema":"fa.learned-publication-sequence/1","entries":[{}]}}"#,
-            selected.join(","))).unwrap();
+        fs::write(
+            &sequence,
+            format!(
+                r#"{{"schema":"fa.learned-publication-sequence/1","entries":[{}]}}"#,
+                selected.join(",")
+            ),
+        )
+        .unwrap();
         let source_output = root.0.join("source-1.bin");
         let history_output = root.0.join("history-1.bin");
-        let mut args = vec!["serve-learned-generated".to_owned(),
+        let mut args = vec![
+            "serve-learned-generated".to_owned(),
             root.0.join("command-host.json").display().to_string(),
             sequence.display().to_string(),
-            root.0.join("command-reviewer.json").display().to_string()];
-        let topology = ["--topology-profile".to_owned(),
-            root.0.join("create-topology.json").display().to_string()];
-        let anchor = ["--retain-history-anchor".to_owned(), history_output.display().to_string()];
-        if mode == Some(false) { args.extend(anchor); args.extend(topology); }
-        else { args.extend(topology); args.extend(anchor); }
+            root.0.join("command-reviewer.json").display().to_string(),
+        ];
+        let topology = [
+            "--topology-profile".to_owned(),
+            root.0.join("create-topology.json").display().to_string(),
+        ];
+        let anchor = [
+            "--retain-history-anchor".to_owned(),
+            history_output.display().to_string(),
+        ];
+        if mode == Some(false) {
+            args.extend(anchor);
+            args.extend(topology);
+        } else {
+            args.extend(topology);
+            args.extend(anchor);
+        }
         let mut cuts = [None; 2];
         let result = resident::command_with_clock(&args, None, || {
             // A final export cannot be consumed or create_new'd at an earlier
@@ -616,7 +871,10 @@ fn the_real_sequence_command_retains_one_final_topology_and_history_cut_for_all_
                     cuts[index - 1] = Some(state.revision);
                 }
             }
-            peers.poll([Some(Actor::Observe); 3], [Some(ReviewDecision::Approve); 3]);
+            peers.poll(
+                [Some(Actor::Observe); 3],
+                [Some(ReviewDecision::Approve); 3],
+            );
             ElapsedTick(1000)
         });
         assert!(result.is_ok(), "{result:?}");
@@ -626,7 +884,9 @@ fn the_real_sequence_command_retains_one_final_topology_and_history_cut_for_all_
         let mut sessions = BTreeSet::new();
         let mut charged = 0;
         for (index, (reply, packet)) in replies.into_iter().zip(packets).enumerate() {
-            assert!(confirmed(&reply.expect("each selected on-disk actor admitted its release")));
+            assert!(confirmed(
+                &reply.expect("each selected on-disk actor admitted its release")
+            ));
             let packet = packet.expect("each command entry required its own human approval");
             assert!(sessions.insert(packet.binding().session));
             assert_eq!(packet.action().spec().deadline, DUE[index]);
@@ -646,8 +906,14 @@ fn the_real_sequence_command_retains_one_final_topology_and_history_cut_for_all_
         let saved = mediated_topology::checkpoint(&root, 1);
         let history = anchors::load(&history_output).unwrap();
         assert!(saved.available());
-        assert!(saved.work().checks >= 6, "source work must accumulate over all three releases");
-        assert_eq!(saved.work().reserved_read_bytes, saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES);
+        assert!(
+            saved.work().checks >= 6,
+            "source work must accumulate over all three releases"
+        );
+        assert_eq!(
+            saved.work().reserved_read_bytes,
+            saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES
+        );
         assert!(saved.last_operation() >= saved.work().checks);
         assert_eq!(saved.history_anchor(), &history);
         // The paired exports cover the final three-execution canonical cut,
@@ -663,7 +929,8 @@ fn the_real_sequence_command_retains_one_final_topology_and_history_cut_for_all_
 }
 
 #[test]
-fn a_short_second_request_deadline_expires_with_a_stalled_clock_and_preserves_the_original_stop_operation() {
+fn a_short_second_request_deadline_expires_with_a_stalled_clock_and_preserves_the_original_stop_operation()
+ {
     for mode in [None, Some(false), Some(true)] {
         let root = Root::new();
         let (config, paths, mut entries) = selected(&root, mode, None);
@@ -681,17 +948,30 @@ fn a_short_second_request_deadline_expires_with_a_stalled_clock_and_preserves_th
                 assert_eq!(state.control.ledger.epoch, 0);
                 second_started = Some(Instant::now());
             }
-            peers.poll([Some(Actor::Observe), None, None],
-                [Some(ReviewDecision::Approve), None, None]);
+            peers.poll(
+                [Some(Actor::Observe), None, None],
+                [Some(ReviewDecision::Approve), None, None],
+            );
             ElapsedTick(1000)
-        }).unwrap();
-        assert!(second_started.expect("the first real release completed before its successor started")
-            .elapsed() < Duration::from_secs(5),
-            "the 100ms entry window must not inherit the 60s global wall ceiling");
+        })
+        .unwrap();
+        assert!(
+            second_started
+                .expect("the first real release completed before its successor started")
+                .elapsed()
+                < Duration::from_secs(5),
+            "the 100ms entry window must not inherit the 60s global wall ceiling"
+        );
         assert!(result.failure.is_some());
         assert_eq!(result.cleanup_pending, 0);
         assert!(confirmed(&result.responses[0]));
-        assert!(result.responses.iter().skip(1).all(|response| !confirmed(response)));
+        assert!(
+            result
+                .responses
+                .iter()
+                .skip(1)
+                .all(|response| !confirmed(response))
+        );
         assert!(!peers.seen_actor[2] && !peers.seen_human[1] && !peers.seen_human[2]);
         let (replies, packets) = peers.join();
         assert!(confirmed(replies[0].as_ref().unwrap()));
@@ -699,10 +979,16 @@ fn a_short_second_request_deadline_expires_with_a_stalled_clock_and_preserves_th
         let state = reader.snapshot();
         assert_eq!(state.executions, 1);
         assert_eq!(state.payload, b"A");
-        assert_eq!(state.control.ledger.charged, packets[0].as_ref().unwrap().action().spec().units);
+        assert_eq!(
+            state.control.ledger.charged,
+            packets[0].as_ref().unwrap().action().spec().units
+        );
         assert_eq!(state.control.ledger.reserved, 0);
-        assert_eq!(state.stop.as_ref().unwrap().request().operation, 1,
-            "an operational failure at request2 must retain the run's original Stop binding");
+        assert_eq!(
+            state.stop.as_ref().unwrap().request().operation,
+            1,
+            "an operational failure at request2 must retain the run's original Stop binding"
+        );
         quiescent(&root);
     }
 }

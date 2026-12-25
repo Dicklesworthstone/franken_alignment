@@ -11,13 +11,15 @@ pub use recovery::fleet::{
     FileShutdownPassMember, FileShutdownPassResult, FileShutdownRecoveryCheckpoint,
     FileShutdownRecoveryPass,
 };
+pub use recovery::learned::{
+    FileShutdownLearnedInputs, FileShutdownLearnedMember, FileShutdownLearnedPass,
+    FileShutdownLearnedRequirements, FileShutdownLearnedVisitResolution,
+};
 pub use recovery::resolution::FileShutdownVisitResolution;
-pub use recovery::learned::{FileShutdownLearnedInputs, FileShutdownLearnedRequirements,
-    FileShutdownLearnedMember, FileShutdownLearnedPass, FileShutdownLearnedVisitResolution};
-#[cfg(test)]
-mod tests;
 #[cfg(test)]
 mod custody_tests;
+#[cfg(test)]
+mod tests;
 
 use super::super::super::{MAX_JOURNAL_BYTES, storage};
 use super::*;
@@ -186,22 +188,48 @@ impl FileShutdownCoordinator {
         }
         // Validation precedes cleanup. A changed canonical image cannot be
         // confirmed using validation of the earlier captured bytes.
-        if store.read(max_bytes)? != bytes { return Err(Error::Binding.into()); }
+        if store.read(max_bytes)? != bytes {
+            return Err(Error::Binding.into());
+        }
         store.confirm_and_cleanup()?;
-        let mut owner = Self::assemble(store, restored.campaign, plan_bytes, max_bytes,
-            restored.revision, restored.visits);
+        let mut owner = Self::assemble(
+            store,
+            restored.campaign,
+            plan_bytes,
+            max_bytes,
+            restored.revision,
+            restored.visits,
+        );
         owner.acknowledged_image = Some(bytes);
         owner.unavailable = false;
         Ok(owner)
     }
 
-    fn assemble(store: storage::Store, campaign: FileShutdownCampaign, plan_bytes: Vec<u8>,
-        max_bytes: usize, revision: u64, visits: Vec<ShutdownVisit>) -> Self
-    {
-        let acknowledged = FileShutdownCoordinatorReport { revision, visits: visits.clone(),
-            current_session: campaign.report(), unavailable: false };
-        Self { store, campaign, plan_bytes, max_bytes, revision, visits,
-            unavailable: true, acknowledged, acknowledged_image: None }
+    fn assemble(
+        store: storage::Store,
+        campaign: FileShutdownCampaign,
+        plan_bytes: Vec<u8>,
+        max_bytes: usize,
+        revision: u64,
+        visits: Vec<ShutdownVisit>,
+    ) -> Self {
+        let acknowledged = FileShutdownCoordinatorReport {
+            revision,
+            visits: visits.clone(),
+            current_session: campaign.report(),
+            unavailable: false,
+        };
+        Self {
+            store,
+            campaign,
+            plan_bytes,
+            max_bytes,
+            revision,
+            visits,
+            unavailable: true,
+            acknowledged,
+            acknowledged_image: None,
+        }
     }
     fn check_limit(limit: usize) -> Result<(), Error> {
         if limit == 0 || limit > MAX_JOURNAL_BYTES {
@@ -290,12 +318,15 @@ impl FileShutdownCoordinator {
             return Err(Error::Limit.into());
         }
         self.visits.try_reserve(1).map_err(|_| Error::Limit)?;
-        let step = match kind { ShutdownVisitKind::Advance { .. } => FileShutdownStep::InspectOwner,
-            ShutdownVisitKind::InspectCanonical | ShutdownVisitKind::RecoverStopped { .. }
-                | ShutdownVisitKind::RecoverStoppedAtCompletion
-                | ShutdownVisitKind::StopAdmission | ShutdownVisitKind::DrainStoppedAtCompletion
-                => FileShutdownStep::InspectCanonical,
-            ShutdownVisitKind::Unavailable => FileShutdownStep::Unavailable };
+        let step = match kind {
+            ShutdownVisitKind::Advance { .. } => FileShutdownStep::InspectOwner,
+            ShutdownVisitKind::InspectCanonical
+            | ShutdownVisitKind::RecoverStopped { .. }
+            | ShutdownVisitKind::RecoverStoppedAtCompletion
+            | ShutdownVisitKind::StopAdmission
+            | ShutdownVisitKind::DrainStoppedAtCompletion => FileShutdownStep::InspectCanonical,
+            ShutdownVisitKind::Unavailable => FileShutdownStep::Unavailable,
+        };
         let pair = self.campaign.enter(domain, step)?;
         // Poison before encoding/storage/native work. Only completion acknowledgment
         // clears it; unwinding cannot reuse the old permitting coordinator report.
@@ -349,7 +380,10 @@ impl FileShutdownCoordinator {
     // This is an exact comparison, not a substitute for filesystem isolation or
     // an atomic compare-and-swap against non-cooperating concurrent writers.
     fn check_canonical_image(&self) -> Result<(), JournalError> {
-        let expected = self.acknowledged_image.as_deref().ok_or(Error::Incomplete)?;
+        let expected = self
+            .acknowledged_image
+            .as_deref()
+            .ok_or(Error::Incomplete)?;
         if self.store.read(self.max_bytes)?.as_slice() != expected {
             return Err(Error::Binding.into());
         }
@@ -361,8 +395,12 @@ impl FileShutdownCoordinator {
         let revision = self.revision.checked_add(1).ok_or(Error::Overflow)?;
         let bytes = self.encoded(revision)?;
         // Preallocate returned reports before publishing their acknowledgment.
-        let next = FileShutdownCoordinatorReport { revision, visits: self.visits.clone(),
-            current_session: self.campaign.report(), unavailable: false };
+        let next = FileShutdownCoordinatorReport {
+            revision,
+            visits: self.visits.clone(),
+            current_session: self.campaign.report(),
+            unavailable: false,
+        };
         // Intent is checked before domain work; completion is checked again
         // afterward. Never replace a changed image with stale in-memory history.
         self.check_canonical_image()?;

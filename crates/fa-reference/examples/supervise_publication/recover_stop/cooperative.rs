@@ -45,9 +45,15 @@ where
                 let request = recovery.stop_request(operation).map_err(unconfirmed)?;
                 let mut timed_out = false;
                 let result = recovery.try_finish_stopped_with_anchor(request, || {
-                    if elapsed() >= wall { timed_out = true; return Err(JournalError::Unavailable); }
+                    if elapsed() >= wall {
+                        timed_out = true;
+                        return Err(JournalError::Unavailable);
+                    }
                     let tick = clock();
-                    if elapsed() >= wall { timed_out = true; return Err(JournalError::Unavailable); }
+                    if elapsed() >= wall {
+                        timed_out = true;
+                        return Err(JournalError::Unavailable);
+                    }
                     Ok(tick)
                 });
                 if timed_out {

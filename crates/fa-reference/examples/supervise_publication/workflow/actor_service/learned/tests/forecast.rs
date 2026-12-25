@@ -1,20 +1,20 @@
 //! Actual artifact admission and exact original predictor configuration.
 //! Runtime publication/forecast ordering is exercised in the predictive tests.
-#[path = "forecast/restart.rs"]
-mod restart;
-#[path = "forecast/terminal_profile.rs"]
-mod terminal_profile;
-#[path = "forecast/terminal.rs"]
-mod terminal;
-#[path = "forecast/progressive_profile.rs"]
-mod progressive_profile;
 #[path = "forecast/progressive.rs"]
 mod progressive;
-use super::*;
+#[path = "forecast/progressive_profile.rs"]
+mod progressive_profile;
+#[path = "forecast/restart.rs"]
+mod restart;
+#[path = "forecast/terminal.rs"]
+mod terminal;
+#[path = "forecast/terminal_profile.rs"]
+mod terminal_profile;
 use super::super::{
     fields::{Assets, Fields, MAX_DATA_BYTES},
     forecast::ForecastInput,
 };
+use super::*;
 use fa_reference::action::consequence::activation::{
     CaptureProfile,
     consistency::{BinaryForecast, ErrorBudget, ForecastRegistration},
@@ -88,9 +88,15 @@ pub(super) fn install(
 pub(super) fn install_restart(root: &Root, recipe: &Path, age: u64) -> PathBuf {
     let file = install(root, recipe, true, age);
     let original = fs::read_to_string(&file).unwrap();
-    fs::write(&file, original.replacen(
-        r#""schema":"fa.learned-forecast/1""#,
-        r#""schema":"fa.learned-forecast/2","reset":"owned_prompt_audit""#, 1)).unwrap();
+    fs::write(
+        &file,
+        original.replacen(
+            r#""schema":"fa.learned-forecast/1""#,
+            r#""schema":"fa.learned-forecast/2","reset":"owned_prompt_audit""#,
+            1,
+        ),
+    )
+    .unwrap();
     file
 }
 

@@ -8,11 +8,9 @@ use fa_reference::action::consequence::delivery::persistent::{
     abandonment::FileAbandonRequest,
     observed::{
         guarded::{
-            FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements,
-            anchored::FileHistoryAnchor,
+            FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements, anchored::FileHistoryAnchor,
             evaluation::andon::generated::FileAndonGeneratedSourceRecovery,
-            generated_recovery::FileGuardedGeneratedSourceRecovery,
-            recovery::FileAbandonedHistory,
+            generated_recovery::FileGuardedGeneratedSourceRecovery, recovery::FileAbandonedHistory,
         },
         stream::generated::checked::source::GeneratedSourceProfile,
     },
@@ -30,14 +28,29 @@ pub(super) fn finish(
 ) -> Result<FileAbandonedHistory, String> {
     let requirements = requirements.map(|selection| selection.requirements(config, inputs));
     if let Some((settings, floors)) = accounting {
-        let expected =
-            floors.expected_with_inventory(settings, config, inputs, &selected, requirements.as_ref())?;
-        let run = FileOversight::begin_open_andon_guarded_generated_text_stream_from_source_anchored(
-            &config.store, config.profile.clone(), &expected, &inputs.decoder,
-            &inputs.tokenizer, selected, &settings.protocol, anchor,
-        ).map_err(debug)?;
+        let expected = floors.expected_with_inventory(
+            settings,
+            config,
+            inputs,
+            &selected,
+            requirements.as_ref(),
+        )?;
+        let run =
+            FileOversight::begin_open_andon_guarded_generated_text_stream_from_source_anchored(
+                &config.store,
+                config.profile.clone(),
+                &expected,
+                &inputs.decoder,
+                &inputs.tokenizer,
+                selected,
+                &settings.protocol,
+                anchor,
+            )
+            .map_err(debug)?;
         return finish_replay(
-            run, checkpoint, FileAndonGeneratedSourceRecovery::progress,
+            run,
+            checkpoint,
+            FileAndonGeneratedSourceRecovery::progress,
             FileAndonGeneratedSourceRecovery::advance,
             |run| run.finish_abandoned_with_anchor(request),
         );
@@ -61,11 +74,19 @@ pub(super) fn finish(
         },
     });
     let run = FileOversight::begin_open_guarded_generated_text_stream_from_source_anchored(
-        &config.store, config.profile.clone(), &expected, &inputs.decoder,
-        &inputs.tokenizer, selected, anchor,
-    ).map_err(debug)?;
+        &config.store,
+        config.profile.clone(),
+        &expected,
+        &inputs.decoder,
+        &inputs.tokenizer,
+        selected,
+        anchor,
+    )
+    .map_err(debug)?;
     finish_replay(
-        run, checkpoint, FileGuardedGeneratedSourceRecovery::progress,
+        run,
+        checkpoint,
+        FileGuardedGeneratedSourceRecovery::progress,
         FileGuardedGeneratedSourceRecovery::advance,
         |run| run.finish_abandoned_with_anchor(request),
     )

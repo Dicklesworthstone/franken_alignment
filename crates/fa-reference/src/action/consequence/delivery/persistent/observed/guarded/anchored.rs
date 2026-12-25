@@ -163,9 +163,11 @@ impl FileHistoryAnchor {
     // Registration consumes the SAME original canonical decoder as plan import.
     // A transport-valid archive alone is not a profile/path/revision binding.
     // No semantic replay or filesystem access is done by this private data seam.
-    pub(in super::super) fn registration_image(&self, profile: &FileOversightProfile,
-        identity: &Path) -> Result<&[u8], Error>
-    {
+    pub(in super::super) fn registration_image(
+        &self,
+        profile: &FileOversightProfile,
+        identity: &Path,
+    ) -> Result<&[u8], Error> {
         self.decoded_events(profile, identity)?;
         Ok(&self.canonical)
     }
@@ -173,11 +175,15 @@ impl FileHistoryAnchor {
     // Bounded inspection of this captured cut, never a filesystem reopen or
     // semantic replay. Only native consumers may inspect original event inputs;
     // an imported anchor alone still carries no acknowledgment or live role.
-    pub(in super::super) fn decoded_events(&self, profile: &FileOversightProfile,
-        identity: &Path) -> Result<Vec<Event>, Error>
-    {
+    pub(in super::super) fn decoded_events(
+        &self,
+        profile: &FileOversightProfile,
+        identity: &Path,
+    ) -> Result<Vec<Event>, Error> {
         let events = journal::decode(profile, identity, &self.canonical)?;
-        if events.len() != self.revision { return Err(Error::Binding); }
+        if events.len() != self.revision {
+            return Err(Error::Binding);
+        }
         Ok(events)
     }
 }

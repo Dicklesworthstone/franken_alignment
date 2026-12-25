@@ -2,8 +2,8 @@
 
 use super::super::super::{Event, FileDelivery, JournalError};
 use super::super::{FileRequestDisposition, FileRequestStatus};
-use crate::action::{ActionState, ElapsedTick};
 use crate::Error;
+use crate::action::{ActionState, ElapsedTick};
 
 impl FileDelivery {
     /// Settle a cancellation by durable request identity in one replacement.
@@ -54,8 +54,10 @@ impl FileDelivery {
             | ActionState::Authorized => Event::Cancel(attempt),
             ActionState::Dispatching | ActionState::Unknown => Event::Seal(attempt),
             ActionState::IrrecoverablyUnknown => return Err(Error::WrongState.into()),
-            ActionState::Confirmed | ActionState::ConfirmedNotExecuted
-            | ActionState::Denied | ActionState::Cancelled => return Ok(status),
+            ActionState::Confirmed
+            | ActionState::ConfirmedNotExecuted
+            | ActionState::Denied
+            | ActionState::Cancelled => return Ok(status),
         };
         self.commit_request_events(revision, &[Event::Time(observed_tick), cancellation])?;
         self.request_status(request)

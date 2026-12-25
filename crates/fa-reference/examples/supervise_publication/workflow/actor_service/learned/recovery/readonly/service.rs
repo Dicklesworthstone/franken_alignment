@@ -59,8 +59,10 @@ pub(in super::super::super) fn command_with<F>(
 where
     F: FnOnce() -> ElapsedTick,
 {
-    let mode_at_end = matches!(args.last().map(String::as_str),
-        Some("--receipts-only" | "--reconcile-receipts"));
+    let mode_at_end = matches!(
+        args.last().map(String::as_str),
+        Some("--receipts-only" | "--reconcile-receipts")
+    );
     let (args, repair) = custody::take_repair_option(args).map_err(|_| USAGE.to_owned())?;
     if repair && !mode_at_end {
         return Err(USAGE.into());
@@ -87,11 +89,18 @@ where
         _ => return Err(USAGE.into()),
     };
     if mode == Mode::Passive
-        && (repair || source_output.is_some() || args.iter().any(|arg| arg == "--retain-history-anchor"))
+        && (repair
+            || source_output.is_some()
+            || args.iter().any(|arg| arg == "--retain-history-anchor"))
     {
         return Err(USAGE.into());
     }
-    custody::check_repair_options(&args, topology_path.as_deref(), source_output.as_deref(), repair)?;
+    custody::check_repair_options(
+        &args,
+        topology_path.as_deref(),
+        source_output.as_deref(),
+        repair,
+    )?;
     // Path-valued options precede mode removal, so a missing path cannot consume
     // a boolean flag or be repaired by removing it from a neighboring option.
     let (args, anchor_options) = anchors::take_options(&args)?;
@@ -239,7 +248,8 @@ where
                 match &mut run {
                     ReceiptRecovery::Original(run) => run.advance(progress.replayed_events),
                     ReceiptRecovery::Repair(run) => run.advance(progress.replayed_events, 1),
-                }.map_err(crate::config::debug)?;
+                }
+                .map_err(crate::config::debug)?;
             }
             FileLearnedRecoveryStatus::Ready => break,
             _ => return Err("original learned receipt replay is unavailable".into()),
@@ -250,7 +260,8 @@ where
     match &run {
         ReceiptRecovery::Original(run) => run.receipt(loaded.request, after).map(|_| ()),
         ReceiptRecovery::Repair(run) => run.check_request(),
-    }.map_err(crate::config::debug)?;
+    }
+    .map_err(crate::config::debug)?;
     let socket = BoundSocket::bind(&actor.socket, None)?;
     actor.secure_socket()?;
     checkpoint(wall, elapsed)?;
@@ -261,7 +272,8 @@ where
     };
     let (port, acknowledged) = match (mode, run) {
         (Mode::Passive, ReceiptRecovery::Original(run)) => (
-            run.finish_receipt_port(loaded.request, after).map_err(unconfirmed)?,
+            run.finish_receipt_port(loaded.request, after)
+                .map_err(unconfirmed)?,
             None,
         ),
         (Mode::Passive, ReceiptRecovery::Repair(_)) => {
@@ -270,7 +282,8 @@ where
         (Mode::Reconcile, ReceiptRecovery::Repair(run)) => {
             // A complete saved-cut triplet is only confirmed and re-exported;
             // the native cursor cannot read this clock or append another event.
-            let (port, result) = run.finish_reconciled_receipt_port_with_history(clock)
+            let (port, result) = run
+                .finish_reconciled_receipt_port_with_history(clock)
                 .map_err(unconfirmed)?;
             (port, Some(result))
         }
@@ -293,18 +306,23 @@ where
                         after,
                         clock,
                     ),
-                }.map_err(unconfirmed)?;
+                }
+                .map_err(unconfirmed)?;
                 (result.0, Some(result.1))
             } else {
-                (run.finish_reconciled_receipt_port(loaded.request, after, clock)
-                    .map_err(unconfirmed)?, None)
+                (
+                    run.finish_reconciled_receipt_port(loaded.request, after, clock)
+                        .map_err(unconfirmed)?,
+                    None,
+                )
             }
         }
     };
     if let Some(result) = acknowledged {
         // A fresh replacement or existing canonical triplet has ACKNOWLEDGED.
         // Both independent exports precede a late deadline or actor exchange.
-        let outputs = outputs.ok_or("receipt service acknowledged without selected custody outputs")?;
+        let outputs =
+            outputs.ok_or("receipt service acknowledged without selected custody outputs")?;
         outputs.retain(config, loaded, &result).map_err(|error| format!(
             "{ACKNOWLEDGED} at revision {}; custody retention failed: {error}; no receipt was served and no effect retry was sent",
             result.history_anchor().revision()))?;

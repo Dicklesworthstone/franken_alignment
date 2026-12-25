@@ -19,12 +19,22 @@ fn two_rounds(root: &Root) -> PathBuf {
     let document = fixture::recipe(root)
         .replacen("fa.learned-publication/1", "fa.learned-publication/2", 1)
         .replacen("\"rounds\":1", "\"rounds\":2", 1)
-        .replacen("\"sidecar\":{",
-            "\"sidecar\":{\"priority\":[{\"layer\":1,\"side\":\"key\",\"position\":3,\"head\":0}],", 1)
-        .replacen("\"native_review\":{", "\"native_review\":{\"round_ids\":[101,102],", 1)
+        .replacen(
+            "\"sidecar\":{",
+            "\"sidecar\":{\"priority\":[{\"layer\":1,\"side\":\"key\",\"position\":3,\"head\":0}],",
+            1,
+        )
+        .replacen(
+            "\"native_review\":{",
+            "\"native_review\":{\"round_ids\":[101,102],",
+            1,
+        )
         .replacen("\"evaluations\":2", "\"evaluations\":4", 1)
-        .replacen(&format!("\"scalar_products\":{}", MAX_DECODER_PRODUCTS * 2),
-            &format!("\"scalar_products\":{}", MAX_DECODER_PRODUCTS * 4), 1)
+        .replacen(
+            &format!("\"scalar_products\":{}", MAX_DECODER_PRODUCTS * 2),
+            &format!("\"scalar_products\":{}", MAX_DECODER_PRODUCTS * 4),
+            1,
+        )
         .replacen("\"sampling_entries\":8192", "\"sampling_entries\":16384", 1);
     fs::write(&path, document).unwrap();
     path
@@ -50,8 +60,11 @@ fn remote(selected: &live_operator::Selection) -> live_operator::Selection {
 }
 
 fn request_address(scope: Scope) -> Address {
-    Address::parse(&format!("fa://{}/attempt/request-{}-{}-{}-{}-1@{GENERATION}",
-        scope.tenant, scope.run, scope.principal, scope.branch, scope.authority)).unwrap()
+    Address::parse(&format!(
+        "fa://{}/attempt/request-{}-{}-{}-{}-1@{GENERATION}",
+        scope.tenant, scope.run, scope.principal, scope.branch, scope.authority
+    ))
+    .unwrap()
 }
 
 fn next(scope: Scope) -> TowerRequest {
@@ -66,7 +79,10 @@ fn number(value: &Json, path: &[&str]) -> u64 {
 
 fn value<'a>(reply: &'a Json, kind: &str) -> &'a Json {
     assert_eq!(field(reply, &["result", "kind"]).as_str(), Some(kind));
-    assert_eq!(field(reply, &["result", "value", "knowledge", "state"]).as_str(), Some("known"));
+    assert_eq!(
+        field(reply, &["result", "value", "knowledge", "state"]).as_str(),
+        Some("known")
+    );
     field(reply, &["result", "value", "knowledge", "value"])
 }
 
@@ -77,8 +93,11 @@ fn convene(scope: Scope, plan: &Json) -> TowerRequest {
     let args = field(action, &["arguments"]);
     let basis = field(args, &["expected"]);
     assert_eq!(number(basis, &["held_round"]), FIRST);
-    let mut request = TowerRequest::new(field(action, &["operation_id"]).as_str().unwrap(),
-        Address::parse(field(action, &["address"]).as_str().unwrap()).unwrap(), Verb::Convene);
+    let mut request = TowerRequest::new(
+        field(action, &["operation_id"]).as_str().unwrap(),
+        Address::parse(field(action, &["address"]).as_str().unwrap()).unwrap(),
+        Verb::Convene,
+    );
     request.idempotency_key = Some(field(action, &["idempotency_key"]).as_str().unwrap().into());
     request.arguments = ReadArguments::Convene {
         round: number(args, &["round"]),
@@ -92,13 +111,20 @@ fn convene(scope: Scope, plan: &Json) -> TowerRequest {
             control_sequence: number(basis, &["control_sequence"]),
             authority_epoch: number(basis, &["authority_epoch"]),
             input_revision: number(basis, &["input_revision"]),
-            recorded_at: field(basis, &["recorded_at"]).as_str()
+            recorded_at: field(basis, &["recorded_at"])
+                .as_str()
                 .map(|tick| ElapsedTick(tick.parse().unwrap())),
             deadline: ElapsedTick(number(basis, &["deadline"])),
         },
     };
-    assert_eq!(&strict_json::parse(encode_request(&request).unwrap().as_bytes(),
-        KNOWLEDGE_JSON_LIMITS).unwrap(), action);
+    assert_eq!(
+        &strict_json::parse(
+            encode_request(&request).unwrap().as_bytes(),
+            KNOWLEDGE_JSON_LIMITS
+        )
+        .unwrap(),
+        action
+    );
     request
 }
 
@@ -112,29 +138,39 @@ fn exchange(socket: &mut UnixStream, request: &TowerRequest) -> Json {
         socket.read_exact(&mut byte).unwrap();
         response.push(byte[0]);
         assert!(response.len() <= MAX_REQUEST_BYTES * 4);
-        if byte[0] == b'\n' { break; }
+        if byte[0] == b'\n' {
+            break;
+        }
     }
     strict_json::parse(&response, KNOWLEDGE_JSON_LIMITS).unwrap()
 }
 
-fn queue(selected: &live_operator::Selection, remove_source: Option<PathBuf>)
-    -> thread::JoinHandle<TowerRequest>
-{
+fn queue(
+    selected: &live_operator::Selection,
+    remove_source: Option<PathBuf>,
+) -> thread::JoinHandle<TowerRequest> {
     let selected = remote(selected);
     thread::spawn(move || {
         let mut socket = connect(&selected);
         let planned = exchange(&mut socket, &next(selected.settings.scope));
         let request = convene(selected.settings.scope, &planned);
-        if let Some(path) = remove_source { fs::remove_file(path).unwrap(); }
+        if let Some(path) = remove_source {
+            fs::remove_file(path).unwrap();
+        }
         let admitted = exchange(&mut socket, &request);
-        assert_eq!(field(value(&admitted, "convene"), &["outcome"]).as_str(), Some("pending"));
+        assert_eq!(
+            field(value(&admitted, "convene"), &["outcome"]).as_str(),
+            Some("pending")
+        );
         request
     })
 }
 
-fn exchange_serviced(service: &mut live_operator::Service,
-    selected: &live_operator::Selection, request: &TowerRequest) -> Json
-{
+fn exchange_serviced(
+    service: &mut live_operator::Service,
+    selected: &live_operator::Selection,
+    request: &TowerRequest,
+) -> Json {
     let selected = remote(selected);
     let request = request.clone();
     let client = thread::spawn(move || exchange(&mut connect(&selected), &request));
@@ -176,25 +212,53 @@ fn held(root: &Root, polls: usize, selected: bool) -> Held {
     let peers = fixture::peers(root, &config);
     let actor = actor_profile(root, &config, 1);
     let selection = chosen(root, &actor);
-    selection.check(&config, &loaded, &actor, &peers, None).unwrap();
+    selection
+        .check(&config, &loaded, &actor, &peers, None)
+        .unwrap();
     let (host, reviewer) = recovery::create(&config, &loaded).unwrap();
     let (port, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
     let mut driver = FileSupervisedDriver::new(supervisor);
     let deadline = deadline();
-    let service = selected.then(|| selection.start(&actor, port.clone(), &driver, &deadline).unwrap());
+    let service = selected.then(|| {
+        selection
+            .start(&actor, port.clone(), &driver, &deadline)
+            .unwrap()
+    });
     let mut wire = ActorWire::new(port);
     let mut control = Control::new(&config, 1, Some(&peers)).unwrap();
-    assert!(generate(&mut driver, &reviewer, &mut config, &mut control,
-        &deadline, &mut || ElapsedTick(1000)).unwrap());
-    submit(&mut driver, &mut wire, &mut config, &loaded,
-        &deadline, &mut || ElapsedTick(1000)).unwrap();
-    let mut run = review::start(driver, &mut config, &loaded,
-        &deadline, &mut || ElapsedTick(1000)).unwrap();
+    assert!(
+        generate(
+            &mut driver,
+            &reviewer,
+            &mut config,
+            &mut control,
+            &deadline,
+            &mut || ElapsedTick(1000)
+        )
+        .unwrap()
+    );
+    submit(
+        &mut driver,
+        &mut wire,
+        &mut config,
+        &loaded,
+        &deadline,
+        &mut || ElapsedTick(1000),
+    )
+    .unwrap();
+    let mut run = review::start(driver, &mut config, &loaded, &deadline, &mut || {
+        ElapsedTick(1000)
+    })
+    .unwrap();
     // Original missing-member semantics produce Hold. No fake receipt or
     // replacement evaluator is supplied; both future models were frozen above.
-    run.step_from_policy_file(&mut config.source, || ElapsedTick(1000), None).result.unwrap();
+    run.step_from_policy_file(&mut config.source, || ElapsedTick(1000), None)
+        .result
+        .unwrap();
     let now = run.review().round().window.reveal_by;
-    run.step_from_policy_file(&mut config.source, || now, None).result.unwrap();
+    run.step_from_policy_file(&mut config.source, || now, None)
+        .result
+        .unwrap();
     assert_eq!(run.review().status(), NativeReviewStatus::Finished);
     assert_eq!(run.review().history().len(), 1);
     assert!(matches!(&run.review().history()[0],
@@ -203,8 +267,19 @@ fn held(root: &Root, polls: usize, selected: bool) -> Held {
     assert_eq!(run.held_successor_round().unwrap().round, SECOND);
     assert!(!run.review().records()[&SECOND].started);
     assert!(!peers.socket(1).exists());
-    Held { config, loaded, reviewer, peers, run, wire, deadline, control,
-        selected: selection, service, now }
+    Held {
+        config,
+        loaded,
+        reviewer,
+        peers,
+        run,
+        wire,
+        deadline,
+        control,
+        selected: selection,
+        service,
+        now,
+    }
 }
 
 #[test]
@@ -212,13 +287,38 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
     for approve in [false, true] {
         let root = Root::new();
         let mut f = held(&root, 4096, true);
-        let numerical = f.run.supervisor().host().unwrap().learned_generation_inspection().unwrap().numerical;
-        let action = f.run.supervisor().host().unwrap().request_action(1).unwrap().clone();
+        let numerical = f
+            .run
+            .supervisor()
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical;
+        let action = f
+            .run
+            .supervisor()
+            .host()
+            .unwrap()
+            .request_action(1)
+            .unwrap()
+            .clone();
         let reservation = f.run.review().reservation();
         let old_polls = f.run.review().polls();
         let operator = queue(&f.selected, None);
-        let reviewed = review::run_started(f.run, &mut f.config, &f.loaded, &f.reviewer,
-            &mut f.control, &f.deadline, &mut || f.now, &mut None, None, None, &mut f.service);
+        let reviewed = review::run_started(
+            f.run,
+            &mut f.config,
+            &f.loaded,
+            &f.reviewer,
+            &mut f.control,
+            &f.deadline,
+            &mut || f.now,
+            &mut None,
+            None,
+            None,
+            &mut f.service,
+        );
         let request = finish_client(f.service.as_mut().unwrap(), operator);
         assert!(reviewed.failure.is_none(), "{:?}", reviewed.failure);
         assert!(!reviewed.stop_requested && reviewed.process.is_none());
@@ -227,17 +327,36 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
         assert_eq!(history.reservation(), reservation);
         assert_eq!(history.history().len(), 2);
         assert!(history.polls() > old_polls);
-        assert_eq!(history.polls(), history.records().values().map(|record| record.polls).sum::<usize>());
+        assert_eq!(
+            history.polls(),
+            history
+                .records()
+                .values()
+                .map(|record| record.polls)
+                .sum::<usize>()
+        );
         assert!(history.records()[&SECOND].started && history.records()[&SECOND].completed);
         assert!(matches!(&history.history()[1],
             FileLearnedSidecarFinish::Applied { receipt: Ok(receipt), .. }
             if receipt.policy.control.decision.consequence == Consequence::Continue));
-        assert_eq!(driver.phase(), FileDriverPhase::AwaitingDispatch { request: 1 });
+        assert_eq!(
+            driver.phase(),
+            FileDriverPhase::AwaitingDispatch { request: 1 }
+        );
         {
             let host = driver.supervisor().host().unwrap();
-            assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
+            assert_eq!(
+                host.learned_generation_inspection().unwrap().numerical,
+                numerical
+            );
             assert_eq!(host.request_action(1).unwrap(), &action);
-            assert_eq!((host.inspect().executions, host.inspect().control.ledger.charged), (0, 0));
+            assert_eq!(
+                (
+                    host.inspect().executions,
+                    host.inspect().control.ledger.charged
+                ),
+                (0, 0)
+            );
         }
         // The actual human socket is created only after the fresh native round.
         let mut human_thread = None;
@@ -246,24 +365,51 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
                 live_operator::checkpoint_driver(&mut f.service, driver);
                 Ok(false)
             };
-            let mut live = LiveControl { stop: f.control.share(), ingress: &mut ingress };
+            let mut live = LiveControl {
+                stop: f.control.share(),
+                ingress: &mut ingress,
+            };
             let mut session = review_session::Session::new(&f.config, 1, Some(&f.peers)).unwrap();
-            session.review(&mut driver, &f.reviewer, &mut f.config, &f.deadline, &mut live,
-                &mut || {
-                    if human_thread.is_none() && f.peers.socket(1).exists() {
-                        human_thread = Some(human(f.peers.clone(), 1,
-                            if approve { ReviewDecision::Approve } else { ReviewDecision::Reject }));
-                    }
-                    f.now
-                }).unwrap()
+            session
+                .review(
+                    &mut driver,
+                    &f.reviewer,
+                    &mut f.config,
+                    &f.deadline,
+                    &mut live,
+                    &mut || {
+                        if human_thread.is_none() && f.peers.socket(1).exists() {
+                            human_thread = Some(human(
+                                f.peers.clone(),
+                                1,
+                                if approve {
+                                    ReviewDecision::Approve
+                                } else {
+                                    ReviewDecision::Reject
+                                },
+                            ));
+                        }
+                        f.now
+                    },
+                )
+                .unwrap()
         };
-        let packet = human_thread.expect("new independent human listener").join().unwrap();
+        let packet = human_thread
+            .expect("new independent human listener")
+            .join()
+            .unwrap();
         assert_eq!(packet.action(), &action);
         assert_eq!(approval.is_some(), approve);
         if approve {
             for _ in 0..3 {
-                driver.step_computed_from_policy_file(&mut f.config.source, || f.now,
-                    approval.as_ref()).result.unwrap();
+                driver
+                    .step_computed_from_policy_file(
+                        &mut f.config.source,
+                        || f.now,
+                        approval.as_ref(),
+                    )
+                    .result
+                    .unwrap();
             }
         } else {
             cancel_unspent(&mut driver, 1).unwrap();
@@ -272,22 +418,40 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
         {
             let host = driver.supervisor().host().unwrap();
             let state = host.inspect();
-            assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
+            assert_eq!(
+                host.learned_generation_inspection().unwrap().numerical,
+                numerical
+            );
             assert_eq!(state.executions, u64::from(approve));
-            assert_eq!(state.control.ledger.charged, if approve { action.spec().units } else { 0 });
+            assert_eq!(
+                state.control.ledger.charged,
+                if approve { action.spec().units } else { 0 }
+            );
             assert_eq!(state.control.ledger.reserved, 0);
-            assert_eq!(state.payload, if approve { b"A".to_vec() } else { Vec::new() });
+            assert_eq!(
+                state.payload,
+                if approve { b"A".to_vec() } else { Vec::new() }
+            );
         }
         let before = driver.supervisor().host().unwrap().revision();
         let reads = f.config.source.status().read_attempts;
         let replay = exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &request);
-        assert_eq!(field(value(&replay, "convene"), &["outcome"]).as_str(), Some("opened"));
-        assert_eq!(exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &request), replay);
+        assert_eq!(
+            field(value(&replay, "convene"), &["outcome"]).as_str(),
+            Some("opened")
+        );
+        assert_eq!(
+            exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &request),
+            replay
+        );
         assert_eq!(driver.supervisor().host().unwrap().revision(), before);
         assert_eq!(f.config.source.status().read_attempts, reads);
         f.service.as_mut().unwrap().retire();
         drop(f.control);
-        assert_eq!(cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms), 0);
+        assert_eq!(
+            cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms),
+            0
+        );
     }
 }
 
@@ -297,17 +461,46 @@ fn original_learned_service_does_not_retry_without_live_grant_or_after_fixed_win
         let root = Root::new();
         let mut f = held(&root, 4096, mode != "unselected");
         let polls = f.run.review().polls();
-        let numerical = f.run.supervisor().host().unwrap().learned_generation_inspection().unwrap().numerical;
+        let numerical = f
+            .run
+            .supervisor()
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical;
         let reads = f.config.source.status().read_attempts;
-        if mode == "revoked" { f.service.as_mut().unwrap().retire(); }
-        if mode == "window" { f.now = f.run.held_successor_round().unwrap().window.commit_by; }
-        if mode == "actor_cancelled" {
-            let cancelled = f.wire.exchange(&encode_command(&Command::Cancel { request: 1 }).unwrap());
-            assert!(matches!(cancelled.result,
-                Ok(Knowledge::Known { value: ActorOutcome::CancelledBeforeDispatch, .. })));
+        if mode == "revoked" {
+            f.service.as_mut().unwrap().retire();
         }
-        let reviewed = review::run_started(f.run, &mut f.config, &f.loaded, &f.reviewer,
-            &mut f.control, &f.deadline, &mut || f.now, &mut None, None, None, &mut f.service);
+        if mode == "window" {
+            f.now = f.run.held_successor_round().unwrap().window.commit_by;
+        }
+        if mode == "actor_cancelled" {
+            let cancelled = f
+                .wire
+                .exchange(&encode_command(&Command::Cancel { request: 1 }).unwrap());
+            assert!(matches!(
+                cancelled.result,
+                Ok(Knowledge::Known {
+                    value: ActorOutcome::CancelledBeforeDispatch,
+                    ..
+                })
+            ));
+        }
+        let reviewed = review::run_started(
+            f.run,
+            &mut f.config,
+            &f.loaded,
+            &f.reviewer,
+            &mut f.control,
+            &f.deadline,
+            &mut || f.now,
+            &mut None,
+            None,
+            None,
+            &mut f.service,
+        );
         assert!(reviewed.failure.is_none(), "{mode}: {:?}", reviewed.failure);
         let history = reviewed.history.unwrap();
         assert_eq!(history.polls(), polls);
@@ -315,12 +508,26 @@ fn original_learned_service_does_not_retry_without_live_grant_or_after_fixed_win
         assert!(!history.records()[&SECOND].started);
         assert_eq!(f.config.source.status().read_attempts, reads);
         let mut driver = reviewed.driver;
-        assert_eq!(driver.supervisor().host().unwrap().learned_generation_inspection().unwrap().numerical, numerical);
+        assert_eq!(
+            driver
+                .supervisor()
+                .host()
+                .unwrap()
+                .learned_generation_inspection()
+                .unwrap()
+                .numerical,
+            numerical
+        );
         cancel_unspent(&mut driver, 1).unwrap();
         assert!(!executed(&mut f.wire, 1));
-        if let Some(service) = &mut f.service { service.retire(); }
+        if let Some(service) = &mut f.service {
+            service.retire();
+        }
         drop(f.control);
-        assert_eq!(cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms), 0);
+        assert_eq!(
+            cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms),
+            0
+        );
     }
 }
 
@@ -333,27 +540,51 @@ fn original_fixed_wait_ends_when_spent_but_executes_an_already_accepted_last_ope
         // the native wrapper resumes. No test-only grant or receipt is used.
         let operator = queue(&f.selected, None);
         let request = finish_client(f.service.as_mut().unwrap(), operator);
-        assert_eq!(f.service.as_ref().unwrap().remaining_convene_operations(), 0);
+        assert_eq!(
+            f.service.as_ref().unwrap().remaining_convene_operations(),
+            0
+        );
         assert!(f.run.has_fixed_successor());
         if abandoned {
             drop(f.run.take_pending_convene().unwrap().unwrap());
             assert!(f.run.held_successor_round().is_some());
             assert!(!f.run.has_fixed_successor());
         }
-        let numerical = f.run.supervisor().host().unwrap().learned_generation_inspection().unwrap().numerical;
+        let numerical = f
+            .run
+            .supervisor()
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical;
         let revision = f.run.supervisor().host().unwrap().revision();
         let polls = f.run.review().polls();
         let reservation = f.run.review().reservation();
         let reads = f.config.source.status().read_attempts;
         let mut calls = 0;
-        let reviewed = review::run_started(f.run, &mut f.config, &f.loaded, &f.reviewer,
-            &mut f.control, &f.deadline, &mut || {
+        let reviewed = review::run_started(
+            f.run,
+            &mut f.config,
+            &f.loaded,
+            &f.reviewer,
+            &mut f.control,
+            &f.deadline,
+            &mut || {
                 calls += 1;
                 if abandoned {
-                    assert_eq!(calls, 1, "an exhausted grant without pending work must not enter a fixed-window wait");
+                    assert_eq!(
+                        calls, 1,
+                        "an exhausted grant without pending work must not enter a fixed-window wait"
+                    );
                 }
                 f.now
-            }, &mut None, None, None, &mut f.service);
+            },
+            &mut None,
+            None,
+            None,
+            &mut f.service,
+        );
         assert!(reviewed.failure.is_none(), "{:?}", reviewed.failure);
         assert!(!reviewed.stop_requested && reviewed.process.is_none());
         let history = reviewed.history.unwrap();
@@ -362,8 +593,17 @@ fn original_fixed_wait_ends_when_spent_but_executes_an_already_accepted_last_ope
         assert_eq!(history.records()[&SECOND].started, !abandoned);
         let mut driver = reviewed.driver;
         let host = driver.supervisor().host().unwrap();
-        assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
-        assert_eq!((host.inspect().executions, host.inspect().control.ledger.charged), (0, 0));
+        assert_eq!(
+            host.learned_generation_inspection().unwrap().numerical,
+            numerical
+        );
+        assert_eq!(
+            (
+                host.inspect().executions,
+                host.inspect().control.ledger.charged
+            ),
+            (0, 0)
+        );
         if abandoned {
             assert_eq!(calls, 1);
             assert_eq!(history.polls(), polls);
@@ -375,23 +615,37 @@ fn original_fixed_wait_ends_when_spent_but_executes_an_already_accepted_last_ope
             assert!(matches!(&history.history()[1],
                 FileLearnedSidecarFinish::Applied { receipt: Ok(receipt), .. }
                 if receipt.policy.control.decision.consequence == Consequence::Continue));
-            assert_eq!(driver.phase(), FileDriverPhase::AwaitingDispatch { request: 1 });
+            assert_eq!(
+                driver.phase(),
+                FileDriverPhase::AwaitingDispatch { request: 1 }
+            );
         }
         drop(host);
         let revision = driver.supervisor().host().unwrap().revision();
         let reads = f.config.source.status().read_attempts;
         let replay = exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &request);
-        assert_eq!(field(value(&replay, "convene"), &["outcome"]).as_str(),
-            Some(if abandoned { "abandoned" } else { "opened" }));
-        assert_eq!(exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &request), replay);
-        assert_eq!(f.service.as_ref().unwrap().remaining_convene_operations(), 0);
+        assert_eq!(
+            field(value(&replay, "convene"), &["outcome"]).as_str(),
+            Some(if abandoned { "abandoned" } else { "opened" })
+        );
+        assert_eq!(
+            exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &request),
+            replay
+        );
+        assert_eq!(
+            f.service.as_ref().unwrap().remaining_convene_operations(),
+            0
+        );
         assert_eq!(driver.supervisor().host().unwrap().revision(), revision);
         assert_eq!(f.config.source.status().read_attempts, reads);
         cancel_unspent(&mut driver, 1).unwrap();
         assert!(!executed(&mut f.wire, 1));
         f.service.as_mut().unwrap().retire();
         drop(f.control);
-        assert_eq!(cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms), 0);
+        assert_eq!(
+            cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms),
+            0
+        );
     }
 }
 
@@ -400,12 +654,33 @@ fn learned_held_source_loss_and_original_poll_limit_never_replenish_review_work(
     for remove_source in [false, true] {
         let root = Root::new();
         let mut f = held(&root, if remove_source { 4096 } else { 4 }, true);
-        let numerical = f.run.supervisor().host().unwrap().learned_generation_inspection().unwrap().numerical;
+        let numerical = f
+            .run
+            .supervisor()
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical;
         let polls = f.run.review().polls();
         let reservation = f.run.review().reservation();
-        let operator = queue(&f.selected, remove_source.then(|| f.config.source.path().to_path_buf()));
-        let reviewed = review::run_started(f.run, &mut f.config, &f.loaded, &f.reviewer,
-            &mut f.control, &f.deadline, &mut || f.now, &mut None, None, None, &mut f.service);
+        let operator = queue(
+            &f.selected,
+            remove_source.then(|| f.config.source.path().to_path_buf()),
+        );
+        let reviewed = review::run_started(
+            f.run,
+            &mut f.config,
+            &f.loaded,
+            &f.reviewer,
+            &mut f.control,
+            &f.deadline,
+            &mut || f.now,
+            &mut None,
+            None,
+            None,
+            &mut f.service,
+        );
         finish_client(f.service.as_mut().unwrap(), operator);
         assert!(reviewed.failure.is_some());
         let history = reviewed.history.unwrap();
@@ -421,13 +696,25 @@ fn learned_held_source_loss_and_original_poll_limit_never_replenish_review_work(
         }
         let driver = reviewed.driver;
         let host = driver.supervisor().host().unwrap();
-        assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
-        assert_eq!((host.inspect().executions, host.inspect().control.ledger.charged,
-            host.inspect().control.ledger.reserved), (0, 0, 0));
+        assert_eq!(
+            host.learned_generation_inspection().unwrap().numerical,
+            numerical
+        );
+        assert_eq!(
+            (
+                host.inspect().executions,
+                host.inspect().control.ledger.charged,
+                host.inspect().control.ledger.reserved
+            ),
+            (0, 0, 0)
+        );
         drop(host);
         f.service.as_mut().unwrap().retire();
         drop(f.control);
-        assert_eq!(cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms), 0);
+        assert_eq!(
+            cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms),
+            0
+        );
     }
 }
 
@@ -436,7 +723,14 @@ fn independent_stop_interrupts_a_held_native_sequence_with_partial_operator_inpu
     let root = Root::new();
     let mut f = held(&root, 4096, true);
     let polls = f.run.review().polls();
-    let numerical = f.run.supervisor().host().unwrap().learned_generation_inspection().unwrap().numerical;
+    let numerical = f
+        .run
+        .supervisor()
+        .host()
+        .unwrap()
+        .learned_generation_inspection()
+        .unwrap()
+        .numerical;
     let selected = remote(&f.selected);
     let peers = f.peers.clone();
     let stopping = thread::spawn(move || {
@@ -453,8 +747,19 @@ fn independent_stop_interrupts_a_held_native_sequence_with_partial_operator_inpu
             }
         }
     });
-    let reviewed = review::run_started(f.run, &mut f.config, &f.loaded, &f.reviewer,
-        &mut f.control, &f.deadline, &mut || f.now, &mut None, None, None, &mut f.service);
+    let reviewed = review::run_started(
+        f.run,
+        &mut f.config,
+        &f.loaded,
+        &f.reviewer,
+        &mut f.control,
+        &f.deadline,
+        &mut || f.now,
+        &mut None,
+        None,
+        None,
+        &mut f.service,
+    );
     stopping.join().unwrap();
     assert!(reviewed.stop_requested);
     assert!(reviewed.failure.is_none(), "{:?}", reviewed.failure);
@@ -465,18 +770,31 @@ fn independent_stop_interrupts_a_held_native_sequence_with_partial_operator_inpu
     let host = driver.supervisor().host().unwrap();
     assert!(host.inspect().stop.is_some());
     assert_eq!(host.inspect().executions, 0);
-    assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical);
+    assert_eq!(
+        host.learned_generation_inspection().unwrap().numerical,
+        numerical
+    );
     drop(host);
     f.service.as_mut().unwrap().retire();
     drop(f.control);
-    assert_eq!(cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms), 0);
+    assert_eq!(
+        cleanup(driver, f.config.timing.cleanup_ms, f.config.timing.poll_ms),
+        0
+    );
 }
 
 #[test]
 fn learned_convening_admission_requires_exactly_one_original_evaluator_owner() {
     for mode in [
-        "native", "process", "raw", "owned", "process_raw", "process_owned",
-        "undeclared_native", "undeclared_process", "ambiguous",
+        "native",
+        "process",
+        "raw",
+        "owned",
+        "process_raw",
+        "process_owned",
+        "undeclared_native",
+        "undeclared_process",
+        "ambiguous",
     ] {
         let root = Root::new();
         let config = configured(&root);
@@ -486,9 +804,10 @@ fn learned_convening_admission_requires_exactly_one_original_evaluator_owner() {
         } else {
             None
         };
-        if matches!(mode, "process" | "process_raw" | "process_owned"
-            | "undeclared_process" | "ambiguous")
-        {
+        if matches!(
+            mode,
+            "process" | "process_raw" | "process_owned" | "undeclared_process" | "ambiguous"
+        ) {
             let predictor = match mode {
                 "process_raw" => Some(false),
                 "process_owned" => Some(true),
@@ -516,7 +835,10 @@ fn learned_convening_admission_requires_exactly_one_original_evaluator_owner() {
         // An absent or ambiguous original evaluator cannot receive this grant.
         assert_eq!(
             result.is_ok(),
-            !matches!(mode, "undeclared_native" | "undeclared_process" | "ambiguous"),
+            !matches!(
+                mode,
+                "undeclared_native" | "undeclared_process" | "ambiguous"
+            ),
             "{mode}: {result:?}"
         );
         assert!(!config.store.exists());

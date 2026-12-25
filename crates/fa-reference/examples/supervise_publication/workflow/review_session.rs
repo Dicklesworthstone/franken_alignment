@@ -5,9 +5,8 @@
 
 use super::{
     Admission, BoundSocket, Config, Deadline, Duration, ElapsedTick, FileHumanPermit,
-    FileHumanReviewer, FileOversight, FileSupervisedDriver, Instant, LiveControl,
-    PeerProfile, ReviewDecision, ReviewerPhase, ReviewerProgress, debug, io, nonce,
-    pause, plus,
+    FileHumanReviewer, FileOversight, FileSupervisedDriver, Instant, LiveControl, PeerProfile,
+    ReviewDecision, ReviewerPhase, ReviewerProgress, debug, io, nonce, pause, plus,
 };
 use fa_reference::Error;
 use fa_reference::action::consequence::delivery::persistent::JournalError;
@@ -28,7 +27,9 @@ impl Session {
         let admission = Admission::new(peers)?;
         let socket = BoundSocket::bind(&path, peers)?;
         if peers.is_none() {
-            eprintln!("Reviewer peer credentials are unchecked: legacy namespace-isolated transport");
+            eprintln!(
+                "Reviewer peer credentials are unchecked: legacy namespace-isolated transport"
+            );
         }
         eprintln!("Independent reviewer endpoint ready: {path:?}");
         Ok(Self {
@@ -99,8 +100,8 @@ impl Session {
                 return Ok(None);
             }
             self.continue_after_narrowing(driver)?;
-            let expires = plus(time(), config.profile.human.max_validity_ticks)?
-                .min(deadline.logical);
+            let expires =
+                plus(time(), config.profile.human.max_validity_ticks)?.min(deadline.logical);
             let policy_only = driver
                 .supervisor()
                 .host()
@@ -215,11 +216,7 @@ impl Session {
 /// ORIGINAL finite request capacity plus one. This also avoids a renewal key
 /// colliding with a later scheduled actor request. Opaque-ID wrap is explicit;
 /// control sequences, epochs and counters never wrap or reset here.
-fn unused_request_key(
-    host: &FileOversight,
-    preferred: u64,
-    maximum: usize,
-) -> Result<u64, String> {
+fn unused_request_key(host: &FileOversight, preferred: u64, maximum: usize) -> Result<u64, String> {
     if preferred == 0 || maximum == 0 {
         return Err("human request selection requires nonzero identity and capacity".into());
     }

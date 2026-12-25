@@ -88,13 +88,28 @@ impl FileMediatedRecovery {
     /// source/observer eligibility stays withdrawn by the original fence; inspect
     /// every outcome before deciding whether an earlier liability is settled.
     pub fn finish_reconciled<F>(self, clock: F) -> Result<ReconciledMediatedOwner, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         let expected = self.expected;
-        let ReconciledGuardedOwner { owner, roles, outcomes } = self.inner.finish_reconciled_checked(clock,
-            |run| check_machine(&run.profile, &run.machine, &run.events, &expected))?;
-        let roles = FileMediatedRoles::provision(&owner, roles,
-            expected.prediction.is_some(), expected.evaluation.is_some());
-        Ok(ReconciledMediatedOwner { owner, roles, outcomes })
+        let ReconciledGuardedOwner {
+            owner,
+            roles,
+            outcomes,
+        } = self.inner.finish_reconciled_checked(clock, |run| {
+            check_machine(&run.profile, &run.machine, &run.events, &expected)
+        })?;
+        let roles = FileMediatedRoles::provision(
+            &owner,
+            roles,
+            expected.prediction.is_some(),
+            expected.evaluation.is_some(),
+        );
+        Ok(ReconciledMediatedOwner {
+            owner,
+            roles,
+            outcomes,
+        })
     }
 }
 

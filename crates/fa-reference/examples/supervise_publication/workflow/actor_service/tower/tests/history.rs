@@ -158,7 +158,11 @@ fn historical_evaluation_rejects_missing_and_conflicting_custody_before_reads() 
 fn historical_topology_selection_retains_the_complete_recovery_grammar() {
     for checked in [false, true] {
         let mut args = arguments(checked);
-        args.extend(["--evaluate-only".into(), "--topology-profile".into(), "unread-topology".into()]);
+        args.extend([
+            "--evaluate-only".into(),
+            "--topology-profile".into(),
+            "unread-topology".into(),
+        ]);
         let selected = Arguments::parse(&args).unwrap();
         assert!(selected.evaluate_only && selected.open);
         assert_eq!(selected.topology, Some(Path::new("unread-topology")));

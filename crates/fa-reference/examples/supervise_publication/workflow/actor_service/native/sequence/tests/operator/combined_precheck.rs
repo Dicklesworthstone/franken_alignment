@@ -1,7 +1,7 @@
 //! Per-release prechecks and the independent operator retain separate finite
 //! grants on one original owner, across actual native Message/Message/Finish.
-use super::*;
 use super::super::precheck_tests as exact;
+use super::*;
 use std::{os::unix::fs::MetadataExt, sync::mpsc};
 
 #[test]
@@ -30,7 +30,12 @@ fn resident_prechecks_preserve_one_spent_operator_grant_through_messages_and_fin
             let (request_id, packet) = offers.recv_timeout(Duration::from_secs(20)).unwrap();
             assert_eq!(request_id, selected_request);
             assert_eq!(packet.action().spec().policy_epoch, 0);
-            assert!(observed_sockets.iter().flatten().all(|socket| !socket.exists()));
+            assert!(
+                observed_sockets
+                    .iter()
+                    .flatten()
+                    .all(|socket| !socket.exists())
+            );
             assert_eq!(
                 FileOversight::read_publication(&store, &profile)
                     .unwrap()
@@ -41,7 +46,10 @@ fn resident_prechecks_preserve_one_spent_operator_grant_through_messages_and_fin
             let mut socket = connect(&settings);
             let inode = std::fs::metadata(&settings.socket).unwrap().ino();
             if let Some(original) = original_inode {
-                assert_eq!(inode, original, "operator custody changed at release handoff");
+                assert_eq!(
+                    inode, original,
+                    "operator custody changed at release handoff"
+                );
             } else {
                 original_inode = Some(inode);
             }

@@ -74,9 +74,7 @@ pub(crate) fn command(args: &[String], output: &mut impl Write) -> Result<(), St
             expected_basis,
         }
     } else if args[0] == "evaluator-case" && args[2] == "--pending" {
-        if !matches!(args.len(), 3 | 5 | 7)
-            || (args.len() == 5 && args[3] != "--max-pages")
-        {
+        if !matches!(args.len(), 3 | 5 | 7) || (args.len() == 5 && args[3] != "--max-pages") {
             return Err(USAGE.into());
         }
         if args.len() == 5 {
@@ -273,7 +271,10 @@ fn exchange(
         .verify(&socket)
         .map_err(|_| "unverified supervisor; no evaluator request bytes disclosed")?;
     if original_peer.is_some_and(|original| original != observed) {
-        return Err("original evaluator supervisor changed between pages; no continuation bytes disclosed".into());
+        return Err(
+            "original evaluator supervisor changed between pages; no continuation bytes disclosed"
+                .into(),
+        );
     }
     *original_peer = Some(observed);
     checkpoint()?;
@@ -281,10 +282,5 @@ fn exchange(
     transport::write(&mut socket, request.wire(), checkpoint, &mut wait)?;
     checkpoint()?;
     socket.shutdown(Shutdown::Write).map_err(debug)?;
-    transport::read(
-        &mut socket,
-        protocol::RESPONSE_BYTES,
-        checkpoint,
-        &mut wait,
-    )
+    transport::read(&mut socket, protocol::RESPONSE_BYTES, checkpoint, &mut wait)
 }

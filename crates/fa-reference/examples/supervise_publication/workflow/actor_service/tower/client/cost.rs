@@ -135,7 +135,12 @@ fn validate(value: &Json, request: &TowerRequest) -> Option<(Option<Scope>, Opti
             let report = knowledge.get("value")?;
             if !exact(
                 report,
-                &["numerical", "physical_latency", "currency", "control_overhead"],
+                &[
+                    "numerical",
+                    "physical_latency",
+                    "currency",
+                    "control_overhead",
+                ],
             ) || !numerical(report.get("numerical")?, basis)
                 || !unobserved(report.get("physical_latency")?)
                 || !unobserved(report.get("currency")?)
@@ -219,7 +224,12 @@ fn numerical_value(value: &Json) -> Option<()> {
             decoder_work(value.get("numerical")?)?;
             numeric_fields(
                 value.get("monitoring")?,
-                &["frame_reviews", "encoded_bytes", "probe_coordinates", "codec_coordinates"],
+                &[
+                    "frame_reviews",
+                    "encoded_bytes",
+                    "probe_coordinates",
+                    "codec_coordinates",
+                ],
             )?;
         }
         "learned" => {

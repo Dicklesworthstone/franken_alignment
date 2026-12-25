@@ -22,9 +22,11 @@ pub(super) fn command(args: &[String], output: &mut impl Write) -> Result<(), St
 
 /// The caller's single origin starts before plan intake. Each advance retains
 /// the original campaign revision and spent work; no trial is replaced/retried.
-pub(super) fn command_with_elapsed(args: &[String], output: &mut impl Write,
-    elapsed: &mut impl FnMut() -> Duration) -> Result<(), String>
-{
+pub(super) fn command_with_elapsed(
+    args: &[String],
+    output: &mut impl Write,
+    elapsed: &mut impl FnMut() -> Duration,
+) -> Result<(), String> {
     if args.len() != 2 || args[0] != "compare-learned-prompt" {
         return Err(USAGE.into());
     }
@@ -32,7 +34,13 @@ pub(super) fn command_with_elapsed(args: &[String], output: &mut impl Write,
     let bytes = read_regular(Path::new(&args[1]), plan::MAX_PLAN_BYTES)?;
     let plan = plan::Plan::decode(&bytes)?;
     let wall = Duration::from_millis(plan.runtime_ms);
-    let mut checkpoint = || if elapsed() < wall { Ok(()) } else { Err(DEADLINE.to_owned()) };
+    let mut checkpoint = || {
+        if elapsed() < wall {
+            Ok(())
+        } else {
+            Err(DEADLINE.to_owned())
+        }
+    };
     checkpoint()?;
     let mut loaded = assets::load(&plan, bytes.len(), &mut checkpoint)?;
     // No inference has started until the native fixed schedule exists. Expiry
@@ -62,25 +70,51 @@ pub(super) fn command_with_elapsed(args: &[String], output: &mut impl Write,
     }
     let mut observed = elapsed();
     late |= observed >= wall;
-    let mut bytes = report::encode(&plan, &loaded, report::Output {
-        elapsed: observed, cancelled_at, deadline_reached: late, error: native_error })?;
+    let mut bytes = report::encode(
+        &plan,
+        &loaded,
+        report::Output {
+            elapsed: observed,
+            cancelled_at,
+            deadline_reached: late,
+            error: native_error,
+        },
+    )?;
     // Encoding is bounded but synchronous. Include an observed late return in
     // the emitted observation without dropping any already computed trial.
     observed = elapsed();
     if !late && observed >= wall {
         late = true;
-        bytes = report::encode(&plan, &loaded, report::Output {
-            elapsed: observed, cancelled_at, deadline_reached: true, error: native_error })?;
+        bytes = report::encode(
+            &plan,
+            &loaded,
+            report::Output {
+                elapsed: observed,
+                cancelled_at,
+                deadline_reached: true,
+                error: native_error,
+            },
+        )?;
     }
     if let Err(error) = output.write_all(&bytes).and_then(|()| output.flush()) {
-        let original = failure.as_deref().unwrap_or(if late { DEADLINE } else { "campaign result retained" });
-        return Err(format!("{original}; prompt experiment output failed: {error}; no inference retry was sent"));
+        let original = failure.as_deref().unwrap_or(if late {
+            DEADLINE
+        } else {
+            "campaign result retained"
+        });
+        return Err(format!(
+            "{original}; prompt experiment output failed: {error}; no inference retry was sent"
+        ));
     }
     late |= elapsed() >= wall;
     match (failure, late) {
-        (Some(error), true) => Err(format!("{error}; {DEADLINE}; partial numerical report emitted")),
+        (Some(error), true) => Err(format!(
+            "{error}; {DEADLINE}; partial numerical report emitted"
+        )),
         (Some(error), false) => Err(format!("{error}; partial numerical report emitted")),
-        (None, true) => Err(format!("{DEADLINE}; retained numerical report emitted without retry")),
+        (None, true) => Err(format!(
+            "{DEADLINE}; retained numerical report emitted without retry"
+        )),
         (None, false) => Ok(()),
     }
 }

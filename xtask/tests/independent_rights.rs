@@ -20,10 +20,14 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new() -> Self {
-        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         for attempt in 0..100 {
             let path = std::env::temp_dir().join(format!(
-                "fa-independent-native-{}-{nonce}-{attempt}", std::process::id(),
+                "fa-independent-native-{}-{nonce}-{attempt}",
+                std::process::id(),
             ));
             match fs::create_dir(&path) {
                 Ok(()) => return Self(path),
@@ -42,7 +46,9 @@ impl Drop for Scratch {
 }
 
 fn checked(command: &mut Command) -> String {
-    let output = command.output().unwrap_or_else(|error| panic!("launch {command:?}: {error}"));
+    let output = command
+        .output()
+        .unwrap_or_else(|error| panic!("launch {command:?}: {error}"));
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     if !stdout.is_empty() {
@@ -51,7 +57,11 @@ fn checked(command: &mut Command) -> String {
     if !stderr.is_empty() {
         eprint!("{stderr}");
     }
-    assert!(output.status.success(), "{command:?} failed with {}", output.status);
+    assert!(
+        output.status.success(),
+        "{command:?} failed with {}",
+        output.status
+    );
     stdout.into_owned()
 }
 
@@ -63,7 +73,12 @@ fn dependency(name: &str, path: &Path) -> OsString {
 
 fn compiler(rustc: &OsString, scratch: &Path) -> Command {
     let mut command = Command::new(rustc);
-    command.args(["--edition=2024", "-Funsafe-code", "-Cdebuginfo=0", "-Copt-level=0"]);
+    command.args([
+        "--edition=2024",
+        "-Funsafe-code",
+        "-Cdebuginfo=0",
+        "-Copt-level=0",
+    ]);
     command.env("TMPDIR", scratch);
     command
 }
@@ -106,31 +121,50 @@ fn fixtures() -> &'static BTreeMap<String, Fixture> {
         let scratch = Scratch::new();
         let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
         let version = checked(Command::new(&rustc).arg("-vV"));
-        assert!(version.contains("nightly"), "select the qualified nightly with RUSTC");
+        assert!(
+            version.contains("nightly"),
+            "select the qualified nightly with RUSTC"
+        );
         let reference = scratch.0.join("libfa_reference.rlib");
         let journal = scratch.0.join("libfa_journal.rlib");
-        let producer = scratch.0.join(format!("native-rights-fixture{}", std::env::consts::EXE_SUFFIX));
+        let producer = scratch.0.join(format!(
+            "native-rights-fixture{}",
+            std::env::consts::EXE_SUFFIX
+        ));
 
         // These are exact production entry files, not copied/sliced source or
         // test implementations. The full native crates include these files.
-        checked(compiler(&rustc, &scratch.0)
-            .args(["--crate-name=fa_reference", "--crate-type=rlib"])
-            .arg(root.join("crates/fa-reference/src/logical_core.rs"))
-            .arg("-o").arg(&reference));
-        checked(compiler(&rustc, &scratch.0)
-            .args(["--crate-name=fa_journal", "--crate-type=rlib"])
-            .arg(root.join("crates/fa-journal/src/journal_core.rs"))
-            .arg("--extern").arg(dependency("fa_reference", &reference))
-            .arg("-o").arg(&journal));
+        checked(
+            compiler(&rustc, &scratch.0)
+                .args(["--crate-name=fa_reference", "--crate-type=rlib"])
+                .arg(root.join("crates/fa-reference/src/logical_core.rs"))
+                .arg("-o")
+                .arg(&reference),
+        );
+        checked(
+            compiler(&rustc, &scratch.0)
+                .args(["--crate-name=fa_journal", "--crate-type=rlib"])
+                .arg(root.join("crates/fa-journal/src/journal_core.rs"))
+                .arg("--extern")
+                .arg(dependency("fa_reference", &reference))
+                .arg("-o")
+                .arg(&journal),
+        );
         let mut search = OsString::from("dependency=");
         search.push(&scratch.0);
-        checked(compiler(&rustc, &scratch.0)
-            .arg("--crate-name=native_rights_fixture")
-            .arg(root.join("xtask/tests/support/native_rights_fixture.rs"))
-            .arg("--extern").arg(dependency("fa_reference", &reference))
-            .arg("--extern").arg(dependency("fa_journal", &journal))
-            .arg("-L").arg(search)
-            .arg("-o").arg(&producer));
+        checked(
+            compiler(&rustc, &scratch.0)
+                .arg("--crate-name=native_rights_fixture")
+                .arg(root.join("xtask/tests/support/native_rights_fixture.rs"))
+                .arg("--extern")
+                .arg(dependency("fa_reference", &reference))
+                .arg("--extern")
+                .arg(dependency("fa_journal", &journal))
+                .arg("-L")
+                .arg(search)
+                .arg("-o")
+                .arg(&producer),
+        );
         let directory = scratch.0.join("fixtures");
         fs::create_dir(&directory).unwrap();
         checked(Command::new(&producer).arg(&directory));
@@ -139,18 +173,24 @@ fn fixtures() -> &'static BTreeMap<String, Fixture> {
         let mut output = BTreeMap::new();
         for line in catalog.lines() {
             let (name, disposition) = line.split_once('\t').unwrap();
-            assert!(name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'));
+            assert!(
+                name.bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            );
             let accepted = match disposition {
                 "accept" => true,
                 "reject" => false,
                 other => panic!("unknown native fixture outcome: {other}"),
             };
-            let context = properties(&fs::read_to_string(directory.join(format!("{name}.context"))).unwrap());
+            let context =
+                properties(&fs::read_to_string(directory.join(format!("{name}.context"))).unwrap());
             let version: u8 = number(&context, "version").try_into().unwrap();
             assert!(matches!(version, 1 | 2));
             let stats = if accepted {
                 properties(&fs::read_to_string(directory.join(format!("{name}.stats"))).unwrap())
-                    .into_iter().map(|(key, value)| (key, value.parse().unwrap())).collect()
+                    .into_iter()
+                    .map(|(key, value)| (key, value.parse().unwrap()))
+                    .collect()
             } else {
                 BTreeMap::new()
             };
@@ -177,7 +217,11 @@ fn fixtures() -> &'static BTreeMap<String, Fixture> {
             };
             assert!(output.insert(name.to_owned(), value).is_none());
         }
-        assert_eq!(output.len(), 51, "all declared native scenarios must be generated");
+        assert_eq!(
+            output.len(),
+            51,
+            "all declared native scenarios must be generated"
+        );
         // Native build products and byte files are no longer needed; only the
         // bounded corpus remains in memory and is reused by all tests.
         output
@@ -219,13 +263,20 @@ fn native_lifecycles_boundaries_and_hostile_histories_agree() {
     let mut accepted = 0;
     let mut rejected = 0;
     for (name, fixture) in fixtures() {
-        let result = verify(fixture.bytes.as_slice(), fixture.anchor.as_slice(), fixture.context);
+        let result = verify(
+            fixture.bytes.as_slice(),
+            fixture.anchor.as_slice(),
+            fixture.context,
+        );
         if fixture.accepted {
             let report = result.unwrap_or_else(|error| panic!("{name}: {error:?}"));
             assert_accounting(name, fixture, &report);
             accepted += 1;
         } else {
-            assert!(result.is_err(), "independent verifier admitted native refusal {name}");
+            assert!(
+                result.is_err(),
+                "independent verifier admitted native refusal {name}"
+            );
             rejected += 1;
         }
     }
@@ -240,7 +291,14 @@ fn crc_equal_native_fork_requires_exact_retained_bytes() {
     assert_eq!(left.stats["final_sequence"], right.stats["final_sequence"]);
     assert_eq!(left.stats["final_checksum"], right.stats["final_checksum"]);
     assert!(verify(left.bytes.as_slice(), left.anchor.as_slice(), left.context).is_ok());
-    assert!(verify(right.bytes.as_slice(), right.anchor.as_slice(), right.context).is_ok());
+    assert!(
+        verify(
+            right.bytes.as_slice(),
+            right.anchor.as_slice(),
+            right.context
+        )
+        .is_ok()
+    );
     // The producer also checks that the original CRC-head-only replay accepts
     // this fork, while its exact HistoryAnchor replay rejects it.
     assert!(verify(right.bytes.as_slice(), left.anchor.as_slice(), left.context).is_err());
@@ -252,11 +310,21 @@ fn every_truncation_behind_the_native_anchor_is_rejected() {
         let fixture = &fixtures()[name];
         for end in 0..fixture.bytes.len() {
             assert!(
-                verify(&fixture.bytes[..end], fixture.anchor.as_slice(), fixture.context).is_err(),
+                verify(
+                    &fixture.bytes[..end],
+                    fixture.anchor.as_slice(),
+                    fixture.context
+                )
+                .is_err(),
                 "{name}: truncated journal at {end}",
             );
         }
-        let report = verify(fixture.bytes.as_slice(), fixture.anchor.as_slice(), fixture.context).unwrap();
+        let report = verify(
+            fixture.bytes.as_slice(),
+            fixture.anchor.as_slice(),
+            fixture.context,
+        )
+        .unwrap();
         assert_accounting(name, fixture, &report);
     }
 }
@@ -266,7 +334,12 @@ fn legal_suffix_is_replayed_and_partial_anchor_or_suffix_refuses() {
     for version in [1, 2] {
         let name = format!("lifecycle_v{version}");
         let fixture = &fixtures()[&name];
-        let report = verify(fixture.bytes.as_slice(), fixture.anchor.as_slice(), fixture.context).unwrap();
+        let report = verify(
+            fixture.bytes.as_slice(),
+            fixture.anchor.as_slice(),
+            fixture.context,
+        )
+        .unwrap();
         assert!(report.final_head.sequence > report.prefix_head.sequence);
         assert_eq!(report.accounting.unknown_units, 10);
         assert_eq!(report.accounting.dispatched_units, 20);
@@ -275,9 +348,19 @@ fn legal_suffix_is_replayed_and_partial_anchor_or_suffix_refuses() {
         assert_eq!(report.accounting.available_units, 50);
         assert_eq!(report.accounting.epoch, 1);
         assert_eq!(report.accounting.incident_count, 1);
-        for name in [format!("partial_anchor_v{version}"), format!("partial_suffix_v{version}")] {
+        for name in [
+            format!("partial_anchor_v{version}"),
+            format!("partial_suffix_v{version}"),
+        ] {
             let fixture = &fixtures()[&name];
-            assert!(verify(fixture.bytes.as_slice(), fixture.anchor.as_slice(), fixture.context).is_err());
+            assert!(
+                verify(
+                    fixture.bytes.as_slice(),
+                    fixture.anchor.as_slice(),
+                    fixture.context
+                )
+                .is_err()
+            );
         }
     }
 }
@@ -285,15 +368,33 @@ fn legal_suffix_is_replayed_and_partial_anchor_or_suffix_refuses() {
 #[test]
 fn native_golden_vectors_remain_identical() {
     for (name, encoded) in [
-        ("v1_wire_vector", include_str!("../../crates/fa-journal/tests/fixtures/revoke_epoch_v1.hex")),
-        ("v2_wire_vector", include_str!("../../crates/fa-journal/tests/fixtures/recovery_reserve_v2.hex")),
+        (
+            "v1_wire_vector",
+            include_str!("../../crates/fa-journal/tests/fixtures/revoke_epoch_v1.hex"),
+        ),
+        (
+            "v2_wire_vector",
+            include_str!("../../crates/fa-journal/tests/fixtures/recovery_reserve_v2.hex"),
+        ),
     ] {
         let encoded = encoded.trim();
-        let expected: Vec<_> = (0..encoded.len()).step_by(2)
-            .map(|index| u8::from_str_radix(&encoded[index..index + 2], 16).unwrap()).collect();
+        let expected: Vec<_> = (0..encoded.len())
+            .step_by(2)
+            .map(|index| u8::from_str_radix(&encoded[index..index + 2], 16).unwrap())
+            .collect();
         let fixture = &fixtures()[name];
-        assert_eq!(fixture.bytes, expected, "{name}: original wire compatibility");
-        assert!(verify(fixture.bytes.as_slice(), fixture.anchor.as_slice(), fixture.context).is_ok());
+        assert_eq!(
+            fixture.bytes, expected,
+            "{name}: original wire compatibility"
+        );
+        assert!(
+            verify(
+                fixture.bytes.as_slice(),
+                fixture.anchor.as_slice(),
+                fixture.context
+            )
+            .is_ok()
+        );
     }
 }
 
@@ -324,8 +425,16 @@ fn fragmented_and_interrupted_streams_preserve_native_accounting() {
     for name in ["lifecycle_v1", "lifecycle_v2"] {
         let fixture = &fixtures()[name];
         for quantum in [1, 7, 64] {
-            let journal = Fragmented { remaining: &fixture.bytes, quantum, calls: 0 };
-            let anchor = Fragmented { remaining: &fixture.anchor, quantum, calls: 0 };
+            let journal = Fragmented {
+                remaining: &fixture.bytes,
+                quantum,
+                calls: 0,
+            };
+            let anchor = Fragmented {
+                remaining: &fixture.anchor,
+                quantum,
+                calls: 0,
+            };
             let report = verify(journal, anchor, fixture.context).unwrap();
             assert_accounting(name, fixture, &report);
         }

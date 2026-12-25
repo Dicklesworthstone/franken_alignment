@@ -1,16 +1,19 @@
 //! Restricted recovery after an acknowledged terminal write outlives export.
 //! The original learned cursor retains its one lock, replay and native checks.
-use super::{FileTopologyRequirement, JournalError,
-    learned::FileMediatedLearnedRecovery,
-    predictive::FilePredictiveMediatedLearnedRecovery};
-use super::super::{FileRecoveryFloor, learned_recovery::check_recovery_reserve};
 use super::super::super::{
-    decoder::learned::{FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus},
+    decoder::learned::{
+        FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus,
+    },
     driver::topology::checkpoint::TopologyCheckpoint,
     shutdown::recovery::{FileAdmissionStoppedHistory, FileStoppedHistory},
 };
-use crate::{Error, action::ElapsedTick};
+use super::super::{FileRecoveryFloor, learned_recovery::check_recovery_reserve};
+use super::{
+    FileTopologyRequirement, JournalError, learned::FileMediatedLearnedRecovery,
+    predictive::FilePredictiveMediatedLearnedRecovery,
+};
 use crate::action::consequence::delivery::persistent::RecoveryReserve;
+use crate::{Error, action::ElapsedTick};
 use std::fmt;
 
 enum Inner {
@@ -46,17 +49,22 @@ pub struct FileTerminalTopologyRecovery {
 impl fmt::Debug for FileTerminalTopologyRecovery {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileTerminalTopologyRecovery")
-            .field("progress", &self.progress()).finish_non_exhaustive()
+            .field("progress", &self.progress())
+            .finish_non_exhaustive()
     }
 }
 
 // Both guarded profiles call this before exposing the restricted wrapper. Its
 // only changed expectation is availability explained by the checked terminal
 // suffix. Every independently supplied floor is kept or strengthened.
-pub(super) fn prepare(inner: &FileLearnedRecovery, progress: FileLearnedRecoveryProgress,
-    topology: &mut FileTopologyRequirement, minimum: &mut FileRecoveryFloor,
-    saved: &TopologyCheckpoint, operation: u64) -> Result<(), JournalError>
-{
+pub(super) fn prepare(
+    inner: &FileLearnedRecovery,
+    progress: FileLearnedRecoveryProgress,
+    topology: &mut FileTopologyRequirement,
+    minimum: &mut FileRecoveryFloor,
+    saved: &TopologyCheckpoint,
+    operation: u64,
+) -> Result<(), JournalError> {
     if progress.replayed_events != 0 || progress.status != FileLearnedRecoveryStatus::Replaying {
         return Err(Error::WrongState.into());
     }
@@ -77,22 +85,27 @@ pub(super) fn prepare(inner: &FileLearnedRecovery, progress: FileLearnedRecovery
 impl FileTerminalTopologyRecovery {
     // Only fleet internals may inspect the selected framing or consume this
     // same restricted cursor. The operation restriction and all guards survive.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn shutdown_history(&self)
-        -> (&super::super::super::FileOversightProfile,
-            &[super::super::super::Event], &std::path::Path, usize)
-    {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn shutdown_history(
+        &self,
+    ) -> (
+        &super::super::super::FileOversightProfile,
+        &[super::super::super::Event],
+        &std::path::Path,
+        usize,
+    ) {
         match &self.inner {
             Inner::Mediated(run) => run.shutdown_history(),
             Inner::Predictive(run) => run.shutdown_history(),
         }
     }
 
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn into_shutdown_terminal(self, operation: u64)
-        -> Result<super::super::super::shutdown::recovery::FileStopRecovery, JournalError>
-    {
-        if self.operation != operation { return Err(Error::Binding.into()); }
+    pub(in crate::action::consequence::delivery::persistent::observed) fn into_shutdown_terminal(
+        self,
+        operation: u64,
+    ) -> Result<super::super::super::shutdown::recovery::FileStopRecovery, JournalError> {
+        if self.operation != operation {
+            return Err(Error::Binding.into());
+        }
         match self.inner {
             Inner::Mediated(run) => run.into_shutdown_terminal(),
             Inner::Predictive(run) => run.into_shutdown_terminal(),
@@ -100,23 +113,32 @@ impl FileTerminalTopologyRecovery {
     }
 
     pub(super) fn mediated(inner: FileMediatedLearnedRecovery, operation: u64) -> Self {
-        Self { inner: Inner::Mediated(inner), operation }
+        Self {
+            inner: Inner::Mediated(inner),
+            operation,
+        }
     }
     pub(super) fn predictive(inner: FilePredictiveMediatedLearnedRecovery, operation: u64) -> Self {
-        Self { inner: Inner::Predictive(inner), operation }
+        Self {
+            inner: Inner::Predictive(inner),
+            operation,
+        }
     }
 
     pub fn progress(&self) -> FileLearnedRecoveryProgress {
         match &self.inner {
-            Inner::Mediated(run) => run.progress(), Inner::Predictive(run) => run.progress(),
+            Inner::Mediated(run) => run.progress(),
+            Inner::Predictive(run) => run.progress(),
         }
     }
 
     /// Replay the original bounded event quantum under all original guards.
     /// Ready reports historical verification only; it creates no live authority.
-    pub fn advance(&mut self, expected_events: usize, max_events: usize)
-        -> Result<FileLearnedRecoveryProgress, JournalError>
-    {
+    pub fn advance(
+        &mut self,
+        expected_events: usize,
+        max_events: usize,
+    ) -> Result<FileLearnedRecoveryProgress, JournalError> {
         match &mut self.inner {
             Inner::Mediated(run) => run.advance(expected_events, max_events),
             Inner::Predictive(run) => run.advance(expected_events, max_events),
@@ -141,7 +163,9 @@ impl FileTerminalTopologyRecovery {
     /// Drain only the same acknowledged Stop. Native preflight and canonical
     /// checks surround the fallible clock; an already drained retry needs none.
     pub fn finish_stopped_drain<F>(self, clock: F) -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> Result<ElapsedTick, JournalError> {
+    where
+        F: FnOnce() -> Result<ElapsedTick, JournalError>,
+    {
         match self.inner {
             Inner::Mediated(run) => {
                 let request = run.stop_request(self.operation)?;
@@ -156,9 +180,13 @@ impl FileTerminalTopologyRecovery {
 
     /// Complete the original combined native stop without an ordinary recovery
     /// fence or live authority first. A failed clock never selects another phase.
-    pub fn try_finish_stopped_with_anchor<F>(self, clock: F)
-        -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> Result<ElapsedTick, JournalError> {
+    pub fn try_finish_stopped_with_anchor<F>(
+        self,
+        clock: F,
+    ) -> Result<FileStoppedHistory, JournalError>
+    where
+        F: FnOnce() -> Result<ElapsedTick, JournalError>,
+    {
         match self.inner {
             Inner::Mediated(run) => {
                 let request = run.stop_request(self.operation)?;

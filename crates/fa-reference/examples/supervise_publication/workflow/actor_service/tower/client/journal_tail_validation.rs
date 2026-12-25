@@ -6,7 +6,8 @@ use super::hold_diagnosis::{decimal, decimal_text, exact};
 use super::{Json, ReadArguments, Scope, TowerRequest, Verb};
 use fa_reference::action::Purpose;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
-    FileJournalEventKind, FileJournalTailStart, MAX_JOURNAL_TAIL_CAPTURE_EVENTS, MAX_JOURNAL_TAIL_PAGE_EVENTS,
+    FileJournalEventKind, FileJournalTailStart, MAX_JOURNAL_TAIL_CAPTURE_EVENTS,
+    MAX_JOURNAL_TAIL_PAGE_EVENTS,
 };
 use fa_reference::address_resolver::{Address, Noun};
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,8 +67,13 @@ fn validate(value: &Json, request: &TowerRequest) -> Option<()> {
         return None;
     }
     let (after, input_cursor) = match request.arguments {
-        ReadArguments::JournalTail { after_revision } => (Some(FileJournalTailStart::AfterRevision(after_revision)), None),
-        ReadArguments::JournalTailRecent { last_events } => (Some(FileJournalTailStart::LastEvents(last_events)), None),
+        ReadArguments::JournalTail { after_revision } => (
+            Some(FileJournalTailStart::AfterRevision(after_revision)),
+            None,
+        ),
+        ReadArguments::JournalTailRecent { last_events } => {
+            (Some(FileJournalTailStart::LastEvents(last_events)), None)
+        }
         ReadArguments::JournalTailPage { cursor } if cursor != 0 => (None, Some(cursor)),
         _ => return None,
     };
@@ -130,7 +136,9 @@ fn validate(value: &Json, request: &TowerRequest) -> Option<()> {
         || (complete && cursor.is_some())
         || (!complete && events.is_empty())
         || cursor.is_some_and(|cursor| cursor == 0 || Some(cursor) == input_cursor)
-        || after.is_some_and(|start| original_after != start.after_revision(journal_revision) || offset != 0)
+        || after.is_some_and(|start| {
+            original_after != start.after_revision(journal_revision) || offset != 0
+        })
         || (input_cursor.is_some() && (offset == 0 || events.is_empty()))
     {
         return None;

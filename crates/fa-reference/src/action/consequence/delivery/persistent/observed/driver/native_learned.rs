@@ -16,8 +16,8 @@ use crate::{Error, Snapshot};
 use std::fmt;
 use std::rc::Rc;
 
-mod driving;
 mod convening;
+mod driving;
 pub use driving::FileNativeDriverEvent;
 
 #[cfg(test)]

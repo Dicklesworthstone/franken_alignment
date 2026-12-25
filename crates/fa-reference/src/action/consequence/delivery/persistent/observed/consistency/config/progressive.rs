@@ -18,7 +18,9 @@ impl FileConsistencyConfig {
         policy: ProgressiveForecastPolicy,
     ) -> Result<Self, Error> {
         if let Some((inner, domain)) = self.policy_wrapped_inner()? {
-            return inner.with_progressive_forecast(policy)?.with_policy_domain(domain);
+            return inner
+                .with_progressive_forecast(policy)?
+                .with_policy_domain(domain);
         }
         if self.progressive_forecast_policy().is_some() {
             return Err(Error::Duplicate);

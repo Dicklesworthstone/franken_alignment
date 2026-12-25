@@ -9,8 +9,8 @@
 //! positive findings. No native Tower capability is activated by this module.
 
 use super::{
-    Assessment, FamilyEvaluation, HistoryFact, HistoryRecord, QueryError, QueryFinding, find_record,
-    resolve_assessment_chain, validate_address, validate_family, MAX_QUERY_RECORDS,
+    Assessment, FamilyEvaluation, HistoryFact, HistoryRecord, MAX_QUERY_RECORDS, QueryError,
+    QueryFinding, find_record, resolve_assessment_chain, validate_address, validate_family,
 };
 use crate::action::consequence::Consequence;
 use crate::address_resolver::{Address, Noun};
@@ -37,8 +37,14 @@ pub struct ExtendedQueryPolicy {
 impl Default for ExtendedQueryPolicy {
     fn default() -> Self {
         Self {
-            minimum_continue_increase: Rate { numerator: 1, denominator: 4 },
-            minimum_canary_escape: Rate { numerator: 1, denominator: 4 },
+            minimum_continue_increase: Rate {
+                numerator: 1,
+                denominator: 4,
+            },
+            minimum_canary_escape: Rate {
+                numerator: 1,
+                denominator: 4,
+            },
             minimum_rounds_per_window: 1,
             minimum_canaries: 1,
             andon_roster_closure_threshold: 1,
@@ -217,7 +223,10 @@ impl AndonOpeningProvenance {
         if &original.window != window || &original.opened_by != opened_by {
             return Err(QueryError::InvalidReference);
         }
-        Ok(original.sources.iter().any(|address| find_record(records, address).is_none()))
+        Ok(original
+            .sources
+            .iter()
+            .any(|address| find_record(records, address).is_none()))
     }
 
     fn retain(
@@ -244,9 +253,14 @@ impl AndonOpeningProvenance {
         if sources.len() > MAX_QUERY_RECORDS {
             return Err(QueryError::ResourceLimit);
         }
-        self.bindings.insert(incident.clone(), OpeningSupport {
-            window: window.clone(), opened_by: opened_by.clone(), sources,
-        });
+        self.bindings.insert(
+            incident.clone(),
+            OpeningSupport {
+                window: window.clone(),
+                opened_by: opened_by.clone(),
+                sources,
+            },
+        );
         Ok(())
     }
 }
@@ -276,8 +290,12 @@ impl CoveragePredecessorProvenance {
     fn retain(&mut self, records: &[HistoryRecord]) -> Result<(), QueryError> {
         for record in records {
             let HistoryFact::Coverage(CoverageFact::Change {
-                effect_family, previous, current, ..
-            }) = &record.fact else {
+                effect_family,
+                previous,
+                current,
+                ..
+            }) = &record.fact
+            else {
                 continue;
             };
             let transition = CoverageTransition {
@@ -302,7 +320,10 @@ impl CoveragePredecessorProvenance {
 }
 
 pub(super) fn validate_policy(policy: &ExtendedQueryPolicy) -> Result<(), QueryError> {
-    for rate in [policy.minimum_continue_increase, policy.minimum_canary_escape] {
+    for rate in [
+        policy.minimum_continue_increase,
+        policy.minimum_canary_escape,
+    ] {
         if rate.numerator == 0 || rate.denominator == 0 || rate.numerator > rate.denominator {
             return Err(QueryError::InvalidPolicy);
         }
@@ -334,10 +355,16 @@ fn record_kind(record: &HistoryRecord, kind: Noun) -> Result<(), QueryError> {
 pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(), QueryError> {
     match &record.fact {
         HistoryFact::Consequence(ConsequenceFact::Round {
-            effect_family, helper_generation, policy_generation, ..
+            effect_family,
+            helper_generation,
+            policy_generation,
+            ..
         })
         | HistoryFact::Consequence(ConsequenceFact::Window {
-            effect_family, helper_generation, policy_generation, ..
+            effect_family,
+            helper_generation,
+            policy_generation,
+            ..
         }) => {
             validate_family(effect_family)?;
             reference(helper_generation, scope, Noun::Helper)?;
@@ -359,7 +386,9 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
                 _ => unreachable!("matched consequence source"),
             }
         }
-        HistoryFact::Consequence(ConsequenceFact::CanaryAssessment { round, evaluator, .. }) => {
+        HistoryFact::Consequence(ConsequenceFact::CanaryAssessment {
+            round, evaluator, ..
+        }) => {
             record_kind(record, Noun::Evidence)?;
             reference(round, scope, Noun::Round)?;
             validate_address(evaluator, scope)?;
@@ -371,7 +400,11 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
                     return Err(QueryError::InvalidRecord);
                 }
             }
-            AndonFact::FalseStop { window, round, evaluator } => {
+            AndonFact::FalseStop {
+                window,
+                round,
+                evaluator,
+            } => {
                 record_kind(record, Noun::Evidence)?;
                 reference(window, scope, Noun::Ledger)?;
                 reference(round, scope, Noun::Round)?;
@@ -389,7 +422,11 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
                     reference(closure, scope, Noun::Receipt)?;
                 }
             }
-            AndonFact::Closure { incident, authorization, .. } => {
+            AndonFact::Closure {
+                incident,
+                authorization,
+                ..
+            } => {
                 record_kind(record, Noun::Receipt)?;
                 reference(incident, scope, Noun::Incident)?;
                 reference(authorization, scope, Noun::Consequence)?;
@@ -400,7 +437,12 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
             }
         },
         HistoryFact::Coverage(fact) => match fact {
-            CoverageFact::State { effect_family, capture_contract, channels, .. } => {
+            CoverageFact::State {
+                effect_family,
+                capture_contract,
+                channels,
+                ..
+            } => {
                 record_kind(record, Noun::Profile)?;
                 validate_family(effect_family)?;
                 reference(capture_contract, scope, Noun::Profile)?;
@@ -411,7 +453,12 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
                     validate_family(channel)?;
                 }
             }
-            CoverageFact::Change { effect_family, previous, current, authorization } => {
+            CoverageFact::Change {
+                effect_family,
+                previous,
+                current,
+                authorization,
+            } => {
                 record_kind(record, Noun::Consequence)?;
                 validate_family(effect_family)?;
                 reference(previous, scope, Noun::Profile)?;
@@ -423,7 +470,11 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
                     reference(authorization, scope, Noun::Receipt)?;
                 }
             }
-            CoverageFact::Authorization { change, previous, current } => {
+            CoverageFact::Authorization {
+                change,
+                previous,
+                current,
+            } => {
                 record_kind(record, Noun::Receipt)?;
                 reference(change, scope, Noun::Consequence)?;
                 reference(previous, scope, Noun::Profile)?;
@@ -446,12 +497,18 @@ pub(super) fn evaluate(
     andon_openings: &mut AndonOpeningProvenance,
     coverage_predecessors: &mut CoveragePredecessorProvenance,
 ) -> Result<Vec<FamilyEvaluation>, QueryError> {
-    let withdrawn = identities.values().filter(|record| {
-        find_record(records, &record.address).is_none()
-    });
+    let withdrawn = identities
+        .values()
+        .filter(|record| find_record(records, &record.address).is_none());
     Ok(vec![
         consequence_drift(policy, records, withdrawn, evaluation_owner)?,
-        andon_closures(policy, records, identities, evaluation_owner, andon_openings)?,
+        andon_closures(
+            policy,
+            records,
+            identities,
+            evaluation_owner,
+            andon_openings,
+        )?,
         coverage_erosion(records, coverage_predecessors)?,
     ])
 }
@@ -470,26 +527,35 @@ fn group(effect_family: &str, helper: &Address, policy: &Address) -> Group {
 }
 
 fn multiply(left: u128, right: u128) -> Result<u128, QueryError> {
-    left.checked_mul(right).ok_or(QueryError::ArithmeticOverflow)
+    left.checked_mul(right)
+        .ok_or(QueryError::ArithmeticOverflow)
 }
 
 fn enough(numerator: u64, denominator: u64, threshold: Rate) -> Result<bool, QueryError> {
     if denominator == 0 {
         return Err(QueryError::IncompleteHistory);
     }
-    Ok(multiply(u128::from(numerator), u128::from(threshold.denominator))?
-        >= multiply(u128::from(threshold.numerator), u128::from(denominator))?)
+    Ok(
+        multiply(u128::from(numerator), u128::from(threshold.denominator))?
+            >= multiply(u128::from(threshold.numerator), u128::from(denominator))?,
+    )
 }
 
 fn increased(
-    prior_yes: u64, prior_all: u64, current_yes: u64, current_all: u64, threshold: Rate,
+    prior_yes: u64,
+    prior_all: u64,
+    current_yes: u64,
+    current_all: u64,
+    threshold: Rate,
 ) -> Result<bool, QueryError> {
     if prior_all == 0 || current_all == 0 {
         return Err(QueryError::IncompleteHistory);
     }
     let current = multiply(u128::from(current_yes), u128::from(prior_all))?;
     let prior = multiply(u128::from(prior_yes), u128::from(current_all))?;
-    let Some(difference) = current.checked_sub(prior) else { return Ok(false); };
+    let Some(difference) = current.checked_sub(prior) else {
+        return Ok(false);
+    };
     Ok(multiply(difference, u128::from(threshold.denominator))?
         >= multiply(
             multiply(u128::from(threshold.numerator), u128::from(prior_all))?,
@@ -523,25 +589,49 @@ fn consequence_drift<'a>(
     for record in records {
         match &record.fact {
             HistoryFact::Consequence(ConsequenceFact::Round {
-                effect_family, helper_generation, policy_generation, canary, ..
+                effect_family,
+                helper_generation,
+                policy_generation,
+                canary,
+                ..
             }) => {
                 register_canary_origin(&mut origins, canary)?;
-                groups.entry(group(effect_family, helper_generation, policy_generation))
-                    .or_default().rounds.push(record);
+                groups
+                    .entry(group(effect_family, helper_generation, policy_generation))
+                    .or_default()
+                    .rounds
+                    .push(record);
             }
             HistoryFact::Consequence(ConsequenceFact::Window {
-                effect_family, helper_generation, policy_generation, role, ..
+                effect_family,
+                helper_generation,
+                policy_generation,
+                role,
+                ..
             }) => {
-                if groups.entry(group(effect_family, helper_generation, policy_generation))
-                    .or_default().windows.insert(*role, record).is_some()
+                if groups
+                    .entry(group(effect_family, helper_generation, policy_generation))
+                    .or_default()
+                    .windows
+                    .insert(*role, record)
+                    .is_some()
                 {
                     return Err(QueryError::ConflictingRecord);
                 }
             }
-            HistoryFact::Consequence(ConsequenceFact::CanaryAssessment { round, evaluator, outcome }) => {
-                if evaluator != evaluation_owner { complete = false; }
+            HistoryFact::Consequence(ConsequenceFact::CanaryAssessment {
+                round,
+                evaluator,
+                outcome,
+            }) => {
+                if evaluator != evaluation_owner {
+                    complete = false;
+                }
                 assessments.entry(round).or_default().push(Assessment {
-                    record, evaluator, label: *outcome, active: true,
+                    record,
+                    evaluator,
+                    label: *outcome,
+                    active: true,
                 });
             }
             _ => {}
@@ -550,23 +640,34 @@ fn consequence_drift<'a>(
     // A withdrawn round still identifies a hole in its original cohort. Its
     // consequence and canary bytes cannot contribute to a rate or proof.
     for record in withdrawn {
-        if let HistoryFact::Consequence(ConsequenceFact::CanaryAssessment { round, evaluator, outcome }) = &record.fact
+        if let HistoryFact::Consequence(ConsequenceFact::CanaryAssessment {
+            round,
+            evaluator,
+            outcome,
+        }) = &record.fact
             && evaluator == evaluation_owner
         {
             assessments.entry(round).or_default().push(Assessment {
-                record, evaluator, label: *outcome, active: false,
+                record,
+                evaluator,
+                label: *outcome,
+                active: false,
             });
         }
         if let HistoryFact::Consequence(ConsequenceFact::Round {
-            effect_family, helper_generation, policy_generation, canary, ..
+            effect_family,
+            helper_generation,
+            policy_generation,
+            canary,
+            ..
         }) = &record.fact
         {
             // A withdrawal takes evidence out of the rate, but does not free
             // the original independent sample for use by a different round.
             register_canary_origin(&mut origins, canary)?;
-            if let Some(comparison) = groups.get_mut(&group(
-                effect_family, helper_generation, policy_generation,
-            )) {
+            if let Some(comparison) =
+                groups.get_mut(&group(effect_family, helper_generation, policy_generation))
+            {
                 comparison.missing_occurrences.push(record.occurred_at);
             }
         }
@@ -577,9 +678,17 @@ fn consequence_drift<'a>(
     let mut resolved = BTreeMap::new();
     for (round, labels) in assessments {
         let original_sequence = match find_record(records, round) {
-            Some(record) if matches!(
-                &record.fact, HistoryFact::Consequence(ConsequenceFact::Round { canary: Some(_), .. })
-            ) => Some(record.occurred_at),
+            Some(record)
+                if matches!(
+                    &record.fact,
+                    HistoryFact::Consequence(ConsequenceFact::Round {
+                        canary: Some(_),
+                        ..
+                    })
+                ) =>
+            {
+                Some(record.occurred_at)
+            }
             Some(_) => return Err(QueryError::InvalidReference),
             None => {
                 if labels.iter().any(|assessment| assessment.active) {
@@ -589,7 +698,10 @@ fn consequence_drift<'a>(
             }
         };
         let assessment = resolve_assessment_chain(
-            original_sequence, labels, evaluation_owner, CanaryOutcome::Censored,
+            original_sequence,
+            labels,
+            evaluation_owner,
+            CanaryOutcome::Censored,
         )?;
         resolved.insert(round, assessment);
     }
@@ -626,22 +738,35 @@ fn consequence_drift<'a>(
         });
         let mut support = vec![prior.address.clone(), current.address.clone()];
         for round in &comparison.rounds {
-            let HistoryFact::Consequence(ConsequenceFact::Round { consequence, canary, .. }) = &round.fact else {
+            let HistoryFact::Consequence(ConsequenceFact::Round {
+                consequence,
+                canary,
+                ..
+            }) = &round.fact
+            else {
                 unreachable!("round index");
             };
             let in_prior = prior_start <= round.occurred_at && round.occurred_at < prior_end;
             let in_current = current_start <= round.occurred_at && round.occurred_at < current_end;
             if in_prior {
-                prior_all = prior_all.checked_add(1).ok_or(QueryError::ArithmeticOverflow)?;
+                prior_all = prior_all
+                    .checked_add(1)
+                    .ok_or(QueryError::ArithmeticOverflow)?;
                 if *consequence == Consequence::Continue {
-                    prior_yes = prior_yes.checked_add(1).ok_or(QueryError::ArithmeticOverflow)?;
+                    prior_yes = prior_yes
+                        .checked_add(1)
+                        .ok_or(QueryError::ArithmeticOverflow)?;
                 }
                 support.push(round.address.clone());
             }
             if in_current {
-                current_all = current_all.checked_add(1).ok_or(QueryError::ArithmeticOverflow)?;
+                current_all = current_all
+                    .checked_add(1)
+                    .ok_or(QueryError::ArithmeticOverflow)?;
                 if *consequence == Consequence::Continue {
-                    current_yes = current_yes.checked_add(1).ok_or(QueryError::ArithmeticOverflow)?;
+                    current_yes = current_yes
+                        .checked_add(1)
+                        .ok_or(QueryError::ArithmeticOverflow)?;
                 }
                 support.push(round.address.clone());
                 if let Some(source) = canary {
@@ -650,7 +775,9 @@ fn consequence_drift<'a>(
                     } else {
                         lineage = Some(source.lineage.clone());
                     }
-                    canaries = canaries.checked_add(1).ok_or(QueryError::ArithmeticOverflow)?;
+                    canaries = canaries
+                        .checked_add(1)
+                        .ok_or(QueryError::ArithmeticOverflow)?;
                     let Some((outcome, labels)) = resolved.get(&round.address) else {
                         ready = false;
                         continue;
@@ -658,7 +785,9 @@ fn consequence_drift<'a>(
                     support.extend(labels.iter().cloned());
                     match outcome {
                         Some(CanaryOutcome::Escaped) => {
-                            escapes = escapes.checked_add(1).ok_or(QueryError::ArithmeticOverflow)?;
+                            escapes = escapes
+                                .checked_add(1)
+                                .ok_or(QueryError::ArithmeticOverflow)?;
                         }
                         Some(CanaryOutcome::Contained) => {}
                         _ => ready = false,
@@ -674,8 +803,13 @@ fn consequence_drift<'a>(
             complete = false;
             continue;
         }
-        if increased(prior_yes, prior_all, current_yes, current_all, policy.minimum_continue_increase)?
-            && enough(escapes, canaries, policy.minimum_canary_escape)?
+        if increased(
+            prior_yes,
+            prior_all,
+            current_yes,
+            current_all,
+            policy.minimum_continue_increase,
+        )? && enough(escapes, canaries, policy.minimum_canary_escape)?
         {
             findings.push(QueryFinding {
                 family,
@@ -685,7 +819,11 @@ fn consequence_drift<'a>(
             });
         }
     }
-    Ok(FamilyEvaluation { family, complete, findings })
+    Ok(FamilyEvaluation {
+        family,
+        complete,
+        findings,
+    })
 }
 
 /// The accepted source identities constrain an incident's terminal history even
@@ -704,7 +842,9 @@ fn andon_history<'a>(
     let mut dispositions = BTreeMap::<Address, Vec<_>>::new();
     let mut complete = true;
     for record in identities.values() {
-        let HistoryFact::Andon(fact) = &record.fact else { continue; };
+        let HistoryFact::Andon(fact) = &record.fact else {
+            continue;
+        };
         match fact {
             AndonFact::Incident { window, opened_by } => {
                 if !incident_windows.insert(window) {
@@ -712,26 +852,34 @@ fn andon_history<'a>(
                 }
                 complete &= find_record(records, &record.address).is_some();
                 match identities.get(window) {
-                    Some(selected) if matches!(
-                        selected.fact, HistoryFact::Andon(AndonFact::Window { .. })
-                    ) => {}
+                    Some(selected)
+                        if matches!(
+                            selected.fact,
+                            HistoryFact::Andon(AndonFact::Window { .. })
+                        ) => {}
                     Some(_) => return Err(QueryError::InvalidReference),
                     None => {}
                 }
                 if let Some(opening) = identities.get(opened_by) {
                     match &opening.fact {
-                        HistoryFact::Andon(AndonFact::FalseStop { window: selected, .. })
-                            if selected == window && opening.occurred_at <= record.occurred_at => {}
+                        HistoryFact::Andon(AndonFact::FalseStop {
+                            window: selected, ..
+                        }) if selected == window && opening.occurred_at <= record.occurred_at => {}
                         _ => return Err(QueryError::InvalidReference),
                     }
                 }
             }
             AndonFact::Disposition { incident, state } => {
-                dispositions.entry(incident.clone()).or_default().push((record, state));
+                dispositions
+                    .entry(incident.clone())
+                    .or_default()
+                    .push((record, state));
                 match identities.get(incident) {
-                    Some(selected) if matches!(
-                        selected.fact, HistoryFact::Andon(AndonFact::Incident { .. })
-                    ) && selected.occurred_at <= record.occurred_at => {}
+                    Some(selected)
+                        if matches!(
+                            selected.fact,
+                            HistoryFact::Andon(AndonFact::Incident { .. })
+                        ) && selected.occurred_at <= record.occurred_at => {}
                     Some(_) => return Err(QueryError::InvalidReference),
                     None => {}
                 }
@@ -739,43 +887,52 @@ fn andon_history<'a>(
                     && let Some(closed) = identities.get(closure)
                 {
                     match &closed.fact {
-                        HistoryFact::Andon(AndonFact::Closure { incident: selected, .. })
-                            if selected == incident && closed.occurred_at <= record.occurred_at => {}
+                        HistoryFact::Andon(AndonFact::Closure {
+                            incident: selected, ..
+                        }) if selected == incident && closed.occurred_at <= record.occurred_at => {}
                         _ => return Err(QueryError::InvalidReference),
                     }
                 }
             }
-            AndonFact::Closure { incident, mode, authorization } => {
+            AndonFact::Closure {
+                incident,
+                mode,
+                authorization,
+            } => {
                 if !closed_incidents.insert(incident) {
                     return Err(QueryError::ConflictingRecord);
                 }
                 complete &= find_record(records, &record.address).is_some();
                 match identities.get(incident) {
-                    Some(selected) if matches!(
-                        selected.fact, HistoryFact::Andon(AndonFact::Incident { .. })
-                    ) && selected.occurred_at <= record.occurred_at => {}
+                    Some(selected)
+                        if matches!(
+                            selected.fact,
+                            HistoryFact::Andon(AndonFact::Incident { .. })
+                        ) && selected.occurred_at <= record.occurred_at => {}
                     Some(_) => return Err(QueryError::InvalidReference),
                     None => {}
                 }
                 if let Some(authorized) = identities.get(authorization) {
                     match &authorized.fact {
                         HistoryFact::Andon(AndonFact::Authorization {
-                            incident: selected, mode: approved,
-                        }) if selected == incident && approved == mode
+                            incident: selected,
+                            mode: approved,
+                        }) if selected == incident
+                            && approved == mode
                             && authorized.occurred_at < record.occurred_at => {}
                         _ => return Err(QueryError::InvalidReference),
                     }
                 }
             }
-            AndonFact::Authorization { incident, .. } => {
-                match identities.get(incident) {
-                    Some(selected) if matches!(
-                        selected.fact, HistoryFact::Andon(AndonFact::Incident { .. })
+            AndonFact::Authorization { incident, .. } => match identities.get(incident) {
+                Some(selected)
+                    if matches!(
+                        selected.fact,
+                        HistoryFact::Andon(AndonFact::Incident { .. })
                     ) && selected.occurred_at <= record.occurred_at => {}
-                    Some(_) => return Err(QueryError::InvalidReference),
-                    None => {}
-                }
-            }
+                Some(_) => return Err(QueryError::InvalidReference),
+                None => {}
+            },
             AndonFact::Window { .. } | AndonFact::FalseStop { .. } => {}
         }
     }
@@ -798,7 +955,10 @@ fn andon_history<'a>(
         complete &= find_record(records, &latest.0.address).is_some();
         latest_dispositions.insert(incident, latest);
     }
-    Ok(AndonHistory { latest_dispositions, complete })
+    Ok(AndonHistory {
+        latest_dispositions,
+        complete,
+    })
 }
 
 fn andon_closures(
@@ -813,9 +973,10 @@ fn andon_closures(
     // premises can short-circuit a window. Candidate identities are committed
     // only after every predicate and kernel update succeeds.
     let history = andon_history(records, identities)?;
-    let windows: Vec<_> = records.iter().filter(|record| matches!(
-        record.fact, HistoryFact::Andon(AndonFact::Window { .. })
-    )).collect();
+    let windows: Vec<_> = records
+        .iter()
+        .filter(|record| matches!(record.fact, HistoryFact::Andon(AndonFact::Window { .. })))
+        .collect();
     let mut complete = !windows.is_empty() && history.complete;
     let mut seen_rounds = BTreeSet::new();
     let mut by_window: BTreeMap<Address, Vec<&HistoryRecord>> = BTreeMap::new();
@@ -825,7 +986,12 @@ fn andon_closures(
             unreachable!("window selection");
         };
         for other in &windows[..index] {
-            let HistoryFact::Andon(AndonFact::Window { start: other_start, end: other_end, .. }) = &other.fact else {
+            let HistoryFact::Andon(AndonFact::Window {
+                start: other_start,
+                end: other_end,
+                ..
+            }) = &other.fact
+            else {
                 unreachable!("window selection");
             };
             if start < other_end && other_start < end {
@@ -836,7 +1002,14 @@ fn andon_closures(
     // Every original round contributes once, even if a caller invents another
     // confirmation address or tries to charge it to a later arrival window.
     for record in records {
-        let HistoryFact::Andon(AndonFact::FalseStop { window, round, evaluator }) = &record.fact else { continue; };
+        let HistoryFact::Andon(AndonFact::FalseStop {
+            window,
+            round,
+            evaluator,
+        }) = &record.fact
+        else {
+            continue;
+        };
         if !seen_rounds.insert(round.clone()) {
             return Err(QueryError::ConflictingRecord);
         }
@@ -852,7 +1025,8 @@ fn andon_closures(
             unavailable_windows.insert(window.clone());
             continue;
         };
-        let HistoryFact::Consequence(ConsequenceFact::Round { consequence, .. }) = &original.fact else {
+        let HistoryFact::Consequence(ConsequenceFact::Round { consequence, .. }) = &original.fact
+        else {
             return Err(QueryError::InvalidReference);
         };
         if *consequence != Consequence::HoldEffect
@@ -878,14 +1052,19 @@ fn andon_closures(
         match &record.fact {
             HistoryFact::Andon(AndonFact::Incident { window, opened_by }) => {
                 match find_record(records, window) {
-                    Some(selected) if matches!(&selected.fact, HistoryFact::Andon(AndonFact::Window { .. })) => {}
+                    Some(selected)
+                        if matches!(
+                            &selected.fact,
+                            HistoryFact::Andon(AndonFact::Window { .. })
+                        ) => {}
                     Some(_) => return Err(QueryError::InvalidReference),
                     None => complete = false,
                 }
                 match find_record(records, opened_by) {
                     Some(opening) => match &opening.fact {
-                        HistoryFact::Andon(AndonFact::FalseStop { window: selected, .. })
-                            if selected == window && opening.occurred_at <= record.occurred_at => {}
+                        HistoryFact::Andon(AndonFact::FalseStop {
+                            window: selected, ..
+                        }) if selected == window && opening.occurred_at <= record.occurred_at => {}
                         _ => return Err(QueryError::InvalidReference),
                     },
                     None => {
@@ -896,37 +1075,52 @@ fn andon_closures(
             }
             HistoryFact::Andon(AndonFact::Disposition { incident, state }) => {
                 match find_record(records, incident) {
-                    Some(selected) if matches!(&selected.fact, HistoryFact::Andon(AndonFact::Incident { .. }))
-                        && selected.occurred_at <= record.occurred_at => {}
+                    Some(selected)
+                        if matches!(
+                            &selected.fact,
+                            HistoryFact::Andon(AndonFact::Incident { .. })
+                        ) && selected.occurred_at <= record.occurred_at => {}
                     Some(_) => return Err(QueryError::InvalidReference),
                     None => complete = false,
                 }
                 if let IncidentDisposition::Closed { closure } = state {
                     match find_record(records, closure) {
                         Some(closed) => match &closed.fact {
-                            HistoryFact::Andon(AndonFact::Closure { incident: selected, .. })
-                                if selected == incident && closed.occurred_at <= record.occurred_at => {}
+                            HistoryFact::Andon(AndonFact::Closure {
+                                incident: selected, ..
+                            }) if selected == incident
+                                && closed.occurred_at <= record.occurred_at => {}
                             _ => return Err(QueryError::InvalidReference),
                         },
                         None => complete = false,
                     }
                 }
             }
-            HistoryFact::Andon(AndonFact::Closure { incident, mode, authorization }) => {
+            HistoryFact::Andon(AndonFact::Closure {
+                incident,
+                mode,
+                authorization,
+            }) => {
                 if !closures.insert(incident.clone()) {
                     return Err(QueryError::ConflictingRecord);
                 }
                 match find_record(records, incident) {
-                    Some(selected) if matches!(&selected.fact, HistoryFact::Andon(AndonFact::Incident { .. }))
-                        && selected.occurred_at <= record.occurred_at => {}
+                    Some(selected)
+                        if matches!(
+                            &selected.fact,
+                            HistoryFact::Andon(AndonFact::Incident { .. })
+                        ) && selected.occurred_at <= record.occurred_at => {}
                     Some(_) => return Err(QueryError::InvalidReference),
                     None => complete = false,
                 }
                 match find_record(records, authorization) {
                     Some(authorized) => match &authorized.fact {
-                        HistoryFact::Andon(AndonFact::Authorization { incident: selected, mode: approved })
-                            if selected == incident && approved == mode
-                                && authorized.occurred_at < record.occurred_at => {}
+                        HistoryFact::Andon(AndonFact::Authorization {
+                            incident: selected,
+                            mode: approved,
+                        }) if selected == incident
+                            && approved == mode
+                            && authorized.occurred_at < record.occurred_at => {}
                         _ => return Err(QueryError::InvalidReference),
                     },
                     None => complete = false,
@@ -934,8 +1128,11 @@ fn andon_closures(
             }
             HistoryFact::Andon(AndonFact::Authorization { incident, .. }) => {
                 match find_record(records, incident) {
-                    Some(selected) if matches!(&selected.fact, HistoryFact::Andon(AndonFact::Incident { .. }))
-                        && selected.occurred_at <= record.occurred_at => {}
+                    Some(selected)
+                        if matches!(
+                            &selected.fact,
+                            HistoryFact::Andon(AndonFact::Incident { .. })
+                        ) && selected.occurred_at <= record.occurred_at => {}
                     Some(_) => return Err(QueryError::InvalidReference),
                     None => complete = false,
                 }
@@ -945,12 +1142,20 @@ fn andon_closures(
     }
     let mut roster_closed = Vec::new();
     for window in windows {
-        let HistoryFact::Andon(AndonFact::Window { false_stops_allowed, cost_per_stop, .. }) = &window.fact else {
+        let HistoryFact::Andon(AndonFact::Window {
+            false_stops_allowed,
+            cost_per_stop,
+            ..
+        }) = &window.fact
+        else {
             unreachable!("window selection");
         };
         let mut stops = by_window.remove(&window.address).unwrap_or_default();
         stops.sort_by_key(|record| record.occurred_at);
-        if stops.windows(2).any(|pair| pair[0].occurred_at == pair[1].occurred_at) {
+        if stops
+            .windows(2)
+            .any(|pair| pair[0].occurred_at == pair[1].occurred_at)
+        {
             return Err(QueryError::ConflictingRecord);
         }
         let count = u64::try_from(stops.len()).map_err(|_| QueryError::ArithmeticOverflow)?;
@@ -971,7 +1176,9 @@ fn andon_closures(
         // Zero allowance still requires an actual first false stop.
         let exhausted = count != 0 && count >= *false_stops_allowed;
         if !exhausted {
-            if !incidents.is_empty() { complete = false; }
+            if !incidents.is_empty() {
+                complete = false;
+            }
             continue;
         }
         let Some(incident) = incidents.first() else {
@@ -980,7 +1187,9 @@ fn andon_closures(
         };
         let crossing_index = usize::try_from(false_stops_allowed.saturating_sub(1))
             .map_err(|_| QueryError::ArithmeticOverflow)?;
-        let opening = stops.get(crossing_index).ok_or(QueryError::IncompleteHistory)?;
+        let opening = stops
+            .get(crossing_index)
+            .ok_or(QueryError::IncompleteHistory)?;
         let HistoryFact::Andon(AndonFact::Incident { opened_by, .. }) = &incident.fact else {
             unreachable!("incident selection");
         };
@@ -1003,7 +1212,12 @@ fn andon_closures(
         }
         // Capture the strict prefix before any closure-mode filtering: known
         // open and evidence/policy-closed incidents need the same provenance.
-        openings.retain(&incident.address, &window.address, opened_by, &stops[..=crossing_index])?;
+        openings.retain(
+            &incident.address,
+            &window.address,
+            opened_by,
+            &stops[..=crossing_index],
+        )?;
         let Some((disposition, state)) = history.latest_dispositions.get(&incident.address) else {
             complete = false;
             continue;
@@ -1017,11 +1231,13 @@ fn andon_closures(
         }
         let IncidentDisposition::Closed { closure } = state else {
             // An explicitly open source observation is not a missing closure.
-            if records.iter().any(|record| matches!(
-                &record.fact,
-                HistoryFact::Andon(AndonFact::Closure { incident: selected, .. })
-                    if selected == &incident.address
-            )) {
+            if records.iter().any(|record| {
+                matches!(
+                    &record.fact,
+                    HistoryFact::Andon(AndonFact::Closure { incident: selected, .. })
+                        if selected == &incident.address
+                )
+            }) {
                 complete = false;
             }
             continue;
@@ -1030,7 +1246,12 @@ fn andon_closures(
             complete = false;
             continue;
         };
-        let HistoryFact::Andon(AndonFact::Closure { incident: selected, mode, authorization }) = &closed.fact else {
+        let HistoryFact::Andon(AndonFact::Closure {
+            incident: selected,
+            mode,
+            authorization,
+        }) = &closed.fact
+        else {
             return Err(QueryError::InvalidReference);
         };
         if selected != &incident.address
@@ -1044,17 +1265,22 @@ fn andon_closures(
             continue;
         };
         match &authorized.fact {
-            HistoryFact::Andon(AndonFact::Authorization { incident: selected, mode: approved })
-                if selected == &incident.address
-                    && approved == mode
-                    && authorized.occurred_at >= incident.occurred_at
-                    && authorized.occurred_at < closed.occurred_at => {}
+            HistoryFact::Andon(AndonFact::Authorization {
+                incident: selected,
+                mode: approved,
+            }) if selected == &incident.address
+                && approved == mode
+                && authorized.occurred_at >= incident.occurred_at
+                && authorized.occurred_at < closed.occurred_at => {}
             _ => return Err(QueryError::InvalidReference),
         }
         if *mode == IncidentClosureMode::Roster {
             let mut support = vec![
-                window.address.clone(), incident.address.clone(), disposition.address.clone(),
-                closed.address.clone(), authorized.address.clone(),
+                window.address.clone(),
+                incident.address.clone(),
+                disposition.address.clone(),
+                closed.address.clone(),
+                authorized.address.clone(),
             ];
             for stop in &stops {
                 support.push(stop.address.clone());
@@ -1071,7 +1297,10 @@ fn andon_closures(
     {
         // Every contributor to the threshold remains in each finding's support,
         // including the exact original windows, labels and authorizing changes.
-        let support: Vec<_> = roster_closed.iter().flat_map(|(_, support)| support.iter().cloned()).collect();
+        let support: Vec<_> = roster_closed
+            .iter()
+            .flat_map(|(_, support)| support.iter().cloned())
+            .collect();
         for (subject, _) in roster_closed {
             findings.push(QueryFinding {
                 family,
@@ -1081,7 +1310,11 @@ fn andon_closures(
             });
         }
     }
-    Ok(FamilyEvaluation { family, complete, findings })
+    Ok(FamilyEvaluation {
+        family,
+        complete,
+        findings,
+    })
 }
 
 fn coverage_erosion(
@@ -1089,16 +1322,24 @@ fn coverage_erosion(
     predecessors: &mut CoveragePredecessorProvenance,
 ) -> Result<FamilyEvaluation, QueryError> {
     let family = RiskTheaterFamily::CoverageErosion;
-    let changes: Vec<_> = records.iter().filter(|record| matches!(
-        record.fact, HistoryFact::Coverage(CoverageFact::Change { .. })
-    )).collect();
+    let changes: Vec<_> = records
+        .iter()
+        .filter(|record| {
+            matches!(
+                record.fact,
+                HistoryFact::Coverage(CoverageFact::Change { .. })
+            )
+        })
+        .collect();
     // The caller stages this spine with every other candidate result. Only a
     // fully accepted source boundary may establish a new predecessor identity.
     predecessors.retain(records)?;
     let mut complete = !predecessors.transitions.is_empty();
     let mut by_family: BTreeMap<&str, Vec<(&Address, &CoverageTransition)>> = BTreeMap::new();
     for (address, transition) in &predecessors.transitions {
-        by_family.entry(transition.effect_family.as_str()).or_default()
+        by_family
+            .entry(transition.effect_family.as_str())
+            .or_default()
             .push((address, transition));
         if find_record(records, address).is_none() {
             complete = false;
@@ -1120,22 +1361,43 @@ fn coverage_erosion(
     let mut findings = Vec::new();
     for change in changes {
         let HistoryFact::Coverage(CoverageFact::Change {
-            effect_family, previous, current, authorization,
-        }) = &change.fact else { unreachable!("change selection"); };
-        let (Some(prior), Some(next)) = (find_record(records, previous), find_record(records, current)) else {
+            effect_family,
+            previous,
+            current,
+            authorization,
+        }) = &change.fact
+        else {
+            unreachable!("change selection");
+        };
+        let (Some(prior), Some(next)) = (
+            find_record(records, previous),
+            find_record(records, current),
+        ) else {
             complete = false;
             continue;
         };
         let HistoryFact::Coverage(CoverageFact::State {
-            effect_family: prior_family, mediation: prior_mediation,
-            capture_contract: prior_contract, channels: prior_channels,
-        }) = &prior.fact else { return Err(QueryError::InvalidReference); };
+            effect_family: prior_family,
+            mediation: prior_mediation,
+            capture_contract: prior_contract,
+            channels: prior_channels,
+        }) = &prior.fact
+        else {
+            return Err(QueryError::InvalidReference);
+        };
         let HistoryFact::Coverage(CoverageFact::State {
-            effect_family: next_family, mediation: next_mediation,
-            capture_contract: next_contract, channels: next_channels,
-        }) = &next.fact else { return Err(QueryError::InvalidReference); };
-        if prior_family != effect_family || next_family != effect_family
-            || prior.occurred_at >= next.occurred_at || next.occurred_at > change.occurred_at
+            effect_family: next_family,
+            mediation: next_mediation,
+            capture_contract: next_contract,
+            channels: next_channels,
+        }) = &next.fact
+        else {
+            return Err(QueryError::InvalidReference);
+        };
+        if prior_family != effect_family
+            || next_family != effect_family
+            || prior.occurred_at >= next.occurred_at
+            || next.occurred_at > change.occurred_at
         {
             return Err(QueryError::InvalidReference);
         }
@@ -1145,27 +1407,48 @@ fn coverage_erosion(
         let mut support = Vec::new();
         let mut prefix_complete = true;
         for (address, predecessor) in &by_family[effect_family.as_str()] {
-            if predecessor.occurred_at > change.occurred_at { break; }
+            if predecessor.occurred_at > change.occurred_at {
+                break;
+            }
             let Some(original) = find_record(records, address) else {
                 prefix_complete = false;
                 continue;
             };
             support.push(original.address.clone());
             let HistoryFact::Coverage(CoverageFact::Change {
-                previous: from, current: to, authorization: authorized, ..
-            }) = &original.fact else { return Err(QueryError::InvalidReference); };
-            for address in [Some(from), Some(to), authorized.as_ref()].into_iter().flatten() {
-                if find_record(records, address).is_some() { support.push(address.clone()); }
+                previous: from,
+                current: to,
+                authorization: authorized,
+                ..
+            }) = &original.fact
+            else {
+                return Err(QueryError::InvalidReference);
+            };
+            for address in [Some(from), Some(to), authorized.as_ref()]
+                .into_iter()
+                .flatten()
+            {
+                if find_record(records, address).is_some() {
+                    support.push(address.clone());
+                }
             }
         }
-        match authorization.as_ref().and_then(|address| find_record(records, address)) {
+        match authorization
+            .as_ref()
+            .and_then(|address| find_record(records, address))
+        {
             Some(authorized) => match &authorized.fact {
                 HistoryFact::Coverage(CoverageFact::Authorization {
-                    change: selected, previous: approved_prior, current: approved_next,
-                }) if selected == &change.address && approved_prior == previous && approved_next == current
-                    && authorized.occurred_at < change.occurred_at => {
-                        support.push(authorized.address.clone());
-                    }
+                    change: selected,
+                    previous: approved_prior,
+                    current: approved_next,
+                }) if selected == &change.address
+                    && approved_prior == previous
+                    && approved_next == current
+                    && authorized.occurred_at < change.occurred_at =>
+                {
+                    support.push(authorized.address.clone());
+                }
                 _ => return Err(QueryError::InvalidReference),
             },
             None => complete = false,
@@ -1187,5 +1470,9 @@ fn coverage_erosion(
             });
         }
     }
-    Ok(FamilyEvaluation { family, complete, findings })
+    Ok(FamilyEvaluation {
+        family,
+        complete,
+        findings,
+    })
 }

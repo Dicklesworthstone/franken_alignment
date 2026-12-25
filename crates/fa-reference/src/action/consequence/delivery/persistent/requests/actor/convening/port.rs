@@ -93,7 +93,13 @@ impl FileActorSupervisor<FileOversight> {
         next: LearnedWorkerRound,
         custody: Weak<()>,
     ) -> Result<(), JournalError> {
-        self.offer_fixed_learned_convene(request, held_round, next, custody, LearnedOfferMode::NativeFixed)
+        self.offer_fixed_learned_convene(
+            request,
+            held_round,
+            next,
+            custody,
+            LearnedOfferMode::NativeFixed,
+        )
     }
 
     /// An original process owner offers only its next fixed executable roster.
@@ -106,7 +112,13 @@ impl FileActorSupervisor<FileOversight> {
         next: LearnedWorkerRound,
         custody: Weak<()>,
     ) -> Result<(), JournalError> {
-        self.offer_fixed_learned_convene(request, held_round, next, custody, LearnedOfferMode::ProcessFixed)
+        self.offer_fixed_learned_convene(
+            request,
+            held_round,
+            next,
+            custody,
+            LearnedOfferMode::ProcessFixed,
+        )
     }
 
     fn offer_fixed_learned_convene(
@@ -137,15 +149,14 @@ impl FileActorSupervisor<FileOversight> {
             LearnedOfferMode::ProcessFixed => !owner.host.convene_round_used(next.round),
             LearnedOfferMode::NativeReserved => false,
         };
-        if blocked.is_some()
-            || basis.held_round != held_round
-            || !available
-        {
+        if blocked.is_some() || basis.held_round != held_round || !available {
             return Err(Error::WrongState.into());
         }
         if next.round == 0
             || next.evidence_root == [0; 32]
-            || basis.recorded_at.is_none_or(|now| now >= next.window.commit_by)
+            || basis
+                .recorded_at
+                .is_none_or(|now| now >= next.window.commit_by)
             || next.window.commit_by >= next.window.reveal_by
             || next.window.reveal_by > basis.deadline
         {
@@ -258,10 +269,11 @@ impl FileActorSupervisor<FileOversight> {
             .try_borrow()
             .map_err(|_| JournalError::Unavailable)?;
         let current = offered.as_ref().is_some_and(|offer| {
-            let matches_slot = offer.mode == mode && match fixed_round {
-                Some(round) => offer.mode.is_fixed() && offer.round == round,
-                None => offer.mode == LearnedOfferMode::NativeReserved,
-            };
+            let matches_slot = offer.mode == mode
+                && match fixed_round {
+                    Some(round) => offer.mode.is_fixed() && offer.round == round,
+                    None => offer.mode == LearnedOfferMode::NativeReserved,
+                };
             matches_slot
                 && offer.basis == basis
                 && offer.custody.upgrade().is_some()
@@ -314,13 +326,10 @@ impl FileActorSupervisor<FileOversight> {
             .learned_offer
             .try_borrow_mut()
             .map_err(|_| JournalError::Unavailable)?;
-        if offer
-            .as_ref()
-            .is_some_and(|offered| {
-                offered.basis.request == request
-                    && (offered.mode != LearnedOfferMode::ProcessFixed) == native
-            })
-        {
+        if offer.as_ref().is_some_and(|offered| {
+            offered.basis.request == request
+                && (offered.mode != LearnedOfferMode::ProcessFixed) == native
+        }) {
             *offer = None;
         }
         Ok(())
@@ -437,7 +446,8 @@ impl FileSupervisorConvenePort {
             .try_borrow()
             .map_err(|_| FileConveneError::Unavailable)?;
         grant.queries.set(remaining - 1);
-        let Ok((basis, native_block, learned_offer)) = grant.status(&owner.host, request, round) else {
+        let Ok((basis, native_block, learned_offer)) = grant.status(&owner.host, request, round)
+        else {
             return Ok(Knowledge::Unknown {
                 reason: UnknownReason::OutcomeUnknown,
             });
@@ -556,9 +566,7 @@ fn block(
 ) -> Option<FileConveneBlockReason> {
     use FileConveneBlockReason::*;
     if grant.planned.get(&round).is_some_and(|request| {
-        learned_offer.is_none_or(|offer| {
-            !offer.mode.is_fixed() || offer.basis.request != *request
-        })
+        learned_offer.is_none_or(|offer| !offer.mode.is_fixed() || offer.basis.request != *request)
     }) {
         return Some(RoundAlreadyUsed);
     }

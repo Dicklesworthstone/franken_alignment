@@ -1,22 +1,25 @@
 //! Explicit independent evaluation on the original generated publication owner.
 //! Creation and anchored recovery select the whole accounting contract before
 //! source or token work. Recovery never restores old evaluator or human brands.
-#[path = "evaluation/recovery.rs"]
-pub(super) mod recovery;
 #[path = "evaluation/history.rs"]
 mod history;
-use super::{
-    Config, FileHumanReviewer, FileOversight, Inputs, PeerProfile, Profile,
-    PublicationProfile, anchors, debug, exact_precheck, operator, recovery_requirements,
-};
+#[path = "evaluation/recovery.rs"]
+pub(super) mod recovery;
 use super::super::{andon_settings, evaluator};
+use super::{
+    Config, FileHumanReviewer, FileOversight, Inputs, PeerProfile, Profile, PublicationProfile,
+    anchors, debug, exact_precheck, operator, recovery_requirements,
+};
 use fa_reference::action::consequence::delivery::persistent::observed::{
     credibility::FileIndependentEvaluator,
     stream::generated::checked::source::{
         GeneratedSourceProfile, evaluation::FileGeneratedEvaluationConfig,
     },
 };
-use std::{collections::BTreeSet, path::{Path, PathBuf}};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 const USAGE: &str = "native evaluation requires serve-create, serve-open or their -checked forms with --native-text RECIPE, --andon ANDON_PROFILE, --evaluator-profile EVALUATOR_PROFILE and --retain-history-anchor NEW_OUTPUT; open additionally requires --history-anchor INPUT and --evaluation-recovery REQUIREMENTS and may select --after-message PREVIOUS_REQUEST or --finish-after-message PREVIOUS_REQUEST; optional precheck and paired operator/generation retain their original contracts; --evaluate-only selects an existing Message or Finish on open, may select --recovery-requirements NATIVE_REQUIREMENTS for historical policy selection, and excludes continuation, precheck, operator and live governor services";
 
@@ -31,10 +34,16 @@ pub(super) struct Options {
 /// Own the entire opted-in grammar before other parsers can hide a conflicting
 /// mode. Recovery and resident paths cannot silently discard evaluation.
 pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Option<Options>), String> {
-    if !args.iter().any(|arg| matches!(
-        arg.as_str(), "--andon" | "--evaluator-profile" | "--evaluation-recovery" | "--evaluate-only"
-            | "--recovery-requirements"
-    )) {
+    if !args.iter().any(|arg| {
+        matches!(
+            arg.as_str(),
+            "--andon"
+                | "--evaluator-profile"
+                | "--evaluation-recovery"
+                | "--evaluate-only"
+                | "--recovery-requirements"
+        )
+    }) {
         return Ok((args.to_vec(), None));
     }
     let (positional, open) = match args.first().map(String::as_str) {
@@ -45,7 +54,9 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Option<Optio
         _ => return Err(USAGE.into()),
     };
     if args.len() < positional + 8
-        || args[1..positional].iter().any(|arg| arg.is_empty() || arg.starts_with("--"))
+        || args[1..positional]
+            .iter()
+            .any(|arg| arg.is_empty() || arg.starts_with("--"))
     {
         return Err(USAGE.into());
     }
@@ -74,7 +85,9 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Option<Optio
             "--andon" => accounting = Some(PathBuf::from(&pair[1])),
             "--evaluator-profile" => peer = Some(PathBuf::from(&pair[1])),
             "--evaluation-recovery" if open => recovery = Some(PathBuf::from(&pair[1])),
-            "--recovery-requirements" if open => policy_requirements = Some(PathBuf::from(&pair[1])),
+            "--recovery-requirements" if open => {
+                policy_requirements = Some(PathBuf::from(&pair[1]))
+            }
             "--history-anchor" if open => remaining.extend_from_slice(pair),
             "--after-message" | "--finish-after-message" if open => {
                 if std::mem::replace(&mut continuing, true) {
@@ -86,8 +99,11 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Option<Optio
                 }
                 remaining.extend_from_slice(pair);
             }
-            "--native-text" | "--retain-history-anchor" | "--precheck-profile"
-            | "--operator-profile" | "--tower-generation" => remaining.extend_from_slice(pair),
+            "--native-text"
+            | "--retain-history-anchor"
+            | "--precheck-profile"
+            | "--operator-profile"
+            | "--tower-generation" => remaining.extend_from_slice(pair),
             _ => return Err(USAGE.into()),
         }
         index += 2;
@@ -98,18 +114,28 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Option<Optio
         || open != seen.contains("--history-anchor")
         || open != recovery.is_some()
         || (policy_requirements.is_some() && !evaluate_only)
-        || (evaluate_only && ["--after-message", "--precheck-profile", "--operator-profile", "--tower-generation"]
-            .iter().any(|flag| seen.contains(flag)))
+        || (evaluate_only
+            && [
+                "--after-message",
+                "--precheck-profile",
+                "--operator-profile",
+                "--tower-generation",
+            ]
+            .iter()
+            .any(|flag| seen.contains(flag)))
     {
         return Err(USAGE.into());
     }
-    Ok((remaining, Some(Options {
-        accounting: accounting.ok_or(USAGE)?,
-        peer: peer.ok_or(USAGE)?,
-        recovery,
-        policy_requirements,
-        evaluate_only,
-    })))
+    Ok((
+        remaining,
+        Some(Options {
+            accounting: accounting.ok_or(USAGE)?,
+            peer: peer.ok_or(USAGE)?,
+            recovery,
+            policy_requirements,
+            evaluate_only,
+        }),
+    ))
 }
 
 pub(super) struct Selection {
@@ -124,20 +150,34 @@ pub(super) struct Selection {
 impl Options {
     /// A live resident schedule owns the same accounting and recovery contracts.
     pub(super) fn live(accounting: PathBuf, peer: PathBuf, recovery: Option<PathBuf>) -> Self {
-        Self { accounting, peer, recovery, policy_requirements: None, evaluate_only: false }
+        Self {
+            accounting,
+            peer,
+            recovery,
+            policy_requirements: None,
+            evaluate_only: false,
+        }
     }
 
     pub(super) fn read(
         self,
         peers: (&Config, &Profile, &PeerProfile),
-        services: (Option<&operator::Selection>, Option<&exact_precheck::Selection>, Option<&anchors::Selection>),
+        services: (
+            Option<&operator::Selection>,
+            Option<&exact_precheck::Selection>,
+            Option<&anchors::Selection>,
+        ),
     ) -> Result<Selection, String> {
-        self.load(peers.0, |peer, inputs| check_contract_paths(peers, services, peer, inputs, &[]))
+        self.load(peers.0, |peer, inputs| {
+            check_contract_paths(peers, services, peer, inputs, &[])
+        })
     }
 
-    pub(super) fn load(self, config: &Config, admit: impl FnOnce(&evaluator::Settings, &[PathBuf]) -> Result<(), String>)
-        -> Result<Selection, String>
-    {
+    pub(super) fn load(
+        self,
+        config: &Config,
+        admit: impl FnOnce(&evaluator::Settings, &[PathBuf]) -> Result<(), String>,
+    ) -> Result<Selection, String> {
         let peer = evaluator::Settings::read(&self.peer)?;
         let mut inputs = vec![self.accounting.clone(), self.peer];
         inputs.extend(self.recovery.iter().cloned());
@@ -147,11 +187,22 @@ impl Options {
         if self.recovery.is_none() {
             settings.creation()?;
         }
-        let recovery = self.recovery.as_deref().map(recovery::Requirements::read).transpose()?;
-        let policy_requirements = self.policy_requirements.as_deref()
-            .map(|path| recovery_requirements::Selection::read_historical(path, config)).transpose()?;
+        let recovery = self
+            .recovery
+            .as_deref()
+            .map(recovery::Requirements::read)
+            .transpose()?;
+        let policy_requirements = self
+            .policy_requirements
+            .as_deref()
+            .map(|path| recovery_requirements::Selection::read_historical(path, config))
+            .transpose()?;
         Ok(Selection {
-            settings, peer, inputs, recovery, policy_requirements,
+            settings,
+            peer,
+            inputs,
+            recovery,
+            policy_requirements,
             evaluate_only: self.evaluate_only,
         })
     }
@@ -161,7 +212,11 @@ impl Options {
 /// recovery requirements. Canonical parent resolution also covers absent sockets.
 fn check_contract_paths(
     peers: (&Config, &Profile, &PeerProfile),
-    services: (Option<&operator::Selection>, Option<&exact_precheck::Selection>, Option<&anchors::Selection>),
+    services: (
+        Option<&operator::Selection>,
+        Option<&exact_precheck::Selection>,
+        Option<&anchors::Selection>,
+    ),
     evaluator: &evaluator::Settings,
     inputs: &[PathBuf],
     witnesses: &[PathBuf],
@@ -171,13 +226,20 @@ fn check_contract_paths(
     let store = operator::resolve(&config.store)?;
     let source = operator::resolve(config.source.path())?;
     let mut endpoints = vec![
-        actor.socket.clone(), reviewer.socket(actor.request),
+        actor.socket.clone(),
+        reviewer.socket(actor.request),
         crate::workflow::control::socket_path(reviewer, actor.request),
         evaluator.socket_path().to_path_buf(),
     ];
-    if let Some(operator) = operator { endpoints.push(operator.settings.socket.clone()); }
-    if let Some(precheck) = precheck { endpoints.push(precheck.settings.socket_path().to_path_buf()); }
-    let endpoints = endpoints.iter().map(|path| operator::resolve(path))
+    if let Some(operator) = operator {
+        endpoints.push(operator.settings.socket.clone());
+    }
+    if let Some(precheck) = precheck {
+        endpoints.push(precheck.settings.socket_path().to_path_buf());
+    }
+    let endpoints = endpoints
+        .iter()
+        .map(|path| operator::resolve(path))
         .collect::<Result<Vec<_>, _>>()?;
     let mut contracts = BTreeSet::new();
     for input in inputs {
@@ -187,7 +249,9 @@ fn check_contract_paths(
     }
     for input in inputs.iter().chain(witnesses) {
         let path = operator::resolve(input)?;
-        if [&store, &source].into_iter().chain(&endpoints)
+        if [&store, &source]
+            .into_iter()
+            .chain(&endpoints)
             .any(|reserved| overlaps(&path, reserved))
         {
             return Err("native evaluation inputs overlap the authority store, evidence source or service endpoints".into());
@@ -232,17 +296,24 @@ impl Selection {
         config: &Config,
         actor: &Profile,
         reviewer: &PeerProfile,
-        services: (Option<&operator::Selection>, Option<&exact_precheck::Selection>, Option<&anchors::Selection>),
+        services: (
+            Option<&operator::Selection>,
+            Option<&exact_precheck::Selection>,
+            Option<&anchors::Selection>,
+        ),
         deployment: (bool, Option<&PublicationProfile>, Option<&Path>),
     ) -> Result<(), String> {
         let (open, publication, credibility) = deployment;
-        if open != self.recovery.is_some() || credibility.is_some()
+        if open != self.recovery.is_some()
+            || credibility.is_some()
             || (self.policy_requirements.is_some() && (!open || !self.evaluate_only))
             || config.profile.delivery.clock_domain != crate::config::CLOCK_DOMAIN
         {
             return Err(USAGE.into());
         }
-        if !open { self.settings.creation()?; }
+        if !open {
+            self.settings.creation()?;
+        }
         if let Some(publication) = publication {
             publication.check_native_evaluation()?;
         }
@@ -260,16 +331,25 @@ impl Selection {
             return Err(USAGE.into());
         }
         check_contract_paths(
-            (config, actor, reviewer), services, &self.peer, &self.inputs,
+            (config, actor, reviewer),
+            services,
+            &self.peer,
+            &self.inputs,
             publication.map_or(&[], PublicationProfile::input_paths),
         )?;
         self.peer.check_host(
-            config, actor, reviewer, operator.map(|selected| &selected.settings),
-            &[actor.request], self.settings.config.identity(),
+            config,
+            actor,
+            reviewer,
+            operator.map(|selected| &selected.settings),
+            &[actor.request],
+            self.settings.config.identity(),
         )?;
         let mut custody = vec![config.source.path()];
         custody.extend(self.inputs.iter().map(PathBuf::as_path));
-        if let Some(precheck) = precheck { custody.push(precheck.settings.socket_path()); }
+        if let Some(precheck) = precheck {
+            custody.push(precheck.settings.socket_path());
+        }
         custody.push(history.output().expect("required above"));
         self.peer.check_custody_paths(&custody)?;
         let mut paths = self.inputs.clone();
@@ -294,44 +374,66 @@ impl Selection {
         {
             return Err("native governed evaluation requires its original numerical operator and joint promotion contract".into());
         }
-        self.peer.check_host(config, actor, reviewer, Some(&selected_operator.settings),
-            &[actor.request], self.settings.config.identity())?;
+        self.peer.check_host(
+            config,
+            actor,
+            reviewer,
+            Some(&selected_operator.settings),
+            &[actor.request],
+            self.settings.config.identity(),
+        )?;
         let evaluator = self.peer.evaluator.policy()?;
         let peer = governor.governor;
         if evaluator.uid() == peer.uid()
             && evaluator.gid() == peer.gid()
             && !matches!((evaluator.pid(), peer.pid()), (Some(a), Some(b)) if a != b)
         {
-            return Err("native evaluator and policy governor require disjoint credential sets".into());
+            return Err(
+                "native evaluator and policy governor require disjoint credential sets".into(),
+            );
         }
         let mut paths = self.inputs.iter().map(PathBuf::as_path).collect::<Vec<_>>();
         paths.push(self.peer.socket_path());
         selected_operator.check_topology_paths(&paths)?;
         governor.check_custody_paths(&paths)?;
-        self.check_topology_paths(&[governor.socket.as_path(),
-            selected_operator.settings.socket.as_path()])
+        self.check_topology_paths(&[
+            governor.socket.as_path(),
+            selected_operator.settings.socket.as_path(),
+        ])
     }
 
     pub(super) fn check_inputs(&self, paths: &[&Path]) -> Result<(), String> {
         self.peer.check_custody_paths(paths)?;
-        let contracts = self.inputs.iter().map(|path| operator::resolve(path))
+        let contracts = self
+            .inputs
+            .iter()
+            .map(|path| operator::resolve(path))
             .collect::<Result<Vec<_>, _>>()?;
         for path in paths {
             if contracts.contains(&operator::resolve(path)?) {
-                return Err("native evaluation contracts must not alias workflow or numerical inputs".into());
+                return Err(
+                    "native evaluation contracts must not alias workflow or numerical inputs"
+                        .into(),
+                );
             }
         }
         Ok(())
     }
 
     pub(super) fn check_topology_paths(&self, paths: &[&Path]) -> Result<(), String> {
-        let reserved = self.inputs.iter().map(PathBuf::as_path)
+        let reserved = self
+            .inputs
+            .iter()
+            .map(PathBuf::as_path)
             .chain(std::iter::once(self.peer.socket_path()))
-            .map(operator::resolve).collect::<Result<Vec<_>, _>>()?;
+            .map(operator::resolve)
+            .collect::<Result<Vec<_>, _>>()?;
         for path in paths {
             let path = operator::resolve(path)?;
             if reserved.iter().any(|other| overlaps(&path, other)) {
-                return Err("native evaluation contracts or socket overlap topology custody".into());
+                return Err(
+                    "native evaluation contracts or socket overlap topology custody".into(),
+                );
             }
         }
         Ok(())
@@ -345,9 +447,14 @@ impl Selection {
     ) -> Result<(FileOversight, FileHumanReviewer, FileIndependentEvaluator), String> {
         let evaluation = self.creation_config()?;
         let (host, roles) = FileOversight::create_generated_text_stream_from_source_evaluated(
-            &config.store, config.profile.clone(), inputs.decoder.clone(),
-            inputs.tokenizer.clone(), selected, evaluation,
-        ).map_err(debug)?;
+            &config.store,
+            config.profile.clone(),
+            inputs.decoder.clone(),
+            inputs.tokenizer.clone(),
+            selected,
+            evaluation,
+        )
+        .map_err(debug)?;
         Ok((host, roles.oversight.human, roles.evaluator))
     }
 
@@ -360,6 +467,8 @@ impl Selection {
         if let Some(joint) = self.settings.joint {
             evaluation = evaluation.with_joint(joint).map_err(debug)?;
         }
-        evaluation.with_andon(self.settings.config.clone()).map_err(debug)
+        evaluation
+            .with_andon(self.settings.config.clone())
+            .map_err(debug)
     }
 }

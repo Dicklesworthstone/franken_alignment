@@ -1,7 +1,7 @@
 //! A real original reset starts a resident suffix, without replacing the owner,
 //! the confirmed prefix, independently held history or the human effect keys.
-use super::*;
 use super::super::super as native;
+use super::*;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::{
     FileHistoryAnchor, MAX_HISTORY_ANCHOR_BYTES,
 };
@@ -23,15 +23,26 @@ fn suffix(root: &Root, config: &Config) -> (Vec<Entry>, PeerProfile) {
         &root.0.join("recipe.json"),
         config.profile.delivery.scope.tenant,
         config.profile.delivery.limits.bytes,
-    ).unwrap();
+    )
+    .unwrap();
     finish.generation = 9;
-    let entries = [(92, message, Release::Message), (93, finish, Release::Finish)]
-        .into_iter().map(|(request, inputs, release)| {
-            let mut actor = actor.clone();
-            actor.request = request;
-            actor.socket = root.0.join(format!("reset-suffix-{request}.sock"));
-            Entry { actor, inputs, release, precheck: None }
-        }).collect();
+    let entries = [
+        (92, message, Release::Message),
+        (93, finish, Release::Finish),
+    ]
+    .into_iter()
+    .map(|(request, inputs, release)| {
+        let mut actor = actor.clone();
+        actor.request = request;
+        actor.socket = root.0.join(format!("reset-suffix-{request}.sock"));
+        Entry {
+            actor,
+            inputs,
+            release,
+            precheck: None,
+        }
+    })
+    .collect();
     (entries, reviewer)
 }
 
@@ -44,21 +55,38 @@ fn history(
     output: &Path,
 ) -> anchors::Selection {
     let args = [
-        "serve-native-generated".to_owned(), "config".into(), "sequence".into(),
-        "reviewer".into(), "--history-anchor".into(), input.display().to_string(),
-        "--retain-history-anchor".into(), output.display().to_string(),
+        "serve-native-generated".to_owned(),
+        "config".into(),
+        "sequence".into(),
+        "reviewer".into(),
+        "--history-anchor".into(),
+        input.display().to_string(),
+        "--retain-history-anchor".into(),
+        output.display().to_string(),
     ];
-    anchors::take_options(&args).unwrap().1.admit_mode(
-        config,
-        &entries.iter().map(|entry| (&entry.actor, entry.precheck.as_ref())).collect::<Vec<_>>(),
-        reviewer, Some(operator), Mode::AfterStreamReset(CHECKPOINT), None,
-    ).unwrap()
+    anchors::take_options(&args)
+        .unwrap()
+        .1
+        .admit_mode(
+            config,
+            &entries
+                .iter()
+                .map(|entry| (&entry.actor, entry.precheck.as_ref()))
+                .collect::<Vec<_>>(),
+            reviewer,
+            Some(operator),
+            Mode::AfterStreamReset(CHECKPOINT),
+            None,
+        )
+        .unwrap()
 }
 
 fn archive(path: &Path) -> FileHistoryAnchor {
     FileHistoryAnchor::read_trusted(
-        &mut Cursor::new(fs::read(path).unwrap()), MAX_HISTORY_ANCHOR_BYTES,
-    ).unwrap()
+        &mut Cursor::new(fs::read(path).unwrap()),
+        MAX_HISTORY_ANCHOR_BYTES,
+    )
+    .unwrap()
 }
 
 #[test]
@@ -79,18 +107,38 @@ fn reset_starts_one_resident_message_and_finish_but_never_bypasses_human_rejecti
         config.programs = fixture::native_programs_at_epoch(&root, epoch);
         let selected = selection(&root, &entries[0].actor, incident.draws);
         let output_anchor = root.0.join("resident.anchor");
-        let history = history(&config, &entries, &reviewer, &selected, &input, &output_anchor);
+        let history = history(
+            &config,
+            &entries,
+            &reviewer,
+            &selected,
+            &input,
+            &output_anchor,
+        );
         let reset = operator_thread(selected.settings.clone(), entries[0].actor.scope, &incident);
         let mut output = Output::new(&entries);
         let actor_profiles = output.profiles.clone();
-        let mut humans = Humans::new(&reviewer, &reader, [
-            None,
-            Some(if approve { ReviewDecision::Approve } else { ReviewDecision::Reject }),
-            approve.then_some(ReviewDecision::Approve),
-        ]);
+        let mut humans = Humans::new(
+            &reviewer,
+            &reader,
+            [
+                None,
+                Some(if approve {
+                    ReviewDecision::Approve
+                } else {
+                    ReviewDecision::Reject
+                }),
+                approve.then_some(ReviewDecision::Approve),
+            ],
+        );
         let mut retained_stop = false;
         let result = run_with_stream_reset(
-            config, entries, &reviewer, None, (CHECKPOINT, &selected), &history,
+            config,
+            entries,
+            &reviewer,
+            None,
+            (CHECKPOINT, &selected),
+            &history,
             || {
                 humans.poll();
                 if humans.seen[2] {
@@ -106,15 +154,41 @@ fn reset_starts_one_resident_message_and_finish_but_never_bypasses_human_rejecti
         );
         assert_eq!(result.is_ok(), approve, "{result:?}");
         let reset = reset.join().unwrap();
-        assert_eq!(number(&reset,
-            &["result", "value", "knowledge", "value", "completion", "control", "incident_count"]), 1);
+        assert_eq!(
+            number(
+                &reset,
+                &[
+                    "result",
+                    "value",
+                    "knowledge",
+                    "value",
+                    "completion",
+                    "control",
+                    "incident_count"
+                ]
+            ),
+            1
+        );
         assert_eq!(output.documents.len(), if approve { 2 } else { 1 });
-        assert!(output.documents.iter().all(|document| !String::from_utf8_lossy(document).contains("token_ids")));
+        assert!(
+            output
+                .documents
+                .iter()
+                .all(|document| !String::from_utf8_lossy(document).contains("token_ids"))
+        );
         let replies = output.join();
-        assert_eq!(replies.iter().filter(|reply| executed(reply)).count(), if approve { 2 } else { 0 });
+        assert_eq!(
+            replies.iter().filter(|reply| executed(reply)).count(),
+            if approve { 2 } else { 0 }
+        );
         if !approve {
-            assert!(matches!(&replies[0].result,
-                Ok(Knowledge::Known { value: ActorOutcome::CancelledBeforeDispatch, .. })));
+            assert!(matches!(
+                &replies[0].result,
+                Ok(Knowledge::Known {
+                    value: ActorOutcome::CancelledBeforeDispatch,
+                    ..
+                })
+            ));
         }
         assert_eq!(humans.seen[2], approve);
         assert_eq!(retained_stop, approve);
@@ -133,7 +207,10 @@ fn reset_starts_one_resident_message_and_finish_but_never_bypasses_human_rejecti
             assert_eq!(frame.prior_messages(), &["A", "A"]);
             assert!(frame.message().is_none());
             assert_eq!(finished.action().spec().policy_epoch, epoch);
-            assert_ne!(finished.action().spec().target, message.action().spec().target);
+            assert_ne!(
+                finished.action().spec().target,
+                message.action().spec().target
+            );
             charged += finished.action().spec().units;
         } else {
             assert!(finished.is_none());
@@ -141,7 +218,14 @@ fn reset_starts_one_resident_message_and_finish_but_never_bypasses_human_rejecti
         let state = reader.stream();
         assert_eq!(state.confirmed.finished(), approve);
         assert_eq!(state.confirmed, state.published);
-        assert_eq!(state.publication.payload, if approve { b"AA".to_vec() } else { b"A".to_vec() });
+        assert_eq!(
+            state.publication.payload,
+            if approve {
+                b"AA".to_vec()
+            } else {
+                b"A".to_vec()
+            }
+        );
         assert_eq!(state.publication.executions, if approve { 3 } else { 1 });
         assert_eq!(state.publication.control.ledger.epoch, epoch);
         assert_eq!(state.publication.control.ledger.charged, charged);
@@ -150,11 +234,22 @@ fn reset_starts_one_resident_message_and_finish_but_never_bypasses_human_rejecti
         let progress = reader.progress(9);
         assert_eq!(progress.text.command().position(), 4);
         assert_eq!(progress.numerical.numerical.position, 8);
-        assert!(progress.numerical.numerical.numerical.scalar_products().unwrap() > incident.products);
+        assert!(
+            progress
+                .numerical
+                .numerical
+                .numerical
+                .scalar_products()
+                .unwrap()
+                > incident.products
+        );
         assert!(reader.progress(8).text.is_complete());
         reader.no_generation(10);
         assert_eq!(fs::read(&input).unwrap(), original_anchor);
-        assert_eq!(archive(&output_anchor).revision(), state.publication.revision);
+        assert_eq!(
+            archive(&output_anchor).revision(),
+            state.publication.revision
+        );
         assert!(archive(&output_anchor).revision() > archive(&input).revision());
         assert!(!selected.settings.socket.exists());
         closed(&actor_profiles, &reviewer);
@@ -181,36 +276,84 @@ fn pending_generation_or_recorded_future_request_refuses_the_whole_reset_suffix(
         let before = reader.progress(8);
         let selected = selection(&root, &entries[0].actor, incident.draws);
         let output_anchor = root.0.join("refused.anchor");
-        let history = history(&config, &entries, &reviewer, &selected, &input, &output_anchor);
-        let actor_profiles = entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
+        let history = history(
+            &config,
+            &entries,
+            &reviewer,
+            &selected,
+            &input,
+            &output_anchor,
+        );
+        let actor_profiles = entries
+            .iter()
+            .map(|entry| entry.actor.clone())
+            .collect::<Vec<_>>();
         // Any attempt to consume the live source would now fail differently.
-        fs::rename(root.0.join("evidence.json"), root.0.join("withheld-evidence.json")).unwrap();
+        fs::rename(
+            root.0.join("evidence.json"),
+            root.0.join("withheld-evidence.json"),
+        )
+        .unwrap();
         let mut output = Vec::new();
         let result = run_with_stream_reset(
-            config, entries, &reviewer, None, (CHECKPOINT, &selected), &history,
-            || ElapsedTick(3000), &mut output,
+            config,
+            entries,
+            &reviewer,
+            None,
+            (CHECKPOINT, &selected),
+            &history,
+            || ElapsedTick(3000),
+            &mut output,
         );
         let error = result.unwrap_err();
-        assert!(error.contains(if pending { "completed or cancelled" } else { "already recorded" }), "{error}");
+        assert!(
+            error.contains(if pending {
+                "completed or cancelled"
+            } else {
+                "already recorded"
+            }),
+            "{error}"
+        );
         assert!(output.is_empty());
         assert!(!selected.settings.socket.exists());
         let after = reader.progress(8);
         assert_eq!(after.text.command(), before.text.command());
-        assert_eq!(after.text.generation_revision(), before.text.generation_revision());
+        assert_eq!(
+            after.text.generation_revision(),
+            before.text.generation_revision()
+        );
         assert_eq!(after.text.finish(), before.text.finish());
         assert_eq!(after.text.bytes(), before.text.bytes());
         assert_eq!(after.numerical.numerical, before.numerical.numerical);
         assert_eq!(after.publication.executions, 1);
         assert_eq!(after.publication.payload, before.publication.payload);
-        assert_eq!(after.publication.control.ledger.charged, before.publication.control.ledger.charged);
-        assert_eq!(after.publication.control.ledger.reserved, before.publication.control.ledger.reserved);
-        assert_eq!(after.publication.control.ledger.epoch, before.publication.control.ledger.epoch + 1);
-        assert!(matches!(FileOversight::read_decoder_reset(
-            &reader.store, &reader.profile, &reader.decoder, OPERATION,
-        ), Err(JournalError::Contract(Error::Missing))));
+        assert_eq!(
+            after.publication.control.ledger.charged,
+            before.publication.control.ledger.charged
+        );
+        assert_eq!(
+            after.publication.control.ledger.reserved,
+            before.publication.control.ledger.reserved
+        );
+        assert_eq!(
+            after.publication.control.ledger.epoch,
+            before.publication.control.ledger.epoch + 1
+        );
+        assert!(matches!(
+            FileOversight::read_decoder_reset(
+                &reader.store,
+                &reader.profile,
+                &reader.decoder,
+                OPERATION,
+            ),
+            Err(JournalError::Contract(Error::Missing))
+        ));
         reader.no_generation(9);
         assert_eq!(fs::read(&input).unwrap(), original_anchor);
-        assert_eq!(archive(&output_anchor).revision(), after.publication.revision);
+        assert_eq!(
+            archive(&output_anchor).revision(),
+            after.publication.revision
+        );
         closed(&actor_profiles, &reviewer);
     }
 }
@@ -226,18 +369,40 @@ fn mismatched_reset_grant_is_rejected_before_opening_the_original_owner() {
     let reader = Reader::new(&config, &entries[0]);
     let selected = selection(&root, &entries[0].actor, incident.draws);
     let output_anchor = root.0.join("wrong-checkpoint.anchor");
-    let history = history(&config, &entries, &reviewer, &selected, &input, &output_anchor);
+    let history = history(
+        &config,
+        &entries,
+        &reviewer,
+        &selected,
+        &input,
+        &output_anchor,
+    );
     let canonical = fs::read(reader.store.join("delivery.bin")).unwrap();
     let before = reader.publication();
-    let actor_profiles = entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
+    let actor_profiles = entries
+        .iter()
+        .map(|entry| entry.actor.clone())
+        .collect::<Vec<_>>();
     let mut output = Vec::new();
     let result = run_with_stream_reset(
-        config, entries, &reviewer, None, (CHECKPOINT + 1, &selected), &history,
-        || panic!("mismatched grant must be refused before any live clock"), &mut output,
+        config,
+        entries,
+        &reviewer,
+        None,
+        (CHECKPOINT + 1, &selected),
+        &history,
+        || panic!("mismatched grant must be refused before any live clock"),
+        &mut output,
     );
-    assert!(result.is_err(), "the operator's original checkpoint grant must match the selected start");
+    assert!(
+        result.is_err(),
+        "the operator's original checkpoint grant must match the selected start"
+    );
     assert!(output.is_empty());
-    assert_eq!(fs::read(reader.store.join("delivery.bin")).unwrap(), canonical);
+    assert_eq!(
+        fs::read(reader.store.join("delivery.bin")).unwrap(),
+        canonical
+    );
     assert_eq!(reader.publication(), before);
     assert!(!output_anchor.exists());
     assert!(!selected.settings.socket.exists());

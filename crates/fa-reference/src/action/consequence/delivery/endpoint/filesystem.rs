@@ -756,9 +756,7 @@ fn regular_file(path: &Path, stage: StorageStage) -> Result<File, FilePublicatio
         return Err(Error::Binding.into());
     }
     let file = File::open(path).map_err(|error| io_error(stage, error))?;
-    let opened = file
-        .metadata()
-        .map_err(|error| io_error(stage, error))?;
+    let opened = file.metadata().map_err(|error| io_error(stage, error))?;
     if !opened.is_file() || !same_object(&meta, &opened) {
         return Err(Error::Binding.into());
     }

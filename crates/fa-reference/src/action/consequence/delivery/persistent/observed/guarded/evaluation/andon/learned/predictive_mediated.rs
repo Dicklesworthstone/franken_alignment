@@ -2,11 +2,11 @@
 //! The exact recipe, original graph, evaluator and accounting contracts share one
 //! first image and one sealed numerical recovery. No role substitutes for another.
 use super::{
-    Error, EvaluationProtocol, FileAndonRecoveryRequirements, FileHistoryAnchor,
-    FileLearnedConfig, FileLearnedRecovery, FileLearnedRecoveryProgress,
-    FileLearnedRecoveryStatus, FileLearnedResetIntent, FileOversight, FileOversightProfile,
-    FileOversightRoles, FileStreamProposal, JournalError, PublicationLimits, RecoveryReserve,
-    StopRequest, check_recovery_reserve,
+    Error, EvaluationProtocol, FileAndonRecoveryRequirements, FileHistoryAnchor, FileLearnedConfig,
+    FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus,
+    FileLearnedResetIntent, FileOversight, FileOversightProfile, FileOversightRoles,
+    FileStreamProposal, JournalError, PublicationLimits, RecoveryReserve, StopRequest,
+    check_recovery_reserve,
     predictive::{FileAndonPredictor, check_configuration, check_history},
 };
 use crate::action::ElapsedTick;
@@ -14,7 +14,8 @@ use crate::action::consequence::delivery::persistent::observed::{
     Event, Machine,
     credibility::andon::FileAndonConfig,
     guarded::{
-        FileCredentialRegistration, FileGuardSet, learned::prepare_reserved,
+        FileCredentialRegistration, FileGuardSet,
+        learned::prepare_reserved,
         mediated::{FileMediatedRoles, FileTopologyRequirement},
     },
     shutdown::recovery::{FileAdmissionStoppedHistory, FileStoppedHistory, FileStoppedRecovery},
@@ -381,7 +382,7 @@ impl FilePredictiveMediatedAndonLearnedRecovery {
     ) -> Result<
         crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop,
         JournalError,
-    > {
+    >{
         self.check_ready()?;
         self.inner.into_recovery_stop(operation)
     }

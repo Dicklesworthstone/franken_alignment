@@ -8,7 +8,9 @@ use fa_reference::action::consequence::activation::tensor::kv::decoder::{
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use fa_reference::action::consequence::delivery::persistent::{FileDeliveryProfile, JournalLimits};
 use fa_reference::action::consequence::gate::containment::session::policy::{Policy, Predicate};
-use fa_reference::action::consequence::gate::containment::{ActorState, RestartGrade, RestartProfile};
+use fa_reference::action::consequence::gate::containment::{
+    ActorState, RestartGrade, RestartProfile,
+};
 use fa_reference::action::consequence::oversight::decoder_monitoring::DecoderBindingLimits;
 use fa_reference::action::consequence::oversight::{
     CommitteeContract, HelperContract, human::HumanReviewPolicy,

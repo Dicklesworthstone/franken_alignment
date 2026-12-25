@@ -7,8 +7,8 @@ use crate::address_resolver::{Address, Noun};
 use crate::governance_assurance::{AutonomyGrade, RiskTheaterFamily};
 
 use super::{
-    Assessment, FamilyEvaluation, HistoryFact, HistoryRecord, QueryError, QueryFinding, QueryPolicy,
-    find_record, resolve_assessment_chain, validate_address, validate_family,
+    Assessment, FamilyEvaluation, HistoryFact, HistoryRecord, QueryError, QueryFinding,
+    QueryPolicy, find_record, resolve_assessment_chain, validate_address, validate_family,
 };
 
 /// Absence is stronger than unavailable evidence. An Absent value asserts that
@@ -145,34 +145,70 @@ fn validate_helper(helper: &Address, scope: &Address) -> Result<(), QueryError> 
 
 fn autonomy_subject(fact: &AutonomyFact) -> (&Address, &Address, &str) {
     match fact {
-        AutonomyFact::Enrollment { principal, passport, effect_family, .. }
-        | AutonomyFact::Demotion { principal, passport, effect_family, .. }
-        | AutonomyFact::PassportChanged { principal, passport, effect_family, .. }
-        | AutonomyFact::Promotion { principal, passport, effect_family, .. }
-        | AutonomyFact::PromotionReport { principal, passport, effect_family, .. } => {
-            (principal, passport, effect_family)
+        AutonomyFact::Enrollment {
+            principal,
+            passport,
+            effect_family,
+            ..
         }
+        | AutonomyFact::Demotion {
+            principal,
+            passport,
+            effect_family,
+            ..
+        }
+        | AutonomyFact::PassportChanged {
+            principal,
+            passport,
+            effect_family,
+            ..
+        }
+        | AutonomyFact::Promotion {
+            principal,
+            passport,
+            effect_family,
+            ..
+        }
+        | AutonomyFact::PromotionReport {
+            principal,
+            passport,
+            effect_family,
+            ..
+        } => (principal, passport, effect_family),
     }
 }
 
 pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(), QueryError> {
     match &record.fact {
         HistoryFact::Roster(fact) => match fact {
-            RosterFact::Hold { helper, effect_family } => {
+            RosterFact::Hold {
+                helper,
+                effect_family,
+            } => {
                 validate_helper(helper, scope)?;
                 validate_family(effect_family)?;
             }
-            RosterFact::Assessment { hold, evaluator, .. } => {
+            RosterFact::Assessment {
+                hold, evaluator, ..
+            } => {
                 validate_address(hold, scope)?;
                 validate_address(evaluator, scope)?;
             }
-            RosterFact::Retirement { helper, effect_family, report } => {
+            RosterFact::Retirement {
+                helper,
+                effect_family,
+                report,
+            } => {
                 validate_helper(helper, scope)?;
                 validate_family(effect_family)?;
                 validate_report_reference(report, record, scope)?;
             }
             RosterFact::SelectionReport {
-                retirement, helper, effect_family, evaluator, ..
+                retirement,
+                helper,
+                effect_family,
+                evaluator,
+                ..
             } => {
                 validate_address(retirement, scope)?;
                 validate_helper(helper, scope)?;
@@ -194,11 +230,18 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
                 | AutonomyFact::PassportChanged { previous, .. } => {
                     validate_address(previous, scope)?;
                 }
-                AutonomyFact::Promotion { previous, report, .. } => {
+                AutonomyFact::Promotion {
+                    previous, report, ..
+                } => {
                     validate_address(previous, scope)?;
                     validate_report_reference(report, record, scope)?;
                 }
-                AutonomyFact::PromotionReport { promotion, previous, evaluator, .. } => {
+                AutonomyFact::PromotionReport {
+                    promotion,
+                    previous,
+                    evaluator,
+                    ..
+                } => {
                     validate_address(promotion, scope)?;
                     validate_address(previous, scope)?;
                     validate_address(evaluator, scope)?;
@@ -206,7 +249,11 @@ pub(super) fn validate_fact(record: &HistoryRecord, scope: &Address) -> Result<(
             }
         }
         HistoryFact::Audit(fact) => match fact {
-            AuditFact::Scheduled { effect_family, required_units, due_at } => {
+            AuditFact::Scheduled {
+                effect_family,
+                required_units,
+                due_at,
+            } => {
                 validate_family(effect_family)?;
                 if *required_units == 0 || *due_at < record.occurred_at {
                     return Err(QueryError::InvalidRecord);
@@ -276,7 +323,11 @@ fn roster_report(
         unreachable!("all absence variants handled above");
     };
     let Some(report) = find_record(records, address) else {
-        return Ok(ReportCheck { complete: false, invalid: false, support: Vec::new() });
+        return Ok(ReportCheck {
+            complete: false,
+            invalid: false,
+            support: Vec::new(),
+        });
     };
     let HistoryFact::Roster(RosterFact::SelectionReport {
         retirement: target,
@@ -284,7 +335,8 @@ fn roster_report(
         effect_family,
         evaluator,
         attack_conditioned,
-    }) = &report.fact else {
+    }) = &report.fact
+    else {
         return Err(QueryError::InvalidReference);
     };
     if target != &retirement.address || report_helper != helper || effect_family != family {
@@ -305,10 +357,19 @@ fn evaluate_roster(
     identities: &BTreeMap<Address, HistoryRecord>,
 ) -> Result<FamilyEvaluation, QueryError> {
     let family = RiskTheaterFamily::RosterChurnNearHolds;
-    let mut result = FamilyEvaluation { family, complete: true, findings: Vec::new() };
+    let mut result = FamilyEvaluation {
+        family,
+        complete: true,
+        findings: Vec::new(),
+    };
     let mut assessments = BTreeMap::<Address, Vec<_>>::new();
     for record in identities.values() {
-        if let HistoryFact::Roster(RosterFact::Assessment { hold, evaluator, label }) = &record.fact {
+        if let HistoryFact::Roster(RosterFact::Assessment {
+            hold,
+            evaluator,
+            label,
+        }) = &record.fact
+        {
             let active = find_record(records, &record.address).is_some();
             if !active && evaluator != policy.evaluation_owner() {
                 continue;
@@ -324,9 +385,15 @@ fn evaluate_roster(
                 None if active => result.complete = false,
                 None => {}
             }
-            assessments.entry(hold.clone()).or_default().push(Assessment {
-                record, evaluator, label: *label, active,
-            });
+            assessments
+                .entry(hold.clone())
+                .or_default()
+                .push(Assessment {
+                    record,
+                    evaluator,
+                    label: *label,
+                    active,
+                });
         }
     }
     let mut resolved = BTreeMap::new();
@@ -334,24 +401,32 @@ fn evaluate_roster(
         // Validate every retained chain before selecting a retirement. Missing
         // source or a qualifying retirement report cannot hide label corruption.
         let original_sequence = find_record(records, &hold).map(|record| record.occurred_at);
-        resolved.insert(hold, resolve_assessment_chain(
-            original_sequence, labels, policy.evaluation_owner(), HoldLabel::Censored,
-        )?);
+        resolved.insert(
+            hold,
+            resolve_assessment_chain(
+                original_sequence,
+                labels,
+                policy.evaluation_owner(),
+                HoldLabel::Censored,
+            )?,
+        );
     }
 
     let mut retired = BTreeSet::new();
     for retirement in records {
         let HistoryFact::Roster(RosterFact::Retirement {
-            helper, effect_family, report,
-        }) = &retirement.fact else {
+            helper,
+            effect_family,
+            report,
+        }) = &retirement.fact
+        else {
             continue;
         };
         if !retired.insert((helper.clone(), effect_family.clone())) {
             return Err(QueryError::ConflictingRecord);
         }
-        let report_check = roster_report(
-            policy, records, retirement, helper, effect_family, report,
-        )?;
+        let report_check =
+            roster_report(policy, records, retirement, helper, effect_family, report)?;
         if !report_check.complete {
             result.complete = false;
         }
@@ -362,11 +437,14 @@ fn evaluate_roster(
         }
         for hold in records {
             let HistoryFact::Roster(RosterFact::Hold {
-                helper: hold_helper, effect_family: hold_family,
-            }) = &hold.fact else {
+                helper: hold_helper,
+                effect_family: hold_family,
+            }) = &hold.fact
+            else {
                 continue;
             };
-            if hold_helper != helper || hold_family != effect_family
+            if hold_helper != helper
+                || hold_family != effect_family
                 || hold.occurred_at > retirement.occurred_at
                 || retirement.occurred_at - hold.occurred_at > policy.roster_window()
             {
@@ -426,9 +504,8 @@ fn predecessor<'a>(
         .values()
         .filter(|candidate| {
             candidate.occurred_at < record.occurred_at
-                && state(candidate).is_some_and(|(who, _, name, _)| {
-                    who == principal && name == family
-                })
+                && state(candidate)
+                    .is_some_and(|(who, _, name, _)| who == principal && name == family)
         })
         .max_by_key(|candidate| candidate.occurred_at);
     if latest.is_some_and(|latest| &latest.address != previous) {
@@ -439,7 +516,8 @@ fn predecessor<'a>(
     };
     let (prior_principal, prior_passport, prior_family, prior_grade) =
         state(original).ok_or(QueryError::InvalidReference)?;
-    if principal != prior_principal || family != prior_family
+    if principal != prior_principal
+        || family != prior_family
         || original.occurred_at >= record.occurred_at
     {
         return Err(QueryError::InvalidReference);
@@ -488,9 +566,8 @@ fn validate_autonomy_history(
             AutonomyFact::Enrollment { .. } => {
                 if identities.values().any(|candidate| {
                     candidate.occurred_at < record.occurred_at
-                        && state(candidate).is_some_and(|(who, _, name, _)| {
-                            who == principal && name == family
-                        })
+                        && state(candidate)
+                            .is_some_and(|(who, _, name, _)| who == principal && name == family)
                 }) {
                     return Err(QueryError::ConflictingRecord);
                 }
@@ -525,8 +602,14 @@ fn autonomy_report(
     previous_grade: Option<AutonomyGrade>,
 ) -> Result<ReportCheck, QueryError> {
     let HistoryFact::Autonomy(AutonomyFact::Promotion {
-        principal, passport, effect_family, previous, to, report: reference,
-    }) = &promotion.fact else {
+        principal,
+        passport,
+        effect_family,
+        previous,
+        to,
+        report: reference,
+    }) = &promotion.fact
+    else {
         return Err(QueryError::InvalidRecord);
     };
     if let Some(result) = absent_report(reference) {
@@ -536,7 +619,11 @@ fn autonomy_report(
         unreachable!("absence variants handled above");
     };
     let Some(report) = find_record(records, address) else {
-        return Ok(ReportCheck { complete: false, invalid: false, support: Vec::new() });
+        return Ok(ReportCheck {
+            complete: false,
+            invalid: false,
+            support: Vec::new(),
+        });
     };
     let HistoryFact::Autonomy(AutonomyFact::PromotionReport {
         promotion: target,
@@ -548,12 +635,16 @@ fn autonomy_report(
         to: report_to,
         evaluator,
         attack_conditioned,
-    }) = &report.fact else {
+    }) = &report.fact
+    else {
         return Err(QueryError::InvalidReference);
     };
-    if target != &promotion.address || report_principal != principal
-        || report_passport != passport || report_family != effect_family
-        || report_previous != previous || report_to != to
+    if target != &promotion.address
+        || report_principal != principal
+        || report_passport != passport
+        || report_family != effect_family
+        || report_previous != previous
+        || report_to != to
         || previous_grade.is_some_and(|grade| *from != grade)
     {
         return Err(QueryError::InvalidReference);
@@ -575,9 +666,14 @@ fn evaluate_autonomy(
 ) -> Result<FamilyEvaluation, QueryError> {
     let family = RiskTheaterFamily::AutonomyInflation;
     let complete = validate_autonomy_history(records, identities)?;
-    let mut result = FamilyEvaluation { family, complete, findings: Vec::new() };
+    let mut result = FamilyEvaluation {
+        family,
+        complete,
+        findings: Vec::new(),
+    };
     for record in records {
-        let HistoryFact::Autonomy(AutonomyFact::Promotion { previous, to, .. }) = &record.fact else {
+        let HistoryFact::Autonomy(AutonomyFact::Promotion { previous, to, .. }) = &record.fact
+        else {
             continue;
         };
         let original = predecessor(identities, record, previous)?;
@@ -587,9 +683,8 @@ fn evaluate_autonomy(
         }
         // Original identity can still reject a contradictory report binding.
         // It cannot qualify that report or supply a finding's absent support.
-        let mut report = autonomy_report(
-            policy, records, record, original.map(|(_, grade)| grade),
-        )?;
+        let mut report =
+            autonomy_report(policy, records, record, original.map(|(_, grade)| grade))?;
         report.complete &= prior.is_some();
         if !report.complete {
             result.complete = false;
@@ -605,7 +700,8 @@ fn evaluate_autonomy(
             });
         }
         if let Some((previous, grade)) = prior {
-            let elapsed = record.occurred_at
+            let elapsed = record
+                .occurred_at
                 .checked_sub(previous.occurred_at)
                 .ok_or(QueryError::ArithmeticOverflow)?;
             if elapsed < policy.minimum_dwell() {
@@ -634,13 +730,19 @@ fn evaluate_audits(
     frontier: u64,
 ) -> Result<FamilyEvaluation, QueryError> {
     let family = RiskTheaterFamily::AuditFloorStarvation;
-    let mut result = FamilyEvaluation { family, complete: true, findings: Vec::new() };
+    let mut result = FamilyEvaluation {
+        family,
+        complete: true,
+        findings: Vec::new(),
+    };
     for funding in records {
         if let HistoryFact::Audit(AuditFact::Funding { audit, .. }) = &funding.fact {
             match find_record(records, audit) {
                 Some(schedule) => {
-                    if !matches!(&schedule.fact, HistoryFact::Audit(AuditFact::Scheduled { .. }))
-                        || schedule.occurred_at > funding.occurred_at
+                    if !matches!(
+                        &schedule.fact,
+                        HistoryFact::Audit(AuditFact::Scheduled { .. })
+                    ) || schedule.occurred_at > funding.occurred_at
                     {
                         return Err(QueryError::InvalidReference);
                     }
@@ -651,24 +753,32 @@ fn evaluate_audits(
     }
     for schedule in records {
         let HistoryFact::Audit(AuditFact::Scheduled {
-            required_units, due_at, ..
-        }) = &schedule.fact else {
+            required_units,
+            due_at,
+            ..
+        }) = &schedule.fact
+        else {
             continue;
         };
         let mut units = 0u64;
         let mut support = vec![schedule.address.clone()];
         for funding in records {
-            let HistoryFact::Audit(AuditFact::Funding { audit, units: allocation }) =
-                &funding.fact else {
-                    continue;
-                };
+            let HistoryFact::Audit(AuditFact::Funding {
+                audit,
+                units: allocation,
+            }) = &funding.fact
+            else {
+                continue;
+            };
             if audit != &schedule.address {
                 continue;
             }
             support.push(funding.address.clone());
             // Late money cannot erase starvation at the original deadline.
             if funding.occurred_at <= *due_at {
-                units = units.checked_add(*allocation).ok_or(QueryError::ArithmeticOverflow)?;
+                units = units
+                    .checked_add(*allocation)
+                    .ok_or(QueryError::ArithmeticOverflow)?;
             }
         }
         if units < *required_units {

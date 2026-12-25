@@ -110,9 +110,14 @@ where
     F: FnMut() -> ElapsedTick,
 {
     let (control, reviewer, deadline) = controls;
-    let command = driver.prepare_decoder_text_after_stream_reset(
-        checkpoint, operation, inputs.generation, inputs.request.clone(),
-    ).map_err(debug)?;
+    let command = driver
+        .prepare_decoder_text_after_stream_reset(
+            checkpoint,
+            operation,
+            inputs.generation,
+            inputs.request.clone(),
+        )
+        .map_err(debug)?;
     deadline.check(time())?;
     if control.quiet_checkpoint(driver, reviewer, deadline, time)? {
         return Ok(false);
@@ -130,7 +135,8 @@ where
         host.resume_decoder(revision, numerical.actor_revision, numerical.position)
             .map_err(debug)?;
     }
-    driver.begin_decoder_text_after_stream_reset(checkpoint, operation, command)
+    driver
+        .begin_decoder_text_after_stream_reset(checkpoint, operation, command)
         .map_err(debug)?;
     advance_pending(driver, config, inputs, (control, reviewer, deadline), time)
 }

@@ -10,12 +10,12 @@ mod bootstrap;
 mod continuation;
 #[path = "native/control.rs"]
 mod control;
-#[path = "native/live_reset.rs"]
-mod live_reset;
 #[path = "native/evaluation.rs"]
 mod evaluation;
 #[path = "native/historical_input.rs"]
 mod historical_input;
+#[path = "native/live_reset.rs"]
+mod live_reset;
 #[path = "native/policy_replay.rs"]
 mod policy_replay;
 pub(crate) use policy_replay::NativePolicyReplay;
@@ -29,19 +29,19 @@ mod operator;
 mod qualification;
 #[path = "native/recipe.rs"]
 mod recipe;
+#[path = "native/reconciliation.rs"]
+pub(super) mod reconciliation;
 #[path = "native/recovery.rs"]
 mod recovery;
 #[path = "native/recovery_requirements.rs"]
 mod recovery_requirements;
-#[path = "native/reconciliation.rs"]
-pub(super) mod reconciliation;
 #[path = "native/sequence.rs"]
 mod sequence;
-#[path = "native/topology.rs"]
-mod topology;
 #[cfg(test)]
 #[path = "native/tests.rs"]
 mod tests;
+#[path = "native/topology.rs"]
+mod topology;
 
 use super::*;
 use super::super::FileHumanReviewer;
@@ -66,7 +66,12 @@ pub(super) fn sequence_command(args: &[String], credibility: Option<&Path>) -> R
 }
 
 pub(super) fn command(args: &[String], credibility: Option<&Path>) -> Result<(), String> {
-    command_with_clock(args, credibility, super::super::clock, &mut std::io::stdout().lock())
+    command_with_clock(
+        args,
+        credibility,
+        super::super::clock,
+        &mut std::io::stdout().lock(),
+    )
 }
 
 fn command_with_clock<F>(
@@ -132,11 +137,22 @@ where
     }
     let history = history_options.admit(&config, open)?;
     if let Some(selected) = &history {
-        selected.check(&config, &[(&actor, precheck.as_ref())], &reviewer, operator.as_ref(), open)?;
-        let mut files: Vec<_> = args[1..option].iter().map(std::path::PathBuf::from).collect();
+        selected.check(
+            &config,
+            &[(&actor, precheck.as_ref())],
+            &reviewer,
+            operator.as_ref(),
+            open,
+        )?;
+        let mut files: Vec<_> = args[1..option]
+            .iter()
+            .map(std::path::PathBuf::from)
+            .collect();
         files.push(std::path::PathBuf::from(&args[option + 1]));
         files.extend(service_inputs.iter().cloned());
-        if let Some(path) = credibility { files.push(path.to_path_buf()); }
+        if let Some(path) = credibility {
+            files.push(path.to_path_buf());
+        }
         selected.check_files(&files)?;
     }
     let publication = if checked {
@@ -144,26 +160,38 @@ where
     } else {
         None
     };
-    let topology = topology_path.as_deref().map(|path| {
-        topology::Selection::read(&config, path, open, history.as_ref(), publication.as_ref())
-    }).transpose()?;
+    let topology = topology_path
+        .as_deref()
+        .map(|path| {
+            topology::Selection::read(&config, path, open, history.as_ref(), publication.as_ref())
+        })
+        .transpose()?;
     if let Some(selected) = &topology {
         selected.check(&config, &actor, &reviewer, history.as_ref())?;
         let mut files: Vec<_> = args[1..option].iter().map(Path::new).collect();
-        files.extend([Path::new(&args[option + 1]), topology_path.as_deref().expect("selected path")]);
+        files.extend([
+            Path::new(&args[option + 1]),
+            topology_path.as_deref().expect("selected path"),
+        ]);
         files.extend(service_inputs.iter().map(PathBuf::as_path));
         selected.check_files(&files)?;
     }
-    let evaluation = evaluation_options.map(|options| options.read(
-        (&config, &actor, &reviewer),
-        (operator.as_ref(), precheck.as_ref(), history.as_ref()),
-    )).transpose()?;
+    let evaluation = evaluation_options
+        .map(|options| {
+            options.read(
+                (&config, &actor, &reviewer),
+                (operator.as_ref(), precheck.as_ref(), history.as_ref()),
+            )
+        })
+        .transpose()?;
     if let Some(selected) = &topology {
         selected.check_services(operator.as_ref(), precheck.as_ref(), evaluation.as_ref())?;
     }
     if let Some(evaluation) = &evaluation {
         evaluation.check(
-            &config, &actor, &reviewer,
+            &config,
+            &actor,
+            &reviewer,
             (operator.as_ref(), precheck.as_ref(), history.as_ref()),
             (open, publication.as_ref(), credibility),
         )?;
@@ -175,7 +203,9 @@ where
         }
     }
     live_reset::check_selection(
-        stream_options.after_reset, stream_options.capture.as_ref(), operator.as_ref(),
+        stream_options.after_reset,
+        stream_options.capture.as_ref(),
+        operator.as_ref(),
         topology.is_some(),
     )?;
     let inputs = recipe::load_with_path_check(
@@ -195,15 +225,28 @@ where
             Ok(())
         },
     )?;
-    if let Some(selected) = evaluation.as_ref().filter(|selected| selected.evaluate_only()) {
+    if let Some(selected) = evaluation
+        .as_ref()
+        .filter(|selected| selected.evaluate_only())
+    {
         return selected.serve_history(
-            config, (&actor, &reviewer), inputs, publication.as_ref(),
-            history.as_ref().ok_or("historical evaluation requires independent history custody")?,
-            topology.as_ref(), finishing, time,
+            config,
+            (&actor, &reviewer),
+            inputs,
+            publication.as_ref(),
+            history
+                .as_ref()
+                .ok_or("historical evaluation requires independent history custody")?,
+            topology.as_ref(),
+            finishing,
+            time,
         );
     }
-    if operator.is_some() || precheck.is_some() || history.is_some()
-        || stream_options.after_reset.is_some() || stream_options.capture.is_some()
+    if operator.is_some()
+        || precheck.is_some()
+        || history.is_some()
+        || stream_options.after_reset.is_some()
+        || stream_options.capture.is_some()
     {
         let mode = match (finishing, after, stream_options.after_reset) {
             (_, _, Some(checkpoint)) => finish::Intent::AfterStreamReset(checkpoint),
@@ -217,8 +260,10 @@ where
             inputs,
             (open, publication.as_ref(), credibility, mode),
             Services {
-                operator: operator.as_ref(), precheck: precheck.as_ref(),
-                history: history.as_ref(), evaluation: evaluation.as_ref(),
+                operator: operator.as_ref(),
+                precheck: precheck.as_ref(),
+                history: history.as_ref(),
+                evaluation: evaluation.as_ref(),
             },
             topology.as_ref(),
             stream_options.capture.as_ref(),
@@ -267,24 +312,9 @@ where
             output,
         )
     } else if open {
-        serve_mode(
-            config,
-            &actor,
-            &reviewer,
-            inputs,
-            true,
-            time,
-            output,
-        )
+        serve_mode(config, &actor, &reviewer, inputs, true, time, output)
     } else {
-        serve(
-            config,
-            &actor,
-            &reviewer,
-            inputs,
-            time,
-            output,
-        )
+        serve(config, &actor, &reviewer, inputs, time, output)
     }
 }
 
@@ -496,8 +526,13 @@ where
     F: FnMut() -> ElapsedTick,
 {
     serve_lifecycle_with_history(
-        config, (actor, reviewer_profile), inputs, deployment,
-        (operator_selection, precheck_selection, None), time, output,
+        config,
+        (actor, reviewer_profile),
+        inputs,
+        deployment,
+        (operator_selection, precheck_selection, None),
+        time,
+        output,
     )
 }
 
@@ -512,8 +547,17 @@ fn serve_lifecycle_with_history<F>(
     config: Config,
     peers: (&Profile, &PeerProfile),
     inputs: Inputs,
-    deployment: (bool, Option<&PublicationProfile>, Option<&Path>, finish::Intent),
-    services: (Option<&operator::Selection>, Option<&exact_precheck::Selection>, Option<&anchors::Selection>),
+    deployment: (
+        bool,
+        Option<&PublicationProfile>,
+        Option<&Path>,
+        finish::Intent,
+    ),
+    services: (
+        Option<&operator::Selection>,
+        Option<&exact_precheck::Selection>,
+        Option<&anchors::Selection>,
+    ),
     time: F,
     output: &mut impl Write,
 ) -> Result<(), String>
@@ -521,9 +565,18 @@ where
     F: FnMut() -> ElapsedTick,
 {
     serve_lifecycle_with_evaluation(
-        config, peers, inputs, deployment,
-        Services { operator: services.0, precheck: services.1, history: services.2, evaluation: None },
-        time, output,
+        config,
+        peers,
+        inputs,
+        deployment,
+        Services {
+            operator: services.0,
+            precheck: services.1,
+            history: services.2,
+            evaluation: None,
+        },
+        time,
+        output,
     )
 }
 
@@ -531,13 +584,22 @@ fn serve_lifecycle_with_evaluation<F>(
     config: Config,
     peers: (&Profile, &PeerProfile),
     inputs: Inputs,
-    deployment: (bool, Option<&PublicationProfile>, Option<&Path>, finish::Intent),
+    deployment: (
+        bool,
+        Option<&PublicationProfile>,
+        Option<&Path>,
+        finish::Intent,
+    ),
     services: Services<'_>,
     time: F,
     output: &mut impl Write,
 ) -> Result<(), String>
-where F: FnMut() -> ElapsedTick {
-    serve_lifecycle_with_topology(config, peers, inputs, deployment, services, None, time, output)
+where
+    F: FnMut() -> ElapsedTick,
+{
+    serve_lifecycle_with_topology(
+        config, peers, inputs, deployment, services, None, time, output,
+    )
 }
 
 fn serve_lifecycle_with_topology<F>(
@@ -559,7 +621,15 @@ where
     F: FnMut() -> ElapsedTick,
 {
     serve_lifecycle_with_checkpoint_capture(
-        config, peers, inputs, deployment, services, topology_selection, None, time, output,
+        config,
+        peers,
+        inputs,
+        deployment,
+        services,
+        topology_selection,
+        None,
+        time,
+        output,
     )
 }
 
@@ -584,11 +654,16 @@ where
 {
     let (actor, reviewer_profile) = peers;
     let Services {
-        operator: operator_selection, precheck: precheck_selection,
-        history: history_selection, evaluation: evaluation_selection,
+        operator: operator_selection,
+        precheck: precheck_selection,
+        history: history_selection,
+        evaluation: evaluation_selection,
     } = services;
     if operator_selection.is_some_and(operator::Selection::is_topology_control) {
-        return Err("native topology control requires an explicitly selected governed resident Message".into());
+        return Err(
+            "native topology control requires an explicitly selected governed resident Message"
+                .into(),
+        );
     }
     let (open, publication, credibility, mode) = deployment;
     mode.check(open, actor.request)?;
@@ -597,7 +672,9 @@ where
         _ => None,
     };
     live_reset::check_selection(
-        reset_checkpoint, capture, operator_selection,
+        reset_checkpoint,
+        capture,
+        operator_selection,
         topology_selection.is_some(),
     )?;
     if capture.is_some() && matches!(mode, finish::Intent::Finish(_)) {
@@ -606,12 +683,16 @@ where
     check_profiles(&config, actor, reviewer_profile)?;
     if let Some(selected) = topology_selection {
         if credibility.is_some() {
-            return Err("native topology cannot omit independently selected held-out qualification".into());
+            return Err(
+                "native topology cannot omit independently selected held-out qualification".into(),
+            );
         }
         selected.check_services(operator_selection, precheck_selection, evaluation_selection)?;
         selected.check_mode(open)?;
         if let Some(evaluation) = evaluation_selection {
-            publication.map(PublicationProfile::check_native_evaluation).transpose()?;
+            publication
+                .map(PublicationProfile::check_native_evaluation)
+                .transpose()?;
             selected.check_evaluation(evaluation)?;
         }
         selected.check(&config, actor, reviewer_profile, history_selection)?;
@@ -624,14 +705,22 @@ where
         selected.check(&config, actor, reviewer_profile, operator_selection)?;
     }
     if let Some(selected) = history_selection {
-        selected.check(&config, &[(actor, precheck_selection)], reviewer_profile, operator_selection, open)?;
+        selected.check(
+            &config,
+            &[(actor, precheck_selection)],
+            reviewer_profile,
+            operator_selection,
+            open,
+        )?;
     }
     if let Some(selected) = evaluation_selection {
         if selected.evaluate_only() {
             return Err("historical native evaluation requires the evaluation-only service".into());
         }
         selected.check(
-            &config, actor, reviewer_profile,
+            &config,
+            actor,
+            reviewer_profile,
             (operator_selection, precheck_selection, history_selection),
             (open, publication, credibility),
         )?;
@@ -658,9 +747,12 @@ where
     // Explicit continuation and evaluated recovery request live work. Their
     // original Stop transport exists throughout replay, including Ready, and is
     // transferred into the same service without renewing its candidate quota.
-    let mut recovery_control = if topology_selection.is_some() || (open
-        && (matches!(mode, finish::Intent::Continue(_) | finish::Intent::AfterStreamReset(_))
-            || evaluation_selection.is_some()))
+    let mut recovery_control = if topology_selection.is_some()
+        || (open
+            && (matches!(
+                mode,
+                finish::Intent::Continue(_) | finish::Intent::AfterStreamReset(_)
+            ) || evaluation_selection.is_some()))
     {
         Some(Control::new(
             &config,
@@ -672,17 +764,28 @@ where
     };
     let (mut host, reviewer, evaluator_role) = if let Some(custody) = &mut topology_custody {
         custody.start(
-            &config, &inputs, selected, evaluation_selection,
-            recovery_control.as_mut().expect("selected native topology owns Stop"),
-            &deadline, &mut time,
+            &config,
+            &inputs,
+            selected,
+            evaluation_selection,
+            recovery_control
+                .as_mut()
+                .expect("selected native topology owns Stop"),
+            &deadline,
+            &mut time,
         )?
     } else if let Some(evaluation) = evaluation_selection {
         let (host, reviewer, role) = if open {
             evaluation.open(
-                &config, &inputs, selected,
+                &config,
+                &inputs,
+                selected,
                 history_selection.ok_or("evaluated native recovery requires history custody")?,
-                recovery_control.as_mut().ok_or("evaluated native recovery requires Stop custody")?,
-                &deadline, &mut time,
+                recovery_control
+                    .as_mut()
+                    .ok_or("evaluated native recovery requires Stop custody")?,
+                &deadline,
+                &mut time,
             )?
         } else {
             evaluation.create(&config, &inputs, selected)?
@@ -709,7 +812,8 @@ where
         if !host.generated_text_stream_required().map_err(debug)?
             || !host.publication_guard_required()
             || host.file_source_status().map(|status| status.policy) != Some(config.source_policy)
-            || host.journal_capacity().map_err(debug)?.reserve() != Some(RecoveryReserve::terminal())
+            || host.journal_capacity().map_err(debug)?.reserve()
+                != Some(RecoveryReserve::terminal())
             || host.publication_validation_profile().map_err(debug)?
                 != publication.map(|profile| profile.limits)
         {
@@ -742,7 +846,9 @@ where
         };
         let recorded = recovered.is_some();
         if recorded && capture.is_some() {
-            return Err("recorded native receipt recovery cannot acquire a new stream checkpoint".into());
+            return Err(
+                "recorded native receipt recovery cannot acquire a new stream checkpoint".into(),
+            );
         }
         if recorded && evaluation_selection.is_some() {
             return Err("recorded native requests are observation-only; evaluated recovery requires pending generation or an explicit new message/finish".into());
@@ -750,7 +856,9 @@ where
         if recorded && precheck_selection.is_some() {
             return Err("recorded native requests are observation-only and cannot acquire a new precheck disclosure".into());
         }
-        if topology_selection.is_none() && let Some(selected) = precheck_selection {
+        if topology_selection.is_none()
+            && let Some(selected) = precheck_selection
+        {
             if reset_checkpoint.is_some() {
                 selected.check_before_stream_reset(&host)?;
             } else {
@@ -772,18 +880,26 @@ where
     })();
     let (next, reset, recovered, recorded) = match prepared {
         Ok(prepared) => prepared,
-        Err(error) => return if let Some(custody) = &topology_custody {
-            custody.retain(&host, Err(error))
-        } else { match history_selection {
-            Some(selected) => selected.retain(&host, Err(error)),
-            None => Err(error),
-        } },
+        Err(error) => {
+            return if let Some(custody) = &topology_custody {
+                custody.retain(&host, Err(error))
+            } else {
+                match history_selection {
+                    Some(selected) => selected.retain(&host, Err(error)),
+                    None => Err(error),
+                }
+            };
+        }
     };
     if !recorded && let Some(custody) = &mut topology_custody {
         if let Err(error) = custody.bind_live(
-            &config, &mut host,
-            recovery_control.as_mut().expect("selected native topology owns Stop"),
-            &deadline, &mut time,
+            &config,
+            &mut host,
+            recovery_control
+                .as_mut()
+                .expect("selected native topology owns Stop"),
+            &deadline,
+            &mut time,
         ) {
             return custody.retain(&host, Err(error));
         }
@@ -791,17 +907,32 @@ where
     // This transfer itself performs no journal transition. Its failure may
     // therefore retain this exact capture, never a later stale fallback.
     let transfer = if topology_custody.is_none() {
-        history_selection.map(|selected| selected.capture(&host)).transpose()?
-    } else { None };
-    let topology_transfer = topology_custody.as_ref().map(|selected| selected.capture(&host, None));
+        history_selection
+            .map(|selected| selected.capture(&host))
+            .transpose()?
+    } else {
+        None
+    };
+    let topology_transfer = topology_custody
+        .as_ref()
+        .map(|selected| selected.capture(&host, None));
     let (port, supervisor) = match host.into_generated_text_actor_gateway() {
         Ok(gateway) => gateway,
-        Err(error) => return if let Some(custody) = &topology_custody {
-            custody.finish_capture(topology_transfer.expect("selected paired custody"), Err(debug(error)))
-        } else { match history_selection {
-            Some(selected) => selected.finish_capture(Ok(transfer.flatten()), Err(debug(error))),
-            None => Err(debug(error)),
-        } },
+        Err(error) => {
+            return if let Some(custody) = &topology_custody {
+                custody.finish_capture(
+                    topology_transfer.expect("selected paired custody"),
+                    Err(debug(error)),
+                )
+            } else {
+                match history_selection {
+                    Some(selected) => {
+                        selected.finish_capture(Ok(transfer.flatten()), Err(debug(error)))
+                    }
+                    None => Err(debug(error)),
+                }
+            };
+        }
     };
     drop(transfer);
     drop(topology_transfer);
@@ -851,13 +982,19 @@ where
             .transpose()?;
         let mut evaluator = match (evaluation_selection, evaluator_role) {
             (Some(selected), Some(role)) => {
-                if control.as_mut().expect("evaluated live service owns Stop")
+                if control
+                    .as_mut()
+                    .expect("evaluated live service owns Stop")
                     .checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
                 {
                     return Ok(());
                 }
                 Some(super::evaluator::Service::start(
-                    &selected.peer, actor, role, &driver, &deadline,
+                    &selected.peer,
+                    actor,
+                    role,
+                    &driver,
+                    &deadline,
                 )?)
             }
             (None, None) => None,
@@ -873,13 +1010,20 @@ where
         let mut precheck = None;
         let mut deferred_capture_error = None;
         let work = (|| {
-            if !recorded && !topology::certify(
-                &mut driver, control.as_mut().expect("live native Stop owner"),
-                &reviewer, &deadline, &mut time,
-            )? {
+            if !recorded
+                && !topology::certify(
+                    &mut driver,
+                    control.as_mut().expect("live native Stop owner"),
+                    &reviewer,
+                    &deadline,
+                    &mut time,
+                )?
+            {
                 return Ok(());
             }
-            if topology_selection.is_some() && let Some(selected) = precheck_selection {
+            if topology_selection.is_some()
+                && let Some(selected) = precheck_selection
+            {
                 // Anchored topology recovery installs its current cut after the
                 // recovery Fence. Check the independently selected final epoch
                 // now, before inference, rather than accepting a stale pre-cut
@@ -932,14 +1076,29 @@ where
                     );
                     let completed = if let Some(saved) = reset {
                         let Some(operation) = controls.0.stream_reset_opportunity(
-                            &mut driver, &mut config, &saved, &reviewer, &deadline, actor.poll_ms, &mut time,
-                        )? else { return Ok(()); };
+                            &mut driver,
+                            &mut config,
+                            &saved,
+                            &reviewer,
+                            &deadline,
+                            actor.poll_ms,
+                            &mut time,
+                        )?
+                        else {
+                            return Ok(());
+                        };
                         if let Some(selected) = precheck_selection {
                             let host = driver.supervisor().host().map_err(debug)?;
                             super::precheck::check_owner_epoch(&selected.settings, &host)?;
                         }
                         continuation::start_after_reset(
-                            &mut driver, &mut config, &inputs, &saved, operation, controls, &mut time,
+                            &mut driver,
+                            &mut config,
+                            &inputs,
+                            &saved,
+                            operation,
+                            controls,
+                            &mut time,
                         )?
                     } else if let Some(prepared) = next {
                         continuation::start(
@@ -1040,7 +1199,10 @@ where
             if let Some(service) = &mut precheck {
                 service.retire();
             }
-            evaluator = control.as_mut().expect("original live native Stop owner").take_evaluator();
+            evaluator = control
+                .as_mut()
+                .expect("original live native Stop owner")
+                .take_evaluator();
             let (stop_service, selected_operator) = control
                 .take()
                 .expect("original live native Stop owner")
@@ -1078,13 +1240,21 @@ where
             if let Some(capture) = capture {
                 if evaluation_selection.is_some() {
                     let host = driver.supervisor().host().map_err(debug)?;
-                    deferred_capture_error = capture.deferred_evaluation_refusal(&host, actor.request)?;
+                    deferred_capture_error =
+                        capture.deferred_evaluation_refusal(&host, actor.request)?;
                 }
                 if deferred_capture_error.is_none() {
                     capture.finish(
-                        &mut driver, actor.request, &reviewer, &deadline,
-                        operator_stop.as_mut().ok_or("native capture lost original Stop custody")?,
-                        operator.as_mut(), &mut time, actor.poll_ms,
+                        &mut driver,
+                        actor.request,
+                        &reviewer,
+                        &deadline,
+                        operator_stop
+                            .as_mut()
+                            .ok_or("native capture lost original Stop custody")?,
+                        operator.as_mut(),
+                        &mut time,
+                        actor.poll_ms,
                     )?;
                 }
             }
@@ -1117,7 +1287,9 @@ where
                 Err(stopping) => format!("{error}; stop/drain: {stopping}"),
             }
         });
-        if automatic_cleanup_attempted && (operator_selection.is_some() || evaluation_selection.is_some()) {
+        if automatic_cleanup_attempted
+            && (operator_selection.is_some() || evaluation_selection.is_some())
+        {
             // The original failure path already attempted Stop AND its drain.
             // Reply grace must not reinterpret that Stop as an unconsumed operator
             // cleanup and repeat an acknowledged or failed sweep. Only the finite
@@ -1134,7 +1306,9 @@ where
         let mut actor_transport_failed = false;
         if failure.is_none() && evaluator.is_some() {
             loop {
-                if evaluator.as_ref().is_none_or(super::evaluator::Service::is_retired)
+                if evaluator
+                    .as_ref()
+                    .is_none_or(super::evaluator::Service::is_retired)
                     || deadline.check(time()).is_err()
                     || driver.supervisor().host().map_or(true, |host| {
                         host.storage_failure().is_some() || host.inspect().stop.is_some()
@@ -1152,7 +1326,10 @@ where
                 match stopped {
                     Ok(false) => {}
                     Ok(true) => break,
-                    Err(error) => { failure.get_or_insert(error); break; }
+                    Err(error) => {
+                        failure.get_or_insert(error);
+                        break;
+                    }
                 }
                 if let Some(service) = &mut operator {
                     service.checkpoint();
@@ -1167,9 +1344,15 @@ where
                 match stopped {
                     Ok(false) => {}
                     Ok(true) => break,
-                    Err(error) => { failure.get_or_insert(error); break; }
+                    Err(error) => {
+                        failure.get_or_insert(error);
+                        break;
+                    }
                 }
-                evaluator.as_mut().expect("selected original evaluator").checkpoint_driver(&mut driver);
+                evaluator
+                    .as_mut()
+                    .expect("selected original evaluator")
+                    .checkpoint_driver(&mut driver);
                 if !actor_transport_failed {
                     if let Err(error) = ingress.observe(&mut driver) {
                         failure.get_or_insert(error);
@@ -1254,10 +1437,12 @@ where
     // releases direct helper children; it cannot append a journal transition.
     let outcome = if let Some(custody) = &topology_custody {
         custody.retain_driver(&driver, outcome)
-    } else { match history_selection {
-        Some(selected) => selected.retain_driver(&driver, outcome),
-        None => outcome,
-    } };
+    } else {
+        match history_selection {
+            Some(selected) => selected.retain_driver(&driver, outcome),
+            None => outcome,
+        }
+    };
     let pending = cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms);
     if let Err(error) = outcome {
         return Err(format!("{error}; helper cleanup pending={pending}"));
@@ -1274,16 +1459,23 @@ where
 /// Unknown remains live; its explicit abandonment is terminal local work but
 /// supplies no Executed receipt for a resident stream handoff.
 fn request_is_terminal(driver: &FileSupervisedDriver, request: u64) -> Result<bool, String> {
-    let status = driver.supervisor().host().map_err(debug)?
-        .request_status(request).map_err(debug)?;
-    Ok(matches!(status.disposition, FileRequestDisposition::Admitted {
-        stage: ActionState::Cancelled
-            | ActionState::Denied
-            | ActionState::Confirmed
-            | ActionState::ConfirmedNotExecuted
-            | ActionState::IrrecoverablyUnknown,
-        ..
-    }))
+    let status = driver
+        .supervisor()
+        .host()
+        .map_err(debug)?
+        .request_status(request)
+        .map_err(debug)?;
+    Ok(matches!(
+        status.disposition,
+        FileRequestDisposition::Admitted {
+            stage: ActionState::Cancelled
+                | ActionState::Denied
+                | ActionState::Confirmed
+                | ActionState::ConfirmedNotExecuted
+                | ActionState::IrrecoverablyUnknown,
+            ..
+        }
+    ))
 }
 
 /// Project only the fixed source reference of a completed original generation.

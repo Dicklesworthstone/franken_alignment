@@ -1,9 +1,11 @@
 //! A selected learned release is evaluated through its ORIGINAL frame builder.
 //! The actor supplies a canonical release intent, never replacement output.
-use super::{ActionSpec, ActorError, ActorProposal, Cell, Disclosure, ElapsedTick,
-    Error, FileActorPrecheckPort, FileActorSupervisor, FileOversight,
-    FilePrecheckDisclosure, JournalError, Rc};
 use super::super::{LearnedTextRelease, learned_intake::LearnedStreamAdmission};
+use super::{
+    ActionSpec, ActorError, ActorProposal, Cell, Disclosure, ElapsedTick, Error,
+    FileActorPrecheckPort, FileActorSupervisor, FileOversight, FilePrecheckDisclosure,
+    JournalError, Rc,
+};
 
 pub(super) struct Release {
     selected: LearnedStreamAdmission,
@@ -43,19 +45,40 @@ impl FileActorSupervisor<FileOversight> {
         release: LearnedTextRelease,
         latest_deadline: ElapsedTick,
     ) -> Result<(FileActorPrecheckPort, FilePrecheckDisclosure), JournalError> {
-        if disclosure == 0 || queries == 0 { return Err(Error::InvalidInput.into()); }
-        if queries > super::MAX_PRECHECK_QUERIES { return Err(Error::Limit.into()); }
+        if disclosure == 0 || queries == 0 {
+            return Err(Error::InvalidInput.into());
+        }
+        if queries > super::MAX_PRECHECK_QUERIES {
+            return Err(Error::Limit.into());
+        }
         let selected = LearnedStreamAdmission::new(request, release, latest_deadline)?;
-        let owner = self.owner.try_borrow().map_err(|_| JournalError::Unavailable)?;
-        if owner.host.storage_failure().is_some() { return Err(JournalError::Unavailable); }
-        if owner.host.revision() != expected_revision { return Err(Error::Stale.into()); }
-        let (projection, action) = owner.host.learned_actor_precheck_projection(
-            request, release, latest_deadline)?;
-        let grant = Rc::new(Disclosure { id: disclosure, remaining: Cell::new(queries),
-            projection, cache: None, release: Some(super::Release::Learned(Release { selected, action })) });
-        let port = FileActorPrecheckPort { owner: Rc::downgrade(&self.owner),
-            disclosure: Rc::downgrade(&grant), issuer: owner.host.journal_tail_identity(),
-            scope: grant.projection.scope };
+        let owner = self
+            .owner
+            .try_borrow()
+            .map_err(|_| JournalError::Unavailable)?;
+        if owner.host.storage_failure().is_some() {
+            return Err(JournalError::Unavailable);
+        }
+        if owner.host.revision() != expected_revision {
+            return Err(Error::Stale.into());
+        }
+        let (projection, action) =
+            owner
+                .host
+                .learned_actor_precheck_projection(request, release, latest_deadline)?;
+        let grant = Rc::new(Disclosure {
+            id: disclosure,
+            remaining: Cell::new(queries),
+            projection,
+            cache: None,
+            release: Some(super::Release::Learned(Release { selected, action })),
+        });
+        let port = FileActorPrecheckPort {
+            owner: Rc::downgrade(&self.owner),
+            disclosure: Rc::downgrade(&grant),
+            issuer: owner.host.journal_tail_identity(),
+            scope: grant.projection.scope,
+        };
         Ok((port, FilePrecheckDisclosure { disclosure: grant }))
     }
 }

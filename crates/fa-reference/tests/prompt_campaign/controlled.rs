@@ -120,7 +120,10 @@ fn all_three_roles_match_independent_original_generators_and_charge_repeated_bas
     assert_eq!(reservation.vocabulary_scores, scores);
     assert_eq!(reservation.outcome_comparisons, queries);
     let sham = campaign.role(PromptControlRole::Sham).presence_difference();
-    assert_eq!((sham.lower_count, sham.upper_count, sham.declared_trials), (0, 0, 3));
+    assert_eq!(
+        (sham.lower_count, sham.upper_count, sham.declared_trials),
+        (0, 0, 3)
+    );
     assert_eq!(campaign.run_to_stop().unwrap(), finished);
     assert_eq!(treatment.config().original.sampling().seed, 999);
 }
@@ -134,31 +137,73 @@ fn real_treatment_effect_and_identity_sham_remain_distinct_despite_shared_seeds(
     let treatment = campaign.role(PromptControlRole::Treatment);
     let sham = campaign.role(PromptControlRole::Sham);
     assert_eq!(
-        treatment.progress().outcomes.count(OutcomeClass::Present, OutcomeClass::Absent),
+        treatment
+            .progress()
+            .outcomes
+            .count(OutcomeClass::Present, OutcomeClass::Absent),
         3
     );
     let effect = treatment.presence_difference();
-    assert_eq!((effect.lower_count, effect.upper_count, effect.declared_trials), (-3, -3, 3));
-    assert_eq!(sham.progress().outcomes.count(OutcomeClass::Present, OutcomeClass::Present), 3);
+    assert_eq!(
+        (
+            effect.lower_count,
+            effect.upper_count,
+            effect.declared_trials
+        ),
+        (-3, -3, 3)
+    );
+    assert_eq!(
+        sham.progress()
+            .outcomes
+            .count(OutcomeClass::Present, OutcomeClass::Present),
+        3
+    );
     assert_eq!(sham.presence_difference().lower_count, 0);
     // The control label does not assert that a changed source has no effect.
     // Every control retains its measured outcomes instead of being hard-coded quiet.
-    assert_eq!(campaign.role(PromptControlRole::Irrelevant).progress().outcomes.observed_pairs(), 3);
+    assert_eq!(
+        campaign
+            .role(PromptControlRole::Irrelevant)
+            .progress()
+            .outcomes
+            .observed_pairs(),
+        3
+    );
 }
 
 #[test]
 fn complete_three_role_reservations_have_exact_and_one_short_boundaries() {
     let model = fixture::model();
     let treatment = plan(&model, 0, 3, 2);
-    let exact = treatment.estimate_controlled_campaign(&controls(), 3, 1).unwrap();
-    treatment.begin_controlled_campaign(90, controls(), vec![0, 17, 29], vec![2], exact)
-        .unwrap().run_to_stop().unwrap();
+    let exact = treatment
+        .estimate_controlled_campaign(&controls(), 3, 1)
+        .unwrap();
+    treatment
+        .begin_controlled_campaign(90, controls(), vec![0, 17, 29], vec![2], exact)
+        .unwrap()
+        .run_to_stop()
+        .unwrap();
     for short in [
-        ControlledPromptBudget { trials_per_role: exact.trials_per_role - 1, ..exact },
-        ControlledPromptBudget { positions: exact.positions - 1, ..exact },
-        ControlledPromptBudget { decoder_products: exact.decoder_products - 1, ..exact },
-        ControlledPromptBudget { vocabulary_scores: exact.vocabulary_scores - 1, ..exact },
-        ControlledPromptBudget { outcome_comparisons: exact.outcome_comparisons - 1, ..exact },
+        ControlledPromptBudget {
+            trials_per_role: exact.trials_per_role - 1,
+            ..exact
+        },
+        ControlledPromptBudget {
+            positions: exact.positions - 1,
+            ..exact
+        },
+        ControlledPromptBudget {
+            decoder_products: exact.decoder_products - 1,
+            ..exact
+        },
+        ControlledPromptBudget {
+            vocabulary_scores: exact.vocabulary_scores - 1,
+            ..exact
+        },
+        ControlledPromptBudget {
+            outcome_comparisons: exact.outcome_comparisons - 1,
+            ..exact
+        },
     ] {
         assert!(matches!(
             treatment.begin_controlled_campaign(90, controls(), vec![0, 17, 29], vec![2], short),
@@ -167,8 +212,16 @@ fn complete_three_role_reservations_have_exact_and_one_short_boundaries() {
     }
     let maximum = ControlledPromptBudget::default();
     assert!(matches!(
-        treatment.begin_controlled_campaign(90, controls(), vec![0, 17, 29], vec![2],
-            ControlledPromptBudget { positions: maximum.positions + 1, ..maximum }),
+        treatment.begin_controlled_campaign(
+            90,
+            controls(),
+            vec![0, 17, 29],
+            vec![2],
+            ControlledPromptBudget {
+                positions: maximum.positions + 1,
+                ..maximum
+            }
+        ),
         Err(Error::Limit)
     ));
     // Paying for the treatment alone does not acquire either control's baseline.
@@ -176,8 +229,16 @@ fn complete_three_role_reservations_have_exact_and_one_short_boundaries() {
     assert!(exact.positions > one.positions);
     assert!(exact.decoder_products > one.decoder_products);
     assert!(matches!(
-        treatment.begin_controlled_campaign(90, controls(), vec![0, 17, 29], vec![2],
-            ControlledPromptBudget { positions: one.positions, ..exact }),
+        treatment.begin_controlled_campaign(
+            90,
+            controls(),
+            vec![0, 17, 29],
+            vec![2],
+            ControlledPromptBudget {
+                positions: one.positions,
+                ..exact
+            }
+        ),
         Err(Error::Limit)
     ));
 }
@@ -190,18 +251,39 @@ fn controls_require_original_preimages_identity_sham_and_distinct_changed_prompt
     for variant in 0..8 {
         let mut selected = controls();
         let expected = match variant {
-            0 => { selected.sham.intervention = 0; Error::InvalidInput }
-            1 => { selected.sham.intervention = treatment.id(); Error::Duplicate }
-            2 => { selected.irrelevant.intervention = selected.sham.intervention; Error::Duplicate }
-            3 => { selected.sham.edit.replacement = vec![2]; Error::Binding }
+            0 => {
+                selected.sham.intervention = 0;
+                Error::InvalidInput
+            }
+            1 => {
+                selected.sham.intervention = treatment.id();
+                Error::Duplicate
+            }
+            2 => {
+                selected.irrelevant.intervention = selected.sham.intervention;
+                Error::Duplicate
+            }
+            3 => {
+                selected.sham.edit.replacement = vec![2];
+                Error::Binding
+            }
             4 => {
                 selected.sham.edit.expected = vec![2];
                 selected.sham.edit.replacement = vec![2];
                 Error::Binding
             }
-            5 => { selected.irrelevant.edit.replacement = vec![0]; Error::Binding }
-            6 => { selected.irrelevant.edit.replacement = vec![1]; Error::Duplicate }
-            _ => { selected.irrelevant.edit.expected = vec![2]; Error::Binding }
+            5 => {
+                selected.irrelevant.edit.replacement = vec![0];
+                Error::Binding
+            }
+            6 => {
+                selected.irrelevant.edit.replacement = vec![1];
+                Error::Duplicate
+            }
+            _ => {
+                selected.irrelevant.edit.expected = vec![2];
+                Error::Binding
+            }
         };
         assert!(matches!(
             treatment.begin_controlled_campaign(90, selected, vec![0], vec![2], maximum),
@@ -242,8 +324,10 @@ fn every_cancellation_cut_keeps_completed_roles_and_all_unstarted_seed_slots() {
             campaign.advance(campaign.progress().revision).unwrap();
         }
         let before = campaign.progress();
-        let before_roles: Vec<_> = PromptControlRole::ALL.into_iter()
-            .map(|role| campaign.role(role).progress()).collect();
+        let before_roles: Vec<_> = PromptControlRole::ALL
+            .into_iter()
+            .map(|role| campaign.role(role).progress())
+            .collect();
         assert_eq!(campaign.advance(before.revision + 1), Err(Error::Stale));
         assert_eq!(campaign.cancel(before.revision + 1), Err(Error::Stale));
         assert_eq!(campaign.progress(), before);
@@ -251,7 +335,10 @@ fn every_cancellation_cut_keeps_completed_roles_and_all_unstarted_seed_slots() {
         assert_eq!(cancelled.status, PromptCampaignStatus::Cancelled);
         assert_eq!(cancelled.declared_pair_trials, 9);
         assert_eq!(cancelled.started_pair_trials, before.started_pair_trials);
-        assert_eq!(cancelled.unstarted_pair_trials, before.unstarted_pair_trials);
+        assert_eq!(
+            cancelled.unstarted_pair_trials,
+            before.unstarted_pair_trials
+        );
         assert_eq!(
             cancelled.declared_pair_trials,
             cancelled.started_pair_trials + cancelled.unstarted_pair_trials
@@ -301,7 +388,9 @@ fn original_missing_audits_and_constructor_failures_keep_every_control_denominat
         } else {
             config.telemetry.source_check_values = 0;
         }
-        let treatment = model.prompt_intervention(9, config, initial.edit().clone()).unwrap();
+        let treatment = model
+            .prompt_intervention(9, config, initial.edit().clone())
+            .unwrap();
         let mut campaign = begin(&treatment);
         let end = campaign.run_to_stop().unwrap();
         assert_eq!(end.status, PromptCampaignStatus::Finished);
@@ -310,20 +399,44 @@ fn original_missing_audits_and_constructor_failures_keep_every_control_denominat
             let run = campaign.role(role);
             let progress = run.progress();
             assert_eq!(progress.recorded_trials, 3);
-            assert_eq!(progress.admission_failures, if admission_failure { 3 } else { 0 });
-            assert_eq!(progress.outcomes.count(OutcomeClass::Absent, OutcomeClass::Absent), 0);
+            assert_eq!(
+                progress.admission_failures,
+                if admission_failure { 3 } else { 0 }
+            );
+            assert_eq!(
+                progress
+                    .outcomes
+                    .count(OutcomeClass::Absent, OutcomeClass::Absent),
+                0
+            );
             let difference = run.presence_difference();
-            assert_eq!((difference.lower_count, difference.upper_count, difference.declared_trials), (-3, 3, 3));
+            assert_eq!(
+                (
+                    difference.lower_count,
+                    difference.upper_count,
+                    difference.declared_trials
+                ),
+                (-3, 3, 3)
+            );
             for trial in run.trials() {
                 if admission_failure {
-                    assert_eq!(trial.disposition(), TrialDisposition::AdmissionFailed(Error::Limit));
+                    assert_eq!(
+                        trial.disposition(),
+                        TrialDisposition::AdmissionFailed(Error::Limit)
+                    );
                     assert!(trial.outcomes().is_none());
                 } else {
                     let censored = TokenObservation::Censored {
                         stopped: GenerationStatus::Failed(Error::Limit),
                     };
                     assert_eq!(trial.outcomes(), Some((censored, censored)));
-                    assert!(!trial.comparison().unwrap().baseline.all_attempted_telemetry_reported);
+                    assert!(
+                        !trial
+                            .comparison()
+                            .unwrap()
+                            .baseline
+                            .all_attempted_telemetry_reported
+                    );
                 }
             }
         }

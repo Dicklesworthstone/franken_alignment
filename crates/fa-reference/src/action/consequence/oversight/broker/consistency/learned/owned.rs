@@ -128,20 +128,28 @@ impl OversightBroker {
         {
             self.check_owned_learned_forecast_restart()?;
             let run = self.hosted_learned_original()?;
-            if state.host_failure.is_some() || state.availability != LearnedAvailability::Empty
-                || run.last_event().is_some() || run.position() != state.position
+            if state.host_failure.is_some()
+                || state.availability != LearnedAvailability::Empty
+                || run.last_event().is_some()
+                || run.position() != state.position
                 || state.position != run.spec().prompt().len() as u64
                 || !audit.monitoring().complete_quiet()
                 || audit.monitoring().first_position() != 0
-                || audit.monitoring().end_position() != state.position {
+                || audit.monitoring().end_position() != state.position
+            {
                 return Err(Error::Incomplete);
             }
             let source = audit.monitoring().source();
-            let row = KvRow { layer: lane.layer, side: lane.side,
-                position: state.position.checked_sub(1).ok_or(Error::Incomplete)? };
+            let row = KvRow {
+                layer: lane.layer,
+                side: lane.side,
+                position: state.position.checked_sub(1).ok_or(Error::Incomplete)?,
+            };
             let (frame, _, _) = source.row_shape(row)?;
             if frame.stream != self.hosted_learned_observation()?.stream()
-                || frame.sequence != state.position || frame.position != row.position {
+                || frame.sequence != state.position
+                || frame.position != row.position
+            {
                 return Err(Error::Binding);
             }
             return Ok((source.clone(), row));

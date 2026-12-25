@@ -21,18 +21,23 @@ mod recovery;
 pub mod sidecar;
 #[cfg(test)]
 mod tests;
+pub use checkpoint::{FileLearnedStreamNarrowControl, FileLearnedStreamNarrowRequest};
 pub use config::{FileLearnedConfig, FileLearnedPublicationProfile};
+pub use message::FileLearnedTextContinuation;
 pub use preparation::{
     FileLearnedIntentPreparation, FileLearnedReplayContinuation, FileLearnedStepPreparation,
-    FileLearnedStepPreparationProgress, FileLearnedStepPreparationStatus, FileLearnedStreamResetIntentPreparation,
+    FileLearnedStepPreparationProgress, FileLearnedStepPreparationStatus,
+    FileLearnedStreamResetIntentPreparation,
+};
+pub use recovery::{
+    FileLearnedPolicyPromotionHistory, FileLearnedPolicyPromotionRequest,
+    FileLearnedPolicyPromotionReview,
 };
 pub use recovery::{FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus};
-pub use recovery::{FileReconciledLearnedReceipt, FileLearnedStreamCheckpointRequest,
-    FileLearnedStreamControlHistory, FileLearnedStreamControlReceipt};
-pub use checkpoint::{FileLearnedStreamNarrowControl, FileLearnedStreamNarrowRequest};
-pub use recovery::{FileLearnedPolicyPromotionHistory, FileLearnedPolicyPromotionRequest,
-    FileLearnedPolicyPromotionReview};
-pub use message::FileLearnedTextContinuation;
+pub use recovery::{
+    FileLearnedStreamCheckpointRequest, FileLearnedStreamControlHistory,
+    FileLearnedStreamControlReceipt, FileReconciledLearnedReceipt,
+};
 
 use super::super::super::codec::shared::{Reader, Writer};
 use super::super::super::{FileDeliverySnapshot, JournalFailure, JournalIo};

@@ -25,10 +25,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::address_resolver::{Address, Noun};
 
 use super::{
-    ControlPlaneDelta, ControlPlaneFrontier, NotActorVisible, RiskTheaterDetector,
-    RiskTheaterError, RiskTheaterFamily, RiskTheaterSnapshot, RiskTheaterSupport,
-    MAX_RISK_THEATER_FRONTIER_DELTAS, MAX_RISK_THEATER_HISTORY_DELTAS,
-    MAX_RISK_THEATER_SUPPORTS,
+    ControlPlaneDelta, ControlPlaneFrontier, MAX_RISK_THEATER_FRONTIER_DELTAS,
+    MAX_RISK_THEATER_HISTORY_DELTAS, MAX_RISK_THEATER_SUPPORTS, NotActorVisible,
+    RiskTheaterDetector, RiskTheaterError, RiskTheaterFamily, RiskTheaterSnapshot,
+    RiskTheaterSupport,
 };
 
 mod basic;
@@ -69,11 +69,7 @@ impl QueryPolicy {
     ) -> Result<Self, QueryError> {
         validate_address(&scope, &scope)?;
         validate_address(&evaluation_owner, &scope)?;
-        if scope.kind != Noun::Run
-            || generation == 0
-            || roster_window == 0
-            || minimum_dwell == 0
-        {
+        if scope.kind != Noun::Run || generation == 0 || roster_window == 0 || minimum_dwell == 0 {
             return Err(QueryError::InvalidPolicy);
         }
         Ok(Self {
@@ -396,21 +392,26 @@ impl QueryEngine {
         // The accepted identity index preserves the original autonomy trajectory
         // through source corrections. It is staged with this entire boundary;
         // withdrawn identities constrain predecessors, never supply evidence.
-        let mut families = basic::evaluate(
-            &self.policy, &records, &identities, frontier.sequence,
-        )?;
+        let mut families = basic::evaluate(&self.policy, &records, &identities, frontier.sequence)?;
         // A refused later predicate or kernel update cannot qualify a new
         // historical opening. Source-history replay rebuilds the same bindings.
         let mut andon_openings = self.andon_openings.clone();
         let mut coverage_predecessors = self.coverage_predecessors.clone();
         if let Some(policy) = self.policy.extended() {
             families.extend(extended::evaluate(
-                policy, &records, &identities, self.policy.evaluation_owner(),
-                &mut andon_openings, &mut coverage_predecessors,
+                policy,
+                &records,
+                &identities,
+                self.policy.evaluation_owner(),
+                &mut andon_openings,
+                &mut coverage_predecessors,
             )?);
         }
         for family in RiskTheaterFamily::ALL {
-            if !families.iter().any(|evaluation| evaluation.family == family) {
+            if !families
+                .iter()
+                .any(|evaluation| evaluation.family == family)
+            {
                 families.push(FamilyEvaluation {
                     family,
                     complete: false,
@@ -508,7 +509,9 @@ fn derive_relation(
             }
             finding.support.sort();
             finding.support.dedup();
-            let addresses = supports.entry((finding.subject.clone(), finding.reason)).or_default();
+            let addresses = supports
+                .entry((finding.subject.clone(), finding.reason))
+                .or_default();
             for address in &finding.support {
                 validate_address(address, scope)?;
                 if !records.contains_key(address) {
@@ -518,10 +521,17 @@ fn derive_relation(
             }
         }
         evaluation.findings.sort_by(|left, right| {
-            (&left.subject, left.reason, &left.support)
-                .cmp(&(&right.subject, right.reason, &right.support))
+            (&left.subject, left.reason, &left.support).cmp(&(
+                &right.subject,
+                right.reason,
+                &right.support,
+            ))
         });
-        if evaluation.findings.windows(2).any(|pair| pair[0] == pair[1]) {
+        if evaluation
+            .findings
+            .windows(2)
+            .any(|pair| pair[0] == pair[1])
+        {
             return Err(QueryError::InvalidReference);
         }
         for ((subject, reason), addresses) in supports {
@@ -643,7 +653,13 @@ fn resolve_assessment_chain<L: Copy + Eq>(
     let mut state = None;
     let mut previous = None;
     let mut support = Vec::new();
-    for Assessment { record, label, active, .. } in labels {
+    for Assessment {
+        record,
+        label,
+        active,
+        ..
+    } in labels
+    {
         if previous.is_some_and(|sequence| record.occurred_at <= sequence)
             || state.is_some_and(|old| old != censored || label == censored)
         {
@@ -655,5 +671,8 @@ fn resolve_assessment_chain<L: Copy + Eq>(
             support.push(record.address.clone());
         }
     }
-    Ok((state.filter(|label| *label != censored && !unavailable), support))
+    Ok((
+        state.filter(|label| *label != censored && !unavailable),
+        support,
+    ))
 }

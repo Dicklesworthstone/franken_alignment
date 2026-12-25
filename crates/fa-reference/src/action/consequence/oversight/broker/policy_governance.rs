@@ -273,7 +273,8 @@ impl OversightBroker {
     ) -> Result<PolicyPromotion, Error> {
         self.check_policy_promotion(permit)?;
         let binding = &permit.binding;
-        let forecast = self.prepare_consistency_policy_promotion(binding.report.candidate_policy())?;
+        let forecast =
+            self.prepare_consistency_policy_promotion(binding.report.candidate_policy())?;
         // Invoke the original transaction; it preserves dispatched liabilities,
         // narrower ceilings and suspension while fencing/refunding old reservations.
         // No user callback or interleaving can change the approval in this model.

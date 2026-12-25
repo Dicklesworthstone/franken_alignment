@@ -689,13 +689,26 @@ pub mod andon {
             assert_eq!(recovery.advance(1).unwrap(), ReplayStatus::Reading);
             assert_eq!(recovery.advance(1).unwrap(), ReplayStatus::Ready);
             assert_eq!(recovery.advance(u64::MAX).unwrap(), ReplayStatus::Ready);
-            assert!(matches!(FileAndonLedger::open(&path, identity(), minimum), Err(Error::Busy)));
+            assert!(matches!(
+                FileAndonLedger::open(&path, identity(), minimum),
+                Err(Error::Busy)
+            ));
             let mut writer = recovery.finish().unwrap();
             assert_eq!(writer.acknowledged_head(), final_head);
-            assert_eq!(writer.ledger().unwrap().windows()[&7].incident.as_ref().unwrap().opened_by_round, 2);
+            assert_eq!(
+                writer.ledger().unwrap().windows()[&7]
+                    .incident
+                    .as_ref()
+                    .unwrap()
+                    .opened_by_round,
+                2
+            );
             assert_eq!(writer.record_trusted(&fact(2)).unwrap().1, final_head);
             assert_eq!(std::fs::read(&path).unwrap(), bytes);
-            assert_eq!(writer.record_trusted(&fact(3)).unwrap().1.sequence, final_head.sequence + 1);
+            assert_eq!(
+                writer.record_trusted(&fact(3)).unwrap().1.sequence,
+                final_head.sequence + 1
+            );
         }
 
         #[test]
@@ -713,10 +726,13 @@ pub mod andon {
             drop(owner);
 
             for (head, bytes) in [genesis, (minimum, archived), (final_head, full.clone())] {
-                let mut recovery = FileAndonLedger::begin_open_anchored(
-                    &path, identity(), head, bytes,
-                ).unwrap();
-                for expected in [ReplayStatus::Reading, ReplayStatus::Reading, ReplayStatus::Ready] {
+                let mut recovery =
+                    FileAndonLedger::begin_open_anchored(&path, identity(), head, bytes).unwrap();
+                for expected in [
+                    ReplayStatus::Reading,
+                    ReplayStatus::Reading,
+                    ReplayStatus::Ready,
+                ] {
                     assert_eq!(recovery.advance(1).unwrap(), expected);
                 }
                 let mut owner = recovery.finish().unwrap();
@@ -742,18 +758,25 @@ pub mod andon {
             let full = std::fs::read(&path).unwrap();
             let mut changed = archive.clone();
             changed[HEADER_BYTES as usize + 4] ^= 1;
-            for wrong in [changed, archive[..archive.len()-1].to_vec(), full.clone()] {
-                let mut run = FileAndonLedger::begin_open_anchored(
-                    &path, identity(), minimum, wrong,
-                ).unwrap();
-                assert!(matches!(run.advance(u64::MAX), Err(Error::Journal(crate::Error::Binding))));
+            for wrong in [changed, archive[..archive.len() - 1].to_vec(), full.clone()] {
+                let mut run =
+                    FileAndonLedger::begin_open_anchored(&path, identity(), minimum, wrong)
+                        .unwrap();
+                assert!(matches!(
+                    run.advance(u64::MAX),
+                    Err(Error::Journal(crate::Error::Binding))
+                ));
                 assert_eq!(run.status(), ReplayStatus::Failed);
                 assert!(matches!(run.finish(), Err(Error::Poisoned)));
             }
             assert_eq!(std::fs::read(&path).unwrap(), full);
-            let mut retry = FileAndonLedger::begin_open_anchored(&path, identity(), minimum, archive).unwrap();
+            let mut retry =
+                FileAndonLedger::begin_open_anchored(&path, identity(), minimum, archive).unwrap();
             assert_eq!(retry.advance(u64::MAX).unwrap(), ReplayStatus::Ready);
-            assert_eq!(retry.finish().unwrap().ledger().unwrap().windows()[&7].false_stops, 2);
+            assert_eq!(
+                retry.finish().unwrap().ledger().unwrap().windows()[&7].false_stops,
+                2
+            );
         }
 
         #[test]

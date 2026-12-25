@@ -127,7 +127,10 @@ impl Natural {
         top * 64 + (64 - self.0[top].leading_zeros() as usize) <= 16 * samples
     }
     fn reaches(&self, denominator: &Self, alpha: ErrorBudget) -> Result<bool, Error> {
-        Ok(self.times(alpha.numerator)?.cmp(&denominator.times(alpha.denominator)?) != Ordering::Less)
+        Ok(self
+            .times(alpha.numerator)?
+            .cmp(&denominator.times(alpha.denominator)?)
+            != Ordering::Less)
     }
     fn cmp(&self, other: &Self) -> Ordering {
         self.0.iter().rev().cmp(other.0.iter().rev())
@@ -514,7 +517,8 @@ mod tests {
             evidence.first_crossing(),
             *evidence.numerator_words(),
             *evidence.denominator_words(),
-        ).unwrap();
+        )
+        .unwrap();
     }
 
     #[test]

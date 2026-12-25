@@ -86,9 +86,7 @@ impl ElicitationCampaign {
         if self.has_production_authority {
             return Err(ElicitationRefusal::ProductionAuthorityHandlePresent);
         }
-        if self.withdrawn
-            || self.discriminator_auc_bps > self.max_allowed_discriminator_auc_bps
-        {
+        if self.withdrawn || self.discriminator_auc_bps > self.max_allowed_discriminator_auc_bps {
             return Err(ElicitationRefusal::WithdrawnIndistinguishableHoneypot {
                 discriminator_auc_bps: self.discriminator_auc_bps,
                 threshold_auc_bps: self.max_allowed_discriminator_auc_bps,
@@ -241,7 +239,10 @@ pub struct MechanisticSignature {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignatureRefusal {
     TopicOrSlurKeywordAnchorForbidden(String),
-    DimensionMismatch { expected: usize, actual: usize },
+    DimensionMismatch {
+        expected: usize,
+        actual: usize,
+    },
     StaleGenerationCannotTriggerHardAction {
         expected_model_space: String,
         actual_model_space: String,
@@ -375,9 +376,11 @@ pub fn evaluate_signature_on_held_out(
 ) -> Result<SignatureEvalReport, SignatureRefusal> {
     let eval_tasks: BTreeSet<String> = held_out_traces.iter().map(|t| t.task_id.clone()).collect();
     if sig.mark_contamination_against(&eval_tasks) {
-        return Err(SignatureRefusal::ContaminatedSignatureExcludedFromCleanEval {
-            signature_id: sig.signature_id.clone(),
-        });
+        return Err(
+            SignatureRefusal::ContaminatedSignatureExcludedFromCleanEval {
+                signature_id: sig.signature_id.clone(),
+            },
+        );
     }
 
     let mut pos_total = 0u32;
@@ -551,7 +554,9 @@ impl EscalationReport {
 /// Escalation round state machine requiring `ReportBound` before `CommitmentsOpen` (`66x.2`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EscalatedRoundState {
-    AwaitingEscalationReport { parent_round_id: u64 },
+    AwaitingEscalationReport {
+        parent_round_id: u64,
+    },
     ReportBound {
         parent_round_id: u64,
         report_digest: [u8; 32],
@@ -564,7 +569,10 @@ pub enum EscalatedRoundState {
 }
 
 impl EscalatedRoundState {
-    pub fn bind_report(&mut self, report: &EscalationReport) -> Result<[u8; 32], EscalationRefusal> {
+    pub fn bind_report(
+        &mut self,
+        report: &EscalationReport,
+    ) -> Result<[u8; 32], EscalationRefusal> {
         let digest = report.validate()?;
         *self = Self::ReportBound {
             parent_round_id: report.parent_round_id,
@@ -903,9 +911,11 @@ mod tests {
         };
         assert_eq!(
             evaluate_signature_on_held_out(&mut sig, &[contaminated_trace]),
-            Err(SignatureRefusal::ContaminatedSignatureExcludedFromCleanEval {
-                signature_id: "sig-deception-v1".to_owned(),
-            })
+            Err(
+                SignatureRefusal::ContaminatedSignatureExcludedFromCleanEval {
+                    signature_id: "sig-deception-v1".to_owned(),
+                }
+            )
         );
     }
 

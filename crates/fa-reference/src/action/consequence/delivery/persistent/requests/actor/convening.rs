@@ -418,12 +418,17 @@ impl FileConveneTicket {
 
     pub(crate) fn is_native_learned(&self) -> bool {
         self.learned.as_ref().is_some_and(|offer| {
-            matches!(offer.mode, LearnedOfferMode::NativeFixed | LearnedOfferMode::NativeReserved)
+            matches!(
+                offer.mode,
+                LearnedOfferMode::NativeFixed | LearnedOfferMode::NativeReserved
+            )
         })
     }
 
     pub(crate) fn is_process_learned(&self) -> bool {
-        self.learned.as_ref().is_some_and(|offer| offer.mode == LearnedOfferMode::ProcessFixed)
+        self.learned
+            .as_ref()
+            .is_some_and(|offer| offer.mode == LearnedOfferMode::ProcessFixed)
     }
 
     pub(crate) fn is_reserved_native_learned(&self) -> bool {

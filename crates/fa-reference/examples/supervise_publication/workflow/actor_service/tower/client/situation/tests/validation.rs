@@ -535,22 +535,31 @@ fn original_triage_order_and_unknown_subset_apply_across_page_boundaries() {
     *at_mut(last_row, &["address"]) =
         Json::String(format!("fa://{}/attempt/{}", scope.tenant, u64::MAX));
     let mut reordered = Capture::new(scope, 2);
-    assert!(matches!(reordered.accept(&wrong_first), Ok(Progress::Continue(_))));
-    assert!(reordered.accept(&last).is_err(), "inverted IDs across pages");
+    assert!(matches!(
+        reordered.accept(&wrong_first),
+        Ok(Progress::Continue(_))
+    ));
+    assert!(
+        reordered.accept(&last).is_err(),
+        "inverted IDs across pages"
+    );
 
     // Wire-only vectors place a single unresolved row at the front. Its
     // subtype must match the summary even when later pages will be truncated.
     let mut changed = first;
-    *at_mut(page_mut(&mut changed), &["summary", "pending_attempts"]) =
-        Json::String("16".into());
-    *at_mut(page_mut(&mut changed), &["summary", "unresolved_attempts"]) =
-        Json::String("1".into());
+    *at_mut(page_mut(&mut changed), &["summary", "pending_attempts"]) = Json::String("16".into());
+    *at_mut(page_mut(&mut changed), &["summary", "unresolved_attempts"]) = Json::String("1".into());
     *at_mut(&mut rows_mut(&mut changed)[0], &["stage"]) =
         Json::String("irrecoverably_unknown".into());
     assert!(Capture::new(scope, 2).accept(&changed).is_err());
-    *at_mut(page_mut(&mut changed), &["summary", "irrecoverably_unknown_attempts"]) =
-        Json::String("1".into());
-    assert!(matches!(Capture::new(scope, 2).accept(&changed), Ok(Progress::Continue(_))));
+    *at_mut(
+        page_mut(&mut changed),
+        &["summary", "irrecoverably_unknown_attempts"],
+    ) = Json::String("1".into());
+    assert!(matches!(
+        Capture::new(scope, 2).accept(&changed),
+        Ok(Progress::Continue(_))
+    ));
     *at_mut(&mut rows_mut(&mut changed)[0], &["stage"]) = Json::String("unknown".into());
     assert!(Capture::new(scope, 2).accept(&changed).is_err());
 }

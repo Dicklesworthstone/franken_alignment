@@ -355,11 +355,17 @@ fn blocked(
     if host.action_consistency_required() {
         // Legacy predictors and detached supplied-frame lanes retain their
         // original refusal. A replay allowance cannot supply source custody.
-        if !host.policy_forecast_domain_configured() || host.check_recipe_forecast_replay().is_err() {
+        if !host.policy_forecast_domain_configured() || host.check_recipe_forecast_replay().is_err()
+        {
             return Ok(Some(NumericalReplayUnsupported));
         }
-        let review = host.policy_promotion_review(&grant.permit).map_err(native_error)?;
-        if host.check_policy_forecast_replay(review.report().candidate_policy()).is_err() {
+        let review = host
+            .policy_promotion_review(&grant.permit)
+            .map_err(native_error)?;
+        if host
+            .check_policy_forecast_replay(review.report().candidate_policy())
+            .is_err()
+        {
             return Ok(Some(ForecastUnavailable));
         }
     }

@@ -3,8 +3,8 @@
 
 use super::{Encoder, TowerEncodingError, object_json, quote};
 use crate::action::consequence::delivery::persistent::requests::actor::{
-    FileAbandonmentBlockReason, FileAbandonmentError, FileAbandonmentPlan,
-    FileAbandonmentReceipt, FileHoldDiagnosisBasis,
+    FileAbandonmentBlockReason, FileAbandonmentError, FileAbandonmentPlan, FileAbandonmentReceipt,
+    FileHoldDiagnosisBasis,
 };
 use crate::action::consequence::oversight::actor::{Knowledge, UnknownReason};
 use crate::action::{ActionState, Purpose};

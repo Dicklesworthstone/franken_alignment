@@ -3,10 +3,10 @@
 
 #[path = "tower/failure_custody.rs"]
 mod failure_custody;
-#[path = "tower/series.rs"]
-mod series;
 #[path = "tower/precheck_composition.rs"]
 mod precheck_composition;
+#[path = "tower/series.rs"]
+mod series;
 
 use super::*;
 use crate::workflow::actor_service::operator::Settings;

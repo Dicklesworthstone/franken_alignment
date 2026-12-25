@@ -24,7 +24,9 @@ impl FileJournal {
             return Err(Error::Poisoned);
         }
         let initial = Journal::configured(
-            self.journal.identity, self.journal.limits, self.journal.recovery_reserve,
+            self.journal.identity,
+            self.journal.limits,
+            self.journal.recovery_reserve,
         )?;
         self.poisoned = true;
         if self.file.metadata()?.len() != self.journal.encoded_len() {
@@ -32,9 +34,14 @@ impl FileJournal {
         }
         self.file.seek(SeekFrom::Start(0))?;
         let replay = initial.replay_cursor_capturing(
-            BufReader::with_capacity(READ_AHEAD, self.file), self.journal.head(),
+            BufReader::with_capacity(READ_AHEAD, self.file),
+            self.journal.head(),
         )?;
-        Ok(FileRecovery { replay, directory: None, acknowledged: Some(self.journal) })
+        Ok(FileRecovery {
+            replay,
+            directory: None,
+            acknowledged: Some(self.journal),
+        })
     }
 
     /// Begin exclusive v1 recovery using independently retained exact bytes.
@@ -106,7 +113,9 @@ impl FileJournal {
         let expected = self.journal.encoded_len();
         let size = usize::try_from(expected).map_err(|_| crate::Error::Limit)?;
         let mut bytes = Vec::new();
-        bytes.try_reserve_exact(size).map_err(|_| crate::Error::Limit)?;
+        bytes
+            .try_reserve_exact(size)
+            .map_err(|_| crate::Error::Limit)?;
         bytes.resize(size, 0);
 
         self.poisoned = true;
@@ -115,8 +124,7 @@ impl FileJournal {
         }
         self.file.seek(SeekFrom::Start(0))?;
         self.file.read_exact(&mut bytes)?;
-        if self.file.metadata()?.len() != expected
-            || self.file.seek(SeekFrom::End(0))? != expected
+        if self.file.metadata()?.len() != expected || self.file.seek(SeekFrom::End(0))? != expected
         {
             return Err(changed_extent().into());
         }
@@ -134,5 +142,8 @@ fn complete(mut recovery: FileRecovery) -> Result<FileJournal, Error> {
 }
 
 fn changed_extent() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, "journal extent changed during anchor capture")
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        "journal extent changed during anchor capture",
+    )
 }

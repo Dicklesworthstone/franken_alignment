@@ -223,7 +223,11 @@ fn run_predictive(hold: bool, approve: bool, partial: bool, joint: bool, owned: 
             saved.control.ledger.charged
         );
         assert_eq!(
-            recovered.learned_generation_inspection().unwrap().numerical.sampled_draws,
+            recovered
+                .learned_generation_inspection()
+                .unwrap()
+                .numerical
+                .sampled_draws,
             2
         );
         let prediction = recovered.action_consistency_snapshot().unwrap();
@@ -231,7 +235,10 @@ fn run_predictive(hold: bool, approve: bool, partial: bool, joint: bool, owned: 
         assert_eq!(prediction.pending_attempt, None);
         assert!(!prediction.coverage_lost && !prediction.evidence.crossed());
         assert_eq!(recovered.andon_config().unwrap(), Some(&accounting.config));
-        assert_eq!(recovered.joint_credibility_policy().unwrap(), accounting.joint);
+        assert_eq!(
+            recovered.joint_credibility_policy().unwrap(),
+            accounting.joint
+        );
         let report = recovered.credibility_report().unwrap();
         assert_eq!(report.revision, 2);
         assert_eq!(report.retained_cases, 1);
@@ -242,11 +249,13 @@ fn run_predictive(hold: bool, approve: bool, partial: bool, joint: bool, owned: 
         assert_eq!(window.total_cost, 0);
         assert!(window.incident.is_none());
         assert_eq!(replay_config.source.status().read_attempts, reads);
-        assert_eq!(fs::read(root.0.join("retained.anchor")).unwrap(), old_anchor);
+        assert_eq!(
+            fs::read(root.0.join("retained.anchor")).unwrap(),
+            old_anchor
+        );
         assert!(!evaluation.peer.socket_path().exists());
     }
 }
-
 
 #[test]
 fn required_raw_and_owned_forecasts_keep_original_evaluation_and_anchored_roles() {
@@ -271,7 +280,6 @@ fn predictive_andon_stop_retires_incomplete_evaluation_without_new_evidence() {
         run_predictive(true, false, true, true, owned);
     }
 }
-
 
 fn paid_credibility_operator(root: &Root, actor: &Profile) -> PathBuf {
     use fa_reference::action::consequence::delivery::persistent::requests::actor::MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS;
@@ -333,19 +341,33 @@ fn funded_predictive_credibility_admission_preserves_the_original_campaign_bound
                 std::process::id().checked_add(100_000).unwrap(),
                 true,
             );
-            assert!(andon_settings::Settings::read(&accounting).unwrap().joint.is_some());
+            assert!(
+                andon_settings::Settings::read(&accounting)
+                    .unwrap()
+                    .joint
+                    .is_some()
+            );
             let operator_path = paid_credibility_operator(&root, &actor);
             let operator = operator::Selection::read(&operator_path, GENERATION).unwrap();
             operator.settings.check_learned_operator().unwrap();
             assert!(operator.settings.credibility_promotion.is_some());
-            operator.check(&config, &loaded, &actor, &reviewer, None).unwrap();
+            operator
+                .check(&config, &loaded, &actor, &reviewer, None)
+                .unwrap();
             // Paid helper-weight replay is admitted on the complete original
             // predictor and joint owner. Its grant cannot install a policy-
             // campaign contract or relabel a recovery expectation as creation.
             evaluation
                 .check(
-                    &config, &loaded, Some(&actor), &reviewer, (Some(&operator), None),
-                    false, None, None, None,
+                    &config,
+                    &loaded,
+                    Some(&actor),
+                    &reviewer,
+                    (Some(&operator), None),
+                    false,
+                    None,
+                    None,
+                    None,
                 )
                 .unwrap();
             evaluation
@@ -362,7 +384,12 @@ fn funded_predictive_credibility_admission_preserves_the_original_campaign_bound
             let store = config.store.clone();
             let original_forecast = fs::read(&forecast).unwrap();
             let error = run_retained_with_operator(
-                config, &loaded, &reviewer, &actor, &evaluation, Some(&operator),
+                config,
+                &loaded,
+                &reviewer,
+                &actor,
+                &evaluation,
+                Some(&operator),
                 || panic!("unsupported predictive policy campaign acquired a clock"),
             )
             .err()

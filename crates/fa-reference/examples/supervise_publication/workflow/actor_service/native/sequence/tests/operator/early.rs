@@ -76,10 +76,7 @@ fn queued_requests(
             let settled = FileOversight::read_publication(&store, &profile).unwrap();
             let journal = store.join("delivery.bin");
             let bytes = std::fs::read(&journal).unwrap();
-            assert_eq!(
-                exchange(&mut socket, &command, response_limit),
-                first
-            );
+            assert_eq!(exchange(&mut socket, &command, response_limit), first);
             assert_eq!(
                 FileOversight::read_publication(&store, &profile).unwrap(),
                 settled
@@ -158,7 +155,10 @@ fn resident_operator_retries_survive_pre_intake_and_handoff_fence_without_reissu
                 assert_eq!(documents, 3);
                 complete(&reader, &replies, &packets);
             } else {
-                assert!(result.is_err(), "a fenced incomplete sequence cannot succeed");
+                assert!(
+                    result.is_err(),
+                    "a fenced incomplete sequence cannot succeed"
+                );
                 let completed = if handoff { 1 } else { 0 };
                 assert_eq!(documents, completed);
                 assert_eq!(replies.len(), completed);
@@ -177,10 +177,7 @@ fn resident_operator_retries_survive_pre_intake_and_handoff_fence_without_reissu
                         .map(|packet| packet.action().spec().units)
                         .sum::<u64>()
                 );
-                assert_eq!(
-                    image.publication.stop.unwrap().request().operation,
-                    1201
-                );
+                assert_eq!(image.publication.stop.unwrap().request().operation, 1201);
                 assert_eq!(image.confirmed, image.published);
                 assert!(!image.confirmed.finished());
                 assert!(image.pending.is_none());

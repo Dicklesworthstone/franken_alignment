@@ -251,7 +251,10 @@ fn plan(
                     .get("block_reason")
                     .and_then(Json::as_str)
                     .is_some_and(|reason| match reason {
-                        "not_unknown" => matches!(stage, "proposed" | "prepared" | "reviewing" | "authorized" | "dispatching"),
+                        "not_unknown" => matches!(
+                            stage,
+                            "proposed" | "prepared" | "reviewing" | "authorized" | "dispatching"
+                        ),
                         "terminal" => matches!(
                             stage,
                             "denied" | "cancelled" | "confirmed" | "confirmed_not_executed"

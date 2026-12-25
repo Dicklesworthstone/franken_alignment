@@ -287,8 +287,10 @@ fn every_original_store_failure_returns_no_partial_owner_or_evaluator_role() {
             )
             .unwrap();
             store.fail_once(stage);
-            assert!(matches!(prepared.publish_evaluated(InitialStore::Injected(store)),
-                Err(JournalError::Io(failure)) if failure.operation == stage));
+            assert!(
+                matches!(prepared.publish_evaluated(InitialStore::Injected(store)),
+                Err(JournalError::Io(failure)) if failure.operation == stage)
+            );
             let canonical = root.store().join(storage::CANONICAL);
             if stage == JournalIo::DirectorySync {
                 assert_eq!(std::fs::read(&canonical).unwrap(), expected);
@@ -505,8 +507,13 @@ fn evaluated_source_bootstrap_charges_the_full_first_image_before_creating_stora
             let config = evaluation(ledger);
             let initial = prepared(selected, config.clone()).unwrap().prepared;
             let mut p = profile();
-            let encoded = journal::encode(&p, &identity, &initial.events).unwrap().len();
-            let reserved = selected.publication.reserve().map_or(0, |reserve| reserve.bytes);
+            let encoded = journal::encode(&p, &identity, &initial.events)
+                .unwrap()
+                .len();
+            let reserved = selected
+                .publication
+                .reserve()
+                .map_or(0, |reserve| reserve.bytes);
             let create = |p| {
                 FileOversight::create_generated_text_stream_from_source_evaluated(
                     &path,
@@ -518,16 +525,28 @@ fn evaluated_source_bootstrap_charges_the_full_first_image_before_creating_stora
                 )
             };
             p.delivery.limits.bytes = encoded + reserved - 1;
-            assert!(matches!(create(p.clone()), Err(JournalError::Contract(Error::Limit))));
+            assert!(matches!(
+                create(p.clone()),
+                Err(JournalError::Contract(Error::Limit))
+            ));
             assert!(!path.exists(), "mode {mode}, ledger {ledger}");
 
             p.delivery.limits.bytes += 1;
             let expected = journal::encode(&p, &identity, &initial.events).unwrap();
             let (host, roles) = create(p).unwrap();
-            assert_eq!(std::fs::read(path.join(storage::CANONICAL)).unwrap(), expected);
-            assert_eq!(host.journal_capacity().unwrap().ordinary_remaining().bytes, 0);
+            assert_eq!(
+                std::fs::read(path.join(storage::CANONICAL)).unwrap(),
+                expected
+            );
+            assert_eq!(
+                host.journal_capacity().unwrap().ordinary_remaining().bytes,
+                0
+            );
             assert_eq!(host.andon_config().unwrap(), config.andon());
-            assert_eq!(host.joint_credibility_policy().unwrap(), config.joint_policy());
+            assert_eq!(
+                host.joint_credibility_policy().unwrap(),
+                config.joint_policy()
+            );
             assert_eq!(roles.evaluator.check_owner(&host), Ok(()));
         }
     }

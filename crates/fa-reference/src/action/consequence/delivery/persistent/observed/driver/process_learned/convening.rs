@@ -4,7 +4,9 @@ use super::super::evidence::FileEvidenceReport;
 use super::super::learned::evidence::policy_file_provider;
 use super::super::{JournalError, Phase, observe, sample};
 use super::driving::journal_failure;
-use super::{FileProcessDriverProgress, FileProcessSupervisedDriver, LearnedWorkerRound, unfinished};
+use super::{
+    FileProcessDriverProgress, FileProcessSupervisedDriver, LearnedWorkerRound, unfinished,
+};
 use crate::Error;
 use crate::action::ElapsedTick;
 use crate::action::consequence::delivery::persistent::requests::actor::FileConveneTicket;
@@ -32,7 +34,9 @@ impl FileProcessSupervisedDriver {
         if blocked.is_some() || basis.held_round != self.review.round() {
             return None;
         }
-        self.review.check_held_successor_basis(&host, basis.recorded_at?).ok()
+        self.review
+            .check_held_successor_basis(&host, basis.recorded_at?)
+            .ok()
     }
 
     /// Preserve a bounded wait while old direct children drain. An exhausted
@@ -42,9 +46,11 @@ impl FileProcessSupervisedDriver {
             return false;
         };
         self.convene_custody.is_some()
-            && self.supervisor()
+            && self
+                .supervisor()
                 .has_fixed_process_convene_offer(self.request, next.round)
-                .ok() == Some(true)
+                .ok()
+                == Some(true)
     }
 
     /// Leave an independently queued ticket untouched until every original
@@ -61,9 +67,10 @@ impl FileProcessSupervisedDriver {
             return Ok(None);
         }
         let ticket = self.driver.supervisor.take_convene(self.request)?;
-        if ticket.as_ref().is_some_and(|ticket| {
-            !ticket.is_process_learned() || ticket.round() != next.round
-        }) {
+        if ticket
+            .as_ref()
+            .is_some_and(|ticket| !ticket.is_process_learned() || ticket.round() != next.round)
+        {
             return Err(Error::Binding.into());
         }
         Ok(ticket)
@@ -88,9 +95,16 @@ impl FileProcessSupervisedDriver {
         let mut source_updates = Vec::with_capacity(1);
         if let Err(error) = self.check_process_convene_ticket(&ticket) {
             ticket.finish(None);
-            return FileEvidenceReport { observations, source_updates, result: Err(error) };
+            return FileEvidenceReport {
+                observations,
+                source_updates,
+                result: Err(error),
+            };
         }
-        let mut operation = ProcessConveneOperation { owner: self, acknowledged: false };
+        let mut operation = ProcessConveneOperation {
+            owner: self,
+            acknowledged: false,
+        };
         let result = (|| {
             let owner = &mut *operation.owner;
             let job = owner.driver.job.as_ref().ok_or(Error::Missing)?;
@@ -99,7 +113,9 @@ impl FileProcessSupervisedDriver {
             // exclusive topology refresh may append its own current cut.
             match owner.driver.topology.as_mut() {
                 Some(topology) => topology.refresh_for_review(
-                    &mut host, ticket.request(), ticket.expected().attempt,
+                    &mut host,
+                    ticket.request(),
+                    ticket.expected().attempt,
                 )?,
                 None if host.convening_requires_topology() => return Err(Error::Incomplete.into()),
                 None => {}
@@ -129,12 +145,15 @@ impl FileProcessSupervisedDriver {
                 return Err(Error::Binding.into());
             }
             let revision = owner.review.revision();
-            owner.review.convene_held_with_clock(
-                &mut host,
-                revision,
-                captured.evidence.snapshot,
-                &mut clock,
-            ).map_err(journal_failure)?;
+            owner
+                .review
+                .convene_held_with_clock(
+                    &mut host,
+                    revision,
+                    captured.evidence.snapshot,
+                    &mut clock,
+                )
+                .map_err(journal_failure)?;
             let opened = host.convene_opened(ticket.request(), ticket.round())?;
             let job = owner.driver.job.as_mut().ok_or(Error::Missing)?;
             job.control_sequence = None;
@@ -159,7 +178,11 @@ impl FileProcessSupervisedDriver {
             }
         };
         drop(operation);
-        FileEvidenceReport { observations, source_updates, result }
+        FileEvidenceReport {
+            observations,
+            source_updates,
+            result,
+        }
     }
 
     fn check_process_convene_ticket(&self, ticket: &FileConveneTicket) -> Result<(), JournalError> {
@@ -180,7 +203,8 @@ impl FileProcessSupervisedDriver {
             return Err(Error::Incomplete.into());
         }
         self.review.check_held_successor(
-            &host, ticket.expected().recorded_at.ok_or(Error::Incomplete)?,
+            &host,
+            ticket.expected().recorded_at.ok_or(Error::Incomplete)?,
         )?;
         Ok(())
     }
@@ -192,7 +216,10 @@ impl FileProcessSupervisedDriver {
             let custody = self.convene_custody.get_or_insert_with(|| Rc::new(()));
             let weak = Rc::downgrade(custody);
             self.driver.supervisor.offer_process_convene(
-                self.request, self.review.round(), next, weak,
+                self.request,
+                self.review.round(),
+                next,
+                weak,
             )
         } else {
             self.clear_process_convene_offer()
@@ -218,7 +245,8 @@ impl Drop for ProcessConveneOperation<'_> {
             return;
         }
         let _ = self.owner.clear_process_convene_offer();
-        if unfinished(self.owner.review.status()) || self.owner.review.has_held_successor_custody() {
+        if unfinished(self.owner.review.status()) || self.owner.review.has_held_successor_custody()
+        {
             let _ = self.owner.review.cancel(self.owner.review.revision());
         }
         if let Some(job) = &mut self.owner.driver.job {

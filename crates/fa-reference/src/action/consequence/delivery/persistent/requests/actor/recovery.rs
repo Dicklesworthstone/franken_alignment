@@ -70,7 +70,9 @@ impl<H: FileRequestHost> FileActorRecoveryPort<H> {
     // Keep the original owner alive across validation and the native retry. The
     // sealed books never remove/reassign keys; no callback or yield intervenes.
     fn existing(&self, request: u64) -> Result<super::Rc<super::OwnerRef<H>>, ActorError> {
-        if !self.allowed(request) { return Err(ActorError::Withheld); }
+        if !self.allowed(request) {
+            return Err(ActorError::Withheld);
+        }
         let owner = self.port.owner.upgrade().ok_or(ActorError::Unavailable)?;
         {
             let state = owner.try_borrow().map_err(|_| ActorError::Unavailable)?;
@@ -84,7 +86,6 @@ impl<H: FileRequestHost> FileActorRecoveryPort<H> {
         }
         Ok(owner)
     }
-
 }
 impl<H: FileRequestHost> backend::Sealed for FileActorRecoveryPort<H> {}
 impl<H: FileRequestHost> ActorRequestPort for FileActorRecoveryPort<H> {
@@ -118,9 +119,9 @@ impl<H: FileRequestHost> ActorRequestPort for FileActorRecoveryPort<H> {
 // Callers still validate request identity and their canonical cut; a status is
 // not a ticket, an endpoint proof, or permission to create/retry an effect.
 impl super::FileRequestStatus {
-    pub(in crate::action::consequence::delivery::persistent) fn actor_observation(self)
-        -> Knowledge<ActorOutcome>
-    {
+    pub(in crate::action::consequence::delivery::persistent) fn actor_observation(
+        self,
+    ) -> Knowledge<ActorOutcome> {
         super::projection(self)
     }
 }
@@ -129,7 +130,8 @@ impl FileActorRecoveryPort<super::super::super::observed::FileOversight> {
     /// The original intent-to-retained-frame path, but only after the same
     /// non-admitting gate used for raw requests. Never rebuild from a new prefix.
     pub(in crate::action::consequence::delivery::persistent) fn submit_stream(
-        &self, request: u64,
+        &self,
+        request: u64,
         intent: &super::super::super::observed::stream::FileStreamProposal,
     ) -> Result<FileActorTicket<super::super::super::observed::FileOversight>, ActorError> {
         let _owner = self.existing(request)?;

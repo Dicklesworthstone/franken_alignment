@@ -195,7 +195,10 @@ impl Selection<'_> {
         }
         if let Some(publication) = publication {
             publication.check_native_evaluation()?;
-            let reserved = [operator::resolve(&config.store)?, operator::resolve(config.source.path())?];
+            let reserved = [
+                operator::resolve(&config.store)?,
+                operator::resolve(config.source.path())?,
+            ];
             for witness in publication.input_paths() {
                 let path = operator::resolve(witness)?;
                 if reserved.iter().any(|other| overlaps(other, &path)) {
@@ -298,7 +301,9 @@ impl Selection<'_> {
             && evaluator.gid() == peer.gid()
             && !matches!((evaluator.pid(), peer.pid()), (Some(a), Some(b)) if a != b)
         {
-            return Err("native evaluator and policy governor require disjoint credential sets".into());
+            return Err(
+                "native evaluator and policy governor require disjoint credential sets".into(),
+            );
         }
         self.check_files(&[governor.socket.as_path()])
     }

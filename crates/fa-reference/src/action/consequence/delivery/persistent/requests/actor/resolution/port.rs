@@ -1,7 +1,7 @@
-use super::*;
 use super::super::{
     FileActorPort, FileActorSupervisor, FileRequestDisposition, JournalError, UnknownReason,
 };
+use super::*;
 use crate::Error;
 use crate::action::consequence::delivery::EndpointOutcome;
 
@@ -15,10 +15,7 @@ impl FileActorSupervisor<FileOversight> {
         queries: usize,
         operations: usize,
         max_replay_events: usize,
-    ) -> Result<
-        (FileSupervisorResolutionPort, FileSupervisorResolutionGrant),
-        JournalError,
-    > {
+    ) -> Result<(FileSupervisorResolutionPort, FileSupervisorResolutionGrant), JournalError> {
         self.resolution_port_with_limits(queries, operations, max_replay_events, None)
     }
 
@@ -43,12 +40,12 @@ impl FileActorSupervisor<FileOversight> {
         operations: usize,
         max_replay_events: usize,
         numerical_replay_events: usize,
-    ) -> Result<
-        (FileSupervisorResolutionPort, FileSupervisorResolutionGrant),
-        JournalError,
-    > {
+    ) -> Result<(FileSupervisorResolutionPort, FileSupervisorResolutionGrant), JournalError> {
         self.resolution_port_with_limits(
-            queries, operations, max_replay_events, Some(numerical_replay_events),
+            queries,
+            operations,
+            max_replay_events,
+            Some(numerical_replay_events),
         )
     }
 
@@ -58,11 +55,10 @@ impl FileActorSupervisor<FileOversight> {
         operations: usize,
         max_replay_events: usize,
         numerical_replay_events: Option<usize>,
-    ) -> Result<
-        (FileSupervisorResolutionPort, FileSupervisorResolutionGrant),
-        JournalError,
-    > {
-        if queries == 0 || operations == 0 || max_replay_events == 0
+    ) -> Result<(FileSupervisorResolutionPort, FileSupervisorResolutionGrant), JournalError> {
+        if queries == 0
+            || operations == 0
+            || max_replay_events == 0
             || numerical_replay_events == Some(0)
         {
             return Err(Error::InvalidInput.into());
@@ -73,7 +69,8 @@ impl FileActorSupervisor<FileOversight> {
         {
             return Err(Error::Limit.into());
         }
-        let possible_replay_events = operations.checked_mul(max_replay_events)
+        let possible_replay_events = operations
+            .checked_mul(max_replay_events)
             .ok_or(Error::Overflow)?;
         if numerical_replay_events.is_some_and(|events| events > possible_replay_events) {
             return Err(Error::Limit.into());
@@ -231,9 +228,13 @@ impl FileSupervisorResolutionPort {
         // All prerequisite and exact-retry checks above are read-only.
         if numerical(&owner.host) {
             let events = replay_events(&before).ok_or(FileResolutionError::Capacity)?;
-            let allowance = grant.remaining_numerical_replay_events.as_ref()
+            let allowance = grant
+                .remaining_numerical_replay_events
+                .as_ref()
                 .ok_or(FileResolutionError::Unsupported)?;
-            let remaining = allowance.get().checked_sub(events)
+            let remaining = allowance
+                .get()
+                .checked_sub(events)
                 .ok_or(FileResolutionError::Capacity)?;
             allowance.set(remaining);
         }
@@ -248,35 +249,36 @@ impl FileSupervisorResolutionPort {
         // Match FileActorSupervisor::host_mut: a mutation cannot leave an
         // untagged admission snapshot reusable at its successor or after panic.
         owner.snapshot = None;
-        let result = owner.host.reconcile(
-            before.basis.journal_revision,
-            before.basis.attempt,
-        ).map_err(native_error).and_then(|outcome| {
-            let after = capture(&owner.host, self.scope, before.basis.request)
-                .ok_or(FileResolutionError::Unavailable)?;
-            if after.basis.scope != before.basis.scope
-                || after.basis.request != before.basis.request
-                || after.basis.attempt != before.basis.attempt
-                || after.basis.recorded_at != before.basis.recorded_at
-                || before.basis.journal_revision.checked_add(1)
-                    != Some(after.basis.journal_revision)
-                || after.basis.request_generation < before.basis.request_generation
-                || after.basis.control_sequence < before.basis.control_sequence
-                || after.stage != outcome_stage(outcome)
-            {
-                return Err(FileResolutionError::Unavailable);
-            }
-            Ok(Knowledge::Known {
-                value: FileResolutionReceipt {
-                    before: before.basis,
-                    after: after.basis,
-                    operation: input.operation,
-                    outcome,
-                    stage: after.stage,
-                },
-                basis: after.basis,
-            })
-        });
+        let result = owner
+            .host
+            .reconcile(before.basis.journal_revision, before.basis.attempt)
+            .map_err(native_error)
+            .and_then(|outcome| {
+                let after = capture(&owner.host, self.scope, before.basis.request)
+                    .ok_or(FileResolutionError::Unavailable)?;
+                if after.basis.scope != before.basis.scope
+                    || after.basis.request != before.basis.request
+                    || after.basis.attempt != before.basis.attempt
+                    || after.basis.recorded_at != before.basis.recorded_at
+                    || before.basis.journal_revision.checked_add(1)
+                        != Some(after.basis.journal_revision)
+                    || after.basis.request_generation < before.basis.request_generation
+                    || after.basis.control_sequence < before.basis.control_sequence
+                    || after.stage != outcome_stage(outcome)
+                {
+                    return Err(FileResolutionError::Unavailable);
+                }
+                Ok(Knowledge::Known {
+                    value: FileResolutionReceipt {
+                        before: before.basis,
+                        after: after.basis,
+                        operation: input.operation,
+                        outcome,
+                        stage: after.stage,
+                    },
+                    basis: after.basis,
+                })
+            });
         records
             .get_mut(&input.operation)
             .expect("entered operation")
@@ -328,9 +330,13 @@ fn capture(host: &FileOversight, scope: Scope, request: u64) -> Option<Cut> {
 fn blocked(host: &FileOversight, grant: &Grant, cut: &Cut) -> Option<FileResolutionBlockReason> {
     use FileResolutionBlockReason::*;
     match cut.stage {
-        ActionState::Proposed | ActionState::Prepared | ActionState::Reviewing
+        ActionState::Proposed
+        | ActionState::Prepared
+        | ActionState::Reviewing
         | ActionState::Authorized => return Some(NotDispatched),
-        ActionState::Denied | ActionState::Cancelled | ActionState::Confirmed
+        ActionState::Denied
+        | ActionState::Cancelled
+        | ActionState::Confirmed
         | ActionState::ConfirmedNotExecuted => return Some(Terminal),
         ActionState::IrrecoverablyUnknown => return Some(IrrecoverablyUnknown),
         ActionState::Dispatching | ActionState::Unknown => {}
@@ -351,8 +357,11 @@ fn blocked(host: &FileOversight, grant: &Grant, cut: &Cut) -> Option<FileResolut
     if grant.operations.get() == 0 {
         return Some(OperationLimit);
     }
-    if numerical && grant.remaining_numerical_replay_events.as_ref()
-        .is_none_or(|allowance| allowance.get() < events)
+    if numerical
+        && grant
+            .remaining_numerical_replay_events
+            .as_ref()
+            .is_none_or(|allowance| allowance.get() < events)
     {
         return Some(NumericalReplayLimit);
     }
@@ -366,7 +375,9 @@ fn numerical(host: &FileOversight) -> bool {
 }
 
 fn replay_events(cut: &Cut) -> Option<usize> {
-    usize::try_from(cut.basis.journal_revision).ok()?.checked_add(1)
+    usize::try_from(cut.basis.journal_revision)
+        .ok()?
+        .checked_add(1)
 }
 
 fn outcome_stage(outcome: Reconciliation) -> ActionState {
@@ -375,7 +386,9 @@ fn outcome_stage(outcome: Reconciliation) -> ActionState {
         Reconciliation::Resolved(EndpointOutcome::NotExecuted { .. }) => {
             ActionState::ConfirmedNotExecuted
         }
-        Reconciliation::AwaitingResolution | Reconciliation::RetentionExpired => ActionState::Unknown,
+        Reconciliation::AwaitingResolution | Reconciliation::RetentionExpired => {
+            ActionState::Unknown
+        }
     }
 }
 
@@ -387,9 +400,13 @@ fn native_error(error: JournalError) -> FileResolutionError {
 }
 
 fn unknown<T>() -> Knowledge<T, FileHoldDiagnosisBasis> {
-    Knowledge::Unknown { reason: UnknownReason::ControllerUnavailable }
+    Knowledge::Unknown {
+        reason: UnknownReason::ControllerUnavailable,
+    }
 }
 
 fn withheld<T>() -> Knowledge<T, FileHoldDiagnosisBasis> {
-    Knowledge::Withheld { authority_required: "supervisor_resolution" }
+    Knowledge::Withheld {
+        authority_required: "supervisor_resolution",
+    }
 }

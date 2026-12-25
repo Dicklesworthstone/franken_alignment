@@ -136,9 +136,11 @@ fn publish_pair(root: &Root, checked: bool) -> (Config, PeerProfile, TopologyChe
     publish_pair_with_checks(root, checked, 32)
 }
 
-fn publish_pair_with_checks(root: &Root, checked: bool, checks: u64)
-    -> (Config, PeerProfile, TopologyCheckpoint)
-{
+fn publish_pair_with_checks(
+    root: &Root,
+    checked: bool,
+    checks: u64,
+) -> (Config, PeerProfile, TopologyCheckpoint) {
     let (_, reviewer, before) = seed(root, checked, checks);
     let config = helper_epoch(root, 3);
     let actor = scheduled_actor(root);

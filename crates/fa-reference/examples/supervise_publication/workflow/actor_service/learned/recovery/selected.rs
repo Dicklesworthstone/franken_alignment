@@ -61,20 +61,25 @@ impl GovernedCursor {
         Cursor::begin(config, loaded).map(Self)
     }
 
-    pub(super) fn progress(&self) -> Progress { self.0.progress() }
+    pub(super) fn progress(&self) -> Progress {
+        self.0.progress()
+    }
 
     pub(super) fn advance(&mut self, done: usize) -> Result<Progress, JournalError> {
         self.0.advance(done)
     }
 
-    pub(super) fn into_original(self) -> Cursor { self.0 }
+    pub(super) fn into_original(self) -> Cursor {
+        self.0
+    }
 
     #[cfg(test)]
     pub(super) fn finish(self) -> Result<super::GovernedCustody, JournalError> {
         if matches!(&self.0, Cursor::Mediated(_) | Cursor::PredictiveMediated(_)) {
             return Err(fa_reference::Error::Incomplete.into());
         }
-        self.finish_with_topology().map(|((custody, _), governor)| (custody, governor))
+        self.finish_with_topology()
+            .map(|((custody, _), governor)| (custody, governor))
     }
 
     pub(super) fn finish_with_topology(self) -> Result<GovernedTopologyCustody, JournalError> {
@@ -102,7 +107,9 @@ pub(super) struct AbandonmentCursor<'a> {
 
 impl<'a> AbandonmentCursor<'a> {
     pub(super) fn begin(config: &Config, loaded: &'a Loaded) -> Result<Self, String> {
-        let anchor = loaded.recovery_anchor.as_ref()
+        let anchor = loaded
+            .recovery_anchor
+            .as_ref()
             .ok_or("learned abandonment requires an independent input history anchor")?;
         let checkpoint = super::super::topology::history(loaded)?
             .map(|history| {
@@ -117,13 +124,16 @@ impl<'a> AbandonmentCursor<'a> {
         Ok(Self { cursor, checkpoint })
     }
 
-    pub(super) fn progress(&self) -> Progress { self.cursor.progress() }
+    pub(super) fn progress(&self) -> Progress {
+        self.cursor.progress()
+    }
     pub(super) fn advance(&mut self, done: usize) -> Result<Progress, JournalError> {
         self.cursor.advance(done)
     }
-    pub(super) fn finish(self, request: FileAbandonRequest)
-        -> Result<FileAbandonedHistory, JournalError>
-    {
+    pub(super) fn finish(
+        self,
+        request: FileAbandonRequest,
+    ) -> Result<FileAbandonedHistory, JournalError> {
         macro_rules! finish {
             ($run:expr) => {
                 match self.checkpoint {
@@ -147,40 +157,65 @@ impl<'a> AbandonmentCursor<'a> {
 /// The native wrapper alone admits [] or one literal Fence/Time/Sweep suffix.
 pub(super) fn begin_receipt_checkpoint_repair(
     config: &Config, loaded: &Loaded, after: Option<u64>,
-) -> Result<fa_reference::action::consequence::delivery::persistent::observed::guarded::mediated::receipt::FileReceiptTopologyRecovery, String> {
+) -> Result<fa_reference::action::consequence::delivery::persistent::observed::guarded::mediated::receipt::FileReceiptTopologyRecovery, String>{
     let history = super::super::topology::history(loaded)?
         .ok_or("receipt checkpoint recovery requires an explicit v2 topology profile")?;
-    let saved = history.checkpoint()
+    let saved = history
+        .checkpoint()
         .ok_or("receipt checkpoint recovery cannot use manual source minima")?;
-    let anchor = loaded.recovery_anchor.as_ref()
+    let anchor = loaded
+        .recovery_anchor
+        .as_ref()
         .ok_or("receipt checkpoint recovery requires an independent input history anchor")?;
     if saved.history_anchor() != anchor {
         return Err("receipt checkpoint and input history anchor describe different cuts".into());
     }
-    let predictor = loaded.generation.required_pre_output_forecast()
+    let predictor = loaded
+        .generation
+        .required_pre_output_forecast()
         .map(|config| FileMediatedPredictor::Raw(config.clone()))
-        .or_else(|| loaded.generation.required_owned_pre_output_forecast()
-            .map(|config| FileMediatedPredictor::Owned(config.clone())));
+        .or_else(|| {
+            loaded
+                .generation
+                .required_owned_pre_output_forecast()
+                .map(|config| FileMediatedPredictor::Owned(config.clone()))
+        });
     match predictor {
         Some(prediction) => {
             let expected = FilePredictiveMediatedRequirements {
-                oversight: requirements(config, loaded), topology: history.requirement.clone(),
-                prediction, evaluation: None,
+                oversight: requirements(config, loaded),
+                topology: history.requirement.clone(),
+                prediction,
+                evaluation: None,
             };
             FileOversight::begin_open_predictive_mediated_guarded_anchored_with_learned_generation(
-                &config.store, config.profile.clone(), &expected, &loaded.generation, anchor)
-                .and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal()))
-                .and_then(|run| run.require_receipt_checkpoint(saved, loaded.request, after))
-                .map_err(debug)
+                &config.store,
+                config.profile.clone(),
+                &expected,
+                &loaded.generation,
+                anchor,
+            )
+            .and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal()))
+            .and_then(|run| run.require_receipt_checkpoint(saved, loaded.request, after))
+            .map_err(debug)
         }
         None => {
-            let expected = FileMediatedRequirements { oversight: requirements(config, loaded),
-                topology: history.requirement.clone(), prediction: None, evaluation: None };
+            let expected = FileMediatedRequirements {
+                oversight: requirements(config, loaded),
+                topology: history.requirement.clone(),
+                prediction: None,
+                evaluation: None,
+            };
             FileOversight::begin_open_mediated_guarded_anchored_with_learned_generation(
-                &config.store, config.profile.clone(), &expected, &loaded.generation, anchor)
-                .and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal()))
-                .and_then(|run| run.require_receipt_checkpoint(saved, loaded.request, after))
-                .map_err(debug)
+                &config.store,
+                config.profile.clone(),
+                &expected,
+                &loaded.generation,
+                anchor,
+            )
+            .and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal()))
+            .and_then(|run| run.require_receipt_checkpoint(saved, loaded.request, after))
+            .map_err(debug)
         }
     }
 }
@@ -190,9 +225,11 @@ impl Cursor {
         Self::begin_with_source_cut(config, loaded, SourceCut::Exact)
     }
 
-    fn begin_with_source_cut(config: &Config, loaded: &Loaded, source_cut: SourceCut)
-        -> Result<Self, String>
-    {
+    fn begin_with_source_cut(
+        config: &Config,
+        loaded: &Loaded,
+        source_cut: SourceCut,
+    ) -> Result<Self, String> {
         if let Some(history) = super::super::topology::history(loaded)? {
             let anchor = loaded
                 .recovery_anchor
@@ -305,23 +342,36 @@ impl Cursor {
             .map_err(debug)
     }
 
-
     /// Register capture before event zero on each ORIGINAL guarded cursor.
-    pub(super) fn require_request_proposal_investigation(self, request: u64,
-        scope: InterventionScope) -> Result<Self, JournalError>
-    {
+    pub(super) fn require_request_proposal_investigation(
+        self,
+        request: u64,
+        scope: InterventionScope,
+    ) -> Result<Self, JournalError> {
         match self {
-            Self::Plain(run) => run.require_request_proposal_investigation(request, scope).map(Self::Plain),
-            Self::Raw(run) => run.require_request_proposal_investigation(request, scope).map(Self::Raw),
-            Self::Owned(run) => run.require_request_proposal_investigation(request, scope).map(Self::Owned),
-            Self::Mediated(run) => run.require_request_proposal_investigation(request, scope).map(Self::Mediated),
-            Self::PredictiveMediated(run) => run.require_request_proposal_investigation(request, scope).map(Self::PredictiveMediated),
+            Self::Plain(run) => run
+                .require_request_proposal_investigation(request, scope)
+                .map(Self::Plain),
+            Self::Raw(run) => run
+                .require_request_proposal_investigation(request, scope)
+                .map(Self::Raw),
+            Self::Owned(run) => run
+                .require_request_proposal_investigation(request, scope)
+                .map(Self::Owned),
+            Self::Mediated(run) => run
+                .require_request_proposal_investigation(request, scope)
+                .map(Self::Mediated),
+            Self::PredictiveMediated(run) => run
+                .require_request_proposal_investigation(request, scope)
+                .map(Self::PredictiveMediated),
         }
     }
 
     /// Consume only an immutable investigation after complete expected guards.
     /// No recovery Fence, clock, cleanup, observer or live owner is issued.
-    pub(super) fn finish_proposal_investigation(self) -> Result<FileProposalInvestigation, JournalError> {
+    pub(super) fn finish_proposal_investigation(
+        self,
+    ) -> Result<FileProposalInvestigation, JournalError> {
         match self {
             Self::Plain(run) => run.finish_proposal_investigation(),
             Self::Raw(run) => run.finish_proposal_investigation(),
@@ -336,10 +386,13 @@ impl Cursor {
         self,
         candidate: fa_reference::action::consequence::gate::containment::session::policy::Policy,
         limits: fa_reference::action::consequence::policy_campaign::ReplayLimits,
-    ) -> Result<(
-        fa_reference::action::consequence::delivery::persistent::FileDeliverySnapshot,
-        fa_reference::action::consequence::policy_campaign::PolicyReplayReport,
-    ), JournalError> {
+    ) -> Result<
+        (
+            fa_reference::action::consequence::delivery::persistent::FileDeliverySnapshot,
+            fa_reference::action::consequence::policy_campaign::PolicyReplayReport,
+        ),
+        JournalError,
+    > {
         match self {
             Self::Plain(run) => run.finish_policy_replay(candidate, limits),
             Self::Raw(run) => run.finish_policy_replay(candidate, limits),
@@ -373,30 +426,56 @@ impl Cursor {
     /// this same original Ready cursor, before staging cleanup or any Fence.
     /// Topology maintenance retains the paired source-checkpoint successor;
     /// these queries never create a source observer or refresh its evidence.
-    pub(super) fn credential_preflight(&self, request: CredentialRequest)
-        -> Result<(FileCredentialStatus, Option<CredentialChangeReceipt>), JournalError>
-    {
+    pub(super) fn credential_preflight(
+        &self,
+        request: CredentialRequest,
+    ) -> Result<(FileCredentialStatus, Option<CredentialChangeReceipt>), JournalError> {
         let (status, receipt) = match self {
-            Self::Plain(run) => (run.credential_status()?, match request {
-                CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
-                CredentialRequest::Revoke(request) => run.check_credential_revocation(request)?,
-            }),
-            Self::Raw(run) => (run.credential_status()?, match request {
-                CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
-                CredentialRequest::Revoke(request) => run.check_credential_revocation(request)?,
-            }),
-            Self::Owned(run) => (run.credential_status()?, match request {
-                CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
-                CredentialRequest::Revoke(request) => run.check_credential_revocation(request)?,
-            }),
-            Self::Mediated(run) => (run.credential_status()?, match request {
-                CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
-                CredentialRequest::Revoke(request) => run.check_credential_revocation(request)?,
-            }),
-            Self::PredictiveMediated(run) => (run.credential_status()?, match request {
-                CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
-                CredentialRequest::Revoke(request) => run.check_credential_revocation(request)?,
-            }),
+            Self::Plain(run) => (
+                run.credential_status()?,
+                match request {
+                    CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
+                    CredentialRequest::Revoke(request) => {
+                        run.check_credential_revocation(request)?
+                    }
+                },
+            ),
+            Self::Raw(run) => (
+                run.credential_status()?,
+                match request {
+                    CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
+                    CredentialRequest::Revoke(request) => {
+                        run.check_credential_revocation(request)?
+                    }
+                },
+            ),
+            Self::Owned(run) => (
+                run.credential_status()?,
+                match request {
+                    CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
+                    CredentialRequest::Revoke(request) => {
+                        run.check_credential_revocation(request)?
+                    }
+                },
+            ),
+            Self::Mediated(run) => (
+                run.credential_status()?,
+                match request {
+                    CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
+                    CredentialRequest::Revoke(request) => {
+                        run.check_credential_revocation(request)?
+                    }
+                },
+            ),
+            Self::PredictiveMediated(run) => (
+                run.credential_status()?,
+                match request {
+                    CredentialRequest::Rotate(request) => run.check_credential_rotation(request)?,
+                    CredentialRequest::Revoke(request) => {
+                        run.check_credential_revocation(request)?
+                    }
+                },
+            ),
         };
         Ok((status.ok_or(fa_reference::Error::WrongState)?, receipt))
     }
@@ -461,8 +540,12 @@ impl Cursor {
         first_incident_sequence: u64,
     ) -> Result<TopologyCustody, JournalError> {
         match self {
-            Self::Plain(run) => Self::finish_plain_stream_reset(run, intent, first_incident_sequence),
-            Self::Owned(run) => Self::finish_owned_stream_reset(run, intent, first_incident_sequence),
+            Self::Plain(run) => {
+                Self::finish_plain_stream_reset(run, intent, first_incident_sequence)
+            }
+            Self::Owned(run) => {
+                Self::finish_owned_stream_reset(run, intent, first_incident_sequence)
+            }
             _ => Err(fa_reference::Error::Incomplete.into()),
         }
     }
@@ -484,67 +567,89 @@ impl Cursor {
         first_incident_sequence: u64,
     ) -> Result<TopologyCustody, JournalError> {
         let (host, roles) = run.finish_pending_stream_reset(intent, first_incident_sequence)?;
-        Ok(((host, roles.oversight.human, Some(roles.consistency_observer),
-            roles.oversight.identity_observer), None))
+        Ok((
+            (
+                host,
+                roles.oversight.human,
+                Some(roles.consistency_observer),
+                roles.oversight.identity_observer,
+            ),
+            None,
+        ))
     }
 
     fn finish_plain(run: FileGuardedLearnedRecovery) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok((((host, roles.human, None, roles.identity_observer), None), roles.policy_governor))
+        Ok((
+            ((host, roles.human, None, roles.identity_observer), None),
+            roles.policy_governor,
+        ))
     }
 
     fn finish_raw(run: FilePredictiveLearnedRecovery) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok(((
+        Ok((
             (
-                host,
-                roles.oversight.human,
-                Some(roles.consistency_observer),
-                roles.oversight.identity_observer,
+                (
+                    host,
+                    roles.oversight.human,
+                    Some(roles.consistency_observer),
+                    roles.oversight.identity_observer,
+                ),
+                None,
             ),
-            None,
-        ), roles.oversight.policy_governor))
+            roles.oversight.policy_governor,
+        ))
     }
 
     fn finish_owned(run: FileOwnedPredictiveRecovery) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok(((
+        Ok((
             (
-                host,
-                roles.oversight.human,
-                Some(roles.consistency_observer),
-                roles.oversight.identity_observer,
+                (
+                    host,
+                    roles.oversight.human,
+                    Some(roles.consistency_observer),
+                    roles.oversight.identity_observer,
+                ),
+                None,
             ),
-            None,
-        ), roles.oversight.policy_governor))
+            roles.oversight.policy_governor,
+        ))
     }
 
     fn finish_mediated(run: FileMediatedLearnedRecovery) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok(((
+        Ok((
             (
-                host,
-                roles.oversight.human,
-                roles.consistency_observer,
-                roles.oversight.identity_observer,
+                (
+                    host,
+                    roles.oversight.human,
+                    roles.consistency_observer,
+                    roles.oversight.identity_observer,
+                ),
+                Some(roles.topology_observer),
             ),
-            Some(roles.topology_observer),
-        ), roles.oversight.policy_governor))
+            roles.oversight.policy_governor,
+        ))
     }
 
     fn finish_predictive_mediated(
         run: FilePredictiveMediatedLearnedRecovery,
     ) -> Result<RecoveredRoles, JournalError> {
         let (host, roles) = run.finish()?;
-        Ok(((
+        Ok((
             (
-                host,
-                roles.oversight.human,
-                roles.consistency_observer,
-                roles.oversight.identity_observer,
+                (
+                    host,
+                    roles.oversight.human,
+                    roles.consistency_observer,
+                    roles.oversight.identity_observer,
+                ),
+                Some(roles.topology_observer),
             ),
-            Some(roles.topology_observer),
-        ), roles.oversight.policy_governor))
+            roles.oversight.policy_governor,
+        ))
     }
 
     pub(super) fn finish_receipt(
@@ -582,56 +687,112 @@ impl Cursor {
     /// The same complete guarded transaction, retaining its immutable history
     /// for independent custody without exposing a role or general owner.
     pub(super) fn finish_reconciled_receipt_with_history<F>(
-        self, request: u64, after: Option<u64>, clock: F,
+        self,
+        request: u64,
+        after: Option<u64>,
+        clock: F,
     ) -> Result<FileReconciledLearnedReceipt, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         match self {
             Self::Plain(run) => run.finish_reconciled_receipt_with_history(request, after, clock),
             Self::Raw(run) => run.finish_reconciled_receipt_with_history(request, after, clock),
             Self::Owned(run) => run.finish_reconciled_receipt_with_history(request, after, clock),
-            Self::Mediated(run) => run.finish_reconciled_receipt_with_history(request, after, clock),
-            Self::PredictiveMediated(run) => run.finish_reconciled_receipt_with_history(request, after, clock),
+            Self::Mediated(run) => {
+                run.finish_reconciled_receipt_with_history(request, after, clock)
+            }
+            Self::PredictiveMediated(run) => {
+                run.finish_reconciled_receipt_with_history(request, after, clock)
+            }
         }
     }
 
     /// Validate selected source custody on this same original replay before
     /// the trusted clock or any acknowledgment can run.
     pub(super) fn finish_reconciled_receipt_with_checkpoint<F>(
-        self, request: u64, after: Option<u64>, saved: &TopologyCheckpoint, clock: F,
+        self,
+        request: u64,
+        after: Option<u64>,
+        saved: &TopologyCheckpoint,
+        clock: F,
     ) -> Result<FileReconciledLearnedReceipt, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         match self {
-            Self::Plain(run) => run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock),
-            Self::Raw(run) => run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock),
-            Self::Owned(run) => run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock),
-            Self::Mediated(run) => run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock),
-            Self::PredictiveMediated(run) => run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock),
+            Self::Plain(run) => {
+                run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock)
+            }
+            Self::Raw(run) => {
+                run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock)
+            }
+            Self::Owned(run) => {
+                run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock)
+            }
+            Self::Mediated(run) => {
+                run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock)
+            }
+            Self::PredictiveMediated(run) => {
+                run.finish_reconciled_receipt_with_checkpoint(request, after, saved, clock)
+            }
         }
     }
 
     pub(super) fn finish_reconciled_receipt_port_with_history<F>(
-        self, request: u64, after: Option<u64>, clock: F,
+        self,
+        request: u64,
+        after: Option<u64>,
+        clock: F,
     ) -> Result<(FileLearnedReceiptActorPort, FileReconciledLearnedReceipt), JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         match self {
-            Self::Plain(run) => run.finish_reconciled_receipt_port_with_history(request, after, clock),
-            Self::Raw(run) => run.finish_reconciled_receipt_port_with_history(request, after, clock),
-            Self::Owned(run) => run.finish_reconciled_receipt_port_with_history(request, after, clock),
-            Self::Mediated(run) => run.finish_reconciled_receipt_port_with_history(request, after, clock),
-            Self::PredictiveMediated(run) => run.finish_reconciled_receipt_port_with_history(request, after, clock),
+            Self::Plain(run) => {
+                run.finish_reconciled_receipt_port_with_history(request, after, clock)
+            }
+            Self::Raw(run) => {
+                run.finish_reconciled_receipt_port_with_history(request, after, clock)
+            }
+            Self::Owned(run) => {
+                run.finish_reconciled_receipt_port_with_history(request, after, clock)
+            }
+            Self::Mediated(run) => {
+                run.finish_reconciled_receipt_port_with_history(request, after, clock)
+            }
+            Self::PredictiveMediated(run) => {
+                run.finish_reconciled_receipt_port_with_history(request, after, clock)
+            }
         }
     }
 
     pub(super) fn finish_reconciled_receipt_port_with_checkpoint<F>(
-        self, request: u64, after: Option<u64>, saved: &TopologyCheckpoint, clock: F,
+        self,
+        request: u64,
+        after: Option<u64>,
+        saved: &TopologyCheckpoint,
+        clock: F,
     ) -> Result<(FileLearnedReceiptActorPort, FileReconciledLearnedReceipt), JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         match self {
-            Self::Plain(run) => run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock),
-            Self::Raw(run) => run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock),
-            Self::Owned(run) => run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock),
-            Self::Mediated(run) => run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock),
-            Self::PredictiveMediated(run) => run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock),
+            Self::Plain(run) => {
+                run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock)
+            }
+            Self::Raw(run) => {
+                run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock)
+            }
+            Self::Owned(run) => {
+                run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock)
+            }
+            Self::Mediated(run) => {
+                run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock)
+            }
+            Self::PredictiveMediated(run) => {
+                run.finish_reconciled_receipt_port_with_checkpoint(request, after, saved, clock)
+            }
         }
     }
 
@@ -740,7 +901,7 @@ impl Cursor {
     #[cfg(target_os = "linux")]
     pub(super) fn into_recovery_stop(self, operation: u64)
         -> Result<fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError>
-    {
+{
         match self {
             Self::Plain(run) => run.into_recovery_stop(operation),
             Self::Raw(run) => run.into_recovery_stop(operation),

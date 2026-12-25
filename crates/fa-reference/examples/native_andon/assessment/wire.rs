@@ -70,9 +70,19 @@ impl AssessmentRequest {
         })
     }
 
-    pub(crate) fn binds_case(&self, round: u64, attempt: u64, policy: u64, congress: u64, root: [u8; 32]) -> bool {
-        self.round == round && self.attempt == attempt && self.policy == policy
-            && self.congress == congress && self.root == root
+    pub(crate) fn binds_case(
+        &self,
+        round: u64,
+        attempt: u64,
+        policy: u64,
+        congress: u64,
+        root: [u8; 32],
+    ) -> bool {
+        self.round == round
+            && self.attempt == attempt
+            && self.policy == policy
+            && self.congress == congress
+            && self.root == root
     }
 }
 

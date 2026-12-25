@@ -1,23 +1,12 @@
 //! Evaluated source-bound native text recovery over the original replay cursor.
 //! Independent history, guard and accounting contracts stay with one locked cut.
 pub mod mediated;
-pub use mediated::FileMediatedAndonGeneratedSourceRecovery;
-use crate::action::consequence::delivery::persistent::{
-    abandonment::FileAbandonRequest,
-    observed::guarded::recovery::FileAbandonedHistory,
-};
-use super::super::FileEvaluatedOversightRoles;
 use super::super::super::{
     FileOversight, FileOversightProfile, FileOversightRoles, JournalError,
     anchored::FileHistoryAnchor,
 };
+use super::super::FileEvaluatedOversightRoles;
 use super::FileAndonRecoveryRequirements;
-use crate::{Error, action::ElapsedTick};
-use crate::action::consequence::{
-    delivery::persistent::FileDeliverySnapshot,
-    gate::containment::session::policy::Policy,
-    policy_campaign::{PolicyReplayReport, ReplayLimits},
-};
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
     text::TextGenerationRequest, tokenizer::ByteBpe,
 };
@@ -28,11 +17,21 @@ use crate::action::consequence::delivery::persistent::observed::{
     shutdown::recovery::FileAdmissionStoppedHistory,
     stream::generated::checked::source::{
         FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
-        FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedHistory,
-        GeneratedSourceProfile, GeneratedSourcePublication,
+        FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedHistory, GeneratedSourceProfile,
+        GeneratedSourcePublication,
     },
 };
+use crate::action::consequence::delivery::persistent::{
+    abandonment::FileAbandonRequest, observed::guarded::recovery::FileAbandonedHistory,
+};
 use crate::action::consequence::oversight::credibility::EvaluationProtocol;
+use crate::action::consequence::{
+    delivery::persistent::FileDeliverySnapshot,
+    gate::containment::session::policy::Policy,
+    policy_campaign::{PolicyReplayReport, ReplayLimits},
+};
+use crate::{Error, action::ElapsedTick};
+pub use mediated::FileMediatedAndonGeneratedSourceRecovery;
 use std::{fmt, path::Path};
 
 /// One original generated-source replay, sealed with the complete independently
@@ -202,7 +201,6 @@ impl FileAndonGeneratedSourceRecovery {
         Ok(())
     }
 
-
     /// Reconcile the original native Message or Finish through one acknowledged
     /// Fence/Time/Sweep, then release only immutable receipt/history custody.
     /// The selected anchor must cover the entire current cut. Exact recipe,
@@ -222,7 +220,12 @@ impl FileAndonGeneratedSourceRecovery {
     {
         self.check_ready()?;
         self.inner.finish_unmediated_receipt(
-            request, generation, expected, finish_after, false, clock,
+            request,
+            generation,
+            expected,
+            finish_after,
+            false,
+            clock,
         )
     }
 
@@ -246,7 +249,12 @@ impl FileAndonGeneratedSourceRecovery {
     {
         self.check_ready()?;
         self.inner.finish_unmediated_receipt(
-            request, generation, expected, finish_after, true, clock,
+            request,
+            generation,
+            expected,
+            finish_after,
+            true,
+            clock,
         )
     }
 
@@ -300,7 +308,8 @@ impl FileAndonGeneratedSourceRecovery {
         expected: &TextGenerationRequest,
     ) -> Result<(), JournalError> {
         self.check_ready()?;
-        self.inner.recorded_finish(after_request, request, generation, expected)
+        self.inner
+            .recorded_finish(after_request, request, generation, expected)
     }
 
     /// Publish exactly the original recovery Fence over the already verified
@@ -342,7 +351,7 @@ impl FileAndonGeneratedSourceRecovery {
     ) -> Result<
         crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop,
         JournalError,
-    > {
+    >{
         self.check_ready()?;
         self.inner.into_recovery_stop(operation)
     }

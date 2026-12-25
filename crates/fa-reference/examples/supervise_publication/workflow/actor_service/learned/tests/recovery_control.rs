@@ -26,7 +26,8 @@ fn prepared(mode: Option<bool>) -> Case {
     }
     evidence(&root, &config, 1, true, false);
     let loaded = recipe::load(&path, &config, true).unwrap();
-    let (host, reviewer, observer, _identity) = recovery::create_selected(&config, &loaded).unwrap();
+    let (host, reviewer, observer, _identity) =
+        recovery::create_selected(&config, &loaded).unwrap();
     let mut forecast = observer.map(|observer| prediction::Session::new(loaded.request, observer));
     let (port, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
     let mut driver = FileSupervisedDriver::new(supervisor);
@@ -179,8 +180,17 @@ fn live_deadline_cancels_before_open_every_event_and_ready_without_changing_the_
         }
         let limit = deadline();
         let mut calls = 0;
-        let (host, _human, observer, _identity) = recovery::open_selected_live(&case.config, &case.loaded,
-            &mut control, &limit, &mut || { calls += 1; ElapsedTick(1000) }).unwrap();
+        let (host, _human, observer, _identity) = recovery::open_selected_live(
+            &case.config,
+            &case.loaded,
+            &mut control,
+            &limit,
+            &mut || {
+                calls += 1;
+                ElapsedTick(1000)
+            },
+        )
+        .unwrap();
         assert_eq!(calls, total + 2);
         recovered(&case, &host, observer.is_some(), total);
         assert_ne!(
@@ -219,9 +229,17 @@ fn authenticated_connection_alone_at_every_live_cut_cannot_acknowledge_stop() {
                     }
                     // The first protocol checkpoint expires before the offer.
                     // A connected peer has made no explicit Stop request.
-                    if cut == total + 2 { limit.logical } else { ElapsedTick(1000) }
-                });
-            assert_eq!(result.err().as_deref(), Some("one-shot workflow deadline reached"));
+                    if cut == total + 2 {
+                        limit.logical
+                    } else {
+                        ElapsedTick(1000)
+                    }
+                },
+            );
+            assert_eq!(
+                result.err().as_deref(),
+                Some("one-shot workflow deadline reached")
+            );
             assert_eq!(calls, total + 3);
             assert!(control.recovery_application().is_none());
             assert_eq!(files(&case.config.store), original);
@@ -232,9 +250,21 @@ fn authenticated_connection_alone_at_every_live_cut_cannot_acknowledge_stop() {
             // The failed original session remains terminal. Retrying this
             // Control cannot renew its budget or start an ordinary live fence.
             let mut retry_calls = 0;
-            assert_eq!(recovery::open_selected_live(&case.config, &case.loaded, &mut control,
-                &limit, &mut || { retry_calls += 1; ElapsedTick(1000) }).err().as_deref(),
-                Some("one-shot workflow deadline reached"));
+            assert_eq!(
+                recovery::open_selected_live(
+                    &case.config,
+                    &case.loaded,
+                    &mut control,
+                    &limit,
+                    &mut || {
+                        retry_calls += 1;
+                        ElapsedTick(1000)
+                    }
+                )
+                .err()
+                .as_deref(),
+                Some("one-shot workflow deadline reached")
+            );
             assert_eq!(retry_calls, 1);
             assert!(control.recovery_application().is_none());
             assert_eq!(files(&case.config.store), original);
@@ -244,8 +274,14 @@ fn authenticated_connection_alone_at_every_live_cut_cannot_acknowledge_stop() {
         // Same history and admitted policy without a peer reaches exactly the
         // original recovery fence and can issue its distinct native roles.
         let mut control = Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
-        let (host, _human, observer, _identity) = recovery::open_selected_live(&case.config, &case.loaded,
-            &mut control, &deadline(), &mut || ElapsedTick(1000)).unwrap();
+        let (host, _human, observer, _identity) = recovery::open_selected_live(
+            &case.config,
+            &case.loaded,
+            &mut control,
+            &deadline(),
+            &mut || ElapsedTick(1000),
+        )
+        .unwrap();
         recovered(&case, &host, observer.is_some(), total);
     }
 }
@@ -262,8 +298,17 @@ fn rejected_process_credentials_cannot_cancel_live_replay_or_receive_protocol_by
         let mut control = Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
         let mut client = UnixStream::connect(socket_path(&peers, case.loaded.request)).unwrap();
         let mut calls = 0;
-        let (host, _human, observer, _identity) = recovery::open_selected_live(&case.config, &case.loaded,
-            &mut control, &deadline(), &mut || { calls += 1; ElapsedTick(1000) }).unwrap();
+        let (host, _human, observer, _identity) = recovery::open_selected_live(
+            &case.config,
+            &case.loaded,
+            &mut control,
+            &deadline(),
+            &mut || {
+                calls += 1;
+                ElapsedTick(1000)
+            },
+        )
+        .unwrap();
         assert_eq!(calls, total + 2);
         client.set_nonblocking(true).unwrap();
         assert_eq!(client.read(&mut [0; 1]).unwrap(), 0);
@@ -297,19 +342,31 @@ fn continuation_entry_uses_live_recovery_before_request_checks_or_a_fence() {
             let mut client = None;
             let result = run(config, loaded, &peers, true, || {
                 calls += 1;
-                if calls == 1 { return ElapsedTick(1000); }
+                if calls == 1 {
+                    return ElapsedTick(1000);
+                }
                 // The real --continue-generation route establishes its
                 // deadline/socket before the live pre-open recovery checkpoint.
                 if calls == 2 {
-                    if connect { client = Some(UnixStream::connect(&socket).unwrap()); }
-                    else { return expiry; }
+                    if connect {
+                        client = Some(UnixStream::connect(&socket).unwrap());
+                    } else {
+                        return expiry;
+                    }
                 }
                 assert!(connect && calls <= total + 4);
                 // Silence survives full original replay but is never consent.
                 // Expire at the first protocol checkpoint, before its offer.
-                if calls == total + 4 { expiry } else { ElapsedTick(1000) }
+                if calls == total + 4 {
+                    expiry
+                } else {
+                    ElapsedTick(1000)
+                }
             });
-            assert_eq!(result.err().as_deref(), Some("one-shot workflow deadline reached"));
+            assert_eq!(
+                result.err().as_deref(),
+                Some("one-shot workflow deadline reached")
+            );
             assert_eq!(calls, if connect { total + 4 } else { 2 });
             assert_eq!(files(&store), original);
             assert!(!socket.exists());

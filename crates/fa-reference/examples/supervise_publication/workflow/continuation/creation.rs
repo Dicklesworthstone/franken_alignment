@@ -1,8 +1,10 @@
 //! Create once, publish through the existing review workflow, retain first custody.
 //! This explicit creation route never opens an existing store or recovers keys.
-use super::{Config, Continuation, Deadline, ElapsedTick, FileOversight, PeerProfile,
-    PublicationProfile, RecoveryReserve, RunResult, combine_failure, debug, from_recovered,
-    from_recovered_with_topology_retaining, plus};
+use super::{
+    Config, Continuation, Deadline, ElapsedTick, FileOversight, PeerProfile, PublicationProfile,
+    RecoveryReserve, RunResult, combine_failure, debug, from_recovered,
+    from_recovered_with_topology_retaining, plus,
+};
 use crate::recover_stop::guarded::CreationOutput;
 use fa_reference::action::consequence::oversight::actor_wire::{
     Command, MAX_FRAME_BYTES, decode_command,
@@ -13,12 +15,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[path = "creation/topology.rs"] pub(crate) mod topology;
+#[path = "creation/topology.rs"]
+pub(crate) mod topology;
 
 #[cfg(test)]
-#[path = "creation/topology_tests.rs"] mod topology_tests;
+#[path = "creation/checked_topology_tests.rs"]
+mod checked_topology_tests;
 #[cfg(test)]
-#[path = "creation/checked_topology_tests.rs"] mod checked_topology_tests;
+#[path = "creation/topology_tests.rs"]
+mod topology_tests;
 
 pub(crate) struct Creation<'a> {
     pub document: &'a [u8],
@@ -28,13 +33,21 @@ pub(crate) struct Creation<'a> {
 }
 
 pub(crate) fn run<F>(config: Config, creation: Creation<'_>, time: F) -> Result<RunResult, String>
-where F: FnMut() -> ElapsedTick {
+where
+    F: FnMut() -> ElapsedTick,
+{
     run_selected(config, creation, None, time)
 }
 
-fn run_selected<F>(config: Config, creation: Creation<'_>, selection: Option<topology::Selection>,
-    mut time: F) -> Result<RunResult, String>
-where F: FnMut() -> ElapsedTick {
+fn run_selected<F>(
+    config: Config,
+    creation: Creation<'_>,
+    selection: Option<topology::Selection>,
+    mut time: F,
+) -> Result<RunResult, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
     let started = Instant::now();
     let Creation {
         document,
@@ -52,24 +65,54 @@ where F: FnMut() -> ElapsedTick {
     // The native mediated bootstrap supports plain witnesses, not the stronger
     // feed/snapshot/joint profiles. Never project those to their limits alone.
     let topology_publication = if selection.is_some() {
-        publication.map(PublicationProfile::simple_limits).transpose()?
-    } else { None };
-    if let Some(peers) = peers { peers.check_host(&config)?; }
+        publication
+            .map(PublicationProfile::simple_limits)
+            .transpose()?
+    } else {
+        None
+    };
+    if let Some(peers) = peers {
+        peers.check_host(&config)?;
+    }
     // No store, source, helper or reviewer side effect precedes custody admission.
     let output = CreationOutput::admit(&config, output)?;
     let start = time();
     let runtime_deadline = plus(start, config.timing.runtime_ms)?;
-    let deadline = Deadline { logical: proposal.deadline.min(runtime_deadline), started,
-        wall: Duration::from_millis(config.timing.runtime_ms) };
+    let deadline = Deadline {
+        logical: proposal.deadline.min(runtime_deadline),
+        started,
+        wall: Duration::from_millis(config.timing.runtime_ms),
+    };
     deadline.check(start)?;
     if let Some(selection) = selection {
         let mut prepared = selection.prepare(&config, &mut || deadline.check(time()))?;
         let checkpoint_output = prepared.take_output();
         let (host, reviewer, topology) = prepared.create(&config, topology_publication)?;
-        return from_recovered_with_topology_retaining(config, host, reviewer, Continuation {
-            document, request, proposal, peers, publication, credibility: None, runtime_deadline, started,
-        }, Some(topology), time, |host, topology| super::checkpoint::combine(
-            output.retain(host), checkpoint_output.as_ref().map_or(Ok(()), |output| output.retain(host, topology))));
+        return from_recovered_with_topology_retaining(
+            config,
+            host,
+            reviewer,
+            Continuation {
+                document,
+                request,
+                proposal,
+                peers,
+                publication,
+                credibility: None,
+                runtime_deadline,
+                started,
+            },
+            Some(topology),
+            time,
+            |host, topology| {
+                super::checkpoint::combine(
+                    output.retain(host),
+                    checkpoint_output
+                        .as_ref()
+                        .map_or(Ok(()), |output| output.retain(host, topology)),
+                )
+            },
+        );
     }
     let (mut host, reviewer) = match publication {
         Some(profile) => profile.create(&config.store, config.profile.clone()),
@@ -124,8 +167,12 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
         .transpose()?;
     let peers = peers.map(PeerProfile::read).transpose()?;
     let selection = topology.map(topology::Selection::read).transpose()?;
-    let creation = Creation { document: &document, output,
-        peers: peers.as_ref(), publication: publication.as_ref() };
+    let creation = Creation {
+        document: &document,
+        output,
+        peers: peers.as_ref(),
+        publication: publication.as_ref(),
+    };
     let result = match selection {
         Some(selection) => run_selected(config, creation, Some(selection), crate::workflow::clock)?,
         None => run(config, creation, crate::workflow::clock)?,
@@ -142,7 +189,9 @@ fn arguments(args: &[String]) -> Result<(&Path, Option<&Path>, bool, Option<&Pat
         _ => return Err(USAGE.into()),
     };
     let offset = if checked { 4 } else { 3 };
-    if ![offset + 2, offset + 4, offset + 6].contains(&args.len()) { return Err(USAGE.into()); }
+    if ![offset + 2, offset + 4, offset + 6].contains(&args.len()) {
+        return Err(USAGE.into());
+    }
     let mut output = None;
     let mut peers = None;
     let mut topology = None;

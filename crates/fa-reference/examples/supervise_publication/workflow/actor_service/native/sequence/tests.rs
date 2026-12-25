@@ -48,24 +48,24 @@ mod fixture {
 }
 use fixture::{Root, inputs, profiles};
 
-#[path = "tests/mediated.rs"]
-mod mediated_tests;
+#[path = "tests/andon.rs"]
+mod andon_tests;
 #[path = "tests/checked.rs"]
 mod checked;
-#[path = "tests/recovery.rs"]
-mod recovery_tests;
 #[path = "tests/continuation.rs"]
 mod continuation_tests;
+#[path = "tests/governor.rs"]
+mod governor_tests;
+#[path = "tests/mediated.rs"]
+mod mediated_tests;
 #[path = "tests/operator.rs"]
 mod operator_tests;
 #[path = "tests/precheck.rs"]
 mod precheck_tests;
 #[path = "tests/qualification.rs"]
 mod qualification_tests;
-#[path = "tests/governor.rs"]
-mod governor_tests;
-#[path = "tests/andon.rs"]
-mod andon_tests;
+#[path = "tests/recovery.rs"]
+mod recovery_tests;
 #[path = "tests/stream_reset.rs"]
 mod stream_reset;
 

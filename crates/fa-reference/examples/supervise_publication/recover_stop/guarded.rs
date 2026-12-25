@@ -1,11 +1,14 @@
 //! Offline guarded source-publication recovery using the original sealed cursor.
 //! The profile supplies independent floors/custody; CONFIG supplies exact policy
 //! and source identity. No current evidence, helper or reviewer is opened.
-#[path = "guarded/profile.rs"] mod profile;
-#[path = "guarded/recovery.rs"] mod recovery;
-#[path = "guarded/phases.rs"] pub(super) mod phases;
-#[path = "guarded/abandonment.rs"] pub(crate) mod abandonment;
-pub(crate) use profile::{CreationOutput, Custody, Profile, ResumeProfile, SubmitProfile};
+#[path = "guarded/abandonment.rs"]
+pub(crate) mod abandonment;
+#[path = "guarded/phases.rs"]
+pub(super) mod phases;
+#[path = "guarded/profile.rs"]
+mod profile;
+#[path = "guarded/recovery.rs"]
+mod recovery;
 use super::{Config, debug, report};
 use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::delivery::persistent::{
@@ -15,6 +18,7 @@ use fa_reference::action::consequence::delivery::persistent::{
         guarded::{FileGuardSet, FileRecoveryRequirements, recovery::FileGuardedRecoveryStatus},
     },
 };
+pub(crate) use profile::{CreationOutput, Custody, Profile, ResumeProfile, SubmitProfile};
 use std::{
     io::Write,
     time::{Duration, Instant},
@@ -84,9 +88,15 @@ where
     // so a completed receipt still skips the clock and these extra checkpoints.
     let mut timed_out = false;
     let history = recovery.finish_stopped_with_anchor(request, || {
-        if checkpoint().is_err() { timed_out = true; return Err(JournalError::Unavailable); }
+        if checkpoint().is_err() {
+            timed_out = true;
+            return Err(JournalError::Unavailable);
+        }
         let tick = clock();
-        if checkpoint().is_err() { timed_out = true; return Err(JournalError::Unavailable); }
+        if checkpoint().is_err() {
+            timed_out = true;
+            return Err(JournalError::Unavailable);
+        }
         Ok(tick)
     });
     if timed_out {
@@ -108,10 +118,11 @@ where
 
 // Both combined recovery and the independently selected phases retain this
 // exact custody, guard inventory, policy, topology and reserve admission.
-fn prepare_recovery(config: &Config, profile: &Profile,
-    checkpoint: &mut impl FnMut() -> Result<(), String>)
-    -> Result<(recovery::Recovery, Custody), String>
-{
+fn prepare_recovery(
+    config: &Config,
+    profile: &Profile,
+    checkpoint: &mut impl FnMut() -> Result<(), String>,
+) -> Result<(recovery::Recovery, Custody), String> {
     checkpoint()?;
     let custody = profile.admit(config)?;
     checkpoint()?;
@@ -120,9 +131,17 @@ fn prepare_recovery(config: &Config, profile: &Profile,
     // v2 adds independently supplied initial/current topology and availability;
     // no optional prediction, evaluation or numerical profile is inferred.
     let expected = FileRecoveryRequirements {
-        guards: FileGuardSet { stream: None, decoder: None, decoder_stop: None,
-            source: Some(config.source_policy), identity: None, campaigns: None, credential: None },
-        effective_policy: config.profile.delivery.policy.clone(), credential_epoch: None,
+        guards: FileGuardSet {
+            stream: None,
+            decoder: None,
+            decoder_stop: None,
+            source: Some(config.source_policy),
+            identity: None,
+            campaigns: None,
+            credential: None,
+        },
+        effective_policy: config.profile.delivery.policy.clone(),
+        credential_epoch: None,
         minimum: profile.minimum(),
     };
     let recovery = recovery::Recovery::begin(config, expected, topology, custody.anchor())

@@ -2,8 +2,10 @@
 //! Archives use the existing private format and exclusive durable writer. They
 //! are not actor references, fresh observations, permits or authenticated heads.
 
-use super::{Config, FileOversight, FileSupervisedDriver, PeerProfile, Profile, exact_precheck, operator};
 use super::super::learned::anchors as archive;
+use super::{
+    Config, FileOversight, FileSupervisedDriver, PeerProfile, Profile, exact_precheck, operator,
+};
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor;
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
@@ -20,7 +22,10 @@ pub(super) struct Options {
 /// Validate the entire opted-in grammar before removing either custody option.
 /// Existing mode parsers still validate their own values and supported pairs.
 pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Options), String> {
-    if !args.iter().any(|arg| matches!(arg.as_str(), "--history-anchor" | "--retain-history-anchor")) {
+    if !args
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "--history-anchor" | "--retain-history-anchor"))
+    {
         return Ok((args.to_vec(), Options::default()));
     }
     let (open, positional) = match args.first().map(String::as_str) {
@@ -32,7 +37,9 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Options), St
     };
     if args.len() < positional + 4
         || (args.len() - positional) % 2 != 0
-        || args[1..positional].iter().any(|arg| arg.is_empty() || arg.starts_with("--"))
+        || args[1..positional]
+            .iter()
+            .any(|arg| arg.is_empty() || arg.starts_with("--"))
     {
         return Err(USAGE.into());
     }
@@ -72,7 +79,9 @@ fn path(value: &str) -> Result<PathBuf, String> {
     let path = Path::new(value);
     if value.is_empty()
         || value.contains('\0')
-        || path.components().any(|part| matches!(part, Component::ParentDir))
+        || path
+            .components()
+            .any(|part| matches!(part, Component::ParentDir))
         || path.file_name().is_none()
     {
         return Err(USAGE.into());
@@ -88,9 +97,14 @@ pub(super) struct Selection {
 
 impl Options {
     /// Resident manifests use the same strict paths and admission machinery.
-    pub(super) fn from_paths(input: Option<String>, output: Option<String>) -> Result<Self, String> {
+    pub(super) fn from_paths(
+        input: Option<String>,
+        output: Option<String>,
+    ) -> Result<Self, String> {
         let selected = |value: String| {
-            if value.starts_with("--") { return Err(USAGE.into()); }
+            if value.starts_with("--") {
+                return Err(USAGE.into());
+            }
             path(&value)
         };
         Ok(Self {
@@ -117,7 +131,11 @@ impl Options {
         // Import exactly the independently selected archive, never today's
         // authority journal as a replacement for a missing or malformed input.
         let input = self.input.as_deref().map(archive::load).transpose()?;
-        Ok(Some(Selection { input, input_path, output }))
+        Ok(Some(Selection {
+            input,
+            input_path,
+            output,
+        }))
     }
 }
 
@@ -135,16 +153,27 @@ fn require_new(path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(super::debug(error)),
-        Ok(_) => Err("retained native history requires a NEW file; an existing archive is never replaced".into()),
+        Ok(_) => Err(
+            "retained native history requires a NEW file; an existing archive is never replaced"
+                .into(),
+        ),
     }
 }
 
 impl Selection {
-    pub(super) fn input(&self) -> Option<&FileHistoryAnchor> { self.input.as_ref() }
-    pub(super) fn output(&self) -> Option<&Path> { self.output.as_deref() }
+    pub(super) fn input(&self) -> Option<&FileHistoryAnchor> {
+        self.input.as_ref()
+    }
+    pub(super) fn output(&self) -> Option<&Path> {
+        self.output.as_deref()
+    }
 
     pub(super) fn custody_paths(&self) -> Vec<&Path> {
-        self.input_path.iter().chain(&self.output).map(PathBuf::as_path).collect()
+        self.input_path
+            .iter()
+            .chain(&self.output)
+            .map(PathBuf::as_path)
+            .collect()
     }
 
     /// Recheck direct callers and every future sequence endpoint before clocks
@@ -190,10 +219,15 @@ impl Selection {
     pub(super) fn check_files(&self, forbidden: &[PathBuf]) -> Result<(), String> {
         for forbidden in forbidden {
             let forbidden = operator::resolve(forbidden)?;
-            if self.input_path.iter().chain(&self.output).any(|archive| {
-                archive.starts_with(&forbidden) || forbidden.starts_with(archive)
-            }) {
-                return Err("native history archive aliases a selected input or transport endpoint".into());
+            if self
+                .input_path
+                .iter()
+                .chain(&self.output)
+                .any(|archive| archive.starts_with(&forbidden) || forbidden.starts_with(archive))
+            {
+                return Err(
+                    "native history archive aliases a selected input or transport endpoint".into(),
+                );
             }
         }
         Ok(())
@@ -201,17 +235,26 @@ impl Selection {
 
     /// Capture only the exact acknowledged healthy owner. Advancing an old
     /// selected prefix never permits replacing a stronger independent archive.
-    pub(super) fn capture(&self, host: &FileOversight) -> Result<Option<FileHistoryAnchor>, String> {
+    pub(super) fn capture(
+        &self,
+        host: &FileOversight,
+    ) -> Result<Option<FileHistoryAnchor>, String> {
         if self.output.is_none() {
             return Ok(None);
         }
         match &self.input {
             Some(previous) => host.history_anchor_after(previous),
             None => host.history_anchor(),
-        }.map(Some).map_err(super::debug)
+        }
+        .map(Some)
+        .map_err(super::debug)
     }
 
-    pub(super) fn retain<T>(&self, host: &FileOversight, result: Result<T, String>) -> Result<T, String> {
+    pub(super) fn retain<T>(
+        &self,
+        host: &FileOversight,
+        result: Result<T, String>,
+    ) -> Result<T, String> {
         self.finish_capture(self.capture(host), result)
     }
 
@@ -223,7 +266,10 @@ impl Selection {
         if self.output.is_none() {
             return result;
         }
-        let capture = driver.supervisor().host().map_err(super::debug)
+        let capture = driver
+            .supervisor()
+            .host()
+            .map_err(super::debug)
             .and_then(|host| self.capture(&host));
         self.finish_capture(capture, result)
     }
@@ -243,7 +289,9 @@ impl Selection {
         match retained {
             Ok(()) => result,
             Err(error) => {
-                let error = format!("native history retention failed: {error}; no effect retry was sent; retain the previous archive and select a new output path");
+                let error = format!(
+                    "native history retention failed: {error}; no effect retry was sent; retain the previous archive and select a new output path"
+                );
                 Err(match result {
                     Ok(_) => error,
                     Err(original) => format!("{original}; {error}"),

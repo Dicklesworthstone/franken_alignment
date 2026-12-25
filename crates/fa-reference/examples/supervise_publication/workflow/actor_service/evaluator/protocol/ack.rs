@@ -6,7 +6,10 @@ use std::collections::BTreeMap;
 
 pub(crate) const RESPONSE_BYTES: usize = 24 * 1024;
 
-pub(crate) fn decode_request(parsed: &Json, expected_audience: &Json) -> Result<AssessmentRequest, String> {
+pub(crate) fn decode_request(
+    parsed: &Json,
+    expected_audience: &Json,
+) -> Result<AssessmentRequest, String> {
     let root = fields(parsed, &["schema_version", "audience", "assessment_hex"])?;
     expected(root, "schema_version", "fa.native-evaluator-request/1")?;
     if root["audience"] != *expected_audience {
@@ -61,7 +64,11 @@ impl Outcome {
     }
 }
 
-pub(crate) fn validate_parsed(expected_request: &Json, assessment: &AssessmentRequest, value: &Json) -> Result<Outcome, String> {
+pub(crate) fn validate_parsed(
+    expected_request: &Json,
+    assessment: &AssessmentRequest,
+    value: &Json,
+) -> Result<Outcome, String> {
     let root = fields(
         value,
         &["schema_version", "request", "status", "before", "after"],
@@ -131,7 +138,10 @@ pub(crate) fn parse(bytes: &[u8], maximum: usize) -> Result<Json, String> {
     .map_err(debug)
 }
 
-pub(crate) fn fields<'a>(value: &'a Json, keys: &[&str]) -> Result<&'a BTreeMap<String, Json>, String> {
+pub(crate) fn fields<'a>(
+    value: &'a Json,
+    keys: &[&str],
+) -> Result<&'a BTreeMap<String, Json>, String> {
     let fields = value.as_object().ok_or("expected live evaluator object")?;
     if fields.len() != keys.len() || keys.iter().any(|key| !fields.contains_key(*key)) {
         return Err("missing or unsupported live evaluator field".into());
@@ -139,7 +149,11 @@ pub(crate) fn fields<'a>(value: &'a Json, keys: &[&str]) -> Result<&'a BTreeMap<
     Ok(fields)
 }
 
-pub(crate) fn expected(fields: &BTreeMap<String, Json>, key: &str, value: &str) -> Result<(), String> {
+pub(crate) fn expected(
+    fields: &BTreeMap<String, Json>,
+    key: &str,
+    value: &str,
+) -> Result<(), String> {
     if fields[key].as_str() == Some(value) {
         Ok(())
     } else {
@@ -160,7 +174,11 @@ pub(crate) fn decimal(value: &Json) -> Result<u64, String> {
     text.parse().map_err(debug)
 }
 
-pub(crate) fn audience(scope: fa_reference::action::Scope, deployment: u64, evaluator: u64) -> String {
+pub(crate) fn audience(
+    scope: fa_reference::action::Scope,
+    deployment: u64,
+    evaluator: u64,
+) -> String {
     format!(
         "{{\"tenant\":{},\"principal\":{},\"run\":{},\"branch\":{},\"authority\":{},\"deployment\":{},\"evaluator\":{}}}",
         scope.tenant,

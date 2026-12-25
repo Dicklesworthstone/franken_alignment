@@ -1,23 +1,29 @@
 //! Cooperative learned recovery with the original complete guard/role contract.
 //! The inner candidate, original reset and sole persistence boundary stay sealed.
-mod stream_control;
 mod policy_promotion;
-use crate::action::consequence::delivery::credential_broker::{
-    CredentialChangeReceipt, CredentialRotationRequest, CredentialRevocationRequest,
+mod stream_control;
+use super::super::decoder::learned::{
+    FileLearnedConfig, FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus,
+    checkpoint::FileLearnedResetIntent,
 };
-use crate::action::consequence::delivery::persistent::observed::credential::FileCredentialStatus;
-use super::super::{BaseEvent, Event};
-use super::{FileOversight, FileOversightProfile, FileOversightRoles, FileRecoveryRequirements,
-    JournalError, anchored::FileHistoryAnchor, learned::check_profile};
-use super::super::decoder::learned::{FileLearnedConfig, FileLearnedRecovery,
-    FileLearnedRecoveryProgress, FileLearnedRecoveryStatus, checkpoint::FileLearnedResetIntent};
-use crate::Error;
-use crate::action::consequence::oversight::actor::{ActorOutcome, Knowledge};
+use super::super::shutdown::recovery::{
+    FileAdmissionStoppedHistory, FileStoppedHistory, FileStoppedRecovery,
+};
 use super::super::stream::FileStreamProposal;
+use super::super::{BaseEvent, Event};
+use super::{
+    FileOversight, FileOversightProfile, FileOversightRoles, FileRecoveryRequirements,
+    JournalError, anchored::FileHistoryAnchor, learned::check_profile,
+};
+use crate::Error;
 use crate::action::ElapsedTick;
-use super::super::shutdown::recovery::{FileAdmissionStoppedHistory, FileStoppedHistory, FileStoppedRecovery};
 use crate::action::consequence::delivery::StopRequest;
+use crate::action::consequence::delivery::credential_broker::{
+    CredentialChangeReceipt, CredentialRevocationRequest, CredentialRotationRequest,
+};
 use crate::action::consequence::delivery::persistent::RecoveryReserve;
+use crate::action::consequence::delivery::persistent::observed::credential::FileCredentialStatus;
+use crate::action::consequence::oversight::actor::{ActorOutcome, Knowledge};
 use std::fmt;
 use std::path::Path;
 
@@ -99,17 +105,16 @@ fn begin(
 impl FileGuardedLearnedRecovery {
     // Sealed fleet composition: framing is inspected before event zero, while
     // extraction requires this wrapper's COMPLETE independent Ready checks.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn shutdown_history(&self)
-        -> (&FileOversightProfile, &[Event], &Path, usize)
-    {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn shutdown_history(
+        &self,
+    ) -> (&FileOversightProfile, &[Event], &Path, usize) {
         self.inner.shutdown_history()
     }
 
     pub(in crate::action::consequence::delivery::persistent::observed)
     fn into_shutdown_terminal(self)
         -> Result<crate::action::consequence::delivery::persistent::observed::shutdown::recovery::FileStopRecovery, JournalError>
-    {
+{
         self.check_ready()?;
         self.inner.into_terminal()
     }
@@ -118,11 +123,14 @@ impl FileGuardedLearnedRecovery {
     /// diagnosis before any replay. The same exclusive recovery lock, numerical
     /// recipe and independent guard requirements remain held; no new admission
     /// or fictional proposal is created for a request that was not admitted.
-    pub fn require_request_proposal_investigation(mut self, request: u64,
-        scope: crate::action::consequence::experiment::InterventionScope)
-        -> Result<Self, JournalError>
-    {
-        self.inner = self.inner.require_request_proposal_investigation(request, scope)?;
+    pub fn require_request_proposal_investigation(
+        mut self,
+        request: u64,
+        scope: crate::action::consequence::experiment::InterventionScope,
+    ) -> Result<Self, JournalError> {
+        self.inner = self
+            .inner
+            .require_request_proposal_investigation(request, scope)?;
         Ok(self)
     }
 
@@ -132,7 +140,7 @@ impl FileGuardedLearnedRecovery {
     /// cleanup, clock, fence, effect or live owner.
     pub fn finish_proposal_investigation(self)
         -> Result<crate::action::consequence::delivery::persistent::observed::guarded::investigation::FileProposalInvestigation, JournalError>
-    {
+{
         self.check_ready()?;
         self.inner.finish_proposal_investigation()
     }
@@ -145,10 +153,13 @@ impl FileGuardedLearnedRecovery {
         self,
         candidate: crate::action::consequence::gate::containment::session::policy::Policy,
         limits: crate::action::consequence::policy_campaign::ReplayLimits,
-    ) -> Result<(
-        crate::action::consequence::delivery::persistent::FileDeliverySnapshot,
-        crate::action::consequence::policy_campaign::PolicyReplayReport,
-    ), JournalError> {
+    ) -> Result<
+        (
+            crate::action::consequence::delivery::persistent::FileDeliverySnapshot,
+            crate::action::consequence::policy_campaign::PolicyReplayReport,
+        ),
+        JournalError,
+    > {
         self.check_ready()?;
         self.inner.finish_policy_replay(candidate, limits)
     }
@@ -188,20 +199,28 @@ impl FileGuardedLearnedRecovery {
     /// Validate the original rotation, including exact retained-operation retry,
     /// before cleanup or the recovery fence. Some is the HISTORICAL receipt;
     /// current generation remains available separately through credential_status.
-    pub fn check_credential_rotation(&self, request: CredentialRotationRequest)
-        -> Result<Option<CredentialChangeReceipt>, JournalError>
-    {
+    pub fn check_credential_rotation(
+        &self,
+        request: CredentialRotationRequest,
+    ) -> Result<Option<CredentialChangeReceipt>, JournalError> {
         self.check_ready()?;
-        Ok(self.inner.verified_guarded_machine()?.check_credential_rotation(request)?)
+        Ok(self
+            .inner
+            .verified_guarded_machine()?
+            .check_credential_rotation(request)?)
     }
 
     /// Apply the same original revocation preflight without issuing live roles
     /// or changing canonical/staging bytes. Terminal exact retries remain reads.
-    pub fn check_credential_revocation(&self, request: CredentialRevocationRequest)
-        -> Result<Option<CredentialChangeReceipt>, JournalError>
-    {
+    pub fn check_credential_revocation(
+        &self,
+        request: CredentialRevocationRequest,
+    ) -> Result<Option<CredentialChangeReceipt>, JournalError> {
         self.check_ready()?;
-        Ok(self.inner.verified_guarded_machine()?.check_credential_revocation(request)?)
+        Ok(self
+            .inner
+            .verified_guarded_machine()?
+            .check_credential_revocation(request)?)
     }
 
     /// Complete this independently guarded numerical history with the original
@@ -209,11 +228,18 @@ impl FileGuardedLearnedRecovery {
     /// outcome. Guard failures and bad selection precede clock and mutation.
     /// Ordinary capacity, exact canonical checks and unknown liability rules
     /// remain unchanged; no observer, reviewer or live owner escapes.
-    pub fn finish_reconciled_receipt<F>(self, request: u64, finish_after: Option<u64>, clock: F)
-        -> Result<Knowledge<ActorOutcome>, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub fn finish_reconciled_receipt<F>(
+        self,
+        request: u64,
+        finish_after: Option<u64>,
+        clock: F,
+    ) -> Result<Knowledge<ActorOutcome>, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         self.check_ready()?;
-        self.inner.finish_reconciled_receipt(request, finish_after, clock)
+        self.inner
+            .finish_reconciled_receipt(request, finish_after, clock)
     }
 
     /// Retain the same original acknowledged reconciliation cut without a live
@@ -221,9 +247,10 @@ impl FileGuardedLearnedRecovery {
     pub fn finish_reconciled_receipt_with_history<F>(self, request: u64,
         finish_after: Option<u64>, clock: F)
         -> Result<crate::action::consequence::delivery::persistent::observed::decoder::learned::FileReconciledLearnedReceipt, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    where F: FnOnce() -> ElapsedTick{
         self.check_ready()?;
-        self.inner.finish_reconciled_receipt_with_history(request, finish_after, clock)
+        self.inner
+            .finish_reconciled_receipt_with_history(request, finish_after, clock)
     }
 
     /// Admit the exact independently retained source checkpoint on the SAME
@@ -232,9 +259,10 @@ impl FileGuardedLearnedRecovery {
         finish_after: Option<u64>, saved: &crate::action::consequence::delivery::persistent::observed::driver::topology::checkpoint::TopologyCheckpoint,
         clock: F)
         -> Result<crate::action::consequence::delivery::persistent::observed::decoder::learned::FileReconciledLearnedReceipt, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    where F: FnOnce() -> ElapsedTick{
         self.check_ready()?;
-        self.inner.finish_reconciled_receipt_with_checkpoint(request, finish_after, saved, clock)
+        self.inner
+            .finish_reconciled_receipt_with_checkpoint(request, finish_after, saved, clock)
     }
 
     /// Return only the original historical actor observation after all of this
@@ -242,29 +270,35 @@ impl FileGuardedLearnedRecovery {
     /// a finish's exact confirmed predecessor. The inner finalizer rechecks the
     /// locked canonical cut without cleanup, fencing, reconciliation or roles.
     /// No reserve is consumed; pending/unknown liabilities remain unresolved.
-    pub fn finish_receipt(self, request: u64, finish_after: Option<u64>)
-        -> Result<Knowledge<ActorOutcome>, JournalError>
-    {
+    pub fn finish_receipt(
+        self,
+        request: u64,
+        finish_after: Option<u64>,
+    ) -> Result<Knowledge<ActorOutcome>, JournalError> {
         self.check_ready()?;
         self.inner.finish_receipt(request, finish_after)
     }
 
     /// Select an original message only after the complete independent guard,
     /// policy, recipe and floor checks pass. Read-only; no fence or role issuance.
-    pub fn learned_text_stream_message_request(&self, request: u64)
-        -> Result<FileStreamProposal, JournalError>
-    {
+    pub fn learned_text_stream_message_request(
+        &self,
+        request: u64,
+    ) -> Result<FileStreamProposal, JournalError> {
         self.check_ready()?;
         self.inner.learned_text_stream_message_request(request)
     }
 
     /// Select the exact retained finish and confirmed predecessor under the
     /// SAME full guard contract. A failed selection changes no stored bytes.
-    pub fn learned_text_stream_finish_request(&self, after_request: u64, request: u64)
-        -> Result<FileStreamProposal, JournalError>
-    {
+    pub fn learned_text_stream_finish_request(
+        &self,
+        after_request: u64,
+        request: u64,
+    ) -> Result<FileStreamProposal, JournalError> {
         self.check_ready()?;
-        self.inner.learned_text_stream_finish_request(after_request, request)
+        self.inner
+            .learned_text_stream_finish_request(after_request, request)
     }
 
     /// Require exactly the independently selected original logical reserve
@@ -339,7 +373,7 @@ impl FileGuardedLearnedRecovery {
     #[cfg(target_os = "linux")]
     pub fn into_recovery_stop(self, operation: u64)
         -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError>
-    {
+{
         self.check_ready()?;
         self.inner.into_recovery_stop(operation)
     }
@@ -354,9 +388,10 @@ impl FileGuardedLearnedRecovery {
     /// Withdraw admission through the original Stop/Fence without acquiring
     /// settlement time. Complete independent requirements, the retained reserve
     /// and canonical custody still apply; no live role or drain receipt escapes.
-    pub fn finish_admission_stop(self, request: StopRequest)
-        -> Result<FileAdmissionStoppedHistory, JournalError>
-    {
+    pub fn finish_admission_stop(
+        self,
+        request: StopRequest,
+    ) -> Result<FileAdmissionStoppedHistory, JournalError> {
         self.check_ready()?;
         self.inner.finish_admission_stop(request)
     }
@@ -364,9 +399,14 @@ impl FileGuardedLearnedRecovery {
     /// Drain only the matching acknowledged stop through the original terminal
     /// event. A failed clock preserves that stop and its charged liabilities.
     /// An already-drained retry does not acquire time or append another event.
-    pub fn finish_stopped_drain<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> Result<ElapsedTick, JournalError> {
+    pub fn finish_stopped_drain<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedHistory, JournalError>
+    where
+        F: FnOnce() -> Result<ElapsedTick, JournalError>,
+    {
         self.check_ready()?;
         self.inner.finish_stopped_drain(request, clock)
     }
@@ -374,9 +414,14 @@ impl FileGuardedLearnedRecovery {
     /// Retain the same fully guarded combined terminal transaction while
     /// allowing the caller to refuse unavailable or late settlement time.
     /// Refusal returns neither a candidate receipt nor a history anchor.
-    pub fn try_finish_stopped_with_anchor<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> Result<ElapsedTick, JournalError> {
+    pub fn try_finish_stopped_with_anchor<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedHistory, JournalError>
+    where
+        F: FnOnce() -> Result<ElapsedTick, JournalError>,
+    {
         self.check_ready()?;
         self.inner.try_finish_stopped_with_anchor(request, clock)
     }
@@ -430,11 +475,15 @@ impl FileGuardedLearnedRecovery {
     /// private native reset; its stream kind and declared incident frontier must
     /// match. Only the original completion-plus-fence transaction exposes the
     /// paused owner and fresh roles. Exact completed retries add only a fence.
-    pub fn finish_pending_stream_reset(mut self, intent: &FileLearnedResetIntent,
-        first_incident_sequence: u64) -> Result<(FileOversight, FileOversightRoles), JournalError>
-    {
+    pub fn finish_pending_stream_reset(
+        mut self,
+        intent: &FileLearnedResetIntent,
+        first_incident_sequence: u64,
+    ) -> Result<(FileOversight, FileOversightRoles), JournalError> {
         self.check_ready()?;
-        self.inner = self.inner.prepare_pending_stream_reset(intent, first_incident_sequence)?;
+        self.inner = self
+            .inner
+            .prepare_pending_stream_reset(intent, first_incident_sequence)?;
         self.finish()
     }
 

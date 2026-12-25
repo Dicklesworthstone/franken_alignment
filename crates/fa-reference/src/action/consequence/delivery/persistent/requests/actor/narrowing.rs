@@ -2,7 +2,9 @@
 //! Query plans are observation; only narrow enters the original durable gate.
 mod port;
 use super::{Knowledge, OwnerRef};
-use crate::action::consequence::delivery::persistent::{MAX_JOURNAL_EVENTS, observed::FileOversight};
+use crate::action::consequence::delivery::persistent::{
+    MAX_JOURNAL_EVENTS, observed::FileOversight,
+};
 use crate::action::consequence::gate::TargetCeiling;
 use crate::action::{ElapsedTick, MAX_ATTEMPTS, ResolvedTarget, Scope};
 use std::cell::{Cell, RefCell};
@@ -17,17 +19,30 @@ pub const MAX_NARROW_TARGETS: usize = MAX_ATTEMPTS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileNarrowError {
-    MalformedRequest, IdempotencyConflict, StalePredecessor, Capacity, Unsupported, Unavailable,
+    MalformedRequest,
+    IdempotencyConflict,
+    StalePredecessor,
+    Capacity,
+    Unsupported,
+    Unavailable,
 }
 impl fmt::Display for FileNarrowError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{self:?}") }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
 }
 impl std::error::Error for FileNarrowError {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileNarrowBlockReason {
-    Stopped, Suspended, UnsupportedHistory, ReplayLimit, NumericalReplayUnsupported,
-    NumericalReplayLimit, OperationLimit, OperationAlreadyUsed,
+    Stopped,
+    Suspended,
+    UnsupportedHistory,
+    ReplayLimit,
+    NumericalReplayUnsupported,
+    NumericalReplayLimit,
+    OperationLimit,
+    OperationAlreadyUsed,
 }
 
 /// One exact acknowledged original-owner cut. The recorded clock is historical
@@ -48,16 +63,30 @@ pub struct FileNarrowRequest {
     retained_targets: Vec<ResolvedTarget>,
 }
 impl FileNarrowRequest {
-    pub fn new(operation: u64, expected: FileNarrowBasis, targets: Vec<ResolvedTarget>)
-        -> Result<Self, FileNarrowError>
-    {
-        if operation == 0 { return Err(FileNarrowError::MalformedRequest); }
+    pub fn new(
+        operation: u64,
+        expected: FileNarrowBasis,
+        targets: Vec<ResolvedTarget>,
+    ) -> Result<Self, FileNarrowError> {
+        if operation == 0 {
+            return Err(FileNarrowError::MalformedRequest);
+        }
         let retained_targets = canonical(&targets)?;
-        Ok(Self { operation, expected, retained_targets })
+        Ok(Self {
+            operation,
+            expected,
+            retained_targets,
+        })
     }
-    pub fn operation(&self) -> u64 { self.operation }
-    pub fn expected(&self) -> FileNarrowBasis { self.expected }
-    pub fn retained_targets(&self) -> &[ResolvedTarget] { &self.retained_targets }
+    pub fn operation(&self) -> u64 {
+        self.operation
+    }
+    pub fn expected(&self) -> FileNarrowBasis {
+        self.expected
+    }
+    pub fn retained_targets(&self) -> &[ResolvedTarget] {
+        &self.retained_targets
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,16 +99,33 @@ pub struct FileNarrowPlan {
     block_reason: Option<FileNarrowBlockReason>,
 }
 impl FileNarrowPlan {
-    pub fn basis(&self) -> FileNarrowBasis { self.basis }
-    pub fn operation(&self) -> u64 { self.operation }
-    pub fn retained_targets(&self) -> &[ResolvedTarget] { &self.retained_targets }
-    pub fn current_ceiling(&self) -> Option<&[ResolvedTarget]> { self.current_ceiling.as_deref() }
-    pub fn effective_targets(&self) -> &[ResolvedTarget] { &self.effective_targets }
-    pub fn can_narrow(&self) -> bool { self.block_reason.is_none() }
-    pub fn block_reason(&self) -> Option<FileNarrowBlockReason> { self.block_reason }
+    pub fn basis(&self) -> FileNarrowBasis {
+        self.basis
+    }
+    pub fn operation(&self) -> u64 {
+        self.operation
+    }
+    pub fn retained_targets(&self) -> &[ResolvedTarget] {
+        &self.retained_targets
+    }
+    pub fn current_ceiling(&self) -> Option<&[ResolvedTarget]> {
+        self.current_ceiling.as_deref()
+    }
+    pub fn effective_targets(&self) -> &[ResolvedTarget] {
+        &self.effective_targets
+    }
+    pub fn can_narrow(&self) -> bool {
+        self.block_reason.is_none()
+    }
+    pub fn block_reason(&self) -> Option<FileNarrowBlockReason> {
+        self.block_reason
+    }
     pub fn request(&self) -> Option<FileNarrowRequest> {
-        self.can_narrow().then(|| FileNarrowRequest { operation: self.operation,
-            expected: self.basis, retained_targets: self.retained_targets.clone() })
+        self.can_narrow().then(|| FileNarrowRequest {
+            operation: self.operation,
+            expected: self.basis,
+            retained_targets: self.retained_targets.clone(),
+        })
     }
 }
 
@@ -98,23 +144,44 @@ pub struct FileNarrowReceipt {
     refunded_units: u64,
 }
 impl FileNarrowReceipt {
-    pub fn before(&self) -> FileNarrowBasis { self.before }
-    pub fn after(&self) -> FileNarrowBasis { self.after }
-    pub fn operation(&self) -> u64 { self.operation }
-    pub fn retained_targets(&self) -> &[ResolvedTarget] { &self.retained_targets }
-    pub fn previous_ceiling(&self) -> Option<&[ResolvedTarget]> { self.previous_ceiling.as_deref() }
-    pub fn effective_targets(&self) -> &[ResolvedTarget] { &self.effective_targets }
-    pub fn cancelled(&self) -> &[u64] { &self.cancelled }
-    pub fn refunded_units(&self) -> u64 { self.refunded_units }
+    pub fn before(&self) -> FileNarrowBasis {
+        self.before
+    }
+    pub fn after(&self) -> FileNarrowBasis {
+        self.after
+    }
+    pub fn operation(&self) -> u64 {
+        self.operation
+    }
+    pub fn retained_targets(&self) -> &[ResolvedTarget] {
+        &self.retained_targets
+    }
+    pub fn previous_ceiling(&self) -> Option<&[ResolvedTarget]> {
+        self.previous_ceiling.as_deref()
+    }
+    pub fn effective_targets(&self) -> &[ResolvedTarget] {
+        &self.effective_targets
+    }
+    pub fn cancelled(&self) -> &[u64] {
+        &self.cancelled
+    }
+    pub fn refunded_units(&self) -> u64 {
+        self.refunded_units
+    }
 }
 pub type FileNarrowPlanObservation = Knowledge<FileNarrowPlan, FileNarrowBasis>;
 pub type FileNarrowPlanResult = Result<FileNarrowPlanObservation, FileNarrowError>;
 pub type FileNarrowObservation = Knowledge<FileNarrowReceipt, FileNarrowBasis>;
 pub type FileNarrowResult = Result<FileNarrowObservation, FileNarrowError>;
 
-struct Record { request: FileNarrowRequest, result: Option<FileNarrowResult> }
+struct Record {
+    request: FileNarrowRequest,
+    result: Option<FileNarrowResult>,
+}
 struct Grant {
-    queries: Cell<usize>, operations: Cell<usize>, max_replay_events: usize,
+    queries: Cell<usize>,
+    operations: Cell<usize>,
+    max_replay_events: usize,
     remaining_numerical_replay_events: Option<Cell<usize>>,
     records: RefCell<BTreeMap<u64, Record>>,
 }
@@ -126,17 +193,30 @@ struct Grant {
 /// fn duplicate(grant: FileSupervisorNarrowGrant) { grant.clone(); }
 /// ```
 #[must_use = "retain custody for the independently granted authority restriction"]
-pub struct FileSupervisorNarrowGrant { grant: Rc<Grant> }
+pub struct FileSupervisorNarrowGrant {
+    grant: Rc<Grant>,
+}
 impl FileSupervisorNarrowGrant {
-    pub fn remaining_queries(&self) -> usize { self.grant.queries.get() }
-    pub fn remaining_operations(&self) -> usize { self.grant.operations.get() }
-    pub fn max_replay_events(&self) -> usize { self.grant.max_replay_events }
+    pub fn remaining_queries(&self) -> usize {
+        self.grant.queries.get()
+    }
+    pub fn remaining_operations(&self) -> usize {
+        self.grant.operations.get()
+    }
+    pub fn max_replay_events(&self) -> usize {
+        self.grant.max_replay_events
+    }
     /// Cumulative journal-event reservations shared by all port clones. None
     /// means numerical reconstruction was not granted; these are not CPU units.
     pub fn remaining_numerical_replay_events(&self) -> Option<usize> {
-        self.grant.remaining_numerical_replay_events.as_ref().map(Cell::get)
+        self.grant
+            .remaining_numerical_replay_events
+            .as_ref()
+            .map(Cell::get)
     }
-    pub fn revoke(self) { drop(self); }
+    pub fn revoke(self) {
+        drop(self);
+    }
 }
 impl fmt::Debug for FileSupervisorNarrowGrant {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -144,7 +224,10 @@ impl fmt::Debug for FileSupervisorNarrowGrant {
             .field("remaining_queries", &self.remaining_queries())
             .field("remaining_operations", &self.remaining_operations())
             .field("max_replay_events", &self.max_replay_events())
-            .field("remaining_numerical_replay_events", &self.remaining_numerical_replay_events())
+            .field(
+                "remaining_numerical_replay_events",
+                &self.remaining_numerical_replay_events(),
+            )
             .finish_non_exhaustive()
     }
 }
@@ -161,7 +244,10 @@ impl fmt::Debug for FileSupervisorNarrowGrant {
 /// ```
 #[derive(Clone)]
 pub struct FileSupervisorNarrowPort {
-    owner: Weak<OwnerRef<FileOversight>>, grant: Weak<Grant>, scope: Scope, issuer: Weak<()>,
+    owner: Weak<OwnerRef<FileOversight>>,
+    grant: Weak<Grant>,
+    scope: Scope,
+    issuer: Weak<()>,
 }
 impl FileSupervisorNarrowPort {
     /// Observe surviving original custody without spending operational work.
@@ -191,14 +277,18 @@ impl FileSupervisorNarrowPort {
 }
 
 impl fmt::Debug for FileSupervisorNarrowPort {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str("FileSupervisorNarrowPort { .. }") }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("FileSupervisorNarrowPort { .. }")
+    }
 }
 
 fn canonical(targets: &[ResolvedTarget]) -> Result<Vec<ResolvedTarget>, FileNarrowError> {
-    TargetCeiling::new(targets).map(|ceiling| ceiling.targets()).map_err(|error| match error {
-        crate::Error::Limit | crate::Error::Overflow => FileNarrowError::Capacity,
-        _ => FileNarrowError::MalformedRequest,
-    })
+    TargetCeiling::new(targets)
+        .map(|ceiling| ceiling.targets())
+        .map_err(|error| match error {
+            crate::Error::Limit | crate::Error::Overflow => FileNarrowError::Capacity,
+            _ => FileNarrowError::MalformedRequest,
+        })
 }
 
 #[cfg(test)]

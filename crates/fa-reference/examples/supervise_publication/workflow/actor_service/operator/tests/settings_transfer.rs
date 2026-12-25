@@ -53,11 +53,9 @@ fn frozen_operator_settings_cross_threads_without_rereading_successor_inputs() {
 
     // Decode independently so equality must compare complete declaration
     // contents, not the identity of the shared graph allocation.
-    let expected = LoadedAuthorityTopology::from_json_bytes(
-        TOPOLOGY.as_bytes(),
-        INVENTORY.as_bytes(),
-    )
-    .unwrap();
+    let expected =
+        LoadedAuthorityTopology::from_json_bytes(TOPOLOGY.as_bytes(), INVENTORY.as_bytes())
+            .unwrap();
     assert!(matches!(expected.check(), Ok(CutCheck::Verified(_))));
     assert_eq!(control.selections().unwrap(), vec![(7, expected.clone())]);
     let changed = [
@@ -76,11 +74,9 @@ fn frozen_operator_settings_cross_threads_without_rereading_successor_inputs() {
     ]
     .into_iter()
     .map(|(topology, inventory)| {
-        let other = LoadedAuthorityTopology::from_json_bytes(
-            topology.as_bytes(),
-            inventory.as_bytes(),
-        )
-        .unwrap();
+        let other =
+            LoadedAuthorityTopology::from_json_bytes(topology.as_bytes(), inventory.as_bytes())
+                .unwrap();
         assert_eq!(other.graph(), expected.graph());
         assert_ne!(other, expected);
         assert!(matches!(other.check(), Ok(CutCheck::Verified(_))));
@@ -116,7 +112,12 @@ fn frozen_operator_settings_cross_threads_without_rereading_successor_inputs() {
     .unwrap();
 
     assert_eq!(
-        returned.topology_control.as_ref().unwrap().selections().unwrap(),
+        returned
+            .topology_control
+            .as_ref()
+            .unwrap()
+            .selections()
+            .unwrap(),
         control.selections().unwrap(),
     );
     assert_eq!(fixture.files(), before);

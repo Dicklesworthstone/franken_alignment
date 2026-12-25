@@ -4,12 +4,12 @@
 mod live_credibility_tests;
 #[path = "evaluation/mediated.rs"]
 mod mediated_tests;
-#[path = "evaluation/recovery.rs"]
-mod recovery_tests;
 #[path = "evaluation/predictive.rs"]
 mod predictive_tests;
 #[path = "evaluation/predictive_windows.rs"]
 mod predictive_window_tests;
+#[path = "evaluation/recovery.rs"]
+mod recovery_tests;
 use super::super::anchors as archive;
 use super::peer_intake::{self as peers, Behavior};
 use super::*;

@@ -68,26 +68,36 @@ impl FileLearnedRecovery {
     // Only the sealed mediated checkpoint repair wrapper calls this after its
     // complete independent guards. It confirms a visible canonical triplet,
     // including an earlier ambiguous DirectorySync, without a new transaction.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn confirm_reconciled_receipt_with_history(self, request: u64,
-        finish_after: Option<u64>, saved: &TopologyCheckpoint)
-        -> Result<FileReconciledLearnedReceipt, JournalError>
-    {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn confirm_reconciled_receipt_with_history(
+        self,
+        request: u64,
+        finish_after: Option<u64>,
+        saved: &TopologyCheckpoint,
+    ) -> Result<FileReconciledLearnedReceipt, JournalError> {
         let machine = self.verified_guarded_machine()?;
         let reconciled_from = saved.history_anchor().revision();
-        if self.events.len() as u64 != reconciled_from.checked_add(3).ok_or(crate::Error::Overflow)? {
+        if self.events.len() as u64
+            != reconciled_from
+                .checked_add(3)
+                .ok_or(crate::Error::Overflow)?
+        {
             return Err(crate::Error::Stale.into());
         }
         saved.reconciled_successor_available(&self.profile, self.store.identity(), &self.events)?;
         let snapshot = machine.snapshot(self.events.len());
         let floor = saved.minimum();
         if snapshot.control.sequence < floor.control_sequence
-            || snapshot.control.ledger.epoch < floor.authority_epoch {
+            || snapshot.control.ledger.epoch < floor.authority_epoch
+        {
             return Err(crate::Error::Stale.into());
         }
         match finish_after {
-            None => { self.learned_text_stream_message_request(request)?; }
-            Some(after) => { self.learned_text_stream_finish_request(after, request)?; }
+            None => {
+                self.learned_text_stream_message_request(request)?;
+            }
+            Some(after) => {
+                self.learned_text_stream_finish_request(after, request)?;
+            }
         }
         let outcome = machine.requests.status(request)?.actor_observation();
         if self.store.read(self.profile.delivery.limits.bytes)? != self.canonical {
@@ -97,7 +107,12 @@ impl FileLearnedRecovery {
         // Staged bytes are never promoted; failed sync/cleanup returns no result.
         self.store.confirm_and_cleanup()?;
         let anchor = FileHistoryAnchor::from_acknowledged(self.events.len(), self.canonical);
-        Ok(FileReconciledLearnedReceipt { outcome, snapshot, anchor, reconciled_from })
+        Ok(FileReconciledLearnedReceipt {
+            outcome,
+            snapshot,
+            anchor,
+            reconciled_from,
+        })
     }
 
     /// Perform the original selected reconciliation and retain its acknowledged

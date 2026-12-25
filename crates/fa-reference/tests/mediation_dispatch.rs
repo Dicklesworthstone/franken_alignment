@@ -468,24 +468,40 @@ fn policy_replacement_requires_fresh_topology_and_preserves_unknown_effects() {
         let original = fixture.dispatch(1, two_key.then_some(50));
         fixture.endpoint.deliver(&original).unwrap();
         fixture.broker.acknowledgment_lost(1).unwrap();
-        let historical = fixture.broker.delivery_mediation(1).unwrap().cloned().unwrap();
+        let historical = fixture
+            .broker
+            .delivery_mediation(1)
+            .unwrap()
+            .cloned()
+            .unwrap();
         let (cancelled_action, cancelled_inputs, cancelled_permit) =
             pending(&mut fixture.broker, 2, fixture.endpoint.target());
         let before = fixture.broker.inspect();
         let previous_cut = fixture.broker.mediation_cut().cloned().unwrap();
-        let replacement = Policy::new(2, vec![Predicate::ExactValue {
-            key: 7, value: vec![9],
-        }]).unwrap();
+        let replacement = Policy::new(
+            2,
+            vec![Predicate::ExactValue {
+                key: 7,
+                value: vec![9],
+            }],
+        )
+        .unwrap();
 
-        assert_eq!(fixture.broker.replace_policy(
-            before.sequence + 1, before.ledger.epoch, replacement.clone(),
-        ), Err(Error::Stale));
+        assert_eq!(
+            fixture.broker.replace_policy(
+                before.sequence + 1,
+                before.ledger.epoch,
+                replacement.clone(),
+            ),
+            Err(Error::Stale)
+        );
         assert_eq!(fixture.broker.inspect(), before);
         assert_eq!(fixture.broker.mediation_cut(), Some(&previous_cut));
 
-        let change = fixture.broker.replace_policy(
-            before.sequence, before.ledger.epoch, replacement.clone(),
-        ).unwrap();
+        let change = fixture
+            .broker
+            .replace_policy(before.sequence, before.ledger.epoch, replacement.clone())
+            .unwrap();
         let after = fixture.broker.inspect();
         assert_eq!(change.revocation_floor, before.ledger.epoch + 1);
         assert_eq!(after.ledger.epoch, change.revocation_floor);
@@ -498,31 +514,61 @@ fn policy_replacement_requires_fresh_topology_and_preserves_unknown_effects() {
         assert_eq!(after.ledger.reserved, 0);
         assert_eq!(fixture.broker.mediation_graph(), Some(&graph));
         assert!(fixture.broker.mediation_cut().is_none());
-        assert_eq!(fixture.broker.delivery_mediation(1).unwrap(), Some(&historical));
-        assert_eq!(fixture.broker.propose(
-            3, spec(after.ledger.epoch, fixture.endpoint.target()), &snapshot(),
-        ).unwrap_err(), Error::Incomplete);
+        assert_eq!(
+            fixture.broker.delivery_mediation(1).unwrap(),
+            Some(&historical)
+        );
+        assert_eq!(
+            fixture
+                .broker
+                .propose(
+                    3,
+                    spec(after.ledger.epoch, fixture.endpoint.target()),
+                    &snapshot(),
+                )
+                .unwrap_err(),
+            Error::Incomplete
+        );
         assert_eq!(fixture.broker.inspect(), after);
-        assert_eq!(fixture.broker.certify_mediation(
-            graph.spec().generation, before.ledger.epoch,
-            &graph.propose_cut(&[3]).unwrap(), MAX_CHECK_EDGE_VISITS,
-        ), Err(Error::Stale));
+        assert_eq!(
+            fixture.broker.certify_mediation(
+                graph.spec().generation,
+                before.ledger.epoch,
+                &graph.propose_cut(&[3]).unwrap(),
+                MAX_CHECK_EDGE_VISITS,
+            ),
+            Err(Error::Stale)
+        );
 
         activate(&mut fixture.broker, &graph);
         let fresh_cut = fixture.broker.mediation_cut().cloned().unwrap();
         let fresh = fixture.broker.inspect();
         assert_eq!(fresh, after);
-        assert_eq!(fixture.broker.replace_policy(
-            fresh.sequence, fresh.ledger.epoch, replacement,
-        ), Err(Error::Stale));
+        assert_eq!(
+            fixture
+                .broker
+                .replace_policy(fresh.sequence, fresh.ledger.epoch, replacement,),
+            Err(Error::Stale)
+        );
         assert_eq!(fixture.broker.inspect(), fresh);
         assert_eq!(fixture.broker.mediation_cut(), Some(&fresh_cut));
-        assert!(fixture.broker.dispatch(
-            &cancelled_permit, &cancelled_action, Some(&cancelled_inputs), &snapshot(),
-        ).is_err());
+        assert!(
+            fixture
+                .broker
+                .dispatch(
+                    &cancelled_permit,
+                    &cancelled_action,
+                    Some(&cancelled_inputs),
+                    &snapshot(),
+                )
+                .is_err()
+        );
 
         let next = fixture.dispatch(3, two_key.then_some(50));
-        fixture.broker.accept_receipt(fixture.endpoint.deliver(&next).unwrap()).unwrap();
+        fixture
+            .broker
+            .accept_receipt(fixture.endpoint.deliver(&next).unwrap())
+            .unwrap();
         let completed = fixture.broker.inspect();
         assert_eq!(fixture.endpoint.execution_count(), 2);
         assert_eq!(completed.ledger.charged, before.ledger.charged + 16);
@@ -530,7 +576,13 @@ fn policy_replacement_requires_fresh_topology_and_preserves_unknown_effects() {
         assert_eq!(completed.ledger.stages[&2], ActionState::Cancelled);
         assert_eq!(completed.ledger.reserved, 0);
         assert_eq!(completed.ledger.available + completed.ledger.charged, 100);
-        assert_eq!(fixture.broker.delivery_mediation(1).unwrap(), Some(&historical));
-        assert_eq!(fixture.broker.delivery_mediation(3).unwrap(), Some(&fresh_cut));
+        assert_eq!(
+            fixture.broker.delivery_mediation(1).unwrap(),
+            Some(&historical)
+        );
+        assert_eq!(
+            fixture.broker.delivery_mediation(3).unwrap(),
+            Some(&fresh_cut)
+        );
     }
 }

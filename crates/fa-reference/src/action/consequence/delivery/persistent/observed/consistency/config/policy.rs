@@ -1,9 +1,13 @@
 //! Canonical outer declaration of the original predictor's exact policy domain.
 //! No caller policy, model or probability table enters a live Promote request.
 
-use super::{Error, FileConsistencyConfig, MAX_CONFIG_BYTES, MAX_LEGACY_CONFIG_BYTES, Reader, Writer};
+use super::{
+    Error, FileConsistencyConfig, MAX_CONFIG_BYTES, MAX_LEGACY_CONFIG_BYTES, Reader, Writer,
+};
 use crate::action::consequence::delivery::persistent::governance::codec;
-use crate::action::consequence::oversight::consistency::{ConsistencyPolicyDomain, MAX_CONSISTENCY_POLICIES};
+use crate::action::consequence::oversight::consistency::{
+    ConsistencyPolicyDomain, MAX_CONSISTENCY_POLICIES,
+};
 
 pub(super) const DOMAIN: &[u8; 8] = b"FACPRED\x07";
 const MAX_DOMAIN_BYTES: usize = 128 * 1024;
@@ -33,8 +37,11 @@ impl FileConsistencyConfig {
     }
 
     pub fn policy_domain(&self) -> Option<ConsistencyPolicyDomain> {
-        self.bytes.starts_with(DOMAIN).then(|| parts(&self.bytes)
-            .expect("validated forecast policy domain").1)
+        self.bytes.starts_with(DOMAIN).then(|| {
+            parts(&self.bytes)
+                .expect("validated forecast policy domain")
+                .1
+        })
     }
 
     pub(super) fn without_policy_domain(&self) -> &[u8] {
@@ -45,8 +52,12 @@ impl FileConsistencyConfig {
         }
     }
 
-    pub(super) fn policy_wrapped_inner(&self) -> Result<Option<(Self, ConsistencyPolicyDomain)>, Error> {
-        if !self.bytes.starts_with(DOMAIN) { return Ok(None); }
+    pub(super) fn policy_wrapped_inner(
+        &self,
+    ) -> Result<Option<(Self, ConsistencyPolicyDomain)>, Error> {
+        if !self.bytes.starts_with(DOMAIN) {
+            return Ok(None);
+        }
         let (bytes, domain) = parts(&self.bytes)?;
         Ok(Some((Self::from_bytes(bytes)?, domain)))
     }
@@ -54,13 +65,17 @@ impl FileConsistencyConfig {
 
 fn inner(bytes: &[u8]) -> Result<&[u8], Error> {
     let mut reader = Reader::new(bytes);
-    if reader.take(8)? != DOMAIN { return Err(Error::Binding); }
+    if reader.take(8)? != DOMAIN {
+        return Err(Error::Binding);
+    }
     reader.blob(MAX_LEGACY_CONFIG_BYTES)
 }
 
 pub(super) fn parts(bytes: &[u8]) -> Result<(&[u8], ConsistencyPolicyDomain), Error> {
     let mut reader = Reader::new(bytes);
-    if reader.take(8)? != DOMAIN { return Err(Error::Binding); }
+    if reader.take(8)? != DOMAIN {
+        return Err(Error::Binding);
+    }
     let inner = reader.blob(MAX_LEGACY_CONFIG_BYTES)?;
     // This domain is outermost. No recursion or alternative wrapper order can
     // launder a second declaration into an existing historical predictor.
@@ -76,11 +91,15 @@ pub(super) fn parts(bytes: &[u8]) -> Result<(&[u8], ConsistencyPolicyDomain), Er
     let mut policies = Reader::new(reader.blob(MAX_DOMAIN_BYTES)?);
     reader.end()?;
     let count = policies.count(MAX_CONSISTENCY_POLICIES)?;
-    if count < 2 { return Err(Error::InvalidInput); }
+    if count < 2 {
+        return Err(Error::InvalidInput);
+    }
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| Error::Limit)?;
     for _ in 0..count {
-        values.push(codec::decode_policy(policies.blob(codec::MAX_UPDATE_BYTES)?)?);
+        values.push(codec::decode_policy(
+            policies.blob(codec::MAX_UPDATE_BYTES)?,
+        )?);
     }
     policies.end()?;
     Ok((inner, ConsistencyPolicyDomain::new(values)?))

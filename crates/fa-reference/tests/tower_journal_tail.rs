@@ -965,8 +965,7 @@ fn fresh_tail_grants_bind_the_complete_scope_after_owner_slot_replacement() {
             let revision = host.revision();
             host.observe_time(revision, ElapsedTick(2)).unwrap();
         }
-        let (mut facade, _original_port, original_grant) =
-            install(actor, &supervisor, 4, 1);
+        let (mut facade, _original_port, original_grant) = install(actor, &supervisor, 4, 1);
         let original_capture = capture(&mut facade, 0);
         let original_cursor = cursor(&original_capture);
         let original_image = files(&root);
@@ -991,8 +990,7 @@ fn fresh_tail_grants_bind_the_complete_scope_after_owner_slot_replacement() {
         replacement
             .observe_time(replacement.revision(), ElapsedTick(2))
             .unwrap();
-        let original =
-            std::mem::replace(&mut *supervisor.host_mut().unwrap(), replacement);
+        let original = std::mem::replace(&mut *supervisor.host_mut().unwrap(), replacement);
         let original_state = original.inspect();
         let (fresh, grant) = supervisor.journal_tail_port(4, 1).unwrap();
         let before = supervisor.host().unwrap().inspect();
@@ -1051,7 +1049,10 @@ fn recent_suffix_uses_the_acknowledged_cut_and_preserves_the_original_grant() {
         request.arguments = ReadArguments::JournalTailRecent { last_events: count };
         let bytes = encode_request(&request).unwrap();
         // Ambiguous lower bounds cannot consume the next finite disclosure query.
-        let mixed = bytes.replace("\"last_events\":", "\"after_revision\":\"0\",\"last_events\":");
+        let mixed = bytes.replace(
+            "\"last_events\":",
+            "\"after_revision\":\"0\",\"last_events\":",
+        );
         assert_ne!(bytes, mixed);
         assert!(decode_request(mixed.as_bytes()).is_err());
         let response = exchange(&mut facade, request);

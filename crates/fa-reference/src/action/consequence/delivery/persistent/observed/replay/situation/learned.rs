@@ -1,10 +1,12 @@
 //! Bind independently supplied numerical recipes before original situation replay.
 //! No runtime recipe is inferred from saved bytes, and no recovery role is issued.
-use super::{FileHistoryAnchor, FileOversight, FileOversightProfile, FileSituationReplay,
-    JournalError, Path, read_events};
-use super::super::super::decoder::learned::{FileLearnedConfig, bind_history};
 use super::super::super::consistency::learned::{
     FileLearnedConsistencyConfig, owned::bind_owned_history,
+};
+use super::super::super::decoder::learned::{FileLearnedConfig, bind_history};
+use super::{
+    FileHistoryAnchor, FileOversight, FileOversightProfile, FileSituationReplay, JournalError,
+    Path, read_events,
 };
 
 impl FileOversight {
@@ -18,8 +20,10 @@ impl FileOversight {
     /// complete history must pass before a situation can escape. No recovery
     /// fence, source refresh, helper execution, live role or effect is produced.
     pub fn begin_read_situation_with_learned_generation(
-        directory: impl AsRef<Path>, profile: &FileOversightProfile,
-        generation: &FileLearnedConfig, anchor: Option<&FileHistoryAnchor>,
+        directory: impl AsRef<Path>,
+        profile: &FileOversightProfile,
+        generation: &FileLearnedConfig,
+        anchor: Option<&FileHistoryAnchor>,
     ) -> Result<FileSituationReplay, JournalError> {
         if generation.required_owned_pre_output_forecast().is_some() {
             return Err(crate::Error::Binding.into());
@@ -38,8 +42,10 @@ impl FileOversight {
     /// apply. Replay can recompute original numerical work in private memory;
     /// it cannot advance the live sampler, spend rights or emit a new forecast.
     pub fn begin_read_situation_with_owned_learned_consistency(
-        directory: impl AsRef<Path>, profile: &FileOversightProfile,
-        generation: &FileLearnedConfig, predictor: &FileLearnedConsistencyConfig,
+        directory: impl AsRef<Path>,
+        profile: &FileOversightProfile,
+        generation: &FileLearnedConfig,
+        predictor: &FileLearnedConsistencyConfig,
         anchor: Option<&FileHistoryAnchor>,
     ) -> Result<FileSituationReplay, JournalError> {
         let mut events = read_events(directory.as_ref(), profile, anchor)?;

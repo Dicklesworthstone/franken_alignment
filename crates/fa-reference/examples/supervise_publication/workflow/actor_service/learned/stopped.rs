@@ -1,15 +1,25 @@
 //! Offline terminal recovery through the original independently guarded cursor.
 //! This command returns a native stop report, never live actor/reviewer custody.
-use super::{Config, Loaded, ElapsedTick, Instant, USAGE, anchors, recipe, recovery, topology,
-    Duration, JournalError, Error};
-use recovery::{StopPhase, TerminalHistory};
+use super::{
+    Config, Duration, ElapsedTick, Error, Instant, JournalError, Loaded, USAGE, anchors, recipe,
+    recovery, topology,
+};
 use crate::workflow::continuation::checkpoint::AcknowledgedOutput;
-use std::{fs, io::Write, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
+use recovery::{StopPhase, TerminalHistory};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 const CHECKPOINT_OUTPUT: &str = "--retain-topology-checkpoint";
 const CHECKPOINT_RECOVERY: &str = "--recover-terminal-checkpoint";
 
-struct TerminalOutput { archive: AcknowledgedOutput, identity: PathBuf }
+struct TerminalOutput {
+    archive: AcknowledgedOutput,
+    identity: PathBuf,
+}
 
 fn take_options(args: &[String]) -> Result<(Vec<String>, Option<PathBuf>, bool), String> {
     let mut remaining = Vec::new();
@@ -18,7 +28,9 @@ fn take_options(args: &[String]) -> Result<(Vec<String>, Option<PathBuf>, bool),
     let mut index = 0;
     while index < args.len() {
         if args[index] == CHECKPOINT_OUTPUT {
-            if index < 5 || output.is_some() { return Err(USAGE.into()); }
+            if index < 5 || output.is_some() {
+                return Err(USAGE.into());
+            }
             output = Some(super::fields::path(args.get(index + 1).ok_or(USAGE)?)?);
             index += 2;
         } else if args[index] == CHECKPOINT_RECOVERY {
@@ -34,10 +46,14 @@ fn take_options(args: &[String]) -> Result<(Vec<String>, Option<PathBuf>, bool),
     Ok((remaining, output, recover_checkpoint))
 }
 
-fn admit_output(config: &Config, loaded: &Loaded, path: Option<&Path>)
-    -> Result<Option<TerminalOutput>, String>
-{
-    let Some(path) = path else { return Ok(None); };
+fn admit_output(
+    config: &Config,
+    loaded: &Loaded,
+    path: Option<&Path>,
+) -> Result<Option<TerminalOutput>, String> {
+    let Some(path) = path else {
+        return Ok(None);
+    };
     let history = topology::history(loaded)?
         .ok_or("terminal topology checkpoint retention requires an explicit topology profile")?;
     if history.checkpoint().is_none() {
@@ -47,7 +63,9 @@ fn admit_output(config: &Config, loaded: &Loaded, path: Option<&Path>)
         .ok_or("terminal topology checkpoint retention requires --retain-history-anchor for the same acknowledged cut")?;
     let archive = AcknowledgedOutput::admit(config, path)?;
     if archive.path() == anchor {
-        return Err("history anchor and topology checkpoint outputs must be distinct new files".into());
+        return Err(
+            "history anchor and topology checkpoint outputs must be distinct new files".into(),
+        );
     }
     // Canonical identity is admitted before native completion. Export never
     // reopens the mutable authority directory or substitutes a newer journal.
@@ -56,23 +74,43 @@ fn admit_output(config: &Config, loaded: &Loaded, path: Option<&Path>)
 }
 
 pub(super) fn is_option(value: &str) -> bool {
-    matches!(value, "--recover-stop" | "--stop-admission" | "--drain-stopped")
+    matches!(
+        value,
+        "--recover-stop" | "--stop-admission" | "--drain-stopped"
+    )
 }
 
 pub(super) fn command(args: &[String], options: anchors::Options) -> Result<(), String> {
     let started = Instant::now();
     let clock = || {
-        let elapsed = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| Error::Incomplete)?;
-        Ok(ElapsedTick(u64::try_from(elapsed.as_millis()).map_err(|_| Error::Overflow)?))
+        let elapsed = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| Error::Incomplete)?;
+        Ok(ElapsedTick(
+            u64::try_from(elapsed.as_millis()).map_err(|_| Error::Overflow)?,
+        ))
     };
-    command_with(args, options, clock, &mut || started.elapsed(), &mut std::io::stdout().lock())
+    command_with(
+        args,
+        options,
+        clock,
+        &mut || started.elapsed(),
+        &mut std::io::stdout().lock(),
+    )
 }
 
 // One real command parser and original file loaders, with deterministic clock,
 // elapsed and output seams. Admission never invokes the clock it receives.
-pub(super) fn command_with<F>(args: &[String], options: anchors::Options, clock: F,
-    elapsed: &mut impl FnMut() -> Duration, out: &mut impl Write) -> Result<(), String>
-where F: FnOnce() -> Result<ElapsedTick, JournalError> {
+pub(super) fn command_with<F>(
+    args: &[String],
+    options: anchors::Options,
+    clock: F,
+    elapsed: &mut impl FnMut() -> Duration,
+    out: &mut impl Write,
+) -> Result<(), String>
+where
+    F: FnOnce() -> Result<ElapsedTick, JournalError>,
+{
     let (args, output_path, recover_checkpoint) = take_options(args)?;
     let (args, topology_path) = topology::take_option(&args)?;
     if args.len() != 5 || args[0] != "create-learned-generated" {
@@ -89,12 +127,17 @@ where F: FnOnce() -> Result<ElapsedTick, JournalError> {
         return Err(USAGE.into());
     }
     let operation = text.parse::<u64>().map_err(|_| USAGE.to_owned())?;
-    if operation == 0 { return Err(USAGE.into()); }
+    if operation == 0 {
+        return Err(USAGE.into());
+    }
     let config = Config::read_learned_recovery(Path::new(&args[1]))?;
     let wall = Duration::from_millis(config.timing.runtime_ms);
     let mut checkpoint = || {
-        if elapsed() >= wall { Err("learned stop recovery replay deadline reached".to_owned()) }
-        else { Ok(()) }
+        if elapsed() >= wall {
+            Err("learned stop recovery replay deadline reached".to_owned())
+        } else {
+            Ok(())
+        }
     };
     checkpoint()?;
     // Recovery binds primary model and predictor history without loading native
@@ -103,43 +146,104 @@ where F: FnOnce() -> Result<ElapsedTick, JournalError> {
     checkpoint()?;
     options.admit(&config, &mut loaded, true)?;
     checkpoint()?;
-    topology::admit(&config, &mut loaded, topology_path.as_deref(), topology::Mode::Historical)?;
+    topology::admit(
+        &config,
+        &mut loaded,
+        topology_path.as_deref(),
+        topology::Mode::Historical,
+    )?;
     checkpoint()?;
     let output = admit_output(&config, &loaded, output_path.as_deref())?;
     checkpoint()?;
-    run_phase_retaining_with_elapsed(&config, &loaded, phase, operation, recover_checkpoint,
-        output.as_ref(), clock, elapsed, out)
+    run_phase_retaining_with_elapsed(
+        &config,
+        &loaded,
+        phase,
+        operation,
+        recover_checkpoint,
+        output.as_ref(),
+        clock,
+        elapsed,
+        out,
+    )
 }
 
 #[cfg(test)]
-pub(super) fn run<F>(config: &Config, loaded: &Loaded, operation: u64,
-    clock: F, out: &mut impl Write) -> Result<(), String>
-where F: FnOnce() -> ElapsedTick {
+pub(super) fn run<F>(
+    config: &Config,
+    loaded: &Loaded,
+    operation: u64,
+    clock: F,
+    out: &mut impl Write,
+) -> Result<(), String>
+where
+    F: FnOnce() -> ElapsedTick,
+{
     let started = Instant::now();
-    run_phase_with_elapsed(config, loaded, StopPhase::Combined, operation, || Ok(clock()),
-        &mut || started.elapsed(), out)
+    run_phase_with_elapsed(
+        config,
+        loaded,
+        StopPhase::Combined,
+        operation,
+        || Ok(clock()),
+        &mut || started.elapsed(),
+        out,
+    )
 }
 
 #[cfg(test)]
-pub(super) fn run_phase_with_elapsed<F>(config: &Config, loaded: &Loaded,
-    phase: StopPhase, operation: u64, clock: F,
-    elapsed: &mut impl FnMut() -> Duration, out: &mut impl Write) -> Result<(), String>
-where F: FnOnce() -> Result<ElapsedTick, JournalError> {
-    run_phase_retaining_with_elapsed(config, loaded, phase, operation, false, None, clock, elapsed, out)
+pub(super) fn run_phase_with_elapsed<F>(
+    config: &Config,
+    loaded: &Loaded,
+    phase: StopPhase,
+    operation: u64,
+    clock: F,
+    elapsed: &mut impl FnMut() -> Duration,
+    out: &mut impl Write,
+) -> Result<(), String>
+where
+    F: FnOnce() -> Result<ElapsedTick, JournalError>,
+{
+    run_phase_retaining_with_elapsed(
+        config, loaded, phase, operation, false, None, clock, elapsed, out,
+    )
 }
 
-fn run_phase_retaining_with_elapsed<F>(config: &Config, loaded: &Loaded,
-    phase: StopPhase, operation: u64, recover_checkpoint: bool,
-    output: Option<&TerminalOutput>, clock: F,
-    elapsed: &mut impl FnMut() -> Duration, out: &mut impl Write) -> Result<(), String>
-where F: FnOnce() -> Result<ElapsedTick, JournalError> {
-    if operation == 0 { return Err("stop operation must be nonzero".into()); }
-    let history = recovery::terminal_selected_with_elapsed(config, loaded, phase, operation,
-        recover_checkpoint, clock, elapsed)
-        .map_err(unconfirmed)?;
+fn run_phase_retaining_with_elapsed<F>(
+    config: &Config,
+    loaded: &Loaded,
+    phase: StopPhase,
+    operation: u64,
+    recover_checkpoint: bool,
+    output: Option<&TerminalOutput>,
+    clock: F,
+    elapsed: &mut impl FnMut() -> Duration,
+    out: &mut impl Write,
+) -> Result<(), String>
+where
+    F: FnOnce() -> Result<ElapsedTick, JournalError>,
+{
+    if operation == 0 {
+        return Err("stop operation must be nonzero".into());
+    }
+    let history = recovery::terminal_selected_with_elapsed(
+        config,
+        loaded,
+        phase,
+        operation,
+        recover_checkpoint,
+        clock,
+        elapsed,
+    )
+    .map_err(unconfirmed)?;
     let (anchor, revision) = match &history {
-        TerminalHistory::Admission(history) => (history.history_anchor(), history.snapshot().revision),
-        TerminalHistory::Completed(history) => (history.history_anchor(), history.stopped().snapshot().revision),
+        TerminalHistory::Admission(history) => {
+            (history.history_anchor(), history.snapshot().revision)
+        }
+        TerminalHistory::Completed(history) => (
+            history.history_anchor(),
+            history.stopped().snapshot().revision,
+        ),
     };
     // Export exactly the acknowledged cut before rendering, even for admission
     // with unresolved liabilities. No fresh owner or newer canonical read exists.
@@ -170,8 +274,15 @@ where F: FnOnce() -> Result<ElapsedTick, JournalError> {
         TerminalHistory::Admission(history) => crate::recover_stop::report_admission(history, out),
         TerminalHistory::Completed(history) => crate::recover_stop::report(history.stopped(), out),
     };
-    let failures: Vec<_> = [reported, retained, topology_retained].into_iter().filter_map(Result::err).collect();
-    if failures.is_empty() { Ok(()) } else { Err(failures.join("; ")) }
+    let failures: Vec<_> = [reported, retained, topology_retained]
+        .into_iter()
+        .filter_map(Result::err)
+        .collect();
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures.join("; "))
+    }
 }
 
 fn unconfirmed(error: String) -> String {

@@ -3,10 +3,10 @@
 //! boundary, not trained-model recovery or descendant-process containment.
 #![cfg(unix)]
 #![forbid(unsafe_code)]
-#[path = "support/file_driver.rs"]
-mod fixture;
 #[path = "support/decoder_inputs.rs"]
 mod data;
+#[path = "support/file_driver.rs"]
+mod fixture;
 
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::monitor::decoder::{
@@ -41,7 +41,9 @@ const READY: &str = "FA_NATIVE_RESET_CHILD_READY";
 /// parent assertions identify the actual cohort owned by this driver.
 #[test]
 fn native_reset_driver_child() {
-    let Some(ready) = std::env::var_os(READY) else { return; };
+    let Some(ready) = std::env::var_os(READY) else {
+        return;
+    };
     let ready = std::path::PathBuf::from(ready);
     let pending = ready.with_extension("pending");
     std::fs::write(&pending, std::process::id().to_string()).unwrap();
@@ -51,7 +53,9 @@ fn native_reset_driver_child() {
 }
 
 fn budget() -> DecoderBudget {
-    DecoderBudget { scalar_products: MAX_DECODER_PRODUCTS }
+    DecoderBudget {
+        scalar_products: MAX_DECODER_PRODUCTS,
+    }
 }
 
 fn rig() -> Rig {
@@ -59,28 +63,63 @@ fn rig() -> Rig {
     {
         let mut host = rig.driver.supervisor_mut().host_mut().unwrap();
         let profile = DecoderProfile::new(
-            DecoderIdentity { tenant: 1, model: 9, model_generation: 1,
-                tokenizer_generation: 1, profile_generation: 1 },
-            DecoderShape { vocabulary: 2, hidden: 2, intermediate: 2, layers: 1,
-                query_heads: 1, cache_heads: 1, context: 4 },
-            1e-5, 10000.0,
-        ).unwrap();
+            DecoderIdentity {
+                tenant: 1,
+                model: 9,
+                model_generation: 1,
+                tokenizer_generation: 1,
+                profile_generation: 1,
+            },
+            DecoderShape {
+                vocabulary: 2,
+                hidden: 2,
+                intermediate: 2,
+                layers: 1,
+                query_heads: 1,
+                cache_heads: 1,
+                context: 4,
+            },
+            1e-5,
+            10000.0,
+        )
+        .unwrap();
         // One original token consumes both global probe coordinates. Its
         // numerical checkpoint is valid, but replaying it must independently
         // consume monitoring work and fail after original source withdrawal.
-        let monitor = String::from_utf8(data::monitor(3.0)).unwrap()
+        let monitor = String::from_utf8(data::monitor(3.0))
+            .unwrap()
             .replacen("\"probe_coordinates\":10000", "\"probe_coordinates\":2", 1)
             .into_bytes();
-        let config = FileDecoderConfig::new(profile, data::weights(), monitor,
-            data::sampling(), 5, DecoderBindingLimits::default()).unwrap();
+        let config = FileDecoderConfig::new(
+            profile,
+            data::weights(),
+            monitor,
+            data::sampling(),
+            5,
+            DecoderBindingLimits::default(),
+        )
+        .unwrap();
         let revision = host.revision();
         host.enable_decoder(revision, config).unwrap();
         let numerical = host.decoder_inspection().unwrap().numerical;
         let revision = host.revision();
-        assert!(matches!(host.advance_decoder_forced(revision, numerical.actor_revision,
-            numerical.position, 0, budget()).unwrap().unwrap(), MonitoredStep::Released(_)));
+        assert!(matches!(
+            host.advance_decoder_forced(
+                revision,
+                numerical.actor_revision,
+                numerical.position,
+                0,
+                budget()
+            )
+            .unwrap()
+            .unwrap(),
+            MonitoredStep::Released(_)
+        ));
         assert_eq!(host.decoder_inspection().unwrap().numerical.position, 1);
-        assert_eq!(host.decoder_inspection().unwrap().numerical.status, MonitoringStatus::Ready);
+        assert_eq!(
+            host.decoder_inspection().unwrap().numerical.status,
+            MonitoringStatus::Ready
+        );
     }
     rig
 }
@@ -88,10 +127,14 @@ fn rig() -> Rig {
 fn capture(rig: &mut Rig) -> FileDecoderCheckpoint {
     let (actor_revision, epoch) = {
         let host = rig.driver.supervisor().host().unwrap();
-        (host.decoder_inspection().unwrap().numerical.actor_revision,
-            host.inspect().control.ledger.epoch)
+        (
+            host.decoder_inspection().unwrap().numerical.actor_revision,
+            host.inspect().control.ledger.epoch,
+        )
     };
-    rig.driver.capture_decoder_checkpoint(7, actor_revision, epoch).unwrap()
+    rig.driver
+        .capture_decoder_checkpoint(7, actor_revision, epoch)
+        .unwrap()
 }
 
 fn request(rig: &Rig, operation: u64) -> FileResetRequest {
@@ -116,19 +159,50 @@ fn ready_path(rig: &Rig, member: &str) -> std::path::PathBuf {
 }
 
 fn launch(rig: &mut Rig) -> FileDriverLaunch<HelperProgram> {
-    let FileDriverLaunch { request, round, evidence_root, window,
-        expected_input_revision, inputs, workers, limits } = rig.launch(REQUEST, 101);
+    let FileDriverLaunch {
+        request,
+        round,
+        evidence_root,
+        window,
+        expected_input_revision,
+        inputs,
+        workers,
+        limits,
+    } = rig.launch(REQUEST, 101);
     drop(workers);
     rig.clients.clear();
-    let workers = MEMBERS.into_iter().map(|member| {
-        (member.to_owned(), HelperProgram::new(
-            std::env::current_exe().unwrap(), rig.root.0.clone(),
-            vec![OsString::from("--exact"), OsString::from(ENTRY), OsString::from("--nocapture")],
-            BTreeMap::from([(OsString::from(READY), ready_path(rig, member).into_os_string())]),
-        ).unwrap())
-    }).collect();
-    FileDriverLaunch { request, round, evidence_root, window,
-        expected_input_revision, inputs, workers, limits }
+    let workers = MEMBERS
+        .into_iter()
+        .map(|member| {
+            (
+                member.to_owned(),
+                HelperProgram::new(
+                    std::env::current_exe().unwrap(),
+                    rig.root.0.clone(),
+                    vec![
+                        OsString::from("--exact"),
+                        OsString::from(ENTRY),
+                        OsString::from("--nocapture"),
+                    ],
+                    BTreeMap::from([(
+                        OsString::from(READY),
+                        ready_path(rig, member).into_os_string(),
+                    )]),
+                )
+                .unwrap(),
+            )
+        })
+        .collect();
+    FileDriverLaunch {
+        request,
+        round,
+        evidence_root,
+        window,
+        expected_input_revision,
+        inputs,
+        workers,
+        limits,
+    }
 }
 
 fn ready(rig: &mut Rig) -> BTreeMap<String, ProcessStatus> {
@@ -136,7 +210,11 @@ fn ready(rig: &mut Rig) -> BTreeMap<String, ProcessStatus> {
     loop {
         let children = rig.driver.reap_helpers();
         assert_eq!(children.len(), MEMBERS.len());
-        assert!(children.values().all(|state| !state.stop_requested && state.exit.is_none()));
+        assert!(
+            children
+                .values()
+                .all(|state| !state.stop_requested && state.exit.is_none())
+        );
         let started = children.iter().all(|(member, state)| {
             match std::fs::read_to_string(ready_path(rig, member)) {
                 Ok(pid) => {
@@ -147,7 +225,9 @@ fn ready(rig: &mut Rig) -> BTreeMap<String, ProcessStatus> {
                 Err(error) => panic!("native helper readiness: {error}"),
             }
         });
-        if started { return children; }
+        if started {
+            return children;
+        }
         assert!(Instant::now() < deadline, "native helpers did not start");
         std::thread::sleep(Duration::from_millis(1));
     }
@@ -157,7 +237,10 @@ fn reap(rig: &mut Rig, original: &BTreeMap<String, ProcessStatus>) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while !rig.driver.helpers_reaped() {
         rig.driver.reap_helpers();
-        assert!(Instant::now() < deadline, "native helper retirement deadline");
+        assert!(
+            Instant::now() < deadline,
+            "native helper retirement deadline"
+        );
         std::thread::sleep(Duration::from_millis(1));
     }
     let states = rig.driver.helper_processes();
@@ -173,57 +256,107 @@ fn failed_replay(raw_host: bool) {
     let checkpoint = capture(&mut rig);
     let ticket = rig.submit(REQUEST);
     let launch = launch(&mut rig);
-    rig.driver.start_process_review(launch, snapshot(), || ElapsedTick(1)).unwrap();
+    rig.driver
+        .start_process_review(launch, snapshot(), || ElapsedTick(1))
+        .unwrap();
     let children = ready(&mut rig);
     let before = rig.driver.supervisor().host().unwrap().inspect();
-    let usage = rig.driver.supervisor().host().unwrap().decoder_recovery_usage().unwrap();
+    let usage = rig
+        .driver
+        .supervisor()
+        .host()
+        .unwrap()
+        .decoder_recovery_usage()
+        .unwrap();
     let request = request(&rig, 1);
     let result = if raw_host {
         let mut host = rig.driver.supervisor_mut().host_mut().unwrap();
         let revision = host.revision();
         host.reset_decoder_checkpoint(revision, &checkpoint, request, budget())
     } else {
-        rig.driver.reset_decoder_checkpoint(&checkpoint, request, budget())
+        rig.driver
+            .reset_decoder_checkpoint(&checkpoint, request, budget())
     };
     assert_eq!(result.unwrap(), Err(Error::Incomplete));
     let after = rig.driver.supervisor().host().unwrap().inspect();
-    assert_eq!(after.control.ledger.stages[&REQUEST], ActionState::Reviewing);
-    assert_eq!(after.control.ledger.available, before.control.ledger.available);
-    assert_eq!(after.control.ledger.reserved, before.control.ledger.reserved);
+    assert_eq!(
+        after.control.ledger.stages[&REQUEST],
+        ActionState::Reviewing
+    );
+    assert_eq!(
+        after.control.ledger.available,
+        before.control.ledger.available
+    );
+    assert_eq!(
+        after.control.ledger.reserved,
+        before.control.ledger.reserved
+    );
     assert_eq!(after.control.ledger.charged, before.control.ledger.charged);
     assert_eq!(after.executions, 0);
     assert!(matches!(rig.port.poll(&ticket), Knowledge::Pending { .. }));
     {
         let host = rig.driver.supervisor().host().unwrap();
-        assert_ne!(host.decoder_inspection().unwrap().numerical.status, MonitoringStatus::Ready);
+        assert_ne!(
+            host.decoder_inspection().unwrap().numerical.status,
+            MonitoringStatus::Ready
+        );
         let spent = host.decoder_recovery_usage().unwrap();
         assert_eq!(spent.replay_attempts, usage.replay_attempts + 1);
         assert!(spent.admitted_products > usage.admitted_products);
     }
     if !raw_host {
-        assert!(rig.driver.helper_processes().values().all(|state| state.stop_requested),
-            "driver reset must begin child retirement before returning");
+        assert!(
+            rig.driver
+                .helper_processes()
+                .values()
+                .all(|state| state.stop_requested),
+            "driver reset must begin child retirement before returning"
+        );
     }
     let journal = std::fs::read(rig.root.store().join("delivery.bin")).unwrap();
-    assert!(rig.driver.step_with_evidence(
-        || panic!("unavailable native source acquired time"),
-        |_, _| panic!("unavailable native source called the evidence provider"),
-        None,
-    ).is_err());
-    assert!(rig.driver.helper_processes().values().all(|state| state.stop_requested));
+    assert!(
+        rig.driver
+            .step_with_evidence(
+                || panic!("unavailable native source acquired time"),
+                |_, _| panic!("unavailable native source called the evidence provider"),
+                None,
+            )
+            .is_err()
+    );
+    assert!(
+        rig.driver
+            .helper_processes()
+            .values()
+            .all(|state| state.stop_requested)
+    );
     reap(&mut rig, &children);
     assert_eq!(rig.driver.supervisor().host().unwrap().inspect(), after);
-    assert_eq!(std::fs::read(rig.root.store().join("delivery.bin")).unwrap(), journal);
+    assert_eq!(
+        std::fs::read(rig.root.store().join("delivery.bin")).unwrap(),
+        journal
+    );
     assert!(matches!(rig.port.poll(&ticket), Knowledge::Pending { .. }));
-    assert_eq!(rig.driver.phase(), FileDriverPhase::Reviewing { request: REQUEST });
+    assert_eq!(
+        rig.driver.phase(),
+        FileDriverPhase::Reviewing { request: REQUEST }
+    );
 
     // Only an original request cancellation changes its durable disposition.
     // The preserved local job still emits the original Stopped event afterward.
     rig.port.cancel(&ticket).unwrap();
-    assert!(matches!(rig.driver.step_with_evidence(
-        || panic!("cancelled native request acquired time"),
-        |_, _| panic!("cancelled native request acquired evidence"), None,
-    ).unwrap(), FileDriverEvent::Stopped { request: REQUEST, stage: ActionState::Cancelled }));
+    assert!(matches!(
+        rig.driver
+            .step_with_evidence(
+                || panic!("cancelled native request acquired time"),
+                |_, _| panic!("cancelled native request acquired evidence"),
+                None,
+            )
+            .unwrap(),
+        FileDriverEvent::Stopped {
+            request: REQUEST,
+            stage: ActionState::Cancelled
+        }
+    ));
     assert_eq!(rig.driver.phase(), FileDriverPhase::Idle);
 }
 
@@ -243,24 +376,59 @@ fn native_reset_budget_preflight_keeps_the_same_healthy_children_and_request() {
     let checkpoint = capture(&mut rig);
     let ticket = rig.submit(REQUEST);
     let launch = launch(&mut rig);
-    rig.driver.start_process_review(launch, snapshot(), || ElapsedTick(1)).unwrap();
+    rig.driver
+        .start_process_review(launch, snapshot(), || ElapsedTick(1))
+        .unwrap();
     let children = ready(&mut rig);
     let (before, mut numerical, usage) = {
         let host = rig.driver.supervisor().host().unwrap();
-        (host.inspect(), host.decoder_inspection().unwrap(), host.decoder_recovery_usage().unwrap())
+        (
+            host.inspect(),
+            host.decoder_inspection().unwrap(),
+            host.decoder_recovery_usage().unwrap(),
+        )
     };
     let request = request(&rig, 1);
     let small = DecoderBudget { scalar_products: 0 };
-    assert_eq!(rig.driver.reset_decoder_checkpoint(&checkpoint, request.clone(), small).unwrap(), Err(Error::Limit));
+    assert_eq!(
+        rig.driver
+            .reset_decoder_checkpoint(&checkpoint, request.clone(), small)
+            .unwrap(),
+        Err(Error::Limit)
+    );
     let mut refused = before;
     refused.revision += 1;
     numerical.journal_revision += 1;
     assert_eq!(rig.driver.supervisor().host().unwrap().inspect(), refused);
-    assert_eq!(rig.driver.supervisor().host().unwrap().decoder_inspection().unwrap(), numerical);
-    assert_eq!(rig.driver.supervisor().host().unwrap().decoder_recovery_usage().unwrap(), usage);
+    assert_eq!(
+        rig.driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .decoder_inspection()
+            .unwrap(),
+        numerical
+    );
+    assert_eq!(
+        rig.driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .decoder_recovery_usage()
+            .unwrap(),
+        usage
+    );
     let journal = std::fs::read(rig.root.store().join("delivery.bin")).unwrap();
-    assert_eq!(rig.driver.reset_decoder_checkpoint(&checkpoint, request, small).unwrap(), Err(Error::Limit));
-    assert_eq!(std::fs::read(rig.root.store().join("delivery.bin")).unwrap(), journal);
+    assert_eq!(
+        rig.driver
+            .reset_decoder_checkpoint(&checkpoint, request, small)
+            .unwrap(),
+        Err(Error::Limit)
+    );
+    assert_eq!(
+        std::fs::read(rig.root.store().join("delivery.bin")).unwrap(),
+        journal
+    );
     assert!(matches!(rig.port.poll(&ticket), Knowledge::Pending { .. }));
     let states = rig.driver.helper_processes();
     assert!(states.keys().eq(children.keys()));
@@ -270,16 +438,48 @@ fn native_reset_budget_preflight_keeps_the_same_healthy_children_and_request() {
     }
     let mut clock_calls = 0;
     let input = rig.inputs.clone();
-    assert!(matches!(rig.driver.step_with_evidence(
-        || { clock_calls += 1; ElapsedTick(1) },
-        |_, _| Ok(DriverEvidence { snapshot: snapshot(), inputs: input.clone() }), None,
-    ).unwrap(), FileDriverEvent::Workers { request: REQUEST, .. }));
-    assert!(clock_calls != 0, "healthy native review must remain driveable");
-    assert!(rig.driver.helper_processes().values().all(|state| !state.stop_requested && state.exit.is_none()));
+    assert!(matches!(
+        rig.driver
+            .step_with_evidence(
+                || {
+                    clock_calls += 1;
+                    ElapsedTick(1)
+                },
+                |_, _| Ok(DriverEvidence {
+                    snapshot: snapshot(),
+                    inputs: input.clone()
+                }),
+                None,
+            )
+            .unwrap(),
+        FileDriverEvent::Workers {
+            request: REQUEST,
+            ..
+        }
+    ));
+    assert!(
+        clock_calls != 0,
+        "healthy native review must remain driveable"
+    );
+    assert!(
+        rig.driver
+            .helper_processes()
+            .values()
+            .all(|state| !state.stop_requested && state.exit.is_none())
+    );
     rig.port.cancel(&ticket).unwrap();
-    assert!(matches!(rig.driver.step_with_evidence(
-        || panic!("cancelled healthy request acquired time"),
-        |_, _| panic!("cancelled healthy request acquired evidence"), None,
-    ).unwrap(), FileDriverEvent::Stopped { request: REQUEST, stage: ActionState::Cancelled }));
+    assert!(matches!(
+        rig.driver
+            .step_with_evidence(
+                || panic!("cancelled healthy request acquired time"),
+                |_, _| panic!("cancelled healthy request acquired evidence"),
+                None,
+            )
+            .unwrap(),
+        FileDriverEvent::Stopped {
+            request: REQUEST,
+            stage: ActionState::Cancelled
+        }
+    ));
     reap(&mut rig, &children);
 }

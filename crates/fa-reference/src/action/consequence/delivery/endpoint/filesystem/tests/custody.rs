@@ -39,7 +39,12 @@ fn replaced_lock_blocks_delivery_until_original_custody_is_recovered() {
     assert_eq!(recovered.deliver(&envelope), Err(Error::Incomplete));
     recovered.observe_time(ElapsedTick(1)).unwrap();
     let receipt = recovered.deliver(&envelope).unwrap();
-    assert_eq!(receipt.outcome(), EndpointOutcome::Executed { resulting_version: 2 });
+    assert_eq!(
+        receipt.outcome(),
+        EndpointOutcome::Executed {
+            resulting_version: 2
+        }
+    );
     assert_eq!(recovered.deliver(&envelope).unwrap(), receipt);
     assert_eq!(recovered.execution_count(), 1);
 }
@@ -56,10 +61,12 @@ fn idempotent_receipt_clock_and_fence_recheck_original_custody() {
         let result = match operation {
             0 => endpoint.deliver(&envelope).map(|_| ()),
             1 => endpoint.observe_time(ElapsedTick(1)),
-            _ => endpoint.install_fence(FenceRequest {
-                binding: Rc::clone(&endpoint.binding),
-                epoch: 0,
-            }).map(|_| ()),
+            _ => endpoint
+                .install_fence(FenceRequest {
+                    binding: Rc::clone(&endpoint.binding),
+                    epoch: 0,
+                })
+                .map(|_| ()),
         };
         assert_eq!(result, Err(Error::Incomplete), "operation {operation}");
         assert_custody_failure(&endpoint, revision);
@@ -71,8 +78,12 @@ fn idempotent_receipt_clock_and_fence_recheck_original_custody() {
         drop(endpoint);
         let mut recovered = key.reopen().unwrap();
         recovered.observe_time(ElapsedTick(1)).unwrap();
-        assert!(matches!(recovered.deliver(&envelope).unwrap().outcome(),
-            EndpointOutcome::Executed { resulting_version: 2 }));
+        assert!(matches!(
+            recovered.deliver(&envelope).unwrap().outcome(),
+            EndpointOutcome::Executed {
+                resulting_version: 2
+            }
+        ));
         assert_eq!(recovered.execution_count(), 1);
     }
 }
@@ -94,7 +105,10 @@ fn read_only_status_rejects_replaced_publication_and_latches_owner_failure() {
     drop(endpoint);
     let mut recovered = key.reopen().unwrap();
     recovered.observe_time(ElapsedTick(1)).unwrap();
-    assert_eq!(recovered.status(&query).unwrap(), EndpointStatus::Resolved(receipt));
+    assert_eq!(
+        recovered.status(&query).unwrap(),
+        EndpointStatus::Resolved(receipt)
+    );
     assert_eq!(recovered.execution_count(), 1);
 }
 
@@ -109,12 +123,17 @@ fn surviving_key_pins_original_objects_and_refuses_cloned_directory() {
     }
     drop(endpoint);
     assert!(key.reopen().is_err());
-    assert_eq!(key.state.directory_handle.metadata().unwrap().ino(),
-        fs::metadata(&original_directory).unwrap().ino());
+    assert_eq!(
+        key.state.directory_handle.metadata().unwrap().ino(),
+        fs::metadata(&original_directory).unwrap().ino()
+    );
     let original_lock = original_directory.join(LOCK);
     let held_lock = key.state.lock_handle.metadata().unwrap();
     assert_eq!(held_lock.ino(), fs::metadata(&original_lock).unwrap().ino());
-    assert_ne!(held_lock.ino(), fs::metadata(key.directory().join(LOCK)).unwrap().ino());
+    assert_ne!(
+        held_lock.ino(),
+        fs::metadata(key.directory().join(LOCK)).unwrap().ino()
+    );
     // No renamed replacement may be adopted, but restoring the exact original
     // directory preserves the useful surviving-controller recovery path.
     fs::rename(key.directory(), root.0.join("replacement-endpoint")).unwrap();
@@ -139,6 +158,9 @@ fn dropped_owner_keeps_unlinked_lock_inode_alive_without_keeping_it_locked() {
     fs::write(key.directory().join(LOCK), b"new lock").unwrap();
     assert_eq!(key.state.lock_handle.metadata().unwrap().ino(), lock_inode);
     assert_eq!(key.state.lock_handle.metadata().unwrap().nlink(), 0);
-    assert_ne!(fs::metadata(key.directory().join(LOCK)).unwrap().ino(), lock_inode);
+    assert_ne!(
+        fs::metadata(key.directory().join(LOCK)).unwrap().ino(),
+        lock_inode
+    );
     assert!(key.reopen().is_err());
 }

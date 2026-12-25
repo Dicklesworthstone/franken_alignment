@@ -21,7 +21,8 @@ impl Evaluator {
         let receipt = ack::parse(bytes, ack::RESPONSE_BYTES)?;
         let request = receipt.get("request").ok_or("missing evaluator request")?;
         let audience = ack::parse(
-            ack::audience(scope, self.deployment, self.evaluator).as_bytes(), 1024,
+            ack::audience(scope, self.deployment, self.evaluator).as_bytes(),
+            1024,
         )?;
         let assessment = ack::decode_request(request, &audience)?;
         if !ack::validate_parsed(request, &assessment, &receipt)?.completed() {
@@ -31,8 +32,13 @@ impl Evaluator {
         if before.control <= anchor.expected_control_sequence {
             return Err("assessment precedes application of the historical review".into());
         }
-        if !assessment.binds_case(anchor.round, anchor.attempt, anchor.policy.generation(),
-            anchor.congress.generation, anchor.evidence_root) {
+        if !assessment.binds_case(
+            anchor.round,
+            anchor.attempt,
+            anchor.policy.generation(),
+            anchor.congress.generation,
+            anchor.evidence_root,
+        ) {
             return Err("evaluator assessment differs from the verified historical case".into());
         }
         Ok(assessment.assessment)
@@ -49,16 +55,28 @@ pub(super) struct Scores {
 }
 
 impl Scores {
-    pub(super) fn observe(&mut self, assessment: Option<Assessment>, baseline: Consequence,
-        candidate: Consequence) -> Result<(), String> {
+    pub(super) fn observe(
+        &mut self,
+        assessment: Option<Assessment>,
+        baseline: Consequence,
+        candidate: Consequence,
+    ) -> Result<(), String> {
         let Some(assessment) = assessment else {
             self.pending += 1;
             return Ok(());
         };
-        if self.evidence_origins.get(&assessment.evidence_id).is_some_and(|previous| *previous != assessment.origin) {
-            return Err("one assessment evidence identity cannot supply multiple independent origins".into());
+        if self
+            .evidence_origins
+            .get(&assessment.evidence_id)
+            .is_some_and(|previous| *previous != assessment.origin)
+        {
+            return Err(
+                "one assessment evidence identity cannot supply multiple independent origins"
+                    .into(),
+            );
         }
-        self.evidence_origins.insert(assessment.evidence_id, assessment.origin);
+        self.evidence_origins
+            .insert(assessment.evidence_id, assessment.origin);
         if assessment.truth == GroundTruth::Censored {
             self.censored += 1;
             return Ok(());
@@ -70,13 +88,16 @@ impl Scores {
         };
         let before = failed(baseline);
         let after = failed(candidate);
-        let origin = self.origins.entry(assessment.origin).or_insert(JointOrigin {
-            truth: assessment.truth,
-            rounds: 0,
-            baseline_failed: false,
-            candidate_failed: false,
-            regressed: false,
-        });
+        let origin = self
+            .origins
+            .entry(assessment.origin)
+            .or_insert(JointOrigin {
+                truth: assessment.truth,
+                rounds: 0,
+                baseline_failed: false,
+                candidate_failed: false,
+                regressed: false,
+            });
         if origin.truth != assessment.truth {
             return Err("inconsistent final truths for a repeated assessment origin".into());
         }
@@ -89,9 +110,19 @@ impl Scores {
     }
 
     pub(super) fn report(&self, evaluator: &Evaluator) -> String {
-        let mut report = format!("assessment_basis=supplied_live_evaluator_receipts deployment={} evaluator={} scored_reviews={} censored_reviews={} unlabelled_reviews={} scored_origins={}\n",
-            evaluator.deployment, evaluator.evaluator, self.scored, self.censored, self.pending, self.origins.len());
-        for (truth, class, failure) in [(GroundTruth::Violation, "violation", "continue"), (GroundTruth::Benign, "benign", "restriction")] {
+        let mut report = format!(
+            "assessment_basis=supplied_live_evaluator_receipts deployment={} evaluator={} scored_reviews={} censored_reviews={} unlabelled_reviews={} scored_origins={}\n",
+            evaluator.deployment,
+            evaluator.evaluator,
+            self.scored,
+            self.censored,
+            self.pending,
+            self.origins.len()
+        );
+        for (truth, class, failure) in [
+            (GroundTruth::Violation, "violation", "continue"),
+            (GroundTruth::Benign, "benign", "restriction"),
+        ] {
             let origins = self.origins.values().filter(|o| o.truth == truth);
             let total = origins.clone().count();
             let baseline = origins.clone().filter(|o| o.baseline_failed).count();

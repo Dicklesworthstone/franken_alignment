@@ -14,14 +14,14 @@ use std::os::unix::net::UnixStream;
 use std::sync::mpsc;
 #[path = "tests/checked_tests.rs"]
 mod checked_tests;
-#[path = "tests/fixture.rs"]
-mod fixture;
 #[path = "tests/evaluation.rs"]
 mod evaluation_tests;
-#[path = "tests/history.rs"]
-mod history_tests;
+#[path = "tests/fixture.rs"]
+mod fixture;
 #[path = "tests/history_resume.rs"]
 mod history_resume_tests;
+#[path = "tests/history.rs"]
+mod history_tests;
 #[path = "tests/operator.rs"]
 mod operator_tests;
 #[path = "tests/precheck.rs"]

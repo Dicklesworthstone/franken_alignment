@@ -11,11 +11,19 @@ fn native_policy_comparison_requires_the_paired_cut_and_preserves_the_store() {
     let config = configured_at(&root, 0);
     let native = inputs(&root, &config);
     let retained = history(&config, &root, None, 1);
-    let topology = mediated::Selection::read(
-        &config, &creation(&root), false, Some(&retained), None,
-    ).unwrap();
-    let (result, response, _, _) = run(&root, config, native, 91, &retained, &topology,
-        finish::Intent::Existing, ReviewDecision::Approve, || ElapsedTick(1000));
+    let topology =
+        mediated::Selection::read(&config, &creation(&root), false, Some(&retained), None).unwrap();
+    let (result, response, _, _) = run(
+        &root,
+        config,
+        native,
+        91,
+        &retained,
+        &topology,
+        finish::Intent::Existing,
+        ReviewDecision::Approve,
+        || ElapsedTick(1000),
+    );
     result.unwrap();
     assert!(executed(&response));
 
@@ -35,7 +43,10 @@ fn native_policy_comparison_requires_the_paired_cut_and_preserves_the_store() {
     assert_refused(&args);
     args.extend(["--topology-profile".into(), path.display().to_string()]);
     assert_comparison(&args, &saved);
-    assert_eq!(archives.map(|path| fs::read(path).unwrap()), original_archives);
+    assert_eq!(
+        archives.map(|path| fs::read(path).unwrap()),
+        original_archives
+    );
     assert_eq!(fs::read(canonical).unwrap(), before);
     assert_eq!(fs::read(pending).unwrap(), b"separately retained staging");
     assert!(!config.source.path().exists());
@@ -44,29 +55,51 @@ fn native_policy_comparison_requires_the_paired_cut_and_preserves_the_store() {
 }
 
 fn replay_arguments(
-    root: &Root, config: &Config, anchor: &Path, last_operation: u64,
+    root: &Root,
+    config: &Config,
+    anchor: &Path,
+    last_operation: u64,
 ) -> (Vec<String>, PathBuf) {
     let supervisor = write_supervisor(root, config);
     let candidate = root.0.join("candidate.json");
-    fs::write(&candidate, br#"{
+    fs::write(
+        &candidate,
+        br#"{
         "schema_version":"fa.policy-replay-request/1","expected_policy_generation":1,
         "limits":{"cases":16,"input_bytes":1048576,"output_bytes":1048576},
         "candidate":{"generation":2,"nodes":[{"op":"payload_at_most","maximum":0}]}
-    }"#).unwrap();
+    }"#,
+    )
+    .unwrap();
     let path = root.0.join("historical-topology.json");
-    fs::write(&path, format!(r#"{{
+    fs::write(
+        &path,
+        format!(
+            r#"{{
         "schema_version":"fa.mediated-submit/2",
         "initial":{{"topology_path":"{}","inventory_path":"{}"}},
         "source_checkpoint":"{}",
         "next":{{"topology_path":"{}","inventory_path":"{}"}},
         "operation":{}
-    }}"#, root.0.join("initial.json").display(), root.0.join("initial-inventory.json").display(),
-        root.0.join("source-1.bin").display(), root.0.join("absent-graph").display(),
-        root.0.join("absent-inventory").display(), last_operation + 1)).unwrap();
-    let args = vec!["policy-replay".into(), supervisor.display().to_string(),
-        candidate.display().to_string(), "--native-text".into(),
-        root.0.join("recipe.json").display().to_string(), "--history-anchor".into(),
-        anchor.display().to_string()];
+    }}"#,
+            root.0.join("initial.json").display(),
+            root.0.join("initial-inventory.json").display(),
+            root.0.join("source-1.bin").display(),
+            root.0.join("absent-graph").display(),
+            root.0.join("absent-inventory").display(),
+            last_operation + 1
+        ),
+    )
+    .unwrap();
+    let args = vec![
+        "policy-replay".into(),
+        supervisor.display().to_string(),
+        candidate.display().to_string(),
+        "--native-text".into(),
+        root.0.join("recipe.json").display().to_string(),
+        "--history-anchor".into(),
+        anchor.display().to_string(),
+    ];
     (args, path)
 }
 
@@ -80,23 +113,39 @@ fn assert_comparison(args: &[String], expected: &TopologyCheckpoint) {
     let mut output = Vec::new();
     crate::command_with_output(args.to_vec(), &mut output).unwrap();
     let document = strict_json::parse(&output, Limits::default()).unwrap();
-    assert_eq!(document.get("schema_version").unwrap().as_str(), Some("fa.policy-replay/1"));
+    assert_eq!(
+        document.get("schema_version").unwrap().as_str(),
+        Some("fa.policy-replay/1")
+    );
     let report = document.get("knowledge").unwrap().get("value").unwrap();
     let cut = report.get("cut").unwrap();
-    assert_eq!(cut.get("journal_revision").unwrap().as_u64(), Some(expected.history_anchor().revision()));
+    assert_eq!(
+        cut.get("journal_revision").unwrap().as_u64(),
+        Some(expected.history_anchor().revision())
+    );
     assert_eq!(cut.get("executions").unwrap().as_u64(), Some(1));
-    assert_eq!(report.get("authority").unwrap().as_str(), Some("not_issued"));
+    assert_eq!(
+        report.get("authority").unwrap().as_str(),
+        Some("not_issued")
+    );
     assert_eq!(report.get("policy_changed").unwrap().as_bool(), Some(false));
     assert_eq!(report.get("case_count").unwrap().as_u64(), Some(2));
     let blocked = report.get("newly_blocked").unwrap().as_array().unwrap();
     assert_eq!(blocked.len(), 2);
     for kind in ["proposal", "review"] {
-        assert!(blocked.iter().any(|id| id.get("kind").unwrap().as_str() == Some(kind)));
+        assert!(
+            blocked
+                .iter()
+                .any(|id| id.get("kind").unwrap().as_str() == Some(kind))
+        );
     }
 }
 
 pub(in super::super) fn check_accounted(
-    root: &Root, config: &Config, anchor: &Path, accounting: &Path,
+    root: &Root,
+    config: &Config,
+    anchor: &Path,
+    accounting: &Path,
     saved: &TopologyCheckpoint,
 ) {
     let (mut args, path) = replay_arguments(root, config, anchor, saved.last_operation());
@@ -112,10 +161,17 @@ pub(in super::super) fn check_accounted(
     let minimum = saved.minimum();
     fs::write(&floors, format!(r#"{{"schema":"fa.native-evaluation-recovery/1","minimum":{{"journal_revision":{},"control_sequence":{},"authority_epoch":{}}}}}"#,
         minimum.journal_revision, minimum.control_sequence, minimum.authority_epoch)).unwrap();
-    args.extend(["--andon".into(), accounting.display().to_string(), "--evaluation-recovery".into(), floors.display().to_string()]);
+    args.extend([
+        "--andon".into(),
+        accounting.display().to_string(),
+        "--evaluation-recovery".into(),
+        floors.display().to_string(),
+    ]);
     let valid = fs::read_to_string(&floors).unwrap();
-    let raised = valid.replace(&format!("\"journal_revision\":{}", minimum.journal_revision),
-        &format!("\"journal_revision\":{}", minimum.journal_revision + 1));
+    let raised = valid.replace(
+        &format!("\"journal_revision\":{}", minimum.journal_revision),
+        &format!("\"journal_revision\":{}", minimum.journal_revision + 1),
+    );
     assert_ne!(raised, valid);
     fs::write(&floors, raised).unwrap();
     assert_refused(&args);
@@ -123,7 +179,10 @@ pub(in super::super) fn check_accounted(
     fs::write(&floors, valid).unwrap();
     assert_comparison(&args, saved);
     assert_eq!(fs::read(canonical).unwrap(), original);
-    assert_eq!(archives.map(|path| fs::read(path).unwrap()), original_archives);
+    assert_eq!(
+        archives.map(|path| fs::read(path).unwrap()),
+        original_archives
+    );
     assert!(!root.0.join("absent-graph").exists());
     assert!(!root.0.join("absent-inventory").exists());
 }

@@ -5,9 +5,7 @@ use crate::Error;
 use crate::action::consequence::delivery::persistent::{
     FileDeliverySnapshot, JournalError,
     abandonment::FileAbandonRequest,
-    observed::{
-        BaseEvent, Event, FileOversightProfile, guarded::recovery::FileAbandonedHistory,
-    },
+    observed::{BaseEvent, Event, FileOversightProfile, guarded::recovery::FileAbandonedHistory},
 };
 use std::path::Path;
 
@@ -15,8 +13,7 @@ impl TopologyCheckpoint {
     // Only completely replayed private cursors can preflight this source cut.
     // Ordinary guarded recovery remains exact; this restricted finalizer may
     // confirm just the same original request's one-event successor for export.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn check_abandoned_start(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn check_abandoned_start(
         &self,
         profile: &FileOversightProfile,
         identity: &Path,

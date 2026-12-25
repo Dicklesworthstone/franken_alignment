@@ -21,35 +21,67 @@ mod linux {
     use std::time::{Duration, Instant};
 
     #[derive(Debug)]
-    struct Failure { detail: String, may_have_been_sent: bool }
+    struct Failure {
+        detail: String,
+        may_have_been_sent: bool,
+    }
     #[derive(Debug)]
-    struct Received { receipt: StopControlReceipt, deadline_reached: bool }
+    struct Received {
+        receipt: StopControlReceipt,
+        deadline_reached: bool,
+    }
 
     /// The command authenticates the server on the connected socket before reading
     /// any offer. Exact audience/operation/session binding precedes request_stop.
     /// Neither a failed send nor an output failure reconnects or repeats the request.
-    pub fn request(profile: &PeerProfile, operation: u64, out: &mut impl Write) -> Result<(), String> {
+    pub fn request(
+        profile: &PeerProfile,
+        operation: u64,
+        out: &mut impl Write,
+    ) -> Result<(), String> {
         let started = Instant::now();
-        request_with(profile, operation, out, &mut || started.elapsed(),
-            || profile.connect_stop_client(operation), &mut std::thread::sleep)
+        request_with(
+            profile,
+            operation,
+            out,
+            &mut || started.elapsed(),
+            || profile.connect_stop_client(operation),
+            &mut std::thread::sleep,
+        )
     }
 
     /// One original elapsed budget includes directory checks, connection and
     /// credential verification. Synchronous OS calls cannot be preempted, but
     /// their return cannot renew the budget or authorize a late request.
-    pub(super) fn request_with<S: Read + Write>(profile: &PeerProfile, operation: u64,
-        out: &mut impl Write, elapsed: &mut impl FnMut() -> Duration,
-        connect: impl FnOnce() -> Result<StopClient<S>, String>, pause: &mut impl FnMut(Duration),
+    pub(super) fn request_with<S: Read + Write>(
+        profile: &PeerProfile,
+        operation: u64,
+        out: &mut impl Write,
+        elapsed: &mut impl FnMut() -> Duration,
+        connect: impl FnOnce() -> Result<StopClient<S>, String>,
+        pause: &mut impl FnMut(Duration),
     ) -> Result<(), String> {
-        if operation == 0 { return Err("stop operation must be nonzero".into()); }
-        if profile.runtime_ms == 0 || profile.runtime_ms > 3_600_000
-            || profile.poll_ms == 0 || profile.poll_ms > 1000 || profile.poll_ms > profile.runtime_ms {
+        if operation == 0 {
+            return Err("stop operation must be nonzero".into());
+        }
+        if profile.runtime_ms == 0
+            || profile.runtime_ms > 3_600_000
+            || profile.poll_ms == 0
+            || profile.poll_ms > 1000
+            || profile.poll_ms > profile.runtime_ms
+        {
             return Err("invalid bounded stop-client timing".into());
         }
         let runtime = Duration::from_millis(profile.runtime_ms);
         if elapsed() >= runtime {
-            return finish(operation, Err(Failure { detail: "stop receipt deadline reached".into(),
-                may_have_been_sent: false }), out);
+            return finish(
+                operation,
+                Err(Failure {
+                    detail: "stop receipt deadline reached".into(),
+                    may_have_been_sent: false,
+                }),
+                out,
+            );
         }
         let mut client = connect()?;
         let outcome = drive_with(&mut client, runtime, profile.poll_ms, elapsed, pause);
@@ -57,19 +89,33 @@ mod linux {
     }
 
     #[cfg(test)]
-    fn drive<S: Read + Write>(client: &mut StopClient<S>, runtime: Duration, poll_ms: u64)
-        -> Result<Received, Failure>
-    {
+    fn drive<S: Read + Write>(
+        client: &mut StopClient<S>,
+        runtime: Duration,
+        poll_ms: u64,
+    ) -> Result<Received, Failure> {
         let started = Instant::now();
-        drive_with(client, runtime, poll_ms, &mut || started.elapsed(), &mut std::thread::sleep)
+        drive_with(
+            client,
+            runtime,
+            poll_ms,
+            &mut || started.elapsed(),
+            &mut std::thread::sleep,
+        )
     }
 
-    fn drive_with<S: Read + Write>(client: &mut StopClient<S>, runtime: Duration, poll_ms: u64,
-        elapsed: &mut impl FnMut() -> Duration, pause: &mut impl FnMut(Duration),
+    fn drive_with<S: Read + Write>(
+        client: &mut StopClient<S>,
+        runtime: Duration,
+        poll_ms: u64,
+        elapsed: &mut impl FnMut() -> Duration,
+        pause: &mut impl FnMut(Duration),
     ) -> Result<Received, Failure> {
         let result = (|| {
             loop {
-                if elapsed() >= runtime { return Err("stop receipt deadline reached".to_owned()); }
+                if elapsed() >= runtime {
+                    return Err("stop receipt deadline reached".to_owned());
+                }
                 let progress = client.step();
                 let after = elapsed();
                 let deadline_reached = after >= runtime;
@@ -77,14 +123,23 @@ mod linux {
                     // A valid native receipt remains an acknowledged historical
                     // fact even if reading it crossed the deadline. Report it,
                     // while refusing to classify the command as timely success.
-                    StopClientProgress::Complete => return client.receipt()
-                        .map(|receipt| Received { receipt, deadline_reached })
-                        .ok_or_else(|| "missing native stop receipt".into()),
+                    StopClientProgress::Complete => {
+                        return client
+                            .receipt()
+                            .map(|receipt| Received {
+                                receipt,
+                                deadline_reached,
+                            })
+                            .ok_or_else(|| "missing native stop receipt".into());
+                    }
                     _ if deadline_reached => return Err("stop receipt deadline reached".to_owned()),
                     StopClientProgress::NeedsDecision => client.request_stop().map_err(debug)?,
                     StopClientProgress::Blocked => {
-                        let delay = Duration::from_millis(poll_ms).min(runtime.saturating_sub(after));
-                        if !delay.is_zero() { pause(delay); }
+                        let delay =
+                            Duration::from_millis(poll_ms).min(runtime.saturating_sub(after));
+                        if !delay.is_zero() {
+                            pause(delay);
+                        }
                     }
                     StopClientProgress::Progress => {}
                 }
@@ -96,15 +151,40 @@ mod linux {
         })
     }
 
-    fn finish(operation: u64, outcome: Result<Received, Failure>, out: &mut impl Write) -> Result<(), String> {
+    fn finish(
+        operation: u64,
+        outcome: Result<Received, Failure>,
+        out: &mut impl Write,
+    ) -> Result<(), String> {
         match outcome {
-            Ok(Received { receipt, deadline_reached }) => {
-                let timing = if deadline_reached { "; stop receipt deadline reached" } else { "" };
-                report(receipt, out).map_err(|error| format!("stop status {:?}{timing}; receipt output failed: {error}", receipt.status))?;
+            Ok(Received {
+                receipt,
+                deadline_reached,
+            }) => {
+                let timing = if deadline_reached {
+                    "; stop receipt deadline reached"
+                } else {
+                    ""
+                };
+                report(receipt, out).map_err(|error| {
+                    format!(
+                        "stop status {:?}{timing}; receipt output failed: {error}",
+                        receipt.status
+                    )
+                })?;
                 if deadline_reached {
-                    Err(format!("stop status {:?}; stop receipt deadline reached; native receipt retained; inspect native recovery state before any retry", receipt.status))
-                } else if receipt.drained() { Ok(()) }
-                else { Err(format!("stop status {:?}; native recovery/inspection is required", receipt.status)) }
+                    Err(format!(
+                        "stop status {:?}; stop receipt deadline reached; native receipt retained; inspect native recovery state before any retry",
+                        receipt.status
+                    ))
+                } else if receipt.drained() {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "stop status {:?}; native recovery/inspection is required",
+                        receipt.status
+                    ))
+                }
             }
             Err(failure) => {
                 let diagnostic = format!(
@@ -220,7 +300,8 @@ mod linux {
             bytes
         }
         fn parsed(status: u8) -> Received {
-            let mut bytes = offer(); bytes.extend_from_slice(&receipt(status));
+            let mut bytes = offer();
+            bytes.extend_from_slice(&receipt(status));
             let mut client = StopClient::new(wire(bytes), expected(), 7).unwrap();
             drive(&mut client, Duration::from_secs(1), 1).unwrap()
         }

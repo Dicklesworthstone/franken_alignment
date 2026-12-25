@@ -1,8 +1,7 @@
 //! Bounded precheck framing with one reply and a mandatory write/flush barrier.
 //! No source acquisition, clock observation, grant renewal or effect operation.
 
-use super::{FilePrecheckWire, MAX_PRECHECK_FRAME_BYTES,
-    PrecheckWireError};
+use super::{FilePrecheckWire, MAX_PRECHECK_FRAME_BYTES, PrecheckWireError};
 use crate::action::consequence::oversight::actor_wire::{ChannelState, CloseReason, FeedResult};
 use std::fmt;
 
@@ -35,14 +34,28 @@ impl FilePrecheckChannel {
     /// `frame_bytes` excludes the newline and may only narrow the codec limit.
     /// An exhausted wire is valid but already closed; construction never renews it.
     pub fn new(wire: FilePrecheckWire, frame_bytes: usize) -> Result<Self, PrecheckWireError> {
-        if frame_bytes == 0 { return Err(PrecheckWireError::MalformedRequest); }
-        if frame_bytes > MAX_PRECHECK_FRAME_BYTES { return Err(PrecheckWireError::Capacity); }
+        if frame_bytes == 0 {
+            return Err(PrecheckWireError::MalformedRequest);
+        }
+        if frame_bytes > MAX_PRECHECK_FRAME_BYTES {
+            return Err(PrecheckWireError::Capacity);
+        }
         let mut input = Vec::new();
-        input.try_reserve_exact(frame_bytes).map_err(|_| PrecheckWireError::Capacity)?;
-        let mut output = Vec::new();
-        output.try_reserve_exact(wire.response_limit() + 1)
+        input
+            .try_reserve_exact(frame_bytes)
             .map_err(|_| PrecheckWireError::Capacity)?;
-        Ok(Self { wire, input, output, written: 0, frame_bytes, closed: None })
+        let mut output = Vec::new();
+        output
+            .try_reserve_exact(wire.response_limit() + 1)
+            .map_err(|_| PrecheckWireError::Capacity)?;
+        Ok(Self {
+            wire,
+            input,
+            output,
+            written: 0,
+            frame_bytes,
+            closed: None,
+        })
     }
 
     pub fn state(&self) -> ChannelState {
@@ -51,7 +64,9 @@ impl FilePrecheckChannel {
                 return ChannelState::Closed(reason);
             }
         }
-        if !self.output.is_empty() { return ChannelState::ReplyReady; }
+        if !self.output.is_empty() {
+            return ChannelState::ReplyReady;
+        }
         if self.wire.remaining_exchanges() == 0 {
             return ChannelState::Closed(CloseReason::ExchangeLimit);
         }
@@ -63,7 +78,10 @@ impl FilePrecheckChannel {
     /// An oversized or unterminated frame never enters the native evaluator.
     pub fn feed(&mut self, bytes: &[u8]) -> FeedResult {
         if self.state() != ChannelState::Reading {
-            return FeedResult { consumed: 0, state: self.state() };
+            return FeedResult {
+                consumed: 0,
+                state: self.state(),
+            };
         }
         for (index, &byte) in bytes.iter().enumerate() {
             if byte == b'\n' {
@@ -79,28 +97,42 @@ impl FilePrecheckChannel {
                     }
                     _ => self.fail(CloseReason::IoFailure),
                 }
-                return FeedResult { consumed: index + 1, state: self.state() };
+                return FeedResult {
+                    consumed: index + 1,
+                    state: self.state(),
+                };
             }
             if self.input.len() == self.frame_bytes {
                 self.fail(CloseReason::FrameTooLarge);
-                return FeedResult { consumed: index + 1, state: self.state() };
+                return FeedResult {
+                    consumed: index + 1,
+                    state: self.state(),
+                };
             }
             self.input.push(byte);
         }
-        FeedResult { consumed: bytes.len(), state: self.state() }
+        FeedResult {
+            consumed: bytes.len(),
+            state: self.state(),
+        }
     }
 
     /// EOF is not a delimiter. A completed response may still drain after EOF;
     /// an incomplete JSON line is dropped without parsing or evaluation.
     pub fn finish_input(&mut self) -> ChannelState {
         if self.closed.is_none() {
-            if self.input.is_empty() { self.closed = Some(CloseReason::PeerClosed); }
-            else { self.fail(CloseReason::TruncatedFrame); }
+            if self.input.is_empty() {
+                self.closed = Some(CloseReason::PeerClosed);
+            } else {
+                self.fail(CloseReason::TruncatedFrame);
+            }
         }
         self.state()
     }
 
-    pub fn pending_output(&self) -> &[u8] { &self.output[self.written..] }
+    pub fn pending_output(&self) -> &[u8] {
+        &self.output[self.written..]
+    }
 
     /// Advance only bytes accepted by the trusted writer. Even an empty suffix
     /// remains ReplyReady until a separate successful flush is acknowledged.
@@ -123,10 +155,14 @@ impl FilePrecheckChannel {
 
     /// Drop fragments and undelivered replies, retaining the SAME finite wire.
     /// A retry is another query, not an idempotent effect or a free evaluation.
-    pub fn into_wire(self) -> FilePrecheckWire { self.wire }
+    pub fn into_wire(self) -> FilePrecheckWire {
+        self.wire
+    }
 
     #[cfg(unix)]
-    pub(super) fn remaining_exchanges(&self) -> usize { self.wire.remaining_exchanges() }
+    pub(super) fn remaining_exchanges(&self) -> usize {
+        self.wire.remaining_exchanges()
+    }
 
     #[cfg(target_os = "linux")]
     pub(super) fn reset_transport(&mut self) {

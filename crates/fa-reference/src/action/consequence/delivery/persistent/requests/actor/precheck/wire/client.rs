@@ -5,15 +5,18 @@
 //! server's original parser/evaluation allowances. Retrying is a NEW query, even
 //! if its label and bytes are identical; this client never performs that retry.
 
-use super::{
-    MAX_PRECHECK_FRAME_BYTES, MAX_PRECHECK_RESPONSE_BYTES, PrecheckRequest,
-    PrecheckResponseError, PrecheckWireError, PrecheckWireResponse, decode_precheck_response,
-    encode_precheck_request,
+use super::discovery::{
+    MAX_CAPABILITIES_REQUEST_BYTES, PrecheckCapabilitiesRequest, PrecheckCapabilitiesResponse,
+    decode_capabilities_response,
 };
-use super::discovery::{MAX_CAPABILITIES_REQUEST_BYTES, PrecheckCapabilitiesRequest,
-    PrecheckCapabilitiesResponse, decode_capabilities_response};
-use super::policy::{MAX_POLICY_REQUEST_BYTES, MAX_POLICY_RESPONSE_BYTES,
-    PolicyRequest, PolicyResponse, decode_policy_response};
+use super::policy::{
+    MAX_POLICY_REQUEST_BYTES, MAX_POLICY_RESPONSE_BYTES, PolicyRequest, PolicyResponse,
+    decode_policy_response,
+};
+use super::{
+    MAX_PRECHECK_FRAME_BYTES, MAX_PRECHECK_RESPONSE_BYTES, PrecheckRequest, PrecheckResponseError,
+    PrecheckWireError, PrecheckWireResponse, decode_precheck_response, encode_precheck_request,
+};
 use crate::action::consequence::oversight::actor_peer::{
     PeerCredentials, PeerPolicy, PeerRefusal, PeerSetupStage,
 };
@@ -31,7 +34,10 @@ pub enum PrecheckClientError {
     Request(PrecheckWireError),
     ExpectedPolicyEpoch,
     InvalidBudget,
-    Io { direction: IoDirection, kind: io::ErrorKind },
+    Io {
+        direction: IoDirection,
+        kind: io::ErrorKind,
+    },
     TruncatedResponse,
     ResponseTooLarge,
     TrailingResponseData,
@@ -39,7 +45,14 @@ pub enum PrecheckClientError {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PrecheckClientPhase { Writing, Flushing, Reading, Confirming, Complete, Failed }
+pub enum PrecheckClientPhase {
+    Writing,
+    Flushing,
+    Reading,
+    Confirming,
+    Complete,
+    Failed,
+}
 
 /// Scheduling/transport facts only. No private proposal or response bytes are
 /// exposed, and completion is not an assertion of effect admission or safety.
@@ -54,14 +67,19 @@ pub struct PrecheckClientStatus {
 
 impl PrecheckClientStatus {
     pub fn closed(self) -> bool {
-        matches!(self.phase, PrecheckClientPhase::Complete | PrecheckClientPhase::Failed)
+        matches!(
+            self.phase,
+            PrecheckClientPhase::Complete | PrecheckClientPhase::Failed
+        )
     }
 
     pub fn interest(self) -> DriveInterest {
         match self.phase {
             PrecheckClientPhase::Writing => DriveInterest::Writable,
             // The final flush and boundary probe need not produce another edge.
-            PrecheckClientPhase::Flushing | PrecheckClientPhase::Confirming => DriveInterest::LocalWork,
+            PrecheckClientPhase::Flushing | PrecheckClientPhase::Confirming => {
+                DriveInterest::LocalWork
+            }
             PrecheckClientPhase::Reading => DriveInterest::Readable,
             PrecheckClientPhase::Complete | PrecheckClientPhase::Failed => DriveInterest::Closed,
         }
@@ -117,65 +135,101 @@ impl PrecheckPeerClient {
     /// operation or blocking connection attempt. Any refusal closes this candidate
     /// without sending bytes. The expected epoch is independent caller context and
     /// must agree with the request, including when the expected epoch is zero.
-    pub fn connect(socket: UnixStream, policy: PeerPolicy, request: PrecheckRequest,
+    pub fn connect(
+        socket: UnixStream,
+        policy: PeerPolicy,
+        request: PrecheckRequest,
         expected_policy_epoch: u64,
     ) -> Result<Self, PrecheckClientError> {
-        Self::authenticated(socket, policy, || Exchange::new(request, expected_policy_epoch))
+        Self::authenticated(socket, policy, || {
+            Exchange::new(request, expected_policy_epoch)
+        })
     }
 }
 
 impl PrecheckPeerClient<PrecheckCapabilitiesResponse> {
-    pub fn connect_capabilities(socket: UnixStream, policy: PeerPolicy,
-        request: PrecheckCapabilitiesRequest, expected_policy_epoch: u64,
+    pub fn connect_capabilities(
+        socket: UnixStream,
+        policy: PeerPolicy,
+        request: PrecheckCapabilitiesRequest,
+        expected_policy_epoch: u64,
     ) -> Result<Self, PrecheckClientError> {
         Self::authenticated(socket, policy, || {
             if request.expected_policy_epoch != expected_policy_epoch {
                 return Err(PrecheckClientError::ExpectedPolicyEpoch);
             }
             let document = request.encode().map_err(PrecheckClientError::Request)?;
-            Exchange::from_document(document, request.query, expected_policy_epoch,
-                MAX_CAPABILITIES_REQUEST_BYTES, decode_capabilities_response)
+            Exchange::from_document(
+                document,
+                request.query,
+                expected_policy_epoch,
+                MAX_CAPABILITIES_REQUEST_BYTES,
+                decode_capabilities_response,
+            )
         })
     }
 }
 
 impl PrecheckPeerClient<PolicyResponse> {
-    pub fn connect_policy(socket: UnixStream, policy: PeerPolicy,
-        request: PolicyRequest, expected_policy_epoch: u64,
+    pub fn connect_policy(
+        socket: UnixStream,
+        policy: PeerPolicy,
+        request: PolicyRequest,
+        expected_policy_epoch: u64,
     ) -> Result<Self, PrecheckClientError> {
         Self::authenticated(socket, policy, || {
             if request.expected_policy_epoch != expected_policy_epoch {
                 return Err(PrecheckClientError::ExpectedPolicyEpoch);
             }
             let document = request.encode().map_err(PrecheckClientError::Request)?;
-            Exchange::from_document_bounded(document, request.query, expected_policy_epoch,
-                MAX_POLICY_REQUEST_BYTES, MAX_POLICY_RESPONSE_BYTES, decode_policy_response)
+            Exchange::from_document_bounded(
+                document,
+                request.query,
+                expected_policy_epoch,
+                MAX_POLICY_REQUEST_BYTES,
+                MAX_POLICY_RESPONSE_BYTES,
+                decode_policy_response,
+            )
         })
     }
 }
 
 impl<R> PrecheckPeerClient<R> {
-    fn authenticated(socket: UnixStream, policy: PeerPolicy,
+    fn authenticated(
+        socket: UnixStream,
+        policy: PeerPolicy,
         build: impl FnOnce() -> Result<Exchange<R>, PrecheckClientError>,
     ) -> Result<Self, PrecheckClientError> {
         let credentials = policy.verify(&socket).map_err(|error| {
             PrecheckClientError::Peer(if error.kind() == io::ErrorKind::PermissionDenied {
                 PeerRefusal::CredentialsRejected
             } else {
-                PeerRefusal::Io { stage: PeerSetupStage::Credentials, kind: error.kind() }
+                PeerRefusal::Io {
+                    stage: PeerSetupStage::Credentials,
+                    kind: error.kind(),
+                }
             })
         })?;
         let exchange = build()?;
         socket.set_nonblocking(true).map_err(|error| {
             PrecheckClientError::Peer(PeerRefusal::Io {
-                stage: PeerSetupStage::Nonblocking, kind: error.kind(),
+                stage: PeerSetupStage::Nonblocking,
+                kind: error.kind(),
             })
         })?;
-        Ok(Self { socket: Some(socket), credentials, exchange })
+        Ok(Self {
+            socket: Some(socket),
+            credentials,
+            exchange,
+        })
     }
 
-    pub fn credentials(&self) -> PeerCredentials { self.credentials }
-    pub fn status(&self) -> PrecheckClientStatus { self.exchange.status() }
+    pub fn credentials(&self) -> PeerCredentials {
+        self.credentials
+    }
+    pub fn status(&self) -> PrecheckClientStatus {
+        self.exchange.status()
+    }
 
     /// Scheduler-only descriptor, absent once this one exchange terminates.
     pub fn socket_fd(&self) -> Option<BorrowedFd<'_>> {
@@ -187,23 +241,33 @@ impl<R> PrecheckPeerClient<R> {
     /// I/O. Interrupted and WouldBlock each spend one I/O attempt. Zero frame or
     /// I/O allowance yields without work; at most one response frame is entered.
     /// The whole request must drain AND flush before the first response read.
-    pub fn drive(&mut self, budget: DriveBudget)
-        -> Result<PrecheckClientDriveReport, PrecheckClientError>
-    {
-        budget.validate().map_err(|_| PrecheckClientError::InvalidBudget)?;
+    pub fn drive(
+        &mut self,
+        budget: DriveBudget,
+    ) -> Result<PrecheckClientDriveReport, PrecheckClientError> {
+        budget
+            .validate()
+            .map_err(|_| PrecheckClientError::InvalidBudget)?;
         let report = if let Some(socket) = &mut self.socket {
             self.exchange.drive_io(socket, budget)?
         } else {
-            PrecheckClientDriveReport { progress: DriveProgress::default(), status: self.status() }
+            PrecheckClientDriveReport {
+                progress: DriveProgress::default(),
+                status: self.status(),
+            }
         };
-        if report.status.closed() { self.socket = None; }
+        if report.status.closed() {
+            self.socket = None;
+        }
         Ok(report)
     }
 
     /// Exactly one strict correlated response, including a valid server-side
     /// refusal. None means pending, failed, or already taken; inspect status to
     /// distinguish them. The returned Knowledge never carries effect authority.
-    pub fn take_response(&mut self) -> Option<R> { self.exchange.response.take() }
+    pub fn take_response(&mut self) -> Option<R> {
+        self.exchange.response.take()
+    }
 }
 
 // Private reusable I/O core permits deterministic partial-I/O fault tests, not
@@ -222,58 +286,104 @@ struct Exchange<R = PrecheckWireResponse> {
 }
 
 impl Exchange {
-    fn new(request: PrecheckRequest, expected_policy_epoch: u64) -> Result<Self, PrecheckClientError> {
+    fn new(
+        request: PrecheckRequest,
+        expected_policy_epoch: u64,
+    ) -> Result<Self, PrecheckClientError> {
         if request.proposal.expected_policy_epoch != expected_policy_epoch {
             return Err(PrecheckClientError::ExpectedPolicyEpoch);
         }
         let document = encode_precheck_request(&request).map_err(PrecheckClientError::Request)?;
-        Self::from_document(document, request.query, expected_policy_epoch,
-            MAX_PRECHECK_FRAME_BYTES, decode_precheck_response)
+        Self::from_document(
+            document,
+            request.query,
+            expected_policy_epoch,
+            MAX_PRECHECK_FRAME_BYTES,
+            decode_precheck_response,
+        )
     }
 }
 
 impl<R> Exchange<R> {
-    fn from_document(document: Vec<u8>, query: u64, expected_policy_epoch: u64,
-        maximum: usize, decode: fn(&[u8], u64, u64) -> Result<R, PrecheckResponseError>,
-    ) -> Result<Self, PrecheckClientError> {
-        Self::from_document_bounded(document, query, expected_policy_epoch, maximum,
-            MAX_PRECHECK_RESPONSE_BYTES, decode)
-    }
-
-    fn from_document_bounded(mut document: Vec<u8>, query: u64, expected_policy_epoch: u64,
-        maximum: usize, response_limit: usize,
+    fn from_document(
+        document: Vec<u8>,
+        query: u64,
+        expected_policy_epoch: u64,
+        maximum: usize,
         decode: fn(&[u8], u64, u64) -> Result<R, PrecheckResponseError>,
     ) -> Result<Self, PrecheckClientError> {
-        if document.len() > maximum || response_limit == 0 || response_limit > MAX_POLICY_RESPONSE_BYTES {
+        Self::from_document_bounded(
+            document,
+            query,
+            expected_policy_epoch,
+            maximum,
+            MAX_PRECHECK_RESPONSE_BYTES,
+            decode,
+        )
+    }
+
+    fn from_document_bounded(
+        mut document: Vec<u8>,
+        query: u64,
+        expected_policy_epoch: u64,
+        maximum: usize,
+        response_limit: usize,
+        decode: fn(&[u8], u64, u64) -> Result<R, PrecheckResponseError>,
+    ) -> Result<Self, PrecheckClientError> {
+        if document.len() > maximum
+            || response_limit == 0
+            || response_limit > MAX_POLICY_RESPONSE_BYTES
+        {
             return Err(PrecheckClientError::Request(PrecheckWireError::Capacity));
         }
-        document.try_reserve(1).map_err(|_| PrecheckClientError::Request(PrecheckWireError::Capacity))?;
+        document
+            .try_reserve(1)
+            .map_err(|_| PrecheckClientError::Request(PrecheckWireError::Capacity))?;
         document.push(b'\n');
         let mut input = Vec::new();
-        input.try_reserve_exact(response_limit)
+        input
+            .try_reserve_exact(response_limit)
             .map_err(|_| PrecheckClientError::Request(PrecheckWireError::Capacity))?;
         input.resize(response_limit, 0);
-        Ok(Self { request: document, written: 0, query, expected_policy_epoch,
-            input, input_len: 0,
-            phase: PrecheckClientPhase::Writing, failure: None, response: None, decode })
+        Ok(Self {
+            request: document,
+            written: 0,
+            query,
+            expected_policy_epoch,
+            input,
+            input_len: 0,
+            phase: PrecheckClientPhase::Writing,
+            failure: None,
+            response: None,
+            decode,
+        })
     }
 
     fn status(&self) -> PrecheckClientStatus {
-        PrecheckClientStatus { phase: self.phase,
+        PrecheckClientStatus {
+            phase: self.phase,
             pending_request_bytes: self.request.len() - self.written,
             buffered_response_bytes: self.input_len,
-            response_available: self.response.is_some(), failure: self.failure }
+            response_available: self.response.is_some(),
+            failure: self.failure,
+        }
     }
 
-    fn drive_io<T: Read + Write>(&mut self, socket: &mut T, budget: DriveBudget)
-        -> Result<PrecheckClientDriveReport, PrecheckClientError>
-    {
-        budget.validate().map_err(|_| PrecheckClientError::InvalidBudget)?;
+    fn drive_io<T: Read + Write>(
+        &mut self,
+        socket: &mut T,
+        budget: DriveBudget,
+    ) -> Result<PrecheckClientDriveReport, PrecheckClientError> {
+        budget
+            .validate()
+            .map_err(|_| PrecheckClientError::InvalidBudget)?;
         let mut progress = DriveProgress::default();
         while !self.status().closed() && progress.io_calls < budget.io_calls && budget.frames != 0 {
             match self.phase {
                 PrecheckClientPhase::Writing => {
-                    if progress.written_bytes == budget.write_bytes { break; }
+                    if progress.written_bytes == budget.write_bytes {
+                        break;
+                    }
                     let length = (self.request.len() - self.written)
                         .min(budget.write_bytes - progress.written_bytes);
                     progress.io_calls += 1;
@@ -282,27 +392,43 @@ impl<R> Exchange<R> {
                         Ok(count) if count <= length => {
                             self.written += count;
                             progress.written_bytes += count;
-                            if self.written == self.request.len() { self.phase = PrecheckClientPhase::Flushing; }
+                            if self.written == self.request.len() {
+                                self.phase = PrecheckClientPhase::Flushing;
+                            }
                         }
                         Ok(_) => self.fail_io(IoDirection::Write, io::ErrorKind::InvalidData),
-                        Err(error) => if self.io_error(error, IoDirection::Write, &mut progress) { break; },
+                        Err(error) => {
+                            if self.io_error(error, IoDirection::Write, &mut progress) {
+                                break;
+                            }
+                        }
                     }
                 }
                 PrecheckClientPhase::Flushing => {
                     progress.io_calls += 1;
                     match socket.flush() {
                         Ok(()) => {
-                            self.request.clear(); self.written = 0;
+                            self.request.clear();
+                            self.written = 0;
                             self.phase = PrecheckClientPhase::Reading;
                         }
-                        Err(error) => if self.io_error(error, IoDirection::Flush, &mut progress) { break; },
+                        Err(error) => {
+                            if self.io_error(error, IoDirection::Flush, &mut progress) {
+                                break;
+                            }
+                        }
                     }
                 }
                 PrecheckClientPhase::Reading | PrecheckClientPhase::Confirming => {
-                    if progress.read_bytes == budget.read_bytes { break; }
+                    if progress.read_bytes == budget.read_bytes {
+                        break;
+                    }
                     let mut bytes = [0; SOCKET_BUFFER_BYTES];
-                    let length = if self.phase == PrecheckClientPhase::Confirming { 1 }
-                        else { SOCKET_BUFFER_BYTES.min(budget.read_bytes - progress.read_bytes) };
+                    let length = if self.phase == PrecheckClientPhase::Confirming {
+                        1
+                    } else {
+                        SOCKET_BUFFER_BYTES.min(budget.read_bytes - progress.read_bytes)
+                    };
                     progress.io_calls += 1;
                     match socket.read(&mut bytes[..length]) {
                         Ok(0) if self.phase == PrecheckClientPhase::Confirming => self.finish(),
@@ -317,19 +443,28 @@ impl<R> Exchange<R> {
                             }
                         }
                         Ok(_) => self.fail_io(IoDirection::Read, io::ErrorKind::InvalidData),
-                        Err(error) if error.kind() == io::ErrorKind::WouldBlock
-                            && self.phase == PrecheckClientPhase::Confirming => {
-                                progress.would_block = Some(IoDirection::Read);
-                                self.finish();
+                        Err(error)
+                            if error.kind() == io::ErrorKind::WouldBlock
+                                && self.phase == PrecheckClientPhase::Confirming =>
+                        {
+                            progress.would_block = Some(IoDirection::Read);
+                            self.finish();
+                            break;
+                        }
+                        Err(error) => {
+                            if self.io_error(error, IoDirection::Read, &mut progress) {
                                 break;
                             }
-                        Err(error) => if self.io_error(error, IoDirection::Read, &mut progress) { break; },
+                        }
                     }
                 }
                 PrecheckClientPhase::Complete | PrecheckClientPhase::Failed => break,
             }
         }
-        Ok(PrecheckClientDriveReport { progress, status: self.status() })
+        Ok(PrecheckClientDriveReport {
+            progress,
+            status: self.status(),
+        })
     }
 
     fn feed(&mut self, bytes: &[u8], progress: &mut DriveProgress) {
@@ -337,8 +472,11 @@ impl<R> Exchange<R> {
             progress.consumed_bytes += 1;
             if byte == b'\n' {
                 progress.frames += 1;
-                if index + 1 != bytes.len() { self.fail(PrecheckClientError::TrailingResponseData); }
-                else { self.phase = PrecheckClientPhase::Confirming; }
+                if index + 1 != bytes.len() {
+                    self.fail(PrecheckClientError::TrailingResponseData);
+                } else {
+                    self.phase = PrecheckClientPhase::Confirming;
+                }
                 return;
             }
             if self.input_len == self.input.len() {
@@ -351,7 +489,11 @@ impl<R> Exchange<R> {
     }
 
     fn finish(&mut self) {
-        match (self.decode)(&self.input[..self.input_len], self.query, self.expected_policy_epoch) {
+        match (self.decode)(
+            &self.input[..self.input_len],
+            self.query,
+            self.expected_policy_epoch,
+        ) {
             Ok(response) => {
                 self.response = Some(response);
                 self.input_len = 0;
@@ -361,11 +503,22 @@ impl<R> Exchange<R> {
         }
     }
 
-    fn io_error(&mut self, error: io::Error, direction: IoDirection, progress: &mut DriveProgress) -> bool {
+    fn io_error(
+        &mut self,
+        error: io::Error,
+        direction: IoDirection,
+        progress: &mut DriveProgress,
+    ) -> bool {
         match error.kind() {
             io::ErrorKind::Interrupted => false,
-            io::ErrorKind::WouldBlock => { progress.would_block = Some(direction); true }
-            kind => { self.fail_io(direction, kind); true }
+            io::ErrorKind::WouldBlock => {
+                progress.would_block = Some(direction);
+                true
+            }
+            kind => {
+                self.fail_io(direction, kind);
+                true
+            }
         }
     }
 
@@ -376,7 +529,9 @@ impl<R> Exchange<R> {
     fn fail(&mut self, error: PrecheckClientError) {
         self.failure = Some(error);
         self.phase = PrecheckClientPhase::Failed;
-        self.request.clear(); self.written = 0; self.input_len = 0;
+        self.request.clear();
+        self.written = 0;
+        self.input_len = 0;
         self.response = None;
     }
 }

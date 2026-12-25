@@ -7,13 +7,12 @@
 pub mod abandonment;
 pub mod consistency;
 pub mod containment;
+mod convening;
 pub mod credential;
 pub mod credibility;
 pub mod decoder;
 pub mod driver;
 pub mod governance;
-pub mod narrowing;
-mod convening;
 pub mod guarded;
 pub mod helpers;
 mod human;
@@ -21,6 +20,7 @@ pub mod identity;
 mod journal;
 mod machine;
 pub mod mediation;
+pub mod narrowing;
 pub mod publication;
 mod recovery_capacity;
 pub mod replay;
@@ -105,7 +105,10 @@ impl fmt::Debug for FileOversight {
 impl FileOversight {
     /// Keep the original Store's causal barrier available to sibling native
     /// capability tests without exposing its private storage owner.
-    pub(in crate::action::consequence::delivery::persistent) fn fail_storage_once(&self, barrier: JournalIo) {
+    pub(in crate::action::consequence::delivery::persistent) fn fail_storage_once(
+        &self,
+        barrier: JournalIo,
+    ) {
         self.store.fail_once(barrier);
     }
 }

@@ -2,8 +2,8 @@
 //! Actual actor, helper, human and independent evaluator processes exercise the
 //! composition. Fixture weights and benign labels do not qualify a detector.
 use super::super::super::evaluation::Recovery;
-use super::*;
 use super::super::precheck_tests;
+use super::*;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::{
     FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements,
     evaluation::andon::FileAndonRecoveryRequirements,
@@ -33,7 +33,8 @@ fn seeded_with_witnesses(root: &Root, maximum: usize, fallback: Option<bool>) ->
         entry.inputs.stream = StreamProfile::new(9, 1, maximum, 64, 256).unwrap();
     }
     let reader = Reader::new(&config, &entries[0]);
-    let publication = fallback.map(|fallback| checked::evaluated_publication(root, &reader, fallback));
+    let publication =
+        fallback.map(|fallback| checked::evaluated_publication(root, &reader, fallback));
     // A separate root prevents the resumed subprocess from mistaking an old
     // serial's completion file for its own operation. One discovery spends this
     // first service's allowance without labeling either historical case.
@@ -275,7 +276,9 @@ fn recovered_suffix_selected(
             assert_eq!(packet.action().spec().policy_epoch, 1);
             if prechecked {
                 assert!(
-                    retired_prechecks[index].as_ref().is_none_or(|path| !path.exists()),
+                    retired_prechecks[index]
+                        .as_ref()
+                        .is_none_or(|path| !path.exists()),
                     "a release disclosure retained custody at the fresh human boundary"
                 );
             }
@@ -352,9 +355,8 @@ fn recovered_suffix_selected(
     });
     let mut output = Output::new(&entries);
     let profiles = output.profiles.clone();
-    let mut checked_output = prechecked.then(|| {
-        precheck_tests::CheckedOutput::live(&entries, &seed.reader, &seed.reviewer, 1)
-    });
+    let mut checked_output = prechecked
+        .then(|| precheck_tests::CheckedOutput::live(&entries, &seed.reader, &seed.reviewer, 1));
     let mut writer: &mut dyn Write = match checked_output.as_mut() {
         Some(checked) => checked,
         None => &mut output,
@@ -530,14 +532,26 @@ fn changed_feed_contract_cannot_fence_a_confirmed_resident_prefix() {
         let evaluator = inactive_peer(&root, &entries[0]);
         let history = recovered_history(&root, &seed, &entries);
         let publication = changed.map(|(fallback, age)| {
-            PublicationProfile::decode(checked::witness_document(&path, &seed.reader, fallback, age).as_bytes()).unwrap()
+            PublicationProfile::decode(
+                checked::witness_document(&path, &seed.reader, fallback, age).as_bytes(),
+            )
+            .unwrap()
         });
         let mut config = fixture::configured(&root);
         config.programs = fixture::native_programs_at_epoch(&root, 1);
         let mut output = Vec::new();
         let result = run_with_andon_recovery(
-            config, entries, &seed.reviewer, publication.as_ref(), (AFTER, None),
-            &history, &accounting, &evaluator, &requirements, crate::workflow::clock, &mut output,
+            config,
+            entries,
+            &seed.reviewer,
+            publication.as_ref(),
+            (AFTER, None),
+            &history,
+            &accounting,
+            &evaluator,
+            &requirements,
+            crate::workflow::clock,
+            &mut output,
         );
         assert!(result.is_err(), "changed witnesses acquired fresh roles");
         assert!(output.is_empty());

@@ -1,26 +1,34 @@
 //! Keep original topology-observer custody across learned numerical recovery.
 //! One locked history, original reset, and original recovery-fence transaction.
 mod policy_promotion;
-pub use policy_promotion::{FileMediatedPolicyPromotionHistory, FileMediatedPolicyPromotionRecovery};
-
-use super::{AuthorityGraph, CredibilityEvent, EvaluationProtocol, Event,
-    FileCredentialRegistration, FileGuardSet, FileMediatedRequirements, FileMediatedRoles,
-    FileOversight, FileOversightProfile, FileOversightRoles, JournalError, Machine,
-    MediationEvent, PreparedGuardedBootstrap};
-use super::predictive::{FileMediatedStreamControlRecovery, FileMediatedStreamControlRequest};
-use super::super::{anchored::FileHistoryAnchor, learned::check_profile,
-    learned_recovery::check_recovery_reserve};
-use super::super::super::consistency::ConsistencyEvent;
-use super::super::super::decoder::learned::{FileLearnedConfig, FileLearnedRecovery,
-    FileLearnedRecoveryProgress, FileLearnedRecoveryStatus, checkpoint::FileLearnedResetIntent};
-use super::super::super::shutdown::recovery::{FileAdmissionStoppedHistory, FileStoppedHistory, FileStoppedRecovery};
-use super::super::super::stream::FileStreamProposal;
-use crate::action::consequence::delivery::credential_broker::{
-    CredentialChangeReceipt, CredentialRotationRequest, CredentialRevocationRequest,
+pub use policy_promotion::{
+    FileMediatedPolicyPromotionHistory, FileMediatedPolicyPromotionRecovery,
 };
-use crate::action::consequence::delivery::persistent::observed::credential::FileCredentialStatus;
+
+use super::super::super::consistency::ConsistencyEvent;
+use super::super::super::decoder::learned::{
+    FileLearnedConfig, FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus,
+    checkpoint::FileLearnedResetIntent,
+};
+use super::super::super::shutdown::recovery::{
+    FileAdmissionStoppedHistory, FileStoppedHistory, FileStoppedRecovery,
+};
+use super::super::super::stream::FileStreamProposal;
+use super::super::{
+    anchored::FileHistoryAnchor, learned::check_profile, learned_recovery::check_recovery_reserve,
+};
+use super::predictive::{FileMediatedStreamControlRecovery, FileMediatedStreamControlRequest};
+use super::{
+    AuthorityGraph, CredibilityEvent, EvaluationProtocol, Event, FileCredentialRegistration,
+    FileGuardSet, FileMediatedRequirements, FileMediatedRoles, FileOversight, FileOversightProfile,
+    FileOversightRoles, JournalError, Machine, MediationEvent, PreparedGuardedBootstrap,
+};
 use crate::Error;
 use crate::action::ElapsedTick;
+use crate::action::consequence::delivery::credential_broker::{
+    CredentialChangeReceipt, CredentialRevocationRequest, CredentialRotationRequest,
+};
+use crate::action::consequence::delivery::persistent::observed::credential::FileCredentialStatus;
 use crate::action::consequence::delivery::{StopRequest, persistent::RecoveryReserve};
 use crate::action::consequence::oversight::actor::{ActorOutcome, Knowledge};
 use std::fmt;
@@ -73,7 +81,16 @@ impl FileOversight {
         evaluation: Option<EvaluationProtocol>,
         config: FileLearnedConfig,
     ) -> Result<(Self, FileMediatedRoles), JournalError> {
-        create(directory.as_ref(), profile, guards, registration, topology, evaluation, config, None)
+        create(
+            directory.as_ref(),
+            profile,
+            guards,
+            registration,
+            topology,
+            evaluation,
+            config,
+            None,
+        )
     }
 
     /// Reserve the original terminal recovery tail before any learned or guard
@@ -81,12 +98,25 @@ impl FileOversight {
     /// and numerical configuration are admitted before creating storage; no
     /// intermediate unreserved owner or observer can escape.
     pub fn create_mediated_guarded_with_learned_generation_reserved(
-        directory: impl AsRef<Path>, profile: FileOversightProfile,
-        guards: &FileGuardSet, registration: Option<FileCredentialRegistration<'_>>,
-        topology: AuthorityGraph, evaluation: Option<EvaluationProtocol>, config: FileLearnedConfig,
+        directory: impl AsRef<Path>,
+        profile: FileOversightProfile,
+        guards: &FileGuardSet,
+        registration: Option<FileCredentialRegistration<'_>>,
+        topology: AuthorityGraph,
+        evaluation: Option<EvaluationProtocol>,
+        config: FileLearnedConfig,
         reserve: RecoveryReserve,
     ) -> Result<(Self, FileMediatedRoles), JournalError> {
-        create(directory.as_ref(), profile, guards, registration, topology, evaluation, config, Some(reserve))
+        create(
+            directory.as_ref(),
+            profile,
+            guards,
+            registration,
+            topology,
+            evaluation,
+            config,
+            Some(reserve),
+        )
     }
 
     /// Bind the exact original recipe, topology inventory and evaluator before
@@ -133,26 +163,43 @@ impl FileOversight {
     }
 }
 
-fn create(directory: &Path, profile: FileOversightProfile, guards: &FileGuardSet,
-    registration: Option<FileCredentialRegistration<'_>>, topology: AuthorityGraph,
-    evaluation: Option<EvaluationProtocol>, config: FileLearnedConfig, reserve: Option<RecoveryReserve>)
-    -> Result<(FileOversight, FileMediatedRoles), JournalError>
-{
+fn create(
+    directory: &Path,
+    profile: FileOversightProfile,
+    guards: &FileGuardSet,
+    registration: Option<FileCredentialRegistration<'_>>,
+    topology: AuthorityGraph,
+    evaluation: Option<EvaluationProtocol>,
+    config: FileLearnedConfig,
+    reserve: Option<RecoveryReserve>,
+) -> Result<(FileOversight, FileMediatedRoles), JournalError> {
     check_profile(guards)?;
     check_recipe(&config)?;
     let mut prepared_guards = guards.clone();
     if let Some(policy) = config.required_policy_source() {
-        if guards.source != Some(policy) { return Err(Error::Binding.into()); }
+        if guards.source != Some(policy) {
+            return Err(Error::Binding.into());
+        }
         prepared_guards.source = None;
     }
     let prepared = match reserve {
-        Some(reserve) => PreparedGuardedBootstrap::prepare_reserved(profile, &prepared_guards, registration, reserve)?,
+        Some(reserve) => PreparedGuardedBootstrap::prepare_reserved(
+            profile,
+            &prepared_guards,
+            registration,
+            reserve,
+        )?,
         None => PreparedGuardedBootstrap::prepare(profile, &prepared_guards, registration)?,
     };
     let mut prepared = prepared.learned(config)?;
-    if let Some(protocol) = &evaluation { prepared = prepared.evaluated(protocol.clone())?; }
-    let prepared = prepared.mediated(topology.clone())?
-        .checked_mediated(guards, evaluation.as_ref(), &topology)?;
+    if let Some(protocol) = &evaluation {
+        prepared = prepared.evaluated(protocol.clone())?;
+    }
+    let prepared = prepared.mediated(topology.clone())?.checked_mediated(
+        guards,
+        evaluation.as_ref(),
+        &topology,
+    )?;
     let (host, oversight) = prepared.create(directory)?;
     let roles = FileMediatedRoles::provision(&host, oversight, false, evaluation.is_some());
     Ok((host, roles))
@@ -250,17 +297,16 @@ fn check_machine(
 impl FileMediatedLearnedRecovery {
     // Sealed fleet composition: framing is inspected before event zero, while
     // extraction requires this wrapper's COMPLETE independent Ready checks.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn shutdown_history(&self)
-        -> (&FileOversightProfile, &[Event], &Path, usize)
-    {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn shutdown_history(
+        &self,
+    ) -> (&FileOversightProfile, &[Event], &Path, usize) {
         self.inner.shutdown_history()
     }
 
     pub(in crate::action::consequence::delivery::persistent::observed)
     fn into_shutdown_terminal(self)
         -> Result<crate::action::consequence::delivery::persistent::observed::shutdown::recovery::FileStopRecovery, JournalError>
-    {
+{
         self.check_ready()?;
         self.inner.into_terminal()
     }
@@ -269,11 +315,14 @@ impl FileMediatedLearnedRecovery {
     /// diagnosis before any replay. The same exclusive recovery lock, numerical
     /// recipe and independent guard requirements remain held; no new admission
     /// or fictional proposal is created for a request that was not admitted.
-    pub fn require_request_proposal_investigation(mut self, request: u64,
-        scope: crate::action::consequence::experiment::InterventionScope)
-        -> Result<Self, JournalError>
-    {
-        self.inner = self.inner.require_request_proposal_investigation(request, scope)?;
+    pub fn require_request_proposal_investigation(
+        mut self,
+        request: u64,
+        scope: crate::action::consequence::experiment::InterventionScope,
+    ) -> Result<Self, JournalError> {
+        self.inner = self
+            .inner
+            .require_request_proposal_investigation(request, scope)?;
         Ok(self)
     }
 
@@ -283,7 +332,7 @@ impl FileMediatedLearnedRecovery {
     /// cleanup, clock, fence, effect or live owner.
     pub fn finish_proposal_investigation(self)
         -> Result<crate::action::consequence::delivery::persistent::observed::guarded::investigation::FileProposalInvestigation, JournalError>
-    {
+{
         self.check_ready()?;
         self.inner.finish_proposal_investigation()
     }
@@ -296,10 +345,13 @@ impl FileMediatedLearnedRecovery {
         self,
         candidate: crate::action::consequence::gate::containment::session::policy::Policy,
         limits: crate::action::consequence::policy_campaign::ReplayLimits,
-    ) -> Result<(
-        crate::action::consequence::delivery::persistent::FileDeliverySnapshot,
-        crate::action::consequence::policy_campaign::PolicyReplayReport,
-    ), JournalError> {
+    ) -> Result<
+        (
+            crate::action::consequence::delivery::persistent::FileDeliverySnapshot,
+            crate::action::consequence::policy_campaign::PolicyReplayReport,
+        ),
+        JournalError,
+    > {
         self.check_ready()?;
         self.inner.finish_policy_replay(candidate, limits)
     }
@@ -333,16 +385,27 @@ impl FileMediatedLearnedRecovery {
     /// the exact retained cut or one complete Fence/Time/Sweep successor. Full
     /// independent replay remains mandatory; no live recovery owner can escape.
     /// The selected historical request need not have triggered the old sweep.
-    pub fn require_receipt_checkpoint(mut self,
+    pub fn require_receipt_checkpoint(
+        mut self,
         saved: &super::super::super::driver::topology::checkpoint::TopologyCheckpoint,
-        request: u64, finish_after: Option<u64>)
-        -> Result<super::receipt::FileReceiptTopologyRecovery, JournalError>
-    {
+        request: u64,
+        finish_after: Option<u64>,
+    ) -> Result<super::receipt::FileReceiptTopologyRecovery, JournalError> {
         let progress = self.progress();
-        let reconciled = super::receipt::prepare(&self.inner, progress,
-            &mut self.expected.topology, &mut self.expected.oversight.minimum, saved)?;
+        let reconciled = super::receipt::prepare(
+            &self.inner,
+            progress,
+            &mut self.expected.topology,
+            &mut self.expected.oversight.minimum,
+            saved,
+        )?;
         Ok(super::receipt::FileReceiptTopologyRecovery::mediated(
-            self, saved, request, finish_after, reconciled))
+            self,
+            saved,
+            request,
+            finish_after,
+            reconciled,
+        ))
     }
 
     // Only the restricted checkpoint wrapper can confirm an already replayed
@@ -351,24 +414,33 @@ impl FileMediatedLearnedRecovery {
         finish_after: Option<u64>,
         saved: &super::super::super::driver::topology::checkpoint::TopologyCheckpoint)
         -> Result<crate::action::consequence::delivery::persistent::observed::decoder::learned::FileReconciledLearnedReceipt, JournalError>
-    {
+{
         self.check_ready()?;
-        self.inner.confirm_reconciled_receipt_with_history(request, finish_after, saved)
+        self.inner
+            .confirm_reconciled_receipt_with_history(request, finish_after, saved)
     }
 
     /// Restrict the still-unreplayed original cursor to one exact credential
     /// maintenance operation after retained source-checkpoint admission.
     /// Only its Fence/Rotate/Revoke suffix may explain an unexported cut.
     /// No live roles, observer, generation control or alternate operation escape.
-    pub fn require_credential_checkpoint(mut self,
+    pub fn require_credential_checkpoint(
+        mut self,
         saved: &super::super::super::driver::topology::checkpoint::TopologyCheckpoint,
-        request: super::credential::FileCredentialMaintenanceRequest)
-        -> Result<super::credential::FileCredentialTopologyRecovery, JournalError>
-    {
+        request: super::credential::FileCredentialMaintenanceRequest,
+    ) -> Result<super::credential::FileCredentialTopologyRecovery, JournalError> {
         let progress = self.progress();
-        super::credential::prepare(&self.inner, progress, &mut self.expected.topology,
-            &mut self.expected.oversight.minimum, saved, request)?;
-        Ok(super::credential::FileCredentialTopologyRecovery::mediated(self, saved, request))
+        super::credential::prepare(
+            &self.inner,
+            progress,
+            &mut self.expected.topology,
+            &mut self.expected.oversight.minimum,
+            saved,
+            request,
+        )?;
+        Ok(super::credential::FileCredentialTopologyRecovery::mediated(
+            self, saved, request,
+        ))
     }
 
     /// Seal this original ordinary cursor to one exact stream capture, narrow
@@ -376,36 +448,55 @@ impl FileMediatedLearnedRecovery {
     /// All original guards, policy, topology, floors and terminal reserve remain
     /// required. No predictor, source work, numerical step or live role is added;
     /// only the selected event can explain a lost paired checkpoint export.
-    pub fn require_stream_control_checkpoint(mut self,
+    pub fn require_stream_control_checkpoint(
+        mut self,
         saved: &super::super::super::driver::topology::checkpoint::TopologyCheckpoint,
-        request: FileMediatedStreamControlRequest)
-        -> Result<FileMediatedStreamControlRecovery, JournalError>
-    {
+        request: FileMediatedStreamControlRequest,
+    ) -> Result<FileMediatedStreamControlRecovery, JournalError> {
         let progress = self.progress();
-        if progress.replayed_events != 0 || progress.status != FileLearnedRecoveryStatus::Replaying {
+        if progress.replayed_events != 0 || progress.status != FileLearnedRecoveryStatus::Replaying
+        {
             return Err(Error::WrongState.into());
         }
         self.inner.check_plain_stream_control_recipe()?;
-        FileMediatedStreamControlRecovery::prepare(&self.inner, progress,
-            &mut self.expected.topology, &mut self.expected.oversight.minimum, saved, &request)?;
-        Ok(FileMediatedStreamControlRecovery::mediated(self, saved, request))
+        FileMediatedStreamControlRecovery::prepare(
+            &self.inner,
+            progress,
+            &mut self.expected.topology,
+            &mut self.expected.oversight.minimum,
+            saved,
+            &request,
+        )?;
+        Ok(FileMediatedStreamControlRecovery::mediated(
+            self, saved, request,
+        ))
     }
 
     /// Seal this unreplayed cursor to the exact stream-reset command already
     /// retained with the source checkpoint. Only its completion and recovery
     /// Fence may explain an unexported successor; no source work is refreshed.
-    pub fn require_stream_reset_checkpoint(mut self,
+    pub fn require_stream_reset_checkpoint(
+        mut self,
         saved: &super::super::super::driver::topology::checkpoint::TopologyCheckpoint,
-        intent: &FileLearnedResetIntent, first_incident_sequence: u64)
-        -> Result<super::stream_reset::FileStreamResetTopologyRecovery, JournalError>
-    {
+        intent: &FileLearnedResetIntent,
+        first_incident_sequence: u64,
+    ) -> Result<super::stream_reset::FileStreamResetTopologyRecovery, JournalError> {
         let progress = self.progress();
-        super::stream_reset::prepare(&self.inner, progress, &mut self.expected.topology,
-            &mut self.expected.oversight.minimum, saved, intent, first_incident_sequence)?;
+        super::stream_reset::prepare(
+            &self.inner,
+            progress,
+            &mut self.expected.topology,
+            &mut self.expected.oversight.minimum,
+            saved,
+            intent,
+            first_incident_sequence,
+        )?;
         Ok(super::stream_reset::FileStreamResetTopologyRecovery::new(
-            self, intent, first_incident_sequence))
+            self,
+            intent,
+            first_incident_sequence,
+        ))
     }
-
 
     /// Restrict this unreplayed cursor to confirming one ALREADY recorded Stop
     /// after the independently selected stream reset. The original source cut
@@ -413,19 +504,30 @@ impl FileMediatedLearnedRecovery {
     /// No new reset, first Stop, recovery Fence, clock or live owner can escape.
     /// Full original policy, guard, credential, topology and floor checks remain
     /// mandatory; missing Stop or unrelated source/numerical work refuses.
-    pub fn require_stopped_stream_reset_checkpoint(mut self,
+    pub fn require_stopped_stream_reset_checkpoint(
+        mut self,
         saved: &super::super::super::driver::topology::checkpoint::TopologyCheckpoint,
-        intent: &FileLearnedResetIntent, first_incident_sequence: u64, operation: u64)
-        -> Result<super::stream_reset::FileStoppedStreamResetRecovery, JournalError>
-    {
+        intent: &FileLearnedResetIntent,
+        first_incident_sequence: u64,
+        operation: u64,
+    ) -> Result<super::stream_reset::FileStoppedStreamResetRecovery, JournalError> {
         let progress = self.progress();
         let selection = super::stream_reset::StoppedStreamResetSelection {
-            intent, first_incident_sequence, operation,
+            intent,
+            first_incident_sequence,
+            operation,
         };
-        super::stream_reset::prepare_stopped(&self.inner, progress,
-            &mut self.expected.topology, &mut self.expected.oversight.minimum,
-            saved, selection)?;
-        Ok(super::stream_reset::FileStoppedStreamResetRecovery::new(self, operation))
+        super::stream_reset::prepare_stopped(
+            &self.inner,
+            progress,
+            &mut self.expected.topology,
+            &mut self.expected.oversight.minimum,
+            saved,
+            selection,
+        )?;
+        Ok(super::stream_reset::FileStoppedStreamResetRecovery::new(
+            self, operation,
+        ))
     }
 
     /// Inspect credential state only after the original numerical replay and
@@ -438,20 +540,28 @@ impl FileMediatedLearnedRecovery {
 
     /// Check a rotation before the recovery Fence or staging cleanup. An exact
     /// retry returns its original receipt, independently of today's generation.
-    pub fn check_credential_rotation(&self, request: CredentialRotationRequest)
-        -> Result<Option<CredentialChangeReceipt>, JournalError>
-    {
+    pub fn check_credential_rotation(
+        &self,
+        request: CredentialRotationRequest,
+    ) -> Result<Option<CredentialChangeReceipt>, JournalError> {
         self.check_ready()?;
-        Ok(self.inner.verified_guarded_machine()?.check_credential_rotation(request)?)
+        Ok(self
+            .inner
+            .verified_guarded_machine()?
+            .check_credential_rotation(request)?)
     }
 
     /// Check the original revocation and retained-operation identity without
     /// mutating the journal or granting an observer or publication capability.
-    pub fn check_credential_revocation(&self, request: CredentialRevocationRequest)
-        -> Result<Option<CredentialChangeReceipt>, JournalError>
-    {
+    pub fn check_credential_revocation(
+        &self,
+        request: CredentialRevocationRequest,
+    ) -> Result<Option<CredentialChangeReceipt>, JournalError> {
         self.check_ready()?;
-        Ok(self.inner.verified_guarded_machine()?.check_credential_revocation(request)?)
+        Ok(self
+            .inner
+            .verified_guarded_machine()?
+            .check_credential_revocation(request)?)
     }
 
     /// Restrict this still-unreplayed cursor to one native terminal operation.
@@ -460,14 +570,23 @@ impl FileMediatedLearnedRecovery {
     /// stops are allowed, but stale-cut repair requires an existing matching
     /// Stop. Original floors and terminal reserve remain mandatory. The returned
     /// type cannot recover a live owner, observer or receipt-only consumer.
-    pub fn require_terminal_checkpoint(mut self,
+    pub fn require_terminal_checkpoint(
+        mut self,
         saved: &super::super::super::driver::topology::checkpoint::TopologyCheckpoint,
-        operation: u64) -> Result<super::terminal::FileTerminalTopologyRecovery, JournalError>
-    {
+        operation: u64,
+    ) -> Result<super::terminal::FileTerminalTopologyRecovery, JournalError> {
         let progress = self.progress();
-        super::terminal::prepare(&self.inner, progress, &mut self.expected.topology,
-            &mut self.expected.oversight.minimum, saved, operation)?;
-        Ok(super::terminal::FileTerminalTopologyRecovery::mediated(self, operation))
+        super::terminal::prepare(
+            &self.inner,
+            progress,
+            &mut self.expected.topology,
+            &mut self.expected.oversight.minimum,
+            saved,
+            operation,
+        )?;
+        Ok(super::terminal::FileTerminalTopologyRecovery::mediated(
+            self, operation,
+        ))
     }
 
     /// Require the exact original terminal reserve on the same locked history
@@ -530,28 +649,34 @@ impl FileMediatedLearnedRecovery {
     /// Select the retained original message only after every independent guard,
     /// exact topology, availability, policy and floor requirement passes.
     /// No observer, fence or live owner is returned by this read-only operation.
-    pub fn learned_text_stream_message_request(&self, request: u64)
-        -> Result<FileStreamProposal, JournalError>
-    {
+    pub fn learned_text_stream_message_request(
+        &self,
+        request: u64,
+    ) -> Result<FileStreamProposal, JournalError> {
         self.check_ready()?;
         self.inner.learned_text_stream_message_request(request)
     }
 
     /// Select the exact original finish and confirmed predecessor under this
     /// same mediated guard contract. Failed selection changes no stored bytes.
-    pub fn learned_text_stream_finish_request(&self, after_request: u64, request: u64)
-        -> Result<FileStreamProposal, JournalError>
-    {
+    pub fn learned_text_stream_finish_request(
+        &self,
+        after_request: u64,
+        request: u64,
+    ) -> Result<FileStreamProposal, JournalError> {
         self.check_ready()?;
-        self.inner.learned_text_stream_finish_request(after_request, request)
+        self.inner
+            .learned_text_stream_finish_request(after_request, request)
     }
 
     /// Return only the original actor observation after complete mediated
     /// validation and the original canonical-cut check. No cleanup, clock,
     /// fence or role is needed; unknown liabilities remain unresolved.
-    pub fn finish_receipt(self, request: u64, finish_after: Option<u64>)
-        -> Result<Knowledge<ActorOutcome>, JournalError>
-    {
+    pub fn finish_receipt(
+        self,
+        request: u64,
+        finish_after: Option<u64>,
+    ) -> Result<Knowledge<ActorOutcome>, JournalError> {
         self.check_ready()?;
         self.inner.finish_receipt(request, finish_after)
     }
@@ -559,11 +684,18 @@ impl FileMediatedLearnedRecovery {
     /// Complete the same validated history through the original single-image
     /// Fence/Time/Sweep and expose only its selected actor observation. Failed
     /// guards and selection precede clock and mutation; no topology role escapes.
-    pub fn finish_reconciled_receipt<F>(self, request: u64, finish_after: Option<u64>, clock: F)
-        -> Result<Knowledge<ActorOutcome>, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub fn finish_reconciled_receipt<F>(
+        self,
+        request: u64,
+        finish_after: Option<u64>,
+        clock: F,
+    ) -> Result<Knowledge<ActorOutcome>, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         self.check_ready()?;
-        self.inner.finish_reconciled_receipt(request, finish_after, clock)
+        self.inner
+            .finish_reconciled_receipt(request, finish_after, clock)
     }
 
     /// Retain the same original acknowledged reconciliation cut without a live
@@ -571,9 +703,10 @@ impl FileMediatedLearnedRecovery {
     pub fn finish_reconciled_receipt_with_history<F>(self, request: u64,
         finish_after: Option<u64>, clock: F)
         -> Result<crate::action::consequence::delivery::persistent::observed::decoder::learned::FileReconciledLearnedReceipt, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    where F: FnOnce() -> ElapsedTick{
         self.check_ready()?;
-        self.inner.finish_reconciled_receipt_with_history(request, finish_after, clock)
+        self.inner
+            .finish_reconciled_receipt_with_history(request, finish_after, clock)
     }
 
     /// Admit the exact independently retained source checkpoint on the SAME
@@ -582,9 +715,10 @@ impl FileMediatedLearnedRecovery {
         finish_after: Option<u64>, saved: &crate::action::consequence::delivery::persistent::observed::driver::topology::checkpoint::TopologyCheckpoint,
         clock: F)
         -> Result<crate::action::consequence::delivery::persistent::observed::decoder::learned::FileReconciledLearnedReceipt, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    where F: FnOnce() -> ElapsedTick{
         self.check_ready()?;
-        self.inner.finish_reconciled_receipt_with_checkpoint(request, finish_after, saved, clock)
+        self.inner
+            .finish_reconciled_receipt_with_checkpoint(request, finish_after, saved, clock)
     }
 
     /// Transfer only a fixed Stop target after rechecking this wrapper's
@@ -594,7 +728,7 @@ impl FileMediatedLearnedRecovery {
     #[cfg(target_os = "linux")]
     pub fn into_recovery_stop(self, operation: u64)
         -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError>
-    {
+{
         self.check_ready()?;
         self.inner.into_recovery_stop(operation)
     }
@@ -609,9 +743,10 @@ impl FileMediatedLearnedRecovery {
     /// Withdraw admission through the original Stop/Fence without acquiring
     /// settlement time. Complete independent requirements, the retained reserve
     /// and canonical custody still apply; no live role or drain receipt escapes.
-    pub fn finish_admission_stop(self, request: StopRequest)
-        -> Result<FileAdmissionStoppedHistory, JournalError>
-    {
+    pub fn finish_admission_stop(
+        self,
+        request: StopRequest,
+    ) -> Result<FileAdmissionStoppedHistory, JournalError> {
         self.check_ready()?;
         self.inner.finish_admission_stop(request)
     }
@@ -619,9 +754,14 @@ impl FileMediatedLearnedRecovery {
     /// Drain only the matching acknowledged stop through the original terminal
     /// event. A failed clock preserves that stop and its charged liabilities.
     /// An already-drained retry does not acquire time or append another event.
-    pub fn finish_stopped_drain<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> Result<ElapsedTick, JournalError> {
+    pub fn finish_stopped_drain<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedHistory, JournalError>
+    where
+        F: FnOnce() -> Result<ElapsedTick, JournalError>,
+    {
         self.check_ready()?;
         self.inner.finish_stopped_drain(request, clock)
     }
@@ -629,9 +769,14 @@ impl FileMediatedLearnedRecovery {
     /// Retain the same fully guarded combined terminal transaction while
     /// allowing the caller to refuse unavailable or late settlement time.
     /// Refusal returns neither a candidate receipt nor a history anchor.
-    pub fn try_finish_stopped_with_anchor<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> Result<ElapsedTick, JournalError> {
+    pub fn try_finish_stopped_with_anchor<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedHistory, JournalError>
+    where
+        F: FnOnce() -> Result<ElapsedTick, JournalError>,
+    {
         self.check_ready()?;
         self.inner.try_finish_stopped_with_anchor(request, clock)
     }
@@ -639,9 +784,14 @@ impl FileMediatedLearnedRecovery {
     /// Consume the original guarded numerical replay directly into its native
     /// Stop/Fence/StopProgress transaction. No ordinary recovery fence or live
     /// observer precedes stopping; executed and unknown charges stay retained.
-    pub fn finish_stopped<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedRecovery, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub fn finish_stopped<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedRecovery, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         self.check_ready()?;
         self.inner.finish_stopped(request, clock)
     }
@@ -649,9 +799,14 @@ impl FileMediatedLearnedRecovery {
     /// Capture the exact acknowledged stopped history through the same native
     /// transaction, with every mediated requirement and original lock retained.
     /// The private history anchor grants no role and adds no replay or fence.
-    pub fn finish_stopped_with_anchor<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub fn finish_stopped_with_anchor<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedHistory, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         self.check_ready()?;
         self.inner.finish_stopped_with_anchor(request, clock)
     }
@@ -691,12 +846,15 @@ impl FileMediatedLearnedRecovery {
     /// before and after the same native reset. Only the original atomic
     /// completion-plus-fence replacement provisions the paused owner and fresh
     /// mediated roles; exact completed retries do not repeat an audit or incident.
-    pub fn finish_pending_stream_reset(mut self, intent: &FileLearnedResetIntent,
-        first_incident_sequence: u64) -> Result<(FileOversight, FileMediatedRoles), JournalError>
-    {
+    pub fn finish_pending_stream_reset(
+        mut self,
+        intent: &FileLearnedResetIntent,
+        first_incident_sequence: u64,
+    ) -> Result<(FileOversight, FileMediatedRoles), JournalError> {
         self.check_ready()?;
-        self.inner = self.inner.prepare_pending_stream_reset(intent, first_incident_sequence)?;
+        self.inner = self
+            .inner
+            .prepare_pending_stream_reset(intent, first_incident_sequence)?;
         self.finish()
     }
 }
-

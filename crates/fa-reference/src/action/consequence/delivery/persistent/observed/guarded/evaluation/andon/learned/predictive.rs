@@ -5,9 +5,9 @@ use super::{
     Error, EvaluationProtocol, FileAdmissionStoppedHistory, FileAndonRecoveryRequirements,
     FileHistoryAnchor, FileLearnedConfig, FileLearnedRecovery, FileLearnedRecoveryProgress,
     FileLearnedRecoveryStatus, FileLearnedResetIntent, FileOversight, FileOversightProfile,
-    FileOversightRoles, FileStoppedHistory, FileStoppedRecovery, FileStreamProposal,
-    JournalError, MAX_JOURNAL_EVENTS, PublicationLimits, RecoveryReserve, StopRequest,
-    check_profile, check_recovery_reserve,
+    FileOversightRoles, FileStoppedHistory, FileStoppedRecovery, FileStreamProposal, JournalError,
+    MAX_JOURNAL_EVENTS, PublicationLimits, RecoveryReserve, StopRequest, check_profile,
+    check_recovery_reserve,
 };
 use crate::action::ElapsedTick;
 use crate::action::consequence::delivery::persistent::observed::{
@@ -169,7 +169,10 @@ pub(super) fn check_configuration(
     Ok(())
 }
 
-pub(super) fn check_history(events: &[Event], prediction: &FileAndonPredictor) -> Result<(), Error> {
+pub(super) fn check_history(
+    events: &[Event],
+    prediction: &FileAndonPredictor,
+) -> Result<(), Error> {
     for event in events {
         match event {
             Event::Credibility(CredibilityEvent::EnableHeldOutJoint(_)) => {

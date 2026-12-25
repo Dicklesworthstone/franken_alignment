@@ -1,10 +1,13 @@
 //! Independent anchor comparisons over the same bounded fleet replay scheduler.
-use super::{Error, FileSituationFleetCoverage, FileSituationFleetLimits,
-    FileSituationFleetProgress, FileSituationFleetReplay, FileSituationFleetReplayStatus,
-    FileSituationReadFailure, FileSituationReplay, JournalError, Knowledge, MemberCapture,
-    MAX_SITUATION_PAGE_ATTEMPTS, MAX_SITUATION_REPLAY_EVENTS};
-use super::super::changes::{FileSituationChanges, FileSituationChangesBasis,
-    FileSituationChangesPage};
+use super::super::changes::{
+    FileSituationChanges, FileSituationChangesBasis, FileSituationChangesPage,
+};
+use super::{
+    Error, FileSituationFleetCoverage, FileSituationFleetLimits, FileSituationFleetProgress,
+    FileSituationFleetReplay, FileSituationFleetReplayStatus, FileSituationReadFailure,
+    FileSituationReplay, JournalError, Knowledge, MAX_SITUATION_PAGE_ATTEMPTS,
+    MAX_SITUATION_REPLAY_EVENTS, MemberCapture,
+};
 use crate::action::consequence::oversight::actor::UnknownReason;
 use std::{fmt, rc::Rc};
 
@@ -17,19 +20,25 @@ pub struct FileSituationFleetChangesReplay {
 impl fmt::Debug for FileSituationFleetChangesReplay {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileSituationFleetChangesReplay")
-            .field("progress", &self.progress()).finish_non_exhaustive()
+            .field("progress", &self.progress())
+            .finish_non_exhaustive()
     }
 }
 impl FileSituationFleetChangesReplay {
     /// Original ordinary/raw/owned numerical readers must already bind their
     /// independent configuration and anchor. A None or unanchored input is
     /// unavailable, never compared with an invented empty baseline.
-    pub fn new(inputs: Vec<(u64, Option<FileSituationReplay>)>, limits: FileSituationFleetLimits)
-        -> Result<Self, JournalError>
-    {
-        Ok(Self { replay: FileSituationFleetReplay::admit(inputs, limits, true)? })
+    pub fn new(
+        inputs: Vec<(u64, Option<FileSituationReplay>)>,
+        limits: FileSituationFleetLimits,
+    ) -> Result<Self, JournalError> {
+        Ok(Self {
+            replay: FileSituationFleetReplay::admit(inputs, limits, true)?,
+        })
     }
-    pub fn progress(&self) -> FileSituationFleetProgress { self.replay.progress() }
+    pub fn progress(&self) -> FileSituationFleetProgress {
+        self.replay.progress()
+    }
     pub fn advance(&mut self, events: usize) -> Result<FileSituationFleetProgress, JournalError> {
         self.replay.advance(events)
     }
@@ -44,7 +53,11 @@ impl FileSituationFleetChangesReplay {
             };
             members.push((id, result));
         }
-        Ok(FileSituationFleetChanges { capture: Rc::new(()), members, coverage })
+        Ok(FileSituationFleetChanges {
+            capture: Rc::new(()),
+            members,
+            coverage,
+        })
     }
     pub fn complete(mut self) -> Result<FileSituationFleetChanges, JournalError> {
         while self.progress().status == FileSituationFleetReplayStatus::Reading {
@@ -63,19 +76,24 @@ pub struct FileSituationFleetChanges {
 }
 impl fmt::Debug for FileSituationFleetChanges {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FileSituationFleetChanges").field("coverage", &self.coverage)
+        f.debug_struct("FileSituationFleetChanges")
+            .field("coverage", &self.coverage)
             .finish_non_exhaustive()
     }
 }
 
 #[derive(Clone)]
 pub struct FileSituationFleetChangesPageToken {
-    capture: Rc<()>, member: usize, offset: usize,
+    capture: Rc<()>,
+    member: usize,
+    offset: usize,
 }
 impl fmt::Debug for FileSituationFleetChangesPageToken {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FileSituationFleetChangesPageToken").field("member", &self.member)
-            .field("offset", &self.offset).finish_non_exhaustive()
+        f.debug_struct("FileSituationFleetChangesPageToken")
+            .field("member", &self.member)
+            .field("offset", &self.offset)
+            .finish_non_exhaustive()
     }
 }
 #[derive(Debug)]
@@ -88,17 +106,27 @@ pub struct FileSituationFleetChangesPage {
     pub next: Option<FileSituationFleetChangesPageToken>,
 }
 impl FileSituationFleetChanges {
-    pub fn coverage(&self) -> FileSituationFleetCoverage { self.coverage }
+    pub fn coverage(&self) -> FileSituationFleetCoverage {
+        self.coverage
+    }
 
     /// One bounded member comparison or its explicit Unknown observation.
     /// Complete enumeration includes unchanged, empty and unavailable members.
-    pub fn page(&self, continuation: Option<&FileSituationFleetChangesPageToken>, limit: usize)
-        -> Result<FileSituationFleetChangesPage, JournalError>
-    {
-        if limit == 0 { return Err(Error::InvalidInput.into()); }
-        if limit > MAX_SITUATION_PAGE_ATTEMPTS { return Err(Error::Limit.into()); }
+    pub fn page(
+        &self,
+        continuation: Option<&FileSituationFleetChangesPageToken>,
+        limit: usize,
+    ) -> Result<FileSituationFleetChangesPage, JournalError> {
+        if limit == 0 {
+            return Err(Error::InvalidInput.into());
+        }
+        if limit > MAX_SITUATION_PAGE_ATTEMPTS {
+            return Err(Error::Limit.into());
+        }
         let (index, offset) = match continuation {
-            Some(token) if Rc::ptr_eq(&token.capture, &self.capture) => (token.member, token.offset),
+            Some(token) if Rc::ptr_eq(&token.capture, &self.capture) => {
+                (token.member, token.offset)
+            }
             Some(_) => return Err(Error::Binding.into()),
             None => (0, 0),
         };
@@ -107,23 +135,48 @@ impl FileSituationFleetChanges {
             Ok(changes) => {
                 let observation = changes.page(offset, limit)?;
                 let next_offset = match &observation {
-                    Knowledge::Known { value, .. } if !value.enumeration_complete =>
-                        Some(value.offset + value.changes.len()),
+                    Knowledge::Known { value, .. } if !value.enumeration_complete => {
+                        Some(value.offset + value.changes.len())
+                    }
                     Knowledge::Known { .. } => None,
                     _ => return Err(Error::Binding.into()),
                 };
                 (observation, None, next_offset)
             }
             Err(reason) => {
-                if offset != 0 { return Err(Error::Binding.into()); }
-                (Knowledge::Unknown { reason: UnknownReason::ControllerUnavailable }, Some(*reason), None)
+                if offset != 0 {
+                    return Err(Error::Binding.into());
+                }
+                (
+                    Knowledge::Unknown {
+                        reason: UnknownReason::ControllerUnavailable,
+                    },
+                    Some(*reason),
+                    None,
+                )
             }
         };
         let next = if let Some(offset) = next_offset {
-            Some(FileSituationFleetChangesPageToken { capture: Rc::clone(&self.capture), member: index, offset })
+            Some(FileSituationFleetChangesPageToken {
+                capture: Rc::clone(&self.capture),
+                member: index,
+                offset,
+            })
         } else if index + 1 < self.members.len() {
-            Some(FileSituationFleetChangesPageToken { capture: Rc::clone(&self.capture), member: index + 1, offset: 0 })
-        } else { None };
-        Ok(FileSituationFleetChangesPage { coverage: self.coverage, member: *id, observation, failure, next })
+            Some(FileSituationFleetChangesPageToken {
+                capture: Rc::clone(&self.capture),
+                member: index + 1,
+                offset: 0,
+            })
+        } else {
+            None
+        };
+        Ok(FileSituationFleetChangesPage {
+            coverage: self.coverage,
+            member: *id,
+            observation,
+            failure,
+            next,
+        })
     }
 }

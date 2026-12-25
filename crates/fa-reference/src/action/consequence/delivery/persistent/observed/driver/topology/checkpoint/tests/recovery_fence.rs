@@ -5,10 +5,17 @@ use crate::action::consequence::delivery::persistent::observed::guarded::mediate
 use crate::action::consequence::delivery::persistent::observed::{BaseEvent, Event, journal};
 use crate::action::consequence::mediation::CutCheck;
 
-fn active() -> (Directory, FileOversight, FileDriverTopology, TopologyCheckpoint) {
+fn active() -> (
+    Directory,
+    FileOversight,
+    FileDriverTopology,
+    TopologyCheckpoint,
+) {
     let (root, mut host, mut source, text) = fixture();
     refresh(&mut source, &mut host);
-    let saved = source.checkpoint(&host, text.as_bytes(), INVENTORY).unwrap();
+    let saved = source
+        .checkpoint(&host, text.as_bytes(), INVENTORY)
+        .unwrap();
     assert!(saved.available());
     assert_eq!(saved.work().checks, 1);
     (root, host, source, saved)
@@ -72,7 +79,10 @@ fn recovered_fence_checkpoint_allows_corrected_restart_after_source_rebind_refus
     let fenced = original.after_recovery_fence(&host).unwrap();
     same_source(&original, &fenced);
     assert_eq!(fenced.history_anchor(), &host.history_anchor().unwrap());
-    assert_eq!(fenced.history_anchor().revision(), original.history_anchor().revision() + 1);
+    assert_eq!(
+        fenced.history_anchor().revision(),
+        original.history_anchor().revision() + 1
+    );
     assert!(!fenced.available());
     assert!(host.mediation_snapshot().unwrap().accepted.is_none());
     assert_eq!(original.after_recovery_fence(&host).unwrap(), fenced);
@@ -83,17 +93,21 @@ fn recovered_fence_checkpoint_allows_corrected_restart_after_source_rebind_refus
     let revision = driver.supervisor().host().unwrap().revision();
     // The requested replacement has not advanced its generation. It refuses
     // before source installation; the new Fence nevertheless remains real.
-    assert!(driver.resume_topology_checkpoint(
-        revision,
-        original.last_operation() + 1,
-        roles.topology_observer,
-        &fenced,
-        TopologyCheckpointResume {
-            topology_path: root.0.join("topology.json"),
-            inventory_path: root.0.join("inventory.json"),
-            next: original.expected().clone(),
-        },
-    ).is_err());
+    assert!(
+        driver
+            .resume_topology_checkpoint(
+                revision,
+                original.last_operation() + 1,
+                roles.topology_observer,
+                &fenced,
+                TopologyCheckpointResume {
+                    topology_path: root.0.join("topology.json"),
+                    inventory_path: root.0.join("inventory.json"),
+                    next: original.expected().clone(),
+                },
+            )
+            .is_err()
+    );
     assert!(driver.topology().is_none());
     assert_eq!(fs::read(root.0.join("store/delivery.bin")).unwrap(), before);
     drop(driver);
@@ -101,28 +115,37 @@ fn recovered_fence_checkpoint_allows_corrected_restart_after_source_rebind_refus
     // Retain/import the actual fence, then use the original guarded recovery
     // with unavailable topology. Old pre-fence availability is never relaxed.
     let retained = archive(&fenced);
-    let fenced = TopologyCheckpoint::read_trusted(&mut Cursor::new(&retained), retained.len()).unwrap();
+    let fenced =
+        TopologyCheckpoint::read_trusted(&mut Cursor::new(&retained), retained.len()).unwrap();
     let (mut host, roles) = ready(&root, &fenced).finish().unwrap();
-    assert_eq!(original.after_recovery_fence(&host), Err(JournalError::Contract(Error::Stale)));
+    assert_eq!(
+        original.after_recovery_fence(&host),
+        Err(JournalError::Contract(Error::Stale))
+    );
     let second = fenced.after_recovery_fence(&host).unwrap();
     same_source(&original, &second);
-    assert_eq!(second.history_anchor().revision(), fenced.history_anchor().revision() + 1);
+    assert_eq!(
+        second.history_anchor().revision(),
+        fenced.history_anchor().revision() + 1
+    );
     host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
     fs::write(root.0.join("topology.json"), document(2)).unwrap();
     let (port, mut driver) = host.into_supervised_driver();
     drop(port);
     let revision = driver.supervisor().host().unwrap().revision();
-    let report = driver.resume_topology_checkpoint(
-        revision,
-        second.last_operation() + 1,
-        roles.topology_observer,
-        &second,
-        TopologyCheckpointResume {
-            topology_path: root.0.join("topology.json"),
-            inventory_path: root.0.join("inventory.json"),
-            next: load(document(2).as_bytes(), INVENTORY).unwrap(),
-        },
-    ).unwrap();
+    let report = driver
+        .resume_topology_checkpoint(
+            revision,
+            second.last_operation() + 1,
+            roles.topology_observer,
+            &second,
+            TopologyCheckpointResume {
+                topology_path: root.0.join("topology.json"),
+                inventory_path: root.0.join("inventory.json"),
+                next: load(document(2).as_bytes(), INVENTORY).unwrap(),
+            },
+        )
+        .unwrap();
     assert!(report.refusal.is_none());
     assert!(matches!(report.checked, Some(Ok(CutCheck::Verified(_)))));
     let source = driver.topology().unwrap().source();
@@ -146,7 +169,10 @@ fn recovered_fence_checkpoint_uses_acknowledged_memory_without_source_or_journal
     same_source(&original, &after);
     assert_eq!(after.history_anchor(), &history);
     assert_eq!(after.minimum().control_sequence, snapshot.control.sequence);
-    assert_eq!(after.minimum().authority_epoch, snapshot.control.ledger.epoch);
+    assert_eq!(
+        after.minimum().authority_epoch,
+        snapshot.control.ledger.epoch
+    );
     assert_eq!(host.inspect(), snapshot);
     assert!(!after.available());
 }
@@ -167,18 +193,31 @@ fn recovered_fence_checkpoint_refuses_stale_source_time_and_changed_topology_cut
             "topology" => {
                 let revision = host.revision();
                 let operation = source.source().last_operation() + 1;
-                source.source.rebind(&mut host, revision, operation,
-                    load(document(2).as_bytes(), INVENTORY).unwrap()).unwrap();
+                source
+                    .source
+                    .rebind(
+                        &mut host,
+                        revision,
+                        operation,
+                        load(document(2).as_bytes(), INVENTORY).unwrap(),
+                    )
+                    .unwrap();
                 2
             }
             _ => unreachable!(),
         };
-        let latest = source.checkpoint(&host, document(generation).as_bytes(), INVENTORY).unwrap();
+        let latest = source
+            .checkpoint(&host, document(generation).as_bytes(), INVENTORY)
+            .unwrap();
         drop(source);
         drop(host);
         let (host, _roles) = ready(&root, &latest).finish().unwrap();
         let before = fs::read(root.0.join("store/delivery.bin")).unwrap();
-        assert_eq!(old.after_recovery_fence(&host), Err(JournalError::Contract(Error::Stale)), "{later}");
+        assert_eq!(
+            old.after_recovery_fence(&host),
+            Err(JournalError::Contract(Error::Stale)),
+            "{later}"
+        );
         let current = latest.after_recovery_fence(&host).unwrap();
         same_source(&latest, &current);
         assert_eq!(fs::read(root.0.join("store/delivery.bin")).unwrap(), before);
@@ -191,14 +230,24 @@ fn recovered_fence_checkpoint_requires_same_owner_complete_prefix_graph_and_floo
     let (_foreign_root, foreign, _foreign_source, foreign_saved) = active();
     assert!(saved.after_recovery_fence(&foreign).is_err());
     // A source capture on a live owner is not itself a recovery Fence.
-    assert_eq!(saved.after_recovery_fence(&host), Err(JournalError::Contract(Error::Stale)));
+    assert_eq!(
+        saved.after_recovery_fence(&host),
+        Err(JournalError::Contract(Error::Stale))
+    );
     let identity = fs::canonicalize(root.0.join("store")).unwrap();
     drop(source);
     drop(host);
     let (host, _roles) = ready(&root, &saved).finish().unwrap();
     assert!(foreign_saved.after_recovery_fence(&host).is_err());
     let before = fs::read(identity.join("delivery.bin")).unwrap();
-    for change in ["graph", "availability", "control", "epoch", "profile", "equal-counter-fork"] {
+    for change in [
+        "graph",
+        "availability",
+        "control",
+        "epoch",
+        "profile",
+        "equal-counter-fork",
+    ] {
         let mut changed = saved.clone();
         match change {
             "graph" => changed.expected = load(document(2).as_bytes(), INVENTORY).unwrap(),
@@ -211,13 +260,19 @@ fn recovered_fence_checkpoint_requires_same_owner_complete_prefix_graph_and_floo
                 if change == "profile" {
                     selected.delivery.total += 1;
                 } else {
-                    let event = events.iter_mut().find(|event|
-                        matches!(event, Event::Core(BaseEvent::Time(_)))).unwrap();
-                    let Event::Core(BaseEvent::Time(tick)) = event else { unreachable!() };
+                    let event = events
+                        .iter_mut()
+                        .find(|event| matches!(event, Event::Core(BaseEvent::Time(_))))
+                        .unwrap();
+                    let Event::Core(BaseEvent::Time(tick)) = event else {
+                        unreachable!()
+                    };
                     *tick = ElapsedTick(2);
                 }
-                changed.history = FileHistoryAnchor::from_acknowledged(events.len(),
-                    journal::encode(&selected, &identity, &events).unwrap());
+                changed.history = FileHistoryAnchor::from_acknowledged(
+                    events.len(),
+                    journal::encode(&selected, &identity, &events).unwrap(),
+                );
                 assert_eq!(changed.minimum(), saved.minimum());
             }
             _ => unreachable!(),
@@ -225,15 +280,24 @@ fn recovered_fence_checkpoint_requires_same_owner_complete_prefix_graph_and_floo
         assert!(changed.after_recovery_fence(&host).is_err(), "{change}");
     }
     let successor = saved.after_recovery_fence(&host).unwrap();
-    assert_eq!(successor.after_recovery_fence(&host), Err(JournalError::Contract(Error::Stale)));
+    assert_eq!(
+        successor.after_recovery_fence(&host),
+        Err(JournalError::Contract(Error::Stale))
+    );
     same_source(&saved, &successor);
     assert_eq!(fs::read(identity.join("delivery.bin")).unwrap(), before);
 }
 
 #[test]
 fn recovered_fence_checkpoint_refuses_later_work_and_unacknowledged_storage_candidates() {
-    for barrier in [None, Some(JournalIo::Stage), Some(JournalIo::Write),
-        Some(JournalIo::FileSync), Some(JournalIo::Rename), Some(JournalIo::DirectorySync)] {
+    for barrier in [
+        None,
+        Some(JournalIo::Stage),
+        Some(JournalIo::Write),
+        Some(JournalIo::FileSync),
+        Some(JournalIo::Rename),
+        Some(JournalIo::DirectorySync),
+    ] {
         let (root, host, source, saved) = active();
         drop(source);
         drop(host);
@@ -253,7 +317,8 @@ fn recovered_fence_checkpoint_refuses_later_work_and_unacknowledged_storage_cand
             result.unwrap();
             assert_eq!(refused, Err(JournalError::Contract(Error::Stale)));
         }
-        let restored = TopologyCheckpoint::read_trusted(&mut Cursor::new(&retained), retained.len()).unwrap();
+        let restored =
+            TopologyCheckpoint::read_trusted(&mut Cursor::new(&retained), retained.len()).unwrap();
         assert_eq!(restored, acknowledged);
         same_source(&saved, &restored);
     }

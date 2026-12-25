@@ -2,8 +2,8 @@
 //! The cursor keeps the original store lock and all selected recipe contracts;
 //! this driver cannot inspect the candidate machine or issue live authority.
 
-use super::{Config, FileHumanReviewer, FileOversight, GeneratedSourceProfile, Inputs, debug};
 use super::super::{Control, Deadline, ElapsedTick};
+use super::{Config, FileHumanReviewer, FileOversight, GeneratedSourceProfile, Inputs, debug};
 use fa_reference::action::consequence::delivery::persistent::observed::{
     guarded::anchored::FileHistoryAnchor,
     stream::generated::checked::source::FileGeneratedSourceRecoveryStatus,
@@ -38,7 +38,12 @@ where
     F: FnMut() -> ElapsedTick,
 {
     open_selected(
-        config, inputs, selected, control, deadline, time,
+        config,
+        inputs,
+        selected,
+        control,
+        deadline,
+        time,
         history.and_then(|selection| selection.input()),
         history.map_or(TerminalRetention::Original, TerminalRetention::Service),
     )
@@ -60,7 +65,13 @@ where
     F: FnMut() -> ElapsedTick,
 {
     open_selected(
-        config, inputs, selected, control, deadline, time, anchor,
+        config,
+        inputs,
+        selected,
+        control,
+        deadline,
+        time,
+        anchor,
         stopped.map_or(TerminalRetention::Original, TerminalRetention::Resident),
     )
 }
@@ -87,14 +98,22 @@ where
     deadline.check(time())?;
     let mut recovery = match anchor {
         Some(anchor) => FileOversight::begin_open_generated_text_stream_from_source_anchored(
-            &config.store, config.profile.clone(), &inputs.decoder,
-            &inputs.tokenizer, selected, anchor,
+            &config.store,
+            config.profile.clone(),
+            &inputs.decoder,
+            &inputs.tokenizer,
+            selected,
+            anchor,
         ),
         None => FileOversight::begin_open_generated_text_stream_from_source(
-            &config.store, config.profile.clone(), &inputs.decoder,
-            &inputs.tokenizer, selected,
+            &config.store,
+            config.profile.clone(),
+            &inputs.decoder,
+            &inputs.tokenizer,
+            selected,
         ),
-    }.map_err(debug)?;
+    }
+    .map_err(debug)?;
     let total = recovery.progress().total_events;
     let mut pending = false;
     loop {
@@ -129,11 +148,14 @@ where
                     .map_err(debug)?;
                 return Err(match terminal {
                     TerminalRetention::Service(selected) => control.stop_recovery_with_history(
-                        target, Some(selected), deadline, time,
+                        target,
+                        Some(selected),
+                        deadline,
+                        time,
                     )?,
-                    TerminalRetention::Resident(retained) => control.stop_recovery_with_anchor(
-                        target, deadline, time, retained,
-                    )?,
+                    TerminalRetention::Resident(retained) => {
+                        control.stop_recovery_with_anchor(target, deadline, time, retained)?
+                    }
                     TerminalRetention::Original => control.stop_recovery(target, deadline, time)?,
                 });
             }

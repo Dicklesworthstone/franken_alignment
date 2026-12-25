@@ -128,7 +128,9 @@ impl PublicationProfile {
                 let current = PublicationInputFile::new(current, source).map_err(debug)?;
                 let feed = if schema != "fa.supervised-witnesses/1" {
                     let value = root.take("feed")?;
-                    let selected = value.get("path").and_then(Json::as_str)
+                    let selected = value
+                        .get("path")
+                        .and_then(Json::as_str)
                         .ok_or("publication feed path must be text")?;
                     input_paths.push(path(selected.to_owned())?);
                     Some(FeedProfile::decode(value)?)

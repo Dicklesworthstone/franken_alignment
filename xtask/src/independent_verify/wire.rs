@@ -1,5 +1,8 @@
 //! FARJ wire syntax, independently implemented from its documented byte format.
-use super::{ErrorKind, ExpectedContext, Input, Location, MAX_FRAME_BYTES, MAX_INPUT_BYTES, MAX_RECORDS, VerifyError};
+use super::{
+    ErrorKind, ExpectedContext, Input, Location, MAX_FRAME_BYTES, MAX_INPUT_BYTES, MAX_RECORDS,
+    VerifyError,
+};
 
 pub(super) struct Effect<'a> {
     pub units: u64,
@@ -22,31 +25,51 @@ pub(super) enum Event<'a> {
 
 impl Event<'_> {
     pub fn recovery_eligible(&self) -> bool {
-        matches!(self, Self::MarkUnknown { .. } | Self::Abort { .. } | Self::Reconcile { .. } | Self::Revoke)
+        matches!(
+            self,
+            Self::MarkUnknown { .. } | Self::Abort { .. } | Self::Reconcile { .. } | Self::Revoke
+        )
     }
 }
 
 pub(super) fn expected_header(context: ExpectedContext) -> Result<Vec<u8>, VerifyError> {
     if context.run == [0; 32] || context.policy == [0; 32] {
-        return Err(VerifyError::context(ErrorKind::InvalidContext, "run and policy identifiers must be independently supplied and nonzero"));
+        return Err(VerifyError::context(
+            ErrorKind::InvalidContext,
+            "run and policy identifiers must be independently supplied and nonzero",
+        ));
     }
     let limits = context.limits;
     if !(13..=MAX_FRAME_BYTES).contains(&limits.max_frame_bytes)
         || !(1..=MAX_RECORDS).contains(&limits.max_records)
         || limits.max_total_bytes < 84
     {
-        return Err(VerifyError::context(ErrorKind::InvalidContext, "selected lifetime limits are outside the native FARJ bounds"));
+        return Err(VerifyError::context(
+            ErrorKind::InvalidContext,
+            "selected lifetime limits are outside the native FARJ bounds",
+        ));
     }
     if limits.max_total_bytes > MAX_INPUT_BYTES {
-        return Err(VerifyError::context(ErrorKind::UnsupportedProfile, "this verifier profile supports configured histories of at most 128 MiB"));
+        return Err(VerifyError::context(
+            ErrorKind::UnsupportedProfile,
+            "this verifier profile supports configured histories of at most 128 MiB",
+        ));
     }
     if let Some(reserve) = context.recovery {
         if reserve.records == 0
             || reserve.records > limits.max_records
-            || reserve.records.checked_mul(21).is_none_or(|minimum| reserve.bytes < minimum)
-            || 120_u64.checked_add(reserve.bytes).is_none_or(|minimum| minimum > limits.max_total_bytes)
+            || reserve
+                .records
+                .checked_mul(21)
+                .is_none_or(|minimum| reserve.bytes < minimum)
+            || 120_u64
+                .checked_add(reserve.bytes)
+                .is_none_or(|minimum| minimum > limits.max_total_bytes)
         {
-            return Err(VerifyError::context(ErrorKind::InvalidContext, "recovery capacity must fit both independently selected lifetime dimensions"));
+            return Err(VerifyError::context(
+                ErrorKind::InvalidContext,
+                "recovery capacity must fit both independently selected lifetime dimensions",
+            ));
         }
     }
     let mut bytes = Vec::with_capacity(if context.recovery.is_some() { 120 } else { 84 });
@@ -67,8 +90,17 @@ pub(super) fn expected_header(context: ExpectedContext) -> Result<Vec<u8>, Verif
     Ok(bytes)
 }
 
-pub(super) fn decode_event(bytes: &[u8], offset: u64, sequence: u64) -> Result<Event<'_>, VerifyError> {
-    let mut cursor = Cursor { bytes, position: 0, offset, sequence };
+pub(super) fn decode_event(
+    bytes: &[u8],
+    offset: u64,
+    sequence: u64,
+) -> Result<Event<'_>, VerifyError> {
+    let mut cursor = Cursor {
+        bytes,
+        position: 0,
+        offset,
+        sequence,
+    };
     let tag = cursor.byte()?;
     let event = match tag {
         1 | 2 => {
@@ -84,7 +116,11 @@ pub(super) fn decode_event(bytes: &[u8], offset: u64, sequence: u64) -> Result<E
                 target_nonempty,
                 encoded: &bytes[effect_start..cursor.position],
             };
-            if tag == 1 { Event::Reserve { id, effect } } else { Event::Dispatch { id, effect } }
+            if tag == 1 {
+                Event::Reserve { id, effect }
+            } else {
+                Event::Dispatch { id, effect }
+            }
         }
         3 => Event::MarkUnknown { id: cursor.u64()? },
         4 => Event::Abort { id: cursor.u64()? },
@@ -107,7 +143,8 @@ pub(super) fn decode_event(bytes: &[u8], offset: u64, sequence: u64) -> Result<E
             for _ in 0..count {
                 let id = cursor.u64()?;
                 if keep.last().is_some_and(|previous| *previous >= id) {
-                    return Err(cursor.error("checkpoint identifiers must be strictly increasing and unique"));
+                    return Err(cursor
+                        .error("checkpoint identifiers must be strictly increasing and unique"));
                 }
                 keep.push(id);
             }
@@ -130,11 +167,15 @@ struct Cursor<'a> {
 
 impl<'a> Cursor<'a> {
     fn error(&self, explanation: &'static str) -> VerifyError {
-        VerifyError::at(ErrorKind::NoncanonicalEvent, Location {
-            input: Input::Journal,
-            offset: self.offset + self.position as u64,
-            sequence: Some(self.sequence),
-        }, explanation)
+        VerifyError::at(
+            ErrorKind::NoncanonicalEvent,
+            Location {
+                input: Input::Journal,
+                offset: self.offset + self.position as u64,
+                sequence: Some(self.sequence),
+            },
+            explanation,
+        )
     }
 
     fn take(&mut self, count: usize) -> Result<&'a [u8], VerifyError> {
@@ -182,7 +223,11 @@ const fn crc_table() -> [u32; 256] {
         let mut remainder = index as u32;
         let mut bit = 0;
         while bit < 8 {
-            remainder = if remainder & 1 == 0 { remainder >> 1 } else { (remainder >> 1) ^ 0xedb8_8320 };
+            remainder = if remainder & 1 == 0 {
+                remainder >> 1
+            } else {
+                (remainder >> 1) ^ 0xedb8_8320
+            };
             bit += 1;
         }
         table[index] = remainder;
@@ -197,7 +242,8 @@ pub(super) fn crc32(parts: &[&[u8]]) -> u32 {
     let mut remainder = u32::MAX;
     for part in parts {
         for &byte in *part {
-            remainder = CRC_TABLE[((remainder ^ u32::from(byte)) & 255) as usize] ^ (remainder >> 8);
+            remainder =
+                CRC_TABLE[((remainder ^ u32::from(byte)) & 255) as usize] ^ (remainder >> 8);
         }
     }
     !remainder

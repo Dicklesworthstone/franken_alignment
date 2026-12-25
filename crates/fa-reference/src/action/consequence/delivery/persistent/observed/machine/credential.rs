@@ -146,7 +146,11 @@ impl Machine {
             return Err(Error::WrongState);
         }
         if request.expected_generation != self.credential_generation
-            || request.next_generation != self.credential_generation.checked_add(1).ok_or(Error::Overflow)?
+            || request.next_generation
+                != self
+                    .credential_generation
+                    .checked_add(1)
+                    .ok_or(Error::Overflow)?
         {
             return Err(Error::Stale);
         }

@@ -124,7 +124,10 @@ fn explicit_numerical_reservations_share_cumulative_work_across_port_clones() {
     assert_eq!(review_replay_event_attempts() - attempts, events * 2);
     assert_eq!(clone.explain_review(901, 101), Err(ActorError::Capacity));
     assert_eq!(supervisor.host().unwrap().inspect(), before);
-    assert_eq!(supervisor.host().unwrap().decoder_inspection().unwrap(), numerical);
+    assert_eq!(
+        supervisor.host().unwrap().decoder_inspection().unwrap(),
+        numerical
+    );
     assert_eq!(root.files(), files);
 }
 
@@ -148,14 +151,20 @@ fn one_short_numerical_cut_is_refused_before_any_original_replay_event() {
     unknown(short.explain_review(901, 101));
     assert_eq!(review_replay_event_attempts(), attempts);
     assert_eq!(short_grant.remaining_queries(), 0);
-    assert_eq!(short_grant.remaining_numerical_replay_events(), Some(events - 1));
+    assert_eq!(
+        short_grant.remaining_numerical_replay_events(),
+        Some(events - 1)
+    );
     // Only the independent numerical allowance changes; the same original
     // request, round, immutable recipe and acknowledged cut now complete.
     known(exact.explain_review(901, 101));
     assert_eq!(review_replay_event_attempts() - attempts, events);
     assert_eq!(exact_grant.remaining_numerical_replay_events(), Some(0));
     assert_eq!(supervisor.host().unwrap().inspect(), before);
-    assert_eq!(supervisor.host().unwrap().decoder_inspection().unwrap(), numerical);
+    assert_eq!(
+        supervisor.host().unwrap().decoder_inspection().unwrap(),
+        numerical
+    );
     assert_eq!(root.files(), files);
 }
 
@@ -188,7 +197,10 @@ fn complete_numerical_reservation_survives_unknown_attribution_without_refund() 
     assert_eq!(grant.remaining_queries(), 0);
     assert_eq!(review_replay_event_attempts() - attempts, events);
     assert_eq!(supervisor.host().unwrap().inspect(), before);
-    assert_eq!(supervisor.host().unwrap().decoder_inspection().unwrap(), numerical);
+    assert_eq!(
+        supervisor.host().unwrap().decoder_inspection().unwrap(),
+        numerical
+    );
     assert_eq!(root.files(), files);
 }
 
@@ -301,7 +313,9 @@ fn raw_forecast_without_decoder_also_requires_its_explicit_numerical_reservation
     })
     .unwrap();
     let (mut host, _) = FileOversight::create(root.store(), selected).unwrap();
-    let observer = host.enable_action_consistency(host.revision(), config).unwrap();
+    let observer = host
+        .enable_action_consistency(host.revision(), config)
+        .unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     let frame = SourceFrame::capture(
         FrameIdentity {
@@ -327,7 +341,11 @@ fn raw_forecast_without_decoder_also_requires_its_explicit_numerical_reservation
     let events = host.revision() as usize;
     let (_, supervisor) = host.into_actor_gateway();
     let before = supervisor.host().unwrap().inspect();
-    let forecast = supervisor.host().unwrap().action_consistency_snapshot().unwrap();
+    let forecast = supervisor
+        .host()
+        .unwrap()
+        .action_consistency_snapshot()
+        .unwrap();
     let files = root.files();
     let attempts = review_replay_event_attempts();
 
@@ -340,15 +358,28 @@ fn raw_forecast_without_decoder_also_requires_its_explicit_numerical_reservation
         .unwrap();
     unknown(short.explain_review(901, 101));
     assert_eq!(short_grant.remaining_queries(), 0);
-    assert_eq!(short_grant.remaining_numerical_replay_events(), Some(events - 1));
+    assert_eq!(
+        short_grant.remaining_numerical_replay_events(),
+        Some(events - 1)
+    );
     assert_eq!(review_replay_event_attempts(), attempts);
     let (exact, exact_grant) = supervisor
         .review_explanation_port_with_numerical_budget(1, events, events)
         .unwrap();
-    assert_eq!(known(exact.explain_review(901, 101)).decision().consequence, Consequence::Continue);
+    assert_eq!(
+        known(exact.explain_review(901, 101)).decision().consequence,
+        Consequence::Continue
+    );
     assert_eq!(exact_grant.remaining_numerical_replay_events(), Some(0));
     assert_eq!(review_replay_event_attempts() - attempts, events);
     assert_eq!(supervisor.host().unwrap().inspect(), before);
-    assert_eq!(supervisor.host().unwrap().action_consistency_snapshot().unwrap(), forecast);
+    assert_eq!(
+        supervisor
+            .host()
+            .unwrap()
+            .action_consistency_snapshot()
+            .unwrap(),
+        forecast
+    );
     assert_eq!(root.files(), files);
 }

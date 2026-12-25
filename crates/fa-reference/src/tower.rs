@@ -157,7 +157,8 @@ impl TowerAccess {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ReadArguments {    None,
+pub enum ReadArguments {
+    None,
     /// Independently check an explicit canonical enforcer set on the original
     /// graph. The pinned tuple is data, never a topology certification or permit.
     #[cfg(unix)]
@@ -805,7 +806,9 @@ impl ReferenceTower {
             ) | (Verb::Explain, ReadArguments::ReviewExplanation { .. })
                 | (
                     Verb::Tail,
-                    ReadArguments::JournalTail { .. } | ReadArguments::JournalTailRecent { .. } | ReadArguments::JournalTailPage { .. }
+                    ReadArguments::JournalTail { .. }
+                        | ReadArguments::JournalTailRecent { .. }
+                        | ReadArguments::JournalTailPage { .. }
                 )
         ) {
             // Native capture cursors and completed-review selectors cannot

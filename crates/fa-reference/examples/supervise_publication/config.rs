@@ -63,27 +63,68 @@ pub struct Config {
 // each original field is compared directly, including full policies and state.
 #[cfg(test)]
 #[track_caller]
-pub(crate) fn assert_oversight_profiles_eq(actual: &FileOversightProfile, expected: &FileOversightProfile) {
-    let FileOversightProfile { delivery, committee, human } = actual;
+pub(crate) fn assert_oversight_profiles_eq(
+    actual: &FileOversightProfile,
+    expected: &FileOversightProfile,
+) {
+    let FileOversightProfile {
+        delivery,
+        committee,
+        human,
+    } = actual;
     assert_eq!(committee, &expected.committee, "committee");
     assert_eq!(human, &expected.human, "human");
-    let FileDeliveryProfile { scope, total, max_attempts, actor, suspend_at_incident, policy,
-        congress, narrowed_targets, target, initial_payload, retention_ticks, max_deliveries,
-        clock_domain, limits } = delivery;
+    let FileDeliveryProfile {
+        scope,
+        total,
+        max_attempts,
+        actor,
+        suspend_at_incident,
+        policy,
+        congress,
+        narrowed_targets,
+        target,
+        initial_payload,
+        retention_ticks,
+        max_deliveries,
+        clock_domain,
+        limits,
+    } = delivery;
     let expected = &expected.delivery;
     assert_eq!(scope, &expected.scope, "delivery.scope");
     assert_eq!(total, &expected.total, "delivery.total");
-    assert_eq!(max_attempts, &expected.max_attempts, "delivery.max_attempts");
+    assert_eq!(
+        max_attempts, &expected.max_attempts,
+        "delivery.max_attempts"
+    );
     assert_eq!(actor, &expected.actor, "delivery.actor");
-    assert_eq!(suspend_at_incident, &expected.suspend_at_incident, "delivery.suspend_at_incident");
+    assert_eq!(
+        suspend_at_incident, &expected.suspend_at_incident,
+        "delivery.suspend_at_incident"
+    );
     assert_eq!(policy, &expected.policy, "delivery.policy");
     assert_eq!(congress, &expected.congress, "delivery.congress");
-    assert_eq!(narrowed_targets, &expected.narrowed_targets, "delivery.narrowed_targets");
+    assert_eq!(
+        narrowed_targets, &expected.narrowed_targets,
+        "delivery.narrowed_targets"
+    );
     assert_eq!(target, &expected.target, "delivery.target");
-    assert_eq!(initial_payload, &expected.initial_payload, "delivery.initial_payload");
-    assert_eq!(retention_ticks, &expected.retention_ticks, "delivery.retention_ticks");
-    assert_eq!(max_deliveries, &expected.max_deliveries, "delivery.max_deliveries");
-    assert_eq!(clock_domain, &expected.clock_domain, "delivery.clock_domain");
+    assert_eq!(
+        initial_payload, &expected.initial_payload,
+        "delivery.initial_payload"
+    );
+    assert_eq!(
+        retention_ticks, &expected.retention_ticks,
+        "delivery.retention_ticks"
+    );
+    assert_eq!(
+        max_deliveries, &expected.max_deliveries,
+        "delivery.max_deliveries"
+    );
+    assert_eq!(
+        clock_domain, &expected.clock_domain,
+        "delivery.clock_domain"
+    );
     assert_eq!(limits, &expected.limits, "delivery.limits");
 }
 
@@ -131,8 +172,16 @@ impl Config {
     }
 
     fn decode_with_actor_profile(bytes: &[u8], learned_recovery: bool) -> Result<Self, String> {
-        let json = strict_json::parse(bytes, Limits { max_bytes: CONFIG_BYTES, max_depth: 12,
-            max_items: 16_384, max_string_bytes: 1_048_576 }).map_err(|e| format!("configuration JSON: {e:?}"))?;
+        let json = strict_json::parse(
+            bytes,
+            Limits {
+                max_bytes: CONFIG_BYTES,
+                max_depth: 12,
+                max_items: 16_384,
+                max_string_bytes: 1_048_576,
+            },
+        )
+        .map_err(|e| format!("configuration JSON: {e:?}"))?;
         let mut root = Fields::new(json, "configuration")?;
         if root.u64("version")? != 1 {
             return Err("unsupported configuration version".into());
@@ -157,8 +206,13 @@ impl Config {
         let retention_ticks = budget.u64("retention_ms")?;
         budget.end()?;
         let reserve = RecoveryReserve::terminal();
-        if limits.events <= reserve.events || limits.events > 4096 || limits.bytes <= reserve.bytes
-            || limits.bytes > 16 * 1024 * 1024 { return Err("invalid journal limits".into()); }
+        if limits.events <= reserve.events
+            || limits.events > 4096
+            || limits.bytes <= reserve.bytes
+            || limits.bytes > 16 * 1024 * 1024
+        {
+            return Err("invalid journal limits".into());
+        }
         let actor = actor(root.object("actor")?, learned_recovery)?;
         let policy = policy(root.object("policy")?)?;
         let mut congress = root.object("congress")?;
@@ -402,12 +456,21 @@ fn actor(mut f: Fields, learned_recovery: bool) -> Result<ActorState, String> {
         _ if learned_recovery => return Err("learned recovery accepts only explicitly declared audit_only or functional_restart metadata".into()),
         _ => return Err("command accepts audit_only actor metadata, not a model restart claim".into()),
     };
-    let p = RestartProfile { id: f.u64("id")?, generation: f.u64("generation")?, host_generation: f.u64("host_generation")?,
-        model_generation: f.u64("model_generation")?, tokenizer_generation: f.u64("tokenizer_generation")?,
-        state_schema_generation: f.u64("state_schema_generation")?, grade };
-    let tokens = array(f.take("tokens")?)?.iter().map(|j| {
-        u32::try_from(j.as_u64().ok_or("token must be an unsigned integer")?).map_err(debug)
-    }).collect::<Result<Vec<_>, String>>()?;
+    let p = RestartProfile {
+        id: f.u64("id")?,
+        generation: f.u64("generation")?,
+        host_generation: f.u64("host_generation")?,
+        model_generation: f.u64("model_generation")?,
+        tokenizer_generation: f.u64("tokenizer_generation")?,
+        state_schema_generation: f.u64("state_schema_generation")?,
+        grade,
+    };
+    let tokens = array(f.take("tokens")?)?
+        .iter()
+        .map(|j| {
+            u32::try_from(j.as_u64().ok_or("token must be an unsigned integer")?).map_err(debug)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     let cache = hex(&f.text("cache_hex")?)?;
     let sampler = hex(&f.text("sampler_hex")?)?;
     let position = f.u64("next_position")?;

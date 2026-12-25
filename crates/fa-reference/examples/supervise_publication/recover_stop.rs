@@ -1,8 +1,11 @@
 //! Privileged local recovery when the live supervisor/stop socket is unavailable.
 //! Only original durable stop/fence/settlement runs; no source or helper is read.
-#[path = "recover_stop/guarded.rs"] pub(crate) mod guarded;
-#[path = "recover_stop/cooperative.rs"] mod cooperative;
-#[path = "recover_stop/admission.rs"] pub(crate) mod admission;
+#[path = "recover_stop/admission.rs"]
+pub(crate) mod admission;
+#[path = "recover_stop/cooperative.rs"]
+mod cooperative;
+#[path = "recover_stop/guarded.rs"]
+pub(crate) mod guarded;
 
 use super::config::{Config, debug};
 use fa_reference::action::ElapsedTick;

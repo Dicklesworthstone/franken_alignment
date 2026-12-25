@@ -69,7 +69,10 @@ pub(super) fn take_recovery_options(
 ) -> Result<(Vec<String>, Option<PathBuf>, Option<PathBuf>), String> {
     if !args.iter().any(|arg| arg == "--recovery-requirements") {
         if continuing && args.iter().any(|arg| arg == "--governor-profile") {
-            return Err("native governed continuation requires complete independent recovery requirements".into());
+            return Err(
+                "native governed continuation requires complete independent recovery requirements"
+                    .into(),
+            );
         }
         let (remaining, governor) = take_option(args, credibility)?;
         return Ok((remaining, governor, None));
@@ -144,7 +147,10 @@ pub(super) fn check_selected(
     }
     if !recovery {
         if mode == Mode::ContinueGeneration && governor.is_some() {
-            return Err("native governed continuation requires complete independent recovery requirements".into());
+            return Err(
+                "native governed continuation requires complete independent recovery requirements"
+                    .into(),
+            );
         }
         return check_selection(governor, operator, mode.after(), credibility);
     }
@@ -285,11 +291,19 @@ pub(super) fn check_with_recovery(
                     return Err("native topology recovery requires complete governed confirmed-Message custody".into());
                 }
                 governor.check_generated_topology_recovery_host(
-                    config, actor, peers, &operator.settings, &requests,
+                    config,
+                    actor,
+                    peers,
+                    &operator.settings,
+                    &requests,
                 )?;
             } else {
                 governor.check_generated_topology_host(
-                    config, actor, peers, &operator.settings, &requests,
+                    config,
+                    actor,
+                    peers,
+                    &operator.settings,
+                    &requests,
                 )?;
             }
         } else if recovery {

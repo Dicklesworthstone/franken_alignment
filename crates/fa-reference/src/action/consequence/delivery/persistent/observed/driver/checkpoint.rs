@@ -2,12 +2,12 @@
 //! Original numerical replay and original authority decide every durable effect.
 mod preparation;
 
-use super::{FileOversight, FileSupervisedDriver, Job, JournalError, Phase};
 use super::super::containment::FileResetRequest;
 use super::super::decoder::{
     checkpoint::{FileDecoderCheckpoint, stream::FileDecoderStreamCheckpoint},
     text::FileTextGenerationCommand,
 };
+use super::{FileOversight, FileSupervisedDriver, Job, JournalError, Phase};
 use crate::Error;
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::text::TextGenerationRequest;
 use crate::action::consequence::activation::tensor::kv::decoder::DecoderBudget;
@@ -25,16 +25,20 @@ impl FileSupervisedDriver {
     ) -> Result<FileDecoderCheckpoint, JournalError> {
         self.decoder_transition(|host| {
             host.capture_decoder_checkpoint(
-                host.revision(), checkpoint, actor_revision, authority_epoch,
+                host.revision(),
+                checkpoint,
+                actor_revision,
+                authority_epoch,
             )
         })
     }
 
     /// Reacquire a historical handle branded by this original recovered owner.
     /// Its saved prefix is evidence; no old key, source lease or child is restored.
-    pub fn decoder_checkpoint(&self, checkpoint: u64)
-        -> Result<FileDecoderCheckpoint, JournalError>
-    {
+    pub fn decoder_checkpoint(
+        &self,
+        checkpoint: u64,
+    ) -> Result<FileDecoderCheckpoint, JournalError> {
         self.supervisor.host()?.decoder_checkpoint(checkpoint)
     }
 
@@ -73,17 +77,24 @@ impl FileSupervisedDriver {
     ) -> Result<FileDecoderStreamCheckpoint, JournalError> {
         self.decoder_transition(|host| {
             host.capture_decoder_stream_checkpoint(
-                host.revision(), checkpoint, actor_revision, authority_epoch, after_request,
+                host.revision(),
+                checkpoint,
+                actor_revision,
+                authority_epoch,
+                after_request,
             )
         })
     }
 
     /// Reacquire historical stream custody under this recovered owner's brand.
     /// Lookup does not assert eligibility to reset, continue, resume or publish.
-    pub fn decoder_stream_checkpoint(&self, checkpoint: u64)
-        -> Result<FileDecoderStreamCheckpoint, JournalError>
-    {
-        self.supervisor.host()?.decoder_stream_checkpoint(checkpoint)
+    pub fn decoder_stream_checkpoint(
+        &self,
+        checkpoint: u64,
+    ) -> Result<FileDecoderStreamCheckpoint, JournalError> {
+        self.supervisor
+            .host()?
+            .decoder_stream_checkpoint(checkpoint)
     }
 
     /// Restore only within the original receipt-confirmed audience cut, retaining
@@ -105,7 +116,11 @@ impl FileSupervisedDriver {
     ) -> Result<Result<HostedResetReceipt, Error>, JournalError> {
         self.decoder_transition(|host| {
             host.reset_decoder_stream_checkpoint(
-                host.revision(), checkpoint, control, budget, first_incident_sequence,
+                host.revision(),
+                checkpoint,
+                control,
+                budget,
+                first_incident_sequence,
             )
         })
     }
@@ -121,9 +136,9 @@ impl FileSupervisedDriver {
         generation: u64,
         request: TextGenerationRequest,
     ) -> Result<FileTextGenerationCommand, JournalError> {
-        self.supervisor.host()?.prepare_decoder_text_after_stream_reset(
-            checkpoint, operation, generation, request,
-        )
+        self.supervisor
+            .host()?
+            .prepare_decoder_text_after_stream_reset(checkpoint, operation, generation, request)
     }
 
     /// Recheck the original successful stream-reset cut and persist the original
@@ -140,7 +155,10 @@ impl FileSupervisedDriver {
     ) -> Result<(), JournalError> {
         self.decoder_transition(|host| {
             host.begin_decoder_text_after_stream_reset(
-                host.revision(), checkpoint, operation, command,
+                host.revision(),
+                checkpoint,
+                operation,
+                command,
             )
         })
     }

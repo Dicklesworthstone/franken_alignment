@@ -2,8 +2,8 @@
 #[path = "andon/recovery.rs"]
 mod recovery;
 
-use super::*;
 use super::super::andon_tests::{self as accounting_tests, EvaluatorProcess};
+use super::*;
 use crate::workflow::actor_service::{andon_settings, evaluator};
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::{
     FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements,
@@ -15,8 +15,10 @@ use fa_reference::action::consequence::gate::containment::session::policy::Polic
 fn settings(joint: bool) -> andon_settings::Settings {
     if joint {
         andon_settings::Settings::decode(include_bytes!(concat!(
-            env!("CARGO_MANIFEST_DIR"), "/fixtures/joint_native_andon_operator.json",
-        ))).unwrap()
+            env!("CARGO_MANIFEST_DIR"),
+            "/fixtures/joint_native_andon_operator.json",
+        )))
+        .unwrap()
     } else {
         accounting_tests::settings()
     }
@@ -56,7 +58,11 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
     let mut peer = EvaluatorProcess::start(&root, &entries[0].actor, 4);
     let evaluator = peer.selected.clone();
     let (history, anchor) = accounting_tests::history(
-        &root, &config, &entries, &reviewer, Some(&selected_operator),
+        &root,
+        &config,
+        &entries,
+        &reviewer,
+        Some(&selected_operator),
     );
     let source_policy = config.source_policy;
     let mut output = GovernedOutput::new(&entries);
@@ -183,7 +189,10 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
         let (accepted, receipt) = peer.operation("label", REQUESTS[0]);
         assert!(accepted, "{}", String::from_utf8_lossy(&receipt));
         assert_eq!(field(&json(&receipt), "status").as_str(), Some("applied"));
-        assert!(!source.exists(), "old-policy evaluation must not refresh the source");
+        assert!(
+            !source.exists(),
+            "old-policy evaluation must not refresh the source"
+        );
         assert_eq!(peer_reader.publication().executions, 1);
 
         let started = Instant::now();
@@ -228,7 +237,10 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
         (Mode::Create, Some(&selected_operator)),
         &history,
         andon::Selection {
-            settings: &accounting, evaluator: &evaluator, recovery: None, paths: None,
+            settings: &accounting,
+            evaluator: &evaluator,
+            recovery: None,
+            paths: None,
         },
         Some(&governor),
         None,
@@ -349,9 +361,13 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
     accounting_tests::retained(&anchor, &reader);
     let base = FileRecoveryRequirements {
         guards: FileGuardSet {
-            stream: Some(reader.stream), decoder: Some(reader.decoder.clone()),
-            decoder_stop: None, source: Some(source_policy), identity: None,
-            campaigns: Some(governor.campaign_requirement()), credential: None,
+            stream: Some(reader.stream),
+            decoder: Some(reader.decoder.clone()),
+            decoder_stop: None,
+            source: Some(source_policy),
+            identity: None,
+            campaigns: Some(governor.campaign_requirement()),
+            credential: None,
         },
         effective_policy: candidate_policy(),
         credential_epoch: None,
@@ -362,8 +378,12 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
         },
     };
     let mut expected = FileAndonRecoveryRequirements::new(
-        base, accounting.config.clone(), accounting.windows.clone(), 0,
-    ).unwrap();
+        base,
+        accounting.config.clone(),
+        accounting.windows.clone(),
+        0,
+    )
+    .unwrap();
     if let Some(policy) = accounting.joint {
         expected = expected.require_joint(policy).unwrap();
     }
@@ -371,32 +391,55 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
         expected = expected.require_publication(publication.limits).unwrap();
     }
     let retained = FileHistoryAnchor::read_trusted(
-        &mut std::io::Cursor::new(fs::read(anchor).unwrap()), MAX_HISTORY_ANCHOR_BYTES,
-    ).unwrap();
+        &mut std::io::Cursor::new(fs::read(anchor).unwrap()),
+        MAX_HISTORY_ANCHOR_BYTES,
+    )
+    .unwrap();
     let snapshot = FileOversight::read_andon_guarded(
-        &reader.store, &reader.profile, &expected, &accounting.protocol, &retained,
-    ).unwrap();
-    assert_eq!(snapshot.credibility.report.retained_cases,
-        if decision == ReviewDecision::Approve { 3 } else { 2 });
+        &reader.store,
+        &reader.profile,
+        &expected,
+        &accounting.protocol,
+        &retained,
+    )
+    .unwrap();
+    assert_eq!(
+        snapshot.credibility.report.retained_cases,
+        if decision == ReviewDecision::Approve {
+            3
+        } else {
+            2
+        }
+    );
     assert_eq!(snapshot.credibility.report.benign_origins, 1);
     assert_eq!(snapshot.credibility.report.policy_generation, 2);
     assert_eq!(snapshot.accounting.windows()[&1].false_stops, 0);
     closed(&profiles, &reviewer);
 }
 
-
 #[test]
 fn governor_and_evaluator_credentials_and_selected_custody_are_independent_before_work() {
-    for defect in ["same peer", "same socket", "archive", "contract", "missing governor", "missing operator"] {
+    for defect in [
+        "same peer",
+        "same socket",
+        "archive",
+        "contract",
+        "missing governor",
+        "missing operator",
+    ] {
         let root = Root::new();
         let (config, entries, reviewer) = selected(&root, true);
-        let profiles = entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
+        let profiles = entries
+            .iter()
+            .map(|entry| entry.actor.clone())
+            .collect::<Vec<_>>();
         let governor_pid = std::process::id().checked_add(10_000).unwrap();
         let (mut governor, selected_operator) = selections(&root, &entries[0].actor, governor_pid);
         let evaluator_pid = std::process::id().checked_add(20_000).unwrap();
         let mut evaluator = evaluator::Settings::decode(
             accounting_tests::peer_profile(&root, &entries[0].actor, evaluator_pid, 4).as_bytes(),
-        ).unwrap();
+        )
+        .unwrap();
         let accounting = settings(false);
         let paths = andon::Paths {
             settings: root.0.join("selected-andon.json"),
@@ -405,7 +448,11 @@ fn governor_and_evaluator_credentials_and_selected_custody_are_independent_befor
             mode: Mode::Create,
         };
         let (history, anchor) = accounting_tests::history(
-            &root, &config, &entries, &reviewer, Some(&selected_operator),
+            &root,
+            &config,
+            &entries,
+            &reviewer,
+            Some(&selected_operator),
         );
         match defect {
             "same peer" => evaluator.evaluator.pid = Some(governor_pid),
@@ -419,14 +466,25 @@ fn governor_and_evaluator_credentials_and_selected_custody_are_independent_befor
         let source = fs::read(&source_path).unwrap();
         let mut output = Vec::new();
         let result = run_accounted_selected(
-            config, entries, &reviewer, None,
-            (Mode::Create, (defect != "missing operator").then_some(&selected_operator)),
+            config,
+            entries,
+            &reviewer,
+            None,
+            (
+                Mode::Create,
+                (defect != "missing operator").then_some(&selected_operator),
+            ),
             &history,
             andon::Selection {
-                settings: &accounting, evaluator: &evaluator, recovery: None, paths: Some(&paths),
+                settings: &accounting,
+                evaluator: &evaluator,
+                recovery: None,
+                paths: Some(&paths),
             },
-            (defect != "missing governor").then_some(&governor), None,
-            || panic!("invalid evaluator/governor selection reached a clock"), &mut output,
+            (defect != "missing governor").then_some(&governor),
+            None,
+            || panic!("invalid evaluator/governor selection reached a clock"),
+            &mut output,
         );
         assert!(result.is_err(), "{defect}");
         assert!(output.is_empty() && !store.exists() && !anchor.exists());
@@ -441,23 +499,54 @@ fn governor_and_evaluator_credentials_and_selected_custody_are_independent_befor
 #[test]
 fn evaluated_governance_grammar_keeps_both_recovery_contracts_and_original_modes_explicit() {
     let base = [
-        "serve-native-generated", "config", "sequence", "reviewer",
-        "--andon", "andon", "--evaluator-profile", "evaluator",
-        "--retain-history-anchor", "new-anchor",
-        "--operator-profile", "operator", "--tower-generation", "61",
-        "--governor-profile", "governor",
-    ].map(str::to_owned).to_vec();
+        "serve-native-generated",
+        "config",
+        "sequence",
+        "reviewer",
+        "--andon",
+        "andon",
+        "--evaluator-profile",
+        "evaluator",
+        "--retain-history-anchor",
+        "new-anchor",
+        "--operator-profile",
+        "operator",
+        "--tower-generation",
+        "61",
+        "--governor-profile",
+        "governor",
+    ]
+    .map(str::to_owned)
+    .to_vec();
     let (_, created) = andon::take_options(&base, None).unwrap();
     assert_eq!(created.unwrap().mode, Mode::Create);
     for mode in [vec!["--continue-generation"], vec!["--after-message", "91"]] {
         let mut recovered = base.clone();
         recovered.extend(mode.iter().map(|word| (*word).to_owned()));
-        recovered.extend([
-            "--history-anchor", "old-anchor", "--evaluation-recovery", "evaluation-floors",
-            "--recovery-requirements", "policy-and-guard-requirements",
-        ].map(str::to_owned));
-        assert!(andon::take_options(&recovered, None).unwrap().1.unwrap().mode.is_recovery());
-        for missing in ["--evaluation-recovery", "--recovery-requirements", "--history-anchor"] {
+        recovered.extend(
+            [
+                "--history-anchor",
+                "old-anchor",
+                "--evaluation-recovery",
+                "evaluation-floors",
+                "--recovery-requirements",
+                "policy-and-guard-requirements",
+            ]
+            .map(str::to_owned),
+        );
+        assert!(
+            andon::take_options(&recovered, None)
+                .unwrap()
+                .1
+                .unwrap()
+                .mode
+                .is_recovery()
+        );
+        for missing in [
+            "--evaluation-recovery",
+            "--recovery-requirements",
+            "--history-anchor",
+        ] {
             let mut incomplete = recovered.clone();
             let position = incomplete.iter().position(|word| word == missing).unwrap();
             incomplete.drain(position..position + 2);
@@ -479,12 +568,21 @@ fn original_stop_retires_both_governance_and_evaluator_custody_before_more_nativ
     let (governor, selected_operator) = selections(&root, &entries[0].actor, child.0.id());
     let evaluator = evaluator::Settings::decode(
         accounting_tests::peer_profile(
-            &root, &entries[0].actor, std::process::id().checked_add(200_000).unwrap(), 1,
-        ).as_bytes(),
-    ).unwrap();
+            &root,
+            &entries[0].actor,
+            std::process::id().checked_add(200_000).unwrap(),
+            1,
+        )
+        .as_bytes(),
+    )
+    .unwrap();
     let accounting = settings(false);
     let (history, anchor) = accounting_tests::history(
-        &root, &config, &entries, &reviewer, Some(&selected_operator),
+        &root,
+        &config,
+        &entries,
+        &reviewer,
+        Some(&selected_operator),
     );
     let mut output = GovernedOutput::new(&entries);
     let profiles = output.profiles.clone();
@@ -502,7 +600,10 @@ fn original_stop_retires_both_governance_and_evaluator_custody_before_more_nativ
         (Mode::Create, Some(&selected_operator)),
         &history,
         andon::Selection {
-            settings: &accounting, evaluator: &evaluator, recovery: None, paths: None,
+            settings: &accounting,
+            evaluator: &evaluator,
+            recovery: None,
+            paths: None,
         },
         Some(&governor),
         None,

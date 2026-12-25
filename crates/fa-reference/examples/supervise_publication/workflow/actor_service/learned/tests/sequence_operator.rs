@@ -213,11 +213,16 @@ fn observe(
         // learned owner before actor intake. Missing work is Unknown, and the
         // entered query spends its finite allowance without native replay.
         let mut abandonment = TowerRequest::new(
-            "sequence-abandonment-before-intake", first_request.clone(), Verb::Next,
+            "sequence-abandonment-before-intake",
+            first_request.clone(),
+            Verb::Next,
         );
         abandonment.arguments = ReadArguments::AbandonmentNext { operation: 9_007 };
         let missing = exchange(&mut socket, abandonment, maximum);
-        assert_eq!(field(&missing, &["result", "kind"]).as_str(), Some("abandonment-next"));
+        assert_eq!(
+            field(&missing, &["result", "kind"]).as_str(),
+            Some("abandonment-next")
+        );
         assert_eq!(
             field(&missing, &["result", "value", "knowledge", "state"]).as_str(),
             Some("unknown")
@@ -495,7 +500,11 @@ fn observe(
         unknown_explanation(&retained);
         let exhausted = exchange(
             &mut socket,
-            TowerRequest::new("sequence-retained-work", first_request.clone(), Verb::Explain),
+            TowerRequest::new(
+                "sequence-retained-work",
+                first_request.clone(),
+                Verb::Explain,
+            ),
             maximum,
         );
         assert_eq!(
@@ -505,15 +514,16 @@ fn observe(
         // Neither a resident handoff nor reconnect can provision another
         // abandonment query or operation. All three real publications still
         // complete through their original native and human review gates.
-        let mut abandonment = TowerRequest::new(
-            "sequence-abandonment-no-renewal",
-            first_request,
-            Verb::Next,
-        );
+        let mut abandonment =
+            TowerRequest::new("sequence-abandonment-no-renewal", first_request, Verb::Next);
         abandonment.arguments = ReadArguments::AbandonmentNext { operation: 9_007 };
         let exhausted_abandonment = exchange(&mut socket, abandonment, maximum);
         assert_eq!(
-            field(&exhausted_abandonment, &["result", "value", "error", "code"]).as_str(),
+            field(
+                &exhausted_abandonment,
+                &["result", "value", "error", "code"]
+            )
+            .as_str(),
             Some("capacity"),
             "actor handoff or operator reconnect renewed abandonment work"
         );

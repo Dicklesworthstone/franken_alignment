@@ -22,10 +22,10 @@ use fa_reference::witness::{QueryRole, WitnessRequest};
 use std::io::Cursor;
 use std::os::unix::fs::PermissionsExt;
 
-#[path = "recovery/precheck.rs"]
-pub(super) mod precheck;
 #[path = "recovery/plain.rs"]
 mod plain;
+#[path = "recovery/precheck.rs"]
+pub(super) mod precheck;
 
 const RECOVERY_ROOT: &str = "FA_RECOVERED_GOVERNOR_E2E_ROOT";
 const RECOVERY_CHILD: &str = "workflow::actor_service::tests::tower_service::series::policy_governor::recovery::independent_recovered_governor_process";
@@ -481,21 +481,30 @@ fn recovered_pair_selected(checked_mode: bool, prechecked: bool) {
         .then(|| PublicationProfile::decode(checked::profile_document(&root).as_bytes()).unwrap());
     let (recovery, original_anchor) = seed(&root, &mut config, &governor, publication.as_ref());
     let prechecks = prechecked.then(|| precheck::schedule(&root));
-    let disclosure_sockets = [root.0.join("actors/precheck-7.sock"), root.0.join("actors/precheck-8.sock")];
-    let checks = prechecked.then(|| [
-        precheck::document(&config, 2, b"first", 2),
-        precheck::document(&config, 3, b"second", 2),
-    ]);
-    let queries = prechecked.then(|| [
-        precheck::proposal(&config, 2, b"first", 2),
-        precheck::proposal(&config, 3, b"second", 2),
-    ]);
+    let disclosure_sockets = [
+        root.0.join("actors/precheck-7.sock"),
+        root.0.join("actors/precheck-8.sock"),
+    ];
+    let checks = prechecked.then(|| {
+        [
+            precheck::document(&config, 2, b"first", 2),
+            precheck::document(&config, 3, b"second", 2),
+        ]
+    });
+    let queries = prechecked.then(|| {
+        [
+            precheck::proposal(&config, 2, b"first", 2),
+            precheck::proposal(&config, 3, b"second", 2),
+        ]
+    });
     // The seed installs generation two at epoch one. Original recovery fences
     // it to epoch two before this independently provisioned fresh worker runs.
     write_complete(&root.0.join("helper-epoch"), b"2");
     let source = root.0.join("evidence.json");
     let source_bytes = fs::read(&source).unwrap();
-    if !prechecked { fs::remove_file(&source).unwrap(); }
+    if !prechecked {
+        fs::remove_file(&source).unwrap();
+    }
     let first_capture = checked_mode.then(|| checked::capture(&config, 2, 2, b"first"));
     let second_capture = checked_mode.then(|| checked::capture(&config, 3, 3, b"second"));
     let first = super::super::document(&config, 7, 2, "6669727374").replace(
@@ -549,8 +558,14 @@ fn recovered_pair_selected(checked_mode: bool, prechecked: bool) {
         if let Some(checks) = &checks {
             wait(&disclosure_sockets[0]);
             precheck::passed(&raw_exchange(&mut actor, &checks[0]), "81", "2");
-            precheck::exhausted(&actor_profile, &disclosure_sockets[0], queries.as_ref().unwrap()[0].clone());
-        } else { assert!(!source.exists()); }
+            precheck::exhausted(
+                &actor_profile,
+                &disclosure_sockets[0],
+                queries.as_ref().unwrap()[0].clone(),
+            );
+        } else {
+            assert!(!source.exists());
+        }
         write_complete(&source, &source_bytes);
         if let Some(capture) = first_capture {
             write_complete(&directory.join("original.bin"), &capture);
@@ -571,7 +586,11 @@ fn recovered_pair_selected(checked_mode: bool, prechecked: bool) {
             wait(&disclosure_sockets[1]);
             assert!(!disclosure_sockets[0].exists());
             precheck::passed(&raw_exchange(&mut actor, &checks[1]), "82", "2");
-            precheck::exhausted(&actor_profile, &disclosure_sockets[1], queries.as_ref().unwrap()[1].clone());
+            precheck::exhausted(
+                &actor_profile,
+                &disclosure_sockets[1],
+                queries.as_ref().unwrap()[1].clone(),
+            );
         }
         // The independently selected disclosure's original source bootstrap
         // precedes the campaign predecessor; its queries do not append events.

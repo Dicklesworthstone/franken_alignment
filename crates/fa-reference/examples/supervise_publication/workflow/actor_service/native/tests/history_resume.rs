@@ -30,7 +30,8 @@ fn pending(root: &Root) -> (Config, Inputs, FileHistoryAnchor) {
     let (mut host, _) = bootstrap::prepare(&config, &native, selected, false).unwrap();
     host.refresh_file_source(host.revision(), &mut config.source, ElapsedTick(1000))
         .unwrap();
-    host.observe_time(host.revision(), ElapsedTick(1000)).unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1000))
+        .unwrap();
     let numerical = host.decoder_inspection().unwrap().numerical;
     let command = FileTextGenerationCommand::new(
         native.generation,
@@ -66,7 +67,11 @@ fn native_anchored_pending_resume_preserves_work_and_requires_fresh_human_approv
         let decoder = native.decoder.clone();
         let tokenizer = native.tokenizer.clone();
         let before = FileOversight::read_decoder_text_progress(
-            &store, &profile, &decoder, &tokenizer, native.generation,
+            &store,
+            &profile,
+            &decoder,
+            &tokenizer,
+            native.generation,
         )
         .unwrap();
         let (sender, receiver) = mpsc::channel();
@@ -102,10 +107,9 @@ fn native_anchored_pending_resume_preserves_work_and_requires_fresh_human_approv
         assert!(frame.prior_messages().is_empty());
         assert!(!frame.is_finish());
         let response = client.join().unwrap();
-        let after = FileOversight::read_decoder_text_progress(
-            &store, &profile, &decoder, &tokenizer, 7,
-        )
-        .unwrap();
+        let after =
+            FileOversight::read_decoder_text_progress(&store, &profile, &decoder, &tokenizer, 7)
+                .unwrap();
         assert_eq!(before.text.generation_revision(), 1);
         assert_eq!(after.text.command(), before.text.command());
         assert_eq!(after.text.generation_revision(), 4);
@@ -149,7 +153,10 @@ fn native_anchored_pending_resume_preserves_work_and_requires_fresh_human_approv
         )
         .unwrap()
         .cancel();
-        assert_eq!(std::fs::read(store.join("delivery.bin")).unwrap(), canonical);
+        assert_eq!(
+            std::fs::read(store.join("delivery.bin")).unwrap(),
+            canonical
+        );
         assert!(!actor.socket.exists());
         assert!(!reviewer.socket(actor.request).exists());
         assert!(!crate::workflow::control::socket_path(&reviewer, actor.request).exists());

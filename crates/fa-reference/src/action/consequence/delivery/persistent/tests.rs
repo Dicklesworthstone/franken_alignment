@@ -1,17 +1,17 @@
 //! Fault barriers exercise the real original reducers and real file replacement.
 //! Injected failures are not power cuts or an execution qualification.
 use super::*;
-#[path = "recovery_capacity/storage_tests.rs"]
-mod recovery_capacity_tests;
-#[path = "governance/storage_tests.rs"]
-mod policy_update_storage_tests;
 #[path = "abandonment/tests.rs"]
 mod abandonment_tests;
-use crate::action::{Purpose, VERSION};
+#[path = "governance/storage_tests.rs"]
+mod policy_update_storage_tests;
+#[path = "recovery_capacity/storage_tests.rs"]
+mod recovery_capacity_tests;
 use crate::action::consequence::congress::MemberPolicy;
 use crate::action::consequence::delivery::NonExecutionReason;
 use crate::action::consequence::gate::containment::session::policy::Predicate;
 use crate::action::consequence::gate::containment::{RestartGrade, RestartProfile};
+use crate::action::{Purpose, VERSION};
 use crate::reducer::Caps;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -133,19 +133,28 @@ fn redirected_parent_during_initial_encoding_preserves_both_destinations() {
     symlink(&first.0, &alias).unwrap();
     let selected = alias.join("publication");
     let result = storage::Store::create_with_image(&selected, |identity| {
-        assert_eq!(identity, std::fs::canonicalize(&first.0).unwrap().join("publication"));
+        assert_eq!(
+            identity,
+            std::fs::canonicalize(&first.0).unwrap().join("publication")
+        );
         std::fs::remove_file(&alias).unwrap();
         symlink(&second.0, &alias).unwrap();
         codec::encode(&profile(), identity, &[])
     });
-    assert!(matches!(result, Err(JournalError::Contract(Error::Binding))));
+    assert!(matches!(
+        result,
+        Err(JournalError::Contract(Error::Binding))
+    ));
     assert!(!first.store().exists());
     assert!(!second.store().exists());
 
     let _owner = FileDelivery::create(&selected, profile()).unwrap();
     let identity = std::fs::canonicalize(second.store()).unwrap();
     let expected = codec::encode(&profile(), &identity, &[]).unwrap();
-    assert_eq!(std::fs::read(identity.join(storage::CANONICAL)).unwrap(), expected);
+    assert_eq!(
+        std::fs::read(identity.join(storage::CANONICAL)).unwrap(),
+        expected
+    );
     assert!(!first.store().exists());
 }
 
@@ -167,9 +176,15 @@ fn delivery_first_image_byte_refusal_allows_exact_fit_at_the_same_path() {
     let expected = codec::encode(&selected, &identity, &[]).unwrap();
     let _owner = FileDelivery::create(&directory, selected.clone()).unwrap();
     assert_eq!(expected.len(), needed);
-    assert_eq!(std::fs::read(directory.join(storage::CANONICAL)).unwrap(), expected);
+    assert_eq!(
+        std::fs::read(directory.join(storage::CANONICAL)).unwrap(),
+        expected
+    );
     assert!(FileDelivery::create(&directory, selected).is_err());
-    assert_eq!(std::fs::read(directory.join(storage::CANONICAL)).unwrap(), expected);
+    assert_eq!(
+        std::fs::read(directory.join(storage::CANONICAL)).unwrap(),
+        expected
+    );
 }
 
 fn create(root: &Directory) -> FileDelivery {
@@ -396,18 +411,29 @@ fn changed_owner_lock_or_canonical_object_cannot_publish_an_admitted_effect() {
             if failure.operation == stage && !failure.replacement_may_be_visible));
         assert_eq!(host.inspect(), before);
         assert_eq!(host.inspect().control.ledger.charged, 16);
-        assert_eq!(std::fs::read(root.store().join(storage::CANONICAL)).unwrap(), image);
+        assert_eq!(
+            std::fs::read(root.store().join(storage::CANONICAL)).unwrap(),
+            image
+        );
         assert!(!root.store().join("delivery.pending").exists());
 
         std::fs::rename(&original, &path).unwrap();
-        assert_eq!(host.publish(host.revision(), 1), Err(JournalError::Unavailable));
+        assert_eq!(
+            host.publish(host.revision(), 1),
+            Err(JournalError::Unavailable)
+        );
         drop(host);
         let mut recovered = FileDelivery::open(root.store(), profile()).unwrap();
-        recovered.observe_time(recovered.revision(), ElapsedTick(2)).unwrap();
+        recovered
+            .observe_time(recovered.revision(), ElapsedTick(2))
+            .unwrap();
         let outcome = recovered.seal_unexecuted(recovered.revision(), 1).unwrap();
-        assert_eq!(outcome, Reconciliation::Resolved(EndpointOutcome::NotExecuted {
-            reason: NonExecutionReason::Sealed,
-        }));
+        assert_eq!(
+            outcome,
+            Reconciliation::Resolved(EndpointOutcome::NotExecuted {
+                reason: NonExecutionReason::Sealed,
+            })
+        );
         assert_eq!(recovered.inspect().control.ledger.available, 100);
         dispatch(&mut recovered, 2, b"fresh");
         recovered.publish(recovered.revision(), 2).unwrap();
@@ -423,15 +449,23 @@ fn renamed_directory_cannot_redirect_journal_updates_even_with_the_same_lock() {
     let path = root.store();
     let original = root.0.join("retained-directory");
     std::fs::rename(&path, &original).unwrap();
-    std::fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&path)
+        .unwrap();
     for name in ["delivery.lock", storage::CANONICAL] {
         std::fs::hard_link(original.join(name), path.join(name)).unwrap();
     }
     let old = std::fs::read(original.join(storage::CANONICAL)).unwrap();
-    let error = host.observe_time(host.revision(), ElapsedTick(2)).unwrap_err();
+    let error = host
+        .observe_time(host.revision(), ElapsedTick(2))
+        .unwrap_err();
     assert!(matches!(error, JournalError::Io(failure)
         if failure.operation == JournalIo::Directory && !failure.replacement_may_be_visible));
     assert_eq!(std::fs::read(path.join(storage::CANONICAL)).unwrap(), old);
-    assert_eq!(std::fs::read(original.join(storage::CANONICAL)).unwrap(), old);
+    assert_eq!(
+        std::fs::read(original.join(storage::CANONICAL)).unwrap(),
+        old
+    );
     assert!(!path.join("delivery.pending").exists());
 }

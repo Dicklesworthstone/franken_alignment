@@ -15,9 +15,9 @@ pub(super) enum Intent {
 impl Intent {
     pub(super) fn check(self, open: bool, request: u64) -> Result<(), String> {
         match self {
-            Self::AfterStreamReset(checkpoint) if !open || checkpoint == 0 => Err(
-                "native stream reset requires open and an explicit original checkpoint".into(),
-            ),
+            Self::AfterStreamReset(checkpoint) if !open || checkpoint == 0 => {
+                Err("native stream reset requires open and an explicit original checkpoint".into())
+            }
             Self::Continue(after) if !open || after == request => Err(
                 "native continuation requires an existing stream and a new actor request ID".into(),
             ),

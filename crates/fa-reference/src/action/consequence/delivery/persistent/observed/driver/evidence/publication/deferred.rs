@@ -26,7 +26,9 @@ pub struct FileDeferrableDriverReport<T = FileDriverEvent> {
     pub(in super::super::super) waiting: Option<FileCaptureObservation>,
 }
 impl<T> FileDeferrableDriverReport<T> {
-    pub fn waiting_for_producer(&self) -> Option<FileCaptureObservation> { self.waiting }
+    pub fn waiting_for_producer(&self) -> Option<FileCaptureObservation> {
+        self.waiting
+    }
 }
 
 impl FileSupervisedDriver {
@@ -143,11 +145,16 @@ impl FileSupervisedDriver {
         }
     }
 
-    pub(in super::super::super) fn publication_waiting<T>(&self, result: &Result<T, JournalError>,
-        reads: &[Result<FileCaptureIdentity, FileCaptureError>], captures: &[FileCaptureObservation],
-        human: Option<&FileHumanPermit>) -> Option<FileCaptureObservation>
-    {
-        if !matches!(result, Err(JournalError::Contract(Error::Incomplete))) { return None; }
+    pub(in super::super::super) fn publication_waiting<T>(
+        &self,
+        result: &Result<T, JournalError>,
+        reads: &[Result<FileCaptureIdentity, FileCaptureError>],
+        captures: &[FileCaptureObservation],
+        human: Option<&FileHumanPermit>,
+    ) -> Option<FileCaptureObservation> {
+        if !matches!(result, Err(JournalError::Contract(Error::Incomplete))) {
+            return None;
+        }
         let capture = *captures.last()?;
         if !capture.outcome.deferred() || reads.last()? != &Ok(capture.identity) {
             return None;
@@ -189,13 +196,23 @@ impl FileSupervisedDriver {
 // policy-only provider. Sharing construction within the driver cannot replace
 // learned helper input or expose the provider as a public extension point.
 pub(in super::super::super) fn deferrable_provider<'a, P: EvidenceProvider + 'a>(
-    inner: P, attempt: Option<u64>, source: &'a PublicationInputFile,
+    inner: P,
+    attempt: Option<u64>,
+    source: &'a PublicationInputFile,
     feed: Option<&'a PublicationFeedFile>,
     reads: &'a mut Vec<Result<FileCaptureIdentity, FileCaptureError>>,
     feeds: &'a mut Vec<Result<PublicationFeedReport, FileCaptureError>>,
-    captures: &'a mut Vec<FileCaptureObservation>) -> impl EvidenceProvider + 'a
-{
-    DeferrableProvider { inner, attempt, source, feed, reads, feeds, captures }
+    captures: &'a mut Vec<FileCaptureObservation>,
+) -> impl EvidenceProvider + 'a {
+    DeferrableProvider {
+        inner,
+        attempt,
+        source,
+        feed,
+        reads,
+        feeds,
+        captures,
+    }
 }
 
 struct Borrowed<'a, P>(&'a mut P);

@@ -15,7 +15,10 @@ fn recovered_reset_refuses_historical_checkpoint_ids_and_crossed_cuts_but_retain
         );
         let mut args = arguments(&root, &config, &paths, &entries, &input);
         let expected = if captured {
-            let at = args.iter().position(|arg| arg == "--after-message").unwrap();
+            let at = args
+                .iter()
+                .position(|arg| arg == "--after-message")
+                .unwrap();
             args.drain(at..at + 2);
             args.push("--continue-generation".into());
             "checkpoint ID already exists"
@@ -32,14 +35,21 @@ fn recovered_reset_refuses_historical_checkpoint_ids_and_crossed_cuts_but_retain
         let error = resident::command_with_clock(&args, None, || ElapsedTick(1000)).unwrap_err();
         assert!(error.contains(expected), "captured={captured}: {error}");
         let after = retained.snapshot();
-        assert_eq!(after.revision, before.revision + 1, "only the original recovery Fence was acknowledged");
+        assert_eq!(
+            after.revision,
+            before.revision + 1,
+            "only the original recovery Fence was acknowledged"
+        );
         assert_eq!(after.control.ledger.epoch, before.control.ledger.epoch + 1);
         assert_eq!(after.executions, before.executions);
         assert_eq!(after.control.ledger.charged, before.control.ledger.charged);
         assert_eq!(after.control.ledger.reserved, 0);
         assert_eq!(after.payload, before.payload);
         assert_eq!(fs::read(&input).unwrap(), input_bytes);
-        assert!(!config.source.path().exists(), "refusal cannot recreate or refresh missing evidence");
+        assert!(
+            !config.source.path().exists(),
+            "refusal cannot recreate or refresh missing evidence"
+        );
         let saved = anchors::load(&root.0.join("final.anchor")).unwrap();
         assert_eq!(saved.revision(), after.revision);
         retained.loaded.recovery_anchor = Some(saved);
@@ -51,7 +61,9 @@ fn recovered_reset_refuses_historical_checkpoint_ids_and_crossed_cuts_but_retain
         assert_eq!(host.learned_stream_checkpoint(CHECKPOINT).is_ok(), captured);
         assert_eq!(host.current_policy().unwrap(), &policy());
         assert_eq!(
-            host.policy_campaign(ORIGINAL_CAMPAIGN).unwrap().observed_disposition(),
+            host.policy_campaign(ORIGINAL_CAMPAIGN)
+                .unwrap()
+                .observed_disposition(),
             CampaignDisposition::Promoted,
         );
         assert!(host.policy_campaign(CAMPAIGN).is_err());

@@ -5,14 +5,14 @@ use super::super::mediated_tests as mediation;
 use fa_reference::action::consequence::delivery::persistent::FileDeliverySnapshot;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::topology::checkpoint::TopologyCheckpoint;
 
-#[path = "topology/evaluated.rs"]
-mod evaluated;
 #[path = "topology/control.rs"]
 mod control;
-#[path = "topology/control_refusals.rs"]
-mod control_refusals;
 #[path = "topology/control_recovery.rs"]
 mod control_recovery;
+#[path = "topology/control_refusals.rs"]
+mod control_refusals;
+#[path = "topology/evaluated.rs"]
+mod evaluated;
 
 /// The promotion receipt records its exact atomic journal transition. The
 /// resident loop may already have paid for a fresh topology check by the time
@@ -22,9 +22,8 @@ fn assert_promotion_cut(response: &Json, approved: &FileDeliverySnapshot) {
     let before = field(receipt, "before");
     let knowledge = field(field(field(response, "result"), "value"), "knowledge");
     let after = field(knowledge, "basis");
-    let number = |value: &Json, key: &str| {
-        field(value, key).as_str().unwrap().parse::<u64>().unwrap()
-    };
+    let number =
+        |value: &Json, key: &str| field(value, key).as_str().unwrap().parse::<u64>().unwrap();
     for (coordinate, original) in [
         ("journal_revision", approved.revision),
         ("control_sequence", approved.control.sequence),
@@ -94,7 +93,11 @@ fn current_evidence(scope: fa_reference::action::Scope) -> Vec<u8> {
 }
 
 fn governance(
-    root: &Root, config: &Config, actor: &Profile, mode: Mode, pid: u32,
+    root: &Root,
+    config: &Config,
+    actor: &Profile,
+    mode: Mode,
+    pid: u32,
     minimum: Option<&TopologyCheckpoint>,
 ) -> mediated::Selection {
     selections(root, actor, pid);
@@ -110,12 +113,17 @@ fn governance(
         path
     });
     let mut selected = mediation::selection(root, config, mode, true);
-    selected.select_governance(config, mediated::GovernancePaths {
-        governor: root.0.join("governor.json"),
-        operator: root.0.join("operator.json"),
-        generation: GENERATION,
-        requirements,
-    }).unwrap();
+    selected
+        .select_governance(
+            config,
+            mediated::GovernancePaths {
+                governor: root.0.join("governor.json"),
+                operator: root.0.join("operator.json"),
+                generation: GENERATION,
+                requirements,
+            },
+        )
+        .unwrap();
     selected
 }
 
@@ -137,8 +145,14 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
     config.programs = helper_programs(&root);
     let reader = Reader::new(&config, &entries[0]);
     let mut child = GovernorChild::start(&root);
-    let custody = governance(&root, &config, &entries[0].actor, Mode::Create,
-        child.0.id(), None);
+    let custody = governance(
+        &root,
+        &config,
+        &entries[0].actor,
+        Mode::Create,
+        child.0.id(),
+        None,
+    );
     let operator = live_operator::Settings::read(&root.0.join("operator.json")).unwrap();
     let mut output = DraftOutput {
         inner: GovernedOutput::new(&entries),
@@ -148,8 +162,15 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
     let refreshed = output.inner.refreshed.clone();
     let ready = output.ready.clone();
     let profiles = output.inner.profiles.clone();
-    let mut humans = Humans::new(&reviewer, &reader,
-        [Some(ReviewDecision::Approve), None, Some(ReviewDecision::Approve)]);
+    let mut humans = Humans::new(
+        &reviewer,
+        &reader,
+        [
+            Some(ReviewDecision::Approve),
+            None,
+            Some(ReviewDecision::Approve),
+        ],
+    );
     let human_ready = Arc::new(AtomicBool::new(false));
     let release_human = human_ready.clone();
     let directory = root.0.clone();
@@ -166,19 +187,26 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
         assert_eq!(before.payload, b"A");
         fs::remove_file(&source).unwrap();
         let mut socket = operator_tests::connect(&operator);
-        write_complete(&directory.join("ready"), b"independent campaign may inspect");
+        write_complete(
+            &directory.join("ready"),
+            b"independent campaign may inspect",
+        );
         wait(&directory.join("approved"));
         let approved = inspect();
         assert_eq!(approved.revision, before.revision + 2);
         assert_eq!(approved.control.ledger.epoch, 0);
         let mut request = TowerRequest::new(
             "topology-native-promotion",
-            Address::parse(&format!("fa://{}/run/{}@{GENERATION}",
-                scope.tenant, scope.run)).unwrap(),
+            Address::parse(&format!(
+                "fa://{}/run/{}@{GENERATION}",
+                scope.tenant, scope.run
+            ))
+            .unwrap(),
             Verb::Next,
         );
         request.arguments = ReadArguments::PolicyPromotionNext {
-            campaign: CAMPAIGN, operation: OPERATION,
+            campaign: CAMPAIGN,
+            operation: OPERATION,
         };
         let plan = operator_exchange(&mut socket, &encode_request(&request).unwrap());
         let plan = operator_known(&plan, "policy-promotion-next");
@@ -188,9 +216,14 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
         assert_promotion_cut(&promoted, &approved);
         let after = inspect();
         assert_eq!(after.control.ledger.epoch, 1);
-        assert_eq!((after.executions, after.control.ledger.charged),
-            (before.executions, before.control.ledger.charged));
-        assert!(!source.exists(), "promotion must not refresh actor evidence");
+        assert_eq!(
+            (after.executions, after.control.ledger.charged),
+            (before.executions, before.control.ledger.charged)
+        );
+        assert!(
+            !source.exists(),
+            "promotion must not refresh actor evidence"
+        );
         let started = Instant::now();
         while !refreshed.load(Ordering::Acquire) {
             assert!(started.elapsed() < Duration::from_secs(25));
@@ -199,37 +232,66 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
         write_complete(&source, current_evidence(scope));
         released.store(true, Ordering::Release);
         wait(&human_socket);
-        assert_eq!(inspect().executions, 1, "policy approval is not a human effect key");
+        assert_eq!(
+            inspect().executions,
+            1,
+            "policy approval is not a human effect key"
+        );
         if withdraw_graph {
             fs::remove_file(directory.join("graph-1.json")).unwrap();
         }
         release_human.store(true, Ordering::Release);
     });
-    let result = mediated::run(config, entries, &reviewer, None, Mode::Create, &custody, || {
-        if human_ready.load(Ordering::Acquire) { humans.decisions[1] = Some(decision); }
-        humans.poll();
-        ElapsedTick(1000)
-    }, &mut output);
+    let result = mediated::run(
+        config,
+        entries,
+        &reviewer,
+        None,
+        Mode::Create,
+        &custody,
+        || {
+            if human_ready.load(Ordering::Acquire) {
+                humans.decisions[1] = Some(decision);
+            }
+            humans.poll();
+            ElapsedTick(1000)
+        },
+        &mut output,
+    );
     peer.join().unwrap();
     child.finish();
     let source = mediation::checkpoint(&root, 1);
     let packets = humans.join();
-    let old = output.inner.documents.iter().find_map(|document| {
-        match decode_command(document).unwrap() {
+    let old = output
+        .inner
+        .documents
+        .iter()
+        .find_map(|document| match decode_command(document).unwrap() {
             Command::Submit { request, proposal }
-                if request == REQUESTS[1] && proposal.expected_policy_epoch == 0 => Some(proposal),
+                if request == REQUESTS[1] && proposal.expected_policy_epoch == 0 =>
+            {
+                Some(proposal)
+            }
             _ => None,
-        }
-    }).unwrap();
-    let fresh = output.inner.documents.iter().find_map(|document| {
-        match decode_command(document).unwrap() {
+        })
+        .unwrap();
+    let fresh = output
+        .inner
+        .documents
+        .iter()
+        .find_map(|document| match decode_command(document).unwrap() {
             Command::Submit { request, proposal }
-                if request == REQUESTS[1] && proposal.expected_policy_epoch == 1 => Some(proposal),
+                if request == REQUESTS[1] && proposal.expected_policy_epoch == 1 =>
+            {
+                Some(proposal)
+            }
             _ => None,
-        }
-    }).unwrap();
-    assert_eq!((old.payload, old.target, old.units, old.deadline),
-        (fresh.payload, fresh.target, fresh.units, fresh.deadline));
+        })
+        .unwrap();
+    assert_eq!(
+        (old.payload, old.target, old.units, old.deadline),
+        (fresh.payload, fresh.target, fresh.units, fresh.deadline)
+    );
     let replies = output.inner.join();
     assert!(executed(&replies[0]));
     assert_eq!(packets[1].as_ref().unwrap().action().spec().policy_epoch, 1);
@@ -249,16 +311,25 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
         assert!(packets[2].is_none());
         assert_eq!(reader.publication().payload, b"A");
         assert_eq!(reader.publication().executions, 1);
-        assert_eq!(reader.publication().control.ledger.charged,
-            packets[0].as_ref().unwrap().action().spec().units);
+        assert_eq!(
+            reader.publication().control.ledger.charged,
+            packets[0].as_ref().unwrap().action().spec().units
+        );
         assert!(source.work().checks >= if withdraw_graph { 5 } else { 4 });
-        if withdraw_graph { assert!(!source.available()); }
+        if withdraw_graph {
+            assert!(!source.available());
+        }
     }
     let stream = reader.stream();
-    assert_eq!(stream.publication.control.ledger.epoch, if withdraw_graph { 2 } else { 1 });
+    assert_eq!(
+        stream.publication.control.ledger.epoch,
+        if withdraw_graph { 2 } else { 1 }
+    );
     assert_eq!(stream.publication.control.ledger.reserved, 0);
-    assert_eq!(stream.publication.control.ledger.available
-        + stream.publication.control.ledger.charged, reader.profile.delivery.total);
+    assert_eq!(
+        stream.publication.control.ledger.available + stream.publication.control.ledger.charged,
+        reader.profile.delivery.total
+    );
     assert_eq!(reader.progress(8).numerical.numerical.sampled_draws, 4);
     reader.no_generation(9);
     assert_eq!(stream.confirmed, stream.published);

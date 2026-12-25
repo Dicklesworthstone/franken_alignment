@@ -1,10 +1,12 @@
 //! Historical admission/review diagnosis through the ORIGINAL durable machine.
 //! No source refresh, helper inference, recovery fence or effect. Base readers
 //! avoid the writer lock; learned numerical recovery keeps its exclusive lock.
-use super::{FileRecoveryRequirements, FileOversight, FileOversightProfile, JournalError,
-    Machine, Event, BaseEvent, journal, storage};
-use super::super::replay::FileReviewReplay;
 use super::super::FileDeliverySnapshot;
+use super::super::replay::FileReviewReplay;
+use super::{
+    BaseEvent, Event, FileOversight, FileOversightProfile, FileRecoveryRequirements, JournalError,
+    Machine, journal, storage,
+};
 use crate::Error;
 use crate::action::Purpose;
 use crate::action::consequence::delivery::persistent::requests::FileRequestDisposition;
@@ -264,7 +266,10 @@ impl FileReviewReplay {
 // Both eager and cooperative readers select the FIRST creation through the
 // same original machine. This state is private until the whole image qualifies.
 #[derive(Clone, Copy)]
-enum ProposalIdentity { Attempt(u64), Request(u64) }
+enum ProposalIdentity {
+    Attempt(u64),
+    Request(u64),
+}
 pub(in crate::action::consequence::delivery::persistent::observed) struct Selection {
     identity: ProposalIdentity,
     scope: InterventionScope,
@@ -281,22 +286,39 @@ impl Selection {
             selected: None,
         })
     }
-    pub(in crate::action::consequence::delivery::persistent::observed) fn request(request: u64, scope: InterventionScope) -> Result<Self, Error> {
-        if request == 0 { return Err(Error::InvalidInput); }
-        Ok(Self { identity: ProposalIdentity::Request(request), scope, selected: None })
+    pub(in crate::action::consequence::delivery::persistent::observed) fn request(
+        request: u64,
+        scope: InterventionScope,
+    ) -> Result<Self, Error> {
+        if request == 0 {
+            return Err(Error::InvalidInput);
+        }
+        Ok(Self {
+            identity: ProposalIdentity::Request(request),
+            scope,
+            selected: None,
+        })
     }
-    pub(in crate::action::consequence::delivery::persistent::observed) fn apply(&mut self, profile: &FileOversightProfile, machine: &mut Machine,
-        index: usize, event: &Event) -> Result<(), JournalError>
-    {
-        self.apply_transition(profile, machine, index, event).map(|_| ())
+    pub(in crate::action::consequence::delivery::persistent::observed) fn apply(
+        &mut self,
+        profile: &FileOversightProfile,
+        machine: &mut Machine,
+        index: usize,
+        event: &Event,
+    ) -> Result<(), JournalError> {
+        self.apply_transition(profile, machine, index, event)
+            .map(|_| ())
     }
 
     // Preserve the original transition for a consuming learned fleet replay.
     // Ordinary diagnosis still discards it; the reducer is called exactly once.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn apply_transition(&mut self, profile: &FileOversightProfile, machine: &mut Machine,
-        index: usize, event: &Event) -> Result<super::super::Transition, JournalError>
-    {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn apply_transition(
+        &mut self,
+        profile: &FileOversightProfile,
+        machine: &mut Machine,
+        index: usize,
+        event: &Event,
+    ) -> Result<super::super::Transition, JournalError> {
         // A durable actor key is NOT its allocated attempt. Resolve only the
         // first submission through the original request book, including a
         // retained NotAdmitted disposition. Neither a direct proposal with the
@@ -326,7 +348,9 @@ impl Selection {
                 }
                 _ => None,
             }
-        } else { None };
+        } else {
+            None
+        };
         #[cfg(test)]
         PROPOSAL_EVENT_ATTEMPTS.with(|count| count.set(count.get() + 1));
         let transition = machine.apply(event)?;
@@ -372,9 +396,12 @@ impl Selection {
             Err(Error::Missing)
         }
     }
-    pub(in crate::action::consequence::delivery::persistent::observed) fn finish(self, directory: &Path, machine: &Machine, count: usize)
-        -> Result<FileProposalInvestigation, JournalError>
-    {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn finish(
+        self,
+        directory: &Path,
+        machine: &Machine,
+        count: usize,
+    ) -> Result<FileProposalInvestigation, JournalError> {
         let (external_request, admitted, experiment) = self.selected.ok_or(Error::Missing)?;
         let origin = Rc::new(FileProposalOrigin {
             directory: directory.to_owned(),

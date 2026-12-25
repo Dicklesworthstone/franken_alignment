@@ -1,6 +1,6 @@
 //! Fresh topology at the original first-publication boundary, not a new sink.
-use super::{FileOversight, FileTopologySource, JournalError, TopologyRefresh};
 use super::super::super::publication::CheckedPublication;
+use super::{FileOversight, FileTopologySource, JournalError, TopologyRefresh};
 use crate::action::ElapsedTick;
 use crate::action::consequence::oversight::CommitteeInput;
 use crate::{Error, Snapshot};
@@ -52,36 +52,64 @@ impl FileOversight {
     /// there is no weaker fallback. Source work and publication are separately
     /// durable, not a transaction over files and the endpoint. Reads and writes
     /// are synchronous; trusted file/clock/provider assumptions are unchanged.
-    pub fn publish_checked_from_topology_source<F>(&mut self, source: &mut FileTopologySource,
-        request: TopologyPublication<'_>, clock: F)
-        -> Result<TopologyPublicationReport, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub fn publish_checked_from_topology_source<F>(
+        &mut self,
+        source: &mut FileTopologySource,
+        request: TopologyPublication<'_>,
+        clock: F,
+    ) -> Result<TopologyPublicationReport, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         self.publish_checked_from_topology_source_with(source, request, |_| clock())
     }
 
     // Restricted fault seam at the real post-capture clock boundary. Public
     // callers never receive a mutable host through the clock or a reader hook.
-    pub(super) fn publish_checked_from_topology_source_with<F>(&mut self,
-        source: &mut FileTopologySource, request: TopologyPublication<'_>, clock: F)
-        -> Result<TopologyPublicationReport, JournalError>
-    where F: FnOnce(&mut Self) -> ElapsedTick {
+    pub(super) fn publish_checked_from_topology_source_with<F>(
+        &mut self,
+        source: &mut FileTopologySource,
+        request: TopologyPublication<'_>,
+        clock: F,
+    ) -> Result<TopologyPublicationReport, JournalError>
+    where
+        F: FnOnce(&mut Self) -> ElapsedTick,
+    {
         source.observer.check_owner(self)?;
-        let TopologyPublication { revision, operation, attempt, current, snapshot } = request;
-        if revision != self.revision() { return Err(Error::Stale.into()); }
-        if let Some(input) = current { self.check_action(attempt, input.action())?; }
+        let TopologyPublication {
+            revision,
+            operation,
+            attempt,
+            current,
+            snapshot,
+        } = request;
+        if revision != self.revision() {
+            return Err(Error::Stale.into());
+        }
+        if let Some(input) = current {
+            self.check_action(attempt, input.action())?;
+        }
         // Do not approximate original receipt/deadline semantics by looking at
         // execution counts or treating absent evidence as a false outcome.
         let topology = if self.machine.publication_needs_evidence(attempt)? {
             let captured = source.refresh(self, revision, operation);
             if captured.is_err() {
-                return Ok(TopologyPublicationReport { topology: Some(captured), publication: None });
+                return Ok(TopologyPublicationReport {
+                    topology: Some(captured),
+                    publication: None,
+                });
             }
             Some(captured)
-        } else { None };
+        } else {
+            None
+        };
         // A known source loss is already acknowledged here. Even if this clock
         // fails or publication refuses, that earlier withdrawal is not rolled back.
         let now = clock(self);
         let publication = self.publish_checked(self.revision(), attempt, current, snapshot, now);
-        Ok(TopologyPublicationReport { topology, publication: Some(publication) })
+        Ok(TopologyPublicationReport {
+            topology,
+            publication: Some(publication),
+        })
     }
 }

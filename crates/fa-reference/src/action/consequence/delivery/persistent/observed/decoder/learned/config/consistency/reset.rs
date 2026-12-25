@@ -56,11 +56,19 @@ impl FileLearnedConfig {
     /// In particular, the same sampled outcome cannot earn statistical credit a
     /// second time through reset. Predictor work, sequence and alpha never reset.
     pub fn with_owned_forecast_restart_audit(mut self) -> Result<Self, Error> {
-        if self.owned_forecast_restart_audit { return Err(Error::Duplicate); }
-        if !self.forecast_reset_successors || self.owned_pre_output_forecast.is_none()
-            || self.text_stream_profile().is_some() { return Err(Error::Binding); }
+        if self.owned_forecast_restart_audit {
+            return Err(Error::Duplicate);
+        }
+        if !self.forecast_reset_successors
+            || self.owned_pre_output_forecast.is_none()
+            || self.text_stream_profile().is_some()
+        {
+            return Err(Error::Binding);
+        }
         let mut writer = Writer::new(MAX_CONFIG_BYTES);
-        writer.raw(DOMAIN)?; writer.u64(0)?; writer.raw(b"FALKRFA\x01")?;
+        writer.raw(DOMAIN)?;
+        writer.u64(0)?;
+        writer.raw(b"FALKRFA\x01")?;
         writer.blob(&self.bytes)?;
         self.bytes = writer.finish().into();
         self.owned_forecast_restart_audit = true;
@@ -88,10 +96,16 @@ impl FileLearnedConfig {
         if self.owned_forecast_restart_audit || self.forecast_reset_successors {
             return Err(Error::Duplicate);
         }
-        if self.text_stream_profile().is_none() || !self.sidecar_required
-            || self.owned_pre_output_forecast.is_none() { return Err(Error::Binding); }
+        if self.text_stream_profile().is_none()
+            || !self.sidecar_required
+            || self.owned_pre_output_forecast.is_none()
+        {
+            return Err(Error::Binding);
+        }
         let mut writer = Writer::new(MAX_CONFIG_BYTES);
-        writer.raw(DOMAIN)?; writer.u64(0)?; writer.raw(b"FALKRFS\x01")?;
+        writer.raw(DOMAIN)?;
+        writer.u64(0)?;
+        writer.raw(b"FALKRFS\x01")?;
         writer.blob(&self.bytes)?;
         self.bytes = writer.finish().into();
         self.forecast_reset_successors = true;

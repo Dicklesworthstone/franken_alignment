@@ -3,8 +3,8 @@ use super::{
     BaseEvent, Event, FileDeliverySnapshot, FileGeneratedSourceRecovery, FileHistoryAnchor,
     FileOversight, JournalError, TextGenerationRequest,
 };
-use crate::{Error, action::ElapsedTick};
 use crate::action::consequence::oversight::actor::{ActorOutcome, Knowledge};
+use crate::{Error, action::ElapsedTick};
 use std::fmt;
 
 /// Acknowledgment of the original native Fence/Time/Sweep and the selected
@@ -39,10 +39,18 @@ impl fmt::Debug for FileReconciledGeneratedHistory {
 }
 
 impl FileReconciledGeneratedHistory {
-    pub fn outcome(&self) -> &Knowledge<ActorOutcome> { &self.outcome }
-    pub fn snapshot(&self) -> &FileDeliverySnapshot { &self.snapshot }
-    pub fn history_anchor(&self) -> &FileHistoryAnchor { &self.anchor }
-    pub fn reconciled_from(&self) -> u64 { self.reconciled_from }
+    pub fn outcome(&self) -> &Knowledge<ActorOutcome> {
+        &self.outcome
+    }
+    pub fn snapshot(&self) -> &FileDeliverySnapshot {
+        &self.snapshot
+    }
+    pub fn history_anchor(&self) -> &FileHistoryAnchor {
+        &self.anchor
+    }
+    pub fn reconciled_from(&self) -> u64 {
+        self.reconciled_from
+    }
     pub fn into_parts(self) -> (Knowledge<ActorOutcome>, FileHistoryAnchor) {
         (self.outcome, self.anchor)
     }
@@ -52,11 +60,20 @@ impl FileGeneratedSourceRecovery {
     // Only the sealed plain/Andon wrappers call this after checking their full
     // independent guard, current-policy, accounting and floor requirements.
     // The raw source cursor deliberately exposes no public receipt finalizer.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn finish_unmediated_receipt<F>(self, request: u64, generation: u64,
-        expected: &TextGenerationRequest, finish_after: Option<u64>, repair: bool,
-        clock: F) -> Result<FileReconciledGeneratedHistory, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn finish_unmediated_receipt<
+        F,
+    >(
+        self,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+        repair: bool,
+        clock: F,
+    ) -> Result<FileReconciledGeneratedHistory, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         match finish_after {
             Some(after) => self.recorded_finish(after, request, generation, expected)?,
             None => self.recorded_message(request, generation, expected)?,
@@ -66,8 +83,11 @@ impl FileGeneratedSourceRecovery {
         let suffix = self.events.get(start..).ok_or(Error::Binding)?;
         let confirmed = match suffix {
             [] => false,
-            [Event::Core(BaseEvent::Fence), Event::Core(BaseEvent::Time(_)),
-                Event::Core(BaseEvent::Sweep)] if repair => true,
+            [
+                Event::Core(BaseEvent::Fence),
+                Event::Core(BaseEvent::Time(_)),
+                Event::Core(BaseEvent::Sweep),
+            ] if repair => true,
             _ => return Err(Error::Stale.into()),
         };
         if confirmed {
@@ -82,20 +102,33 @@ impl FileGeneratedSourceRecovery {
             self.store.confirm_and_cleanup()?;
             let anchor = FileHistoryAnchor::from_acknowledged(self.events.len(), self.canonical);
             return Ok(FileReconciledGeneratedHistory {
-                outcome, snapshot, anchor, reconciled_from,
+                outcome,
+                snapshot,
+                anchor,
+                reconciled_from,
             });
         }
         // Move the SAME private reconstruction and locked store into the fixed
         // original transaction. No source capture, fresh inference, resend or
         // caller-asserted settlement can occur through this composition.
-        let Self { profile, store, canonical, events, machine, .. } = self;
+        let Self {
+            profile,
+            store,
+            canonical,
+            events,
+            machine,
+            ..
+        } = self;
         let recovered = FileOversight::finish_reconciled_history(
             profile, store, events, machine, canonical, clock,
         )?;
         let outcome = recovered.owner.request_status(request)?.actor_observation();
         let snapshot = recovered.owner.inspect();
         Ok(FileReconciledGeneratedHistory {
-            outcome, snapshot, anchor: recovered.anchor, reconciled_from,
+            outcome,
+            snapshot,
+            anchor: recovered.anchor,
+            reconciled_from,
         })
     }
 }

@@ -145,8 +145,14 @@ fn validate_native(native: &Json) -> Result<(&'static str, bool), String> {
         _ => return Err("unsupported native assessment result".into()),
     };
     let keys: &[&str] = if mediated {
-        &["schema_version", "status", "recovery_fence_revision", "state",
-            "topology_checkpoint_retained", "topology_checkpoint_revision"]
+        &[
+            "schema_version",
+            "status",
+            "recovery_fence_revision",
+            "state",
+            "topology_checkpoint_retained",
+            "topology_checkpoint_revision",
+        ]
     } else {
         &[
             "schema_version",
@@ -234,16 +240,21 @@ fn validate_native(native: &Json) -> Result<(&'static str, bool), String> {
         }
     }
     let source_retained = if mediated {
-        let retained = root["topology_checkpoint_retained"].as_bool()
+        let retained = root["topology_checkpoint_retained"]
+            .as_bool()
             .ok_or("invalid topology retention flag")?;
         let source_revision = &root["topology_checkpoint_revision"];
         if source_revision.is_null() {
-            if retained { return Err("retained topology lacks its acknowledged revision".into()); }
+            if retained {
+                return Err("retained topology lacks its acknowledged revision".into());
+            }
         } else if decimal64(source_revision)? != revision {
             return Err("topology and native acknowledgment revisions differ".into());
         }
         retained
-    } else { true };
+    } else {
+        true
+    };
     Ok((status, retained && source_retained))
 }
 fn audience(peer: &EvaluatorPeerProfile) -> String {

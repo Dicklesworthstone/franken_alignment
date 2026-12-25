@@ -1,16 +1,13 @@
 //! Original numerical recovery with independently selected campaign custody.
 //! Fixture weights exercise replay/role/Stop contracts, not policy efficacy or
 //! the authentication of an independently operated deployment.
-use super::*;
-use super::continuation as native;
 use super::super::anchors;
+use super::continuation as native;
+use super::*;
 use fa_reference::action::consequence::{
     delivery::persistent::{
         FileDeliverySnapshot,
-        observed::{
-            decoder::learned::FileLearnedRecoveryStatus,
-            guarded::FileCampaignRequirement,
-        },
+        observed::{decoder::learned::FileLearnedRecoveryStatus, guarded::FileCampaignRequirement},
     },
     gate::containment::session::policy::{Policy, Predicate},
     oversight::learned_host::HostedLearnedInspection,
@@ -30,7 +27,10 @@ struct Case {
 
 fn requirement() -> FileCampaignRequirement {
     FileCampaignRequirement {
-        limits: ReplayLimits { cases: 16, input_bytes: 1_048_576 },
+        limits: ReplayLimits {
+            cases: 16,
+            input_bytes: 1_048_576,
+        },
         max_campaigns: 8,
     }
 }
@@ -49,12 +49,24 @@ fn prepared() -> Case {
     let (port, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
     let mut driver = FileSupervisedDriver::new(supervisor);
     let mut control = Control::new(&config, loaded.request, None).unwrap();
-    assert!(generate(&mut driver, &reviewer, &mut config, &mut control,
-        &deadline(), &mut || ElapsedTick(1000)).unwrap());
+    assert!(
+        generate(
+            &mut driver,
+            &reviewer,
+            &mut config,
+            &mut control,
+            &deadline(),
+            &mut || ElapsedTick(1000)
+        )
+        .unwrap()
+    );
     let (before, numerical, original_anchor) = {
         let host = driver.supervisor().host().unwrap();
-        (host.inspect(), host.learned_generation_inspection().unwrap().numerical,
-            host.history_anchor().unwrap())
+        (
+            host.inspect(),
+            host.learned_generation_inspection().unwrap().numerical,
+            host.history_anchor().unwrap(),
+        )
     };
     assert_eq!(numerical.sampled_draws, 2);
     assert!(numerical.work.accepted_decoder.scalar_products().unwrap() > 0);
@@ -69,11 +81,23 @@ fn prepared() -> Case {
     loaded.floor.journal_revision = before.revision;
     loaded.floor.control_sequence = before.control.sequence;
     loaded.floor.authority_epoch = before.control.ledger.epoch;
-    fs::write(config.store.join("delivery.pending"), b"unacknowledged governed staging").unwrap();
+    fs::write(
+        config.store.join("delivery.pending"),
+        b"unacknowledged governed staging",
+    )
+    .unwrap();
     // Recovery must retain the numerical recipe already admitted by its caller;
     // it cannot silently refresh policy evidence to improve its old eligibility.
     fs::remove_file(root.0.join("evidence.json")).unwrap();
-    Case { root, config, loaded, before, numerical, anchor, anchor_bytes }
+    Case {
+        root,
+        config,
+        loaded,
+        before,
+        numerical,
+        anchor,
+        anchor_bytes,
+    }
 }
 
 fn assert_original_inputs(case: &Case, reads: u64) {
@@ -88,9 +112,17 @@ fn governed_live_recovery_preserves_original_numerics_and_one_fresh_fence() {
     let reads = case.config.source.status().read_attempts;
     let mut control = Control::new(&case.config, case.loaded.request, None).unwrap();
     let mut calls = 0;
-    let ((host, _human, prediction, _identity), _fresh_governor) =
-        recovery::open_governed_live(&case.config, &case.loaded, &mut control,
-            &deadline(), &mut || { calls += 1; ElapsedTick(1000) }).unwrap();
+    let ((host, _human, prediction, _identity), _fresh_governor) = recovery::open_governed_live(
+        &case.config,
+        &case.loaded,
+        &mut control,
+        &deadline(),
+        &mut || {
+            calls += 1;
+            ElapsedTick(1000)
+        },
+    )
+    .unwrap();
     assert_eq!(calls, case.before.revision as usize + 2);
     assert_eq!(host.revision(), case.before.revision + 1);
     assert_eq!(host.current_policy().unwrap(), &case.loaded.expected_policy);
@@ -102,10 +134,15 @@ fn governed_live_recovery_preserves_original_numerics_and_one_fresh_fence() {
     assert!(prediction.is_none());
     assert!(host.inspect().stop.is_none());
     assert_eq!(host.inspect().executions, case.before.executions);
-    assert_eq!(host.inspect().control.ledger.charged, case.before.control.ledger.charged);
+    assert_eq!(
+        host.inspect().control.ledger.charged,
+        case.before.control.ledger.charged
+    );
     assert!(!case.config.store.join("delivery.pending").exists());
-    assert!(!case.loaded.anchor_output.as_ref().unwrap().exists(),
-        "the live caller retains the final owner; recovery must not freeze an early output cut");
+    assert!(
+        !case.loaded.anchor_output.as_ref().unwrap().exists(),
+        "the live caller retains the final owner; recovery must not freeze an early output cut"
+    );
     assert_original_inputs(&case, reads);
 }
 
@@ -120,28 +157,53 @@ fn governed_deadline_at_every_event_and_ready_preserves_canonical_and_staged_his
     for expire_at in 0..=total + 1 {
         let limit = deadline();
         let mut calls = 0;
-        let result = recovery::open_governed_live(&case.config, &case.loaded,
-            &mut control, &limit, &mut || {
+        let result = recovery::open_governed_live(
+            &case.config,
+            &case.loaded,
+            &mut control,
+            &limit,
+            &mut || {
                 let at = calls;
                 calls += 1;
-                if at == expire_at { limit.logical } else { ElapsedTick(1000) }
-            });
-        assert_eq!(result.err().as_deref(), Some("one-shot workflow deadline reached"));
+                if at == expire_at {
+                    limit.logical
+                } else {
+                    ElapsedTick(1000)
+                }
+            },
+        );
+        assert_eq!(
+            result.err().as_deref(),
+            Some("one-shot workflow deadline reached")
+        );
         assert_eq!(calls, expire_at + 1);
-        assert_eq!(fs::read(case.config.store.join("delivery.bin")).unwrap(), original);
-        assert_eq!(fs::read(case.config.store.join("delivery.pending")).unwrap(), staged);
+        assert_eq!(
+            fs::read(case.config.store.join("delivery.bin")).unwrap(),
+            original
+        );
+        assert_eq!(
+            fs::read(case.config.store.join("delivery.pending")).unwrap(),
+            staged
+        );
         assert_original_inputs(&case, reads);
     }
     let mut progress = Vec::new();
-    let ((host, _, _, _), _governor) = recovery::open_governed_with_checkpoints(
-        &case.config, &case.loaded, &mut |view| { progress.push(view); Ok(()) }).unwrap();
+    let ((host, _, _, _), _governor) =
+        recovery::open_governed_with_checkpoints(&case.config, &case.loaded, &mut |view| {
+            progress.push(view);
+            Ok(())
+        })
+        .unwrap();
     assert_eq!(progress[0], None);
     assert_eq!(progress.len(), total + 2);
     let ready = progress.last().unwrap().unwrap();
     assert_eq!(ready.status, FileLearnedRecoveryStatus::Ready);
     assert_eq!(ready.replayed_events, total);
     assert_eq!(host.revision(), case.before.revision + 1);
-    assert_eq!(host.learned_generation_inspection().unwrap().numerical, case.numerical);
+    assert_eq!(
+        host.learned_generation_inspection().unwrap().numerical,
+        case.numerical
+    );
 }
 
 #[test]
@@ -151,10 +213,20 @@ fn governed_selection_refuses_missing_custody_or_creation_before_any_replay_chec
     let staged = fs::read(case.config.store.join("delivery.pending")).unwrap();
     let anchor = case.loaded.recovery_anchor.take().unwrap();
     let refuse = |loaded: &Loaded| {
-        assert!(recovery::open_governed_with_checkpoints(&case.config, loaded,
-            &mut |_| panic!("unsupported selection must precede replay and time")).is_err());
-        assert_eq!(fs::read(case.config.store.join("delivery.bin")).unwrap(), original);
-        assert_eq!(fs::read(case.config.store.join("delivery.pending")).unwrap(), staged);
+        assert!(
+            recovery::open_governed_with_checkpoints(&case.config, loaded, &mut |_| panic!(
+                "unsupported selection must precede replay and time"
+            ))
+            .is_err()
+        );
+        assert_eq!(
+            fs::read(case.config.store.join("delivery.bin")).unwrap(),
+            original
+        );
+        assert_eq!(
+            fs::read(case.config.store.join("delivery.pending")).unwrap(),
+            staged
+        );
     };
     refuse(&case.loaded);
     case.loaded.recovery_anchor = Some(anchor);
@@ -164,8 +236,10 @@ fn governed_selection_refuses_missing_custody_or_creation_before_any_replay_chec
     case.loaded.creation_campaigns = Some(requirement());
     refuse(&case.loaded);
     case.loaded.creation_campaigns = None;
-    assert!(recovery::open_governed_with_checkpoints(&case.config, &case.loaded,
-        &mut |_| Ok(())).is_ok());
+    assert!(
+        recovery::open_governed_with_checkpoints(&case.config, &case.loaded, &mut |_| Ok(()))
+            .is_ok()
+    );
 }
 
 #[test]
@@ -175,23 +249,48 @@ fn governed_recovery_checks_full_policy_campaign_source_and_floor_before_cleanup
     let staged = fs::read(case.config.store.join("delivery.pending")).unwrap();
     let refuse = |config: &Config, loaded: &Loaded| {
         let mut ready = false;
-        assert!(recovery::open_governed_with_checkpoints(config, loaded, &mut |view| {
-            ready |= view.is_some_and(|progress| progress.status == FileLearnedRecoveryStatus::Ready);
-            Ok(())
-        }).is_err());
+        assert!(
+            recovery::open_governed_with_checkpoints(config, loaded, &mut |view| {
+                ready |= view
+                    .is_some_and(|progress| progress.status == FileLearnedRecoveryStatus::Ready);
+                Ok(())
+            })
+            .is_err()
+        );
         assert!(!ready, "a mismatched complete guard cannot reach Ready");
-        assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), original);
-        assert_eq!(fs::read(config.store.join("delivery.pending")).unwrap(), staged);
+        assert_eq!(
+            fs::read(config.store.join("delivery.bin")).unwrap(),
+            original
+        );
+        assert_eq!(
+            fs::read(config.store.join("delivery.pending")).unwrap(),
+            staged
+        );
     };
     let policy = case.loaded.expected_policy.clone();
-    case.loaded.expected_policy = Policy::new(policy.generation(),
-        vec![Predicate::PayloadAtMost(511)]).unwrap();
+    case.loaded.expected_policy =
+        Policy::new(policy.generation(), vec![Predicate::PayloadAtMost(511)]).unwrap();
     refuse(&case.config, &case.loaded);
     case.loaded.expected_policy = policy;
     for changed in [
-        FileCampaignRequirement { limits: ReplayLimits { cases: 17, ..requirement().limits }, ..requirement() },
-        FileCampaignRequirement { limits: ReplayLimits { input_bytes: 1_048_577, ..requirement().limits }, ..requirement() },
-        FileCampaignRequirement { max_campaigns: 9, ..requirement() },
+        FileCampaignRequirement {
+            limits: ReplayLimits {
+                cases: 17,
+                ..requirement().limits
+            },
+            ..requirement()
+        },
+        FileCampaignRequirement {
+            limits: ReplayLimits {
+                input_bytes: 1_048_577,
+                ..requirement().limits
+            },
+            ..requirement()
+        },
+        FileCampaignRequirement {
+            max_campaigns: 9,
+            ..requirement()
+        },
     ] {
         case.loaded.expected_campaigns = Some(changed);
         refuse(&case.config, &case.loaded);
@@ -211,10 +310,14 @@ fn governed_recovery_checks_full_policy_campaign_source_and_floor_before_cleanup
     case.config.source_policy.limits.events += 1;
     refuse(&case.config, &case.loaded);
     case.config.source_policy.limits.events = events;
-    let ((host, _, _, _), _governor) = recovery::open_governed_with_checkpoints(
-        &case.config, &case.loaded, &mut |_| Ok(())).unwrap();
+    let ((host, _, _, _), _governor) =
+        recovery::open_governed_with_checkpoints(&case.config, &case.loaded, &mut |_| Ok(()))
+            .unwrap();
     assert_eq!(host.revision(), case.before.revision + 1);
-    assert_eq!(host.learned_generation_inspection().unwrap().numerical, case.numerical);
+    assert_eq!(
+        host.learned_generation_inspection().unwrap().numerical,
+        case.numerical
+    );
 }
 
 #[cfg(target_os = "linux")]

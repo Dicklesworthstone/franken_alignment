@@ -7,19 +7,36 @@ fn guarded_precheck_schedules_keep_complete_plain_or_mediated_governor_selection
         for governed in [false, true] {
             for mediated in [false, true] {
                 let mut positional = vec![
-                    if checked { "serve-open-checked" } else { "serve-open" },
-                    "config", "actor", "reviewer",
+                    if checked {
+                        "serve-open-checked"
+                    } else {
+                        "serve-open"
+                    },
+                    "config",
+                    "actor",
+                    "reviewer",
                 ];
-                if checked { positional.push("witness"); }
+                if checked {
+                    positional.push("witness");
+                }
                 let mut pairs = vec![
-                    [FLAG, "91"], ["--requests", "7,8"],
-                    ["--guarded", "recovery"], ["--precheck-schedule", "schedule"],
+                    [FLAG, "91"],
+                    ["--requests", "7,8"],
+                    ["--guarded", "recovery"],
+                    ["--precheck-schedule", "schedule"],
                     ["--operator-profile", "operator"],
                 ];
-                if governed { pairs.push(["--governor-profile", "governor"]); }
-                if mediated { pairs.push(["--topology-profile", "topology"]); }
+                if governed {
+                    pairs.push(["--governor-profile", "governor"]);
+                }
+                if mediated {
+                    pairs.push(["--topology-profile", "topology"]);
+                }
                 for first in 0..pairs.len() {
-                    let mut args = positional.iter().map(|part| (*part).to_owned()).collect::<Vec<_>>();
+                    let mut args = positional
+                        .iter()
+                        .map(|part| (*part).to_owned())
+                        .collect::<Vec<_>>();
                     for pair in pairs.iter().cycle().skip(first).take(pairs.len()) {
                         args.extend(pair.iter().map(|part| (*part).to_owned()));
                     }
@@ -41,8 +58,13 @@ fn guarded_precheck_schedules_keep_complete_plain_or_mediated_governor_selection
                         let mut invalid = args.clone();
                         invalid.extend([extra.into(), "another".into()]);
                         let expected = Arguments::parse(&invalid).err().unwrap();
-                        assert_eq!(command_with_clock(&invalid, None,
-                            || panic!("invalid recovered schedule reached clock")).unwrap_err(), expected);
+                        assert_eq!(
+                            command_with_clock(&invalid, None, || panic!(
+                                "invalid recovered schedule reached clock"
+                            ))
+                            .unwrap_err(),
+                            expected
+                        );
                     }
                 }
             }
@@ -57,28 +79,49 @@ fn plain_guarded_recovery_accepts_singletons_and_optional_operator_without_topol
             for scheduled in [false, true] {
                 for requests in ["7", "7,8"] {
                     let mut positional = vec![
-                        if checked { "serve-open-checked" } else { "serve-open" },
-                        "config", "actor", "reviewer",
+                        if checked {
+                            "serve-open-checked"
+                        } else {
+                            "serve-open"
+                        },
+                        "config",
+                        "actor",
+                        "reviewer",
                     ];
-                    if checked { positional.push("witness"); }
+                    if checked {
+                        positional.push("witness");
+                    }
                     let mut pairs = vec![
-                        [FLAG, "91"], ["--requests", requests], ["--guarded", "recovery"],
+                        [FLAG, "91"],
+                        ["--requests", requests],
+                        ["--guarded", "recovery"],
                     ];
-                    if operator { pairs.push(["--operator-profile", "operator"]); }
-                    if scheduled { pairs.push(["--precheck-schedule", "schedule"]); }
+                    if operator {
+                        pairs.push(["--operator-profile", "operator"]);
+                    }
+                    if scheduled {
+                        pairs.push(["--precheck-schedule", "schedule"]);
+                    }
                     for first in 0..pairs.len() {
-                        let mut args: Vec<_> = positional.iter().map(|part| (*part).to_owned()).collect();
+                        let mut args: Vec<_> =
+                            positional.iter().map(|part| (*part).to_owned()).collect();
                         for pair in pairs.iter().cycle().skip(first).take(pairs.len()) {
                             args.extend(pair.iter().map(|part| (*part).to_owned()));
                         }
                         let selected = Arguments::parse(&args).unwrap();
                         assert!(selected.open);
                         assert_eq!(selected.generation, 91);
-                        assert_eq!(selected.requests, Some(if requests == "7" { vec![7] } else { vec![7, 8] }));
+                        assert_eq!(
+                            selected.requests,
+                            Some(if requests == "7" { vec![7] } else { vec![7, 8] })
+                        );
                         assert_eq!(selected.guarded, Some(Path::new("recovery")));
                         assert_eq!(selected.publication, checked.then(|| Path::new("witness")));
                         assert_eq!(selected.operator, operator.then(|| Path::new("operator")));
-                        assert_eq!(selected.precheck_schedule, scheduled.then(|| Path::new("schedule")));
+                        assert_eq!(
+                            selected.precheck_schedule,
+                            scheduled.then(|| Path::new("schedule"))
+                        );
                         assert!(selected.governor.is_none());
                         assert!(selected.topology.is_none());
                         assert!(selected.precheck.is_none());
@@ -94,12 +137,71 @@ fn plain_guarded_recovery_refuses_incomplete_or_conflicting_selection_before_rea
     for checked in [false, true] {
         for (create, suffix) in [
             (false, vec![FLAG, "91", "--guarded", "recovery"]),
-            (false, vec![FLAG, "91", "--guarded", "recovery", "--precheck-profile", "precheck"]),
-            (false, vec![FLAG, "91", "--guarded", "recovery", "--requests", "7", "--precheck-profile", "precheck"]),
-            (false, vec![FLAG, "91", "--guarded", "recovery", "--requests", "7", "--guarded", "other"]),
-            (false, vec![FLAG, "91", "--requests", "7", "--precheck-schedule", "schedule"]),
-            (false, vec![FLAG, "91", "--guarded", "recovery", "--requests", "7", "--governor-profile", "governor"]),
-            (true, vec![FLAG, "91", "--guarded", "recovery", "--requests", "7"]),
+            (
+                false,
+                vec![
+                    FLAG,
+                    "91",
+                    "--guarded",
+                    "recovery",
+                    "--precheck-profile",
+                    "precheck",
+                ],
+            ),
+            (
+                false,
+                vec![
+                    FLAG,
+                    "91",
+                    "--guarded",
+                    "recovery",
+                    "--requests",
+                    "7",
+                    "--precheck-profile",
+                    "precheck",
+                ],
+            ),
+            (
+                false,
+                vec![
+                    FLAG,
+                    "91",
+                    "--guarded",
+                    "recovery",
+                    "--requests",
+                    "7",
+                    "--guarded",
+                    "other",
+                ],
+            ),
+            (
+                false,
+                vec![
+                    FLAG,
+                    "91",
+                    "--requests",
+                    "7",
+                    "--precheck-schedule",
+                    "schedule",
+                ],
+            ),
+            (
+                false,
+                vec![
+                    FLAG,
+                    "91",
+                    "--guarded",
+                    "recovery",
+                    "--requests",
+                    "7",
+                    "--governor-profile",
+                    "governor",
+                ],
+            ),
+            (
+                true,
+                vec![FLAG, "91", "--guarded", "recovery", "--requests", "7"],
+            ),
         ] {
             let mode = match (create, checked) {
                 (false, false) => "serve-open",
@@ -108,12 +210,21 @@ fn plain_guarded_recovery_refuses_incomplete_or_conflicting_selection_before_rea
                 (true, true) => "serve-create-checked",
             };
             let mut args: Vec<_> = [mode, "unread-config", "unread-actor", "unread-reviewer"]
-                .into_iter().map(str::to_owned).collect();
-            if checked { args.push("unread-witness".into()); }
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
+            if checked {
+                args.push("unread-witness".into());
+            }
             args.extend(suffix.into_iter().map(str::to_owned));
             let expected = Arguments::parse(&args).err().unwrap();
-            assert_eq!(command_with_clock(&args, None,
-                || panic!("invalid ordinary guarded recovery reached clock")).unwrap_err(), expected);
+            assert_eq!(
+                command_with_clock(&args, None, || panic!(
+                    "invalid ordinary guarded recovery reached clock"
+                ))
+                .unwrap_err(),
+                expected
+            );
         }
     }
 }

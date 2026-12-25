@@ -71,7 +71,12 @@ fn governed_creation_keeps_the_complete_explicit_precheck_schedule() {
                 assert!(Arguments::parse(&invalid).is_err());
             }
             let mut recovered = args;
-            recovered[0] = if checked { "serve-open-checked" } else { "serve-open" }.into();
+            recovered[0] = if checked {
+                "serve-open-checked"
+            } else {
+                "serve-open"
+            }
+            .into();
             recovered.extend(["--guarded".into(), "recovery".into()]);
             let parsed = Arguments::parse(&recovered).unwrap();
             assert!(parsed.open);
@@ -99,11 +104,7 @@ fn governor_selection_cannot_downgrade_recovery_or_actor_only_grammars() {
         }
         invalid.push(changed);
     }
-    for flag in [
-        "--precheck-profile",
-        "--guarded",
-        "--native-text",
-    ] {
+    for flag in ["--precheck-profile", "--guarded", "--native-text"] {
         let mut changed = args.clone();
         changed.extend([flag.into(), "selected".into()]);
         invalid.push(changed);
@@ -120,8 +121,10 @@ fn governor_selection_cannot_downgrade_recovery_or_actor_only_grammars() {
     let mut duplicate = args;
     let mut duplicate_topology = duplicate.clone();
     duplicate_topology.extend([
-        "--topology-profile".into(), "topology".into(),
-        "--topology-profile".into(), "another-topology".into(),
+        "--topology-profile".into(),
+        "topology".into(),
+        "--topology-profile".into(),
+        "another-topology".into(),
     ]);
     invalid.push(duplicate_topology);
     duplicate.extend(["--governor-profile".into(), "another-governor".into()]);
@@ -161,8 +164,10 @@ fn checked_governor_requires_its_explicit_witness_profile_and_retains_closed_opt
             }
             1 => changed[4] = "--operator-profile".into(),
             2 => changed.extend([
-                "--topology-profile".into(), "topology".into(),
-                "--topology-profile".into(), "another-topology".into(),
+                "--topology-profile".into(),
+                "topology".into(),
+                "--topology-profile".into(),
+                "another-topology".into(),
             ]),
             _ => changed.extend(["--precheck-profile".into(), "precheck".into()]),
         }
@@ -210,7 +215,10 @@ fn governed_recovery_requires_guarded_operator_and_schedule_in_both_open_modes()
         // independently loaded promotion allowance and complete guard history
         // still reject an actual governed deployment without its governor.
         let mut ordinary = args.clone();
-        let index = ordinary.iter().position(|value| value == "--governor-profile").unwrap();
+        let index = ordinary
+            .iter()
+            .position(|value| value == "--governor-profile")
+            .unwrap();
         ordinary.drain(index..index + 2);
         let selected = Arguments::parse(&ordinary).unwrap();
         assert!(selected.governor.is_none());
@@ -231,8 +239,10 @@ fn governed_recovery_requires_guarded_operator_and_schedule_in_both_open_modes()
         }
         let mut duplicate_topology = args.clone();
         duplicate_topology.extend([
-            "--topology-profile".into(), "topology".into(),
-            "--topology-profile".into(), "another-topology".into(),
+            "--topology-profile".into(),
+            "topology".into(),
+            "--topology-profile".into(),
+            "another-topology".into(),
         ]);
         invalid.push(duplicate_topology);
         let mut singleton = args.clone();
@@ -273,9 +283,14 @@ fn governed_topology_selects_the_complete_creation_or_anchored_recovery_in_both_
                 (false, true) => "serve-create-checked",
                 (true, false) => "serve-open",
                 (true, true) => "serve-open-checked",
-            }.into();
-            if checked { args.insert(4, "witness".into()); }
-            if open { args.extend(["--guarded".into(), "recovery".into()]); }
+            }
+            .into();
+            if checked {
+                args.insert(4, "witness".into());
+            }
+            if open {
+                args.extend(["--guarded".into(), "recovery".into()]);
+            }
             args.extend(["--topology-profile".into(), "topology".into()]);
             let positional = if checked { 5 } else { 4 };
             let mut reversed = args[..positional].to_vec();

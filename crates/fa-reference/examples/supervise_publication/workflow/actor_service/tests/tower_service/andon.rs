@@ -237,10 +237,7 @@ fn andon_custody_and_incompatible_cli_selections_refuse_before_any_profile_read(
     ];
     for extra in [
         vec![],
-        vec![
-            "--topology-profile",
-            "missing-topology",
-        ],
+        vec!["--topology-profile", "missing-topology"],
         vec![
             "--retain-history-anchor",
             "/new.anchor",

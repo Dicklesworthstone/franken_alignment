@@ -109,7 +109,11 @@ fn single_request_topology_precheck_creation_keeps_each_independent_selection() 
                 for third in 0..4 {
                     for fourth in 0..4 {
                         let order = [first, second, third, fourth];
-                        if order.iter().enumerate().any(|(i, value)| order[..i].contains(value)) {
+                        if order
+                            .iter()
+                            .enumerate()
+                            .any(|(i, value)| order[..i].contains(value))
+                        {
                             continue;
                         }
                         let mut args = positional(mode);
@@ -137,12 +141,18 @@ fn single_new_request_recovery_precheck_keeps_independent_custody_and_disclosure
     for mode in ["serve-open", "serve-open-checked"] {
         for reverse in [false, true] {
             let pairs = [
-                [FLAG, "11"], ["--topology-profile", "topology.json"],
-                ["--precheck-profile", "precheck.json"], ["--guarded", "recovery.json"],
+                [FLAG, "11"],
+                ["--topology-profile", "topology.json"],
+                ["--precheck-profile", "precheck.json"],
+                ["--guarded", "recovery.json"],
                 ["--operator-profile", "operator.json"],
             ];
             let mut args = positional(mode);
-            for index in if reverse { [4, 3, 2, 1, 0] } else { [0, 1, 2, 3, 4] } {
+            for index in if reverse {
+                [4, 3, 2, 1, 0]
+            } else {
+                [0, 1, 2, 3, 4]
+            } {
                 args.extend(pairs[index].into_iter().map(str::to_owned));
             }
             let selected = Arguments::parse(&args).unwrap();
@@ -154,7 +164,10 @@ fn single_new_request_recovery_precheck_keeps_independent_custody_and_disclosure
             assert_eq!(selected.operator, Some(Path::new("operator.json")));
             assert_eq!(selected.publication.is_some(), mode.ends_with("-checked"));
             assert!(selected.requests.is_none());
-            for pair in [["--requests", "7,8"], ["--governor-profile", "governor.json"]] {
+            for pair in [
+                ["--requests", "7,8"],
+                ["--governor-profile", "governor.json"],
+            ] {
                 let mut refused = args.clone();
                 refused.extend(pair.into_iter().map(str::to_owned));
                 refused_before_reads(&refused);

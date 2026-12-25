@@ -83,15 +83,25 @@ impl Recovery {
         deadline: &Deadline,
         time: &mut F,
         stopped: &mut Option<FileHistoryAnchor>,
-    ) -> Result<(
-        FileOversight, FileHumanReviewer, Option<FilePolicyGovernor>, FileIndependentEvaluator,
-    ), String>
+    ) -> Result<
+        (
+            FileOversight,
+            FileHumanReviewer,
+            Option<FilePolicyGovernor>,
+            FileIndependentEvaluator,
+        ),
+        String,
+    >
     where
         F: FnMut() -> ElapsedTick,
     {
-        let expected =
-            self.requirements
-                .expected_selected(accounting.settings, config, inputs, &selected, governed)?;
+        let expected = self.requirements.expected_selected(
+            accounting.settings,
+            config,
+            inputs,
+            &selected,
+            governed,
+        )?;
         let anchor = history.input().ok_or(andon::INVALID)?;
         let (recovery, pending) = accounted::ready(
             config,
@@ -111,7 +121,12 @@ impl Recovery {
             return Err(control.stop_recovery_with_anchor(target, deadline, time, stopped)?);
         }
         let (host, roles) = recovery.finish().map_err(debug)?;
-        Ok((host, roles.oversight.human, roles.oversight.policy_governor, roles.evaluator))
+        Ok((
+            host,
+            roles.oversight.human,
+            roles.oversight.policy_governor,
+            roles.evaluator,
+        ))
     }
 }
 

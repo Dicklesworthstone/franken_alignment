@@ -25,7 +25,8 @@ pub(super) fn command(
     let mut offset = 0;
     loop {
         checkpoint()?;
-        let Knowledge::Known { value, basis } = report.page(offset, page_size).map_err(debug)? else {
+        let Knowledge::Known { value, basis } = report.page(offset, page_size).map_err(debug)?
+        else {
             return Err("inconsistent native situation changes".into());
         };
         let bytes = render_page(&value, basis)?;
@@ -33,11 +34,15 @@ pub(super) fn command(
             return Err("situation changes exceed the output allowance".into());
         }
         output.extend_from_slice(&bytes);
-        if value.enumeration_complete { break; }
+        if value.enumeration_complete {
+            break;
+        }
         offset += value.changes.len();
     }
     checkpoint()?;
-    out.write_all(&output).and_then(|()| out.flush()).map_err(debug)?;
+    out.write_all(&output)
+        .and_then(|()| out.flush())
+        .map_err(debug)?;
     checkpoint()
 }
 
@@ -45,34 +50,59 @@ pub(super) const MAX_PAGE_BYTES: usize = 2 * render::MAX_PAGE_BYTES + 1024;
 
 // Shared by single-journal and fleet comparisons. Both endpoints retain their
 // original basis, accounting and forecast evidence even with no changed attempt.
-pub(super) fn render_page(page: &FileSituationChangesPage, basis: FileSituationChangesBasis)
-    -> Result<Vec<u8>, String>
-{
+pub(super) fn render_page(
+    page: &FileSituationChangesPage,
+    basis: FileSituationChangesBasis,
+) -> Result<Vec<u8>, String> {
     let before = render::basis(basis.before);
     let after = render::basis(basis.after);
     let before_summary = render::summary(page.before_summary);
     let after_summary = render::summary(page.after_summary);
     let (schema, forecasts) = if page.before_forecast.is_some() || page.after_forecast.is_some() {
-        ("fa.publication-situation-changes/2", format!(",\"forecasts\":{{\"before\":{},\"after\":{}}}",
-            render::forecast_at_cut(page.before_forecast.as_ref()),
-            render::forecast_at_cut(page.after_forecast.as_ref())))
+        (
+            "fa.publication-situation-changes/2",
+            format!(
+                ",\"forecasts\":{{\"before\":{},\"after\":{}}}",
+                render::forecast_at_cut(page.before_forecast.as_ref()),
+                render::forecast_at_cut(page.after_forecast.as_ref())
+            ),
+        )
     } else {
         ("fa.publication-situation-changes/1", String::new())
     };
     let endpoint = |row: Option<&FileSituationAttempt>| {
         row.map_or_else(|| "null".to_owned(), |row| render::attempt(row, true))
     };
-    let rows: Vec<_> = page.changes.iter().map(|row| {
-        format!("{{\"before\":{},\"after\":{}}}", endpoint(row.before.as_ref()), endpoint(row.after.as_ref()))
-    }).collect();
-    let line = format!(concat!(
-        "{{\"schema\":\"{}\",\"operation\":\"situation\",",
-        "\"historical\":true,\"current_eligibility\":\"not_observed\",",
-        "\"knowledge\":{{\"state\":\"known\",\"basis\":{{\"before\":{},\"after\":{}}},",
-        "\"value\":{{\"before_summary\":{},\"after_summary\":{}{},\"changed_attempts\":\"{}\",",
-        "\"offset\":\"{}\",\"enumeration_complete\":{},\"changes\":[{}]}}}}}}\n"),
-        schema, before, after, before_summary, after_summary, forecasts, page.changed_attempts,
-        page.offset, page.enumeration_complete, rows.join(","));
+    let rows: Vec<_> = page
+        .changes
+        .iter()
+        .map(|row| {
+            format!(
+                "{{\"before\":{},\"after\":{}}}",
+                endpoint(row.before.as_ref()),
+                endpoint(row.after.as_ref())
+            )
+        })
+        .collect();
+    let line = format!(
+        concat!(
+            "{{\"schema\":\"{}\",\"operation\":\"situation\",",
+            "\"historical\":true,\"current_eligibility\":\"not_observed\",",
+            "\"knowledge\":{{\"state\":\"known\",\"basis\":{{\"before\":{},\"after\":{}}},",
+            "\"value\":{{\"before_summary\":{},\"after_summary\":{}{},\"changed_attempts\":\"{}\",",
+            "\"offset\":\"{}\",\"enumeration_complete\":{},\"changes\":[{}]}}}}}}\n"
+        ),
+        schema,
+        before,
+        after,
+        before_summary,
+        after_summary,
+        forecasts,
+        page.changed_attempts,
+        page.offset,
+        page.enumeration_complete,
+        rows.join(",")
+    );
     if line.len() > MAX_PAGE_BYTES {
         return Err("situation changes page exceeds the output allowance".into());
     }

@@ -2,8 +2,10 @@
 //! Prefix reconstructions stay private; no partial ledger or effect key escapes.
 mod cooperative;
 mod resume;
-pub use cooperative::{BatchInspectionBudget, BatchInspectionReport, BatchInspectionStatus,
-    BatchInspectionWork, FileBatchInspection};
+pub use cooperative::{
+    BatchInspectionBudget, BatchInspectionReport, BatchInspectionStatus, BatchInspectionWork,
+    FileBatchInspection,
+};
 
 use super::{Error, FileJournal};
 use crate::batch::{BatchLimits, MAX_BATCH_RECORDS};

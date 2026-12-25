@@ -16,11 +16,11 @@ use super::{
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
 use fa_reference::action::consequence::delivery::persistent::observed::governance::campaigns::FilePolicyPromotionPermit;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
-    FileActorSupervisor, FileGeneratedTextActorPort, FileLearnedTextStreamActorPort, FileStreamResetBudget,
-    FileRequestHistoryDisclosure, FileSupervisorAbandonmentGrant, FileSupervisorAndonWindowGrant,
-    FileSupervisorCancellationGrant, FileSupervisorConveneGrant, FileSupervisorCostGrant,
-    FileSupervisorCredibilityPromotionGrant, FileSupervisorExplanationGrant,
-    FileSupervisorFenceGrant, FileSupervisorGovernanceLedgerGrant,
+    FileActorSupervisor, FileGeneratedTextActorPort, FileLearnedTextStreamActorPort,
+    FileRequestHistoryDisclosure, FileStreamResetBudget, FileSupervisorAbandonmentGrant,
+    FileSupervisorAndonWindowGrant, FileSupervisorCancellationGrant, FileSupervisorConveneGrant,
+    FileSupervisorCostGrant, FileSupervisorCredibilityPromotionGrant,
+    FileSupervisorExplanationGrant, FileSupervisorFenceGrant, FileSupervisorGovernanceLedgerGrant,
     FileSupervisorHoldDiagnosisGrant, FileSupervisorInspectionGrant,
     FileSupervisorJournalTailGrant, FileSupervisorMediationVerificationGrant,
     FileSupervisorNarrowGrant, FileSupervisorPolicyPromotionGrant, FileSupervisorPolicyReplayGrant,
@@ -564,9 +564,13 @@ impl Service {
             None
         };
         let topology_control = if let Some(selected) = &settings.topology_control {
-            let (port, custodian) = driver.topology_control_port(
-                selected.queries, selected.operations, selected.selections()?,
-            ).map_err(debug)?;
+            let (port, custodian) = driver
+                .topology_control_port(
+                    selected.queries,
+                    selected.operations,
+                    selected.selections()?,
+                )
+                .map_err(debug)?;
             tower.set_topology_control(Some(port)).map_err(debug)?;
             Some(custodian)
         } else {
@@ -574,21 +578,26 @@ impl Service {
         };
         let stream_reset = if let Some(selected) = &settings.stream_reset {
             let (port, custodian) = match selected.max_reset_budget {
-                FileStreamResetBudget::Learned(budget) => driver.supervisor().learned_stream_reset_port(
-                    selected.queries,
-                    selected.operations,
-                    selected.max_replay_events,
-                    selected.numerical_replay_events,
-                    budget,
-                ),
-                FileStreamResetBudget::Native(budget) => driver.supervisor().decoder_stream_reset_port(
-                    selected.queries,
-                    selected.operations,
-                    selected.max_replay_events,
-                    selected.numerical_replay_events,
-                    budget,
-                ),
-            }.map_err(debug)?;
+                FileStreamResetBudget::Learned(budget) => {
+                    driver.supervisor().learned_stream_reset_port(
+                        selected.queries,
+                        selected.operations,
+                        selected.max_replay_events,
+                        selected.numerical_replay_events,
+                        budget,
+                    )
+                }
+                FileStreamResetBudget::Native(budget) => {
+                    driver.supervisor().decoder_stream_reset_port(
+                        selected.queries,
+                        selected.operations,
+                        selected.max_replay_events,
+                        selected.numerical_replay_events,
+                        budget,
+                    )
+                }
+            }
+            .map_err(debug)?;
             tower.set_stream_reset(Some(port)).map_err(debug)?;
             Some(custodian)
         } else {
@@ -736,8 +745,14 @@ impl Service {
             frames: 0,
             retirement: None,
             governor: None,
-            stream_reset: settings.stream_reset.as_ref().map(stream_reset::Window::new),
-            topology_control: settings.topology_control.as_ref().map(topology_control::Window::new),
+            stream_reset: settings
+                .stream_reset
+                .as_ref()
+                .map(stream_reset::Window::new),
+            topology_control: settings
+                .topology_control
+                .as_ref()
+                .map(topology_control::Window::new),
         };
         if service.started.elapsed() >= service.wall {
             service.retire_with(Retirement::Expired);

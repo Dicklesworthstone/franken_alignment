@@ -40,9 +40,9 @@ fn encode_selected(
     let has_forecast = matches!(result,
         Ok(Knowledge::Known { value, .. }) if value.forecast().is_some());
     let (field, value) = match result {
-        Ok(Knowledge::Known { value, basis }) => (
-            "knowledge", known(value, *basis, registration, encoder)?
-        ),
+        Ok(Knowledge::Known { value, basis }) => {
+            ("knowledge", known(value, *basis, registration, encoder)?)
+        }
         Ok(Knowledge::Unknown {
             reason: UnknownReason::ControllerUnavailable,
         }) => (
@@ -70,12 +70,15 @@ fn encode_selected(
         Ok(_) | Err(_) => return Err(TowerEncodingError::InvalidKnowledge),
     };
     encoder.bounded(object_json(&[
-        ("schema", quote(match (has_forecast, registration.is_some()) {
-            (false, false) => "fa.publication-situation/1",
-            (false, true) => "fa.publication-situation/2",
-            (true, false) => "fa.publication-situation/3",
-            (true, true) => "fa.publication-situation/4",
-        })),
+        (
+            "schema",
+            quote(match (has_forecast, registration.is_some()) {
+                (false, false) => "fa.publication-situation/1",
+                (false, true) => "fa.publication-situation/2",
+                (true, false) => "fa.publication-situation/3",
+                (true, true) => "fa.publication-situation/4",
+            }),
+        ),
         ("operation", quote("situation")),
         ("historical", "true".to_owned()),
         ("current_eligibility", quote("not_observed")),
@@ -175,11 +178,15 @@ fn known(
             ("deadline", number(row.deadline.0)),
         ]);
         if let Some(registration) = registration {
-            let address = row.external_request.map(|request|
-                request_address_for(basis.scope, registration, request)
-                    .map(|address| quote(&address.canonical_string()))
-                    .map_err(|_| TowerEncodingError::InvalidKnowledge)
-            ).transpose()?.unwrap_or_else(|| "null".to_owned());
+            let address = row
+                .external_request
+                .map(|request| {
+                    request_address_for(basis.scope, registration, request)
+                        .map(|address| quote(&address.canonical_string()))
+                        .map_err(|_| TowerEncodingError::InvalidKnowledge)
+                })
+                .transpose()?
+                .unwrap_or_else(|| "null".to_owned());
             fields.push(("external_request", optional(row.external_request)));
             fields.push(("request_address", address));
         }

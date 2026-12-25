@@ -1,13 +1,17 @@
 //! Original guarded replay sealed to one independently selected stream reset.
 use super::super::super::{
     FileOversight,
-    decoder::learned::{FileLearnedRecovery, FileLearnedRecoveryProgress,
-        FileLearnedRecoveryStatus, checkpoint::FileLearnedResetIntent},
+    decoder::learned::{
+        FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus,
+        checkpoint::FileLearnedResetIntent,
+    },
     driver::topology::checkpoint::TopologyCheckpoint,
 };
 use super::super::{FileRecoveryFloor, learned_recovery::check_recovery_reserve};
-use super::{FileMediatedRoles, FileTopologyRequirement, JournalError,
-    learned::FileMediatedLearnedRecovery, predictive::FilePredictiveMediatedLearnedRecovery};
+use super::{
+    FileMediatedRoles, FileTopologyRequirement, JournalError, learned::FileMediatedLearnedRecovery,
+    predictive::FilePredictiveMediatedLearnedRecovery,
+};
 use crate::{Error, action::consequence::delivery::persistent::RecoveryReserve};
 use std::fmt;
 
@@ -17,11 +21,16 @@ enum Inner {
 }
 impl Inner {
     fn progress(&self) -> FileLearnedRecoveryProgress {
-        match self { Self::Mediated(run) => run.progress(), Self::Predictive(run) => run.progress() }
+        match self {
+            Self::Mediated(run) => run.progress(),
+            Self::Predictive(run) => run.progress(),
+        }
     }
-    fn advance(&mut self, expected_events: usize, max_events: usize)
-        -> Result<FileLearnedRecoveryProgress, JournalError>
-    {
+    fn advance(
+        &mut self,
+        expected_events: usize,
+        max_events: usize,
+    ) -> Result<FileLearnedRecoveryProgress, JournalError> {
         match self {
             Self::Mediated(run) => run.advance(expected_events, max_events),
             Self::Predictive(run) => run.advance(expected_events, max_events),
@@ -30,26 +39,38 @@ impl Inner {
     #[cfg(target_os = "linux")]
     fn into_recovery_stop(self, operation: u64)
         -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError>
-    {
+{
         match self {
             Self::Mediated(run) => run.into_recovery_stop(operation),
             Self::Predictive(run) => run.into_recovery_stop(operation),
         }
     }
-    fn finish_pending_stream_reset(self, intent: &FileLearnedResetIntent, first_incident_sequence: u64)
-        -> Result<(FileOversight, FileMediatedRoles), JournalError>
-    {
+    fn finish_pending_stream_reset(
+        self,
+        intent: &FileLearnedResetIntent,
+        first_incident_sequence: u64,
+    ) -> Result<(FileOversight, FileMediatedRoles), JournalError> {
         match self {
             Self::Mediated(run) => run.finish_pending_stream_reset(intent, first_incident_sequence),
-            Self::Predictive(run) => run.finish_pending_stream_reset(intent, first_incident_sequence),
+            Self::Predictive(run) => {
+                run.finish_pending_stream_reset(intent, first_incident_sequence)
+            }
         }
     }
-    fn finish_admission_stop(self, operation: u64)
-        -> Result<super::super::super::shutdown::recovery::FileAdmissionStoppedHistory, JournalError>
+    fn finish_admission_stop(
+        self,
+        operation: u64,
+    ) -> Result<super::super::super::shutdown::recovery::FileAdmissionStoppedHistory, JournalError>
     {
         match self {
-            Self::Mediated(run) => { let request = run.stop_request(operation)?; run.finish_admission_stop(request) },
-            Self::Predictive(run) => { let request = run.stop_request(operation)?; run.finish_admission_stop(request) },
+            Self::Mediated(run) => {
+                let request = run.stop_request(operation)?;
+                run.finish_admission_stop(request)
+            }
+            Self::Predictive(run) => {
+                let request = run.stop_request(operation)?;
+                run.finish_admission_stop(request)
+            }
         }
     }
 }
@@ -81,13 +102,19 @@ impl fmt::Debug for FileStreamResetTopologyRecovery {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileStreamResetTopologyRecovery")
             .field("operation", &self.intent.control().operation)
-            .field("progress", &self.progress()).finish_non_exhaustive()
+            .field("progress", &self.progress())
+            .finish_non_exhaustive()
     }
 }
 
-pub(super) fn prepare(inner: &FileLearnedRecovery, progress: FileLearnedRecoveryProgress,
-    topology: &mut FileTopologyRequirement, minimum: &mut FileRecoveryFloor,
-    saved: &TopologyCheckpoint, intent: &FileLearnedResetIntent, first_incident_sequence: u64,
+pub(super) fn prepare(
+    inner: &FileLearnedRecovery,
+    progress: FileLearnedRecoveryProgress,
+    topology: &mut FileTopologyRequirement,
+    minimum: &mut FileRecoveryFloor,
+    saved: &TopologyCheckpoint,
+    intent: &FileLearnedResetIntent,
+    first_incident_sequence: u64,
 ) -> Result<(), JournalError> {
     if progress.replayed_events != 0 || progress.status != FileLearnedRecoveryStatus::Replaying {
         return Err(Error::WrongState.into());
@@ -97,8 +124,13 @@ pub(super) fn prepare(inner: &FileLearnedRecovery, progress: FileLearnedRecovery
         return Err(Error::Binding.into());
     }
     let (profile, events, identity) = inner.guarded_history();
-    let available = saved.stream_reset_successor_available(profile, identity, events,
-        intent, first_incident_sequence)?;
+    let available = saved.stream_reset_successor_available(
+        profile,
+        identity,
+        events,
+        intent,
+        first_incident_sequence,
+    )?;
     let floor = saved.minimum();
     minimum.journal_revision = minimum.journal_revision.max(floor.journal_revision);
     minimum.control_sequence = minimum.control_sequence.max(floor.control_sequence);
@@ -108,18 +140,37 @@ pub(super) fn prepare(inner: &FileLearnedRecovery, progress: FileLearnedRecovery
 }
 
 impl FileStreamResetTopologyRecovery {
-    pub(super) fn new(inner: FileMediatedLearnedRecovery, intent: &FileLearnedResetIntent,
-        first_incident_sequence: u64) -> Self {
-        Self { inner: Inner::Mediated(inner), intent: intent.clone(), first_incident_sequence }
+    pub(super) fn new(
+        inner: FileMediatedLearnedRecovery,
+        intent: &FileLearnedResetIntent,
+        first_incident_sequence: u64,
+    ) -> Self {
+        Self {
+            inner: Inner::Mediated(inner),
+            intent: intent.clone(),
+            first_incident_sequence,
+        }
     }
-    pub(super) fn predictive(inner: FilePredictiveMediatedLearnedRecovery, intent: &FileLearnedResetIntent,
-        first_incident_sequence: u64) -> Self {
-        Self { inner: Inner::Predictive(inner), intent: intent.clone(), first_incident_sequence }
+    pub(super) fn predictive(
+        inner: FilePredictiveMediatedLearnedRecovery,
+        intent: &FileLearnedResetIntent,
+        first_incident_sequence: u64,
+    ) -> Self {
+        Self {
+            inner: Inner::Predictive(inner),
+            intent: intent.clone(),
+            first_incident_sequence,
+        }
     }
-    pub fn progress(&self) -> FileLearnedRecoveryProgress { self.inner.progress() }
+    pub fn progress(&self) -> FileLearnedRecoveryProgress {
+        self.inner.progress()
+    }
     /// Advance the original bounded replay under every independent requirement.
-    pub fn advance(&mut self, expected_events: usize, max_events: usize)
-        -> Result<FileLearnedRecoveryProgress, JournalError> {
+    pub fn advance(
+        &mut self,
+        expected_events: usize,
+        max_events: usize,
+    ) -> Result<FileLearnedRecoveryProgress, JournalError> {
         self.inner.advance(expected_events, max_events)
     }
     /// A checked peer retains priority before the original reset-plus-Fence
@@ -127,17 +178,19 @@ impl FileStreamResetTopologyRecovery {
     /// Stop handoff; no reset audit, ordinary finish or live role occurs first.
     #[cfg(target_os = "linux")]
     pub fn into_recovery_stop(self, operation: u64)
-        -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError> {
+    -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError>{
         self.inner.into_recovery_stop(operation)
     }
     /// Complete only the frozen intent and incident frontier, atomically with
     /// the original recovery Fence. An already-completed exact retry adds only
     /// the Fence; it cannot repeat the audit, refund, incident or source work.
-    pub fn finish_pending_stream_reset(self) -> Result<(FileOversight, FileMediatedRoles), JournalError> {
-        self.inner.finish_pending_stream_reset(&self.intent, self.first_incident_sequence)
+    pub fn finish_pending_stream_reset(
+        self,
+    ) -> Result<(FileOversight, FileMediatedRoles), JournalError> {
+        self.inner
+            .finish_pending_stream_reset(&self.intent, self.first_incident_sequence)
     }
 }
-
 
 /// The original complete guarded replay, restricted to confirming a matching
 /// Stop already recorded after the independently selected stream-reset intent.
@@ -169,7 +222,8 @@ impl fmt::Debug for FileStoppedStreamResetRecovery {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileStoppedStreamResetRecovery")
             .field("operation", &self.operation)
-            .field("progress", &self.progress()).finish_non_exhaustive()
+            .field("progress", &self.progress())
+            .finish_non_exhaustive()
     }
 }
 
@@ -179,9 +233,12 @@ pub(super) struct StoppedStreamResetSelection<'a> {
     pub(super) operation: u64,
 }
 
-pub(super) fn prepare_stopped(inner: &FileLearnedRecovery,
-    progress: FileLearnedRecoveryProgress, topology: &mut FileTopologyRequirement,
-    minimum: &mut FileRecoveryFloor, saved: &TopologyCheckpoint,
+pub(super) fn prepare_stopped(
+    inner: &FileLearnedRecovery,
+    progress: FileLearnedRecoveryProgress,
+    topology: &mut FileTopologyRequirement,
+    minimum: &mut FileRecoveryFloor,
+    saved: &TopologyCheckpoint,
     selection: StoppedStreamResetSelection<'_>,
 ) -> Result<(), JournalError> {
     if progress.replayed_events != 0 || progress.status != FileLearnedRecoveryStatus::Replaying {
@@ -192,8 +249,14 @@ pub(super) fn prepare_stopped(inner: &FileLearnedRecovery,
         return Err(Error::Binding.into());
     }
     let (profile, events, identity) = inner.guarded_history();
-    let available = saved.stopped_stream_reset_successor_available(profile, identity,
-        events, selection.intent, selection.first_incident_sequence, selection.operation)?;
+    let available = saved.stopped_stream_reset_successor_available(
+        profile,
+        identity,
+        events,
+        selection.intent,
+        selection.first_incident_sequence,
+        selection.operation,
+    )?;
     let floor = saved.minimum();
     minimum.journal_revision = minimum.journal_revision.max(floor.journal_revision);
     minimum.control_sequence = minimum.control_sequence.max(floor.control_sequence);
@@ -204,16 +267,27 @@ pub(super) fn prepare_stopped(inner: &FileLearnedRecovery,
 
 impl FileStoppedStreamResetRecovery {
     pub(super) fn new(inner: FileMediatedLearnedRecovery, operation: u64) -> Self {
-        Self { inner: Inner::Mediated(inner), operation }
+        Self {
+            inner: Inner::Mediated(inner),
+            operation,
+        }
     }
     pub(super) fn predictive(inner: FilePredictiveMediatedLearnedRecovery, operation: u64) -> Self {
-        Self { inner: Inner::Predictive(inner), operation }
+        Self {
+            inner: Inner::Predictive(inner),
+            operation,
+        }
     }
-    pub fn progress(&self) -> FileLearnedRecoveryProgress { self.inner.progress() }
+    pub fn progress(&self) -> FileLearnedRecoveryProgress {
+        self.inner.progress()
+    }
     /// Advance the SAME original bounded replay under all independent guards.
     /// Incomplete, failed and dropped cursors acknowledge nothing.
-    pub fn advance(&mut self, expected_events: usize, max_events: usize)
-        -> Result<FileLearnedRecoveryProgress, JournalError> {
+    pub fn advance(
+        &mut self,
+        expected_events: usize,
+        max_events: usize,
+    ) -> Result<FileLearnedRecoveryProgress, JournalError> {
         self.inner.advance(expected_events, max_events)
     }
     /// Confirm only the original native Stop already proved by admission and
@@ -225,8 +299,9 @@ impl FileStoppedStreamResetRecovery {
     /// Pair the sealed result with the original source checkpoint through
     /// TopologyCheckpoint::after_stream_reset_admission_stop, then independently
     /// retain both archives. Export failure cannot undo the existing Stop.
-    pub fn finish_admission_stop(self)
-        -> Result<super::super::super::shutdown::recovery::FileAdmissionStoppedHistory, JournalError>
+    pub fn finish_admission_stop(
+        self,
+    ) -> Result<super::super::super::shutdown::recovery::FileAdmissionStoppedHistory, JournalError>
     {
         self.inner.finish_admission_stop(self.operation)
     }

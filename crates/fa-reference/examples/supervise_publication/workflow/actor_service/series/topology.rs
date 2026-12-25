@@ -97,9 +97,13 @@ where
             control.checkpoint(driver, reviewer, deadline, time)
         })
     };
-    if stopped(driver, time)? { return Ok(true); }
+    if stopped(driver, time)? {
+        return Ok(true);
+    }
     deadline.check(time())?;
-    if stopped(driver, time)? { return Ok(true); }
+    if stopped(driver, time)? {
+        return Ok(true);
+    }
     let revision = driver.supervisor().host().map_err(debug)?.revision();
     let refreshed = driver.refresh_topology(revision).map_err(debug)?;
     if refreshed.refusal.is_some()
@@ -114,7 +118,9 @@ where
     }
     let now = time();
     deadline.check(now)?;
-    if stopped(driver, time)? { return Ok(true); }
+    if stopped(driver, time)? {
+        return Ok(true);
+    }
     let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
     let revision = host.revision();
     host.observe_time(revision, now).map_err(debug)?;

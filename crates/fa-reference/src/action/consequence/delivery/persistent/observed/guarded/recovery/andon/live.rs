@@ -1,8 +1,8 @@
 //! Live publication admission retains native evaluation and existing liabilities.
-#[cfg(test)]
-use super::storage;
 use super::super::super::bootstrap::PreparedGuardedBootstrap;
 use super::super::super::{FileCredentialRegistration, FileGuardSet};
+#[cfg(test)]
+use super::storage;
 use super::{
     EvaluationProtocol, FileAndonRecovery, FileEvaluatedOversightRoles, FileOversight,
     FileOversightProfile, JournalError, RecoveryReserve,

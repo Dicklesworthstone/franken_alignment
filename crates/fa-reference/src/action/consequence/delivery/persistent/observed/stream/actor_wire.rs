@@ -4,12 +4,12 @@
 mod codec;
 mod recovery;
 pub use recovery::FileStreamActorRecoveryPort;
-mod source;
-pub mod process;
 pub mod client;
+pub mod process;
+mod source;
+pub use codec::{STREAM_INTENT_HEADER_BYTES, encode_stream_proposal, validate_stream_proposal};
 #[cfg(target_os = "linux")]
 pub use source::{FileStreamPeerDrive, FileStreamPeerDriveError};
-pub use codec::{STREAM_INTENT_HEADER_BYTES, encode_stream_proposal, validate_stream_proposal};
 
 use super::super::super::requests::actor::{FileActorPort, FileActorSupervisor, FileActorTicket};
 use super::{FileOversight, FileStreamProposal, JournalError, StreamProfile};

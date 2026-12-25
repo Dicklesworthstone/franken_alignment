@@ -39,9 +39,12 @@ impl FileCredentialPolicy {
     /// perimeter data. This pure lookup grants no authority and installs no guard.
     /// Guarded bootstrap revalidates the actual registration before its first
     /// canonical image; a caller-supplied policy is never sufficient activation.
-    pub fn from_inventory(inventory: &LoadedPerimeterInventory, binding: &BrokerRouteBinding,
-        scope: Scope, target: ResolvedTarget) -> Result<Self, Error>
-    {
+    pub fn from_inventory(
+        inventory: &LoadedPerimeterInventory,
+        binding: &BrokerRouteBinding,
+        scope: Scope,
+        target: ResolvedTarget,
+    ) -> Result<Self, Error> {
         Self::resolve(inventory, binding, scope, target)
     }
 

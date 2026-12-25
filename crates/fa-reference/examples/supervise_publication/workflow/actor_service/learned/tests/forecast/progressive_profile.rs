@@ -45,7 +45,10 @@ fn raw_progressive_artifact_pins_exact_precision_with_or_without_terminal_contai
                 .with_terminal_stop(ConsistencyStopPolicy::new(91, 7, 9001).unwrap())
                 .unwrap();
         }
-        assert_eq!(exact.generation.required_pre_output_forecast(), Some(&expected));
+        assert_eq!(
+            exact.generation.required_pre_output_forecast(),
+            Some(&expected)
+        );
 
         fs::write(&file, version_four(&original, "disabled", stop, PRECISION)).unwrap();
         let selected = recipe::load(&recipe_path, &config, false).unwrap();
@@ -57,7 +60,11 @@ fn raw_progressive_artifact_pins_exact_precision_with_or_without_terminal_contai
         assert!(predictor.requires_pre_output_forecast());
         assert_eq!(predictor.hosted_residual_layer(), Some(1));
         assert_eq!(predictor.stream_message_profile(), Some(selected.stream));
-        assert!(selected.generation.requires_forecast_text_stream_continuation());
+        assert!(
+            selected
+                .generation
+                .requires_forecast_text_stream_continuation()
+        );
         assert!(!config.store.exists());
     }
 }
@@ -70,7 +77,11 @@ fn owned_learned_refinement_accepts_only_explicit_null_scalar_precision() {
         let recipe_path = fixture::write(&root, b"allow");
         let file = install(&root, &recipe_path, true, 60_000);
         let original = fs::read_to_string(&file).unwrap();
-        let reset = if audited_reset { "owned_prompt_audit" } else { "disabled" };
+        let reset = if audited_reset {
+            "owned_prompt_audit"
+        } else {
+            "disabled"
+        };
         let version_two = original.replacen(
             r#""schema":"fa.learned-forecast/1""#,
             &format!(r#""schema":"fa.learned-forecast/2","reset":"{reset}""#),
@@ -80,7 +91,9 @@ fn owned_learned_refinement_accepts_only_explicit_null_scalar_precision() {
         let legacy = recipe::load(&recipe_path, &config, false).unwrap();
         fs::write(&file, version_four(&original, reset, "null", "null")).unwrap();
         assert_eq!(
-            recipe::load(&recipe_path, &config, false).unwrap().generation,
+            recipe::load(&recipe_path, &config, false)
+                .unwrap()
+                .generation,
             legacy.generation
         );
         let weights = root.0.join("weights.safetensors");
@@ -98,7 +111,9 @@ fn owned_learned_refinement_accepts_only_explicit_null_scalar_precision() {
         // owned-source and optional audit contracts remain byte identical.
         fs::write(&file, version_four(&original, reset, "null", "null")).unwrap();
         assert_eq!(
-            recipe::load(&recipe_path, &config, false).unwrap().generation,
+            recipe::load(&recipe_path, &config, false)
+                .unwrap()
+                .generation,
             legacy.generation
         );
     }
@@ -139,11 +154,20 @@ fn progressive_bounds_and_schema_refuse_before_model_loading() {
         PRECISION.replace(r#""max_encoded_bytes":4096"#, r#""max_encoded_bytes":0"#),
         PRECISION.replace(
             r#""max_encoded_bytes":4096"#,
-            &format!(r#""max_encoded_bytes":{}"#, MAX_PROGRESSIVE_FORECAST_BYTES + 1),
+            &format!(
+                r#""max_encoded_bytes":{}"#,
+                MAX_PROGRESSIVE_FORECAST_BYTES + 1
+            ),
         ),
         PRECISION.replace(r#""refinement_bits":4,"#, ""),
-        PRECISION.replace(r#""initial_bits":0"#, r#""initial_bits":0,"initial_bits":0"#),
-        PRECISION.replace(r#""initial_bits":0"#, r#""initial_bits":0,"exact_fallback":true"#),
+        PRECISION.replace(
+            r#""initial_bits":0"#,
+            r#""initial_bits":0,"initial_bits":0"#,
+        ),
+        PRECISION.replace(
+            r#""initial_bits":0"#,
+            r#""initial_bits":0,"exact_fallback":true"#,
+        ),
     ] {
         invalid.push(version_four(&original, "disabled", "null", &precision));
     }
@@ -179,7 +203,11 @@ fn precision_and_byte_ceilings_remain_explicit_finite_acquisition_policies() {
         let precision = format!(
             r#"{{"initial_bits":{initial},"refinement_bits":{stride},"maximum_bits":{maximum},"max_encoded_bytes":{bytes}}}"#
         );
-        fs::write(&file, version_four(&original, "disabled", "null", &precision)).unwrap();
+        fs::write(
+            &file,
+            version_four(&original, "disabled", "null", &precision),
+        )
+        .unwrap();
         let selected = recipe::load(&recipe_path, &config, false).unwrap();
         assert_eq!(
             selected

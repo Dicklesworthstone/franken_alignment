@@ -20,19 +20,34 @@ fn numerical_admission_profile_requires_its_own_positive_cumulative_allowance() 
     let legacy = Settings::decode(original.as_bytes()).unwrap();
     assert_eq!(legacy.explanation_numerical_replay_events, None);
     for allowance in [1, 20] {
-        let decoded = Settings::decode(selected(&original, &allowance.to_string()).as_bytes())
-            .unwrap();
+        let decoded =
+            Settings::decode(selected(&original, &allowance.to_string()).as_bytes()).unwrap();
         assert_eq!(decoded.explanation_numerical_replay_events, Some(allowance));
         assert_eq!(
-            (decoded.explanation_queries, decoded.explanation_replay_events),
+            (
+                decoded.explanation_queries,
+                decoded.explanation_replay_events
+            ),
             (2, 10)
         );
-        assert_eq!(decoded.explanation_disclosure, "policy_and_selected_witnesses");
+        assert_eq!(
+            decoded.explanation_disclosure,
+            "policy_and_selected_witnesses"
+        );
         assert!(decoded.review_explanation.is_none());
         assert!(decoded.resolution.is_none());
         assert!(decoded.policy_replay.is_none());
     }
-    for invalid in ["0", "21", "null", "false", "\"1\"", "1.0", "-1", "18446744073709551615"] {
+    for invalid in [
+        "0",
+        "21",
+        "null",
+        "false",
+        "\"1\"",
+        "1.0",
+        "-1",
+        "18446744073709551615",
+    ] {
         assert!(
             Settings::decode(selected(&original, invalid).as_bytes()).is_err(),
             "accepted numerical admission selection {invalid}"
@@ -43,8 +58,7 @@ fn numerical_admission_profile_requires_its_own_positive_cumulative_allowance() 
             "explanation_numerical_replay_events",
             "explanation_numerical_work",
         ),
-        selected(&original, "1")
-            .replacen('{', "{\"explanation_numerical_replay_events\":2,", 1),
+        selected(&original, "1").replacen('{', "{\"explanation_numerical_replay_events\":2,", 1),
         selected(&profile_json(path, identity, 1, 0), "1"),
     ] {
         assert!(Settings::decode(invalid.as_bytes()).is_err());
@@ -68,7 +82,13 @@ fn selected_admission_numerical_custody_preserves_plain_explanations_and_source_
             &fixture.query(&mut service, fixture.request(Verb::Explain)),
             "explanation",
         );
-        let grant = service.active.as_ref().unwrap().explanation.as_ref().unwrap();
+        let grant = service
+            .active
+            .as_ref()
+            .unwrap()
+            .explanation
+            .as_ref()
+            .unwrap();
         assert_eq!(grant.remaining_queries(), remaining);
         assert_eq!(grant.remaining_numerical_replay_events(), Some(1));
     }

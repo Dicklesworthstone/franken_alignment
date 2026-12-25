@@ -617,13 +617,18 @@ pub(super) fn review(
             snapshot(),
         )
         .unwrap();
-    let tick = host.inspect().control.ledger.elapsed.unwrap().max(ElapsedTick(2));
+    let tick = host
+        .inspect()
+        .control
+        .ledger
+        .elapsed
+        .unwrap()
+        .max(ElapsedTick(2));
     for _ in 0..MAX_LEARNED_REVIEW_POLLS {
         if run.status() != NativeReviewStatus::Running {
             break;
         }
-        run.advance(host, run.revision(), tick, snapshot())
-            .unwrap();
+        run.advance(host, run.revision(), tick, snapshot()).unwrap();
     }
     assert_eq!(run.status(), NativeReviewStatus::Finished);
     assert!(

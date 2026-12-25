@@ -62,9 +62,13 @@ fn options(args: &[String]) -> Result<BTreeMap<&str, &Path>, String> {
             return Err(USAGE.into());
         }
     }
-    if !["--native-text", "--history-anchor", "--retain-history-anchor"]
-        .iter()
-        .all(|key| options.contains_key(key))
+    if ![
+        "--native-text",
+        "--history-anchor",
+        "--retain-history-anchor",
+    ]
+    .iter()
+    .all(|key| options.contains_key(key))
         || options.contains_key("--andon") != options.contains_key("--evaluation-recovery")
     {
         return Err(USAGE.into());
@@ -101,19 +105,22 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
             protect(path)?;
         }
     }
-    let topology = options.get("--topology-profile").map(|path| {
-        let selection = Selection::read(path)?;
-        if !selection.checkpoint_selected() {
-            return Err(USAGE.to_owned());
-        }
-        let destination = selection.acknowledged_output().ok_or(USAGE)?;
-        protect(destination)?;
-        for input in selection.input_paths() {
-            protect(input)?;
-        }
-        let output = AcknowledgedOutput::admit(&config, destination)?;
-        Ok::<_, String>((selection, output))
-    }).transpose()?;
+    let topology = options
+        .get("--topology-profile")
+        .map(|path| {
+            let selection = Selection::read(path)?;
+            if !selection.checkpoint_selected() {
+                return Err(USAGE.to_owned());
+            }
+            let destination = selection.acknowledged_output().ok_or(USAGE)?;
+            protect(destination)?;
+            for input in selection.input_paths() {
+                protect(input)?;
+            }
+            let output = AcknowledgedOutput::admit(&config, destination)?;
+            Ok::<_, String>((selection, output))
+        })
+        .transpose()?;
     let publication = options
         .get("--publication-profile")
         .copied()
@@ -137,14 +144,17 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     .admit(&config, true)?
     .ok_or(USAGE)?;
     let anchor = custody.input().ok_or(USAGE)?;
-    let topology = topology.map(|(selection, output)| {
-        let history = selection.history(&config, &mut checkpoint)?;
-        let saved = history.checkpoint().ok_or(USAGE)?;
-        history.minimum(anchor, saved.minimum())?;
-        let identity = fs::canonicalize(&config.store).map_err(debug)?;
-        Ok::<_, String>((history, output, identity))
-    }).transpose()?;
-    let governance = options.get("--recovery-requirements")
+    let topology = topology
+        .map(|(selection, output)| {
+            let history = selection.history(&config, &mut checkpoint)?;
+            let saved = history.checkpoint().ok_or(USAGE)?;
+            history.minimum(anchor, saved.minimum())?;
+            let identity = fs::canonicalize(&config.store).map_err(debug)?;
+            Ok::<_, String>((history, output, identity))
+        })
+        .transpose()?;
+    let governance = options
+        .get("--recovery-requirements")
         .map(|path| requirements::read(path, &config))
         .transpose()?;
     let accounting = match (options.get("--andon"), options.get("--evaluation-recovery")) {
@@ -167,24 +177,48 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     // the old pair. The native finalizer validates its complete event identity.
     let result = if let Some((history, _, _)) = &topology {
         let saved = history.checkpoint().ok_or(USAGE)?;
-        let inventory = governance.as_ref().map(|selection| selection.requirements(&config, &inputs));
+        let inventory = governance
+            .as_ref()
+            .map(|selection| selection.requirements(&config, &inputs));
         if let Some((settings, floors)) = &accounting {
-            let run = floors.begin_mediated_with_inventory(settings, &config, &inputs, selected,
-                history, anchor, inventory.as_ref())?;
-            finish_replay(run, &mut checkpoint, FileMediatedAndonGeneratedSourceRecovery::progress,
+            let run = floors.begin_mediated_with_inventory(
+                settings,
+                &config,
+                &inputs,
+                selected,
+                history,
+                anchor,
+                inventory.as_ref(),
+            )?;
+            finish_replay(
+                run,
+                &mut checkpoint,
+                FileMediatedAndonGeneratedSourceRecovery::progress,
                 FileMediatedAndonGeneratedSourceRecovery::advance,
-                |run| run.finish_abandoned_with_checkpoint(request, saved))
+                |run| run.finish_abandoned_with_checkpoint(request, saved),
+            )
         } else {
-            let run = topology::begin_original_with_inventory(&config, &inputs, selected,
-                history, anchor, inventory)?;
-            finish_replay(run, &mut checkpoint, FileMediatedGeneratedSourceRecovery::progress,
+            let run = topology::begin_original_with_inventory(
+                &config, &inputs, selected, history, anchor, inventory,
+            )?;
+            finish_replay(
+                run,
+                &mut checkpoint,
+                FileMediatedGeneratedSourceRecovery::progress,
                 FileMediatedGeneratedSourceRecovery::advance,
-                |run| run.finish_abandoned_with_checkpoint(request, saved))
+                |run| run.finish_abandoned_with_checkpoint(request, saved),
+            )
         }
     } else {
         unmediated::finish(
-            &config, &inputs, selected, anchor, governance.as_ref(),
-            accounting.as_ref(), request, &mut checkpoint,
+            &config,
+            &inputs,
+            selected,
+            anchor,
+            governance.as_ref(),
+            accounting.as_ref(),
+            request,
+            &mut checkpoint,
         )
     }
     .map_err(|e| {
@@ -193,7 +227,9 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     let retained_history =
         custody.finish_capture(Ok(Some(result.history_anchor().clone())), Ok(()));
     let retained_source = topology.as_ref().map(|(history, output, identity)| {
-        history.checkpoint().ok_or_else(|| USAGE.to_owned())?
+        history
+            .checkpoint()
+            .ok_or_else(|| USAGE.to_owned())?
             .after_abandoned_history(&config.profile, identity, &result)
             .map_err(debug)
             .and_then(|next| output.retain(&next))

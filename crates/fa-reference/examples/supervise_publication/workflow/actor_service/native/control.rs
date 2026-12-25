@@ -2,13 +2,12 @@
 //! An operator transport failure retires only that sidecar. A granted Fence
 //! is observed through the original Stop cleanup before any forward work.
 
-use super::super::operator::Service;
 use super::super::evaluator;
+use super::super::operator::Service;
 use super::{Config, Deadline, ElapsedTick, FileHumanReviewer, FileSupervisedDriver, PeerProfile};
 use crate::workflow::control::Control as StopControl;
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    decoder::checkpoint::stream::FileDecoderStreamCheckpoint,
-    guarded::anchored::FileHistoryAnchor,
+    decoder::checkpoint::stream::FileDecoderStreamCheckpoint, guarded::anchored::FileHistoryAnchor,
     reviewer::peer::control::FileRecoveryStop,
 };
 
@@ -24,7 +23,11 @@ impl Control {
         operation: u64,
         profile: Option<&PeerProfile>,
     ) -> Result<Self, String> {
-        Ok(Self { stop: StopControl::new(config, operation, profile)?, operator: None, evaluator: None })
+        Ok(Self {
+            stop: StopControl::new(config, operation, profile)?,
+            operator: None,
+            evaluator: None,
+        })
     }
 
     pub(super) fn install_operator(&mut self, operator: Option<Service>) {
@@ -69,10 +72,12 @@ impl Control {
     pub(super) fn checkpoint_evaluator(&mut self, driver: &mut FileSupervisedDriver) {
         // A queued source-control operation owns an exact predecessor until its
         // separate fresh certification turn. Keep the same evaluator quiet.
-        if self.operator.as_ref().is_some_and(|service|
-            service.topology_control_boundary().is_some() || service.topology_control_open()
-                || service.stream_reset_boundary().is_some() || service.stream_reset_open())
-        {
+        if self.operator.as_ref().is_some_and(|service| {
+            service.topology_control_boundary().is_some()
+                || service.topology_control_open()
+                || service.stream_reset_boundary().is_some()
+                || service.stream_reset_open()
+        }) {
             return;
         }
         if let Some(evaluator) = &mut self.evaluator {
@@ -84,36 +89,61 @@ impl Control {
     /// native intent, numerical work or actor intake. Only original source
     /// operations run here; deadline observations never stamp the owner.
     pub(super) fn topology_opportunity<F>(
-        &mut self, driver: &mut FileSupervisedDriver, reviewer: &FileHumanReviewer,
-        deadline: &Deadline, poll_ms: u64,
-        frontier: (super::sequence::Mode, Option<&super::sequence::live_topology::RecoveryBoundary>),
+        &mut self,
+        driver: &mut FileSupervisedDriver,
+        reviewer: &FileHumanReviewer,
+        deadline: &Deadline,
+        poll_ms: u64,
+        frontier: (
+            super::sequence::Mode,
+            Option<&super::sequence::live_topology::RecoveryBoundary>,
+        ),
         time: &mut F,
     ) -> Result<bool, String>
-    where F: FnMut() -> ElapsedTick {
-        let Some(boundary) = self.operator.as_ref().and_then(Service::topology_control_boundary)
-            else { return Ok(true); };
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let Some(boundary) = self
+            .operator
+            .as_ref()
+            .and_then(Service::topology_control_boundary)
+        else {
+            return Ok(true);
+        };
         let (mode, recovered) = frontier;
         if let Some(recovered) = recovered {
             recovered.check_owner(driver, boundary, mode)?;
         } else {
             if mode.is_recovery() {
-                return Err("native recovered topology control lost its original continuation witness".into());
+                return Err(
+                    "native recovered topology control lost its original continuation witness"
+                        .into(),
+                );
             }
             super::sequence::live_topology::check_owner(driver, boundary, mode)?;
         }
-        self.operator.as_mut().ok_or("native topology operator is missing")?
+        self.operator
+            .as_mut()
+            .ok_or("native topology operator is missing")?
             .open_topology_control(driver)?;
         loop {
             deadline.check(time())?;
             // The same independent Stop precedes acceptance, rebind and fresh
             // certification. Governor and evaluator work remains deferred.
-            if self.checkpoint(driver, reviewer, deadline, time)? { return Ok(false); }
-            let completed = self.operator.as_mut().ok_or("native topology operator is missing")?
+            if self.checkpoint(driver, reviewer, deadline, time)? {
+                return Ok(false);
+            }
+            let completed = self
+                .operator
+                .as_mut()
+                .ok_or("native topology operator is missing")?
                 .advance_topology_control(driver)?;
             if completed {
                 // Resume ordinary work only after another independent Stop
                 // checkpoint; a Rebound receipt never reaches this branch.
-                return self.checkpoint(driver, reviewer, deadline, time).map(|stopped| !stopped);
+                return self
+                    .checkpoint(driver, reviewer, deadline, time)
+                    .map(|stopped| !stopped);
             }
             crate::workflow::pause(poll_ms.clamp(1, 50));
         }
@@ -135,7 +165,9 @@ impl Control {
     where
         F: FnMut() -> ElapsedTick,
     {
-        let (checkpoint, sampled_draws) = self.operator.as_ref()
+        let (checkpoint, sampled_draws) = self
+            .operator
+            .as_ref()
             .and_then(Service::stream_reset_boundary)
             .ok_or("native reset requires its original unconsumed operator opportunity")?;
         if checkpoint != saved.id() {
@@ -157,19 +189,27 @@ impl Control {
             super::stamp(&mut host, deadline, time)?;
         }
         super::live_reset::check_boundary(driver, saved, sampled_draws)?;
-        self.operator.as_mut().ok_or("native reset operator is missing")?
+        self.operator
+            .as_mut()
+            .ok_or("native reset operator is missing")?
             .open_stream_reset(driver.supervisor_mut())?;
         loop {
             deadline.check(time())?;
             if self.quiet_checkpoint(driver, reviewer, deadline, time)? {
                 return Ok(None);
             }
-            let service = self.operator.as_mut().ok_or("native reset operator is missing")?;
+            let service = self
+                .operator
+                .as_mut()
+                .ok_or("native reset operator is missing")?;
             if service.advance_stream_reset(driver)? {
-                let (acknowledged, operation) = service.completed_stream_reset()
+                let (acknowledged, operation) = service
+                    .completed_stream_reset()
                     .ok_or("native reset lacks its original successful acknowledgment")?;
                 if acknowledged != saved.id() || operation == 0 {
-                    return Err("native reset acknowledgment selects another original checkpoint".into());
+                    return Err(
+                        "native reset acknowledgment selects another original checkpoint".into(),
+                    );
                 }
                 // Keep the finalizer and the first fresh-generation action on
                 // opposite sides of an independent Stop checkpoint.
@@ -324,13 +364,12 @@ impl Control {
         if let (Some(selected), Ok(stopped)) = (history, &outcome.application.result) {
             // The same sealed anchored replay supplied this successful native
             // acknowledgment. Its exact successor is safe to retain directly.
-            return Ok(match selected.finish_capture(
-                Ok(Some(stopped.history_anchor().clone())),
-                Ok(()),
-            ) {
-                Ok(()) => message,
-                Err(error) => format!("{message}; {error}"),
-            });
+            return Ok(
+                match selected.finish_capture(Ok(Some(stopped.history_anchor().clone())), Ok(())) {
+                    Ok(()) => message,
+                    Err(error) => format!("{message}; {error}"),
+                },
+            );
         }
         Ok(message)
     }
@@ -348,7 +387,11 @@ impl Control {
         F: FnMut() -> ElapsedTick,
     {
         let outcome = self.stop.stop_recovery(target, deadline, time)?;
-        *retained = outcome.application.result.as_ref().ok()
+        *retained = outcome
+            .application
+            .result
+            .as_ref()
+            .ok()
             .map(|history| history.history_anchor().clone());
         Ok(outcome.terminal_message())
     }
@@ -363,7 +406,9 @@ impl Control {
         retain: impl FnOnce(&fa_reference::action::consequence::delivery::persistent::observed::shutdown::recovery::FileAdmissionStoppedHistory)
             -> Result<(), String>,
     ) -> Result<String, String>
-    where F: FnMut() -> ElapsedTick {
+    where
+        F: FnMut() -> ElapsedTick,
+    {
         let outcome = self.stop.stop_recovery(target, deadline, time)?;
         let mut message = outcome.terminal_message();
         if let Ok(stopped) = &outcome.application.result

@@ -14,8 +14,8 @@ use crate::tower::publication::{
     PublicationTower,
 };
 use crate::tower::{
-    ReadArguments, ReasonCode, TowerAccess, TowerEncodingError, TowerInstallError,
-    TowerRequest, Verb, decode_request, encode_request,
+    ReadArguments, ReasonCode, TowerAccess, TowerEncodingError, TowerInstallError, TowerRequest,
+    Verb, decode_request, encode_request,
 };
 use crate::typestate_cx::PurposeTag;
 
@@ -23,37 +23,65 @@ type Supervisor = FileActorSupervisor<FileOversight>;
 
 fn mount() -> Address {
     let scope = stream_delivery_profile().delivery.scope;
-    Address::new(scope.tenant.to_string(), Noun::Run, scope.run.to_string(), Some(41)).unwrap()
+    Address::new(
+        scope.tenant.to_string(),
+        Noun::Run,
+        scope.run.to_string(),
+        Some(41),
+    )
+    .unwrap()
 }
 
 fn access(operator: bool, permit: bool) -> TowerAccess {
     TowerAccess::new(
-        CallerScope::full_tenant_access(&mount().tenant), operator,
-        if permit { vec![PurposeTag::Permit] } else { Vec::new() }, 0,
+        CallerScope::full_tenant_access(&mount().tenant),
+        operator,
+        if permit {
+            vec![PurposeTag::Permit]
+        } else {
+            Vec::new()
+        },
+        0,
     )
 }
 
-fn mounted(root: &Directory) -> (
-    PublicationTower, Supervisor, FileSupervisorStreamResetGrant, TowerRequest, usize,
+fn mounted(
+    root: &Directory,
+) -> (
+    PublicationTower,
+    Supervisor,
+    FileSupervisorStreamResetGrant,
+    TowerRequest,
+    usize,
 ) {
     let config = stream_config();
     let (host, _, first_incident) = prepared(root, &config);
     let allowance = budget(&host);
     let selected = FileStreamResetSelection::new(
-        1, first_incident, instruction(&host, 900).binding,
-        vec![host.inspect().target], allowance,
-    ).unwrap();
+        1,
+        first_incident,
+        instruction(&host, 900).binding,
+        vec![host.inspect().target],
+        allowance,
+    )
+    .unwrap();
     let maximum = usize::try_from(host.revision()).unwrap() + 8;
     let (actor, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
-    let (port, grant) = supervisor.learned_stream_reset_port(
-        16, 1, maximum, 2 * maximum, allowance,
-    ).unwrap();
+    let (port, grant) = supervisor
+        .learned_stream_reset_port(16, 1, maximum, 2 * maximum, allowance)
+        .unwrap();
     let mut facade = PublicationTower::new_learned_control_operator(
-        mount(), actor, PublicationLimits::default(),
-    ).unwrap();
+        mount(),
+        actor,
+        PublicationLimits::default(),
+    )
+    .unwrap();
     facade.set_stream_reset(Some(port)).unwrap();
     let mut query = TowerRequest::new("select-original-stream-reset", mount(), Verb::Next);
-    query.arguments = ReadArguments::StreamResetNext { operation: 900, selection: selected };
+    query.arguments = ReadArguments::StreamResetNext {
+        operation: 900,
+        selection: selected,
+    };
     (facade, supervisor, grant, query, maximum)
 }
 
@@ -61,7 +89,11 @@ fn exchange(facade: &mut PublicationTower, request: &TowerRequest) -> Publicatio
     let encoded = encode_request(request).unwrap();
     assert_eq!(decode_request(encoded.as_bytes()).unwrap(), *request);
     let response = facade.exchange(&access(true, true), encoded.as_bytes());
-    strict_json::parse(response.to_json().unwrap().as_bytes(), KNOWLEDGE_JSON_LIMITS).unwrap();
+    strict_json::parse(
+        response.to_json().unwrap().as_bytes(),
+        KNOWLEDGE_JSON_LIMITS,
+    )
+    .unwrap();
     response
 }
 
@@ -79,7 +111,10 @@ fn receipt(response: &PublicationResponse) -> &FileStreamResetReceipt {
     let Ok(NativeKnowledge::Known { value, basis }) = linked.native() else {
         panic!("known original reset progress expected: {response:?}");
     };
-    assert_eq!(value.after().unwrap_or(linked.attempted().expected()), *basis);
+    assert_eq!(
+        value.after().unwrap_or(linked.attempted().expected()),
+        *basis
+    );
     assert_eq!(response.envelope.reason_code, None);
     assert!(!response.envelope.retry_safe);
     value
@@ -95,18 +130,35 @@ fn tower_queue_requires_explicit_window_and_original_owner_advancement() {
     let mut capabilities = TowerRequest::new("discover-stream-reset", mount(), Verb::Capabilities);
     capabilities.arguments = ReadArguments::OperatorCapabilities;
     let discovered = exchange(&mut facade, &capabilities);
-    let PublicationResult::OperatorCapabilities(linked) = discovered.result else { panic!("capabilities"); };
-    let entry = linked.entries().iter()
-        .find(|entry| entry.kind() == OperatorCapabilityKind::StreamReset).unwrap();
+    let PublicationResult::OperatorCapabilities(linked) = discovered.result else {
+        panic!("capabilities");
+    };
+    let entry = linked
+        .entries()
+        .iter()
+        .find(|entry| entry.kind() == OperatorCapabilityKind::StreamReset)
+        .unwrap();
     assert!(entry.configured() && entry.route_connected() && entry.purpose_allowed());
-    let Some(NativeKnowledge::Known { value, .. }) = entry.native() else { panic!("original grant"); };
-    assert_eq!(value.limits()["remaining_numerical_replay_events"], 2 * maximum);
+    let Some(NativeKnowledge::Known { value, .. }) = entry.native() else {
+        panic!("original grant");
+    };
+    assert_eq!(
+        value.limits()["remaining_numerical_replay_events"],
+        2 * maximum
+    );
     assert_eq!(grant.remaining_queries(), 16);
 
     let closed = exchange(&mut facade, &query);
-    let PublicationResult::StreamResetNext(linked) = &closed.result else { panic!("plan"); };
-    let Ok(NativeKnowledge::Known { value, .. }) = linked.native() else { panic!("known"); };
-    assert_eq!(value.block_reason(), Some(FileStreamResetBlockReason::OutsideOpportunity));
+    let PublicationResult::StreamResetNext(linked) = &closed.result else {
+        panic!("plan");
+    };
+    let Ok(NativeKnowledge::Known { value, .. }) = linked.native() else {
+        panic!("known");
+    };
+    assert_eq!(
+        value.block_reason(),
+        Some(FileStreamResetBlockReason::OutsideOpportunity)
+    );
     assert!(linked.action().unwrap().is_none());
     assert_eq!(bytes(&supervisor.host().unwrap()), before);
     assert_eq!(grant.remaining_operations(), 1);
@@ -117,7 +169,14 @@ fn tower_queue_requires_explicit_window_and_original_owner_advancement() {
     assert_eq!(receipt(&queued).outcome(), FileStreamResetOutcome::Pending);
     assert_eq!(receipt(&queued).replayed_events(), 0);
     assert_eq!(bytes(&supervisor.host().unwrap()), before);
-    assert!(supervisor.host().unwrap().pending_learned_reset().unwrap().is_none());
+    assert!(
+        supervisor
+            .host()
+            .unwrap()
+            .pending_learned_reset()
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(grant.remaining_operations(), 0);
     assert_eq!(grant.remaining_numerical_replay_events(), 0);
     assert_eq!(receipt(&exchange(&mut facade, &request)), receipt(&queued));
@@ -135,17 +194,39 @@ fn tower_queue_requires_explicit_window_and_original_owner_advancement() {
         assert!(original.completion().is_none() && original.after().is_none());
     }
     let completed = completed.expect("finite original reset completed");
-    assert!(receipt(&completed).completion().unwrap().as_ref().unwrap().control().restored);
+    assert!(
+        receipt(&completed)
+            .completion()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .control()
+            .restored
+    );
     supervisor.set_stream_reset_opportunity(false).unwrap();
     let image = bytes(&supervisor.host().unwrap());
-    assert_eq!(receipt(&exchange(&mut facade, &request)), receipt(&completed));
+    assert_eq!(
+        receipt(&exchange(&mut facade, &request)),
+        receipt(&completed)
+    );
     assert_eq!(bytes(&supervisor.host().unwrap()), image);
-    assert_eq!(supervisor.host().unwrap().actor_snapshot().unwrap().incident_count, 1);
+    assert_eq!(
+        supervisor
+            .host()
+            .unwrap()
+            .actor_snapshot()
+            .unwrap()
+            .incident_count,
+        1
+    );
     no_publication(&supervisor.host().unwrap());
 
     grant.revoke();
     let withheld = exchange(&mut facade, &request);
-    assert_eq!(withheld.envelope.reason_code, Some(ReasonCode::DeniedByPolicy));
+    assert_eq!(
+        withheld.envelope.reason_code,
+        Some(ReasonCode::DeniedByPolicy)
+    );
     assert_eq!(bytes(&supervisor.host().unwrap()), image);
 }
 
@@ -157,9 +238,15 @@ fn reset_wire_rejects_noncanonical_selection_and_rebound_response_envelopes() {
     for malformed in [
         encoded.replace("\"checkpoint\":\"1\"", "\"checkpoint\":\"01\""),
         encoded.replace("\"checkpoint\":\"1\"", "\"checkpoint\":1"),
-        encoded.replace("\"checkpoint\":\"1\"", "\"checkpoint\":\"1\",\"checkpoint\":\"1\""),
+        encoded.replace(
+            "\"checkpoint\":\"1\"",
+            "\"checkpoint\":\"1\",\"checkpoint\":\"1\"",
+        ),
         encoded.replace("\"binding\":{", "\"unexpected\":true,\"binding\":{"),
-        encoded.replace("\"evidence_root_hex\":\"0808", "\"evidence_root_hex\":\"ZZ08"),
+        encoded.replace(
+            "\"evidence_root_hex\":\"0808",
+            "\"evidence_root_hex\":\"ZZ08",
+        ),
     ] {
         assert_ne!(malformed, encoded, "fixture mutation must enter the wire");
         assert!(decode_request(malformed.as_bytes()).is_err());
@@ -182,16 +269,28 @@ fn reset_wire_rejects_noncanonical_selection_and_rebound_response_envelopes() {
     for original in [&planned, &queued] {
         let mut rebound = original.clone();
         rebound.envelope.operation_id.push_str("-other");
-        assert_eq!(rebound.to_json().err(), Some(TowerEncodingError::InvalidKnowledge));
+        assert_eq!(
+            rebound.to_json().err(),
+            Some(TowerEncodingError::InvalidKnowledge)
+        );
         let mut rebound = original.clone();
         rebound.envelope.address.generation = Some(42);
-        assert_eq!(rebound.to_json().err(), Some(TowerEncodingError::InvalidKnowledge));
+        assert_eq!(
+            rebound.to_json().err(),
+            Some(TowerEncodingError::InvalidKnowledge)
+        );
         let mut rebound = original.clone();
         rebound.envelope.retry_safe = !rebound.envelope.retry_safe;
-        assert_eq!(rebound.to_json().err(), Some(TowerEncodingError::InvalidKnowledge));
+        assert_eq!(
+            rebound.to_json().err(),
+            Some(TowerEncodingError::InvalidKnowledge)
+        );
         let mut rebound = original.clone();
         rebound.envelope.reason_code = Some(ReasonCode::BudgetExhausted);
-        assert_eq!(rebound.to_json().err(), Some(TowerEncodingError::InvalidKnowledge));
+        assert_eq!(
+            rebound.to_json().err(),
+            Some(TowerEncodingError::InvalidKnowledge)
+        );
     }
 }
 
@@ -214,21 +313,37 @@ fn reset_caller_and_owner_boundaries_precede_spending_or_disclosure() {
         host.observe_time(revision, ElapsedTick(2)).unwrap();
     }
     let stale = exchange(&mut facade, &request);
-    assert_eq!(stale.envelope.reason_code, Some(ReasonCode::StaleGeneration));
+    assert_eq!(
+        stale.envelope.reason_code,
+        Some(ReasonCode::StaleGeneration)
+    );
     assert_eq!(grant.remaining_operations(), 1);
-    assert!(supervisor.host().unwrap().pending_learned_reset().unwrap().is_none());
+    assert!(
+        supervisor
+            .host()
+            .unwrap()
+            .pending_learned_reset()
+            .unwrap()
+            .is_none()
+    );
 
     let foreign_root = Directory::new();
     let config = stream_config();
     let (foreign, _, _) = prepared(&foreign_root, &config);
     let allowance = budget(&foreign);
     let (_, foreign_supervisor) = foreign.into_learned_text_stream_actor_gateway().unwrap();
-    let (foreign_port, foreign_grant) = foreign_supervisor.learned_stream_reset_port(
-        4, 1, 4096, 8192, allowance,
-    ).unwrap();
-    assert_eq!(facade.set_stream_reset(Some(foreign_port)).err(), Some(TowerInstallError::SnapshotMismatch));
+    let (foreign_port, foreign_grant) = foreign_supervisor
+        .learned_stream_reset_port(4, 1, 4096, 8192, allowance)
+        .unwrap();
+    assert_eq!(
+        facade.set_stream_reset(Some(foreign_port)).err(),
+        Some(TowerInstallError::SnapshotMismatch)
+    );
     let missing = exchange(&mut facade, &query);
-    assert_eq!(missing.envelope.reason_code, Some(ReasonCode::CapabilityUnsupported));
+    assert_eq!(
+        missing.envelope.reason_code,
+        Some(ReasonCode::CapabilityUnsupported)
+    );
     assert_eq!(foreign_grant.remaining_queries(), 4);
     assert_eq!(grant.remaining_queries(), 15);
     no_publication(&supervisor.host().unwrap());

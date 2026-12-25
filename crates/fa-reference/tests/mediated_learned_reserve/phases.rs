@@ -309,7 +309,9 @@ fn mediated_phases_preserve_original_liabilities_and_exact_anchors_at_capacity()
                 .drain(history.request, || {
                     calls.set(calls.get() + 1);
                     Ok(if cut == Cut::Expired {
-                        history.retained_until.expect("original dispatched retention")
+                        history
+                            .retained_until
+                            .expect("original dispatched retention")
                     } else {
                         ElapsedTick(4)
                     })

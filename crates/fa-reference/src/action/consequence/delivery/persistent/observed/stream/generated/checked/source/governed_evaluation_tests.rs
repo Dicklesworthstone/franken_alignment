@@ -15,9 +15,19 @@ use crate::action::consequence::oversight::{
 
 fn joint_policy() -> JointPromotionPolicy {
     JointPromotionPolicy::new(
-        71, 1, Fraction { numerator: 0, denominator: 1 },
-        Fraction { numerator: 1, denominator: 2 }, JointReplayBudget::default(),
-    ).unwrap()
+        71,
+        1,
+        Fraction {
+            numerator: 0,
+            denominator: 1,
+        },
+        Fraction {
+            numerator: 1,
+            denominator: 2,
+        },
+        JointReplayBudget::default(),
+    )
+    .unwrap()
 }
 
 fn evaluated(
@@ -26,15 +36,22 @@ fn evaluated(
     joint: bool,
 ) -> (FileOversight, FileEvaluatedOversightRoles) {
     let mut config = FileGeneratedEvaluationConfig::new(accounting::protocol())
-        .with_andon(accounting::config()).unwrap()
-        .with_campaigns(campaigns()).unwrap();
+        .with_andon(accounting::config())
+        .unwrap()
+        .with_campaigns(campaigns())
+        .unwrap();
     if joint {
         config = config.with_joint(joint_policy()).unwrap();
     }
     FileOversight::create_generated_text_stream_from_source_evaluated(
-        root.store(), governed_profile(), fixtures::stopped_config(), tokenizer(false),
-        selected, config,
-    ).unwrap()
+        root.store(),
+        governed_profile(),
+        fixtures::stopped_config(),
+        tokenizer(false),
+        selected,
+        config,
+    )
+    .unwrap()
 }
 
 fn expected(
@@ -64,9 +81,15 @@ fn expected(
             },
         },
         accounting::config(),
-        host.andon_ledger().unwrap().windows().values().map(|w| w.budget).collect(),
+        host.andon_ledger()
+            .unwrap()
+            .windows()
+            .values()
+            .map(|w| w.budget)
+            .collect(),
         host.andon_source().unwrap().revision(),
-    ).unwrap();
+    )
+    .unwrap();
     if joint {
         expected = expected.require_joint(joint_policy()).unwrap();
     }
@@ -93,8 +116,11 @@ fn real_native_publications_policy_changes_and_delayed_labels_survive_the_same_r
         let campaign = campaign(&mut host, 701);
         assert_eq!(campaign.report().cases().len(), 2);
         let revision = host.revision();
-        let permit = old_governor.approve(&mut host, revision, &campaign, false).unwrap();
-        host.promote_policy_campaign(host.revision(), &permit).unwrap();
+        let permit = old_governor
+            .approve(&mut host, revision, &campaign, false)
+            .unwrap();
+        host.promote_policy_campaign(host.revision(), &permit)
+            .unwrap();
         assert_eq!(host.current_policy().unwrap().generation(), 2);
         assert_eq!(host.decoder_inspection().unwrap().numerical, numerical);
         assert_eq!(host.inspect().control.ledger.charged, ledger.charged);
@@ -107,9 +133,16 @@ fn real_native_publications_policy_changes_and_delayed_labels_survive_the_same_r
 
         let (mut host, fresh) =
             FileOversight::open_andon_guarded_generated_text_stream_from_source_anchored(
-                root.store(), governed_profile(), &requirements, &fixtures::stopped_config(),
-                &tokenizer(false), selected, &accounting::protocol(), &anchor,
-            ).unwrap();
+                root.store(),
+                governed_profile(),
+                &requirements,
+                &fixtures::stopped_config(),
+                &tokenizer(false),
+                selected,
+                &accounting::protocol(),
+                &anchor,
+            )
+            .unwrap();
         assert_eq!(host.revision(), revision + 1);
         assert_eq!(host.decoder_inspection().unwrap().numerical, numerical);
         assert_eq!(host.current_policy().unwrap().generation(), 2);
@@ -122,23 +155,40 @@ fn real_native_publications_policy_changes_and_delayed_labels_survive_the_same_r
             Err(JournalError::Contract(Error::Binding))
         ));
         assert_eq!(
-            fresh.evaluator.assess(&mut host, revision, &ticket, Assessment {
-                origin: 91, evidence_id: [17; 32], truth: GroundTruth::Benign,
-            }),
+            fresh.evaluator.assess(
+                &mut host,
+                revision,
+                &ticket,
+                Assessment {
+                    origin: 91,
+                    evidence_id: [17; 32],
+                    truth: GroundTruth::Benign,
+                }
+            ),
             Err(Error::Binding.into())
         );
         assert!(!host.clock_ready());
         assert!(host.capture_file_policy_state().is_err());
-        host.refresh_file_source(host.revision(), &mut source, ElapsedTick(1)).unwrap();
+        host.refresh_file_source(host.revision(), &mut source, ElapsedTick(1))
+            .unwrap();
         assert!(accounting::assess(&mut host, &fresh.evaluator, 91, GroundTruth::Benign).unwrap());
         assert_eq!(host.evaluation_history(191).unwrap().len(), 2);
         assert_eq!(host.credibility_report().unwrap().retained_cases, 1);
-        assert_eq!(host.inspect().executions, 1, "a label is not a publication key");
+        assert_eq!(
+            host.inspect().executions,
+            1,
+            "a label is not a publication key"
+        );
         assert_eq!(host.andon_ledger().unwrap().windows()[&1].false_stops, 0);
 
-        let captured = host.refresh_file_source(host.revision(), &mut source, ElapsedTick(1)).unwrap();
-        let command = host.prepare_decoder_text_continuation(91, 8, request(b"ab", 2)).unwrap();
-        host.begin_decoder_text_continuation(host.revision(), 91, command).unwrap();
+        let captured = host
+            .refresh_file_source(host.revision(), &mut source, ElapsedTick(1))
+            .unwrap();
+        let command = host
+            .prepare_decoder_text_continuation(91, 8, request(b"ab", 2))
+            .unwrap();
+        host.begin_decoder_text_continuation(host.revision(), 91, command)
+            .unwrap();
         while host.decoder_text_progress(8).unwrap().finish().is_none() {
             let step = host.decoder_text_progress(8).unwrap().generation_revision();
             host.advance_decoder_text(host.revision(), 8, step).unwrap();
@@ -146,7 +196,11 @@ fn real_native_publications_policy_changes_and_delayed_labels_survive_the_same_r
         release(&mut host, &fresh.oversight.human, &captured, 92, 8, true);
         assert_eq!(host.inspect().executions, 2);
         assert_eq!(
-            host.stream_snapshot().unwrap().confirmed.messages().collect::<Vec<_>>(),
+            host.stream_snapshot()
+                .unwrap()
+                .confirmed
+                .messages()
+                .collect::<Vec<_>>(),
             ["A", "A"],
         );
         assert_eq!(host.credibility_report().unwrap().retained_cases, 2);
@@ -188,17 +242,30 @@ fn accounted_recovery_rejects_missing_or_changed_governance_without_a_fence() {
                     }
                     assert!(run.finish().is_err());
                 }
-                assert_eq!(std::fs::read(root.store().join(storage::CANONICAL)).unwrap(), before);
+                assert_eq!(
+                    std::fs::read(root.store().join(storage::CANONICAL)).unwrap(),
+                    before
+                );
             }
             let (host, fresh) =
                 FileOversight::open_andon_guarded_generated_text_stream_from_source_anchored(
-                    root.store(), governed_profile(), &exact, &fixtures::stopped_config(),
-                    &tokenizer(false), selected, &accounting::protocol(), &anchor,
-                ).unwrap();
+                    root.store(),
+                    governed_profile(),
+                    &exact,
+                    &fixtures::stopped_config(),
+                    &tokenizer(false),
+                    selected,
+                    &accounting::protocol(),
+                    &anchor,
+                )
+                .unwrap();
             assert_eq!(host.decoder_inspection().unwrap().numerical, numerical);
             assert!(fresh.oversight.policy_governor.is_some());
             assert_eq!(fresh.evaluator.check_owner(&host), Ok(()));
-            assert_eq!(roles.evaluator.check_owner(&host), Err(Error::Binding.into()));
+            assert_eq!(
+                roles.evaluator.check_owner(&host),
+                Err(Error::Binding.into())
+            );
         }
     }
 }

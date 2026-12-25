@@ -7,17 +7,36 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
 };
 use fa_reference::action::consequence::oversight::actor::Knowledge;
 
-fn queued(rig: &mut Rig, checkpoint: u64, incident: u64, allowance: DecoderBudget)
-    -> (FileSupervisorStreamResetPort, FileSupervisorStreamResetGrant, FileStreamResetRequest, usize)
-{
+fn queued(
+    rig: &mut Rig,
+    checkpoint: u64,
+    incident: u64,
+    allowance: DecoderBudget,
+) -> (
+    FileSupervisorStreamResetPort,
+    FileSupervisorStreamResetGrant,
+    FileStreamResetRequest,
+    usize,
+) {
     let control = instruction(&rig.driver, 900);
-    let selection = FileStreamResetSelection::new(checkpoint, incident, control.binding,
-        control.retained_targets, allowance).unwrap();
+    let selection = FileStreamResetSelection::new(
+        checkpoint,
+        incident,
+        control.binding,
+        control.retained_targets,
+        allowance,
+    )
+    .unwrap();
     let maximum = usize::try_from(rig.driver.supervisor().host().unwrap().revision()).unwrap() + 8;
-    let (port, grant) = rig.driver.supervisor().decoder_stream_reset_port(
-        4, 1, maximum, maximum, budget(),
-    ).unwrap();
-    rig.driver.supervisor_mut().set_stream_reset_opportunity(true).unwrap();
+    let (port, grant) = rig
+        .driver
+        .supervisor()
+        .decoder_stream_reset_port(4, 1, maximum, maximum, budget())
+        .unwrap();
+    rig.driver
+        .supervisor_mut()
+        .set_stream_reset_opportunity(true)
+        .unwrap();
     let Knowledge::Known { value: plan, .. } = port.next(900, selection).unwrap() else {
         panic!("original native reset plan expected");
     };
@@ -62,43 +81,77 @@ fn live_native_driver_finalizer_retires_old_keys_then_reviews_a_fresh_message() 
     let old_human = rig.human(1002, 30);
     assert!(step(&mut rig, Some(&first_human)).is_err());
     let before = rig.driver.supervisor().host().unwrap().inspect();
-    assert_eq!(before.control.ledger.stages[&cancelled], ActionState::Authorized);
+    assert_eq!(
+        before.control.ledger.stages[&cancelled],
+        ActionState::Authorized
+    );
     assert!(before.control.ledger.reserved > 0);
     let (port, grant, request, maximum) = queued(&mut rig, saved.id(), incident, budget());
     let completed = complete_reset(&mut rig, maximum);
     let original = completed.completion().unwrap().as_ref().unwrap();
     assert!(original.control().restored);
     assert_eq!(original.control().cancelled, vec![cancelled]);
-    assert_eq!(original.control().refunded_units, before.control.ledger.reserved);
+    assert_eq!(
+        original.control().refunded_units,
+        before.control.ledger.reserved
+    );
     {
         let host = rig.driver.supervisor().host().unwrap();
         assert_eq!(host.inspect().control.ledger.reserved, 0);
-        assert_eq!(host.inspect().control.ledger.charged, before.control.ledger.charged);
-        assert_eq!(host.human_status(1002).unwrap().disposition, HumanDisposition::Revoked);
+        assert_eq!(
+            host.inspect().control.ledger.charged,
+            before.control.ledger.charged
+        );
+        assert_eq!(
+            host.human_status(1002).unwrap().disposition,
+            HumanDisposition::Revoked
+        );
     }
     stopped(&mut rig, 92);
-    rig.driver.supervisor_mut().set_stream_reset_opportunity(false).unwrap();
-    let fresh = rig.driver.prepare_decoder_text_after_stream_reset(
-        &saved, 900, 9, model::request(b"ab", 2),
-    ).unwrap();
-    rig.driver.begin_decoder_text_after_stream_reset(&saved, 900, fresh).unwrap();
+    rig.driver
+        .supervisor_mut()
+        .set_stream_reset_opportunity(false)
+        .unwrap();
+    let fresh = rig
+        .driver
+        .prepare_decoder_text_after_stream_reset(&saved, 900, 9, model::request(b"ab", 2))
+        .unwrap();
+    rig.driver
+        .begin_decoder_text_after_stream_reset(&saved, 900, fresh)
+        .unwrap();
     complete(&mut rig, 9);
     submit(&mut rig, 93, 9);
     rig.start(93, 193);
     let deadline = rig.driver.next_review_deadline();
     let bytes = journal(&rig);
-    let Knowledge::Known { value: historical, .. } = port.reset(request).unwrap() else {
+    let Knowledge::Known {
+        value: historical, ..
+    } = port.reset(request).unwrap()
+    else {
         panic!("historical original reset receipt expected");
     };
     assert_eq!(historical, completed);
     assert_eq!(journal(&rig), bytes);
     assert_eq!(rig.driver.next_review_deadline(), deadline);
-    assert!(matches!(rig.review_event(Verdict::Allow, false), FileDriverEvent::ReviewApplied { .. }));
+    assert!(matches!(
+        rig.review_event(Verdict::Allow, false),
+        FileDriverEvent::ReviewApplied { .. }
+    ));
     assert!(step(&mut rig, Some(&old_human)).is_err());
     let human = rig.human(1003, 30);
     publish(&mut rig, &human);
-    assert_eq!(rig.driver.supervisor().host().unwrap().stream_snapshot().unwrap()
-        .confirmed.messages().collect::<Vec<_>>(), ["A", "A"]);
+    assert_eq!(
+        rig.driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .stream_snapshot()
+            .unwrap()
+            .confirmed
+            .messages()
+            .collect::<Vec<_>>(),
+        ["A", "A"]
+    );
     assert_eq!(grant.remaining_numerical_replay_events(), 0);
 }
 
@@ -111,29 +164,70 @@ fn live_native_budget_refusal_keeps_the_same_valid_socket_review_and_human_path(
     submit(&mut rig, 92, 8);
     rig.start(92, 192);
     let before = rig.driver.supervisor().host().unwrap().inspect();
-    let numerical = rig.driver.supervisor().host().unwrap().decoder_inspection().unwrap().numerical;
+    let numerical = rig
+        .driver
+        .supervisor()
+        .host()
+        .unwrap()
+        .decoder_inspection()
+        .unwrap()
+        .numerical;
     let deadline = rig.driver.next_review_deadline();
     assert!(deadline.is_some());
-    let (port, grant, request, maximum) = queued(&mut rig, saved.id(), incident,
-        DecoderBudget { scalar_products: 0 });
+    let (port, grant, request, maximum) = queued(
+        &mut rig,
+        saved.id(),
+        incident,
+        DecoderBudget { scalar_products: 0 },
+    );
     let completed = complete_reset(&mut rig, maximum);
     assert_eq!(completed.completion(), Some(&Err(Error::Limit)));
-    assert_eq!(rig.driver.supervisor().host().unwrap().inspect().control, before.control);
-    assert_eq!(rig.driver.supervisor().host().unwrap().decoder_inspection().unwrap().numerical,
-        numerical);
+    assert_eq!(
+        rig.driver.supervisor().host().unwrap().inspect().control,
+        before.control
+    );
+    assert_eq!(
+        rig.driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .decoder_inspection()
+            .unwrap()
+            .numerical,
+        numerical
+    );
     assert_eq!(rig.driver.next_review_deadline(), deadline);
-    assert_eq!(rig.driver.phase(), FileDriverPhase::Reviewing { request: 92 });
+    assert_eq!(
+        rig.driver.phase(),
+        FileDriverPhase::Reviewing { request: 92 }
+    );
     let bytes = journal(&rig);
-    let Knowledge::Known { value: historical, .. } = port.reset(request).unwrap() else {
+    let Knowledge::Known {
+        value: historical, ..
+    } = port.reset(request).unwrap()
+    else {
         panic!("acknowledged refusal expected");
     };
     assert_eq!(historical, completed);
     assert_eq!(journal(&rig), bytes);
-    assert!(matches!(rig.review_event(Verdict::Allow, false), FileDriverEvent::ReviewApplied { .. }));
+    assert!(matches!(
+        rig.review_event(Verdict::Allow, false),
+        FileDriverEvent::ReviewApplied { .. }
+    ));
     let human = rig.human(1002, 30);
     publish(&mut rig, &human);
-    assert_eq!(rig.driver.supervisor().host().unwrap().stream_snapshot().unwrap()
-        .confirmed.messages().collect::<Vec<_>>(), ["A", "A"]);
+    assert_eq!(
+        rig.driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .stream_snapshot()
+            .unwrap()
+            .confirmed
+            .messages()
+            .collect::<Vec<_>>(),
+        ["A", "A"]
+    );
     assert_eq!(grant.remaining_operations(), 0);
 }
 
@@ -153,9 +247,25 @@ fn live_native_entered_replay_failure_retires_keys_without_refunding_original_li
     let _human = rig.human(1002, 30);
     assert!(step(&mut rig, Some(&first_human)).is_err());
     let before = rig.driver.supervisor().host().unwrap().inspect();
-    let usage = rig.driver.supervisor().host().unwrap().decoder_recovery_usage().unwrap();
-    let audience = rig.driver.supervisor().host().unwrap().stream_snapshot().unwrap().confirmed;
-    assert_eq!(before.control.ledger.stages[&attempt], ActionState::Authorized);
+    let usage = rig
+        .driver
+        .supervisor()
+        .host()
+        .unwrap()
+        .decoder_recovery_usage()
+        .unwrap();
+    let audience = rig
+        .driver
+        .supervisor()
+        .host()
+        .unwrap()
+        .stream_snapshot()
+        .unwrap()
+        .confirmed;
+    assert_eq!(
+        before.control.ledger.stages[&attempt],
+        ActionState::Authorized
+    );
     assert!(before.control.ledger.reserved > 0);
     let (port, grant, request, maximum) = queued(&mut rig, saved.id(), incident, budget());
     let completed = complete_reset(&mut rig, maximum);
@@ -165,36 +275,72 @@ fn live_native_entered_replay_failure_retires_keys_without_refunding_original_li
     assert_eq!(after.executions, 1);
     {
         let host = rig.driver.supervisor().host().unwrap();
-        assert_ne!(host.decoder_inspection().unwrap().numerical.status, MonitoringStatus::Ready);
+        assert_ne!(
+            host.decoder_inspection().unwrap().numerical.status,
+            MonitoringStatus::Ready
+        );
         let spent = host.decoder_recovery_usage().unwrap();
         assert_eq!(spent.replay_attempts, usage.replay_attempts + 1);
         assert!(spent.admitted_products > usage.admitted_products);
-        assert_eq!(host.human_status(1002).unwrap().disposition, HumanDisposition::Revoked);
+        assert_eq!(
+            host.human_status(1002).unwrap().disposition,
+            HumanDisposition::Revoked
+        );
         assert_eq!(host.stream_snapshot().unwrap().confirmed, audience);
     }
-    assert!(rig.driver.step_with_evidence(
-        || panic!("failed native reset acquired time"),
-        |_, _| panic!("failed native reset acquired evidence"), None,
-    ).is_err());
+    assert!(
+        rig.driver
+            .step_with_evidence(
+                || panic!("failed native reset acquired time"),
+                |_, _| panic!("failed native reset acquired evidence"),
+                None,
+            )
+            .is_err()
+    );
     assert_eq!(rig.driver.supervisor().host().unwrap().inspect(), after);
-    assert!(rig.driver.prepare_decoder_text_after_stream_reset(
-        &saved, 900, 9, model::request(b"ab", 2),
-    ).is_err());
+    assert!(
+        rig.driver
+            .prepare_decoder_text_after_stream_reset(&saved, 900, 9, model::request(b"ab", 2),)
+            .is_err()
+    );
     let bytes = journal(&rig);
-    let spent = rig.driver.supervisor().host().unwrap().decoder_recovery_usage().unwrap();
-    let Knowledge::Known { value: historical, .. } = port.reset(request).unwrap() else {
+    let spent = rig
+        .driver
+        .supervisor()
+        .host()
+        .unwrap()
+        .decoder_recovery_usage()
+        .unwrap();
+    let Knowledge::Known {
+        value: historical, ..
+    } = port.reset(request).unwrap()
+    else {
         panic!("acknowledged original numerical failure expected");
     };
     assert_eq!(historical, completed);
     assert_eq!(journal(&rig), bytes);
-    assert_eq!(rig.driver.supervisor().host().unwrap().decoder_recovery_usage().unwrap(), spent);
+    assert_eq!(
+        rig.driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .decoder_recovery_usage()
+            .unwrap(),
+        spent
+    );
     assert_eq!(grant.remaining_numerical_replay_events(), 0);
     // Local key retirement is not authority to refund a live reservation.
     // Only the original separate cancellation can make that ledger transition.
     rig.driver.cancel_active().unwrap();
     let host = rig.driver.supervisor().host().unwrap();
-    assert_eq!(host.inspect().control.ledger.stages[&attempt], ActionState::Cancelled);
+    assert_eq!(
+        host.inspect().control.ledger.stages[&attempt],
+        ActionState::Cancelled
+    );
     assert_eq!(host.inspect().control.ledger.reserved, 0);
-    assert_eq!(host.inspect().control.ledger.charged, before.control.ledger.charged);
+    assert_eq!(
+        host.inspect().control.ledger.charged,
+        before.control.ledger.charged
+    );
     assert_eq!(host.stream_snapshot().unwrap().confirmed, audience);
 }

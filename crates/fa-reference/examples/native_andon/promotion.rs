@@ -4,7 +4,7 @@ mod transition;
 pub(super) use transition::{apply, report};
 
 #[cfg(test)]
-use super::{FileOversight, FileCredibilityUpdate, ElapsedTick};
+use super::{ElapsedTick, FileCredibilityUpdate, FileOversight};
 #[cfg(test)]
 use std::io::Write;
 #[cfg(test)]

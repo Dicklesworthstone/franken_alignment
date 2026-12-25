@@ -105,8 +105,7 @@ fn prepared_profile(root: &Root, published: usize, joint: bool) -> Original {
             let (reviewed, history) =
                 native::review_current(&mut config, loaded, &reviewer, driver, &limit);
             driver = reviewed;
-            let permit =
-                native::approve(&mut driver, &mut config, &reviewer, loaded.request);
+            let permit = native::approve(&mut driver, &mut config, &reviewer, loaded.request);
             native::publish(&mut driver, &mut config, &permit);
             assert!(executed(&mut wire, loaded.request));
             drop(history);

@@ -532,7 +532,10 @@ fn held_out_creation_admits_the_entire_first_image_before_claiming_the_store() {
         bounded.delivery.limits.bytes += 1;
         let (host, human) = create(&target, bounded.clone()).unwrap();
         assert_eq!(human.reviewer_id(), 77);
-        assert_eq!(host.journal_capacity().unwrap().ordinary_remaining().bytes, 0);
+        assert_eq!(
+            host.journal_capacity().unwrap().ordinary_remaining().bytes,
+            0
+        );
         let saved = FileOversight::read_joint_publication(&target, &bounded, selected).unwrap();
         assert_eq!(saved.policy, selected.joint);
         assert_eq!(saved.journal, host.inspect());

@@ -1047,7 +1047,8 @@ where
                         // fallback to unqualified weights. Historical retries skip it.
                         host.check_credibility().map_err(debug)?;
                     }
-                    if activated_now && driver.topology().is_some()
+                    if activated_now
+                        && driver.topology().is_some()
                         && topology::certify(
                             &mut driver,
                             &deadline,

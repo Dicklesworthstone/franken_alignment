@@ -184,10 +184,15 @@ impl TextDecoder {
     // its decoder. Grammar state therefore cannot escape into replay profiles
     // that bind only the original sampler. Prompt ingestion remains unchanged.
     pub(crate) fn install_native_verdict_grammar(&mut self, stops: &[u32]) -> Result<(), Error> {
-        if self.position() != 0 || self.sampled_draws() != 0 || self.status() != MonitoringStatus::Ready {
+        if self.position() != 0
+            || self.sampled_draws() != 0
+            || self.status() != MonitoringStatus::Ready
+        {
             return Err(Error::WrongState);
         }
-        if self.decoder.verdict_grammar.is_some() { return Err(Error::Duplicate); }
+        if self.decoder.verdict_grammar.is_some() {
+            return Err(Error::Duplicate);
+        }
         let grammar = super::super::verdict_grammar::VerdictGrammar::new(&self.tokenizer, stops)?;
         self.decoder.verdict_grammar = Some(grammar);
         Ok(())

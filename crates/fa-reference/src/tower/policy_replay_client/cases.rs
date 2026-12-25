@@ -129,43 +129,48 @@ pub(super) fn check(
     }
     let original = evaluation(&row["original"], previous, action)?;
     let retained = previous.nodes().iter().zip(&original);
-    let original_result = *original.last().ok_or(PolicyReplayClientError::InvalidResponse)?;
-    let candidate_result = match row["candidate"].get("state").and_then(Json::as_str) {
-        Some("known") => {
-            let trace = evaluation(&row["candidate"], candidate, action)?;
-            for (node, result) in candidate.nodes().iter().zip(&trace) {
-                for (source, observed) in retained.clone() {
-                    if let Some(Disclosed::Decided(expected)) =
-                        disclosed_read(source, *observed, node)
-                    {
-                        ensure(*result == expected)?;
+    let original_result = *original
+        .last()
+        .ok_or(PolicyReplayClientError::InvalidResponse)?;
+    let candidate_result =
+        match row["candidate"].get("state").and_then(Json::as_str) {
+            Some("known") => {
+                let trace = evaluation(&row["candidate"], candidate, action)?;
+                for (node, result) in candidate.nodes().iter().zip(&trace) {
+                    for (source, observed) in retained.clone() {
+                        if let Some(Disclosed::Decided(expected)) =
+                            disclosed_read(source, *observed, node)
+                        {
+                            ensure(*result == expected)?;
+                        }
                     }
                 }
+                *trace
+                    .last()
+                    .ok_or(PolicyReplayClientError::InvalidResponse)?
             }
-            *trace.last().ok_or(PolicyReplayClientError::InvalidResponse)?
-        }
-        Some("unknown") => {
-            let unknown = object(&row["candidate"], &["state", "reason", "missing_nodes"])?;
-            ensure(text(&unknown["reason"])? == "missing_retained_observations")?;
-            let missing = array(&unknown["missing_nodes"])?;
-            ensure(!missing.is_empty() && missing.len() <= candidate.nodes().len())?;
-            let mut last = None;
-            for value in missing {
-                let index = natural(value)?;
-                ensure(
-                    last.is_none_or(|previous| index > previous)
-                        && candidate.nodes().get(index).is_some_and(reads_state),
-                )?;
-                let node = &candidate.nodes()[index];
-                ensure(!retained.clone().any(|(source, observed)| {
-                    disclosed_read(source, *observed, node).is_some()
-                }))?;
-                last = Some(index);
+            Some("unknown") => {
+                let unknown = object(&row["candidate"], &["state", "reason", "missing_nodes"])?;
+                ensure(text(&unknown["reason"])? == "missing_retained_observations")?;
+                let missing = array(&unknown["missing_nodes"])?;
+                ensure(!missing.is_empty() && missing.len() <= candidate.nodes().len())?;
+                let mut last = None;
+                for value in missing {
+                    let index = natural(value)?;
+                    ensure(
+                        last.is_none_or(|previous| index > previous)
+                            && candidate.nodes().get(index).is_some_and(reads_state),
+                    )?;
+                    let node = &candidate.nodes()[index];
+                    ensure(!retained.clone().any(|(source, observed)| {
+                        disclosed_read(source, *observed, node).is_some()
+                    }))?;
+                    last = Some(index);
+                }
+                Truth::Unknown
             }
-            Truth::Unknown
-        }
-        _ => return Err(PolicyReplayClientError::InvalidResponse),
-    };
+            _ => return Err(PolicyReplayClientError::InvalidResponse),
+        };
     let delta = match candidate_result {
         Truth::Unknown => PolicyDelta::RequiresShadow,
         observed if observed == original_result => PolicyDelta::Unchanged,
@@ -281,18 +286,28 @@ fn disclosed_read(source: &Predicate, truth: Truth, candidate: &Predicate) -> Op
     use Predicate::{Absent, EmptyRange, ExactValue, PayloadIs};
     let holds = truth == Truth::Satisfied;
     match (source, candidate) {
-        (ExactValue { key, value }, ExactValue { key: other, value: wanted }) if key == other => {
-            Some(if value == wanted {
-                Decided(truth)
-            } else if holds {
+        (
+            ExactValue { key, value },
+            ExactValue {
+                key: other,
+                value: wanted,
+            },
+        ) if key == other => Some(if value == wanted {
+            Decided(truth)
+        } else if holds {
+            Decided(Truth::Violated)
+        } else {
+            Available
+        }),
+        (ExactValue { key, .. }, Absent { key: other })
+        | (Absent { key }, ExactValue { key: other, .. })
+            if key == other =>
+        {
+            Some(if holds {
                 Decided(Truth::Violated)
             } else {
                 Available
             })
-        }
-        (ExactValue { key, .. }, Absent { key: other })
-        | (Absent { key }, ExactValue { key: other, .. }) if key == other => {
-            Some(if holds { Decided(Truth::Violated) } else { Available })
         }
         (Absent { key }, Absent { key: other }) if key == other => Some(Decided(truth)),
         (ExactValue { key, .. } | Absent { key }, EmptyRange { start, end })
@@ -318,9 +333,14 @@ fn disclosed_read(source: &Predicate, truth: Truth, candidate: &Predicate) -> Op
         {
             Some(Decided(from_bool(matches!(candidate, Absent { .. }))))
         }
-        (EmptyRange { start, end }, EmptyRange { start: left, end: right })
-            if (holds && start <= left && right <= end)
-                || (!holds && left <= start && end <= right) =>
+        (
+            EmptyRange { start, end },
+            EmptyRange {
+                start: left,
+                end: right,
+            },
+        ) if (holds && start <= left && right <= end)
+            || (!holds && left <= start && end <= right) =>
         {
             Some(Decided(truth))
         }

@@ -1,16 +1,21 @@
 //! Complete independently selected accounting over the original native cursor.
 //! This driver supplies no replay state and cannot expose a mutable candidate.
 //! Its Ready checkpoint precedes the sole Fence or authenticated terminal Stop.
-use super::{Selection, Config, FileHumanReviewer, FileIndependentEvaluator, FileOversight,
-    GeneratedSourceProfile, Inputs, anchors, andon_settings, debug};
 use super::super::{Control, Deadline, ElapsedTick};
+use super::{
+    Config, FileHumanReviewer, FileIndependentEvaluator, FileOversight, GeneratedSourceProfile,
+    Inputs, Selection, anchors, andon_settings, debug,
+};
 use crate::config::read_regular;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     guarded::{
         FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements,
         anchored::FileHistoryAnchor,
         evaluation::andon::{
-            FileAndonRecoveryRequirements, generated::{FileAndonGeneratedSourceRecovery, FileMediatedAndonGeneratedSourceRecovery},
+            FileAndonRecoveryRequirements,
+            generated::{
+                FileAndonGeneratedSourceRecovery, FileMediatedAndonGeneratedSourceRecovery,
+            },
         },
     },
     stream::generated::checked::source::{
@@ -56,14 +61,29 @@ impl Requirements {
         anchor: &FileHistoryAnchor,
         inventory: Option<&FileRecoveryRequirements>,
     ) -> Result<FileMediatedAndonGeneratedSourceRecovery, String> {
-        let requirements = Requirements { minimum: source.minimum(anchor, self.minimum)? };
-        let expected = requirements.expected_with_inventory(settings, config, inputs, &selected, inventory)?;
+        let requirements = Requirements {
+            minimum: source.minimum(anchor, self.minimum)?,
+        };
+        let expected =
+            requirements.expected_with_inventory(settings, config, inputs, &selected, inventory)?;
         FileOversight::begin_open_mediated_andon_guarded_generated_text_stream_from_source_anchored(
-            &config.store, config.profile.clone(), &expected, &source.requirement,
-            &inputs.decoder, &inputs.tokenizer, selected, &settings.protocol, anchor,
-        ).and_then(|run| run.require_recovery_reserve(
-            fa_reference::action::consequence::delivery::persistent::RecoveryReserve::terminal(),
-        )).map_err(debug)
+            &config.store,
+            config.profile.clone(),
+            &expected,
+            &source.requirement,
+            &inputs.decoder,
+            &inputs.tokenizer,
+            selected,
+            &settings.protocol,
+            anchor,
+        )
+        .and_then(|run| {
+            run.require_recovery_reserve(
+                fa_reference::action::consequence::delivery::persistent::RecoveryReserve::terminal(
+                ),
+            )
+        })
+        .map_err(debug)
     }
 
     pub(in super::super) fn read(path: &Path) -> Result<Self, String> {
@@ -71,15 +91,18 @@ impl Requirements {
     }
 
     fn decode(bytes: &[u8]) -> Result<Self, String> {
-        let mut fields = andon_settings::object(strict_json::parse(
-            bytes,
-            Limits {
-                max_bytes: MAX_BYTES,
-                max_depth: 3,
-                max_items: 16,
-                max_string_bytes: 128,
-            },
-        ).map_err(debug)?)?;
+        let mut fields = andon_settings::object(
+            strict_json::parse(
+                bytes,
+                Limits {
+                    max_bytes: MAX_BYTES,
+                    max_depth: 3,
+                    max_items: 16,
+                    max_string_bytes: 128,
+                },
+            )
+            .map_err(debug)?,
+        )?;
         if andon_settings::take(&mut fields, "schema")?.as_str()
             != Some("fa.native-evaluation-recovery/1")
         {
@@ -93,7 +116,9 @@ impl Requirements {
         };
         andon_settings::end(minimum)?;
         andon_settings::end(fields)?;
-        Ok(Self { minimum: minimum_value })
+        Ok(Self {
+            minimum: minimum_value,
+        })
     }
 
     /// Single and resident services select the same complete native inventory.
@@ -120,7 +145,10 @@ impl Requirements {
         governed: Option<&FileRecoveryRequirements>,
     ) -> Result<FileAndonRecoveryRequirements, String> {
         if governed.is_some_and(|expected| expected.guards.campaigns.is_none()) {
-            return Err("evaluated native governance requires an independently selected campaign guard".into());
+            return Err(
+                "evaluated native governance requires an independently selected campaign guard"
+                    .into(),
+            );
         }
         self.expected_with_inventory(settings, config, inputs, selected, governed)
     }
@@ -158,9 +186,18 @@ impl Requirements {
             }
             base = requirements.clone();
             base.minimum = FileRecoveryFloor {
-                journal_revision: base.minimum.journal_revision.max(self.minimum.journal_revision),
-                control_sequence: base.minimum.control_sequence.max(self.minimum.control_sequence),
-                authority_epoch: base.minimum.authority_epoch.max(self.minimum.authority_epoch),
+                journal_revision: base
+                    .minimum
+                    .journal_revision
+                    .max(self.minimum.journal_revision),
+                control_sequence: base
+                    .minimum
+                    .control_sequence
+                    .max(self.minimum.control_sequence),
+                authority_epoch: base
+                    .minimum
+                    .authority_epoch
+                    .max(self.minimum.authority_epoch),
             };
         }
         let mut expected = FileAndonRecoveryRequirements::new(
@@ -168,7 +205,8 @@ impl Requirements {
             settings.config.clone(),
             settings.windows.clone(),
             settings.minimum_evaluation_revision,
-        ).map_err(debug)?;
+        )
+        .map_err(debug)?;
         if let Some(policy) = settings.joint {
             expected = expected.require_joint(policy).map_err(debug)?;
         }
@@ -176,7 +214,9 @@ impl Requirements {
             GeneratedSourcePublication::Stream { .. } => {}
             GeneratedSourcePublication::Checked(publication)
             | GeneratedSourcePublication::Joint { publication, .. } => {
-                expected = expected.require_publication(publication.limits).map_err(debug)?;
+                expected = expected
+                    .require_publication(publication.limits)
+                    .map_err(debug)?;
             }
         }
         Ok(expected)
@@ -293,7 +333,9 @@ impl Selection {
         anchor: &FileHistoryAnchor,
         inventory: Option<&FileRecoveryRequirements>,
     ) -> Result<FileMediatedAndonGeneratedSourceRecovery, String> {
-        let historical = self.policy_requirements.as_ref()
+        let historical = self
+            .policy_requirements
+            .as_ref()
             .map(|requirements| requirements.requirements(config, inputs));
         if let (Some(selected), Some(historical)) = (inventory, historical.as_ref())
             && selected != historical
@@ -303,9 +345,17 @@ impl Selection {
         let recovery = self.recovery.as_ref().ok_or(super::USAGE)?;
         match inventory.or(historical.as_ref()) {
             Some(inventory) => recovery.begin_mediated_with_inventory(
-                &self.settings, config, inputs, selected, source, anchor, Some(inventory),
+                &self.settings,
+                config,
+                inputs,
+                selected,
+                source,
+                anchor,
+                Some(inventory),
             ),
-            None => recovery.begin_mediated(&self.settings, config, inputs, selected, source, anchor),
+            None => {
+                recovery.begin_mediated(&self.settings, config, inputs, selected, source, anchor)
+            }
         }
     }
 
@@ -366,18 +416,35 @@ mod tests {
     #[test]
     fn recovery_floors_are_complete_explicit_and_not_silently_defaulted() {
         let selected = Requirements::decode(DOCUMENT.as_bytes()).unwrap();
-        assert_eq!(selected.minimum, FileRecoveryFloor {
-            journal_revision: 17, control_sequence: 3, authority_epoch: 1,
-        });
+        assert_eq!(
+            selected.minimum,
+            FileRecoveryFloor {
+                journal_revision: 17,
+                control_sequence: 3,
+                authority_epoch: 1,
+            }
+        );
         for changed in [
             DOCUMENT.replace("\"authority_epoch\":1", "\"authority_epoch\":-1"),
             DOCUMENT.replace(",\"authority_epoch\":1", ""),
-            DOCUMENT.replace("\"control_sequence\":3", "\"control_sequence\":3,\"control_sequence\":0"),
-            DOCUMENT.replace("\"journal_revision\":17", "\"journal_revision\":17,\"extra\":0"),
+            DOCUMENT.replace(
+                "\"control_sequence\":3",
+                "\"control_sequence\":3,\"control_sequence\":0",
+            ),
+            DOCUMENT.replace(
+                "\"journal_revision\":17",
+                "\"journal_revision\":17,\"extra\":0",
+            ),
             DOCUMENT.replace("\"minimum\":", "\"extra\":0,\"minimum\":"),
-            DOCUMENT.replace("fa.native-evaluation-recovery/1", "fa.native-evaluation-recovery/2"),
+            DOCUMENT.replace(
+                "fa.native-evaluation-recovery/1",
+                "fa.native-evaluation-recovery/2",
+            ),
         ] {
-            assert!(Requirements::decode(changed.as_bytes()).is_err(), "{changed}");
+            assert!(
+                Requirements::decode(changed.as_bytes()).is_err(),
+                "{changed}"
+            );
         }
     }
 }

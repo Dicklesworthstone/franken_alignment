@@ -194,7 +194,9 @@ impl ForecastInput {
         // Precision is a bound on the original raw source's acquisition, not
         // an alternate probability table or permission for an exact fallback.
         let consistency = match progressive {
-            Some(policy) => consistency.with_progressive_forecast(policy).map_err(debug)?,
+            Some(policy) => consistency
+                .with_progressive_forecast(policy)
+                .map_err(debug)?,
             None => consistency,
         };
         // The native policy is fixed before the original learned Enable.
@@ -236,8 +238,17 @@ impl ForecastInput {
             ),
             _ => return Err("incomplete learned forecast source contract".into()),
         };
-        Ok(Self { identity, layer, side, profile, dimensions, stream, publication, required,
-            owned_prompt_reset })
+        Ok(Self {
+            identity,
+            layer,
+            side,
+            profile,
+            dimensions,
+            stream,
+            publication,
+            required,
+            owned_prompt_reset,
+        })
     }
 
     /// Compare the explicit registration against the contracts installed by the
@@ -276,7 +287,10 @@ impl ForecastInput {
                 "forecast source profile or dimensions do not match the original model tap".into(),
             );
         }
-        Ok(BoundForecast { required: self.required, owned_prompt_reset: self.owned_prompt_reset })
+        Ok(BoundForecast {
+            required: self.required,
+            owned_prompt_reset: self.owned_prompt_reset,
+        })
     }
 }
 
@@ -291,12 +305,23 @@ impl BoundForecast {
     /// the independently selected reset recipe. Legacy input keeps its bytes.
     pub(super) fn pin(self, generation: FileLearnedConfig) -> Result<FileLearnedConfig, String> {
         let generation = match self.required {
-            RequiredForecast::Raw(predictor) => generation.with_required_pre_output_forecast(predictor),
-            RequiredForecast::Owned(predictor) => generation.with_required_owned_pre_output_forecast(predictor),
-        }.map_err(debug)?.with_forecast_text_stream_continuation().map_err(debug)?;
+            RequiredForecast::Raw(predictor) => {
+                generation.with_required_pre_output_forecast(predictor)
+            }
+            RequiredForecast::Owned(predictor) => {
+                generation.with_required_owned_pre_output_forecast(predictor)
+            }
+        }
+        .map_err(debug)?
+        .with_forecast_text_stream_continuation()
+        .map_err(debug)?;
         if self.owned_prompt_reset {
-            generation.with_owned_forecast_stream_restart_audit().map_err(debug)
-        } else { Ok(generation) }
+            generation
+                .with_owned_forecast_stream_restart_audit()
+                .map_err(debug)
+        } else {
+            Ok(generation)
+        }
     }
 }
 
@@ -325,10 +350,13 @@ fn policy_domain(value: Json) -> Result<Option<ConsistencyPolicyDomain>, String>
             if policies.len() > MAX_CONSISTENCY_POLICIES {
                 return Err("forecast policy domain exceeds the native policy limit".into());
             }
-            let policies = policies.into_iter()
+            let policies = policies
+                .into_iter()
                 .map(crate::config::policy_from_json)
                 .collect::<Result<Vec<_>, _>>()?;
-            ConsistencyPolicyDomain::new(policies).map(Some).map_err(debug)
+            ConsistencyPolicyDomain::new(policies)
+                .map(Some)
+                .map_err(debug)
         }
         _ => Err("forecast policy_domain must be null or an array of complete policies".into()),
     }

@@ -16,7 +16,10 @@ fn known(result: FileHoldDiagnosisResult) -> FileHoldDiagnosis {
     assert_eq!(value.basis(), basis);
     assert_eq!(value.predicates().len(), 10);
     for row in value.predicates() {
-        if let Knowledge::Known { basis: row_basis, .. } = row.satisfied() {
+        if let Knowledge::Known {
+            basis: row_basis, ..
+        } = row.satisfied()
+        {
             assert_eq!(*row_basis, basis);
         }
     }
@@ -74,8 +77,11 @@ fn hold_diagnosis_cannot_transfer_to_an_equal_scope_owner_in_the_same_gateway() 
     let replacement_root = Root::new();
     let mut host = owner(&root);
     let mut replacement = owner(&replacement_root);
-    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot()).unwrap();
-    replacement.submit_request(replacement.revision(), 701, spec(b"blocked"), snapshot()).unwrap();
+    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot())
+        .unwrap();
+    replacement
+        .submit_request(replacement.revision(), 701, spec(b"blocked"), snapshot())
+        .unwrap();
     assert_eq!(host.revision(), replacement.revision());
     let (_, mut supervisor) = host.into_actor_gateway();
     let (port, grant) = supervisor.hold_diagnosis_port(4).unwrap();
@@ -131,13 +137,22 @@ fn live_cut_preserves_source_work_and_an_unused_real_admission_snapshot() {
     assert_eq!(supervisor.host().unwrap().inspect(), before);
     assert_eq!(root.files(), files);
     assert_eq!(grant.remaining_queries(), 1);
-    for secret in ["unselected private source", "private helper input", "approve?"] {
+    for secret in [
+        "unselected private source",
+        "private helper input",
+        "approve?",
+    ] {
         assert!(!format!("{value:?}").contains(secret));
     }
     // A real subsequent admission consumes the snapshot left untouched by diagnosis.
     actor.submit(702, &proposal(b"ok")).unwrap();
     assert!(matches!(
-        supervisor.host().unwrap().request_status(702).unwrap().disposition,
+        supervisor
+            .host()
+            .unwrap()
+            .request_status(702)
+            .unwrap()
+            .disposition,
         FileRequestDisposition::Admitted { attempt: 2, .. }
     ));
     assert_eq!(source.status().read_attempts, reads);
@@ -162,7 +177,10 @@ fn actual_authorization_changes_predicates_without_changing_request_generation()
     let files = root.files();
     let after = known(port.clone().why_held(701));
     assert_eq!(after.stage(), ActionState::Authorized);
-    assert_eq!(after.basis().request_generation, before.basis().request_generation);
+    assert_eq!(
+        after.basis().request_generation,
+        before.basis().request_generation
+    );
     assert!(after.basis().journal_revision > before.basis().journal_revision);
     assert_eq!(after.basis().journal_revision, inspection.revision);
     assert_eq!(inspection.control.ledger.reserved, 8);
@@ -232,7 +250,8 @@ fn exact_request_mapping_never_substitutes_a_direct_or_unadmitted_attempt() {
     invalid_target.target.as_mut().unwrap().expected_version = 2;
     assert!(matches!(
         host.submit_request(host.revision(), 903, invalid_target, snapshot())
-            .unwrap().disposition,
+            .unwrap()
+            .disposition,
         FileRequestDisposition::NotAdmitted(_)
     ));
     let (_, supervisor) = host.into_actor_gateway();
@@ -279,9 +298,16 @@ fn policy_change_and_stop_advance_the_cut_without_rewriting_the_old_report() {
         host.replace_policy(revision, &update).unwrap();
     }
     let changed = known(port.why_held(701));
-    assert_eq!(changed.proposal_policy_epoch(), original.proposal_policy_epoch());
+    assert_eq!(
+        changed.proposal_policy_epoch(),
+        original.proposal_policy_epoch()
+    );
     assert!(changed.current_policy_epoch() > original.current_policy_epoch());
-    recorded(&changed, FileHoldCondition::RecordedPolicyEpochMatches, false);
+    recorded(
+        &changed,
+        FileHoldCondition::RecordedPolicyEpochMatches,
+        false,
+    );
     {
         let mut host = supervisor.host_mut().unwrap();
         let inspection = host.inspect();
@@ -306,7 +332,11 @@ fn policy_change_and_stop_advance_the_cut_without_rewriting_the_old_report() {
     );
     recorded(&stopped, FileHoldCondition::RecordedStageAuthorized, false);
     recorded(&original, FileHoldCondition::RecordedAdmissionOpen, true);
-    recorded(&original, FileHoldCondition::RecordedPolicyEpochMatches, true);
+    recorded(
+        &original,
+        FileHoldCondition::RecordedPolicyEpochMatches,
+        true,
+    );
     assert_eq!(supervisor.host().unwrap().inspect(), inspection);
     assert_eq!(root.files(), files);
 }
@@ -323,7 +353,10 @@ fn dispatched_unknown_and_irrecoverable_liabilities_remain_charged() {
     let dispatched = known(port.why_held(701));
     assert_eq!(dispatched.stage(), ActionState::Dispatching);
     recorded(&dispatched, FileHoldCondition::DispatchNotRecorded, false);
-    assert_eq!(supervisor.host().unwrap().inspect().control.ledger.charged, 8);
+    assert_eq!(
+        supervisor.host().unwrap().inspect().control.ledger.charged,
+        8
+    );
     {
         let mut host = supervisor.host_mut().unwrap();
         let inspection = host.inspect();
@@ -340,7 +373,10 @@ fn dispatched_unknown_and_irrecoverable_liabilities_remain_charged() {
     let unresolved = known(port.why_held(701));
     assert_eq!(unresolved.stage(), ActionState::Unknown);
     recorded(&unresolved, FileHoldCondition::DispatchNotRecorded, false);
-    assert_eq!(supervisor.host().unwrap().inspect().control.ledger.charged, 8);
+    assert_eq!(
+        supervisor.host().unwrap().inspect().control.ledger.charged,
+        8
+    );
     {
         let mut host = supervisor.host_mut().unwrap();
         let inspection = host.inspect();
@@ -360,7 +396,11 @@ fn dispatched_unknown_and_irrecoverable_liabilities_remain_charged() {
     let abandoned = known(port.why_held(701));
     assert_eq!(abandoned.stage(), ActionState::IrrecoverablyUnknown);
     recorded(&abandoned, FileHoldCondition::DispatchNotRecorded, false);
-    recorded(&abandoned, FileHoldCondition::RecordedStageAuthorized, false);
+    recorded(
+        &abandoned,
+        FileHoldCondition::RecordedStageAuthorized,
+        false,
+    );
     assert_eq!(inspection.control.ledger.charged, 8);
     assert_eq!(supervisor.host().unwrap().inspect(), inspection);
     assert_eq!(root.files(), files);
@@ -388,11 +428,19 @@ fn actual_confirmed_publication_and_cancelled_request_remain_terminal() {
     let files = root.files();
     let confirmed = known(port.why_held(701));
     assert_eq!(confirmed.stage(), ActionState::Confirmed);
-    recorded(&confirmed, FileHoldCondition::RecordedStageAuthorized, false);
+    recorded(
+        &confirmed,
+        FileHoldCondition::RecordedStageAuthorized,
+        false,
+    );
     recorded(&confirmed, FileHoldCondition::DispatchNotRecorded, false);
     let cancelled = known(port.why_held(702));
     assert_eq!(cancelled.stage(), ActionState::Cancelled);
-    recorded(&cancelled, FileHoldCondition::RecordedStageAuthorized, false);
+    recorded(
+        &cancelled,
+        FileHoldCondition::RecordedStageAuthorized,
+        false,
+    );
     recorded(&cancelled, FileHoldCondition::DispatchNotRecorded, true);
     assert_eq!(inspection.executions, 1);
     assert_eq!(inspection.payload, b"ok");

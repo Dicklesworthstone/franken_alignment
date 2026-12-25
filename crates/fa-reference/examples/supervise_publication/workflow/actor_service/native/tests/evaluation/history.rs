@@ -228,8 +228,13 @@ fn reviewing_at(
 /// Seed each retained case through actual source admission, monitored generation,
 /// helper processes, actor transport and (unless held) independent human review.
 /// The optional second invocation is the existing exact Finish path.
-fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: bool,
-    publication: Option<&PublicationProfile>) -> Original {
+fn seed_release(
+    root: &Root,
+    previous: Option<Original>,
+    hold: bool,
+    mediated: bool,
+    publication: Option<&PublicationProfile>,
+) -> Original {
     let finishing = previous.is_some();
     let request = if finishing { 92 } else { 91 };
     let mode = if finishing {
@@ -259,10 +264,17 @@ fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: b
             (config, native, accounting, arguments)
         }
     };
-    if mediated { config.profile.delivery.total = 4096; }
+    if mediated {
+        config.profile.delivery.total = 4096;
+    }
     let epoch = if finishing && mediated {
-        topology_tests::checkpoint(root, 1).minimum().authority_epoch + 3
-    } else { u64::from(finishing) };
+        topology_tests::checkpoint(root, 1)
+            .minimum()
+            .authority_epoch
+            + 3
+    } else {
+        u64::from(finishing)
+    };
     if finishing {
         config.programs = native_programs_at_epoch(root, epoch);
     }
@@ -282,7 +294,11 @@ fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: b
     let anchor = if mediated {
         root.0.join(format!("history-{cut}.bin"))
     } else {
-        root.0.join(if finishing { "finish.anchor" } else { "message.anchor" })
+        root.0.join(if finishing {
+            "finish.anchor"
+        } else {
+            "message.anchor"
+        })
     };
     replace_output(&mut arguments, &anchor);
     let (mut actor, reviewer) = profiles(root, &config);
@@ -312,8 +328,11 @@ fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: b
         sender: Some(sender),
     };
     let topology = mediated.then(|| {
-        let path = if finishing { topology_tests::recovery_profile(root, 1, 2, 2, true) }
-            else { topology_tests::creation(root) };
+        let path = if finishing {
+            topology_tests::recovery_profile(root, 1, 2, 2, true)
+        } else {
+            topology_tests::creation(root)
+        };
         topology::Selection::read(&config, &path, finishing, Some(&history), publication).unwrap()
     });
     let result = serve_lifecycle_with_topology(
@@ -336,7 +355,8 @@ fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: b
             history: Some(&history),
             evaluation: Some(&evaluation),
         },
-        topology.as_ref(), crate::workflow::clock,
+        topology.as_ref(),
+        crate::workflow::clock,
         &mut output,
     );
     assert!(result.is_ok(), "original seed release failed: {result:?}");
@@ -371,7 +391,9 @@ fn seed_release(root: &Root, previous: Option<Original>, hold: bool, mediated: b
     assert!(!evaluation.peer.socket_path().exists());
     assert_eq!(archive::load(&anchor).unwrap().revision(), before.revision);
     let mut config = configured(root);
-    if mediated { config.profile.delivery.total = 4096; }
+    if mediated {
+        config.profile.delivery.total = 4096;
+    }
     config.programs.clear();
     let native = recipe::load(
         &root.0.join("recipe.json"),
@@ -417,12 +439,14 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
         let root = Root::new();
         let witness = fallback.map(|fallback| {
             let config = configured(&root);
-            let (_, producer) = checked_tests::publication_at(
-                &root, &config, fallback, crate::workflow::clock(),
-            );
+            let (_, producer) =
+                checked_tests::publication_at(&root, &config, fallback, crate::workflow::clock());
             let document = checked_tests::profile_json(&root, &config, fallback)
                 .replace(r#""max_age_ms":5000"#, r#""max_age_ms":120000"#);
-            (PublicationProfile::decode(document.as_bytes()).unwrap(), producer)
+            (
+                PublicationProfile::decode(document.as_bytes()).unwrap(),
+                producer,
+            )
         });
         let publication = witness.as_ref().map(|(publication, _)| publication);
         let mut original = seed_release(&root, None, hold, mediated, publication);
@@ -434,7 +458,10 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
         let mut arguments = historical_args(&root, &original, child.0.id(), select_finish);
         let cut = if completed_finish { 2 } else { 1 };
         if mediated {
-            replace_output(&mut arguments, &root.0.join(format!("history-{}.bin", cut + 1)));
+            replace_output(
+                &mut arguments,
+                &root.0.join(format!("history-{}.bin", cut + 1)),
+            );
             let path = topology_tests::recovery_profile(&root, cut, cut + 1, cut + 1, false);
             arguments.extend(["--topology-profile".into(), path.display().to_string()]);
         }
@@ -442,7 +469,8 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
         let (mut actor, reviewer) = profiles(&root, &original.config);
         actor.request = request;
         let (evaluation, history) = admit(&original.config, &actor, &reviewer, &arguments, true);
-        let selected = bootstrap::selection(&original.config, &original.native, publication).unwrap();
+        let selected =
+            bootstrap::selection(&original.config, &original.native, publication).unwrap();
         let expected = evaluation
             .recovery_requirements(&original.config, &original.native, &selected)
             .unwrap();
@@ -454,9 +482,10 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
         let before =
             FileOversight::read_decoder_text_progress(&store, &profile, &decoder, &tokenizer, 7)
                 .unwrap();
-        let topology = source_profile.map(|path| topology::Selection::read(
-            &original.config, &path, true, Some(&history), publication,
-        ).unwrap());
+        let topology = source_profile.map(|path| {
+            topology::Selection::read(&original.config, &path, true, Some(&history), publication)
+                .unwrap()
+        });
         let old_archive = fs::read(&original.anchor).unwrap();
         let old_case = read_json(&root.0.join(if select_finish {
             "seed-finish.case.json"
@@ -543,10 +572,20 @@ fn historical_native_message_hold_and_finish_keep_exact_work_and_account_delayed
             before.publication.control.ledger.reserved
         );
         if mediated {
-            assert_eq!(after.publication.control.ledger.epoch, topology_tests::checkpoint(&root, cut + 1).minimum().authority_epoch);
-            assert!(after.publication.control.ledger.epoch > before.publication.control.ledger.epoch);
+            assert_eq!(
+                after.publication.control.ledger.epoch,
+                topology_tests::checkpoint(&root, cut + 1)
+                    .minimum()
+                    .authority_epoch
+            );
+            assert!(
+                after.publication.control.ledger.epoch > before.publication.control.ledger.epoch
+            );
         } else {
-            assert_eq!(after.publication.control.ledger.epoch, before.publication.control.ledger.epoch + 1);
+            assert_eq!(
+                after.publication.control.ledger.epoch,
+                before.publication.control.ledger.epoch + 1
+            );
         }
         assert_eq!(after.publication.revision, before.publication.revision + 3);
         assert_eq!(retained.revision(), after.publication.revision);
@@ -890,31 +929,46 @@ fn historical_topology_selects_recorded_work_before_fence_and_retains_stop_at_re
         let (actor, reviewer) = profiles(&root, &original.config);
         let (evaluation, history) = admit(&original.config, &actor, &reviewer, &arguments, true);
         let path = topology_tests::recovery_profile(&root, 1, 2, 2, false);
-        let topology = topology::Selection::read(&original.config, &path, true, Some(&history), None).unwrap();
+        let topology =
+            topology::Selection::read(&original.config, &path, true, Some(&history), None).unwrap();
         fs::remove_file(original.config.source.path()).unwrap();
         let canonical = original.config.store.join("delivery.bin");
         let before = fs::read(&canonical).unwrap();
         let total = usize::try_from(original.before.revision).unwrap();
         let mut calls = 0;
         let mut client = None;
-        let error = evaluation.serve_history(
-            original.config, (&actor, &reviewer), original.native, None, &history, Some(&topology), None,
-            || {
-                if calls == total + 2 && stop {
-                    client = Some(recovery::stopping(&reviewer));
-                }
-                calls += 1;
-                assert!(!actor.socket.exists());
-                assert!(!reviewer.socket(91).exists());
-                assert!(!evaluation.peer.socket_path().exists());
-                ElapsedTick(1001)
-            },
-        ).unwrap_err();
+        let error = evaluation
+            .serve_history(
+                original.config,
+                (&actor, &reviewer),
+                original.native,
+                None,
+                &history,
+                Some(&topology),
+                None,
+                || {
+                    if calls == total + 2 && stop {
+                        client = Some(recovery::stopping(&reviewer));
+                    }
+                    calls += 1;
+                    assert!(!actor.socket.exists());
+                    assert!(!reviewer.socket(91).exists());
+                    assert!(!evaluation.peer.socket_path().exists());
+                    ElapsedTick(1001)
+                },
+            )
+            .unwrap_err();
         if stop {
-            assert!(error.starts_with("native admission Stop acknowledged"), "{error}");
+            assert!(
+                error.starts_with("native admission Stop acknowledged"),
+                "{error}"
+            );
             assert!(client.unwrap().join().unwrap().acknowledged());
             let stopped = topology_tests::checkpoint(&root, 2);
-            assert_eq!(stopped.history_anchor().revision(), previous.history_anchor().revision() + 2);
+            assert_eq!(
+                stopped.history_anchor().revision(),
+                previous.history_anchor().revision() + 2
+            );
             assert_eq!(stopped.work(), previous.work());
             assert_eq!(stopped.last_operation(), previous.last_operation());
             assert!(!stopped.available());

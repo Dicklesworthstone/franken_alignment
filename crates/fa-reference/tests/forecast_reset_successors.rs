@@ -2,15 +2,15 @@
 //! The tiny model and neutral probability table are controls, not calibration.
 #![cfg(unix)]
 
+#[path = "mediated_predictive_learned_recovery/native_fixture.rs"]
+mod native_fixture;
 #[path = "support/learned_text_model.rs"]
 #[allow(dead_code)]
 mod numerical;
-#[path = "forecast_reset_successors/support.rs"]
-mod support;
-#[path = "mediated_predictive_learned_recovery/native_fixture.rs"]
-mod native_fixture;
 #[path = "forecast_reset_successors/restart_audit.rs"]
 mod restart_audit;
+#[path = "forecast_reset_successors/support.rs"]
+mod support;
 use support::*;
 
 use fa_reference::action::consequence::activation::{

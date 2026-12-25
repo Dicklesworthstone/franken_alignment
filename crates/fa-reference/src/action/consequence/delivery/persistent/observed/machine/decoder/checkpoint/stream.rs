@@ -1,8 +1,9 @@
 //! Pair an ORIGINAL native numerical capture with its confirmed audience cut.
 //! Only original TextMessage provenance can supply the generation identity.
-use super::{CheckpointRequest, FileDecoderCheckpointInfo, HostedCheckpointHandle, Machine, Writer};
+use super::{
+    CheckpointRequest, FileDecoderCheckpointInfo, HostedCheckpointHandle, Machine, Writer,
+};
 use crate::Error;
-use crate::action::{ActionState, ResolvedTarget};
 use crate::action::consequence::activation::monitor::decoder::MonitoringStatus;
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::GenerationFinish;
 use crate::action::consequence::delivery::EndpointOutcome;
@@ -13,6 +14,7 @@ use crate::action::consequence::delivery::persistent::requests::FileRequestDispo
 use crate::action::consequence::delivery::stream::{ReleaseFrame, StreamView};
 use crate::action::consequence::gate::containment::MAX_RETAINED_STATE_BYTES;
 use crate::action::consequence::oversight::decoder_host::HostedDecoderInspection;
+use crate::action::{ActionState, ResolvedTarget};
 use std::rc::Rc;
 
 pub(super) struct StreamCapture {
@@ -184,7 +186,16 @@ impl Machine {
             .expect("checked native decoder")
             .checkpoints
             .stream_captures
-            .insert(id, StreamCapture { info, native, source, target, view });
+            .insert(
+                id,
+                StreamCapture {
+                    info,
+                    native,
+                    source,
+                    target,
+                    view,
+                },
+            );
         self.check_decoder_checkpoint_retention()
     }
 
@@ -196,7 +207,8 @@ impl Machine {
             .stream_captures
             .values()
             .try_fold(0_usize, |sum, capture| {
-                sum.checked_add(capture.retained_bytes()?).ok_or(Error::Limit)
+                sum.checked_add(capture.retained_bytes()?)
+                    .ok_or(Error::Limit)
             })
     }
 
@@ -228,7 +240,8 @@ impl Machine {
             return Err(Error::Stale);
         }
         let (source, target, view) = self.decoder_stream_audience(saved.source.request)?;
-        if source.as_ref() != saved.source.as_ref() || target != saved.target || view != saved.view {
+        if source.as_ref() != saved.source.as_ref() || target != saved.target || view != saved.view
+        {
             return Err(Error::Binding);
         }
         Ok(())
@@ -264,7 +277,10 @@ impl Machine {
         }
         if current.sequence != receipt.control.sequence
             || current.ledger.epoch
-                != control.expected_authority_epoch.checked_add(1).ok_or(Error::Overflow)?
+                != control
+                    .expected_authority_epoch
+                    .checked_add(1)
+                    .ok_or(Error::Overflow)?
         {
             return Err(Error::Stale);
         }

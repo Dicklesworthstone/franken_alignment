@@ -1179,7 +1179,9 @@ impl Settings {
         if let Some(selected) = &self.topology_control {
             selected.validate()?;
             if self.stream_reset.is_some() {
-                return Err("one live opportunity cannot select both reset and topology control".into());
+                return Err(
+                    "one live opportunity cannot select both reset and topology control".into(),
+                );
             }
         }
         if let Some(selected) = &self.fence {
@@ -1221,8 +1223,14 @@ impl Settings {
     /// Only the explicitly selected fresh-reset native lifecycle can consume
     /// this grant. Ordinary generation must not silently install a reset window.
     pub(crate) fn check_generated_stream_reset_operator(&self) -> Result<(), String> {
-        if self.stream_reset.as_ref().is_none_or(|selected| !selected.is_native()) {
-            return Err("native stream reset requires its explicit native checkpoint and budget".into());
+        if self
+            .stream_reset
+            .as_ref()
+            .is_none_or(|selected| !selected.is_native())
+        {
+            return Err(
+                "native stream reset requires its explicit native checkpoint and budget".into(),
+            );
         }
         self.check_numerical_operator_selected("native stream reset", false, false)
     }
@@ -1230,7 +1238,8 @@ impl Settings {
     /// Original-source control has its own finite grant. Selecting it does not
     /// select a policy campaign or pay for an unrelated promotion authority.
     pub(crate) fn check_generated_topology_operator(&self) -> Result<(), String> {
-        self.topology_control.as_ref()
+        self.topology_control
+            .as_ref()
             .ok_or("native topology control requires an explicitly selected opportunity")?;
         self.check_numerical_operator_selected("native text", false, true)
     }
@@ -1254,13 +1263,17 @@ impl Settings {
     /// Creation selects draw zero; anchored confirmed-Message recovery checks
     /// its exact retained boundary before source work and live role startup.
     pub(crate) fn check_governed_generated_topology_operator(&self) -> Result<(), String> {
-        self.topology_control.as_ref()
+        self.topology_control
+            .as_ref()
             .ok_or("native topology control requires an explicitly selected opportunity")?;
-        if self.policy_promotion.as_ref()
+        if self
+            .policy_promotion
+            .as_ref()
             .is_none_or(|selected| selected.numerical_replay_events.is_none())
         {
             return Err(
-                "governed native topology control requires an explicit numerical promotion budget".into(),
+                "governed native topology control requires an explicit numerical promotion budget"
+                    .into(),
             );
         }
         self.check_numerical_operator_selected("native text", true, true)
@@ -1278,7 +1291,9 @@ impl Settings {
     ) -> Result<(), String> {
         self.validate()?;
         if self.topology_control.is_some() && !topology_selected {
-            return Err("live topology control requires an explicitly selected learned owner".into());
+            return Err(
+                "live topology control requires an explicitly selected learned owner".into(),
+            );
         }
         if let Some(selected) = &self.stream_reset {
             if !((profile == "learned" && !selected.is_native())
@@ -1394,7 +1409,10 @@ impl Settings {
     pub(super) fn check_ordinary_operator(&self) -> Result<(), String> {
         self.validate()?;
         if self.stream_reset.is_some() {
-            return Err("live stream reset requires an explicitly selected learned generation checkpoint".into());
+            return Err(
+                "live stream reset requires an explicitly selected learned generation checkpoint"
+                    .into(),
+            );
         }
         if self.topology_control.is_some() {
             return Err("live topology control requires an explicitly selected learned generation opportunity".into());

@@ -236,22 +236,36 @@ fn decode_arguments(verb: Verb, value: &Json) -> DecodeResult<ReadArguments> {
                 return Err(TowerDecodingError::MalformedRequest);
             }
             let pin = object(field(args, "expected")?)?;
-            fields(pin, &["graph_generation", "inventory_generation", "authority_epoch"])?;
+            fields(
+                pin,
+                &[
+                    "graph_generation",
+                    "inventory_generation",
+                    "authority_epoch",
+                ],
+            )?;
             let expected = crate::action::consequence::delivery::persistent::requests::actor::FileMediationVerificationPin {
                 graph_generation: decimal(pin, "graph_generation")?,
                 inventory_generation: decimal(pin, "inventory_generation")?,
                 authority_epoch: decimal(pin, "authority_epoch")?,
             };
             let selected = field(args, "enforcers")?
-                .as_array().ok_or(TowerDecodingError::MalformedRequest)?;
+                .as_array()
+                .ok_or(TowerDecodingError::MalformedRequest)?;
             if selected.len() > crate::action::consequence::mediation::MAX_CUT_NODES {
                 return Err(TowerDecodingError::Capacity);
             }
-            let enforcers = selected.iter().map(|value| {
-                decimal_text(value.as_str().ok_or(TowerDecodingError::MalformedRequest)?)
-            }).collect::<DecodeResult<Vec<_>>>()?;
+            let enforcers = selected
+                .iter()
+                .map(|value| {
+                    decimal_text(value.as_str().ok_or(TowerDecodingError::MalformedRequest)?)
+                })
+                .collect::<DecodeResult<Vec<_>>>()?;
             validate_mediation_verification(expected, &enforcers)?;
-            Ok(ReadArguments::MediationVerification { expected, enforcers })
+            Ok(ReadArguments::MediationVerification {
+                expected,
+                enforcers,
+            })
         }
         Verb::Explain => {
             fields(args, &["round"])?;
@@ -292,14 +306,23 @@ fn decode_arguments(verb: Verb, value: &Json) -> DecodeResult<ReadArguments> {
                 };
             }
             if args.contains_key("action") {
-                if matches!(text(args, "action")?, "topology_refresh" | "topology_rebind") {
+                if matches!(
+                    text(args, "action")?,
+                    "topology_refresh" | "topology_rebind"
+                ) {
                     let action = topology_control::decode_action(args, "action")?;
                     if matches!(action, crate::action::consequence::delivery::persistent::requests::actor::FileTopologyAction::Refresh) {
                         fields(args, &["action", "operation"])?;
                     } else { fields(args, &["action", "operation", "selection"])?; }
-                    return Ok(ReadArguments::TopologyNext { operation: decimal(args, "operation")?, action });
+                    return Ok(ReadArguments::TopologyNext {
+                        operation: decimal(args, "operation")?,
+                        action,
+                    });
                 }
-                if matches!(text(args, "action")?, "learned_stream_reset" | "native_stream_reset") {
+                if matches!(
+                    text(args, "action")?,
+                    "learned_stream_reset" | "native_stream_reset"
+                ) {
                     fields(args, &["action", "operation", "selection"])?;
                     let selection = stream_reset::decode_selection(field(args, "selection")?)?;
                     if text(args, "action")? != stream_reset::action_name(&selection) {
@@ -1192,15 +1215,39 @@ fn encode_arguments(arguments: &ReadArguments) -> String {
             None => object_json(&[("request_links", "true".to_owned())]),
         },
         #[cfg(unix)]
-        ReadArguments::MediationVerification { expected, enforcers } => object_json(&[
+        ReadArguments::MediationVerification {
+            expected,
+            enforcers,
+        } => object_json(&[
             ("kind", quote("mediation_cut")),
-            ("expected", object_json(&[
-                ("graph_generation", quote(&expected.graph_generation.to_string())),
-                ("inventory_generation", quote(&expected.inventory_generation.to_string())),
-                ("authority_epoch", quote(&expected.authority_epoch.to_string())),
-            ])),
-            ("enforcers", format!("[{}]", enforcers.iter()
-                .map(|value| quote(&value.to_string())).collect::<Vec<_>>().join(","))),
+            (
+                "expected",
+                object_json(&[
+                    (
+                        "graph_generation",
+                        quote(&expected.graph_generation.to_string()),
+                    ),
+                    (
+                        "inventory_generation",
+                        quote(&expected.inventory_generation.to_string()),
+                    ),
+                    (
+                        "authority_epoch",
+                        quote(&expected.authority_epoch.to_string()),
+                    ),
+                ]),
+            ),
+            (
+                "enforcers",
+                format!(
+                    "[{}]",
+                    enforcers
+                        .iter()
+                        .map(|value| quote(&value.to_string()))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+            ),
         ]),
         ReadArguments::ReviewExplanation { round } => {
             object_json(&[("round", quote(&round.to_string()))])
@@ -1341,12 +1388,20 @@ fn encode_arguments(arguments: &ReadArguments) -> String {
             ("expected", fence::encode_basis(*expected)),
         ]),
         #[cfg(unix)]
-        ReadArguments::TopologyNext { operation, action } => topology_control::encode_arguments(*operation, *action, None),
+        ReadArguments::TopologyNext { operation, action } => {
+            topology_control::encode_arguments(*operation, *action, None)
+        }
         #[cfg(unix)]
         ReadArguments::TopologyControl { request } => topology_control::encode_arguments(
-            request.operation(), request.action(), Some(request.expected())),
+            request.operation(),
+            request.action(),
+            Some(request.expected()),
+        ),
         #[cfg(unix)]
-        ReadArguments::StreamResetNext { operation, selection } => object_json(&[
+        ReadArguments::StreamResetNext {
+            operation,
+            selection,
+        } => object_json(&[
             ("action", quote(stream_reset::action_name(selection))),
             ("operation", quote(&operation.to_string())),
             ("selection", stream_reset::encode_selection(selection)),
@@ -1356,7 +1411,10 @@ fn encode_arguments(arguments: &ReadArguments) -> String {
             ("kind", quote(stream_reset::kind_name(request.selection()))),
             ("operation", quote(&request.operation().to_string())),
             ("expected", stream_reset::encode_basis(request.expected())),
-            ("selection", stream_reset::encode_selection(request.selection())),
+            (
+                "selection",
+                stream_reset::encode_selection(request.selection()),
+            ),
         ]),
         ReadArguments::Replay { interventions } => object_json(&[(
             "interventions",

@@ -3,8 +3,8 @@ use super::{
     FileDeliverySnapshot, FileGeneratedSourceRecovery, FileHistoryAnchor, FileOversight,
     JournalError, TextGenerationRequest, TopologyCheckpoint,
 };
-use crate::{Error, action::ElapsedTick};
 use crate::action::consequence::oversight::actor::{ActorOutcome, Knowledge};
+use crate::{Error, action::ElapsedTick};
 use std::fmt;
 
 /// One acknowledged native Fence/Time/Sweep and the selected historical actor
@@ -42,20 +42,40 @@ impl fmt::Debug for FileReconciledGeneratedReceipt {
 }
 
 impl FileReconciledGeneratedReceipt {
-    pub fn outcome(&self) -> &Knowledge<ActorOutcome> { &self.outcome }
-    pub fn snapshot(&self) -> &FileDeliverySnapshot { &self.snapshot }
-    pub fn history_anchor(&self) -> &FileHistoryAnchor { &self.anchor }
-    pub fn topology_checkpoint(&self) -> &TopologyCheckpoint { &self.topology }
-    pub fn reconciled_from(&self) -> u64 { self.reconciled_from }
-    pub fn into_parts(self) -> (Knowledge<ActorOutcome>, FileHistoryAnchor, TopologyCheckpoint) {
+    pub fn outcome(&self) -> &Knowledge<ActorOutcome> {
+        &self.outcome
+    }
+    pub fn snapshot(&self) -> &FileDeliverySnapshot {
+        &self.snapshot
+    }
+    pub fn history_anchor(&self) -> &FileHistoryAnchor {
+        &self.anchor
+    }
+    pub fn topology_checkpoint(&self) -> &TopologyCheckpoint {
+        &self.topology
+    }
+    pub fn reconciled_from(&self) -> u64 {
+        self.reconciled_from
+    }
+    pub fn into_parts(
+        self,
+    ) -> (
+        Knowledge<ActorOutcome>,
+        FileHistoryAnchor,
+        TopologyCheckpoint,
+    ) {
         (self.outcome, self.anchor, self.topology)
     }
 }
 
 impl FileGeneratedSourceRecovery {
-    fn check_receipt_request(&self, request: u64, generation: u64,
-        expected: &TextGenerationRequest, finish_after: Option<u64>) -> Result<(), JournalError>
-    {
+    fn check_receipt_request(
+        &self,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+    ) -> Result<(), JournalError> {
         match finish_after {
             Some(after) => self.recorded_finish(after, request, generation, expected),
             None => self.recorded_message(request, generation, expected),
@@ -66,18 +86,36 @@ impl FileGeneratedSourceRecovery {
     // selected native, policy, evaluation and accounting contract. Selection and
     // all source-document copying precede the clock, cleanup and fixed original
     // transaction. The original numerical machine is moved, never replayed twice.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn finish_reconciled_receipt_with_checkpoint<F>(self, request: u64, generation: u64,
-        expected: &TextGenerationRequest, finish_after: Option<u64>, saved: &TopologyCheckpoint,
-        clock: F) -> Result<FileReconciledGeneratedReceipt, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn finish_reconciled_receipt_with_checkpoint<
+        F,
+    >(
+        self,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+        saved: &TopologyCheckpoint,
+        clock: F,
+    ) -> Result<FileReconciledGeneratedReceipt, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         self.check_receipt_request(request, generation, expected, finish_after)?;
         let prepared = saved.prepare_reconciled_start(
-            &self.profile, self.store.identity(), &self.events,
+            &self.profile,
+            self.store.identity(),
+            &self.events,
             &self.machine.snapshot(self.events.len()),
         )?;
         let reconciled_from = self.events.len() as u64;
-        let Self { profile, store, canonical, events, machine, .. } = self;
+        let Self {
+            profile,
+            store,
+            canonical,
+            events,
+            machine,
+            ..
+        } = self;
         let recovered = FileOversight::finish_reconciled_history(
             profile, store, events, machine, canonical, clock,
         )?;
@@ -85,22 +123,32 @@ impl FileGeneratedSourceRecovery {
         let snapshot = recovered.owner.inspect();
         let topology = prepared.acknowledge_reconciled(recovered.anchor.clone(), &recovered.owner);
         Ok(FileReconciledGeneratedReceipt {
-            outcome, snapshot, anchor: recovered.anchor, topology, reconciled_from,
+            outcome,
+            snapshot,
+            anchor: recovered.anchor,
+            topology,
+            reconciled_from,
         })
     }
 
     // Only the consumed receipt-checkpoint wrapper can confirm an existing
     // triplet. Full original replay and selected raw recipe checks precede this
     // no-clock, no-append durability confirmation. No live owner is constructed.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn confirm_reconciled_receipt_with_checkpoint(self, request: u64, generation: u64,
-        expected: &TextGenerationRequest, finish_after: Option<u64>, saved: &TopologyCheckpoint)
-        -> Result<FileReconciledGeneratedReceipt, JournalError>
-    {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn confirm_reconciled_receipt_with_checkpoint(
+        self,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+        saved: &TopologyCheckpoint,
+    ) -> Result<FileReconciledGeneratedReceipt, JournalError> {
         self.check_receipt_request(request, generation, expected, finish_after)?;
         let snapshot = self.machine.snapshot(self.events.len());
         let prepared = saved.prepare_reconciled_confirmation(
-            &self.profile, self.store.identity(), &self.events, &snapshot,
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &snapshot,
         )?;
         let outcome = self.machine.requests.status(request)?.actor_observation();
         if self.store.read(self.profile.delivery.limits.bytes)? != self.canonical {
@@ -110,7 +158,10 @@ impl FileGeneratedSourceRecovery {
         let anchor = FileHistoryAnchor::from_acknowledged(self.events.len(), self.canonical);
         let topology = prepared.confirm_reconciled(anchor.clone(), &snapshot);
         Ok(FileReconciledGeneratedReceipt {
-            outcome, snapshot, anchor, topology,
+            outcome,
+            snapshot,
+            anchor,
+            topology,
             reconciled_from: saved.history_anchor().revision(),
         })
     }

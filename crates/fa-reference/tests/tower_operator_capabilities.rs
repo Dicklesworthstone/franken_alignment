@@ -234,7 +234,9 @@ fn complete_grant_selection_reports_original_finite_limits_without_spending_any(
         for kind in Kind::ALL {
             if matches!(
                 kind,
-                Kind::PolicyPromotion | Kind::CredibilityPromotion | Kind::AndonWindow
+                Kind::PolicyPromotion
+                    | Kind::CredibilityPromotion
+                    | Kind::AndonWindow
                     | Kind::StreamReset
             ) {
                 assert!(!entry(&response, kind).configured());

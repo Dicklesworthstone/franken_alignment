@@ -1,6 +1,6 @@
 //! Wrap the ORIGINAL per-journal renderer; never reinterpret its accounting.
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::fleet::{
-    FileSituationFleetPage, FileSituationFleetChangesPage, FileSituationReadFailure,
+    FileSituationFleetChangesPage, FileSituationFleetPage, FileSituationReadFailure,
 };
 use fa_reference::action::consequence::oversight::actor::Knowledge;
 
@@ -10,12 +10,12 @@ pub(super) fn page(page: &FileSituationFleetPage) -> Result<Vec<u8>, String> {
     let (state, failure, inner) = match (&page.observation, page.failure) {
         (Knowledge::Known { value, basis }, None) => {
             let mut bytes = super::super::render::page(value, *basis)?;
-            if bytes.pop() != Some(b'\n') { return Err("invalid native situation framing".into()); }
+            if bytes.pop() != Some(b'\n') {
+                return Err("invalid native situation framing".into());
+            }
             ("known", "null", bytes)
         }
-        (Knowledge::Unknown { .. }, Some(reason)) => {
-            ("unknown", failure(reason), b"null".to_vec())
-        }
+        (Knowledge::Unknown { .. }, Some(reason)) => ("unknown", failure(reason), b"null".to_vec()),
         _ => return Err("inconsistent fleet member observation".into()),
     };
     let c = page.coverage;
@@ -29,7 +29,9 @@ pub(super) fn page(page: &FileSituationFleetPage) -> Result<Vec<u8>, String> {
         c.all_members_known(), page.next.is_none(), state, failure).into_bytes();
     bytes.extend_from_slice(&inner);
     bytes.extend_from_slice(b"}\n");
-    if bytes.len() > MAX_PAGE_BYTES { return Err("fleet situation page exceeds byte bound".into()); }
+    if bytes.len() > MAX_PAGE_BYTES {
+        return Err("fleet situation page exceeds byte bound".into());
+    }
     Ok(bytes)
 }
 
@@ -37,7 +39,9 @@ pub(super) fn changes_page(page: &FileSituationFleetChangesPage) -> Result<Vec<u
     let (state, failure, inner) = match (&page.observation, page.failure) {
         (Knowledge::Known { value, basis }, None) => {
             let mut bytes = super::super::changes::render_page(value, *basis)?;
-            if bytes.pop() != Some(b'\n') { return Err("invalid native situation changes framing".into()); }
+            if bytes.pop() != Some(b'\n') {
+                return Err("invalid native situation changes framing".into());
+            }
             ("known", "null", bytes)
         }
         (Knowledge::Unknown { .. }, Some(reason)) => ("unknown", failure(reason), b"null".to_vec()),

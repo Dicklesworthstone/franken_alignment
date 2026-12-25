@@ -5,18 +5,18 @@
 mod anchors;
 #[path = "sequence/andon.rs"]
 mod andon;
-#[path = "sequence/evaluation.rs"]
-mod evaluation;
 #[path = "sequence/precheck.rs"]
 mod disclosure;
+#[path = "sequence/evaluation.rs"]
+mod evaluation;
 #[path = "sequence/governor.rs"]
 mod governor;
-#[path = "sequence/profile.rs"]
-mod profile;
-#[path = "sequence/mediated.rs"]
-mod mediated;
 #[path = "sequence/live_topology.rs"]
 pub(super) mod live_topology;
+#[path = "sequence/mediated.rs"]
+mod mediated;
+#[path = "sequence/profile.rs"]
+mod profile;
 #[path = "sequence/recovery.rs"]
 mod recovered;
 #[path = "sequence/qualification.rs"]
@@ -387,10 +387,19 @@ where
 {
     let mut retention = anchors::Retention::new(Some(history));
     let result = run_retained(
-        config, entries, reviewer_profile, publication,
-        (Mode::ContinueGeneration, Some(selected_operator)), None,
-        Some(history), Some(governor), Some(requirements), None,
-        &mut retention, time, output,
+        config,
+        entries,
+        reviewer_profile,
+        publication,
+        (Mode::ContinueGeneration, Some(selected_operator)),
+        None,
+        Some(history),
+        Some(governor),
+        Some(requirements),
+        None,
+        &mut retention,
+        time,
+        output,
     );
     retention.finish(result)
 }
@@ -524,8 +533,17 @@ where
     F: FnMut() -> ElapsedTick,
 {
     run_accounted_selected(
-        config, entries, reviewer_profile, publication, selection, history,
-        accounting, None, None, time, output,
+        config,
+        entries,
+        reviewer_profile,
+        publication,
+        selection,
+        history,
+        accounting,
+        None,
+        None,
+        time,
+        output,
     )
 }
 
@@ -550,9 +568,19 @@ where
 {
     let mut retention = anchors::Retention::new(Some(history));
     let result = run_retained(
-        config, entries, reviewer_profile, publication, selection, None,
-        Some(history), selected_governor, requirements, Some(accounting),
-        &mut retention, time, output,
+        config,
+        entries,
+        reviewer_profile,
+        publication,
+        selection,
+        None,
+        Some(history),
+        selected_governor,
+        requirements,
+        Some(accounting),
+        &mut retention,
+        time,
+        output,
     );
     retention.finish(result)
 }
@@ -577,12 +605,22 @@ where
 {
     let (mode, selected_operator) = selection;
     stream_reset::check_selection(
-        mode, selected_operator, history, retention.topology.is_some(),
-        selected_governor.is_some(), requirements.is_some(), credibility,
+        mode,
+        selected_operator,
+        history,
+        retention.topology.is_some(),
+        selected_governor.is_some(),
+        requirements.is_some(),
+        credibility,
     )?;
     if let Some(first) = entries.first() {
-        live_topology::check_selection(mode, first.release, retention.topology.is_some(),
-            selected_operator, selected_governor.is_some())?;
+        live_topology::check_selection(
+            mode,
+            first.release,
+            retention.topology.is_some(),
+            selected_operator,
+            selected_governor.is_some(),
+        )?;
     }
     if mode == Mode::ContinueGeneration
         && retention.topology.is_none()
@@ -606,17 +644,20 @@ where
     )?;
     governor::check_publication(selected_governor, publication)?;
     requalification::check_mode(after, credibility)?;
-    profile::validate_mode_with_control(&config, &entries, reviewer_profile, mode,
-        selected_operator.filter(|selected|
-            retention.topology.is_some() && selected.is_topology_control()))?;
+    profile::validate_mode_with_control(
+        &config,
+        &entries,
+        reviewer_profile,
+        mode,
+        selected_operator
+            .filter(|selected| retention.topology.is_some() && selected.is_topology_control()),
+    )?;
     if let Some(accounting) = accounting {
         accounting.check_mode(mode)?;
         if credibility.is_some() {
             return Err(andon::INVALID.into());
         }
-        accounting.check_governor(
-            selected_governor, selected_operator, requirements.is_some(),
-        )?;
+        accounting.check_governor(selected_governor, selected_operator, requirements.is_some())?;
         accounting.check_configuration(&config, publication)?;
         accounting.check_actors(
             &config,
@@ -634,8 +675,11 @@ where
         let history = history.ok_or(andon::INVALID)?;
         accounting.check_history(history)?;
         if let Some(publication) = publication {
-            let files = publication.input_paths().iter()
-                .map(|path| path.as_path()).collect::<Vec<_>>();
+            let files = publication
+                .input_paths()
+                .iter()
+                .map(|path| path.as_path())
+                .collect::<Vec<_>>();
             accounting.check_files(&files)?;
             andon::check_endpoint_files(&endpoints, &files)?;
             history.check_files(&files)?;
@@ -697,7 +741,11 @@ where
     )?;
     if let Some(history) = history {
         if let Some(publication) = publication {
-            let files = publication.input_paths().iter().map(|path| path.as_path()).collect::<Vec<_>>();
+            let files = publication
+                .input_paths()
+                .iter()
+                .map(|path| path.as_path())
+                .collect::<Vec<_>>();
             history.check_files(&files)?;
         }
         history.check_selected(
@@ -727,78 +775,96 @@ where
     let first_socket = BoundSocket::bind(&first.actor.socket, None)?;
     first.actor.secure_socket()?;
     let mut control = Control::new(&config, first.actor.request, Some(reviewer_profile))?;
-    let evaluator_peer = accounting.map(|selected| selected.evaluator)
+    let evaluator_peer = accounting
+        .map(|selected| selected.evaluator)
         .or_else(|| retention.evaluation.map(|selected| &selected.peer));
-    let (mut host, reviewer, governor_role, evaluator_role) = if let Some(custody) = &mut retention.topology {
-        custody.start_governed(
-            &config, &first.inputs, selected, retention.evaluation,
-            selected_governor.map(governor::Settings::campaign_requirement), requirements,
-            &mut control, &first_deadline, &mut time,
-        )?
-    } else if let Some(accounting) = accounting {
-        let (host, reviewer, governor, evaluator) = match accounting.recovery {
-            Some(recovery) => {
-                let mut stopped = None;
-                let opened = recovery.open(
-                    &config, &first.inputs, selected, accounting, requirements,
-                    history.ok_or(andon::INVALID)?, &mut control, &first_deadline,
-                    &mut time, &mut stopped,
-                );
-                retention.observe_stop(stopped);
-                opened?
-            }
-            None => bootstrap::prepare_andon_selected(
-                &config, &first.inputs, selected, accounting.settings,
+    let (mut host, reviewer, governor_role, evaluator_role) =
+        if let Some(custody) = &mut retention.topology {
+            custody.start_governed(
+                &config,
+                &first.inputs,
+                selected,
+                retention.evaluation,
                 selected_governor.map(governor::Settings::campaign_requirement),
-            )?,
+                requirements,
+                &mut control,
+                &first_deadline,
+                &mut time,
+            )?
+        } else if let Some(accounting) = accounting {
+            let (host, reviewer, governor, evaluator) = match accounting.recovery {
+                Some(recovery) => {
+                    let mut stopped = None;
+                    let opened = recovery.open(
+                        &config,
+                        &first.inputs,
+                        selected,
+                        accounting,
+                        requirements,
+                        history.ok_or(andon::INVALID)?,
+                        &mut control,
+                        &first_deadline,
+                        &mut time,
+                        &mut stopped,
+                    );
+                    retention.observe_stop(stopped);
+                    opened?
+                }
+                None => bootstrap::prepare_andon_selected(
+                    &config,
+                    &first.inputs,
+                    selected,
+                    accounting.settings,
+                    selected_governor.map(governor::Settings::campaign_requirement),
+                )?,
+            };
+            (host, reviewer, governor, Some(evaluator))
+        } else if let Some(requirements) = requirements {
+            let anchor = history
+                .and_then(anchors::Selection::input)
+                .ok_or("native governed recovery lost its independently selected anchor")?;
+            let mut stopped = None;
+            let opened = governor::recovery::open(
+                &config,
+                &first.inputs,
+                selected,
+                requirements,
+                anchor,
+                &mut control,
+                &first_deadline,
+                &mut time,
+                retention.requested().then_some(&mut stopped),
+            );
+            retention.observe_stop(stopped);
+            let (host, roles) = opened?;
+            (host, roles.human, roles.policy_governor, None)
+        } else if mode.is_recovery() {
+            let mut stopped = None;
+            let opened = bootstrap::open_with_retained_history(
+                &config,
+                &first.inputs,
+                selected,
+                Some(&mut control),
+                &first_deadline,
+                &mut time,
+                history.and_then(anchors::Selection::input),
+                retention.requested().then_some(&mut stopped),
+            );
+            retention.observe_stop(stopped);
+            let (host, reviewer) = opened?;
+            (host, reviewer, None, None)
+        } else if let Some(settings) = selected_governor {
+            let (host, reviewer, governor) = bootstrap::prepare_governed(
+                &config,
+                &first.inputs,
+                selected,
+                settings.campaign_requirement(),
+            )?;
+            (host, reviewer, Some(governor), None)
+        } else {
+            let (host, reviewer) = bootstrap::prepare(&config, &first.inputs, selected, false)?;
+            (host, reviewer, None, None)
         };
-        (host, reviewer, governor, Some(evaluator))
-    } else if let Some(requirements) = requirements {
-        let anchor = history
-            .and_then(anchors::Selection::input)
-            .ok_or("native governed recovery lost its independently selected anchor")?;
-        let mut stopped = None;
-        let opened = governor::recovery::open(
-            &config,
-            &first.inputs,
-            selected,
-            requirements,
-            anchor,
-            &mut control,
-            &first_deadline,
-            &mut time,
-            retention.requested().then_some(&mut stopped),
-        );
-        retention.observe_stop(stopped);
-        let (host, roles) = opened?;
-        (host, roles.human, roles.policy_governor, None)
-    } else if mode.is_recovery() {
-        let mut stopped = None;
-        let opened = bootstrap::open_with_retained_history(
-            &config,
-            &first.inputs,
-            selected,
-            Some(&mut control),
-            &first_deadline,
-            &mut time,
-            history.and_then(anchors::Selection::input),
-            retention.requested().then_some(&mut stopped),
-        );
-        retention.observe_stop(stopped);
-        let (host, reviewer) = opened?;
-        (host, reviewer, None, None)
-    } else if let Some(settings) = selected_governor {
-        let (host, reviewer, governor) = bootstrap::prepare_governed(
-            &config,
-            &first.inputs,
-            selected,
-            settings.campaign_requirement(),
-        )?;
-        (host, reviewer, Some(governor), None)
-    } else {
-        let (host, reviewer) = bootstrap::prepare(&config, &first.inputs, selected, false)?;
-        (host, reviewer, None, None)
-    };
     // No fallible startup admission can discard an acknowledged create/Fence
     // cut. These checks are read-only; a live driver captures its later cut below.
     retention.observe(&host);
@@ -828,9 +894,8 @@ where
     // Retain the original continuation and complete numerical work across
     // source binding/control; a later preparation cannot substitute another
     // numerical predecessor after this acknowledged recovery Fence.
-    let recovered_topology = live_topology::check_recovered_boundary(
-        selected_operator, &host, first, mode,
-    )?;
+    let recovered_topology =
+        live_topology::check_recovered_boundary(selected_operator, &host, first, mode)?;
     if retention.topology.is_none() {
         if reset_checkpoint.is_some() {
             stream_reset::check_precheck(first.precheck.as_ref(), &host)?;
@@ -945,13 +1010,25 @@ where
                 return Ok(());
             }
             if retention.topology.is_some()
-                && !super::topology::certify(&mut driver, &mut control, &reviewer, &deadline, &mut time)?
+                && !super::topology::certify(
+                    &mut driver,
+                    &mut control,
+                    &reviewer,
+                    &deadline,
+                    &mut time,
+                )?
             {
                 return Ok(());
             }
             if index == 0
-                && !control.topology_opportunity(&mut driver, &reviewer, &deadline,
-                    config.timing.poll_ms, (mode, recovered_topology.as_ref()), &mut time)?
+                && !control.topology_opportunity(
+                    &mut driver,
+                    &reviewer,
+                    &deadline,
+                    config.timing.poll_ms,
+                    (mode, recovered_topology.as_ref()),
+                    &mut time,
+                )?
             {
                 return Ok(());
             }
@@ -984,8 +1061,16 @@ where
                 entry,
                 previous,
                 index == 0 && mode == Mode::ContinueGeneration,
-                if index == 0 { reset_checkpoint.as_ref() } else { None },
-                if index == 0 { recovered_topology.as_ref() } else { None },
+                if index == 0 {
+                    reset_checkpoint.as_ref()
+                } else {
+                    None
+                },
+                if index == 0 {
+                    recovered_topology.as_ref()
+                } else {
+                    None
+                },
                 if index == 0 { credibility } else { None },
                 EntryServices {
                     control: &mut control,
@@ -1222,32 +1307,34 @@ where
         }
         if let Some(recovered) = recovered_topology {
             Some(recovered.prepared(&host, entry, previous)?)
-        } else { match (entry.release, previous) {
-            (Release::Message, Some(after)) => Some(continuation::prepare(
-                &host,
-                entry.actor.request,
-                &entry.inputs,
-                after,
-            )?),
-            (Release::Finish, Some(after)) => {
-                if finish::select(
+        } else {
+            match (entry.release, previous) {
+                (Release::Message, Some(after)) => Some(continuation::prepare(
                     &host,
                     entry.actor.request,
                     &entry.inputs,
                     after,
-                    deadline.logical,
-                )?
-                .is_some()
-                {
-                    return Err("a new native sequence cannot recover a recorded Finish".into());
+                )?),
+                (Release::Finish, Some(after)) => {
+                    if finish::select(
+                        &host,
+                        entry.actor.request,
+                        &entry.inputs,
+                        after,
+                        deadline.logical,
+                    )?
+                    .is_some()
+                    {
+                        return Err("a new native sequence cannot recover a recorded Finish".into());
+                    }
+                    None
                 }
-                None
+                (Release::Message, None) => None,
+                (Release::Finish, None) => {
+                    return Err("native sequence Finish needs its original Message".into());
+                }
             }
-            (Release::Message, None) => None,
-            (Release::Finish, None) => {
-                return Err("native sequence Finish needs its original Message".into());
-            }
-        } }
+        }
     };
     if !qualification::prepare(
         driver,
@@ -1258,7 +1345,9 @@ where
     )? {
         return Ok(false);
     }
-    if reset_checkpoint.is_none() && let Some(selected) = &entry.precheck {
+    if reset_checkpoint.is_none()
+        && let Some(selected) = &entry.precheck
+    {
         // Activation and its independent Stop/operator checkpoint have finished.
         // Bind the actual resulting owner before any new source or inference.
         let host = driver.supervisor().host().map_err(debug)?;
@@ -1282,13 +1371,20 @@ where
         Release::Message => {
             let complete = if let Some(saved) = reset_checkpoint {
                 stream_reset::start(
-                    driver, config, entry, saved,
-                    (&mut *control, reviewer, deadline), &mut *time,
+                    driver,
+                    config,
+                    entry,
+                    saved,
+                    (&mut *control, reviewer, deadline),
+                    &mut *time,
                 )?
             } else if resume_generation {
                 super::recovery::resume(
-                    driver, config, &entry.inputs,
-                    (&mut *control, reviewer, deadline), &mut *time,
+                    driver,
+                    config,
+                    &entry.inputs,
+                    (&mut *control, reviewer, deadline),
+                    &mut *time,
                 )?
             } else if let Some(prepared) = prepared {
                 continuation::start(

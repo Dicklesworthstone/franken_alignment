@@ -1,15 +1,17 @@
 //! Real coarse uncertainty, retained residuals and fresh native-model decisions.
 //! Numerical fixtures establish this bounded path, not safety-detector quality.
-use super::*;
 use super::super::audit as audit_command;
+use super::*;
 use fa_reference::Snapshot;
-use fa_reference::action::consequence::activation::probe::learned::{KvGroup, KvRow, RESIDUAL_HEADER_BYTES};
-use fa_reference::action::consequence::activation::tensor::kv::{experiment::KvSide,
-    decoder::MAX_DECODER_PRODUCTS};
+use fa_reference::action::consequence::activation::probe::learned::{
+    KvGroup, KvRow, RESIDUAL_HEADER_BYTES,
+};
+use fa_reference::action::consequence::activation::tensor::kv::{
+    decoder::MAX_DECODER_PRODUCTS, experiment::KvSide,
+};
 use fa_reference::action::consequence::delivery::persistent::observed::{
     decoder::learned::sidecar::FileLearnedSidecarFinish,
-    driver::native_learned::FileNativeSupervisedDriver,
-    replay::FileReviewReplayStatus,
+    driver::native_learned::FileNativeSupervisedDriver, replay::FileReviewReplayStatus,
 };
 use fa_reference::action::consequence::oversight::sidecar::{
     SidecarRefinementOutcome, receiver::native::SidecarEvaluationStatus,
@@ -413,60 +415,143 @@ fn progressive_command_buys_exact_residual_then_fresh_native_and_human_keys_publ
     }
     let anchor = {
         let host = driver.supervisor().host().unwrap();
-        assert!(matches!(host.review_replay(FIRST),
-            Err(fa_reference::action::consequence::delivery::persistent::JournalError::Contract(
-                fa_reference::Error::Incomplete))));
+        assert!(matches!(
+            host.review_replay(FIRST),
+            Err(
+                fa_reference::action::consequence::delivery::persistent::JournalError::Contract(
+                    fa_reference::Error::Incomplete
+                )
+            )
+        ));
         // A refinement is not an application, but it remains part of the exact
         // replay that reaches the later real application and two-key dispatch.
         let mut cursor = host.begin_review_replay(SECOND).unwrap();
         while cursor.progress().status == FileReviewReplayStatus::Replaying {
-            cursor.advance(cursor.progress().replayed_events, 1).unwrap();
+            cursor
+                .advance(cursor.progress().replayed_events, 1)
+                .unwrap();
         }
         let audit = cursor.finish_with_effects().unwrap();
-        let FileLearnedSidecarFinish::Applied { archive, receipt, .. } = &history.history()[1]
-            else { panic!("the successor genuinely applied its fresh review"); };
-        assert_eq!(audit.review().archive(), archive); assert_eq!(audit.review().application(), receipt);
-        assert_eq!(audit.review().application_inputs(), Some(archive.inputs.as_ref()));
+        let FileLearnedSidecarFinish::Applied {
+            archive, receipt, ..
+        } = &history.history()[1]
+        else {
+            panic!("the successor genuinely applied its fresh review");
+        };
+        assert_eq!(audit.review().archive(), archive);
+        assert_eq!(audit.review().application(), receipt);
+        assert_eq!(
+            audit.review().application_inputs(),
+            Some(archive.inputs.as_ref())
+        );
         assert!(audit.effect().selected_review_dispatched());
-        assert_eq!(audit.effect().dispatch().unwrap().authorization().round(), SECOND);
+        assert_eq!(
+            audit.effect().dispatch().unwrap().authorization().round(),
+            SECOND
+        );
         host.history_anchor().unwrap()
     };
     let original_refinement = history.history()[0].clone();
-    assert_eq!(cleanup(driver, 1000, 1), 0); drop(history);
+    assert_eq!(cleanup(driver, 1000, 1), 0);
+    drop(history);
     fs::remove_file(root.0.join("evidence.json")).unwrap();
     fs::remove_file(root.0.join("native-roster.json")).unwrap();
     let before = fs::read(config.store.join("delivery.bin")).unwrap();
     let mut coarse = Vec::new();
-    audit_command::run(&config, &loaded, FIRST, &anchor, &mut coarse, &mut || Ok(())).unwrap();
+    audit_command::run(
+        &config,
+        &loaded,
+        FIRST,
+        &anchor,
+        &mut coarse,
+        &mut || Ok(()),
+    )
+    .unwrap();
     let report = historical_audit::assert_refinement_report(&coarse, &original_refinement);
     let value = historical_audit::value(&report);
     let effects = value.get("attempt_effects").unwrap();
-    assert_eq!(effects.get("stage_at_review").unwrap().as_str(), Some("Reviewing"));
-    assert_eq!(effects.get("stage_at_journal_cut").unwrap().as_str(), Some("Confirmed"));
-    assert_eq!(effects.get("selected_review_dispatched").unwrap().as_bool(), Some(false));
+    assert_eq!(
+        effects.get("stage_at_review").unwrap().as_str(),
+        Some("Reviewing")
+    );
+    assert_eq!(
+        effects.get("stage_at_journal_cut").unwrap().as_str(),
+        Some("Confirmed")
+    );
+    assert_eq!(
+        effects.get("selected_review_dispatched").unwrap().as_bool(),
+        Some(false)
+    );
     let dispatch = effects.get("dispatch").unwrap();
-    assert_eq!(dispatch.get("authorization_round").unwrap().as_str(), Some("102"));
-    assert_eq!(effects.get("terminal_outcome_recorded").unwrap().as_bool(), Some(true));
-    assert_eq!(effects.get("reconciliation_recorded").unwrap().as_bool(), Some(true));
-    assert_eq!(value.get("historical_effects").unwrap().get("executions_at_review")
-        .unwrap().as_str(), Some("0"));
-    assert_eq!(value.get("historical_effects").unwrap().get("executions_at_journal_cut")
-        .unwrap().as_str(), Some("1"));
+    assert_eq!(
+        dispatch.get("authorization_round").unwrap().as_str(),
+        Some("102")
+    );
+    assert_eq!(
+        effects.get("terminal_outcome_recorded").unwrap().as_bool(),
+        Some(true)
+    );
+    assert_eq!(
+        effects.get("reconciliation_recorded").unwrap().as_bool(),
+        Some(true)
+    );
+    assert_eq!(
+        value
+            .get("historical_effects")
+            .unwrap()
+            .get("executions_at_review")
+            .unwrap()
+            .as_str(),
+        Some("0")
+    );
+    assert_eq!(
+        value
+            .get("historical_effects")
+            .unwrap()
+            .get("executions_at_journal_cut")
+            .unwrap()
+            .as_str(),
+        Some("1")
+    );
     let basis = report.get("knowledge").unwrap().get("basis").unwrap();
-    assert_eq!(basis.get("independent_history_through").unwrap().as_str(),
-        Some(anchor.revision().to_string().as_str()));
+    assert_eq!(
+        basis.get("independent_history_through").unwrap().as_str(),
+        Some(anchor.revision().to_string().as_str())
+    );
     let mut refined = Vec::new();
-    audit_command::run(&config, &loaded, SECOND, &anchor, &mut refined, &mut || Ok(())).unwrap();
-    let applied = fa_reference::strict_json::parse(&refined,
-        fa_reference::strict_json::Limits::default()).unwrap();
-    assert_eq!(applied.get("schema").unwrap().as_str(), Some("fa.review-audit/1"));
+    audit_command::run(&config, &loaded, SECOND, &anchor, &mut refined, &mut || {
+        Ok(())
+    })
+    .unwrap();
+    let applied =
+        fa_reference::strict_json::parse(&refined, fa_reference::strict_json::Limits::default())
+            .unwrap();
+    assert_eq!(
+        applied.get("schema").unwrap().as_str(),
+        Some("fa.review-audit/1")
+    );
     let applied_value = historical_audit::value(&applied);
-    assert_eq!(applied_value.get("application").unwrap().get("status").unwrap().as_str(),
-        Some("applied"));
-    assert_eq!(dispatch.get("review_revision"), applied_value.get("completed_revision"));
-    assert_eq!(dispatch.get("input_revision"), applied_value.get("input_revision"));
-    assert_eq!(value.get("refinement").unwrap().get("input_revision"),
-        applied_value.get("input_revision"));
+    assert_eq!(
+        applied_value
+            .get("application")
+            .unwrap()
+            .get("status")
+            .unwrap()
+            .as_str(),
+        Some("applied")
+    );
+    assert_eq!(
+        dispatch.get("review_revision"),
+        applied_value.get("completed_revision")
+    );
+    assert_eq!(
+        dispatch.get("input_revision"),
+        applied_value.get("input_revision")
+    );
+    assert_eq!(
+        value.get("refinement").unwrap().get("input_revision"),
+        applied_value.get("input_revision")
+    );
     assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), before);
     let outer = fs::read_to_string(root.0.join("recipe.json")).unwrap();
     fs::write(

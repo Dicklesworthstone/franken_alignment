@@ -146,7 +146,8 @@ impl PublicationLimits {
 /// Original request and reconciliation responses preserve each native epistemic variant
 /// and basis. A request generation is not a supervisor situation's control cut.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PublicationResult {    Request(WireResponse),
+pub enum PublicationResult {
+    Request(WireResponse),
     Precheck(PrecheckWireResponse),
     Capabilities(PrecheckCapabilitiesResponse),
     OperatorCapabilities(LinkedOperatorCapabilities),
@@ -559,7 +560,8 @@ impl PublicationTower {
                             | Verb::RegisterAndonWindow
                             | Verb::Reset
                     ))
-                && !(self.control_operator && request.verb == Verb::Propose
+                && !(self.control_operator
+                    && request.verb == Verb::Propose
                     && matches!(request.arguments, ReadArguments::TopologyControl { .. }))
             {
                 return self.refusal(&request, ReasonCode::CapabilityUnsupported, false);
@@ -631,9 +633,11 @@ impl PublicationTower {
             return self.dispatch_hold_diagnosis(access, request);
         }
 
-        if matches!((&request.verb, &request.arguments),
+        if matches!(
+            (&request.verb, &request.arguments),
             (Verb::Next, ReadArguments::TopologyNext { .. })
-                | (Verb::Propose, ReadArguments::TopologyControl { .. })) {
+                | (Verb::Propose, ReadArguments::TopologyControl { .. })
+        ) {
             if !self.control_operator {
                 return self.refusal(&request, ReasonCode::CapabilityUnsupported, false);
             }

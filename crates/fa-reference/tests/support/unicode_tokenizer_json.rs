@@ -24,7 +24,6 @@ pub fn select(raw_json: &str, mode: PreTokenization) -> String {
     raw_json.replacen(&from, &format!("\"pre_tokenizer\":{pipeline}"), 1)
 }
 
-
 /// The actual Llama converter's ByteLevel/TemplateProcessing serialization.
 /// The caller names an already registered control; the importer must validate it.
 #[allow(dead_code)] // This shared fixture is included by several independent test targets.
@@ -41,5 +40,9 @@ pub fn with_llama3_bos(raw_json: &str, name: &str, token: u32) -> String {
         r#""special_tokens":{BOS_NAME:{"id":BOS_NAME,"ids":[BOS_ID],"tokens":[BOS_NAME]}}}]}"#,
     ).replace("BOS_NAME", &name).replace("BOS_ID", &token.to_string());
     assert!(selected.contains("\"post_processor\":null"));
-    selected.replacen("\"post_processor\":null", &format!("\"post_processor\":{processor}"), 1)
+    selected.replacen(
+        "\"post_processor\":null",
+        &format!("\"post_processor\":{processor}"),
+        1,
+    )
 }

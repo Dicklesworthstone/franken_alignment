@@ -144,9 +144,11 @@ impl Mutation {
     }
     /// Numerical metadata comes from the acknowledged ORIGINAL promotion.
     /// Call only after apply reports success, including an exact native retry.
-    pub(super) fn report_promotion(&self, host: &FileOversight, out: &mut impl Write)
-        -> Result<(), String>
-    {
+    pub(super) fn report_promotion(
+        &self,
+        host: &FileOversight,
+        out: &mut impl Write,
+    ) -> Result<(), String> {
         if let Self::Promote(request) = self {
             promotion::report(host, request.operation, out)?;
         }

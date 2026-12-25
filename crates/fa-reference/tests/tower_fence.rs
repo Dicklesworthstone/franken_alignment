@@ -6,17 +6,18 @@
 #[path = "support/file_oversight_actor.rs"]
 mod support;
 
-use fa_reference::action::consequence::delivery::persistent::{
-    RecoveryReserve, observed::{FileHumanReviewer, FileOversight},
-};
+use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
-    FileFenceBasis, FileFenceError, FileFenceReceipt, FileFenceResult,
-    FileSupervisorFenceGrant, MAX_FENCE_REPLAY_EVENTS,
+    FileFenceBasis, FileFenceError, FileFenceReceipt, FileFenceResult, FileSupervisorFenceGrant,
+    MAX_FENCE_REPLAY_EVENTS,
+};
+use fa_reference::action::consequence::delivery::persistent::{
+    RecoveryReserve,
+    observed::{FileHumanReviewer, FileOversight},
 };
 use fa_reference::action::consequence::oversight::actor::{
     ActorProposal, Knowledge as ActorKnowledge, UnknownReason as ActorUnknown,
 };
-use fa_reference::action::ElapsedTick;
 use fa_reference::address_resolver::{Address, CallerScope, Noun};
 use fa_reference::knowledge_surface::KNOWLEDGE_JSON_LIMITS;
 use fa_reference::strict_json::{self, Json};
@@ -24,8 +25,8 @@ use fa_reference::tower::publication::{
     PublicationLimits, PublicationResponse, PublicationResult, PublicationTower,
 };
 use fa_reference::tower::{
-    ENVELOPE_FIELDS, ReadArguments, ReasonCode, TowerAccess, TowerEncodingError,
-    TowerInstallError, TowerRequest, Verb, decode_request, encode_request,
+    ENVELOPE_FIELDS, ReadArguments, ReasonCode, TowerAccess, TowerEncodingError, TowerInstallError,
+    TowerRequest, Verb, decode_request, encode_request,
 };
 use fa_reference::typestate_cx::PurposeTag;
 use support::{Directory, Port, Supervisor, observe, oversight, profile, ready};
@@ -39,14 +40,21 @@ fn mount() -> Address {
 
 fn access(operator: bool, permit: bool) -> TowerAccess {
     TowerAccess::new(
-        CallerScope::full_tenant_access("1"), operator,
-        if permit { vec![PurposeTag::Permit] } else { Vec::new() }, 0,
+        CallerScope::full_tenant_access("1"),
+        operator,
+        if permit {
+            vec![PurposeTag::Permit]
+        } else {
+            Vec::new()
+        },
+        0,
     )
 }
 
 fn create(root: &Directory) -> (Port, Supervisor, FileHumanReviewer, ActorProposal) {
     let (mut host, reviewer) = FileOversight::create(root.store(), profile()).unwrap();
-    host.enable_recovery_reserve(host.revision(), RecoveryReserve::terminal()).unwrap();
+    host.enable_recovery_reserve(host.revision(), RecoveryReserve::terminal())
+        .unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     let proposal = support::proposal(&oversight::spec(&host, b"published"));
     let (port, supervisor) = host.into_actor_gateway();
@@ -66,25 +74,34 @@ fn basis(supervisor: &Supervisor) -> FileFenceBasis {
 
 fn command(expected: FileFenceBasis) -> TowerRequest {
     let mut request = TowerRequest::new("stop-original-domain", mount(), Verb::Fence);
-    request.arguments = ReadArguments::Fence { operation: OPERATION, expected };
+    request.arguments = ReadArguments::Fence {
+        operation: OPERATION,
+        expected,
+    };
     request.idempotency_key = Some(OPERATION.to_string());
     request
 }
 
 fn granted(actor: Port, supervisor: &Supervisor) -> (PublicationTower, FileSupervisorFenceGrant) {
-    let mut tower = PublicationTower::new_control_operator(mount(), actor, PublicationLimits::default()).unwrap();
+    let mut tower =
+        PublicationTower::new_control_operator(mount(), actor, PublicationLimits::default())
+            .unwrap();
     let (port, grant) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
     tower.set_fence(Some(port)).unwrap();
     (tower, grant)
 }
 
 fn native(response: &PublicationResponse) -> &FileFenceResult {
-    let PublicationResult::Fence(linked) = &response.result else { panic!("expected native fence: {response:?}"); };
+    let PublicationResult::Fence(linked) = &response.result else {
+        panic!("expected native fence: {response:?}");
+    };
     linked.native()
 }
 
 fn receipt(response: &PublicationResponse) -> &FileFenceReceipt {
-    let Ok(ActorKnowledge::Known { value, basis }) = native(response) else { panic!("expected native acknowledgment: {response:?}"); };
+    let Ok(ActorKnowledge::Known { value, basis }) = native(response) else {
+        panic!("expected native acknowledgment: {response:?}");
+    };
     assert_eq!(value.after(), *basis);
     assert!(!response.envelope.retry_safe);
     assert_eq!(response.envelope.reason_code, None);
@@ -100,7 +117,11 @@ fn field<'a>(value: &'a Json, name: &str) -> &'a Json {
 }
 
 fn document(response: &PublicationResponse) -> Json {
-    strict_json::parse(response.to_json().unwrap().as_bytes(), KNOWLEDGE_JSON_LIMITS).unwrap()
+    strict_json::parse(
+        response.to_json().unwrap().as_bytes(),
+        KNOWLEDGE_JSON_LIMITS,
+    )
+    .unwrap()
 }
 
 #[test]
@@ -140,12 +161,21 @@ fn original_fence_cancels_unsent_work_but_keeps_dispatched_unknown_charged() {
     let stopped = supervisor.host().unwrap().inspect();
     assert_eq!(stopped.executions, 0);
     assert_eq!(stopped.control.ledger.charged, 16);
-    assert_eq!(stopped.control.ledger.elapsed, initial.control.ledger.elapsed);
+    assert_eq!(
+        stopped.control.ledger.elapsed,
+        initial.control.ledger.elapsed
+    );
     assert_eq!(grant.remaining_operations(), 0);
     let parsed = document(&response);
-    assert_eq!(field(&parsed, "envelope").as_object().unwrap().len(), ENVELOPE_FIELDS.len());
+    assert_eq!(
+        field(&parsed, "envelope").as_object().unwrap().len(),
+        ENVELOPE_FIELDS.len()
+    );
     let body = field(field(&parsed, "result"), "value");
-    assert_eq!(field(body, "scope").as_str(), Some("original_domain_admission"));
+    assert_eq!(
+        field(body, "scope").as_str(),
+        Some("original_domain_admission")
+    );
     assert_eq!(field(body, "drain_attempted").as_bool(), Some(false));
     let value = field(field(body, "knowledge"), "value");
     for name in ["actor_halted", "fleet_fenced"] {
@@ -159,7 +189,10 @@ fn original_fence_cancels_unsent_work_but_keeps_dispatched_unknown_charged() {
         let revision = host.revision();
         host.progress_stop(revision, ElapsedTick(2)).unwrap();
     }
-    assert_eq!(supervisor.host().unwrap().inspect().control.ledger.charged, 0);
+    assert_eq!(
+        supervisor.host().unwrap().inspect().control.ledger.charged,
+        0
+    );
     let bytes = image(&root);
     let repeated = tower.exchange(&access(true, true), encoded.as_bytes());
     assert_eq!(native(&repeated), native(&response));
@@ -175,24 +208,64 @@ fn caller_purpose_registration_scope_and_full_predecessor_gate_native_mutation()
     let (mut tower, grant) = granted(actor, &supervisor);
     let request = command(basis(&supervisor));
     let bytes = image(&root);
-    assert_eq!(tower.dispatch(&access(false, true), request.clone()).envelope.reason_code, Some(ReasonCode::DeniedByPolicy));
-    assert_eq!(tower.dispatch(&access(true, false), request.clone()).envelope.reason_code, Some(ReasonCode::PurposeMismatch));
+    assert_eq!(
+        tower
+            .dispatch(&access(false, true), request.clone())
+            .envelope
+            .reason_code,
+        Some(ReasonCode::DeniedByPolicy)
+    );
+    assert_eq!(
+        tower
+            .dispatch(&access(true, false), request.clone())
+            .envelope
+            .reason_code,
+        Some(ReasonCode::PurposeMismatch)
+    );
     let mut changed = request.clone();
     changed.address.generation = None;
-    assert_eq!(tower.dispatch(&access(true, true), changed).envelope.reason_code, Some(ReasonCode::StaleGeneration));
+    assert_eq!(
+        tower
+            .dispatch(&access(true, true), changed)
+            .envelope
+            .reason_code,
+        Some(ReasonCode::StaleGeneration)
+    );
     let mut changed = request.clone();
     changed.address.generation = Some(GENERATION + 1);
-    assert_eq!(tower.dispatch(&access(true, true), changed).envelope.reason_code, Some(ReasonCode::StaleGeneration));
+    assert_eq!(
+        tower
+            .dispatch(&access(true, true), changed)
+            .envelope
+            .reason_code,
+        Some(ReasonCode::StaleGeneration)
+    );
     let mut changed = request.clone();
     changed.idempotency_key = Some("5010".to_owned());
-    assert_eq!(tower.dispatch(&access(true, true), changed).envelope.reason_code, Some(ReasonCode::IntegrityFailure));
+    assert_eq!(
+        tower
+            .dispatch(&access(true, true), changed)
+            .envelope
+            .reason_code,
+        Some(ReasonCode::IntegrityFailure)
+    );
     let mut changed = request.clone();
-    let ReadArguments::Fence { expected, .. } = &mut changed.arguments else { panic!("fence"); };
+    let ReadArguments::Fence { expected, .. } = &mut changed.arguments else {
+        panic!("fence");
+    };
     expected.scope.authority += 1;
-    assert_eq!(tower.dispatch(&access(true, true), changed).envelope.reason_code, Some(ReasonCode::IntegrityFailure));
+    assert_eq!(
+        tower
+            .dispatch(&access(true, true), changed)
+            .envelope
+            .reason_code,
+        Some(ReasonCode::IntegrityFailure)
+    );
     for coordinate in 0..3 {
         let mut changed = request.clone();
-        let ReadArguments::Fence { expected, .. } = &mut changed.arguments else { panic!("fence"); };
+        let ReadArguments::Fence { expected, .. } = &mut changed.arguments else {
+            panic!("fence");
+        };
         match coordinate {
             0 => expected.journal_revision += 1,
             1 => expected.control_sequence += 1,
@@ -215,19 +288,38 @@ fn equal_numeric_scope_does_not_replace_the_original_grant_and_custody_is_revoca
     let foreign_root = Directory::new();
     let (_, foreign, _, _) = create(&foreign_root);
     let (foreign_port, _foreign_grant) = foreign.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
-    assert_eq!(tower.set_fence(Some(foreign_port)), Err(TowerInstallError::SnapshotMismatch));
-    assert_eq!(tower.dispatch(&access(true, true), request.clone()).envelope.reason_code, Some(ReasonCode::CapabilityUnsupported));
+    assert_eq!(
+        tower.set_fence(Some(foreign_port)),
+        Err(TowerInstallError::SnapshotMismatch)
+    );
+    assert_eq!(
+        tower
+            .dispatch(&access(true, true), request.clone())
+            .envelope
+            .reason_code,
+        Some(ReasonCode::CapabilityUnsupported)
+    );
     assert_eq!(grant.remaining_operations(), 1);
     let (port, custodian) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
     tower.set_fence(Some(port)).unwrap();
     custodian.revoke();
     let result = tower.dispatch(&access(true, true), request.clone());
-    assert!(matches!(native(&result), Ok(ActorKnowledge::Withheld { authority_required: "supervisor_fence" })));
+    assert!(matches!(
+        native(&result),
+        Ok(ActorKnowledge::Withheld {
+            authority_required: "supervisor_fence"
+        })
+    ));
     let (port, retained) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
     tower.set_fence(Some(port)).unwrap();
     drop(supervisor);
     let result = tower.dispatch(&access(true, true), request);
-    assert!(matches!(native(&result), Ok(ActorKnowledge::Unknown { reason: ActorUnknown::ControllerUnavailable })));
+    assert!(matches!(
+        native(&result),
+        Ok(ActorKnowledge::Unknown {
+            reason: ActorUnknown::ControllerUnavailable
+        })
+    ));
     assert_eq!(retained.remaining_operations(), 1);
 }
 
@@ -235,19 +327,39 @@ fn equal_numeric_scope_does_not_replace_the_original_grant_and_custody_is_revoca
 fn legacy_reconciliation_mount_cannot_inherit_fencing_and_control_mount_cannot_submit() {
     let root = Directory::new();
     let (actor, mut supervisor, _, proposal) = create(&root);
-    let mut legacy = PublicationTower::new_reconciliation_operator(mount(), actor.clone(), PublicationLimits::default()).unwrap();
+    let mut legacy = PublicationTower::new_reconciliation_operator(
+        mount(),
+        actor.clone(),
+        PublicationLimits::default(),
+    )
+    .unwrap();
     let (port, custodian) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
     legacy.set_fence(Some(port)).unwrap();
     let request = command(basis(&supervisor));
-    assert_eq!(legacy.dispatch(&access(true, true), request).envelope.reason_code, Some(ReasonCode::CapabilityUnsupported));
+    assert_eq!(
+        legacy
+            .dispatch(&access(true, true), request)
+            .envelope
+            .reason_code,
+        Some(ReasonCode::CapabilityUnsupported)
+    );
     assert_eq!(custodian.remaining_operations(), 1);
     let (mut control, _grant) = granted(actor.clone(), &supervisor);
     observe(&mut supervisor);
     let mut proposed = TowerRequest::new("no-control-intake", mount(), Verb::Propose);
-    proposed.arguments = ReadArguments::Propose { request: 701, proposal: proposal.clone() };
+    proposed.arguments = ReadArguments::Propose {
+        request: 701,
+        proposal: proposal.clone(),
+    };
     proposed.idempotency_key = Some("701".to_owned());
     let bytes = image(&root);
-    assert_eq!(control.dispatch(&access(true, true), proposed).envelope.reason_code, Some(ReasonCode::CapabilityUnsupported));
+    assert_eq!(
+        control
+            .dispatch(&access(true, true), proposed)
+            .envelope
+            .reason_code,
+        Some(ReasonCode::CapabilityUnsupported)
+    );
     assert_eq!(image(&root), bytes);
     // The ORIGINAL actor still owns its separate valid intake and snapshot.
     actor.submit(701, &proposal).unwrap();
@@ -281,11 +393,17 @@ fn malformed_wire_never_spends_the_original_fence_or_clears_its_snapshot() {
     observe(&mut supervisor);
     let request = command(basis(&supervisor));
     let encoded = encode_request(&request).unwrap();
-    let malformed = encoded.replace("\"authority_epoch\":\"0\"", "\"authority_epoch\":\"0\",\"grant\":true");
+    let malformed = encoded.replace(
+        "\"authority_epoch\":\"0\"",
+        "\"authority_epoch\":\"0\",\"grant\":true",
+    );
     assert_ne!(malformed, encoded);
     let bytes = image(&root);
     let response = tower.exchange(&access(true, true), malformed.as_bytes());
-    assert_eq!(response.envelope.reason_code, Some(ReasonCode::IntegrityFailure));
+    assert_eq!(
+        response.envelope.reason_code,
+        Some(ReasonCode::IntegrityFailure)
+    );
     assert_eq!(grant.remaining_operations(), 1);
     assert_eq!(image(&root), bytes);
     actor.submit(701, &proposal).unwrap();

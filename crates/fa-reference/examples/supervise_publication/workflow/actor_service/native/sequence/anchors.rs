@@ -1,18 +1,21 @@
 //! Independently selected custody for native resident recovery. Archive bytes
 //! are frozen before recipes; acknowledged output never replaces an old anchor.
-use super::super::{Config, FileOversight, FileSupervisedDriver, PeerProfile, Profile, debug, exact_precheck, operator};
+use super::super::{
+    Config, FileOversight, FileSupervisedDriver, PeerProfile, Profile, debug, exact_precheck,
+    operator,
+};
 use super::Mode;
 use crate::config::read_regular;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::{
     FileHistoryAnchor, MAX_HISTORY_ANCHOR_BYTES,
 };
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::{
     collections::BTreeSet,
     fs::{self, File, OpenOptions},
     io::{self, Cursor},
     path::{Component, Path, PathBuf},
 };
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
 const USAGE: &str = "native sequence history requires --history-anchor INPUT only with --after-message, explicitly selected --continue-generation or --after-stream-reset, and/or --retain-history-anchor NEW_OUTPUT; stream reset requires both independent input and new output";
 
@@ -25,16 +28,21 @@ pub(super) struct Options {
 /// Remove only explicitly selected history options after validating every pair.
 /// Other native sequence option parsers retain their original closed grammars.
 pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Options), String> {
-    if !args.iter().any(|value| matches!(
-        value.as_str(), "--history-anchor" | "--retain-history-anchor"
-    )) {
+    if !args.iter().any(|value| {
+        matches!(
+            value.as_str(),
+            "--history-anchor" | "--retain-history-anchor"
+        )
+    }) {
         return Ok((args.to_vec(), Options::default()));
     }
     if args.len() < 6
         || args.len() > 16
         || args.len() % 2 != 0
         || args.first().map(String::as_str) != Some("serve-native-generated")
-        || args[1..4].iter().any(|value| value.is_empty() || value.starts_with("--"))
+        || args[1..4]
+            .iter()
+            .any(|value| value.is_empty() || value.starts_with("--"))
     {
         return Err(USAGE.into());
     }
@@ -48,8 +56,10 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Options), St
         match pair[0].as_str() {
             "--history-anchor" => options.input = Some(path(&pair[1])?),
             "--retain-history-anchor" => options.output = Some(path(&pair[1])?),
-            "--publication-profile" | "--after-message" | "--operator-profile"
-                | "--tower-generation" => remaining.extend_from_slice(pair),
+            "--publication-profile"
+            | "--after-message"
+            | "--operator-profile"
+            | "--tower-generation" => remaining.extend_from_slice(pair),
             _ => return Err(USAGE.into()),
         }
     }
@@ -61,7 +71,9 @@ fn path(value: &str) -> Result<PathBuf, String> {
     if value.is_empty()
         || value.as_bytes().contains(&0)
         || path.file_name().is_none()
-        || path.components().any(|part| !matches!(part, Component::RootDir | Component::Normal(_)))
+        || path
+            .components()
+            .any(|part| !matches!(part, Component::RootDir | Component::Normal(_)))
     {
         return Err("native history paths must be normalized nonempty paths".into());
     }
@@ -89,7 +101,10 @@ impl Options {
         if !self.is_selected() {
             return Ok(());
         }
-        let selected = self.input.iter().chain(self.output.iter())
+        let selected = self
+            .input
+            .iter()
+            .chain(self.output.iter())
             .map(|path| operator::resolve(path))
             .collect::<Result<BTreeSet<_>, _>>()?;
         for path in files {
@@ -154,34 +169,46 @@ impl Options {
         if self.input.is_none() && self.output.is_none() {
             return Ok(Selection::default());
         }
-        let input = self.input.map(|path| {
-            let canonical = operator::resolve(&path)?;
-            Ok::<_, String>((path, canonical))
-        }).transpose()?;
+        let input = self
+            .input
+            .map(|path| {
+                let canonical = operator::resolve(&path)?;
+                Ok::<_, String>((path, canonical))
+            })
+            .transpose()?;
         let output = self.output.map(|path| resolve_new(&path)).transpose()?;
         check_paths(
-            config, entries, peers, operator, credibility,
-            input.as_ref().map(|(_, path)| path.as_path()), output.as_deref(),
+            config,
+            entries,
+            peers,
+            operator,
+            credibility,
+            input.as_ref().map(|(_, path)| path.as_path()),
+            output.as_deref(),
         )?;
         if let Some(path) = &output {
             require_new(path)?;
         }
         // Bind the selected file to one private regular archive. A pathname,
         // current journal or later edit can never replace these frozen bytes.
-        let input = input.map(|(path, canonical)| {
-            let metadata = fs::symlink_metadata(&path).map_err(debug)?;
-            if !metadata.is_file()
-                || metadata.file_type().is_symlink()
-                || metadata.permissions().mode() & 0o077 != 0
-            {
-                return Err("native history input must be a private regular file".into());
-            }
-            let bytes = read_regular(&path, MAX_HISTORY_ANCHOR_BYTES)?;
-            let anchor = FileHistoryAnchor::read_trusted(
-                &mut Cursor::new(bytes), MAX_HISTORY_ANCHOR_BYTES,
-            ).map_err(debug)?;
-            Ok::<_, String>((canonical, anchor))
-        }).transpose()?;
+        let input = input
+            .map(|(path, canonical)| {
+                let metadata = fs::symlink_metadata(&path).map_err(debug)?;
+                if !metadata.is_file()
+                    || metadata.file_type().is_symlink()
+                    || metadata.permissions().mode() & 0o077 != 0
+                {
+                    return Err("native history input must be a private regular file".into());
+                }
+                let bytes = read_regular(&path, MAX_HISTORY_ANCHOR_BYTES)?;
+                let anchor = FileHistoryAnchor::read_trusted(
+                    &mut Cursor::new(bytes),
+                    MAX_HISTORY_ANCHOR_BYTES,
+                )
+                .map_err(debug)?;
+                Ok::<_, String>((canonical, anchor))
+            })
+            .transpose()?;
         Ok(Selection { input, output })
     }
 }
@@ -201,7 +228,10 @@ impl Selection {
             .input
             .as_ref()
             .is_some_and(|(path, _)| overlaps(path, &endpoint))
-            || self.output.as_ref().is_some_and(|path| overlaps(path, &endpoint))
+            || self
+                .output
+                .as_ref()
+                .is_some_and(|path| overlaps(path, &endpoint))
         {
             return Err(
                 "native history custody overlaps a selected input or service endpoint".into(),
@@ -238,8 +268,13 @@ impl Selection {
             return Ok(());
         }
         check_paths(
-            config, entries, peers, operator, credibility,
-            self.input.as_ref().map(|(path, _)| path.as_path()), self.output.as_deref(),
+            config,
+            entries,
+            peers,
+            operator,
+            credibility,
+            self.input.as_ref().map(|(path, _)| path.as_path()),
+            self.output.as_deref(),
         )?;
         if let Some(path) = &self.output {
             require_new(path)?;
@@ -308,7 +343,9 @@ fn require_new(path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(debug(error)),
-        Ok(_) => Err("native history output must be a new file; previous custody is never replaced".into()),
+        Ok(_) => Err(
+            "native history output must be a new file; previous custody is never replaced".into(),
+        ),
     }
 }
 
@@ -322,7 +359,9 @@ fn export(anchor: &FileHistoryAnchor, path: &Path) -> Result<(), String> {
         .mode(0o600)
         .open(path)
         .map_err(debug)?;
-    anchor.write_to(&mut file, MAX_HISTORY_ANCHOR_BYTES).map_err(debug)?;
+    anchor
+        .write_to(&mut file, MAX_HISTORY_ANCHOR_BYTES)
+        .map_err(debug)?;
     file.sync_all().map_err(debug)?;
     parent.sync_all().map_err(debug)?;
     Ok(())
@@ -342,16 +381,29 @@ pub(super) struct Retention<'a> {
 
 impl<'a> Retention<'a> {
     pub(super) fn new(selection: Option<&'a Selection>) -> Self {
-        Self { selection, acknowledged: None, topology: None, evaluation: None, pair: None }
+        Self {
+            selection,
+            acknowledged: None,
+            topology: None,
+            evaluation: None,
+            pair: None,
+        }
     }
 
-    pub(super) fn mediated(custody: super::super::topology::Custody<'a>,
-        evaluation: Option<&'a super::super::evaluation::Selection>) -> Self {
-        Self { topology: Some(custody), evaluation, ..Self::new(None) }
+    pub(super) fn mediated(
+        custody: super::super::topology::Custody<'a>,
+        evaluation: Option<&'a super::super::evaluation::Selection>,
+    ) -> Self {
+        Self {
+            topology: Some(custody),
+            evaluation,
+            ..Self::new(None)
+        }
     }
 
     pub(super) fn requested(&self) -> bool {
-        self.selection.is_some_and(|selection| selection.output.is_some())
+        self.selection
+            .is_some_and(|selection| selection.output.is_some())
     }
 
     pub(super) fn observe(&mut self, host: &FileOversight) {
@@ -363,21 +415,32 @@ impl<'a> Retention<'a> {
             return;
         }
         let previous = self.selection.and_then(Selection::input);
-        self.acknowledged = Some(match previous {
-            Some(anchor) => host.history_anchor_after(anchor),
-            None => host.history_anchor(),
-        }.map_err(debug));
+        self.acknowledged = Some(
+            match previous {
+                Some(anchor) => host.history_anchor_after(anchor),
+                None => host.history_anchor(),
+            }
+            .map_err(debug),
+        );
     }
 
     pub(super) fn observe_driver(&mut self, driver: &FileSupervisedDriver) {
         self.observe_driver_selected(driver, None);
     }
 
-    pub(super) fn observe_driver_selected(&mut self, driver: &FileSupervisedDriver,
-        selected: Option<&operator::Selection>) {
+    pub(super) fn observe_driver_selected(
+        &mut self,
+        driver: &FileSupervisedDriver,
+        selected: Option<&operator::Selection>,
+    ) {
         if let Some(custody) = &self.topology {
-            self.pair = Some(driver.supervisor().host().map_err(debug)
-                .map(|host| custody.capture_selected(&host, driver.topology(), selected)));
+            self.pair = Some(
+                driver
+                    .supervisor()
+                    .host()
+                    .map_err(debug)
+                    .map(|host| custody.capture_selected(&host, driver.topology(), selected)),
+            );
             return;
         }
         if !self.requested() {
@@ -390,7 +453,9 @@ impl<'a> Retention<'a> {
     }
 
     pub(super) fn observe_stop(&mut self, anchor: Option<FileHistoryAnchor>) {
-        if self.requested() && let Some(anchor) = anchor {
+        if self.requested()
+            && let Some(anchor) = anchor
+        {
             self.acknowledged = Some(Ok(anchor));
         }
     }
@@ -407,7 +472,10 @@ impl<'a> Retention<'a> {
                 }),
             };
         }
-        let Some(path) = self.selection.and_then(|selection| selection.output.as_deref()) else {
+        let Some(path) = self
+            .selection
+            .and_then(|selection| selection.output.as_deref())
+        else {
             return result;
         };
         let Some(acknowledged) = self.acknowledged else {
@@ -418,7 +486,9 @@ impl<'a> Retention<'a> {
         match (result, retained) {
             (result, Ok(())) => result,
             (result, Err(error)) => {
-                let error = format!("history anchor retention failed: {error}; keep previous custody; no effect or Stop retry was sent");
+                let error = format!(
+                    "history anchor retention failed: {error}; keep previous custody; no effect or Stop retry was sent"
+                );
                 Err(match result {
                     Ok(()) => error,
                     Err(original) => format!("{original}; {error}"),

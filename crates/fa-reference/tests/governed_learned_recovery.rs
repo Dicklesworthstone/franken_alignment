@@ -169,12 +169,20 @@ fn fresh_recovered_governor_can_promote_and_publish_without_reviving_old_custody
     assert_eq!(host.current_policy().unwrap(), &expected.effective_policy);
     assert_eq!(host.inspect().executions, before.executions);
     assert_eq!(host.inspect().payload, before.payload);
-    assert_eq!(host.inspect().control.ledger.charged, before.control.ledger.charged);
-    assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical_before);
+    assert_eq!(
+        host.inspect().control.ledger.charged,
+        before.control.ledger.charged
+    );
+    assert_eq!(
+        host.learned_generation_inspection().unwrap().numerical,
+        numerical_before
+    );
     assert!(host.learned_generation_inspection().unwrap().paused);
     assert!(!host.clock_ready());
     assert_eq!(
-        host.policy_campaign(OLD_CAMPAIGN).unwrap().observed_disposition(),
+        host.policy_campaign(OLD_CAMPAIGN)
+            .unwrap()
+            .observed_disposition(),
         CampaignDisposition::Revoked
     );
     let governor = roles.policy_governor.expect("fresh original governor role");
@@ -186,12 +194,16 @@ fn fresh_recovered_governor_can_promote_and_publish_without_reviving_old_custody
     );
     let revision = host.revision();
     assert_eq!(
-        old_governor.approve(&mut host, revision, &old_review, false).err(),
+        old_governor
+            .approve(&mut host, revision, &old_review, false)
+            .err(),
         Some(JournalError::Contract(Error::Binding))
     );
     let revoked = host.policy_campaign(OLD_CAMPAIGN).unwrap();
     assert_eq!(
-        old_governor.approve(&mut host, revision, &revoked, false).err(),
+        old_governor
+            .approve(&mut host, revision, &revoked, false)
+            .err(),
         Some(JournalError::Contract(Error::Binding))
     );
     assert_eq!(
@@ -199,7 +211,9 @@ fn fresh_recovered_governor_can_promote_and_publish_without_reviving_old_custody
         Some(JournalError::Contract(Error::WrongState))
     );
     assert_eq!(
-        old_actor.submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100)).err(),
+        old_actor
+            .submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100))
+            .err(),
         Some(ActorError::Unavailable)
     );
     assert_eq!(host.inspect(), fenced);
@@ -209,14 +223,22 @@ fn fresh_recovered_governor_can_promote_and_publish_without_reviving_old_custody
     // completed draft, with no new sampled draw or numerical work allowance.
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     host.resume_learned_generation(
-        host.revision(), numerical_before.actor_revision, numerical_before.position,
-    ).unwrap();
+        host.revision(),
+        numerical_before.actor_revision,
+        numerical_before.position,
+    )
+    .unwrap();
     let (actor, mut supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
     let permit = approve(&mut supervisor, &governor);
     let cost = supervisor.host().unwrap().revision() as usize + 1;
-    let (port, grant) = supervisor.policy_promotion_port_with_numerical_budget(
-        permit, 8, MAX_POLICY_PROMOTION_REPLAY_EVENTS, cost,
-    ).unwrap();
+    let (port, grant) = supervisor
+        .policy_promotion_port_with_numerical_budget(
+            permit,
+            8,
+            MAX_POLICY_PROMOTION_REPLAY_EVENTS,
+            cost,
+        )
+        .unwrap();
     observe(&mut supervisor);
     let selected = plan(port.next(CAMPAIGN, PROMOTION));
     assert!(selected.can_promote());
@@ -224,24 +246,44 @@ fn fresh_recovered_governor_can_promote_and_publish_without_reviving_old_custody
     let acknowledgment = port.promote(request).unwrap();
     assert!(matches!(&acknowledgment, Knowledge::Known { .. }));
     assert_eq!(grant.remaining_numerical_replay_events(), Some(0));
-    assert_eq!(supervisor.host().unwrap().current_policy().unwrap(), &candidate());
     assert_eq!(
-        supervisor.host().unwrap().learned_generation_inspection().unwrap().numerical,
+        supervisor.host().unwrap().current_policy().unwrap(),
+        &candidate()
+    );
+    assert_eq!(
+        supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical,
         numerical_before
     );
     assert_eq!(
-        actor.submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100)).err(),
+        actor
+            .submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100))
+            .err(),
         Some(ActorError::Unavailable),
         "promotion cannot preserve an old admission snapshot"
     );
     observe(&mut supervisor);
-    let ticket = actor.submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100)).unwrap();
+    let ticket = actor
+        .submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100))
+        .unwrap();
     let mut run = start_review(FileSupervisedDriver::new(supervisor), REQUEST, 101);
     complete(&mut run);
-    assert_eq!(run.progress().phase, FileDriverPhase::AwaitingDispatch { request: REQUEST });
-    assert!(matches!(tick(&mut run, None), FileDriverEvent::AwaitingHuman { .. }));
+    assert_eq!(
+        run.progress().phase,
+        FileDriverPhase::AwaitingDispatch { request: REQUEST }
+    );
+    assert!(matches!(
+        tick(&mut run, None),
+        FileDriverEvent::AwaitingHuman { .. }
+    ));
     assert_eq!(run.supervisor().host().unwrap().inspect().executions, 0);
-    let human_request = run.request_human_approval(2001, ElapsedTick(31), ElapsedTick(1)).unwrap();
+    let human_request = run
+        .request_human_approval(2001, ElapsedTick(31), ElapsedTick(1))
+        .unwrap();
     let key = {
         let mut host = run.supervisor_mut().host_mut().unwrap();
         let revision = host.revision();
@@ -251,22 +293,43 @@ fn fresh_recovered_governor_can_promote_and_publish_without_reviving_old_custody
             Some(JournalError::Contract(Error::Binding))
         );
         assert_eq!(host.inspect(), before);
-        roles.human.approve(&mut host, revision, &human_request).unwrap()
+        roles
+            .human
+            .approve(&mut host, revision, &human_request)
+            .unwrap()
     };
-    assert!(matches!(tick(&mut run, Some(&key)), FileDriverEvent::Dispatched { .. }));
+    assert!(matches!(
+        tick(&mut run, Some(&key)),
+        FileDriverEvent::Dispatched { .. }
+    ));
     assert!(matches!(
         tick(&mut run, None),
         FileDriverEvent::PublicationChecked {
             request: REQUEST, publication, source_failure: None,
         } if publication.outcome == EndpointOutcome::Executed { resulting_version: 2 }
     ));
-    assert!(matches!(tick(&mut run, None), FileDriverEvent::Reconciled { .. }));
+    assert!(matches!(
+        tick(&mut run, None),
+        FileDriverEvent::Reconciled { .. }
+    ));
     let host = run.supervisor().host().unwrap();
     assert_eq!(host.stream_snapshot().unwrap().confirmed.visible(), b"OK");
     assert_eq!(host.inspect().executions, 1);
-    assert_eq!(host.inspect().control.ledger.charged, host.request_action(REQUEST).unwrap().spec().units);
-    assert_eq!(host.learned_generation_inspection().unwrap().numerical, numerical_before);
-    assert!(matches!(actor.poll(&ticket), Knowledge::Known { value: ActorOutcome::Executed, .. }));
+    assert_eq!(
+        host.inspect().control.ledger.charged,
+        host.request_action(REQUEST).unwrap().spec().units
+    );
+    assert_eq!(
+        host.learned_generation_inspection().unwrap().numerical,
+        numerical_before
+    );
+    assert!(matches!(
+        actor.poll(&ticket),
+        Knowledge::Known {
+            value: ActorOutcome::Executed,
+            ..
+        }
+    ));
     let after = host.inspect();
     let canonical = bytes(&root);
     drop(host);
@@ -277,7 +340,9 @@ fn fresh_recovered_governor_can_promote_and_publish_without_reviving_old_custody
 
 #[test]
 fn incomplete_or_changed_independent_recovery_requirements_never_publish_a_fence() {
-    let Rig { root, supervisor, .. } = ready();
+    let Rig {
+        root, supervisor, ..
+    } = ready();
     let (expected, anchor) = {
         let host = supervisor.host().unwrap();
         (requirements(&host), host.history_anchor().unwrap())
@@ -292,23 +357,35 @@ fn incomplete_or_changed_independent_recovery_requirements_never_publish_a_fence
             0 => changed.guards.campaigns = None,
             1 => changed.guards.campaigns.as_mut().unwrap().max_campaigns += 1,
             2 => changed.guards.campaigns.as_mut().unwrap().limits.cases += 1,
-            3 => changed.effective_policy = Policy::new(
-                expected.effective_policy.generation(),
-                vec![Predicate::PayloadAtMost(4096)],
-            ).unwrap(),
+            3 => {
+                changed.effective_policy = Policy::new(
+                    expected.effective_policy.generation(),
+                    vec![Predicate::PayloadAtMost(4096)],
+                )
+                .unwrap()
+            }
             4 => changed.minimum.authority_epoch += 1,
             5 => changed.minimum.journal_revision += 1,
             _ => unreachable!(),
         }
-        assert!(recover(&root, &changed, &anchor).is_err(), "variation {variation}");
+        assert!(
+            recover(&root, &changed, &anchor).is_err(),
+            "variation {variation}"
+        );
         assert_eq!(bytes(&root), canonical, "variation {variation}");
-        assert_eq!(std::fs::read(&pending).unwrap(), b"unacknowledged staging remains intact");
+        assert_eq!(
+            std::fs::read(&pending).unwrap(),
+            b"unacknowledged staging remains intact"
+        );
     }
     let foreign = ready();
     let foreign_anchor = foreign.supervisor.host().unwrap().history_anchor().unwrap();
     assert!(recover(&root, &expected, &foreign_anchor).is_err());
     assert_eq!(bytes(&root), canonical);
-    assert_eq!(std::fs::read(&pending).unwrap(), b"unacknowledged staging remains intact");
+    assert_eq!(
+        std::fs::read(&pending).unwrap(),
+        b"unacknowledged staging remains intact"
+    );
 
     // The same complete expectations admit their unchanged original history;
     // refusal did not poison the store or spend its reserved recovery capacity.

@@ -217,8 +217,7 @@ pub(crate) fn command(args: &[String], credibility: Option<&Path>) -> Result<(),
     if args.iter().any(|arg| {
         matches!(
             arg.as_str(),
-            "--tower-generation" | "--operator-profile" | "--governor-profile"
-                | "--evaluate-only"
+            "--tower-generation" | "--operator-profile" | "--governor-profile" | "--evaluate-only"
         )
     }) {
         return tower::command(args, credibility);

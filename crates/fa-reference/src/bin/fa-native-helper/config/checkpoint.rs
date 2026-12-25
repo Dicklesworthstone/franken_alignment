@@ -68,10 +68,18 @@ pub(super) fn tokenizer_format(value: &Json) -> Result<NativeTokenizerFormat, La
         Some("native-archive") => Ok(NativeTokenizerFormat::NativeArchive),
         Some("huggingface-raw-bytelevel") => Ok(NativeTokenizerFormat::HuggingFaceRawByteLevel),
         Some("huggingface-gpt2-unicode17") => Ok(NativeTokenizerFormat::HuggingFaceGpt2Unicode17),
-        Some("huggingface-llama3-unicode17") => Ok(NativeTokenizerFormat::HuggingFaceLlama3Unicode17),
-        Some("huggingface-llama3-unicode17-bos") => Ok(NativeTokenizerFormat::HuggingFaceLlama3Unicode17Bos),
-        Some("huggingface-llama3-unicode17-whole-piece") => Ok(NativeTokenizerFormat::HuggingFaceLlama3Unicode17WholePiece),
-        Some("huggingface-llama3-unicode17-bos-whole-piece") => Ok(NativeTokenizerFormat::HuggingFaceLlama3Unicode17BosWholePiece),
+        Some("huggingface-llama3-unicode17") => {
+            Ok(NativeTokenizerFormat::HuggingFaceLlama3Unicode17)
+        }
+        Some("huggingface-llama3-unicode17-bos") => {
+            Ok(NativeTokenizerFormat::HuggingFaceLlama3Unicode17Bos)
+        }
+        Some("huggingface-llama3-unicode17-whole-piece") => {
+            Ok(NativeTokenizerFormat::HuggingFaceLlama3Unicode17WholePiece)
+        }
+        Some("huggingface-llama3-unicode17-bos-whole-piece") => {
+            Ok(NativeTokenizerFormat::HuggingFaceLlama3Unicode17BosWholePiece)
+        }
         _ => Err(LaunchError::Field("tokenizer_format")),
     }
 }
@@ -92,58 +100,65 @@ impl Manifest {
     /// Both legacy and version-two manifests use these same admitted loaders.
     /// The caller retains spent budgets on failure. The returned evaluator is
     /// fresh and has performed no inference; only the original worker consumes it.
-    pub(super) fn load(&self, assets: &mut NativeAssetReadBudget, weights: &mut WeightReadBudget)
-        -> Result<NativeEvaluator, LaunchError>
-    {
-        let evaluator = if let Some(adapter) = &self.adapter { self.load_lora(adapter, assets, weights) }
-        else { match &self.checkpoint {
-            CheckpointFiles::Single(weight_path) => {
-                let request = NativeFileBootstrap {
-                    policy: &self.policy,
-                    stream: self.stream,
-                    files: NativeHelperFiles {
-                        configuration: &self.files[0],
-                        tokenizer: &self.files[1],
-                        monitoring: &self.files[2],
-                        sampling: &self.files[3],
-                        weights: weight_path,
-                    },
-                    limits: NativeHelperFileLimits::default(),
-                };
-                NativeEvaluator::from_llama_files_with_tokenizer_format(
-                    request,
-                    assets,
-                    weights,
-                    self.tokenizer_format,
-                )
-                .map(|(evaluator, _)| evaluator)
-                .map_err(LaunchError::Startup)
+    pub(super) fn load(
+        &self,
+        assets: &mut NativeAssetReadBudget,
+        weights: &mut WeightReadBudget,
+    ) -> Result<NativeEvaluator, LaunchError> {
+        let evaluator = if let Some(adapter) = &self.adapter {
+            self.load_lora(adapter, assets, weights)
+        } else {
+            match &self.checkpoint {
+                CheckpointFiles::Single(weight_path) => {
+                    let request = NativeFileBootstrap {
+                        policy: &self.policy,
+                        stream: self.stream,
+                        files: NativeHelperFiles {
+                            configuration: &self.files[0],
+                            tokenizer: &self.files[1],
+                            monitoring: &self.files[2],
+                            sampling: &self.files[3],
+                            weights: weight_path,
+                        },
+                        limits: NativeHelperFileLimits::default(),
+                    };
+                    NativeEvaluator::from_llama_files_with_tokenizer_format(
+                        request,
+                        assets,
+                        weights,
+                        self.tokenizer_format,
+                    )
+                    .map(|(evaluator, _)| evaluator)
+                    .map_err(LaunchError::Startup)
+                }
+                CheckpointFiles::Sharded { index, shards } => {
+                    let request = NativeShardFileBootstrap {
+                        policy: &self.policy,
+                        stream: self.stream,
+                        files: NativeHelperShardFiles {
+                            configuration: &self.files[0],
+                            tokenizer: &self.files[1],
+                            monitoring: &self.files[2],
+                            sampling: &self.files[3],
+                            index,
+                            shards,
+                        },
+                        limits: NativeHelperFileLimits::default(),
+                        index_bytes: MAX_WEIGHT_INDEX_BYTES,
+                    };
+                    NativeEvaluator::from_llama_shard_files_with_tokenizer_format(
+                        request,
+                        assets,
+                        weights,
+                        self.tokenizer_format,
+                    )
+                    .map(|(evaluator, _)| evaluator)
+                    .map_err(LaunchError::ShardedStartup)
+                }
             }
-            CheckpointFiles::Sharded { index, shards } => {
-                let request = NativeShardFileBootstrap {
-                    policy: &self.policy,
-                    stream: self.stream,
-                    files: NativeHelperShardFiles {
-                        configuration: &self.files[0],
-                        tokenizer: &self.files[1],
-                        monitoring: &self.files[2],
-                        sampling: &self.files[3],
-                        index,
-                        shards,
-                    },
-                    limits: NativeHelperFileLimits::default(),
-                    index_bytes: MAX_WEIGHT_INDEX_BYTES,
-                };
-                NativeEvaluator::from_llama_shard_files_with_tokenizer_format(
-                    request,
-                    assets,
-                    weights,
-                    self.tokenizer_format,
-                )
-                .map(|(evaluator, _)| evaluator)
-                .map_err(LaunchError::ShardedStartup)
-            }
-        } }?;
-        evaluator.with_verdict_grammar(self.verdict_grammar).map_err(LaunchError::Contract)
+        }?;
+        evaluator
+            .with_verdict_grammar(self.verdict_grammar)
+            .map_err(LaunchError::Contract)
     }
 }

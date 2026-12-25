@@ -149,10 +149,7 @@ fn abandonment_replies_bind_action_discriminator_full_predecessor_and_retained_c
             "\"abandonment_operation\":\"901\"",
             "\"abandonment_operation\":\"902\"",
         ),
-        original.replace(
-            "\"action\":\"abandon_unknown\"",
-            "\"action\":\"reconcile\"",
-        ),
+        original.replace("\"action\":\"abandon_unknown\"", "\"action\":\"reconcile\""),
         original.replace("\"action\":\"abandon_unknown\",", ""),
         original.replacen("\"verb\":\"resolve\"", "\"verb\":\"hold\"", 1),
         original.replacen(
@@ -195,7 +192,10 @@ fn abandonment_replies_bind_action_discriminator_full_predecessor_and_retained_c
     let parsed = parse_response(original.as_bytes(), &command).unwrap();
     let settled = native.supervisor.host().unwrap().inspect();
     let charge = before.control.ledger.charged;
-    assert_eq!(settled.control.ledger.reserved, before.control.ledger.reserved);
+    assert_eq!(
+        settled.control.ledger.reserved,
+        before.control.ledger.reserved
+    );
     assert_eq!(
         field(
             &parsed,
@@ -263,7 +263,11 @@ fn abandonment_replies_bind_action_discriminator_full_predecessor_and_retained_c
     let used = native.dispatch(&query).to_json().unwrap();
     let parsed = parse_response(used.as_bytes(), &query).unwrap();
     assert_eq!(
-        field(&parsed, &["result", "value", "knowledge", "value", "block_reason"]).as_str(),
+        field(
+            &parsed,
+            &["result", "value", "knowledge", "value", "block_reason"]
+        )
+        .as_str(),
         Some("operation_already_used")
     );
     assert_eq!(native.supervisor.host().unwrap().inspect(), settled);
@@ -294,7 +298,10 @@ fn abandonment_replies_bind_action_discriminator_full_predecessor_and_retained_c
     // A budget block cannot explain a non-Unknown action: the original native
     // plan checks the stage first. Reject an otherwise correlated false reason.
     for reason in [
-        "replay_limit", "numerical_replay_limit", "numerical_replay_unsupported", "operation_limit",
+        "replay_limit",
+        "numerical_replay_limit",
+        "numerical_replay_unsupported",
+        "operation_limit",
     ] {
         let damaged = response.replace(
             "\"block_reason\":\"not_unknown\"",
@@ -386,10 +393,8 @@ fn malformed_abandonment_plan_stops_before_output_or_the_explicit_mutation() {
         let request = decode_request(&read_document(&mut socket)).unwrap();
         assert_eq!(request, next(920));
         let original = native.dispatch(&request).to_json().unwrap();
-        let damaged = original.replace(
-            "\"action\":\"abandon_unknown\"",
-            "\"action\":\"reconcile\"",
-        );
+        let damaged =
+            original.replace("\"action\":\"abandon_unknown\"", "\"action\":\"reconcile\"");
         assert_ne!(damaged, original);
         socket.write_all(damaged.as_bytes()).unwrap();
         socket.write_all(b"\n").unwrap();

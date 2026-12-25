@@ -156,7 +156,14 @@ fn sent_at(root: &Root, mode: Option<bool>, published: bool, unknown: bool) -> S
         let expected = if published {
             // Complete the original checked publication before its retained
             // receipt expires. Unknown may never drive a second publication.
-            let expires = ElapsedTick(config.profile.delivery.retention_ticks.checked_add(1000).unwrap());
+            let expires = ElapsedTick(
+                config
+                    .profile
+                    .delivery
+                    .retention_ticks
+                    .checked_add(1000)
+                    .unwrap(),
+            );
             let revision = host.revision();
             host.observe_time(revision, expires).unwrap();
             Reconciliation::RetentionExpired
@@ -165,7 +172,10 @@ fn sent_at(root: &Root, mode: Option<bool>, published: bool, unknown: bool) -> S
         };
         let revision = host.revision();
         assert_eq!(host.reconcile(revision, 1).unwrap(), expected);
-        assert_eq!(host.inspect().control.ledger.stages[&1], ActionState::Unknown);
+        assert_eq!(
+            host.inspect().control.ledger.stages[&1],
+            ActionState::Unknown
+        );
     }
     assert!(matches!(
         response(&mut wire, 1).result,

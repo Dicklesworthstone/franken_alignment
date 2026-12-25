@@ -147,8 +147,11 @@ fn run(
     let retained = outputs.retain(config, loaded, &history);
     late |= check_elapsed(elapsed, wall).is_err();
     let reported = crate::recover_stop::guarded::abandonment::report_generated(
-        &history, "fa.learned-abandon-unknown-result/1", retained.history.is_ok(),
-        retained.source.as_ref().map(Result::is_ok), out,
+        &history,
+        "fa.learned-abandon-unknown-result/1",
+        retained.history.is_ok(),
+        retained.source.as_ref().map(Result::is_ok),
+        out,
     );
     late |= check_elapsed(elapsed, wall).is_err();
     let mut failures = retained.failures();

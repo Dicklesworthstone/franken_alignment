@@ -5,17 +5,19 @@ use crate::action::ElapsedTick;
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
     GenerationFinish, MAX_SAMPLING_ENTRIES, text::TextGenerationRequest,
 };
-use crate::action::consequence::delivery::persistent::{JournalIo, RecoveryReserve};
 use crate::action::consequence::delivery::persistent::observed::{
-    BaseEvent, Event, Machine, journal, storage,
+    BaseEvent, Event, Machine,
     credibility::{FileIndependentEvaluator, andon::FileAndonConfig},
     decoder::text::FileTextGenerationCommand,
     guarded::{FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements},
+    journal,
     source::FileSourcePolicy,
+    storage,
     stream::generated::checked::{
         GeneratedPublicationProfile, source::evaluation::FileGeneratedEvaluationConfig,
     },
 };
+use crate::action::consequence::delivery::persistent::{JournalIo, RecoveryReserve};
 use crate::action::consequence::delivery::publication_gate::PublicationLimits;
 use crate::action::consequence::delivery::stream::StreamProfile;
 use crate::action::consequence::oversight::{
@@ -273,7 +275,10 @@ fn ready(run: &mut FileAndonGeneratedSourceRecovery) {
         assert_eq!(after.replayed_events, before.replayed_events + 1);
         assert_eq!(after.attempted_events, after.replayed_events);
     }
-    assert_eq!(run.progress().status, FileGeneratedSourceRecoveryStatus::Ready);
+    assert_eq!(
+        run.progress().status,
+        FileGeneratedSourceRecoveryStatus::Ready
+    );
 }
 
 fn bytes(root: &Directory) -> Vec<u8> {
@@ -286,18 +291,27 @@ fn paused_quiescent_source_native_owner_does_not_gain_learned_governance_admissi
     let root = Directory::new();
     let (mut host, _) = seeded(&root, false, true);
     for revision in 1..4 {
-        host.advance_decoder_text(host.revision(), 7, revision).unwrap();
+        host.advance_decoder_text(host.revision(), 7, revision)
+            .unwrap();
     }
-    assert_eq!(host.decoder_text_progress(7).unwrap().finish(), Some(Ok(GenerationFinish::StopToken)));
+    assert_eq!(
+        host.decoder_text_progress(7).unwrap().finish(),
+        Some(Ok(GenerationFinish::StopToken))
+    );
     assert!(host.machine.pending_decoder_generation().is_none());
     let budget = AndonBudget {
-        window: 3, start: 100, end: 200, false_stops_allowed: 2, cost_per_stop: 3,
+        window: 3,
+        start: 100,
+        end: 200,
+        false_stops_allowed: 2,
+        cost_per_stop: 3,
     };
     assert!(host.machine.andon_window_admission(budget).is_ok());
     host.fence(host.revision()).unwrap();
     host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
     let request = FileCredibilityUpdate {
-        operation: 801, expected_control_sequence: host.inspect().control.sequence,
+        operation: 801,
+        expected_control_sequence: host.inspect().control.sequence,
         expected_authority_epoch: host.inspect().control.ledger.epoch,
         expected_evaluation_revision: host.credibility_report().unwrap().revision,
     };
@@ -306,9 +320,15 @@ fn paused_quiescent_source_native_owner_does_not_gain_learned_governance_admissi
     let before = host.inspect();
     let canonical = bytes(&root);
     assert!(numerical.paused);
-    assert_eq!(host.machine.andon_window_admission(budget), Err(Error::Incomplete));
+    assert_eq!(
+        host.machine.andon_window_admission(budget),
+        Err(Error::Incomplete)
+    );
     assert!(host.register_andon_window(host.revision(), budget).is_err());
-    assert_eq!(host.promote_credibility(host.revision(), &request).err(), Some(Error::Incomplete.into()));
+    assert_eq!(
+        host.promote_credibility(host.revision(), &request).err(),
+        Some(Error::Incomplete.into())
+    );
     assert_eq!(host.decoder_inspection().unwrap(), numerical);
     assert_eq!(host.andon_ledger().unwrap(), &ledger);
     assert_eq!(host.inspect(), before);
@@ -351,7 +371,10 @@ fn complete_native_replay_preserves_numerical_spend_and_reissues_separate_custod
             );
             assert_eq!(host.credibility_report().unwrap(), report);
             assert_eq!(host.andon_ledger().unwrap(), &accounting);
-            assert_eq!(host.journal_capacity().unwrap().reserve(), capacity.reserve());
+            assert_eq!(
+                host.journal_capacity().unwrap().reserve(),
+                capacity.reserve()
+            );
             assert_eq!(
                 host.journal_capacity().unwrap().remaining().events + 1,
                 capacity.remaining().events
@@ -365,8 +388,12 @@ fn complete_native_replay_preserves_numerical_spend_and_reissues_separate_custod
             assert_eq!(bytes(&root), fenced);
             host.refresh_file_source(host.revision(), &mut evidence(&root), ElapsedTick(2))
                 .unwrap();
-            host.resume_decoder(host.revision(), numerical.actor_revision, numerical.position)
-                .unwrap();
+            host.resume_decoder(
+                host.revision(),
+                numerical.actor_revision,
+                numerical.position,
+            )
+            .unwrap();
             for revision in 1..4 {
                 host.advance_decoder_text(host.revision(), 7, revision)
                     .unwrap();
@@ -396,7 +423,10 @@ fn cancellation_at_every_boundary_retains_canonical_and_pending_bytes() {
             run.advance(event, 1).unwrap();
         }
         let progress = run.cancel();
-        assert_eq!(progress.status, FileGeneratedSourceRecoveryStatus::Cancelled);
+        assert_eq!(
+            progress.status,
+            FileGeneratedSourceRecoveryStatus::Cancelled
+        );
         assert_eq!(progress.replayed_events, boundary);
         assert_eq!(bytes(&root), original);
         assert_eq!(
@@ -450,7 +480,9 @@ fn protocol_inventory_joint_and_publication_mismatches_refuse_before_replay() {
         .unwrap();
         bad = bad.require_joint(joint()).unwrap();
         if which != 4 {
-            bad = bad.require_publication(expected.publication().unwrap()).unwrap();
+            bad = bad
+                .require_publication(expected.publication().unwrap())
+                .unwrap();
         }
         assert!(
             matches!(
@@ -680,7 +712,8 @@ fn recorded_selectors_require_ready_and_exact_original_native_admission_without_
             .refresh_file_source(host.revision(), &mut evidence(&root), ElapsedTick(2))
             .unwrap();
         for revision in 1..4 {
-            host.advance_decoder_text(host.revision(), 7, revision).unwrap();
+            host.advance_decoder_text(host.revision(), 7, revision)
+                .unwrap();
         }
         let original_request = request(b"ab", 2);
         assert_eq!(
@@ -696,12 +729,8 @@ fn recorded_selectors_require_ready_and_exact_original_native_admission_without_
                 policy_epoch: host.inspect().control.ledger.epoch,
                 deadline: ElapsedTick(100),
             };
-            host.submit_decoder_text_message(
-                host.revision(),
-                source,
-                captured.snapshot().clone(),
-            )
-            .unwrap();
+            host.submit_decoder_text_message(host.revision(), source, captured.snapshot().clone())
+                .unwrap();
         }
         let expected = requirements(&host, false, false);
         let anchor = host.history_anchor().unwrap();
@@ -722,11 +751,18 @@ fn recorded_selectors_require_ready_and_exact_original_native_admission_without_
         let progress = run.progress();
         assert_eq!(
             run.recorded_message(91, 7, &original_request),
-            if recorded { Ok(()) } else { Err(Error::Missing.into()) }
+            if recorded {
+                Ok(())
+            } else {
+                Err(Error::Missing.into())
+            }
         );
         assert!(run.recorded_message(92, 7, &original_request).is_err());
         assert!(run.recorded_message(91, 8, &original_request).is_err());
-        assert!(run.recorded_message(91, 7, &request(b"changed", 2)).is_err());
+        assert!(
+            run.recorded_message(91, 7, &request(b"changed", 2))
+                .is_err()
+        );
         assert!(run.recorded_finish(91, 91, 7, &original_request).is_err());
         assert!(run.recorded_finish(91, 92, 7, &original_request).is_err());
         assert_eq!(run.progress(), progress);
@@ -735,7 +771,10 @@ fn recorded_selectors_require_ready_and_exact_original_native_admission_without_
             std::fs::read(&pending).unwrap(),
             b"original unacknowledged staging"
         );
-        assert_eq!(run.cancel().status, FileGeneratedSourceRecoveryStatus::Cancelled);
+        assert_eq!(
+            run.cancel().status,
+            FileGeneratedSourceRecoveryStatus::Cancelled
+        );
         assert_eq!(bytes(&root), canonical);
         assert!(pending.exists());
     }

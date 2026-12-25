@@ -1,13 +1,13 @@
 //! Authenticated narrowing keeps the actual mediated review and source owner.
 //! Controlled helpers exercise publication control, not empirical model quality.
 use super::*;
-use fa_reference::action::{ResolvedTarget, Scope};
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::client::{
-    ReviewerClient, ReviewClientPhase,
+    ReviewClientPhase, ReviewerClient,
 };
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileNarrowBasis, MAX_NARROW_REPLAY_EVENTS,
 };
+use fa_reference::action::{ResolvedTarget, Scope};
 use fa_reference::address_resolver::Address;
 use fa_reference::tower::{ReadArguments, TowerRequest, Verb, encode_request};
 
@@ -26,10 +26,17 @@ fn selected_operator(root: &Root, config: &Config) -> Settings {
 fn next(scope: Scope, operation: u64, retained_targets: Vec<ResolvedTarget>) -> String {
     let mut request = TowerRequest::new(
         format!("mediated-narrow-plan-{operation}"),
-        Address::parse(&format!("fa://{}/run/{}@{GENERATION}", scope.tenant, scope.run)).unwrap(),
+        Address::parse(&format!(
+            "fa://{}/run/{}@{GENERATION}",
+            scope.tenant, scope.run
+        ))
+        .unwrap(),
         Verb::Next,
     );
-    request.arguments = ReadArguments::NarrowingNext { operation, retained_targets };
+    request.arguments = ReadArguments::NarrowingNext {
+        operation,
+        retained_targets,
+    };
     encode_request(&request).unwrap()
 }
 
@@ -48,7 +55,12 @@ fn action(scope: Scope, response: &Json, retained_targets: Vec<ResolvedTarget>) 
         Address::parse(field(action, "address").as_str().unwrap()).unwrap(),
         Verb::Narrow,
     );
-    request.idempotency_key = Some(field(action, "idempotency_key").as_str().unwrap().to_owned());
+    request.idempotency_key = Some(
+        field(action, "idempotency_key")
+            .as_str()
+            .unwrap()
+            .to_owned(),
+    );
     request.arguments = ReadArguments::Narrow {
         operation: number(field(arguments, "operation")),
         expected: FileNarrowBasis {
@@ -56,7 +68,9 @@ fn action(scope: Scope, response: &Json, retained_targets: Vec<ResolvedTarget>) 
             journal_revision: number(field(basis, "journal_revision")),
             control_sequence: number(field(basis, "control_sequence")),
             authority_epoch: number(field(basis, "authority_epoch")),
-            recorded_at: basis.get("recorded_at").filter(|tick| !tick.is_null())
+            recorded_at: basis
+                .get("recorded_at")
+                .filter(|tick| !tick.is_null())
                 .map(|tick| ElapsedTick(number(tick))),
         },
         retained_targets,
@@ -67,13 +81,17 @@ fn action(scope: Scope, response: &Json, retained_targets: Vec<ResolvedTarget>) 
 }
 
 fn offer(profile: &PeerProfile) -> ReviewerClient<UnixStream> {
-    let mut client = profile.connect_client_waiting(7, Duration::from_secs(10)).unwrap();
+    let mut client = profile
+        .connect_client_waiting(7, Duration::from_secs(10))
+        .unwrap();
     let started = Instant::now();
     loop {
         assert!(started.elapsed() < Duration::from_secs(10));
         match client.step().unwrap() {
             ReviewClientProgress::NeedsDecision => return client,
-            ReviewClientProgress::Complete => panic!("offer completed without an independent decision"),
+            ReviewClientProgress::Complete => {
+                panic!("offer completed without an independent decision")
+            }
             _ => pause(1),
         }
     }
@@ -117,12 +135,15 @@ fn approve(mut client: ReviewerClient<UnixStream>) {
 fn final_bypass(checks: u64) -> String {
     graph(true)
         .replace("\"checks\":32", &format!("\"checks\":{checks}"))
-        .replace(&format!("\"read_bytes\":{}", 32 * TOPOLOGY_REFRESH_READ_BYTES),
-            &format!("\"read_bytes\":{}", checks * TOPOLOGY_REFRESH_READ_BYTES))
+        .replace(
+            &format!("\"read_bytes\":{}", 32 * TOPOLOGY_REFRESH_READ_BYTES),
+            &format!("\"read_bytes\":{}", checks * TOPOLOGY_REFRESH_READ_BYTES),
+        )
 }
 
 #[test]
-fn mediated_plain_and_checked_services_renew_human_approval_after_narrowing_and_recheck_final_topology() {
+fn mediated_plain_and_checked_services_renew_human_approval_after_narrowing_and_recheck_final_topology()
+ {
     for checked in [false, true] {
         for late_bypass in [false, true] {
             let root = Root::new();
@@ -148,7 +169,10 @@ fn mediated_plain_and_checked_services_renew_human_approval_after_narrowing_and_
             let peer = std::thread::spawn(move || {
                 let mut actor = connect_actor(&actor_peer);
                 let submitted = exchange(&mut actor, &proposal);
-                assert_eq!(field(request_knowledge(&submitted), "state").as_str(), Some("pending"));
+                assert_eq!(
+                    field(request_knowledge(&submitted), "state").as_str(),
+                    Some("pending")
+                );
                 let original_client = offer(&human_peer);
                 let original = original_client.packet().unwrap().clone();
                 let mut operator = connect_operator(&operator_peer);
@@ -160,7 +184,8 @@ fn mediated_plain_and_checked_services_renew_human_approval_after_narrowing_and_
                 let receipt = field(known(&response, "narrowing"), "value");
                 assert_eq!(field(receipt, "refunded_units").as_str(), Some("0"));
                 assert!(field(receipt, "cancelled").as_array().unwrap().is_empty());
-                let narrowed = FileOversight::read_publication(&peer_store, &peer_bootstrap).unwrap();
+                let narrowed =
+                    FileOversight::read_publication(&peer_store, &peer_bootstrap).unwrap();
                 assert_eq!(narrowed.control.sequence, before.control.sequence + 1);
                 assert_eq!(narrowed.control.ledger.epoch, before.control.ledger.epoch);
                 assert_eq!(narrowed.control.ledger.charged, 0);
@@ -176,25 +201,47 @@ fn mediated_plain_and_checked_services_renew_human_approval_after_narrowing_and_
                 assert_eq!(fresh.policy_generation(), original.policy_generation());
                 assert_eq!(fresh.action(), original.action());
                 assert_eq!(fresh.views(), original.views());
-                assert_eq!(FileOversight::read_publication(&peer_store, &peer_bootstrap)
-                    .unwrap().executions, 0);
+                assert_eq!(
+                    FileOversight::read_publication(&peer_store, &peer_bootstrap)
+                        .unwrap()
+                        .executions,
+                    0
+                );
                 approve(fresh_client);
                 if !late_bypass {
                     assert_executed(&finish(&mut actor, &proposal, &poll));
                     assert_eq!(exchange(&mut operator, &command), response);
                     let blocked = exchange(&mut operator, &next(scope, 812, vec![target]));
-                    assert_eq!(field(field(known(&blocked, "narrowing-next"), "value"),
-                        "block_reason").as_str(), Some("operation_limit"));
+                    assert_eq!(
+                        field(
+                            field(known(&blocked, "narrowing-next"), "value"),
+                            "block_reason"
+                        )
+                        .as_str(),
+                        Some("operation_limit")
+                    );
                 }
             });
             let mut changed_at_dispatch = false;
             let result = service::serve_tower_with_topology(
-                config, &actor, &reviewer, publication.as_ref(),
-                Options { requests: &[7], open: false, credibility: None },
-                GENERATION, Some(&operator), selected, || {
-                    if late_bypass && !changed_at_dispatch
+                config,
+                &actor,
+                &reviewer,
+                publication.as_ref(),
+                Options {
+                    requests: &[7],
+                    open: false,
+                    credibility: None,
+                },
+                GENERATION,
+                Some(&operator),
+                selected,
+                || {
+                    if late_bypass
+                        && !changed_at_dispatch
                         && let Ok(state) = FileOversight::read_publication(&store, &bootstrap)
-                        && state.control.ledger.charged == 7 && state.executions == 0
+                        && state.control.ledger.charged == 7
+                        && state.executions == 0
                     {
                         fs::write(root.path("topology.json"), final_bypass(2)).unwrap();
                         changed_at_dispatch = true;
@@ -220,17 +267,28 @@ fn mediated_plain_and_checked_services_renew_human_approval_after_narrowing_and_
                 assert_eq!(stage, ActionState::ConfirmedNotExecuted);
             } else {
                 assert_eq!(state.control.ledger.charged, 7);
-                assert!(matches!(stage, ActionState::Dispatching | ActionState::Unknown
-                    | ActionState::IrrecoverablyUnknown));
+                assert!(matches!(
+                    stage,
+                    ActionState::Dispatching
+                        | ActionState::Unknown
+                        | ActionState::IrrecoverablyUnknown
+                ));
             }
-            assert_eq!(state.control.ledger.available + state.control.ledger.charged,
-                bootstrap.delivery.total);
+            assert_eq!(
+                state.control.ledger.available + state.control.ledger.charged,
+                bootstrap.delivery.total
+            );
             let saved = TopologyCheckpoint::read_trusted(
-                &mut Cursor::new(fs::read(archive).unwrap()), MAX_TOPOLOGY_CHECKPOINT_BYTES,
-            ).unwrap();
+                &mut Cursor::new(fs::read(archive).unwrap()),
+                MAX_TOPOLOGY_CHECKPOINT_BYTES,
+            )
+            .unwrap();
             assert_eq!(saved.history_anchor().revision(), state.revision);
             assert_eq!(saved.work().checks, 2);
-            assert_eq!(saved.work().reserved_read_bytes, 2 * TOPOLOGY_REFRESH_READ_BYTES);
+            assert_eq!(
+                saved.work().reserved_read_bytes,
+                2 * TOPOLOGY_REFRESH_READ_BYTES
+            );
             assert_eq!(saved.last_operation(), 2);
             assert_eq!(saved.available(), !late_bypass);
             assert!(!actor.socket.exists() && !operator.socket.exists());

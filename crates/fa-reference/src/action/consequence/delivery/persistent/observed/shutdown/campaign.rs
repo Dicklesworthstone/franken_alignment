@@ -53,7 +53,13 @@ impl FileShutdownCampaign {
             })
             .collect();
         let head_bytes = plan.domains.iter().map(|domain| domain.anchor.len()).sum();
-        Self { plan, slots, attempts: Vec::new(), head_bytes, completion_head_limit: None }
+        Self {
+            plan,
+            slots,
+            attempts: Vec::new(),
+            head_bytes,
+            completion_head_limit: None,
+        }
     }
     pub fn report(&self) -> FileShutdownReport {
         FileShutdownReport {
@@ -236,11 +242,18 @@ impl FileShutdownCampaign {
         Ok((index, attempt))
     }
     pub(super) fn check_head_size(&self, index: usize, bytes: usize) -> Result<(), Error> {
-        let total = self.head_bytes.checked_sub(self.slots[index].head.len())
-            .and_then(|n| n.checked_add(bytes)).ok_or(Error::Limit)?;
+        let total = self
+            .head_bytes
+            .checked_sub(self.slots[index].head.len())
+            .and_then(|n| n.checked_add(bytes))
+            .ok_or(Error::Limit)?;
         if total > self.plan.max_head_bytes
-            || self.completion_head_limit.is_some_and(|limit| total > limit)
-        { return Err(Error::Limit); }
+            || self
+                .completion_head_limit
+                .is_some_and(|limit| total > limit)
+        {
+            return Err(Error::Limit);
+        }
         Ok(())
     }
     pub(super) fn check_prefix(

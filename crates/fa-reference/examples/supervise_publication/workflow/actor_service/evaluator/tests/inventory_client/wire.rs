@@ -10,7 +10,11 @@ use std::os::unix::net::UnixListener;
 
 fn replace(wire: &[u8], from: &str, to: &str) -> Vec<u8> {
     let text = std::str::from_utf8(wire).unwrap();
-    assert_eq!(text.matches(from).count(), 1, "ambiguous inventory mutation");
+    assert_eq!(
+        text.matches(from).count(),
+        1,
+        "ambiguous inventory mutation"
+    );
     text.replacen(from, to, 1).into_bytes()
 }
 

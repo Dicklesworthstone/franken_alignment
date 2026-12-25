@@ -1,7 +1,7 @@
 //! Hold the original writer lock until strict replay AND synchronization finish.
 use super::{Error, FileJournal, lock, parent_directory};
-use crate::{Head, Identity, Journal, Limits};
 use crate::replay::{HistoryAnchor, Replay, ReplayBudget, ReplayError, ReplayReport, ReplayWork};
+use crate::{Head, Identity, Journal, Limits};
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufReader};
 use std::path::Path;
@@ -63,9 +63,11 @@ impl FileJournal {
 
     // Shared by legacy and explicitly reserved profiles. Configuration validation
     // precedes file opening; the cursor never infers a profile from stored bytes.
-    pub(super) fn begin_open_journal(path: impl AsRef<Path>, minimum: Head, journal: Journal)
-        -> Result<FileRecovery, Error>
-    {
+    pub(super) fn begin_open_journal(
+        path: impl AsRef<Path>,
+        minimum: Head,
+        journal: Journal,
+    ) -> Result<FileRecovery, Error> {
         Self::begin_open_checked(path, minimum, journal, None)
     }
 
@@ -96,7 +98,11 @@ impl FileJournal {
             Some(anchor) => journal.replay_cursor_anchored(reader, anchor)?,
             None => journal.replay_cursor(reader, minimum)?,
         };
-        Ok(FileRecovery { replay, directory: Some(directory), acknowledged: None })
+        Ok(FileRecovery {
+            replay,
+            directory: Some(directory),
+            acknowledged: None,
+        })
     }
 }
 
@@ -146,10 +152,12 @@ impl FileRecovery {
         })
     }
 
-    fn finish_with(self, synchronize: impl FnOnce(&File, &File) -> io::Result<()>)
-        -> Result<FileJournal, Error>
-    {
-        self.finish_checked(false, synchronize).map(|(owner, _)| owner)
+    fn finish_with(
+        self,
+        synchronize: impl FnOnce(&File, &File) -> io::Result<()>,
+    ) -> Result<FileJournal, Error> {
+        self.finish_checked(false, synchronize)
+            .map(|(owner, _)| owner)
     }
 
     fn finish_checked(
@@ -175,8 +183,11 @@ impl FileRecovery {
         }
         let check_extent = || -> Result<(), Error> {
             if file.metadata()?.len() != journal.encoded_len() {
-                return Err(io::Error::new(io::ErrorKind::InvalidData,
-                    "journal extent changed during recovery").into());
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "journal extent changed during recovery",
+                )
+                .into());
             }
             Ok(())
         };
@@ -186,7 +197,14 @@ impl FileRecovery {
             check_extent()?;
         }
         let journal = self.acknowledged.unwrap_or(journal);
-        Ok((FileJournal { file, journal, poisoned: false }, anchor))
+        Ok((
+            FileJournal {
+                file,
+                journal,
+                poisoned: false,
+            },
+            anchor,
+        ))
     }
 }
 

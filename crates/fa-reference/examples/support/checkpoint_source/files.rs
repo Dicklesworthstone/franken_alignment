@@ -11,9 +11,11 @@ use std::fs::{self, File};
 use std::path::Path;
 
 impl PreparedCheckpoint {
-    pub(crate) fn load(self, reads: &mut WeightReadBudget, physical_limit: usize)
-        -> Result<LoadedCheckpoint, CheckpointLoadError>
-    {
+    pub(crate) fn load(
+        self,
+        reads: &mut WeightReadBudget,
+        physical_limit: usize,
+    ) -> Result<LoadedCheckpoint, CheckpointLoadError> {
         self.load_with_path_admission(reads, physical_limit, |_| Ok(()))
     }
 
@@ -21,10 +23,12 @@ impl PreparedCheckpoint {
     /// handle, including nested shards and the static adapter, before opening it.
     /// Existing numerical readers and cumulative physical-read accounting remain
     /// the sole owners of checkpoint ingestion.
-    pub(crate) fn load_with_path_admission(mut self, reads: &mut WeightReadBudget,
-        physical_limit: usize, mut admit: impl FnMut(&Path) -> Result<(), String>)
-        -> Result<LoadedCheckpoint, CheckpointLoadError>
-    {
+    pub(crate) fn load_with_path_admission(
+        mut self,
+        reads: &mut WeightReadBudget,
+        physical_limit: usize,
+        mut admit: impl FnMut(&Path) -> Result<(), String>,
+    ) -> Result<LoadedCheckpoint, CheckpointLoadError> {
         let before = reads.usage();
         let mut work = CheckpointWork::default();
         let result = (|| -> Result<DecoderModel, String> {

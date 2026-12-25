@@ -237,7 +237,11 @@ pub(super) fn source(path: &Path) -> TopologyCheckpoint {
         .unwrap()
 }
 
-pub(super) fn same_source(original: &TopologyCheckpoint, current: &TopologyCheckpoint, revision: u64) {
+pub(super) fn same_source(
+    original: &TopologyCheckpoint,
+    current: &TopologyCheckpoint,
+    revision: u64,
+) {
     assert_eq!(current.history_anchor().revision(), revision);
     assert_eq!(current.topology_bytes(), original.topology_bytes());
     assert_eq!(current.inventory_bytes(), original.inventory_bytes());

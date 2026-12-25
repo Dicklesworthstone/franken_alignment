@@ -646,7 +646,10 @@ fn predictive_and_topology_modes_cannot_downgrade_an_original_stream_reset() {
         super::forecast::install(&root, &case.recipe, owned, 60_000);
         let error =
             reset::command(&arguments, None, || ElapsedTick(1000), &mut Vec::new()).unwrap_err();
-        assert!(error.contains("requires the plain owned prompt-audit reset recipe"), "{error}");
+        assert!(
+            error.contains("requires the plain owned prompt-audit reset recipe"),
+            "{error}"
+        );
         assert_eq!(disk(&case), before);
     }
     fs::write(&case.recipe, original).unwrap();
@@ -736,7 +739,12 @@ fn invalid_combinations_fail_before_the_nonexistent_config_or_any_owner() {
         vec!["--history-anchor", "/held/second.anchor"],
         vec!["--stop-profile"],
         vec!["--topology-profile"],
-        vec!["--topology-profile", "/held/first.json", "--topology-profile", "/held/second.json"],
+        vec![
+            "--topology-profile",
+            "/held/first.json",
+            "--topology-profile",
+            "/held/second.json",
+        ],
         vec!["--actor-profile", "/held/actor.json"],
     ] {
         let mut args = valid.clone();
@@ -841,12 +849,21 @@ fn an_authenticated_stop_interrupts_the_pending_reset_before_any_completion() {
         let credentials = PeerCredentials::observe(&stream).unwrap();
         let verified = VerifiedReviewerSocket::verify(
             stream,
-            PeerPolicy::new(credentials.uid(), credentials.gid(), Some(credentials.pid())).unwrap(),
-        ).unwrap();
+            PeerPolicy::new(
+                credentials.uid(),
+                credentials.gid(),
+                Some(credentials.pid()),
+            )
+            .unwrap(),
+        )
+        .unwrap();
         let mut client = verified.into_stop_client(expected, operation).unwrap();
         let started = Instant::now();
         loop {
-            assert!(started.elapsed() < Duration::from_secs(15), "reset recovery Stop client stalled");
+            assert!(
+                started.elapsed() < Duration::from_secs(15),
+                "reset recovery Stop client stalled"
+            );
             match client.step().unwrap() {
                 StopClientProgress::NeedsDecision => client.request_stop().unwrap(),
                 StopClientProgress::Complete => {
@@ -860,12 +877,24 @@ fn an_authenticated_stop_interrupts_the_pending_reset_before_any_completion() {
     });
     let mut out = Vec::new();
     let error = reset::run(
-        &case.config, &case.loaded, &case.request, &mut control, &deadline(),
-        &mut || ElapsedTick(1000), &mut out,
-    ).unwrap_err();
+        &case.config,
+        &case.loaded,
+        &case.request,
+        &mut control,
+        &deadline(),
+        &mut || ElapsedTick(1000),
+        &mut out,
+    )
+    .unwrap_err();
     let receipt = client.join().unwrap();
-    assert!(error.contains("native admission Stop acknowledged"), "{error}");
-    assert!(out.is_empty(), "a stopped reset cannot emit a restoration report");
+    assert!(
+        error.contains("native admission Stop acknowledged"),
+        "{error}"
+    );
+    assert!(
+        out.is_empty(),
+        "a stopped reset cannot emit a restoration report"
+    );
     let application = control.recovery_application().unwrap();
     assert!(application.receipt.acknowledged());
     assert_eq!(application.receipt, receipt);
@@ -873,21 +902,36 @@ fn an_authenticated_stop_interrupts_the_pending_reset_before_any_completion() {
     assert_eq!(stopped.appended_events(), 2);
     assert_eq!(stopped.snapshot().revision, case.before.revision + 2);
     assert!(stopped.snapshot().stop.is_some());
-    assert_eq!(stopped.snapshot().control.ledger.elapsed, case.before.control.ledger.elapsed);
-    assert_eq!(stopped.snapshot().control.ledger.charged, case.before.control.ledger.charged);
+    assert_eq!(
+        stopped.snapshot().control.ledger.elapsed,
+        case.before.control.ledger.elapsed
+    );
+    assert_eq!(
+        stopped.snapshot().control.ledger.charged,
+        case.before.control.ledger.charged
+    );
     assert_eq!(stopped.snapshot().executions, case.before.executions);
     assert_eq!(snapshot(&case), *stopped.snapshot());
-    assert_eq!(custody::load(case.loaded.anchor_output.as_ref().unwrap()).unwrap(),
-        *stopped.history_anchor());
-    assert_eq!(case.loaded.recovery_anchor.as_ref().unwrap(), &original_anchor);
+    assert_eq!(
+        custody::load(case.loaded.anchor_output.as_ref().unwrap()).unwrap(),
+        *stopped.history_anchor()
+    );
+    assert_eq!(
+        case.loaded.recovery_anchor.as_ref().unwrap(),
+        &original_anchor
+    );
 
     // The exact original intent remains pending and interrupted. Only native
     // Stop/Fence were appended; no reset audit/completion or new numerical
     // timeline was acknowledged. The inspection itself adds no further Fence.
     let canonical = disk(&case);
     let history = FileOversight::read_learned_reset_result(
-        &case.config.store, &case.config.profile, &case.loaded.generation, operation,
-    ).unwrap();
+        &case.config.store,
+        &case.config.profile,
+        &case.loaded.generation,
+        operation,
+    )
+    .unwrap();
     match history.record() {
         FileLearnedResetRecord::Pending(pending) => {
             assert!(pending.interrupted);

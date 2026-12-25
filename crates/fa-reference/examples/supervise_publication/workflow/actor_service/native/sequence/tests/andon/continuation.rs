@@ -2,8 +2,8 @@
 //! Numerical draws, registered accounting windows and independent effect keys
 //! survive one recovery Fence; no Message predecessor or new intent is invented.
 use super::super::super::evaluation::Recovery;
-use super::*;
 use super::super::precheck_tests;
+use super::*;
 use crate::workflow::actor_service::learned::anchors as archive;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::{
     FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements,
@@ -42,16 +42,28 @@ fn prepared(root: &Root, steps: u64, earlier_generation: bool) -> Pending {
     prepared_with_witnesses(root, steps, earlier_generation, None)
 }
 
-fn prepared_with_witnesses(root: &Root, steps: u64, earlier_generation: bool, fallback: Option<bool>) -> Pending {
+fn prepared_with_witnesses(
+    root: &Root,
+    steps: u64,
+    earlier_generation: bool,
+    fallback: Option<bool>,
+) -> Pending {
     assert!(matches!(steps, 3 | 4));
     let (mut config, entries, reviewer) = selected(root, true);
     let reader = Reader::new(&config, &entries[0]);
     let mut accounting = settings();
-    let publication = fallback.map(|fallback| checked::evaluated_publication(root, &reader, fallback));
+    let publication =
+        fallback.map(|fallback| checked::evaluated_publication(root, &reader, fallback));
     let selected = bootstrap::selection(&config, &entries[0].inputs, publication.as_ref()).unwrap();
     let (mut host, human, evaluator) =
         bootstrap::prepare_andon(&config, &entries[0].inputs, selected, &accounting).unwrap();
-    let start = accounting.config.windows().iter().map(|window| window.end).max().unwrap();
+    let start = accounting
+        .config
+        .windows()
+        .iter()
+        .map(|window| window.end)
+        .max()
+        .unwrap();
     let later = AndonBudget {
         window: 2,
         start,
@@ -236,7 +248,9 @@ fn run_pending_selected(
             assert_eq!(packet.action().spec().policy_epoch, 1);
             if prechecked {
                 assert!(
-                    retired_prechecks[index].as_ref().is_none_or(|path| !path.exists()),
+                    retired_prechecks[index]
+                        .as_ref()
+                        .is_none_or(|path| !path.exists()),
                     "a release disclosure retained custody at the fresh human boundary"
                 );
             }

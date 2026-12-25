@@ -7,9 +7,7 @@
 //! incident or proves the control system clean. Restoring exact source records
 //! reopens the same scoped incident with a new episode.
 
-use super::{
-    HistoryFrontier, QueryEngine, QueryError, QueryFinding, QueryPolicy, QuerySnapshot,
-};
+use super::{HistoryFrontier, QueryEngine, QueryError, QueryFinding, QueryPolicy, QuerySnapshot};
 use crate::address_resolver::{Address, Noun};
 use crate::governance_assurance::{NotActorVisible, RiskTheaterFamily};
 use std::collections::BTreeMap;
@@ -128,10 +126,7 @@ impl IncidentMonitor {
         self.engine.verify_kernel().map(|_| ())
     }
 
-    pub fn restore(
-        policy: QueryPolicy,
-        history: &[HistoryFrontier],
-    ) -> Result<Self, QueryError> {
+    pub fn restore(policy: QueryPolicy, history: &[HistoryFrontier]) -> Result<Self, QueryError> {
         let mut restored = Self::new(policy)?;
         for frontier in history {
             restored.apply_frontier(frontier)?;
@@ -152,11 +147,14 @@ impl IncidentMonitor {
         let mut current: BTreeMap<Key, Vec<QueryFinding>> = BTreeMap::new();
         for family in query.families() {
             for finding in &family.findings {
-                current.entry(Key {
-                    family: finding.family,
-                    subject: finding.subject.clone(),
-                    reason: finding.reason,
-                }).or_default().push(finding.clone());
+                current
+                    .entry(Key {
+                        family: finding.family,
+                        subject: finding.subject.clone(),
+                        reason: finding.reason,
+                    })
+                    .or_default()
+                    .push(finding.clone());
             }
         }
         for alternatives in current.values_mut() {
@@ -172,7 +170,9 @@ impl IncidentMonitor {
             incident.family_complete = complete;
             let change = if let Some(findings) = current.remove(key) {
                 let change = if incident.state == IncidentSupportState::Unsupported {
-                    incident.episode = incident.episode.checked_add(1)
+                    incident.episode = incident
+                        .episode
+                        .checked_add(1)
                         .ok_or(QueryError::ArithmeticOverflow)?;
                     Some(IncidentChange::Reopened)
                 } else if incident.last_supported_findings != findings {
@@ -198,7 +198,9 @@ impl IncidentMonitor {
                 changes.push((change, incident.clone()));
             }
         }
-        if incidents.len().checked_add(current.len())
+        if incidents
+            .len()
+            .checked_add(current.len())
             .is_none_or(|count| count > MAX_RISK_INCIDENTS)
         {
             return Err(QueryError::ResourceLimit);
@@ -209,11 +211,16 @@ impl IncidentMonitor {
             let address = Address::new(
                 scope.tenant.clone(),
                 Noun::Incident,
-                format!("risk-{}-{}-{}-{}-{ordinal}", scope.id.len(), scope.id,
+                format!(
+                    "risk-{}-{}-{}-{}-{ordinal}",
+                    scope.id.len(),
+                    scope.id,
                     scope.generation.ok_or(QueryError::InvalidPolicy)?,
-                    self.policy().generation()),
+                    self.policy().generation()
+                ),
                 Some(self.policy().generation()),
-            ).map_err(|_| QueryError::InvalidPolicy)?;
+            )
+            .map_err(|_| QueryError::InvalidPolicy)?;
             let incident = RiskIncident {
                 address,
                 family: key.family,
@@ -230,7 +237,10 @@ impl IncidentMonitor {
             incidents.insert(key, incident);
         }
 
-        if self.events.len().checked_add(changes.len())
+        if self
+            .events
+            .len()
+            .checked_add(changes.len())
             .is_none_or(|count| count > MAX_RISK_INCIDENT_EVENTS)
         {
             return Err(QueryError::ResourceLimit);
@@ -239,7 +249,8 @@ impl IncidentMonitor {
         let mut events = Vec::with_capacity(changes.len());
         for (change, incident) in changes {
             for finding in &incident.last_supported_findings {
-                support_references = support_references.checked_add(finding.support.len())
+                support_references = support_references
+                    .checked_add(finding.support.len())
                     .ok_or(QueryError::ResourceLimit)?;
             }
             if support_references > MAX_RISK_INCIDENT_SUPPORT_REFERENCES {

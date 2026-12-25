@@ -324,7 +324,10 @@ fn unresolved_goal_finishes_at_original_prefix_even_when_full_enumeration_cannot
                 }
                 _ => native_page(&response),
             };
-            assert_eq!(page.summary().unresolved_attempts, usize::from(dispatch.is_some()));
+            assert_eq!(
+                page.summary().unresolved_attempts,
+                usize::from(dispatch.is_some())
+            );
             assert!(!page.enumeration_complete());
             assert_eq!(page.continuation().is_some(), queries > 1);
             if dispatch.is_some() {
@@ -368,20 +371,44 @@ fn unresolved_goal_requires_every_unresolved_row_before_success() {
         let response = fixture.reply(encode_request(&query).unwrap().as_bytes());
         let page = native_page(&response);
         let bytes = response.to_json().unwrap();
-        let bytes = replace_once(&bytes, "\"pending_attempts\":\"33\"", "\"pending_attempts\":\"16\"");
-        let bytes = replace_once(&bytes, "\"unresolved_attempts\":\"0\"", "\"unresolved_attempts\":\"17\"");
+        let bytes = replace_once(
+            &bytes,
+            "\"pending_attempts\":\"33\"",
+            "\"pending_attempts\":\"16\"",
+        );
+        let bytes = replace_once(
+            &bytes,
+            "\"unresolved_attempts\":\"0\"",
+            "\"unresolved_attempts\":\"17\"",
+        );
         let unresolved_on_page = if index == 1 { 16 } else { 1 };
-        let bytes = bytes.replacen("\"stage\":\"reviewing\"", "\"stage\":\"dispatching\"", unresolved_on_page);
+        let bytes = bytes.replacen(
+            "\"stage\":\"reviewing\"",
+            "\"stage\":\"dispatching\"",
+            unresolved_on_page,
+        );
         cursor = page.continuation().map(|cursor| cursor.id());
         if index == 1 {
-            let no_cursor = replace_once(&bytes, &format!("\"continuation\":\"{}\"", cursor.unwrap()), "\"continuation\":null");
+            let no_cursor = replace_once(
+                &bytes,
+                &format!("\"continuation\":\"{}\"", cursor.unwrap()),
+                "\"continuation\":null",
+            );
             let mut exhausted = Capture::new(scope, 3);
             exhausted.through_unresolved = true;
-            assert!(matches!(exhausted.accept(&parse(&no_cursor)), Ok(Progress::Stopped(_))));
-            assert!(matches!(capture.accept(&parse(&bytes)), Ok(Progress::Continue(next)) if Some(next) == cursor));
+            assert!(matches!(
+                exhausted.accept(&parse(&no_cursor)),
+                Ok(Progress::Stopped(_))
+            ));
+            assert!(
+                matches!(capture.accept(&parse(&bytes)), Ok(Progress::Continue(next)) if Some(next) == cursor)
+            );
         } else {
             assert!(!page.enumeration_complete());
-            assert!(matches!(capture.accept(&parse(&bytes)), Ok(Progress::Complete)));
+            assert!(matches!(
+                capture.accept(&parse(&bytes)),
+                Ok(Progress::Complete)
+            ));
         }
     }
 }

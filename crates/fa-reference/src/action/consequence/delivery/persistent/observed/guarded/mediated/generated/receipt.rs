@@ -58,11 +58,13 @@ impl fmt::Debug for FileGeneratedReceiptTopologyRecovery {
 // Both sealed wrappers call this before numerical event zero, after requiring
 // the original terminal reserve. Only the availability explained by this fixed
 // source-free suffix may change. All independently selected floors strengthen.
-pub(in crate::action::consequence::delivery::persistent::observed::guarded)
-fn prepare(inner: &FileGeneratedSourceRecovery, progress: FileGeneratedSourceRecoveryProgress,
-    topology: &mut FileTopologyRequirement, minimum: &mut FileRecoveryFloor,
-    saved: &TopologyCheckpoint) -> Result<bool, JournalError>
-{
+pub(in crate::action::consequence::delivery::persistent::observed::guarded) fn prepare(
+    inner: &FileGeneratedSourceRecovery,
+    progress: FileGeneratedSourceRecoveryProgress,
+    topology: &mut FileTopologyRequirement,
+    minimum: &mut FileRecoveryFloor,
+    saved: &TopologyCheckpoint,
+) -> Result<bool, JournalError> {
     if progress.replayed_events != 0
         || progress.status != FileGeneratedSourceRecoveryStatus::Replaying
     {
@@ -83,21 +85,44 @@ fn prepare(inner: &FileGeneratedSourceRecovery, progress: FileGeneratedSourceRec
 }
 
 impl FileGeneratedReceiptTopologyRecovery {
-    pub(super) fn mediated(inner: FileMediatedGeneratedSourceRecovery, saved: &TopologyCheckpoint,
-        request: u64, generation: u64, expected: &TextGenerationRequest,
-        finish_after: Option<u64>, reconciled: bool) -> Self
-    {
-        Self { inner: Inner::Mediated(inner), saved: saved.clone(), request, generation,
-            expected: expected.clone(), finish_after, reconciled }
+    pub(super) fn mediated(
+        inner: FileMediatedGeneratedSourceRecovery,
+        saved: &TopologyCheckpoint,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+        reconciled: bool,
+    ) -> Self {
+        Self {
+            inner: Inner::Mediated(inner),
+            saved: saved.clone(),
+            request,
+            generation,
+            expected: expected.clone(),
+            finish_after,
+            reconciled,
+        }
     }
 
-    pub(in crate::action::consequence::delivery::persistent::observed::guarded)
-    fn accounted(inner: FileMediatedAndonGeneratedSourceRecovery, saved: &TopologyCheckpoint,
-        request: u64, generation: u64, expected: &TextGenerationRequest,
-        finish_after: Option<u64>, reconciled: bool) -> Self
-    {
-        Self { inner: Inner::Accounted(inner), saved: saved.clone(), request, generation,
-            expected: expected.clone(), finish_after, reconciled }
+    pub(in crate::action::consequence::delivery::persistent::observed::guarded) fn accounted(
+        inner: FileMediatedAndonGeneratedSourceRecovery,
+        saved: &TopologyCheckpoint,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+        reconciled: bool,
+    ) -> Self {
+        Self {
+            inner: Inner::Accounted(inner),
+            saved: saved.clone(),
+            request,
+            generation,
+            expected: expected.clone(),
+            finish_after,
+            reconciled,
+        }
     }
 
     pub fn progress(&self) -> FileGeneratedSourceRecoveryProgress {
@@ -108,9 +133,11 @@ impl FileGeneratedReceiptTopologyRecovery {
     }
 
     /// At most max_events original reducer calls, with no partial authority.
-    pub fn advance(&mut self, expected_events: usize, max_events: usize)
-        -> Result<FileGeneratedSourceRecoveryProgress, JournalError>
-    {
+    pub fn advance(
+        &mut self,
+        expected_events: usize,
+        max_events: usize,
+    ) -> Result<FileGeneratedSourceRecoveryProgress, JournalError> {
         match &mut self.inner {
             Inner::Mediated(run) => run.advance(expected_events, max_events),
             Inner::Accounted(run) => run.advance(expected_events, max_events),
@@ -120,37 +147,71 @@ impl FileGeneratedReceiptTopologyRecovery {
     /// Select the original raw recipe only after all original guards pass.
     pub fn check_request(&self) -> Result<(), JournalError> {
         match (&self.inner, self.finish_after) {
-            (Inner::Mediated(run), None) =>
-                run.recorded_message(self.request, self.generation, &self.expected),
-            (Inner::Mediated(run), Some(after)) =>
-                run.recorded_finish(after, self.request, self.generation, &self.expected),
-            (Inner::Accounted(run), None) =>
-                run.recorded_message(self.request, self.generation, &self.expected),
-            (Inner::Accounted(run), Some(after)) =>
-                run.recorded_finish(after, self.request, self.generation, &self.expected),
+            (Inner::Mediated(run), None) => {
+                run.recorded_message(self.request, self.generation, &self.expected)
+            }
+            (Inner::Mediated(run), Some(after)) => {
+                run.recorded_finish(after, self.request, self.generation, &self.expected)
+            }
+            (Inner::Accounted(run), None) => {
+                run.recorded_message(self.request, self.generation, &self.expected)
+            }
+            (Inner::Accounted(run), Some(after)) => {
+                run.recorded_finish(after, self.request, self.generation, &self.expected)
+            }
         }
     }
 
     /// Return only immutable original receipt custody. Existing exact triplets
     /// consume no clock, append or replacement; other suffixes cannot enter this
     /// type. Unchanged cuts retain the original ordinary-capacity requirements.
-    pub fn finish_reconciled_receipt_with_history<F>(self, clock: F)
-        -> Result<FileReconciledGeneratedReceipt, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub fn finish_reconciled_receipt_with_history<F>(
+        self,
+        clock: F,
+    ) -> Result<FileReconciledGeneratedReceipt, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         self.check_request()?;
-        let Self { inner, saved, request, generation, expected, finish_after, reconciled } = self;
+        let Self {
+            inner,
+            saved,
+            request,
+            generation,
+            expected,
+            finish_after,
+            reconciled,
+        } = self;
         match (inner, reconciled) {
             (Inner::Mediated(run), true) => run.confirm_reconciled_receipt_with_checkpoint(
-                request, generation, &expected, finish_after, &saved,
+                request,
+                generation,
+                &expected,
+                finish_after,
+                &saved,
             ),
             (Inner::Accounted(run), true) => run.confirm_reconciled_receipt_with_checkpoint(
-                request, generation, &expected, finish_after, &saved,
+                request,
+                generation,
+                &expected,
+                finish_after,
+                &saved,
             ),
             (Inner::Mediated(run), false) => run.finish_reconciled_receipt_with_checkpoint(
-                request, generation, &expected, finish_after, &saved, clock,
+                request,
+                generation,
+                &expected,
+                finish_after,
+                &saved,
+                clock,
             ),
             (Inner::Accounted(run), false) => run.finish_reconciled_receipt_with_checkpoint(
-                request, generation, &expected, finish_after, &saved, clock,
+                request,
+                generation,
+                &expected,
+                finish_after,
+                &saved,
+                clock,
             ),
         }
     }

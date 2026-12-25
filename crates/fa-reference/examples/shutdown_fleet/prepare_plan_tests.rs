@@ -13,10 +13,14 @@ fn offline_export_preserves_live_registrations_and_drives_real_fleet_recovery() 
     let second = member(&root, 2);
     let original = FileShutdownPlan::new(
         900,
-        vec![first.shutdown_domain(1).unwrap(), second.shutdown_domain(2).unwrap()],
+        vec![
+            first.shutdown_domain(1).unwrap(),
+            second.shutdown_domain(2).unwrap(),
+        ],
         16,
         4_194_304,
-    ).unwrap();
+    )
+    .unwrap();
     let before = [image(&root, 1), image(&root, 2)];
     drop(second);
     let second_path = root.0.join("domain-2");
@@ -28,7 +32,10 @@ fn offline_export_preserves_live_registrations_and_drives_real_fleet_recovery() 
     command(&prepare_args(&root, &output), &mut report).unwrap();
     assert_eq!(parse(&report).get("members").unwrap().as_u64(), Some(2));
     assert_eq!(fs::read(&output).unwrap(), original.encode().unwrap());
-    assert_eq!(fs::metadata(&output).unwrap().permissions().mode() & 0o077, 0);
+    assert_eq!(
+        fs::metadata(&output).unwrap().permissions().mode() & 0o077,
+        0
+    );
     assert!(!root.coordinator().exists());
     assert!(!second_path.exists());
     drop(first);
@@ -38,7 +45,10 @@ fn offline_export_preserves_live_registrations_and_drives_real_fleet_recovery() 
     // Remove both source anchors, then exercise the actual archive-consuming operator.
     let mut archived = document(&root, 2).replace(
         "\"fa.shutdown-fleet/1\"",
-        &format!("\"fa.shutdown-fleet/2\",\"plan_archive\":\"{}\"", output.display()),
+        &format!(
+            "\"fa.shutdown-fleet/2\",\"plan_archive\":\"{}\"",
+            output.display()
+        ),
     );
     for id in 1..=2 {
         let path = root.0.join(format!("member-{id}.anchor"));
@@ -46,10 +56,22 @@ fn offline_export_preserves_live_registrations_and_drives_real_fleet_recovery() 
         fs::remove_file(path).unwrap();
     }
     private(&root.manifest(), archived.as_bytes());
-    assert_eq!(run_ok(&root, "create").get("all_observed_drained").unwrap().as_bool(), Some(true));
+    assert_eq!(
+        run_ok(&root, "create")
+            .get("all_observed_drained")
+            .unwrap()
+            .as_bool(),
+        Some(true)
+    );
     let stopped = [image(&root, 1), image(&root, 2)];
     let coordinator = coordinated(&root);
-    assert_eq!(run_ok(&root, "resume").get("final_revision").unwrap().as_str(), Some("4"));
+    assert_eq!(
+        run_ok(&root, "resume")
+            .get("final_revision")
+            .unwrap()
+            .as_str(),
+        Some("4")
+    );
     assert_eq!(stopped, [image(&root, 1), image(&root, 2)]);
     assert_eq!(coordinator, coordinated(&root));
 }
@@ -64,7 +86,12 @@ fn preparation_refuses_collisions_substitutions_and_extra_options_without_effect
     private(&reserved, b"retain original");
     let linked = root.0.join("linked");
     std::os::unix::fs::symlink(root.0.join("domain-1"), &linked).unwrap();
-    for output in [&reserved, &root.coordinator(), &root.0.join("domain-1/plan"), &linked.join("plan")] {
+    for output in [
+        &reserved,
+        &root.coordinator(),
+        &root.0.join("domain-1/plan"),
+        &linked.join("plan"),
+    ] {
         let mut report = Vec::new();
         assert!(command(&prepare_args(&root, output), &mut report).is_err());
         assert!(report.is_empty());
@@ -85,22 +112,39 @@ fn preparation_refuses_collisions_substitutions_and_extra_options_without_effect
 fn learned_entry_uses_offline_admission_and_deadline_without_reading_live_clock() {
     let root = Root::new();
     let _host = member(&root, 1);
-    let profile = document(&root, 1)
-        .replace("\"fa.shutdown-fleet/1\"", "\"fa.shutdown-fleet/3\",\"plan_archive\":null");
+    let profile = document(&root, 1).replace(
+        "\"fa.shutdown-fleet/1\"",
+        "\"fa.shutdown-fleet/3\",\"plan_archive\":null",
+    );
     private(&root.manifest(), profile.as_bytes());
     let output = root.0.join("prepared");
     let arguments = prepare_args(&root, &output);
     let clock = || -> Result<ElapsedTick, String> { panic!("preparation read live clock") };
     let mut report = Vec::new();
-    assert!(command_with_learned(
-        &arguments, clock, &mut || Duration::from_secs(11), &mut unavailable_learned, &mut report,
-    ).is_err());
+    assert!(
+        command_with_learned(
+            &arguments,
+            clock,
+            &mut || Duration::from_secs(11),
+            &mut unavailable_learned,
+            &mut report,
+        )
+        .is_err()
+    );
     assert!(report.is_empty());
     assert!(!output.exists());
     command_with_learned(
-        &arguments, clock, &mut || Duration::ZERO, &mut unavailable_learned, &mut report,
-    ).unwrap();
-    assert_eq!(parse(&report).get("operation").unwrap().as_str(), Some("900"));
+        &arguments,
+        clock,
+        &mut || Duration::ZERO,
+        &mut unavailable_learned,
+        &mut report,
+    )
+    .unwrap();
+    assert_eq!(
+        parse(&report).get("operation").unwrap().as_str(),
+        Some("900")
+    );
     assert!(output.is_file());
     assert!(!root.coordinator().exists());
 }

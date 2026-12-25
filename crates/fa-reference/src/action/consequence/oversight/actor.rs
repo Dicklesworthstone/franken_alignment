@@ -51,10 +51,17 @@ pub struct ActorProposal {
 
 impl ActorProposal {
     pub(crate) fn validate(&self) -> Result<(), ActorError> {
-        if self.units == 0 || self.deadline.0 == 0 || [
-            self.target.adapter, self.target.object, self.target.contract_version,
-            self.target.expected_version, self.target.generation,
-        ].contains(&0) {
+        if self.units == 0
+            || self.deadline.0 == 0
+            || [
+                self.target.adapter,
+                self.target.object,
+                self.target.contract_version,
+                self.target.expected_version,
+                self.target.generation,
+            ]
+            .contains(&0)
+        {
             return Err(ActorError::MalformedProposal);
         }
         if self.payload.len() > MAX_PAYLOAD_BYTES

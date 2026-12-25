@@ -9,23 +9,40 @@ fn one_tick_identity(root: &Root) -> Case {
     let input = fs::read_to_string(&path).unwrap();
     assert_eq!(input.matches("\"timeout_ticks\":10000").count(), 1);
     assert_eq!(input.matches("\"validity_ticks\":60000").count(), 1);
-    fs::write(&path, input.replace("\"timeout_ticks\":10000", "\"timeout_ticks\":1")
-        .replace("\"validity_ticks\":60000", "\"validity_ticks\":1")).unwrap();
+    fs::write(
+        &path,
+        input
+            .replace("\"timeout_ticks\":10000", "\"timeout_ticks\":1")
+            .replace("\"validity_ticks\":60000", "\"validity_ticks\":1"),
+    )
+    .unwrap();
     evidence(root, &config, 1, true, false);
     let loaded = recipe::load(&path, &config, true).unwrap();
-    let registration = loaded.generation.required_computed_identity_registration().unwrap();
+    let registration = loaded
+        .generation
+        .required_computed_identity_registration()
+        .unwrap();
     assert_eq!(registration.policy.timeout_ticks, 1);
     assert_eq!(registration.policy.validity_ticks, 1);
     let (host, reviewer, forecast, identity) = recovery::create_selected(&config, &loaded).unwrap();
     assert!(forecast.is_none());
     let (port, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
-    Case { config, path, loaded, reviewer, driver: FileSupervisedDriver::new(supervisor),
-        wire: ActorWire::new(port), prediction: None,
-        identity: Some(check::Session::new(identity.unwrap())), histories: Vec::new() }
+    Case {
+        config,
+        path,
+        loaded,
+        reviewer,
+        driver: FileSupervisedDriver::new(supervisor),
+        wire: ActorWire::new(port),
+        prediction: None,
+        identity: Some(check::Session::new(identity.unwrap())),
+        histories: Vec::new(),
+    }
 }
 
 #[test]
-fn installation_observes_current_native_validity_after_acknowledged_work_before_two_key_publication() {
+fn installation_observes_current_native_validity_after_acknowledged_work_before_two_key_publication()
+ {
     for expired in [false, true] {
         let root = Root::new();
         let mut case = one_tick_identity(&root);
@@ -33,18 +50,27 @@ fn installation_observes_current_native_validity_after_acknowledged_work_before_
         let deadline = deadline();
         let mut control = Control::new(&case.config, case.loaded.request, None).unwrap();
         let mut calls = 0;
-        let result = check::prepare(&mut case.driver, &mut case.config, &case.loaded,
-            &mut case.identity, (&mut control, &case.reviewer, &deadline), &mut || {
+        let result = check::prepare(
+            &mut case.driver,
+            &mut case.config,
+            &case.loaded,
+            &mut case.identity,
+            (&mut control, &case.reviewer, &deadline),
+            &mut || {
                 calls += 1;
                 // Calls through 21 cover setup, all five tokens and canonical
                 // commit at 1000. The first later workflow check sees 1001,
                 // still within its deadline. Installation must observe that
                 // current tick instead of reusing the sealed completion time.
                 ElapsedTick(if expired && calls >= 22 { 1001 } else { 1000 })
-            });
+            },
+        );
         assert_eq!(calls, 23, "installation must sample its own current time");
         let now = ElapsedTick(if expired { 1001 } else { 1000 });
-        assert!(deadline.check(now).is_ok(), "only native identity validity expires");
+        assert!(
+            deadline.check(now).is_ok(),
+            "only native identity validity expires"
+        );
         {
             let history = case.identity.as_ref().unwrap().history();
             assert_eq!(history.len(), 1);
@@ -67,8 +93,11 @@ fn installation_observes_current_native_validity_after_acknowledged_work_before_
             assert_eq!(report.valid_until, ElapsedTick(1001));
 
             let host = case.driver.supervisor().host().unwrap();
-            assert_eq!(host.identity_report(901).unwrap(), *report,
-                "installation expiry must preserve the acknowledged historical match");
+            assert_eq!(
+                host.identity_report(901).unwrap(),
+                *report,
+                "installation expiry must preserve the acknowledged historical match"
+            );
             assert_eq!(host.inspect().control.ledger.elapsed, Some(now));
             let current = host.learned_generation_inspection().unwrap();
             assert_eq!(current.numerical, before.numerical);
@@ -87,8 +116,13 @@ fn installation_observes_current_native_validity_after_acknowledged_work_before_
             } else {
                 assert_eq!(result, Ok(true));
                 assert!(host.identity_installation(901).unwrap().is_some());
-                assert_eq!(host.identity_status().unwrap(), IdentityStatus::Matching {
-                    check: 901, valid_until: ElapsedTick(1001) });
+                assert_eq!(
+                    host.identity_status().unwrap(),
+                    IdentityStatus::Matching {
+                        check: 901,
+                        valid_until: ElapsedTick(1001)
+                    }
+                );
             }
         }
         if expired {
@@ -98,12 +132,30 @@ fn installation_observes_current_native_validity_after_acknowledged_work_before_
             // congress and the separate human key before one visible effect.
             let case = case.publish();
             let host = case.driver.supervisor().host().unwrap();
-            assert_eq!(host.stream_snapshot().unwrap().confirmed.messages().collect::<Vec<_>>(), ["A"]);
+            assert_eq!(
+                host.stream_snapshot()
+                    .unwrap()
+                    .confirmed
+                    .messages()
+                    .collect::<Vec<_>>(),
+                ["A"]
+            );
             assert_eq!(host.inspect().executions, 1);
-            assert_eq!(host.inspect().control.ledger.charged,
-                host.request_action(case.loaded.request).unwrap().spec().units);
+            assert_eq!(
+                host.inspect().control.ledger.charged,
+                host.request_action(case.loaded.request)
+                    .unwrap()
+                    .spec()
+                    .units
+            );
             assert_eq!(host.inspect().control.ledger.reserved, 0);
-            assert_eq!(host.learned_generation_inspection().unwrap().numerical.sampled_draws, 2);
+            assert_eq!(
+                host.learned_generation_inspection()
+                    .unwrap()
+                    .numerical
+                    .sampled_draws,
+                2
+            );
             drop(host);
             case.close();
         }

@@ -20,10 +20,14 @@ fn with_fence(profile: &str, selected: &str) -> String {
 }
 
 fn select(fixture: &mut Fixture, events: usize) {
-    fixture.settings = Settings::decode(with_fence(
-        &profile_json(&fixture.settings.socket, fixture.settings.operator, 0, 0),
-        &selection(events),
-    ).as_bytes()).unwrap();
+    fixture.settings = Settings::decode(
+        with_fence(
+            &profile_json(&fixture.settings.socket, fixture.settings.operator, 0, 0),
+            &selection(events),
+        )
+        .as_bytes(),
+    )
+    .unwrap();
     fixture.settings.candidate_limit = 16;
     fixture.settings.connection_limit = 12;
 }
@@ -38,7 +42,8 @@ fn fixture(events: usize) -> Fixture {
         let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
         let revision = host.revision();
         // Only bootstrap time exists. Reserve is installed before original work.
-        host.enable_recovery_reserve(revision, RecoveryReserve::terminal()).unwrap();
+        host.enable_recovery_reserve(revision, RecoveryReserve::terminal())
+            .unwrap();
     }
     select(&mut fixture, events);
     fixture
@@ -62,13 +67,21 @@ fn command(fixture: &Fixture, operation: u64) -> TowerRequest {
 }
 
 fn remaining(service: &Service) -> usize {
-    service.active.as_ref().unwrap().fence.as_ref().unwrap().remaining_operations()
+    service
+        .active
+        .as_ref()
+        .unwrap()
+        .fence
+        .as_ref()
+        .unwrap()
+        .remaining_operations()
 }
 
 fn dispatched(fixture: &mut Fixture) -> u64 {
     fixture.submit(7);
     let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
-    let FileRequestDisposition::Admitted { attempt, .. } = host.request_status(7).unwrap().disposition
+    let FileRequestDisposition::Admitted { attempt, .. } =
+        host.request_status(7).unwrap().disposition
     else {
         panic!("original request not admitted");
     };
@@ -76,15 +89,28 @@ fn dispatched(fixture: &mut Fixture) -> u64 {
     let inputs = native::inputs(&action, b"original review evidence");
     native::review_existing(&mut host, attempt, 107, &inputs);
     let revision = host.revision();
-    let automatic = host.authorize(revision, attempt, &inputs, native::snapshot()).unwrap();
+    let automatic = host
+        .authorize(revision, attempt, &inputs, native::snapshot())
+        .unwrap();
     let revision = host.revision();
-    let request = host.request_human_approval(
-        revision, 1007, attempt, &inputs, ElapsedTick(1_030),
-    ).unwrap();
+    let request = host
+        .request_human_approval(revision, 1007, attempt, &inputs, ElapsedTick(1_030))
+        .unwrap();
     let revision = host.revision();
-    let human = fixture.human.approve(&mut host, revision, &request).unwrap();
+    let human = fixture
+        .human
+        .approve(&mut host, revision, &request)
+        .unwrap();
     let revision = host.revision();
-    host.dispatch(revision, &automatic, &human, &action, &inputs, native::snapshot()).unwrap();
+    host.dispatch(
+        revision,
+        &automatic,
+        &human,
+        &action,
+        &inputs,
+        native::snapshot(),
+    )
+    .unwrap();
     attempt
 }
 
@@ -98,20 +124,32 @@ fn fence_profile_is_explicit_closed_and_learned_work_is_separately_budgeted() {
         settings.check_learned_operator().unwrap();
     }
     let selected = selection(MAX_FENCE_REPLAY_EVENTS);
-    let settings = Settings::decode(with_fence(
-        &profile_json(Path::new("/operator/fence.sock"), identity, 0, 0),
-        &selected,
-    ).as_bytes()).unwrap();
+    let settings = Settings::decode(
+        with_fence(
+            &profile_json(Path::new("/operator/fence.sock"), identity, 0, 0),
+            &selected,
+        )
+        .as_bytes(),
+    )
+    .unwrap();
     assert!(settings.resolution.is_none());
     assert_eq!(settings.inspection_queries, 0);
-    assert_eq!(settings.fence.as_ref().unwrap().max_replay_events, MAX_FENCE_REPLAY_EVENTS);
+    assert_eq!(
+        settings.fence.as_ref().unwrap().max_replay_events,
+        MAX_FENCE_REPLAY_EVENTS
+    );
     assert!(settings.check_learned_operator().is_err());
     let numerical = selected.replacen('{', "{\"numerical_replay_events\":1,", 1);
-    Settings::decode(with_fence(&original, &numerical).as_bytes()).unwrap()
-        .check_learned_operator().unwrap();
+    Settings::decode(with_fence(&original, &numerical).as_bytes())
+        .unwrap()
+        .check_learned_operator()
+        .unwrap();
     for invalid in [
-        "false".to_owned(), "{}".to_owned(), "[]".to_owned(),
-        selection(0), selection(MAX_FENCE_REPLAY_EVENTS + 1),
+        "false".to_owned(),
+        "{}".to_owned(),
+        "[]".to_owned(),
+        selection(0),
+        selection(MAX_FENCE_REPLAY_EVENTS + 1),
         selected.replace("stop_original_admission", "permit"),
         selected.replacen('{', "{\"operations\":2,", 1),
         selected.replacen('{', "{\"clock\":123,", 1),
@@ -125,12 +163,19 @@ fn fence_profile_is_explicit_closed_and_learned_work_is_separately_budgeted() {
 }
 
 #[test]
-fn authenticated_fence_preserves_sent_charges_cancels_reserved_work_and_retries_across_connections() {
+fn authenticated_fence_preserves_sent_charges_cancels_reserved_work_and_retries_across_connections()
+{
     let mut fixture = fixture(MAX_FENCE_REPLAY_EVENTS);
     let sent = dispatched(&mut fixture);
     fixture.submit(8);
-    let reserved = match fixture.driver.supervisor().host().unwrap()
-        .request_status(8).unwrap().disposition
+    let reserved = match fixture
+        .driver
+        .supervisor()
+        .host()
+        .unwrap()
+        .request_status(8)
+        .unwrap()
+        .disposition
     {
         FileRequestDisposition::Admitted { attempt, .. } => attempt,
         other => panic!("second request not admitted: {other:?}"),
@@ -142,19 +187,68 @@ fn authenticated_fence_preserves_sent_charges_cancels_reserved_work_and_retries_
     let request = command(&fixture, 901);
     let response = fixture.query(&mut service, request.clone());
     known(&response, "fence");
-    assert_eq!(field(&response, &["result", "value", "scope"]).as_str(), Some("original_domain_admission"));
-    assert_eq!(field(&response, &["result", "value", "drain_attempted"]).as_bool(), Some(false));
-    let progress = field(&response, &["result", "value", "knowledge", "value", "progress"]);
-    assert_eq!(progress.get("endpoint_fenced").and_then(Json::as_bool), Some(false));
+    assert_eq!(
+        field(&response, &["result", "value", "scope"]).as_str(),
+        Some("original_domain_admission")
+    );
+    assert_eq!(
+        field(&response, &["result", "value", "drain_attempted"]).as_bool(),
+        Some(false)
+    );
+    let progress = field(
+        &response,
+        &["result", "value", "knowledge", "value", "progress"],
+    );
+    assert_eq!(
+        progress.get("endpoint_fenced").and_then(Json::as_bool),
+        Some(false)
+    );
     assert_eq!(progress.get("drained").and_then(Json::as_bool), Some(false));
-    assert_eq!(progress.get("charged_units").and_then(Json::as_str), Some("8"));
-    assert_eq!(progress.get("reserved_units").and_then(Json::as_str), Some("0"));
-    assert_eq!(field(&response, &["result", "value", "knowledge", "value", "actor_halted", "state"]).as_str(), Some("unknown"));
-    assert_eq!(field(&response, &["result", "value", "knowledge", "value", "fleet_fenced", "state"]).as_str(), Some("unknown"));
+    assert_eq!(
+        progress.get("charged_units").and_then(Json::as_str),
+        Some("8")
+    );
+    assert_eq!(
+        progress.get("reserved_units").and_then(Json::as_str),
+        Some("0")
+    );
+    assert_eq!(
+        field(
+            &response,
+            &[
+                "result",
+                "value",
+                "knowledge",
+                "value",
+                "actor_halted",
+                "state"
+            ]
+        )
+        .as_str(),
+        Some("unknown")
+    );
+    assert_eq!(
+        field(
+            &response,
+            &[
+                "result",
+                "value",
+                "knowledge",
+                "value",
+                "fleet_fenced",
+                "state"
+            ]
+        )
+        .as_str(),
+        Some("unknown")
+    );
     let after = fixture.driver.supervisor().host().unwrap().inspect();
     assert_eq!(after.revision, before.revision + 1);
     assert_eq!(after.control.ledger.stages[&sent], ActionState::Unknown);
-    assert_eq!(after.control.ledger.stages[&reserved], ActionState::Cancelled);
+    assert_eq!(
+        after.control.ledger.stages[&reserved],
+        ActionState::Cancelled
+    );
     assert_eq!(after.control.ledger.charged, 8);
     assert_eq!(after.control.ledger.reserved, 0);
     assert_eq!(after.control.ledger.elapsed, before.control.ledger.elapsed);
@@ -173,9 +267,15 @@ fn authenticated_fence_preserves_sent_charges_cancels_reserved_work_and_retries_
         expected.journal_revision += 1;
     }
     let conflict = fixture.query(&mut service, changed);
-    assert_eq!(field(&conflict, &["result", "value", "error", "code"]).as_str(), Some("idempotency_conflict"));
+    assert_eq!(
+        field(&conflict, &["result", "value", "error", "code"]).as_str(),
+        Some("idempotency_conflict")
+    );
     let exhausted = fixture.query(&mut service, command(&fixture, 902));
-    assert_eq!(field(&exhausted, &["result", "value", "error", "code"]).as_str(), Some("capacity"));
+    assert_eq!(
+        field(&exhausted, &["result", "value", "error", "code"]).as_str(),
+        Some("capacity")
+    );
     assert!(fixture.port.submit(9, &fixture.proposal()).is_err());
     assert_eq!(fixture.files(), files);
     service.retire();
@@ -195,16 +295,28 @@ fn stale_predecessor_and_unselected_actor_mutation_spend_no_fence_work() {
         expected.control_sequence += 1;
     }
     let response = fixture.query(&mut service, stale);
-    assert_eq!(field(&response, &["result", "value", "error", "code"]).as_str(), Some("stale_predecessor"));
+    assert_eq!(
+        field(&response, &["result", "value", "error", "code"]).as_str(),
+        Some("stale_predecessor")
+    );
     let mut proposal = fixture.request(Verb::Propose);
     proposal.idempotency_key = Some("99".into());
-    proposal.arguments = ReadArguments::Propose { request: 99, proposal: fixture.proposal() };
+    proposal.arguments = ReadArguments::Propose {
+        request: 99,
+        proposal: fixture.proposal(),
+    };
     let response = fixture.query(&mut service, proposal);
-    assert_eq!(field(&response, &["result", "kind"]).as_str(), Some("refused"));
+    assert_eq!(
+        field(&response, &["result", "kind"]).as_str(),
+        Some("refused")
+    );
     assert_eq!(remaining(&service), 1);
     assert_eq!(fixture.files(), before);
     assert_eq!(fixture.driver.supervisor().host().unwrap().inspect(), state);
-    known(&fixture.query(&mut service, command(&fixture, 1001)), "fence");
+    known(
+        &fixture.query(&mut service, command(&fixture, 1001)),
+        "fence",
+    );
 }
 
 #[test]
@@ -212,10 +324,17 @@ fn missing_reserve_insufficient_replay_and_old_profiles_never_stop_the_owner() {
     let mut missing = Fixture::new(1, 0);
     select(&mut missing, MAX_FENCE_REPLAY_EVENTS);
     let before = missing.files();
-    assert!(Service::start(
-        &missing.settings, &missing.actor, missing.port.clone(), &missing.driver,
-        REGISTRATION, &deadline(),
-    ).is_err());
+    assert!(
+        Service::start(
+            &missing.settings,
+            &missing.actor,
+            missing.port.clone(),
+            &missing.driver,
+            REGISTRATION,
+            &deadline(),
+        )
+        .is_err()
+    );
     assert!(!missing.settings.socket.exists());
     assert_eq!(missing.files(), before);
     assert_eq!(missing.config.source.status().read_attempts, 0);
@@ -224,17 +343,40 @@ fn missing_reserve_insufficient_replay_and_old_profiles_never_stop_the_owner() {
     let mut service = limited.start();
     let before = limited.files();
     let response = limited.query(&mut service, command(&limited, 1101));
-    assert_eq!(field(&response, &["result", "value", "error", "code"]).as_str(), Some("capacity"));
+    assert_eq!(
+        field(&response, &["result", "value", "error", "code"]).as_str(),
+        Some("capacity")
+    );
     assert_eq!(remaining(&service), 1);
     assert_eq!(limited.files(), before);
-    assert!(limited.driver.supervisor().host().unwrap().inspect().stop.is_none());
+    assert!(
+        limited
+            .driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .inspect()
+            .stop
+            .is_none()
+    );
 
     let old = Fixture::new(1, 0);
     let mut service = old.start();
     let before = old.files();
     let response = old.query(&mut service, command(&old, 1201));
-    assert_eq!(field(&response, &["result", "kind"]).as_str(), Some("refused"));
+    assert_eq!(
+        field(&response, &["result", "kind"]).as_str(),
+        Some("refused")
+    );
     assert!(service.active.as_ref().unwrap().fence.is_none());
-    assert!(old.driver.supervisor().host().unwrap().inspect().stop.is_none());
+    assert!(
+        old.driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .inspect()
+            .stop
+            .is_none()
+    );
     assert_eq!(old.files(), before);
 }

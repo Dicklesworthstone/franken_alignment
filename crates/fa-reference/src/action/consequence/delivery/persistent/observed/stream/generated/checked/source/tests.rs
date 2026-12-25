@@ -645,8 +645,13 @@ fn source_bootstrap_admits_exact_path_bound_bytes_before_claiming_the_destinatio
                 }),
             )
             .unwrap();
-            let encoded = journal::encode(&p, &identity, &prepared.events).unwrap().len();
-            let reserved = selected.publication.reserve().map_or(0, |reserve| reserve.bytes);
+            let encoded = journal::encode(&p, &identity, &prepared.events)
+                .unwrap()
+                .len();
+            let reserved = selected
+                .publication
+                .reserve()
+                .map_or(0, |reserve| reserve.bytes);
             p.delivery.limits.bytes = encoded + reserved - 1;
             assert!(matches!(
                 create_reserve_case(&root, selected, p.clone(), governed),

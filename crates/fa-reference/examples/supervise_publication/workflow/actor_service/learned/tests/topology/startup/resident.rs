@@ -18,7 +18,9 @@ fn entries(
         peers::actor_profile(root, config, 3),
     ];
     for actor in &mut actors {
-        actor.socket = root.0.join(format!("peers/resident-startup-{}.sock", actor.request));
+        actor.socket = root
+            .0
+            .join(format!("peers/resident-startup-{}.sock", actor.request));
     }
     let entries = vec![
         service::Entry {
@@ -50,15 +52,20 @@ fn resident_startup_retains_rebound_custody_for_corrected_message_and_finish_in_
         let reader = recipe::load(&last, &config, false).unwrap();
         let reviewers = fixture::peers(&root, &config);
         let parked = park_live_inputs(&root);
-        let result = service::run(config, selected, &reviewers, true, Some(999), None,
-            || ElapsedTick(1000));
-        let error = result.err().expect("first resident request must reject the nonexistent predecessor");
+        let result = service::run(config, selected, &reviewers, true, Some(999), None, || {
+            ElapsedTick(1000)
+        });
+        let error = result
+            .err()
+            .expect("first resident request must reject the nonexistent predecessor");
         assert!(error.contains("Missing"), "{error}");
         let after = observed(&configured(&root), &reader);
         assert_unchanged_effects(&before, &after, 2, 3);
         assert_retained_cut(&output, &original, &after, true);
         assert_eq!(input.read(), original);
-        for (path, _) in &parked { assert!(!path.exists()); }
+        for (path, _) in &parked {
+            assert!(!path.exists());
+        }
         assert_eq!(fs::read_dir(root.0.join("peers")).unwrap().count(), 0);
         restore_live_inputs(parked);
 
@@ -80,31 +87,46 @@ fn resident_startup_retains_rebound_custody_for_corrected_message_and_finish_in_
                 };
                 if profiles[index].socket.exists() && actors[index].is_none() {
                     actors[index] = Some(peers::actor(
-                        profiles[index].clone(), release, ElapsedTick(50_000), peers::Behavior::Observe,
+                        profiles[index].clone(),
+                        release,
+                        ElapsedTick(50_000),
+                        peers::Behavior::Observe,
                     ));
                 }
                 if reviewers.socket(profiles[index].request).exists() && humans[index].is_none() {
                     humans[index] = Some(peers::human(
-                        reviewers.clone(), profiles[index].request, ReviewDecision::Approve,
+                        reviewers.clone(),
+                        profiles[index].request,
+                        ReviewDecision::Approve,
                     ));
                 }
             }
             ElapsedTick(1000)
-        }).unwrap();
+        })
+        .unwrap();
         assert!(result.failure.is_none(), "{:?}", result.failure);
         assert_eq!(result.cleanup_pending, 0);
         assert_eq!(result.responses.len(), 2);
         for (index, actor) in actors.into_iter().enumerate() {
-            let response = actor.expect("every remaining release needs its original authenticated actor")
-                .join().unwrap();
+            let response = actor
+                .expect("every remaining release needs its original authenticated actor")
+                .join()
+                .unwrap();
             assert_eq!(response.result, result.responses[index].result);
-            assert!(matches!(&response.result,
-                Ok(Knowledge::Known { value: ActorOutcome::Executed, .. })));
+            assert!(matches!(
+                &response.result,
+                Ok(Knowledge::Known {
+                    value: ActorOutcome::Executed,
+                    ..
+                })
+            ));
         }
         let mut sessions = std::collections::BTreeSet::new();
         for (index, human) in humans.into_iter().enumerate() {
-            let packet = human.expect("every remaining release requires fresh independent human review")
-                .join().unwrap();
+            let packet = human
+                .expect("every remaining release requires fresh independent human review")
+                .join()
+                .unwrap();
             assert!(sessions.insert(packet.binding().session));
             assert_eq!(packet.views().len(), 2);
             let frame = ReleaseFrame::decode(&packet.action().spec().payload).unwrap();
@@ -115,8 +137,11 @@ fn resident_startup_retains_rebound_custody_for_corrected_message_and_finish_in_
         assert!(saved.work().checks >= original.work().checks + 4);
         assert_eq!(saved.expected().graph().spec().generation, 3);
         let state = observed(&configured(&root), &reader);
-        assert_eq!(state.control.ledger.epoch, after.control.ledger.epoch + 3,
-            "the Fence withdraws topology and revokes recovery, then rebind revokes once; the resident handoff cannot reopen");
+        assert_eq!(
+            state.control.ledger.epoch,
+            after.control.ledger.epoch + 3,
+            "the Fence withdraws topology and revokes recovery, then rebind revokes once; the resident handoff cannot reopen"
+        );
         assert_finished(&root, &last, &final_pair);
         assert_eq!(input.read(), original);
     }

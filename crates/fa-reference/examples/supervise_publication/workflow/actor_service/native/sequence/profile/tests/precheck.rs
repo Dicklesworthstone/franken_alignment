@@ -458,13 +458,21 @@ fn accounted_continuation_manifest_keeps_explicit_disclosures_at_the_recovered_e
     )
     .unwrap();
     for (index, id) in [(0, 81), (2, 83)] {
-        let selected = settings(&root.0.join(format!("check-{index}.sock")), id, 1)
-            .replacen("\"expected_policy_epoch\":0", "\"expected_policy_epoch\":1", 1);
+        let selected = settings(&root.0.join(format!("check-{index}.sock")), id, 1).replacen(
+            "\"expected_policy_epoch\":0",
+            "\"expected_policy_epoch\":1",
+            1,
+        );
         fs::write(root.0.join(format!("check-{index}.json")), selected).unwrap();
     }
     let path = root.0.join("sequence.json");
     let manifest = checked_document(&[
-        checked_entry("recipe.json", "actor-0.json", "message", r#""check-0.json""#),
+        checked_entry(
+            "recipe.json",
+            "actor-0.json",
+            "message",
+            r#""check-0.json""#,
+        ),
         checked_entry("second.json", "actor-1.json", "message", "null"),
         checked_entry("second.json", "actor-2.json", "finish", r#""check-2.json""#),
     ]);
@@ -549,12 +557,14 @@ fn accounted_continuation_manifest_keeps_explicit_disclosures_at_the_recovered_e
             ),
             None,
             None,
-            Some(crate::workflow::actor_service::native::sequence::andon::Selection {
-                settings: &accounting,
-                evaluator: &evaluator,
-                recovery: Some(&recovery),
-                paths: None,
-            }),
+            Some(
+                crate::workflow::actor_service::native::sequence::andon::Selection {
+                    settings: &accounting,
+                    evaluator: &evaluator,
+                    recovery: Some(&recovery),
+                    paths: None,
+                },
+            ),
             &[],
         )
     };
@@ -587,7 +597,10 @@ fn accounted_continuation_manifest_keeps_explicit_disclosures_at_the_recovered_e
         error.contains("missing precheck field schema"),
         "a malformed future disclosure reached the missing recipe: {error}"
     );
-    assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), journal);
+    assert_eq!(
+        fs::read(config.store.join("delivery.bin")).unwrap(),
+        journal
+    );
     assert_eq!(fs::read(config.source.path()).unwrap(), source);
     assert_eq!(fs::read(&input).unwrap(), original);
     assert!(!output.exists());

@@ -29,9 +29,12 @@ impl FileJournal {
     /// epoch, effect-identity, unknown-liability and reserved-tail laws apply.
     /// Work is synchronous prefix replay plus bounded batch preparation and I/O;
     /// no constant-time, nonblocking or multi-record disk-atomicity claim follows.
-    pub fn resume_batch(&mut self, anchor: BatchAnchor, events: &[Event], limits: BatchLimits)
-        -> Result<Head, Error>
-    {
+    pub fn resume_batch(
+        &mut self,
+        anchor: BatchAnchor,
+        events: &[Event],
+        limits: BatchLimits,
+    ) -> Result<Head, Error> {
         self.resume_batch_with(anchor, events, limits, |file, bytes| {
             file.write_all(bytes)?;
             file.sync_all()
@@ -40,9 +43,13 @@ impl FileJournal {
 
     // Fault seam only. Public callers cannot supply a persistence callback,
     // replacement ledger, progress assertion or forged successful inspection.
-    fn resume_batch_with(&mut self, anchor: BatchAnchor, events: &[Event], limits: BatchLimits,
-        persist: impl FnOnce(&mut File, &[u8]) -> io::Result<()>) -> Result<Head, Error>
-    {
+    fn resume_batch_with(
+        &mut self,
+        anchor: BatchAnchor,
+        events: &[Event],
+        limits: BatchLimits,
+        persist: impl FnOnce(&mut File, &[u8]) -> io::Result<()>,
+    ) -> Result<Head, Error> {
         // The original verifier latches poison BEFORE reads. Do not use the
         // public inspector here: it clears quarantine on successful inspection.
         let status = self.verify_batch(anchor, events, limits)?;
@@ -52,16 +59,22 @@ impl FileJournal {
             self.poisoned = false;
             return Ok(self.journal.head());
         }
-        let remaining = events.get(status.persisted_records()..).ok_or(crate::Error::Binding)?;
+        let remaining = events
+            .get(status.persisted_records()..)
+            .ok_or(crate::Error::Binding)?;
         // Whole-group ceilings were checked above, including the stored prefix.
         // Re-encoding only missing events starts at the verified current rights,
         // sequence and CRC. Never reapply stored records to this candidate.
         let (candidate, bytes) = self.journal.prepare_batch(remaining, limits)?;
-        if bytes.len() != status.remaining_bytes() { return Err(crate::Error::Binding.into()); }
+        if bytes.len() != status.remaining_bytes() {
+            return Err(crate::Error::Binding.into());
+        }
         let acknowledged_len = self.journal.encoded_len();
         if self.file.metadata()?.len() != acknowledged_len
             || self.file.seek(SeekFrom::End(0))? != acknowledged_len
-        { return Err(extent_changed()); }
+        {
+            return Err(extent_changed());
+        }
         persist(&mut self.file, &bytes)?;
         if self.file.metadata()?.len() != candidate.encoded_len() {
             return Err(extent_changed());
@@ -73,7 +86,11 @@ impl FileJournal {
 }
 
 fn extent_changed() -> Error {
-    io::Error::new(io::ErrorKind::InvalidData, "journal extent changed during batch resumption").into()
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        "journal extent changed during batch resumption",
+    )
+    .into()
 }
 
 #[cfg(test)]

@@ -322,7 +322,11 @@ fn exact_policy_domain_cannot_advance_while_an_original_reset_intent_is_pending(
     let current = profile().delivery.policy;
     let candidate = Policy::new(current.generation() + 1, current.nodes().to_vec()).unwrap();
     let domain = ConsistencyPolicyDomain::new(vec![current, candidate.clone()]).unwrap();
-    let raw = predictor(true).consistency().clone().with_policy_domain(domain).unwrap();
+    let raw = predictor(true)
+        .consistency()
+        .clone()
+        .with_policy_domain(domain)
+        .unwrap();
     let prediction = FileLearnedConsistencyConfig::new(
         raw,
         1,
@@ -336,7 +340,9 @@ fn exact_policy_domain_cannot_advance_while_an_original_reset_intent_is_pending(
     .unwrap()
     .with_pre_output_forecast()
     .unwrap();
-    let generation = config().with_required_owned_pre_output_forecast(prediction).unwrap();
+    let generation = config()
+        .with_required_owned_pre_output_forecast(prediction)
+        .unwrap();
     let (mut host, _, _) =
         FileOversight::create_with_pre_output_forecast(root.store(), profile(), generation)
             .unwrap();
@@ -346,7 +352,10 @@ fn exact_policy_domain_cannot_advance_while_an_original_reset_intent_is_pending(
     // forecast boundary. This check alone is not campaign approval.
     assert_eq!(host.check_policy_forecast_replay(&candidate), Ok(()));
     let intent = pending(&mut host);
-    assert_eq!(host.pending_learned_reset().unwrap().unwrap().intent, intent);
+    assert_eq!(
+        host.pending_learned_reset().unwrap().unwrap().intent,
+        intent
+    );
     let before = host.inspect();
     let numerical = host.learned_generation_inspection().unwrap();
     let forecast = host.action_consistency_snapshot().unwrap();
@@ -362,6 +371,9 @@ fn exact_policy_domain_cannot_advance_while_an_original_reset_intent_is_pending(
     assert_eq!(host.inspect(), before);
     assert_eq!(host.learned_generation_inspection().unwrap(), numerical);
     assert_eq!(host.action_consistency_snapshot().unwrap(), forecast);
-    assert_eq!(host.pending_learned_reset().unwrap().unwrap().intent, intent);
+    assert_eq!(
+        host.pending_learned_reset().unwrap().unwrap().intent,
+        intent
+    );
     assert_eq!(bytes(&root), disk);
 }

@@ -119,7 +119,9 @@ impl FileOversight {
                     _ => None,
                 }) != Some(held_round)
         }) || (native_learned
-            && self.check_convened_native_learned(request, attempt).is_err())
+            && self
+                .check_convened_native_learned(request, attempt)
+                .is_err())
             || (!native_learned
                 && self.machine.generated_text_only
                 && self.check_convened_native_text(request).is_err())

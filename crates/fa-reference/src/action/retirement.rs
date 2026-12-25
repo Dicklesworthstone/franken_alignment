@@ -348,10 +348,7 @@ mod tests {
         authorize(&mut owner, 1, &action(1, 1, 0));
         authorize(&mut owner, 2, &action(u64::MAX - 1, 1, 0));
         owner.observe_time(ElapsedTick(1)).unwrap();
-        assert_eq!(
-            owner.retire_invalidated().unwrap().refunded_units,
-            u64::MAX
-        );
+        assert_eq!(owner.retire_invalidated().unwrap().refunded_units, u64::MAX);
         assert_eq!(owner.inspect().available, u64::MAX);
         assert!(owner.rights.conserved());
     }

@@ -109,7 +109,10 @@ pub(super) fn native_programs_at_epoch(
 }
 pub(super) fn profiles(root: &Root, config: &Config) -> (Profile, PeerProfile) {
     let (actor, reviewer) = profile_documents(root, config);
-    (Profile::decode(actor.as_bytes()).unwrap(), PeerProfile::decode(reviewer.as_bytes()).unwrap())
+    (
+        Profile::decode(actor.as_bytes()).unwrap(),
+        PeerProfile::decode(reviewer.as_bytes()).unwrap(),
+    )
 }
 
 pub(super) fn profile_documents(root: &Root, config: &Config) -> (String, String) {

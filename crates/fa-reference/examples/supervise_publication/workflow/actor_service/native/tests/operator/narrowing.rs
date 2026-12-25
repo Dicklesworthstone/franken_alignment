@@ -63,7 +63,10 @@ fn generated_narrowing_only_operator_pays_once_without_advancing_inference_or_st
             let error = native_operator::Selection::new(chosen, REGISTRATION)
                 .err()
                 .expect("native narrowing needs a separate numerical allowance");
-            assert!(error.contains("explicit numerical replay budget"), "{error}");
+            assert!(
+                error.contains("explicit numerical replay budget"),
+                "{error}"
+            );
             assert!(!config.store.exists());
             assert!(!socket.exists());
             assert_eq!(config.source.status(), source_work);
@@ -175,12 +178,18 @@ fn generated_narrowing_only_operator_pays_once_without_advancing_inference_or_st
             pause(1);
         }
         let (plan, response, retry) = client.join().unwrap();
-        assert_eq!(field(&plan, &["result", "kind"]).as_str(), Some("narrowing-next"));
+        assert_eq!(
+            field(&plan, &["result", "kind"]).as_str(),
+            Some("narrowing-next")
+        );
         assert_eq!(
             field(&plan, &["result", "value", "knowledge", "state"]).as_str(),
             Some("known"),
         );
-        assert_eq!(field(&response, &["result", "kind"]).as_str(), Some("narrowing"));
+        assert_eq!(
+            field(&response, &["result", "kind"]).as_str(),
+            Some("narrowing")
+        );
         assert_eq!(retry, response);
         let plan_value = field(&plan, &["result", "value", "knowledge", "value"]);
         assert_eq!(plan_value.get("can_narrow").unwrap().as_bool(), Some(paid));
@@ -195,11 +204,17 @@ fn generated_narrowing_only_operator_pays_once_without_advancing_inference_or_st
             expected.control.sequence += 1;
             expected.control.ceiling = Some(TargetCeiling::new(&[before.target]).unwrap());
             assert_eq!(
-                number(&response, &["result", "value", "knowledge", "basis", "journal_revision"]),
+                number(
+                    &response,
+                    &["result", "value", "knowledge", "basis", "journal_revision"]
+                ),
                 expected.revision,
             );
             assert_eq!(
-                number(&response, &["result", "value", "knowledge", "value", "refunded_units"]),
+                number(
+                    &response,
+                    &["result", "value", "knowledge", "value", "refunded_units"]
+                ),
                 0,
             );
         } else {
@@ -216,7 +231,10 @@ fn generated_narrowing_only_operator_pays_once_without_advancing_inference_or_st
                 field(&response, &["result", "value", "error", "code"]).as_str(),
                 Some("capacity"),
             );
-            assert_eq!(std::fs::read(config.store.join("delivery.bin")).unwrap(), journal);
+            assert_eq!(
+                std::fs::read(config.store.join("delivery.bin")).unwrap(),
+                journal
+            );
         }
         {
             let host = driver.supervisor().host().unwrap();

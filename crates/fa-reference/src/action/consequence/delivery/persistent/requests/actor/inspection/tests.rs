@@ -333,10 +333,14 @@ fn native_host_replacement_withdraws_old_capture_and_fresh_disclosure() {
         let replacement_scope = selected.delivery.scope;
         let (mut replacement, _reviewer) =
             FileOversight::create(replacement_root.store(), selected).unwrap();
-        replacement.observe_time(replacement.revision(), ElapsedTick(3)).unwrap();
+        replacement
+            .observe_time(replacement.revision(), ElapsedTick(3))
+            .unwrap();
         let _original = std::mem::replace(&mut *supervisor.host_mut().unwrap(), replacement);
         let before = supervisor.host().unwrap().inspect();
-        supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+        supervisor
+            .set_snapshot(before.revision, Some(snapshot()))
+            .unwrap();
         let original_files = root.files();
         let replacement_files = replacement_root.files();
 

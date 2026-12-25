@@ -47,7 +47,11 @@ fn two_mediated_messages_and_anchored_finish_retain_reviews_source_work_and_late
     let peer = peer_file(&root, &entries[0].actor, child.0.id());
     let mut args = inputs(&root, &config, &paths[..2], &entries[..2]);
     let first_history = root.0.join("messages.anchor");
-    let output = args.iter().position(|arg| arg == "--retain-history-anchor").unwrap() + 1;
+    let output = args
+        .iter()
+        .position(|arg| arg == "--retain-history-anchor")
+        .unwrap()
+        + 1;
     args[output] = first_history.display().to_string();
     select(&mut args, &accounting, &peer, &source);
 
@@ -57,7 +61,11 @@ fn two_mediated_messages_and_anchored_finish_retain_reviews_source_work_and_late
     assert_eq!(peers.seen_human, [true, true, false]);
     assert_eq!(peers.seen_actor, [true, true, false]);
     let (responses, packets) = peers.join();
-    assert!(responses[..2].iter().all(|r| confirmed(r.as_ref().unwrap())));
+    assert!(
+        responses[..2]
+            .iter()
+            .all(|r| confirmed(r.as_ref().unwrap()))
+    );
     let first = packets[0].as_ref().unwrap();
     let second = packets[1].as_ref().unwrap();
     assert_ne!(first.binding().session, second.binding().session);
@@ -72,10 +80,15 @@ fn two_mediated_messages_and_anchored_finish_retain_reviews_source_work_and_late
     );
     let previous = topology::checkpoint(&root, 1);
     assert!(previous.available());
-    assert_eq!(previous.history_anchor(), &archive::load(&first_history).unwrap());
+    assert_eq!(
+        previous.history_anchor(),
+        &archive::load(&first_history).unwrap()
+    );
     assert_eq!(published.revision, previous.history_anchor().revision());
     let labels = read_json(&root.0.join("receipt-messages.json"));
-    assert!(previous.history_anchor().revision() >= number(&labels, &["after", "journal_revision"]));
+    assert!(
+        previous.history_anchor().revision() >= number(&labels, &["after", "journal_revision"])
+    );
     assert!(previous.work().checks >= 4);
     let saved_history = fs::read(&first_history).unwrap();
     let saved_source = fs::read(root.0.join("source-1.bin")).unwrap();
@@ -133,16 +146,24 @@ fn two_mediated_messages_and_anchored_finish_retain_reviews_source_work_and_late
     );
     assert_eq!(finished.control.ledger.reserved, 0);
     let saved = topology::checkpoint(&root, 2);
-    assert_eq!(saved.history_anchor(), &archive::load(&root.0.join("final.anchor")).unwrap());
+    assert_eq!(
+        saved.history_anchor(),
+        &archive::load(&root.0.join("final.anchor")).unwrap()
+    );
     assert_eq!(saved.history_anchor().revision(), finished.revision);
     assert!(saved.available());
     assert!(saved.work().checks > previous.work().checks);
-    assert_eq!(saved.work().reserved_read_bytes, saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES);
+    assert_eq!(
+        saved.work().reserved_read_bytes,
+        saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES
+    );
     assert!(saved.last_operation() > previous.last_operation());
     assert_eq!(saved.expected().graph().spec().generation, 2);
     let final_label = read_json(&root.0.join("receipt-final.json"));
     assert!(number(&final_label, &["after", "evaluation_revision"]) > minimum);
-    assert!(saved.history_anchor().revision() >= number(&final_label, &["after", "journal_revision"]));
+    assert!(
+        saved.history_anchor().revision() >= number(&final_label, &["after", "journal_revision"])
+    );
     assert_eq!(fs::read(&first_history).unwrap(), saved_history);
     assert_eq!(fs::read(root.0.join("source-1.bin")).unwrap(), saved_source);
     quiescent(&root);
@@ -161,12 +182,23 @@ fn future_actor_socket_cannot_take_the_topology_checkpoint_destination() {
     assert_ne!(document, collision);
     fs::write(&source, collision).unwrap();
     let accounting = accounting_file(&root);
-    let peer = peer_file(&root, &entries[0].actor, std::process::id().checked_add(1).unwrap());
+    let peer = peer_file(
+        &root,
+        &entries[0].actor,
+        std::process::id().checked_add(1).unwrap(),
+    );
     let mut args = inputs(&root, &config, &paths[..2], &entries[..2]);
     select(&mut args, &accounting, &peer, &source);
-    assert!(resident::command_with_clock(&args, None, || panic!("collision acquired clock")).is_err());
+    assert!(
+        resident::command_with_clock(&args, None, || panic!("collision acquired clock")).is_err()
+    );
     assert!(!config.store.exists());
     assert!(!root.0.join("final.anchor").exists());
     assert!(!entries[1].actor.socket.exists());
-    assert!(!evaluator::Settings::read(&peer).unwrap().socket_path().exists());
+    assert!(
+        !evaluator::Settings::read(&peer)
+            .unwrap()
+            .socket_path()
+            .exists()
+    );
 }

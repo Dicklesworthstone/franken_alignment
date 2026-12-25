@@ -4,8 +4,7 @@ use super::{FileLearnedRecovery, JournalError};
 use crate::action::consequence::delivery::persistent::{
     abandonment::FileAbandonRequest,
     observed::{
-        driver::topology::checkpoint::TopologyCheckpoint,
-        guarded::recovery::FileAbandonedHistory,
+        driver::topology::checkpoint::TopologyCheckpoint, guarded::recovery::FileAbandonedHistory,
     },
 };
 

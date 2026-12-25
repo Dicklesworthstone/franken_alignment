@@ -314,7 +314,10 @@ impl FileNativeSidecarSequence {
         }
         let next = *self.rounds.get(self.index + 1)?;
         (self.future.contains_key(&next.round)
-            && self.records.get(&next.round).is_some_and(|record| !record.started))
+            && self
+                .records
+                .get(&next.round)
+                .is_some_and(|record| !record.started))
         .then_some(next)
     }
 
@@ -392,7 +395,10 @@ impl FileNativeSidecarSequence {
             }
         };
         self.index += 1;
-        self.records.get_mut(&next.round).expect("original successor record").capture(&successor);
+        self.records
+            .get_mut(&next.round)
+            .expect("original successor record")
+            .capture(&successor);
         self.active = Some(successor);
         self.future = future;
         self.status = NativeReviewStatus::Running;

@@ -94,11 +94,22 @@ impl FileJournal {
         }
         let preparation = self.journal.begin_append_batch(events, limits)?;
         let total_records = preparation.progress().total_records;
-        Ok(FileBatchCommit { owner: self, preparation: Some(preparation), candidate: None,
-            bytes: Vec::new(), written: 0, already_acknowledged: false, report: BatchCommitReport {
-                stage: BatchCommitStage::Preparing, total_records, prepared_records: 0,
-                preparation_attempts: 0, write_calls: 0, written_bytes: 0,
-            } })
+        Ok(FileBatchCommit {
+            owner: self,
+            preparation: Some(preparation),
+            candidate: None,
+            bytes: Vec::new(),
+            written: 0,
+            already_acknowledged: false,
+            report: BatchCommitReport {
+                stage: BatchCommitStage::Preparing,
+                total_records,
+                prepared_records: 0,
+                preparation_attempts: 0,
+                write_calls: 0,
+                written_bytes: 0,
+            },
+        })
     }
 }
 
@@ -106,32 +117,60 @@ impl FileBatchCommit {
     // Called only by the sealed inspector after exact prefix, complete group,
     // stored suffix and EOF checks. No caller-supplied bytes or Journal can use
     // this constructor. Its checks defend the internal ownership handoff too.
-    pub(super) fn from_verified_suffix(owner: FileJournal, candidate: Journal,
-        bytes: Vec<u8>, missing_records: usize) -> Result<Self, Error>
-    {
-        if owner.poisoned { return Err(Error::Poisoned); }
+    pub(super) fn from_verified_suffix(
+        owner: FileJournal,
+        candidate: Journal,
+        bytes: Vec<u8>,
+        missing_records: usize,
+    ) -> Result<Self, Error> {
+        if owner.poisoned {
+            return Err(Error::Poisoned);
+        }
         if candidate.identity() != owner.journal.identity()
             || candidate.limits != owner.journal.limits
             || candidate.recovery_reserve() != owner.journal.recovery_reserve()
-            || candidate.head().sequence.checked_sub(owner.journal.head().sequence)
+            || candidate
+                .head()
+                .sequence
+                .checked_sub(owner.journal.head().sequence)
                 != Some(missing_records as u64)
-            || candidate.encoded_len().checked_sub(owner.journal.encoded_len())
+            || candidate
+                .encoded_len()
+                .checked_sub(owner.journal.encoded_len())
                 != Some(bytes.len() as u64)
             || missing_records > crate::batch::MAX_BATCH_RECORDS
             || bytes.len() > crate::batch::MAX_BATCH_ENCODED_BYTES
             || bytes.is_empty() != (missing_records == 0)
-        { return Err(crate::Error::Binding.into()); }
+        {
+            return Err(crate::Error::Binding.into());
+        }
         let already_acknowledged = missing_records == 0;
-        if already_acknowledged && (candidate.head() != owner.journal.head()
-            || candidate.rights() != owner.journal.rights())
-        { return Err(crate::Error::Binding.into()); }
-        Ok(Self { owner, preparation: None, candidate: Some(candidate), bytes,
-            written: 0, already_acknowledged, report: BatchCommitReport {
-                stage: if already_acknowledged { BatchCommitStage::Ready }
-                    else { BatchCommitStage::Writing },
-                total_records: missing_records, prepared_records: missing_records,
-                preparation_attempts: 0, write_calls: 0, written_bytes: 0,
-            } })
+        if already_acknowledged
+            && (candidate.head() != owner.journal.head()
+                || candidate.rights() != owner.journal.rights())
+        {
+            return Err(crate::Error::Binding.into());
+        }
+        Ok(Self {
+            owner,
+            preparation: None,
+            candidate: Some(candidate),
+            bytes,
+            written: 0,
+            already_acknowledged,
+            report: BatchCommitReport {
+                stage: if already_acknowledged {
+                    BatchCommitStage::Ready
+                } else {
+                    BatchCommitStage::Writing
+                },
+                total_records: missing_records,
+                prepared_records: missing_records,
+                preparation_attempts: 0,
+                write_calls: 0,
+                written_bytes: 0,
+            },
+        })
     }
 
     /// Run only the CURRENT stage, yielding before the next. No poll syncs or

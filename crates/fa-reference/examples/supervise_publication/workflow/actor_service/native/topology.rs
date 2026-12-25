@@ -1,8 +1,10 @@
 //! The original native text lifecycle with independently retained topology.
 //! Generation, human review and final publication keep their original owners.
-use super::{anchors, exact_precheck, operator, Config, Control, Deadline, ElapsedTick,
-    FileHumanReviewer, FileOversight, FileSupervisedDriver, evaluation, Inputs, PeerProfile,
-    Profile, PublicationProfile, debug};
+use super::{
+    Config, Control, Deadline, ElapsedTick, FileHumanReviewer, FileOversight, FileSupervisedDriver,
+    Inputs, PeerProfile, Profile, PublicationProfile, anchors, debug, evaluation, exact_precheck,
+    operator,
+};
 use crate::workflow::continuation::{
     checkpoint::{AcknowledgedOutput, Output},
     creation::topology::Selection as Creation,
@@ -17,7 +19,11 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
     stream::generated::checked::source::GeneratedSourceProfile,
 };
 use fa_reference::action::consequence::mediation::CutCheck;
-use std::{collections::BTreeSet, os::unix::fs::MetadataExt, path::{Path, PathBuf}};
+use std::{
+    collections::BTreeSet,
+    os::unix::fs::MetadataExt,
+    path::{Path, PathBuf},
+};
 
 #[path = "topology/recovery.rs"]
 mod recovery;
@@ -44,7 +50,9 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
         _ => return Err(USAGE.into()),
     };
     if args.len() < positional
-        || args[1..positional].iter().any(|value| value.is_empty() || value.starts_with("--"))
+        || args[1..positional]
+            .iter()
+            .any(|value| value.is_empty() || value.starts_with("--"))
     {
         return Err(USAGE.into());
     }
@@ -55,7 +63,9 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
     let mut index = positional;
     while index < args.len() {
         if args[index] == "--evaluate-only" {
-            if !open || !seen.insert("--evaluate-only") { return Err(USAGE.into()); }
+            if !open || !seen.insert("--evaluate-only") {
+                return Err(USAGE.into());
+            }
             remaining.push(args[index].clone());
             index += 1;
             continue;
@@ -67,10 +77,15 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
         }
         match pair[0].as_str() {
             "--topology-profile" => selected = Some(PathBuf::from(&pair[1])),
-            "--native-text" | "--retain-history-anchor" | "--precheck-profile"
-            | "--operator-profile" | "--tower-generation" => remaining.extend_from_slice(pair),
+            "--native-text"
+            | "--retain-history-anchor"
+            | "--precheck-profile"
+            | "--operator-profile"
+            | "--tower-generation" => remaining.extend_from_slice(pair),
             "--andon" | "--evaluator-profile" => remaining.extend_from_slice(pair),
-            "--evaluation-recovery" | "--recovery-requirements" if open => remaining.extend_from_slice(pair),
+            "--evaluation-recovery" | "--recovery-requirements" if open => {
+                remaining.extend_from_slice(pair)
+            }
             "--history-anchor" if open => remaining.extend_from_slice(pair),
             "--after-message" | "--finish-after-message" if open && !continuation => {
                 continuation = true;
@@ -80,13 +95,21 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
         }
     }
     if (seen.contains("--recovery-requirements") && !seen.contains("--evaluate-only"))
-        || (seen.contains("--evaluate-only") && (!seen.contains("--andon")
-            || ["--after-message", "--precheck-profile", "--operator-profile", "--tower-generation"]
-                .iter().any(|flag| seen.contains(flag))))
+        || (seen.contains("--evaluate-only")
+            && (!seen.contains("--andon")
+                || [
+                    "--after-message",
+                    "--precheck-profile",
+                    "--operator-profile",
+                    "--tower-generation",
+                ]
+                .iter()
+                .any(|flag| seen.contains(flag))))
         || seen.contains("--andon") != seen.contains("--evaluator-profile")
         || seen.contains("--operator-profile") != seen.contains("--tower-generation")
         || seen.contains("--evaluation-recovery") != (open && seen.contains("--andon"))
-        || !seen.contains("--native-text") || !seen.contains("--retain-history-anchor")
+        || !seen.contains("--native-text")
+        || !seen.contains("--retain-history-anchor")
         || (open && !seen.contains("--history-anchor"))
     {
         return Err(USAGE.into());
@@ -96,7 +119,10 @@ pub(super) fn take_option(args: &[String]) -> Result<(Vec<String>, Option<PathBu
 
 enum Kind {
     Create(Creation),
-    Recover { selection: Continuation, history: History },
+    Recover {
+        selection: Continuation,
+        history: History,
+    },
 }
 
 pub(super) struct Selection {
@@ -107,17 +133,20 @@ pub(super) struct Selection {
 }
 
 impl Selection {
-    pub(super) fn read(config: &Config, path: &Path, open: bool,
-        history: Option<&anchors::Selection>, publication: Option<&PublicationProfile>)
-        -> Result<Self, String>
-    {
+    pub(super) fn read(
+        config: &Config,
+        path: &Path,
+        open: bool,
+        history: Option<&anchors::Selection>,
+        publication: Option<&PublicationProfile>,
+    ) -> Result<Self, String> {
         // The original native bootstrap retains the COMPLETE feed and held-out
         // joint selection. Independent live evaluation retains feeds and exact
         // snapshot fallback and bounded producer catch-up; only a held-out
         // qualification capsule remains excluded. Remember that admission
         // before any evaluator files can be selected.
-        let evaluation_compatible = publication
-            .is_none_or(|selected| selected.check_native_evaluation().is_ok());
+        let evaluation_compatible =
+            publication.is_none_or(|selected| selected.check_native_evaluation().is_ok());
         let history = history.ok_or(USAGE)?;
         if history.output().is_none() || open != history.input().is_some() {
             return Err(USAGE.into());
@@ -130,7 +159,10 @@ impl Selection {
             let topology_history = selection.history(config, &mut || Ok(()))?;
             let saved = topology_history.checkpoint().ok_or(USAGE)?;
             topology_history.minimum(history.input().ok_or(USAGE)?, saved.minimum())?;
-            Kind::Recover { selection, history: topology_history }
+            Kind::Recover {
+                selection,
+                history: topology_history,
+            }
         } else {
             let selection = Creation::read(path)?;
             if selection.acknowledged_output().is_none() {
@@ -141,11 +173,23 @@ impl Selection {
         let output = match &kind {
             Kind::Create(selection) => selection.acknowledged_output(),
             Kind::Recover { selection, .. } => selection.acknowledged_output(),
-        }.ok_or(USAGE)?;
-        let output = AcknowledgedOutput::admit(config, output)?.path().to_path_buf();
-        let selected = Self { kind, profile: path.to_path_buf(), output, evaluation_compatible };
+        }
+        .ok_or(USAGE)?;
+        let output = AcknowledgedOutput::admit(config, output)?
+            .path()
+            .to_path_buf();
+        let selected = Self {
+            kind,
+            profile: path.to_path_buf(),
+            output,
+            evaluation_compatible,
+        };
         if let Some(publication) = publication {
-            let paths: Vec<_> = publication.input_paths().iter().map(PathBuf::as_path).collect();
+            let paths: Vec<_> = publication
+                .input_paths()
+                .iter()
+                .map(PathBuf::as_path)
+                .collect();
             selected.check_files(&paths)?;
             history.check_files(publication.input_paths())?;
         }
@@ -168,9 +212,14 @@ impl Selection {
         paths
     }
 
-    pub(super) fn check_evaluation(&self, evaluation: &evaluation::Selection) -> Result<(), String> {
+    pub(super) fn check_evaluation(
+        &self,
+        evaluation: &evaluation::Selection,
+    ) -> Result<(), String> {
         if !self.evaluation_compatible {
-            return Err("native topology evaluation cannot compose held-out joint qualification".into());
+            return Err(
+                "native topology evaluation cannot compose held-out joint qualification".into(),
+            );
         }
         let mut paths = self.input_paths();
         paths.push(&self.output);
@@ -280,19 +329,30 @@ impl Selection {
         Ok(())
     }
 
-    pub(super) fn check(&self, config: &Config, actor: &Profile, reviewer: &PeerProfile,
-        history: Option<&anchors::Selection>) -> Result<(), String>
-    {
+    pub(super) fn check(
+        &self,
+        config: &Config,
+        actor: &Profile,
+        reviewer: &PeerProfile,
+        history: Option<&anchors::Selection>,
+    ) -> Result<(), String> {
         let history = history.ok_or(USAGE)?;
         if history.output().is_none() {
             return Err(USAGE.into());
         }
-        let mut custody: Vec<_> = self.input_paths().into_iter().map(Path::to_path_buf).collect();
+        let mut custody: Vec<_> = self
+            .input_paths()
+            .into_iter()
+            .map(Path::to_path_buf)
+            .collect();
         custody.push(self.output.clone());
         history.check_files(&custody)?;
         let mut forbidden = self.input_paths();
-        let endpoints = [actor.socket.clone(), reviewer.socket(actor.request),
-            crate::workflow::control::socket_path(reviewer, actor.request)];
+        let endpoints = [
+            actor.socket.clone(),
+            reviewer.socket(actor.request),
+            crate::workflow::control::socket_path(reviewer, actor.request),
+        ];
         forbidden.extend(endpoints.iter().map(PathBuf::as_path));
         forbidden.push(config.source.path());
         self.check_files(&forbidden)?;
@@ -304,7 +364,9 @@ impl Selection {
         for path in paths {
             let input = operator::resolve(path)?;
             if input.starts_with(&self.output) || self.output.starts_with(&input) {
-                return Err("native topology checkpoint output aliases a selected input or endpoint".into());
+                return Err(
+                    "native topology checkpoint output aliases a selected input or endpoint".into(),
+                );
             }
         }
         Ok(())
@@ -335,50 +397,95 @@ impl Captured {
         Ok(())
     }
 
-    fn pair(mut history: Result<FileHistoryAnchor, String>, mut topology: Result<TopologyCheckpoint, String>) -> Self {
+    fn pair(
+        mut history: Result<FileHistoryAnchor, String>,
+        mut topology: Result<TopologyCheckpoint, String>,
+    ) -> Self {
         if let (Ok(anchor), Ok(source)) = (&history, &topology)
             && anchor != source.history_anchor()
         {
-            let error = "native history and topology custody describe different acknowledged cuts".to_owned();
+            let error = "native history and topology custody describe different acknowledged cuts"
+                .to_owned();
             history = Err(error.clone());
             topology = Err(error);
         }
         Captured { history, topology }
     }
-
 }
 
 impl<'a> Custody<'a> {
-    pub(super) fn admit(config: &Config, selection: &'a Selection,
-        history: Option<&'a anchors::Selection>) -> Result<Self, String>
-    {
-        Ok(Self { selection, history: history.ok_or(USAGE)?,
+    pub(super) fn admit(
+        config: &Config,
+        selection: &'a Selection,
+        history: Option<&'a anchors::Selection>,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            selection,
+            history: history.ok_or(USAGE)?,
             archive: AcknowledgedOutput::admit(config, &selection.output)?,
-            output: None, source: None, observer: None, fence: None })
+            output: None,
+            source: None,
+            observer: None,
+            fence: None,
+        })
     }
 
     pub(super) fn input_history(&self) -> Option<&FileHistoryAnchor> {
         self.history.input()
     }
 
-    pub(super) fn start<F>(&mut self, config: &Config, inputs: &Inputs,
-        selected: GeneratedSourceProfile, evaluation: Option<&evaluation::Selection>, control: &mut Control,
-        deadline: &Deadline, time: &mut F) -> Result<(FileOversight, FileHumanReviewer, Option<FileIndependentEvaluator>), String>
-    where F: FnMut() -> ElapsedTick {
-        self.start_governed(config, inputs, selected, evaluation, None, None,
-            control, deadline, time).map(|(host, human, _, evaluator)| (host, human, evaluator))
+    pub(super) fn start<F>(
+        &mut self,
+        config: &Config,
+        inputs: &Inputs,
+        selected: GeneratedSourceProfile,
+        evaluation: Option<&evaluation::Selection>,
+        control: &mut Control,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<
+        (
+            FileOversight,
+            FileHumanReviewer,
+            Option<FileIndependentEvaluator>,
+        ),
+        String,
+    >
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        self.start_governed(
+            config, inputs, selected, evaluation, None, None, control, deadline, time,
+        )
+        .map(|(host, human, _, evaluator)| (host, human, evaluator))
     }
 
     /// Keep the original campaign, source and optional evaluator in the same
     /// acknowledged native owner. Recovery uses independently selected complete
     /// requirements; no contract is inferred from the stored journal.
     pub(super) fn start_governed<F>(
-        &mut self, config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile,
-        evaluation: Option<&evaluation::Selection>, campaigns: Option<FileCampaignRequirement>,
-        requirements: Option<&FileRecoveryRequirements>, control: &mut Control,
-        deadline: &Deadline, time: &mut F,
-    ) -> Result<(FileOversight, FileHumanReviewer, Option<FilePolicyGovernor>, Option<FileIndependentEvaluator>), String>
-    where F: FnMut() -> ElapsedTick {
+        &mut self,
+        config: &Config,
+        inputs: &Inputs,
+        selected: GeneratedSourceProfile,
+        evaluation: Option<&evaluation::Selection>,
+        campaigns: Option<FileCampaignRequirement>,
+        requirements: Option<&FileRecoveryRequirements>,
+        control: &mut Control,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<
+        (
+            FileOversight,
+            FileHumanReviewer,
+            Option<FilePolicyGovernor>,
+            Option<FileIndependentEvaluator>,
+        ),
+        String,
+    >
+    where
+        F: FnMut() -> ElapsedTick,
+    {
         let recovering = matches!(&self.selection.kind, Kind::Recover { .. });
         if requirements.is_some_and(|expected| expected.guards.campaigns != campaigns)
             || requirements.is_some() != (campaigns.is_some() && recovering)
@@ -404,72 +511,177 @@ impl<'a> Custody<'a> {
                             complete = complete.with_campaigns(campaigns).map_err(debug)?;
                         }
                         FileOversight::create_mediated_generated_text_stream_from_source_evaluated(
-                            &config.store, config.profile.clone(), inputs.decoder.clone(),
-                            inputs.tokenizer.clone(), selected, complete, graph,
+                            &config.store,
+                            config.profile.clone(),
+                            inputs.decoder.clone(),
+                            inputs.tokenizer.clone(),
+                            selected,
+                            complete,
+                            graph,
                         )
                     }
-                    (None, Some(campaigns)) => FileOversight::create_mediated_generated_text_stream_from_source_governed(
-                        &config.store, config.profile.clone(), inputs.decoder.clone(),
-                        inputs.tokenizer.clone(), selected, campaigns, graph,
-                    ),
-                    (None, None) => FileOversight::create_mediated_generated_text_stream_from_source(
-                        &config.store, config.profile.clone(), inputs.decoder.clone(),
-                        inputs.tokenizer.clone(), selected, graph,
-                    ),
-                }.map_err(debug)?;
+                    (None, Some(campaigns)) => {
+                        FileOversight::create_mediated_generated_text_stream_from_source_governed(
+                            &config.store,
+                            config.profile.clone(),
+                            inputs.decoder.clone(),
+                            inputs.tokenizer.clone(),
+                            selected,
+                            campaigns,
+                            graph,
+                        )
+                    }
+                    (None, None) => {
+                        FileOversight::create_mediated_generated_text_stream_from_source(
+                            &config.store,
+                            config.profile.clone(),
+                            inputs.decoder.clone(),
+                            inputs.tokenizer.clone(),
+                            selected,
+                            graph,
+                        )
+                    }
+                }
+                .map_err(debug)?;
                 self.source = Some(match prepared.bind(&host, roles.topology_observer) {
                     Ok(source) => source,
                     Err(error) => return self.history.retain(&host, Err(format!(
                         "{error}; original topology source could not be bound; no complete source checkpoint retained"))),
                 });
                 self.output = Some(output);
-                Ok((host, roles.oversight.human, roles.oversight.policy_governor, roles.evaluator))
+                Ok((
+                    host,
+                    roles.oversight.human,
+                    roles.oversight.policy_governor,
+                    roles.evaluator,
+                ))
             }
-            Kind::Recover { .. } => self.recover_governed(config, inputs, selected, evaluation,
-                requirements, None, control, deadline, time),
+            Kind::Recover { .. } => self.recover_governed(
+                config,
+                inputs,
+                selected,
+                evaluation,
+                requirements,
+                None,
+                control,
+                deadline,
+                time,
+            ),
         }
     }
 
-    pub(super) fn recover<F>(&mut self, config: &Config, inputs: &Inputs,
-        selected: GeneratedSourceProfile, evaluation: Option<&evaluation::Selection>,
-        recorded: Option<(u64, Option<u64>)>, control: &mut Control, deadline: &Deadline,
-        time: &mut F) -> Result<(FileOversight, FileHumanReviewer, Option<FileIndependentEvaluator>), String>
-    where F: FnMut() -> ElapsedTick {
-        self.recover_governed(config, inputs, selected, evaluation, None, recorded,
-            control, deadline, time).map(|(host, human, _, evaluator)| (host, human, evaluator))
+    pub(super) fn recover<F>(
+        &mut self,
+        config: &Config,
+        inputs: &Inputs,
+        selected: GeneratedSourceProfile,
+        evaluation: Option<&evaluation::Selection>,
+        recorded: Option<(u64, Option<u64>)>,
+        control: &mut Control,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<
+        (
+            FileOversight,
+            FileHumanReviewer,
+            Option<FileIndependentEvaluator>,
+        ),
+        String,
+    >
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        self.recover_governed(
+            config, inputs, selected, evaluation, None, recorded, control, deadline, time,
+        )
+        .map(|(host, human, _, evaluator)| (host, human, evaluator))
     }
 
     fn recover_governed<F>(
-        &mut self, config: &Config, inputs: &Inputs, selected: GeneratedSourceProfile,
-        evaluation: Option<&evaluation::Selection>, requirements: Option<&FileRecoveryRequirements>,
-        recorded: Option<(u64, Option<u64>)>, control: &mut Control, deadline: &Deadline,
+        &mut self,
+        config: &Config,
+        inputs: &Inputs,
+        selected: GeneratedSourceProfile,
+        evaluation: Option<&evaluation::Selection>,
+        requirements: Option<&FileRecoveryRequirements>,
+        recorded: Option<(u64, Option<u64>)>,
+        control: &mut Control,
+        deadline: &Deadline,
         time: &mut F,
-    ) -> Result<(FileOversight, FileHumanReviewer, Option<FilePolicyGovernor>, Option<FileIndependentEvaluator>), String>
-    where F: FnMut() -> ElapsedTick {
-        let Kind::Recover { history, .. } = &self.selection.kind else { return Err(USAGE.into()); };
+    ) -> Result<
+        (
+            FileOversight,
+            FileHumanReviewer,
+            Option<FilePolicyGovernor>,
+            Option<FileIndependentEvaluator>,
+        ),
+        String,
+    >
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let Kind::Recover { history, .. } = &self.selection.kind else {
+            return Err(USAGE.into());
+        };
         if recorded.is_some() != evaluation.is_some_and(evaluation::Selection::evaluate_only) {
             return Err("historical native evaluation requires one exact recorded request".into());
         }
         let saved = history.checkpoint().ok_or(USAGE)?;
-        let (host, roles) = recovery::open_selected(config, inputs, selected, evaluation,
-            requirements, recorded, history, self.history, &self.archive, control, deadline, time)?;
-        self.fence = Some(match roles.topology_observer.recovered_topology_checkpoint(&host, saved) {
-            Ok(checkpoint) => checkpoint,
-            Err(error) => return self.history.retain(&host, Err(format!(
-                "{}; acknowledged recovery Fence lacks a complete source checkpoint", debug(error)))),
-        });
+        let (host, roles) = recovery::open_selected(
+            config,
+            inputs,
+            selected,
+            evaluation,
+            requirements,
+            recorded,
+            history,
+            self.history,
+            &self.archive,
+            control,
+            deadline,
+            time,
+        )?;
+        self.fence =
+            Some(
+                match roles
+                    .topology_observer
+                    .recovered_topology_checkpoint(&host, saved)
+                {
+                    Ok(checkpoint) => checkpoint,
+                    Err(error) => return self.history.retain(
+                        &host,
+                        Err(format!(
+                            "{}; acknowledged recovery Fence lacks a complete source checkpoint",
+                            debug(error)
+                        )),
+                    ),
+                },
+            );
         self.observer = Some(roles.topology_observer);
-        Ok((host, roles.oversight.human, roles.oversight.policy_governor, roles.evaluator))
+        Ok((
+            host,
+            roles.oversight.human,
+            roles.oversight.policy_governor,
+            roles.evaluator,
+        ))
     }
 
     /// The observer stays unbound for this entire historical session. Its
     /// original checkpoint authenticates the Fence, assessments and terminal
     /// suffix, preserving both the source identity and spent work.
     pub(super) fn capture_evaluation(&self, host: &FileOversight) -> Captured {
-        let history = self.history.capture(host).and_then(|saved| saved.ok_or(USAGE.into()));
+        let history = self
+            .history
+            .capture(host)
+            .and_then(|saved| saved.ok_or(USAGE.into()));
         let topology = match (&self.selection.kind, &self.observer) {
-            (Kind::Recover { history, .. }, Some(observer)) => history.checkpoint().ok_or(USAGE.into())
-                .and_then(|saved| observer.evaluated_topology_checkpoint(host, saved).map_err(debug)),
+            (Kind::Recover { history, .. }, Some(observer)) => {
+                history.checkpoint().ok_or(USAGE.into()).and_then(|saved| {
+                    observer
+                        .evaluated_topology_checkpoint(host, saved)
+                        .map_err(debug)
+                })
+            }
             _ => Err("historical evaluation lacks its original unbound topology observer".into()),
         };
         Captured::pair(history, topology)
@@ -477,10 +689,20 @@ impl<'a> Custody<'a> {
 
     /// Recorded requests never read next files or acquire a fresh source.
     /// Live work consumes the original observer and cumulative retained work.
-    pub(super) fn bind_live<F>(&mut self, config: &Config, host: &mut FileOversight,
-        control: &mut Control, deadline: &Deadline, time: &mut F) -> Result<(), String>
-    where F: FnMut() -> ElapsedTick {
-        let Kind::Recover { selection, history } = &self.selection.kind else { return Ok(()); };
+    pub(super) fn bind_live<F>(
+        &mut self,
+        config: &Config,
+        host: &mut FileOversight,
+        control: &mut Control,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<(), String>
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let Kind::Recover { selection, history } = &self.selection.kind else {
+            return Ok(());
+        };
         let mut checkpoint = || {
             deadline.check(time())?;
             if control.recovery_pending_peer()? {
@@ -489,7 +711,10 @@ impl<'a> Custody<'a> {
             Ok(())
         };
         let next = selection.next(config, history.clone(), &mut checkpoint)?;
-        let observer = self.observer.take().ok_or("original native topology observer is missing")?;
+        let observer = self
+            .observer
+            .take()
+            .ok_or("original native topology observer is missing")?;
         let (source, output) = next.bind(host, observer)?;
         self.source = Some(source);
         self.output = output;
@@ -507,26 +732,45 @@ impl<'a> Custody<'a> {
         Ok(())
     }
 
-    pub(super) fn capture(&self, host: &FileOversight, source: Option<&FileDriverTopology>) -> Captured {
+    pub(super) fn capture(
+        &self,
+        host: &FileOversight,
+        source: Option<&FileDriverTopology>,
+    ) -> Captured {
         self.capture_selected(host, source, None)
     }
 
     /// The original live source may now expect a frozen successor selected
     /// before creation. Retain its actual declaration bytes without rereading
     /// either watched files or successor inputs, including after Stop/failure.
-    pub(super) fn capture_selected(&self, host: &FileOversight,
-        source: Option<&FileDriverTopology>, selected: Option<&super::operator::Selection>) -> Captured {
-        let history = self.history.capture(host).and_then(|saved| saved.ok_or(USAGE.into()));
+    pub(super) fn capture_selected(
+        &self,
+        host: &FileOversight,
+        source: Option<&FileDriverTopology>,
+        selected: Option<&super::operator::Selection>,
+    ) -> Captured {
+        let history = self
+            .history
+            .capture(host)
+            .and_then(|saved| saved.ok_or(USAGE.into()));
         let topology = match (&self.output, source.or(self.source.as_ref())) {
             (Some(output), Some(source)) => match selected
                 .and_then(|selected| selected.settings.topology_control.as_ref())
-                .and_then(|control| control.retained_inputs(source.source().expected())) {
-                Some((topology, inventory)) => source.checkpoint(host, topology, inventory).map_err(debug),
+                .and_then(|control| control.retained_inputs(source.source().expected()))
+            {
+                Some((topology, inventory)) => {
+                    source.checkpoint(host, topology, inventory).map_err(debug)
+                }
                 None => output.capture(host, Some(source)),
             },
-            _ => self.fence.as_ref().ok_or("missing retained native topology custody".into())
+            _ => self
+                .fence
+                .as_ref()
+                .ok_or("missing retained native topology custody".into())
                 .and_then(|saved| {
-                    let now = host.history_anchor_after(saved.history_anchor()).map_err(debug)?;
+                    let now = host
+                        .history_anchor_after(saved.history_anchor())
+                        .map_err(debug)?;
                     if &now != saved.history_anchor() {
                         return Err("native owner advanced beyond its retained topology cut".into());
                     }
@@ -536,11 +780,19 @@ impl<'a> Custody<'a> {
         Captured::pair(history, topology)
     }
 
-    pub(super) fn finish_capture<T>(&self, captured: Captured, result: Result<T, String>) -> Result<T, String> {
+    pub(super) fn finish_capture<T>(
+        &self,
+        captured: Captured,
+        result: Result<T, String>,
+    ) -> Result<T, String> {
         // Attempt both original destinations; one successful file cannot stand
         // in for a missing pair or cause publication/recovery to run again.
-        let result = self.history.finish_capture(captured.history.map(Some), result);
-        let source = captured.topology.and_then(|saved| self.archive.retain(&saved));
+        let result = self
+            .history
+            .finish_capture(captured.history.map(Some), result);
+        let source = captured
+            .topology
+            .and_then(|saved| self.archive.retain(&saved));
         match source {
             Ok(()) => result,
             Err(error) => Err(match result {
@@ -550,16 +802,27 @@ impl<'a> Custody<'a> {
         }
     }
 
-    pub(super) fn retain<T>(&self, host: &FileOversight, result: Result<T, String>) -> Result<T, String> {
+    pub(super) fn retain<T>(
+        &self,
+        host: &FileOversight,
+        result: Result<T, String>,
+    ) -> Result<T, String> {
         self.finish_capture(self.capture(host, None), result)
     }
 
-    pub(super) fn retain_driver<T>(&self, driver: &FileSupervisedDriver, result: Result<T, String>) -> Result<T, String> {
+    pub(super) fn retain_driver<T>(
+        &self,
+        driver: &FileSupervisedDriver,
+        result: Result<T, String>,
+    ) -> Result<T, String> {
         match driver.supervisor().host() {
             Ok(host) => self.finish_capture(self.capture(&host, driver.topology()), result),
             Err(error) => Err(match result {
                 Ok(_) => debug(error),
-                Err(original) => format!("{original}; paired native custody unavailable: {}", debug(error)),
+                Err(original) => format!(
+                    "{original}; paired native custody unavailable: {}",
+                    debug(error)
+                ),
             }),
         }
     }
@@ -567,11 +830,22 @@ impl<'a> Custody<'a> {
 
 /// The driver performs its original final refresh after human approval as well.
 /// This first check admits numerical work; it cannot replace that final check.
-pub(super) fn certify<F>(driver: &mut FileSupervisedDriver, control: &mut Control,
-    reviewer: &FileHumanReviewer, deadline: &Deadline, time: &mut F) -> Result<bool, String>
-where F: FnMut() -> ElapsedTick {
-    if driver.topology().is_none() { return Ok(true); }
-    if control.checkpoint(driver, reviewer, deadline, time)? { return Ok(false); }
+pub(super) fn certify<F>(
+    driver: &mut FileSupervisedDriver,
+    control: &mut Control,
+    reviewer: &FileHumanReviewer,
+    deadline: &Deadline,
+    time: &mut F,
+) -> Result<bool, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    if driver.topology().is_none() {
+        return Ok(true);
+    }
+    if control.checkpoint(driver, reviewer, deadline, time)? {
+        return Ok(false);
+    }
     let before = time();
     deadline.check(before)?;
     {
@@ -588,7 +862,9 @@ where F: FnMut() -> ElapsedTick {
         let revision = host.revision();
         host.observe_time(revision, after).map_err(debug)?;
     }
-    if control.checkpoint(driver, reviewer, deadline, time)? { return Ok(false); }
+    if control.checkpoint(driver, reviewer, deadline, time)? {
+        return Ok(false);
+    }
     if report.refusal.is_some() || !matches!(report.checked, Some(Ok(CutCheck::Verified(_)))) {
         return Err("initial native topology was not certified by the original checker".into());
     }
@@ -596,10 +872,16 @@ where F: FnMut() -> ElapsedTick {
 }
 
 pub(super) fn check_recorded(host: &FileOversight, request: u64) -> Result<(), String> {
-    use fa_reference::action::{ActionState, consequence::delivery::persistent::requests::FileRequestDisposition};
-    if matches!(host.request_status(request).map_err(debug)?.disposition,
-        FileRequestDisposition::Admitted { stage: ActionState::Dispatching | ActionState::Unknown, .. })
-    {
+    use fa_reference::action::{
+        ActionState, consequence::delivery::persistent::requests::FileRequestDisposition,
+    };
+    if matches!(
+        host.request_status(request).map_err(debug)?.disposition,
+        FileRequestDisposition::Admitted {
+            stage: ActionState::Dispatching | ActionState::Unknown,
+            ..
+        }
+    ) {
         return Err("native topology receipt recovery cannot reconcile an unknown outcome; retain the exact Fence pair for explicit recovery".into());
     }
     Ok(())

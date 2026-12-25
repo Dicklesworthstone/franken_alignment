@@ -10,8 +10,8 @@ use crate::action::Scope;
 use crate::action::consequence::delivery::persistent::observed::{
     FileOversight,
     replay::situation::{
-        FileSituation, FileSituationAttempt, FileSituationBasis, FileSituationForecast, FileSituationPageToken,
-        FileSituationSummary,
+        FileSituation, FileSituationAttempt, FileSituationBasis, FileSituationForecast,
+        FileSituationPageToken, FileSituationSummary,
     },
 };
 use std::cell::{Cell, RefCell};

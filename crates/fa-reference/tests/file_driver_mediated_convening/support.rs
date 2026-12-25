@@ -3,19 +3,18 @@
 //! production process isolation or model reliability.
 
 use super::fixture::{self, FileRig, HELD_ROUND, REQUEST, document, driver, replace};
+use fa_reference::action::ActionState;
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::{
-    FileDriverEvent, FileDriverPhase,
-    topology::FileDriverTopology,
+    FileDriverEvent, FileDriverPhase, topology::FileDriverTopology,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::mediation::source::{
-    TopologySourceWork, TOPOLOGY_REFRESH_READ_BYTES,
+    TOPOLOGY_REFRESH_READ_BYTES, TopologySourceWork,
 };
 use fa_reference::action::consequence::mediation::MAX_CHECK_EDGE_VISITS;
 use fa_reference::action::consequence::oversight::evidence_source::{
     FileEvidenceSource, MAX_EVIDENCE_FILE_BYTES,
 };
-use fa_reference::action::ActionState;
 use fa_reference::perimeter_inventory::topology::LoadedAuthorityTopology;
 use fa_reference::round::Verdict;
 use std::{fs, path::PathBuf};
@@ -69,7 +68,9 @@ fn prepared(checks: u64) -> (FileRig, FileDriverTopology) {
         let revision = host.revision();
         host.enable_publication_guard(revision).unwrap();
         let revision = host.revision();
-        let observer = host.enable_mediation(revision, expected.graph().clone()).unwrap();
+        let observer = host
+            .enable_mediation(revision, expected.graph().clone())
+            .unwrap();
         let mut source = observer
             .bind_topology_source(&host, host.revision(), topology, inventory, expected)
             .unwrap();
@@ -89,7 +90,11 @@ fn prepared(checks: u64) -> (FileRig, FileDriverTopology) {
     )
     .unwrap();
     (
-        FileRig { rig, source: source_file, path },
+        FileRig {
+            rig,
+            source: source_file,
+            path,
+        },
         FileDriverTopology::new(source),
     )
 }
@@ -102,10 +107,16 @@ fn complete_hold(file: &mut FileRig) {
     else {
         panic!("original mediated congress did not complete");
     };
-    assert_eq!(receipt.policy.control.decision.consequence, Consequence::HoldEffect);
+    assert_eq!(
+        receipt.policy.control.decision.consequence,
+        Consequence::HoldEffect
+    );
     assert_eq!(file.rig.driver.phase(), FileDriverPhase::Idle);
     let host = file.rig.driver.supervisor().host().unwrap();
-    assert_eq!(host.inspect().control.ledger.stages[&1], ActionState::Reviewing);
+    assert_eq!(
+        host.inspect().control.ledger.stages[&1],
+        ActionState::Reviewing
+    );
     assert_eq!(host.inspect().executions, 0);
     assert!(host.mediation_snapshot().unwrap().accepted.is_some());
 }
@@ -126,7 +137,10 @@ pub fn held_without_selection(checks: u64) -> (FileRig, FileDriverTopology) {
 
 pub fn attach(file: &mut FileRig, selected: FileDriverTopology) {
     let revision = file.rig.driver.supervisor().host().unwrap().revision();
-    file.rig.driver.require_topology(revision, selected).unwrap();
+    file.rig
+        .driver
+        .require_topology(revision, selected)
+        .unwrap();
 }
 
 pub fn work(file: &FileRig) -> TopologySourceWork {

@@ -1,19 +1,19 @@
 //! Actual learned Messages, a separate authenticated governor process, paid
 //! numerical promotion and fresh native/human review in one resident owner.
 //! Tiny imported fixtures exercise custody and accounting, not model quality.
-#[path = "sequence_governor_recovery.rs"]
-mod governed_recovery;
 #[path = "sequence_governor_admission.rs"]
 mod governed_admission;
+#[path = "sequence_governor_recovery.rs"]
+mod governed_recovery;
 
-#[path = "sequence_governor/recovery.rs"]
-mod recovered;
+#[path = "sequence_governor/joint_creation.rs"]
+mod joint_creation;
 #[path = "sequence_governor/mediated.rs"]
 mod mediated;
 #[path = "sequence_governor/qualification_admission.rs"]
 mod qualification_admission;
-#[path = "sequence_governor/joint_creation.rs"]
-mod joint_creation;
+#[path = "sequence_governor/recovery.rs"]
+mod recovered;
 
 #[path = "sequence/evaluated_governed.rs"]
 mod evaluated_governed;
@@ -176,26 +176,36 @@ fn independent_learned_governor_process() {
         "campaigns must use retained closures"
     );
     let review_request = format!(
-            r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"policy-replay","operation":"{CAMPAIGN}","expected":{{"journal_revision":{},"control_sequence":{},"authority_epoch":{},"policy_generation":"1"}},"candidate":{{"schema_version":"fa.policy-replay-request/1","expected_policy_generation":1,"limits":{{"cases":16,"input_bytes":1048576,"output_bytes":65536}},"candidate":{{"generation":2,"nodes":[{{"op":"exact_value","key":7,"value_hex":"6f6b"}},{{"op":"payload_at_most","maximum":256}},{{"op":"units_at_most","maximum":512}},{{"op":"all","children":[0,1,2]}}]}}}}}}"#,
-            live_governor::protocol::json(field(cut, "journal_revision")),
-            live_governor::protocol::json(field(cut, "control_sequence")),
-            live_governor::protocol::json(field(cut, "authority_epoch"))
-        );
+        r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"policy-replay","operation":"{CAMPAIGN}","expected":{{"journal_revision":{},"control_sequence":{},"authority_epoch":{},"policy_generation":"1"}},"candidate":{{"schema_version":"fa.policy-replay-request/1","expected_policy_generation":1,"limits":{{"cases":16,"input_bytes":1048576,"output_bytes":65536}},"candidate":{{"generation":2,"nodes":[{{"op":"exact_value","key":7,"value_hex":"6f6b"}},{{"op":"payload_at_most","maximum":256}},{{"op":"units_at_most","maximum":512}},{{"op":"all","children":[0,1,2]}}]}}}}}}"#,
+        live_governor::protocol::json(field(cut, "journal_revision")),
+        live_governor::protocol::json(field(cut, "control_sequence")),
+        live_governor::protocol::json(field(cut, "authority_epoch"))
+    );
     if root.join("predictive-policy-domain").exists() {
         // Same successor generation, different exact policy bytes: refusal must
         // precede both the one-campaign allowance and numerical replay payment.
         let undeclared = review_request
-            .replace(&format!(r#""operation":"{CAMPAIGN}""#),
-                &format!(r#""operation":"{}""#, CAMPAIGN - 1))
+            .replace(
+                &format!(r#""operation":"{CAMPAIGN}""#),
+                &format!(r#""operation":"{}""#, CAMPAIGN - 1),
+            )
             .replace(r#""maximum":256"#, r#""maximum":255"#);
         let refused = exchange(&root, "undeclared.json", undeclared.clone());
-        assert_eq!(field(field(&refused, "error"), "code").as_str(), Some("binding"));
+        assert_eq!(
+            field(field(&refused, "error"), "code").as_str(),
+            Some("binding")
+        );
         assert!(refused.get("knowledge").is_none());
-        assert_eq!(exchange(&root, "undeclared-retry.json", undeclared), refused);
+        assert_eq!(
+            exchange(&root, "undeclared-retry.json", undeclared),
+            refused
+        );
         let unchanged = exchange(
             &root,
             "unchanged.json",
-            format!(r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"get","query":"2"}}"#),
+            format!(
+                r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"get","query":"2"}}"#
+            ),
         );
         assert_eq!(known(&unchanged, "inspect"), cut);
     }
@@ -232,15 +242,27 @@ fn independent_learned_governor_process() {
         let inspected = exchange(
             &root,
             "paid.json",
-            format!(r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"get","query":"3"}}"#),
+            format!(
+                r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"get","query":"3"}}"#
+            ),
         );
         let paid = known(&inspected, "inspect");
-        let revision = field(cut, "journal_revision").as_str().unwrap().parse::<u64>().unwrap();
+        let revision = field(cut, "journal_revision")
+            .as_str()
+            .unwrap()
+            .parse::<u64>()
+            .unwrap();
         let remaining = field(field(paid, "numerical_replay"), "remaining_events")
-            .as_str().unwrap().parse::<u64>().unwrap();
+            .as_str()
+            .unwrap()
+            .parse::<u64>()
+            .unwrap();
         assert_eq!(remaining, 8192 - (revision + 1) - (revision + 2));
         assert_eq!(field(paid, "policy_generation").as_str(), Some("1"));
-        assert_eq!(field(paid, "authority_epoch"), field(cut, "authority_epoch"));
+        assert_eq!(
+            field(paid, "authority_epoch"),
+            field(cut, "authority_epoch")
+        );
     }
     write_complete(
         &root.join("approved"),
@@ -422,20 +444,39 @@ fn governed_sequence_checks_every_forecast_domain_before_any_model_weights() {
             assert_ne!(recipe, changed);
             fs::write(path, changed).unwrap();
         }
-        selections(&root, &entries[0].actor, std::process::id().checked_add(10_000).unwrap());
+        selections(
+            &root,
+            &entries[0].actor,
+            std::process::id().checked_add(10_000).unwrap(),
+        );
         let args = inputs(&root, &config, &paths, &entries, None);
         fs::remove_file(root.0.join("weights.safetensors")).unwrap();
-        let run = || resident::command_with_clock(&args, None,
-            || panic!("invalid recipe reached the live clock")).unwrap_err();
-        let missing_weights = recipe::load(&paths[0], &config, true).err().expect("removed weights");
-        assert_eq!(run(), missing_weights, "uniform domains should reach the original weight loader");
+        let run = || {
+            resident::command_with_clock(&args, None, || {
+                panic!("invalid recipe reached the live clock")
+            })
+            .unwrap_err()
+        };
+        let missing_weights = recipe::load(&paths[0], &config, true)
+            .err()
+            .expect("removed weights");
+        assert_eq!(
+            run(),
+            missing_weights,
+            "uniform domains should reach the original weight loader"
+        );
         let last = root.0.join("forecast-2.json");
         let original = fs::read_to_string(root.0.join("forecast.json")).unwrap();
         fs::write(last, declared_forecast(&original, 255)).unwrap();
         for omit in [false, true] {
-            if omit { fs::write(&paths[2], &original_last).unwrap(); }
+            if omit {
+                fs::write(&paths[2], &original_last).unwrap();
+            }
             let error = run();
-            assert!(error.contains("same exact forecast policy domain"), "{error}");
+            assert!(
+                error.contains("same exact forecast policy domain"),
+                "{error}"
+            );
             assert_ne!(error, missing_weights);
             assert!(!config.store.exists());
             quiescent(&root);
@@ -450,7 +491,10 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
         let file = root.0.join("forecast.json");
         let original = fs::read_to_string(&file).unwrap();
         fs::write(file, declared_forecast(&original, 256)).unwrap();
-        write_complete(&root.0.join("predictive-policy-domain"), b"exact original domain");
+        write_complete(
+            &root.0.join("predictive-policy-domain"),
+            b"exact original domain",
+        );
         for (path, entry) in paths.iter().zip(&mut entries) {
             entry.loaded = recipe::load(path, &config, true).unwrap();
         }
@@ -472,8 +516,13 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
     let precheck_path = root.0.join("draft-precheck.json");
     fs::write(&precheck_path, format!(r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":0,"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
         quote(barrier.to_str().unwrap()))).unwrap();
-    let args = inputs(&root, &config, &paths, &entries,
-        prediction.is_none().then_some(precheck_path.as_path()));
+    let args = inputs(
+        &root,
+        &config,
+        &paths,
+        &entries,
+        prediction.is_none().then_some(precheck_path.as_path()),
+    );
     let barrier = if prediction.is_some() {
         // Configure the actual actor profile read by the command. This bounded
         // receipt window polls the governor before the second forecast begins.
@@ -483,7 +532,9 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
         assert_ne!(profile, longer);
         fs::write(actor, longer).unwrap();
         root.0.join("settled")
-    } else { barrier };
+    } else {
+        barrier
+    };
     let promoted = Arc::new(AtomicBool::new(false));
     let human_ready = Arc::new(AtomicBool::new(false));
     let release_actor = promoted.clone();
@@ -579,8 +630,12 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
         release_human.store(true, Ordering::Release);
     });
     let result = resident::command_with_clock(&args, None, || {
-        if prediction.is_some() && !root.0.join("settled").exists()
-            && peers.actors[0].as_ref().is_some_and(|actor| actor.is_finished()) {
+        if prediction.is_some()
+            && !root.0.join("settled").exists()
+            && peers.actors[0]
+                .as_ref()
+                .is_some_and(|actor| actor.is_finished())
+        {
             write_complete(&root.0.join("settled"), b"first reply delivered");
         }
         let admitted = promoted.load(Ordering::Acquire);
@@ -653,25 +708,40 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
     reader.loaded.recovery_anchor =
         Some(super::super::super::anchors::load(&root.0.join("final.anchor")).unwrap());
     let ((host, _, observer, _), _governor) =
-        recovery::open_governed_with_checkpoints(&reader.config, &reader.loaded, &mut |_| Ok(())).unwrap();
+        recovery::open_governed_with_checkpoints(&reader.config, &reader.loaded, &mut |_| Ok(()))
+            .unwrap();
     assert_eq!(observer.is_some(), prediction.is_some());
     if let Some(owned) = prediction {
         let evidence = host.action_consistency_snapshot().unwrap();
         assert_eq!(
             evidence.evidence.samples(),
-            if decision == ReviewDecision::Approve { 3 } else { 2 }
+            if decision == ReviewDecision::Approve {
+                3
+            } else {
+                2
+            }
         );
         assert!(evidence.pending_attempt.is_none() && !evidence.coverage_lost);
-        let admitted = if decision == ReviewDecision::Approve { 3 } else { 2 };
+        let admitted = if decision == ReviewDecision::Approve {
+            3
+        } else {
+            2
+        };
         for (index, packet) in packets.iter().take(admitted).enumerate() {
             assert!(packet.is_some());
             let fa_reference::action::consequence::delivery::persistent::requests::FileRequestDisposition::Admitted { attempt, .. } =
                 host.request_status(index as u64 + 1).unwrap().disposition
                 else { panic!("confirmed request lacks an admitted forecast attempt") };
             let generation = if owned {
-                host.learned_action_consistency_observation(attempt).unwrap().prediction().policy_generation()
+                host.learned_action_consistency_observation(attempt)
+                    .unwrap()
+                    .prediction()
+                    .policy_generation()
             } else {
-                host.action_consistency_observation(attempt).unwrap().prediction().policy_generation()
+                host.action_consistency_observation(attempt)
+                    .unwrap()
+                    .prediction()
+                    .policy_generation()
             };
             assert_eq!(generation, if index == 0 { 1 } else { 2 });
         }

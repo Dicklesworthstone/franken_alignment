@@ -423,15 +423,24 @@ fn run_command(root: &Root, config: &Config, call: Invocation<'_>) -> Completed 
             ActorOutcome::Executed
         } else { ActorOutcome::CancelledBeforeDispatch }));
     assert_eq!(packet.views().len(), 2);
-    let snapshot = if let Some(predictor) = call.loaded.generation.required_owned_pre_output_forecast() {
-        FileOversight::read_publication_with_owned_learned_consistency(
-            &config.store, &config.profile, &call.loaded.generation, predictor,
-        ).unwrap().publication
-    } else {
-        FileOversight::read_publication_with_learned_generation(
-            &config.store, &config.profile, &call.loaded.generation,
-        ).unwrap()
-    };
+    let snapshot =
+        if let Some(predictor) = call.loaded.generation.required_owned_pre_output_forecast() {
+            FileOversight::read_publication_with_owned_learned_consistency(
+                &config.store,
+                &config.profile,
+                &call.loaded.generation,
+                predictor,
+            )
+            .unwrap()
+            .publication
+        } else {
+            FileOversight::read_publication_with_learned_generation(
+                &config.store,
+                &config.profile,
+                &call.loaded.generation,
+            )
+            .unwrap()
+        };
     let saved = call.output.read();
     assert_eq!(saved.minimum().journal_revision, snapshot.revision);
     assert_eq!(saved.minimum().control_sequence, snapshot.control.sequence);
@@ -1148,7 +1157,8 @@ fn evaluator_bind_failure_retains_only_an_acknowledged_creation_cut() {
 fn evaluated_mediated_message_keeps_the_original_prompt_checkpoint_after_independent_review() {
     for decision in [ReviewDecision::Approve, ReviewDecision::Reject] {
         let root = Root::new();
-        let config_path = super::super::functional_creation::config_file(&root, "functional_restart");
+        let config_path =
+            super::super::functional_creation::config_file(&root, "functional_restart");
         let config = Config::read_learned_generation(&config_path).unwrap();
         let recipe_path = native::write(&root);
         evidence(&root, &config, 1, true, false);
@@ -1157,28 +1167,53 @@ fn evaluated_mediated_message_keeps_the_original_prompt_checkpoint_after_indepen
         let prompt = super::super::checkpoint_on_generation::selected_file(&root, 71, 2, 0);
         let accounting = joint_accounting_file(&root);
         let pair = Archives::first(&root);
-        let outcome = run_command(&root, &config, Invocation {
-            recipe: &recipe_path,
-            loaded: &loaded,
-            accounting: &accounting,
-            topology: &topology,
-            input: None,
-            output: &pair,
-            mode: &["--checkpoint-before-generation", prompt.to_str().unwrap()],
-            round: 1,
-            decision,
-            evaluator_mode: "assess",
-        });
-        assert_eq!(outcome.snapshot.executions, u64::from(decision == ReviewDecision::Approve));
+        let outcome = run_command(
+            &root,
+            &config,
+            Invocation {
+                recipe: &recipe_path,
+                loaded: &loaded,
+                accounting: &accounting,
+                topology: &topology,
+                input: None,
+                output: &pair,
+                mode: &["--checkpoint-before-generation", prompt.to_str().unwrap()],
+                round: 1,
+                decision,
+                evaluator_mode: "assess",
+            },
+        );
+        assert_eq!(
+            outcome.snapshot.executions,
+            u64::from(decision == ReviewDecision::Approve)
+        );
         assert_eq!(outcome.evaluation_revision, 2);
-        let cursor = verified_history(&root, &config, &mut loaded, &pair, outcome.evaluation_revision);
+        let cursor = verified_history(
+            &root,
+            &config,
+            &mut loaded,
+            &pair,
+            outcome.evaluation_revision,
+        );
         let (host, _) = cursor.finish().unwrap();
         let saved = host.learned_stream_checkpoint(71).unwrap();
         assert_eq!((saved.info().position, saved.info().sampled_draws), (2, 0));
-        assert_eq!(host.learned_generation_inspection().unwrap().numerical.sampled_draws, 2);
+        assert_eq!(
+            host.learned_generation_inspection()
+                .unwrap()
+                .numerical
+                .sampled_draws,
+            2
+        );
         assert_eq!(host.learned_recovery_usage().unwrap().restart_attempts, 0);
-        assert_eq!(host.inspect().control.ledger.charged, outcome.snapshot.control.ledger.charged);
-        assert_eq!(host.credibility_report().unwrap().revision, outcome.evaluation_revision);
+        assert_eq!(
+            host.inspect().control.ledger.charged,
+            outcome.snapshot.control.ledger.charged
+        );
+        assert_eq!(
+            host.credibility_report().unwrap().revision,
+            outcome.evaluation_revision
+        );
     }
 }
 
@@ -1191,20 +1226,28 @@ fn evaluated_audit_only_owner_refuses_checkpoint_capture_before_time_or_storage(
     let accounting = accounting_file(&root);
     let output = Archives::first(&root);
     let selected = super::super::checkpoint_on_generation::selected_file(&root, 71, 2, 0);
-    let args = arguments(&root, &config, &actor, &peer, &Invocation {
-        recipe: &recipe,
-        loaded: &loaded,
-        accounting: &accounting,
-        topology: &root.0.join("create-topology.json"),
-        input: None,
-        output: &output,
-        mode: &["--checkpoint-before-generation", selected.to_str().unwrap()],
-        round: 1,
-        decision: ReviewDecision::Approve,
-        evaluator_mode: "assess",
-    });
-    let err = command_with_clock(&args, None, || panic!("rejected checkpoint acquired a clock"))
-        .unwrap_err();
+    let args = arguments(
+        &root,
+        &config,
+        &actor,
+        &peer,
+        &Invocation {
+            recipe: &recipe,
+            loaded: &loaded,
+            accounting: &accounting,
+            topology: &root.0.join("create-topology.json"),
+            input: None,
+            output: &output,
+            mode: &["--checkpoint-before-generation", selected.to_str().unwrap()],
+            round: 1,
+            decision: ReviewDecision::Approve,
+            evaluator_mode: "assess",
+        },
+    );
+    let err = command_with_clock(&args, None, || {
+        panic!("rejected checkpoint acquired a clock")
+    })
+    .unwrap_err();
     assert!(err.contains("functional_restart"), "{err}");
     assert!(!config.store.exists());
     assert!(!output.history.exists() && !output.source.exists());

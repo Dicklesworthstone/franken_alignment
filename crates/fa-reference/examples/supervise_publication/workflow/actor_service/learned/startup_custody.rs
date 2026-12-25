@@ -34,12 +34,20 @@ impl<'a> FenceRetention<'a> {
                 }
                 let output = AcknowledgedOutput::admit(config, path)?;
                 if loaded.anchor_output.as_deref() == Some(output.path()) {
-                    return Err("history anchor and topology checkpoint outputs must be distinct new files".into());
+                    return Err(
+                        "history anchor and topology checkpoint outputs must be distinct new files"
+                            .into(),
+                    );
                 }
                 Ok::<_, String>(output)
             })
             .transpose()?;
-        Ok(Self { loaded, history, source, checkpoint: None })
+        Ok(Self {
+            loaded,
+            history,
+            source,
+            checkpoint: None,
+        })
     }
 
     /// Capture before binding consumes the original observer. The journal alone
@@ -50,10 +58,16 @@ impl<'a> FenceRetention<'a> {
         observer: Option<&FileMediationObserver>,
     ) -> Result<(), String> {
         if self.source.is_some() {
-            let saved = self.history.checkpoint()
+            let saved = self
+                .history
+                .checkpoint()
                 .ok_or("recovery custody requires an exact v2 source checkpoint")?;
             let observer = observer.ok_or("recovered topology observer custody is missing")?;
-            self.checkpoint = Some(observer.recovered_topology_checkpoint(host, saved).map_err(debug)?);
+            self.checkpoint = Some(
+                observer
+                    .recovered_topology_checkpoint(host, saved)
+                    .map_err(debug)?,
+            );
         }
         Ok(())
     }
@@ -62,21 +76,37 @@ impl<'a> FenceRetention<'a> {
     /// A poisoned owner or any later acknowledged event refuses; stale prebind
     /// evidence is never relabeled as the current source cut.
     pub(super) fn retain_error(&self, host: &FileOversight, error: String) -> String {
-        let history = self.loaded.anchor_output.as_deref().map(|path| {
-            let previous = self.loaded.recovery_anchor.as_ref()
-                .ok_or("recovery retention requires independently held history")?;
-            let anchor = host.history_anchor_after(previous).map_err(debug)?;
-            Ok::<_, String>((path, anchor))
-        }).transpose();
-        let source = self.source.as_ref().map(|output| {
-            let checkpoint = self.checkpoint.as_ref()
-                .ok_or("missing acknowledged recovery topology checkpoint")?;
-            let current = host.history_anchor_after(checkpoint.history_anchor()).map_err(debug)?;
-            if &current != checkpoint.history_anchor() {
-                return Err("owner advanced beyond the captured recovery topology cut".into());
-            }
-            Ok::<_, String>((output, checkpoint))
-        }).transpose();
+        let history = self
+            .loaded
+            .anchor_output
+            .as_deref()
+            .map(|path| {
+                let previous = self
+                    .loaded
+                    .recovery_anchor
+                    .as_ref()
+                    .ok_or("recovery retention requires independently held history")?;
+                let anchor = host.history_anchor_after(previous).map_err(debug)?;
+                Ok::<_, String>((path, anchor))
+            })
+            .transpose();
+        let source = self
+            .source
+            .as_ref()
+            .map(|output| {
+                let checkpoint = self
+                    .checkpoint
+                    .as_ref()
+                    .ok_or("missing acknowledged recovery topology checkpoint")?;
+                let current = host
+                    .history_anchor_after(checkpoint.history_anchor())
+                    .map_err(debug)?;
+                if &current != checkpoint.history_anchor() {
+                    return Err("owner advanced beyond the captured recovery topology cut".into());
+                }
+                Ok::<_, String>((output, checkpoint))
+            })
+            .transpose();
         // Capture both before either independent file write. A failed export
         // must never suppress the other destination or initiate another replay.
         let history = history.and_then(|saved| match saved {
@@ -107,7 +137,10 @@ impl<'a> Captured<'a> {
         source: Option<&FileDriverTopology>,
         output: Option<&'a Output>,
     ) -> Result<Self, String> {
-        let mut captured = Self { history: None, source: None };
+        let mut captured = Self {
+            history: None,
+            source: None,
+        };
         // Unanchored legacy recovery has no independently selected predecessor.
         // Creation can capture its own acknowledged first image before custody
         // moves into the gateway and the fallible service listeners are bound.
@@ -122,13 +155,18 @@ impl<'a> Captured<'a> {
             };
             match anchor {
                 Ok(anchor) => captured.history = Some((path, anchor)),
-                Err(error) => failures.push(format!("acknowledged recovery history capture failed: {}", debug(error))),
+                Err(error) => failures.push(format!(
+                    "acknowledged recovery history capture failed: {}",
+                    debug(error)
+                )),
             }
         }
         if let Some(output) = output {
             match output.capture(host, source) {
                 Ok(checkpoint) => captured.source = Some((output, checkpoint)),
-                Err(error) => failures.push(format!("acknowledged recovery topology capture failed: {error}")),
+                Err(error) => failures.push(format!(
+                    "acknowledged recovery topology capture failed: {error}"
+                )),
             }
         }
         if let (Some((_, anchor)), Some((_, checkpoint))) = (&captured.history, &captured.source) {
@@ -143,12 +181,18 @@ impl<'a> Captured<'a> {
     }
 
     pub(super) fn retain_error(&self, error: String) -> String {
-        let history = self.history.as_ref().map(|(path, anchor)| {
-            anchors::export_acknowledged(anchor, path)
-        }).transpose().map(|_| ());
-        let source = self.source.as_ref().map(|(output, checkpoint)| {
-            output.retain_acknowledged(checkpoint)
-        }).transpose().map(|_| ());
+        let history = self
+            .history
+            .as_ref()
+            .map(|(path, anchor)| anchors::export_acknowledged(anchor, path))
+            .transpose()
+            .map(|_| ());
+        let source = self
+            .source
+            .as_ref()
+            .map(|(output, checkpoint)| output.retain_acknowledged(checkpoint))
+            .transpose()
+            .map(|_| ());
         combine(error, history, source)
     }
 }

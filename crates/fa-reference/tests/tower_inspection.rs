@@ -448,7 +448,9 @@ fn mutable_host_replacement_requires_new_custody_and_matching_original_mount_sco
         }
         let (mut replacement, _reviewer) =
             FileOversight::create(replacement_root.store(), selected).unwrap();
-        replacement.observe_time(replacement.revision(), ElapsedTick(1)).unwrap();
+        replacement
+            .observe_time(replacement.revision(), ElapsedTick(1))
+            .unwrap();
         let _original = std::mem::replace(&mut *supervisor.host_mut().unwrap(), replacement);
         let before = supervisor.host().unwrap().inspect();
         let original_files = files(&root);

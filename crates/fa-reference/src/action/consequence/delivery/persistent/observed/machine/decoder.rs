@@ -123,22 +123,47 @@ impl Machine {
         // Recovery invalidates old qualification, so explicit reactivation must
         // be possible before resume. No other credibility event is admitted by
         // the narrow accounting exception above; its existing rules remain.
-        if matches!(event,
-            Event::Decoder(DecoderEvent::Learned(super::super::decoder::learned::LearnedEvent::Resume { .. })
-                | DecoderEvent::Resume { .. }
-                | DecoderEvent::CancelGeneration { .. }
-                | DecoderEvent::Checkpoint(CheckpointRequest::Reset { .. }
-                    | CheckpointRequest::StreamReset { .. }, _))
-            | Event::Core(BaseEvent::Time(_) | BaseEvent::Cancel(_) | BaseEvent::Fence
-                | BaseEvent::Stop(_) | BaseEvent::StopProgress(_) | BaseEvent::Reconcile(_)
-                | BaseEvent::Seal(_) | BaseEvent::Sweep | BaseEvent::ReplacePolicy(_) | BaseEvent::ReserveRecovery(_) | BaseEvent::AbandonUnknown(_))
-            | Event::InputsUnavailable(..) | Event::RevokeHumans | Event::NarrowAuthority(_)
-            | Event::Human(_, HumanDecision::Reject | HumanDecision::Revoke)
-            | Event::Source(_) | Event::Identity(_) | Event::Campaign(_)
-            | Event::Credibility(CredibilityEvent::ActivateHeldOut(_) | CredibilityEvent::WithdrawHeldOut(_))
-            | Event::CredentialRotate(_) | Event::CredentialRevoke(_)
-            | Event::PublishChecked(..) | Event::PublishCredentialed(..)) { Ok(()) }
-        else { Err(Error::Incomplete) }
+        if matches!(
+            event,
+            Event::Decoder(
+                DecoderEvent::Learned(super::super::decoder::learned::LearnedEvent::Resume { .. })
+                    | DecoderEvent::Resume { .. }
+                    | DecoderEvent::CancelGeneration { .. }
+                    | DecoderEvent::Checkpoint(
+                        CheckpointRequest::Reset { .. } | CheckpointRequest::StreamReset { .. },
+                        _
+                    )
+            ) | Event::Core(
+                BaseEvent::Time(_)
+                    | BaseEvent::Cancel(_)
+                    | BaseEvent::Fence
+                    | BaseEvent::Stop(_)
+                    | BaseEvent::StopProgress(_)
+                    | BaseEvent::Reconcile(_)
+                    | BaseEvent::Seal(_)
+                    | BaseEvent::Sweep
+                    | BaseEvent::ReplacePolicy(_)
+                    | BaseEvent::ReserveRecovery(_)
+                    | BaseEvent::AbandonUnknown(_)
+            ) | Event::InputsUnavailable(..)
+                | Event::RevokeHumans
+                | Event::NarrowAuthority(_)
+                | Event::Human(_, HumanDecision::Reject | HumanDecision::Revoke)
+                | Event::Source(_)
+                | Event::Identity(_)
+                | Event::Campaign(_)
+                | Event::Credibility(
+                    CredibilityEvent::ActivateHeldOut(_) | CredibilityEvent::WithdrawHeldOut(_)
+                )
+                | Event::CredentialRotate(_)
+                | Event::CredentialRevoke(_)
+                | Event::PublishChecked(..)
+                | Event::PublishCredentialed(..)
+        ) {
+            Ok(())
+        } else {
+            Err(Error::Incomplete)
+        }
     }
 
     /// Share the exact boundary between original window preflight and semantic
@@ -146,9 +171,10 @@ impl Machine {
     /// External Unknown liabilities are preserved by the original reducers;
     /// they are not numerical work and cannot authorize reconciliation here.
     fn quiescent_learned_andon_governance(&self, event: &Event) -> bool {
-        matches!(event, Event::Credibility(
-            CredibilityEvent::AndonWindow(_) | CredibilityEvent::Promote(_)))
-            && self.decoder_paused()
+        matches!(
+            event,
+            Event::Credibility(CredibilityEvent::AndonWindow(_) | CredibilityEvent::Promote(_))
+        ) && self.decoder_paused()
             && self.decoder.is_none()
             && self.learned_contract().is_some()
             && self.andon_contract().is_some()
@@ -161,14 +187,17 @@ impl Machine {
             && !self.broker.inspect().suspended
             && if self.broker.action_consistency_required() {
                 self.check_quiescent_andon_forecast(matches!(
-                    event, Event::Credibility(CredibilityEvent::Promote(_))
-                )).is_ok()
+                    event,
+                    Event::Credibility(CredibilityEvent::Promote(_))
+                ))
+                .is_ok()
             } else {
                 self.consistency.is_none()
                     && self.learned_consistency.is_none()
-                    && self.learned_contract().is_some_and(|config|
+                    && self.learned_contract().is_some_and(|config| {
                         config.required_pre_output_forecast().is_none()
-                            && config.required_owned_pre_output_forecast().is_none())
+                            && config.required_owned_pre_output_forecast().is_none()
+                    })
             }
     }
 

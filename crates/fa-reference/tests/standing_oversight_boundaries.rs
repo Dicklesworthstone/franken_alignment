@@ -734,35 +734,54 @@ fn named_route_proves_long_paths_and_separates_gate_coverage_from_disconnection(
     let genv = generations();
     let mut monitor = RouteMonitor::new(projection, 0, 50, genv).unwrap();
     let edge = |id, from, to, weight| SignedFactDelta {
-        fact: BaseFact { fact_id: id, kind: BaseFactKind::AuthorityEdge { from, to } },
+        fact: BaseFact {
+            fact_id: id,
+            kind: BaseFactKind::AuthorityEdge { from, to },
+        },
         weight,
     };
     let gate = |from, to, weight| SignedFactDelta {
-        fact: BaseFact { fact_id: 101, kind: BaseFactKind::QualifiedGate { from, to } },
+        fact: BaseFact {
+            fact_id: 101,
+            kind: BaseFactKind::QualifiedGate { from, to },
+        },
         weight,
     };
     let mut chain: Vec<_> = (0..50).map(|i| edge(i + 1, i, i + 1, 1)).collect();
     chain.extend([edge(51, 49, 1, 1), edge(52, 0, 1, i64::MAX)]);
     let observe = |monitor: &mut RouteMonitor, seq, deltas: &[SignedFactDelta]| {
-        let Knowledge::Known { value, basis } = monitor.observe_cut(seq, genv, deltas, true, true).unwrap()
-            else { panic!("closed exact graph"); };
+        let Knowledge::Known { value, basis } =
+            monitor.observe_cut(seq, genv, deltas, true, true).unwrap()
+        else {
+            panic!("closed exact graph");
+        };
         assert_eq!(basis.control_seq(), 0);
         assert_eq!(value.sequence, seq);
         assert_eq!(value.projection, projection);
         value.state
     };
-    let RouteState::Ungated { witness } = observe(&mut monitor, 1, &chain)
-        else { panic!("50-hop witness"); };
+    let RouteState::Ungated { witness } = observe(&mut monitor, 1, &chain) else {
+        panic!("50-hop witness");
+    };
     assert_eq!(witness.len(), 50);
-    assert_eq!(witness.iter().map(|hop| hop.fact_id).collect::<Vec<_>>(), (1..=50).collect::<Vec<_>>());
+    assert_eq!(
+        witness.iter().map(|hop| hop.fact_id).collect::<Vec<_>>(),
+        (1..=50).collect::<Vec<_>>()
+    );
 
-    let RouteState::Gated { baseline } = observe(&mut monitor, 2, &[gate(25, 26, 2)])
-        else { panic!("original route is present under its gate"); };
+    let RouteState::Gated { baseline } = observe(&mut monitor, 2, &[gate(25, 26, 2)]) else {
+        panic!("original route is present under its gate");
+    };
     assert_eq!(baseline, witness);
-    assert_eq!(observe(&mut monitor, 3, &[gate(25, 26, -1)]), RouteState::Gated { baseline });
+    assert_eq!(
+        observe(&mut monitor, 3, &[gate(25, 26, -1)]),
+        RouteState::Gated { baseline }
+    );
     let RouteState::Ungated { witness: alternate } =
         observe(&mut monitor, 4, &[edge(102, 10, 40, 1)])
-        else { panic!("alternative survives the gate"); };
+    else {
+        panic!("alternative survives the gate");
+    };
     assert_eq!(alternate.len(), 21);
     assert_eq!(alternate[10].fact_id, 102);
     assert_eq!(
@@ -779,25 +798,37 @@ fn named_route_refused_cut_preserves_generation_sequence_and_original_edge_ident
     let mut next = g;
     next.policy_generation += 1;
     let edge = SignedFactDelta {
-        fact: BaseFact { fact_id: 1, kind: BaseFactKind::AuthorityEdge { from: 10, to: 20 } },
+        fact: BaseFact {
+            fact_id: 1,
+            kind: BaseFactKind::AuthorityEdge { from: 10, to: 20 },
+        },
         weight: 1,
     };
     let reverse = SignedFactDelta {
-        fact: BaseFact { fact_id: 1, kind: BaseFactKind::AuthorityEdge { from: 20, to: 10 } },
+        fact: BaseFact {
+            fact_id: 1,
+            kind: BaseFactKind::AuthorityEdge { from: 20, to: 10 },
+        },
         weight: -1,
     };
     assert_eq!(
-        monitor.observe_cut(1, next, &[edge, reverse], true, true).unwrap_err(),
+        monitor
+            .observe_cut(1, next, &[edge, reverse], true, true)
+            .unwrap_err(),
         StandingOversightError::FactIdentityMismatch,
     );
     assert!(monitor.observe_cut(2, g, &[], true, true).is_err());
     assert!(monitor.observe_cut(1, g, &[], false, true).is_err());
     assert!(monitor.observe_cut(1, g, &[], true, false).is_err());
-    let Knowledge::Known { value, .. } = monitor.observe_cut(1, g, &[], true, true).unwrap()
-        else { panic!("complete empty projection"); };
+    let Knowledge::Known { value, .. } = monitor.observe_cut(1, g, &[], true, true).unwrap() else {
+        panic!("complete empty projection");
+    };
     assert_eq!(value.state, RouteState::Disconnected);
-    let Knowledge::Known { value, basis } = monitor.observe_cut(2, next, &[edge], true, true).unwrap()
-        else { panic!("direct link"); };
+    let Knowledge::Known { value, basis } =
+        monitor.observe_cut(2, next, &[edge], true, true).unwrap()
+    else {
+        panic!("direct link");
+    };
     assert_eq!(basis.policy_epoch(), next.policy_generation);
     assert!(matches!(value.state, RouteState::Ungated { witness } if witness.len() == 1));
     assert!(monitor.observe_cut(3, g, &[], true, true).is_err());

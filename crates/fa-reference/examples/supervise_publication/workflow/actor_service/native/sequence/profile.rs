@@ -237,8 +237,14 @@ fn take_stream_reset(
         }
     }
     if ![
-        "--operator-profile", "--tower-generation", "--history-anchor", "--retain-history-anchor",
-    ].iter().all(|flag| seen.contains(flag)) {
+        "--operator-profile",
+        "--tower-generation",
+        "--history-anchor",
+        "--retain-history-anchor",
+    ]
+    .iter()
+    .all(|flag| seen.contains(flag))
+    {
         return Err(USAGE.into());
     }
     Ok((remaining, checkpoint))
@@ -273,7 +279,9 @@ where
     };
     let (args, continue_generation) = take_unaccounted_continuation(&args, credibility)?;
     let governed_continuation = continue_generation
-        || accounting_paths.as_ref().is_some_and(|paths| paths.mode == Mode::ContinueGeneration);
+        || accounting_paths
+            .as_ref()
+            .is_some_and(|paths| paths.mode == Mode::ContinueGeneration);
     let (args, governor_path, recovery_path) =
         governor::take_recovery_options(&args, credibility, governed_continuation)?;
     let (args, history_options) = anchors::take_options(&args)?;
@@ -370,14 +378,19 @@ where
         .transpose()?;
     if let Some(governor) = selected_governor.as_ref() {
         governor.check_custody_paths(
-            &history_files.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
+            &history_files
+                .iter()
+                .map(PathBuf::as_path)
+                .collect::<Vec<_>>(),
         )?;
         history_options.check_files(&[governor.socket.clone()])?;
     }
     if let Some(accounting) = accounting {
         accounting.check_mode(mode)?;
         accounting.check_governor(
-            selected_governor.as_ref(), selected_operator.as_ref(), recovery_path.is_some(),
+            selected_governor.as_ref(),
+            selected_operator.as_ref(),
+            recovery_path.is_some(),
         )?;
         accounting.check_configuration(&config, publication.as_ref())?;
         let mut files = selected_files
@@ -407,9 +420,17 @@ where
             .as_ref()
             .map(|selected| selected.requirements(&config, &entries[0].inputs));
         return super::run_accounted_selected(
-            config, entries, &peers, publication.as_ref(), (mode, selected_operator.as_ref()),
-            history.as_ref().ok_or(andon::INVALID)?, accounting,
-            selected_governor.as_ref(), requirements.as_ref(), time, output,
+            config,
+            entries,
+            &peers,
+            publication.as_ref(),
+            (mode, selected_operator.as_ref()),
+            history.as_ref().ok_or(andon::INVALID)?,
+            accounting,
+            selected_governor.as_ref(),
+            requirements.as_ref(),
+            time,
+            output,
         );
     }
     if let Some(checkpoint) = mode.reset() {
@@ -481,10 +502,16 @@ where
             .map(|selected| selected.requirements(&config, &entries[0].inputs));
         if mode == Mode::ContinueGeneration {
             return super::run_with_governed_continuation(
-                config, entries, &peers, publication.as_ref(),
+                config,
+                entries,
+                &peers,
+                publication.as_ref(),
                 selected_operator.as_ref().ok_or(USAGE)?,
-                history.as_ref().ok_or(USAGE)?, governor,
-                requirements.as_ref().ok_or(USAGE)?, time, output,
+                history.as_ref().ok_or(USAGE)?,
+                governor,
+                requirements.as_ref().ok_or(USAGE)?,
+                time,
+                output,
             );
         }
         return super::run_with_governed_recovery(
@@ -777,8 +804,20 @@ fn load_with_complete_services(
     accounting: Option<andon::Selection<'_>>,
     accounting_inputs: &[&Path],
 ) -> Result<(Vec<Entry>, Option<anchors::Selection>), String> {
-    load_selected_services(path, config, peers, mode, selected_operator, credibility,
-        history_options, selected_governor, recovery_path, accounting, accounting_inputs, None)
+    load_selected_services(
+        path,
+        config,
+        peers,
+        mode,
+        selected_operator,
+        credibility,
+        history_options,
+        selected_governor,
+        recovery_path,
+        accounting,
+        accounting_inputs,
+        None,
+    )
 }
 
 pub(super) fn load_selected_services(
@@ -797,14 +836,19 @@ pub(super) fn load_selected_services(
 ) -> Result<(Vec<Entry>, Option<anchors::Selection>), String> {
     let after = mode.after();
     super::super::live_reset::check_selection(
-        mode.reset(), None, selected_operator, mediated.is_some(),
+        mode.reset(),
+        None,
+        selected_operator,
+        mediated.is_some(),
     )?;
     if mode.reset().is_some()
         && (mode.reset() == Some(0)
             || credibility.is_some()
             || selected_governor.is_some()
             || recovery_path.is_some()
-            || !history_options.as_ref().is_some_and(anchors::Options::is_recovery_pair))
+            || !history_options
+                .as_ref()
+                .is_some_and(anchors::Options::is_recovery_pair))
     {
         return Err(USAGE.into());
     }
@@ -825,7 +869,9 @@ pub(super) fn load_selected_services(
             return Err(andon::INVALID.into());
         }
         accounting.check_governor(
-            selected_governor, selected_operator, recovery_path.is_some(),
+            selected_governor,
+            selected_operator,
+            recovery_path.is_some(),
         )?;
     }
     governor::check_selected(
@@ -905,13 +951,13 @@ pub(super) fn load_selected_services(
     }
     if let Some(accounting) = accounting {
         accounting.check_actors(
-            config, &actors.iter().collect::<Vec<_>>(), peers, selected_operator,
-        )?;
-        let endpoints = accounting.endpoints(
+            config,
             &actors.iter().collect::<Vec<_>>(),
             peers,
             selected_operator,
         )?;
+        let endpoints =
+            accounting.endpoints(&actors.iter().collect::<Vec<_>>(), peers, selected_operator)?;
         let mut files = accounting_inputs.to_vec();
         files.extend([path, config.source.path()]);
         for entry in &plan {
@@ -937,38 +983,55 @@ pub(super) fn load_selected_services(
         .collect::<Result<Vec<_>, _>>()?;
     // Pending-generation recovery has no confirmed Message predecessor,
     // but still opens an existing owner at its actual post-Fence epoch.
-    if mediated.and_then(super::mediated::Selection::topology_control).is_none() {
+    if mediated
+        .and_then(super::mediated::Selection::topology_control)
+        .is_none()
+    {
         super::disclosure::check_initial_epoch(prechecks[0].as_ref(), mode.is_recovery())?;
     }
-    let precheck_endpoints = prechecks.iter().flatten()
-        .map(|selected| selected.settings.socket_path().to_path_buf()).collect::<Vec<_>>();
+    let precheck_endpoints = prechecks
+        .iter()
+        .flatten()
+        .map(|selected| selected.settings.socket_path().to_path_buf())
+        .collect::<Vec<_>>();
     if let Some(selected) = mediated {
         let mut inputs = vec![path];
         for entry in &plan {
             inputs.extend([entry.recipe.as_path(), entry.actor.as_path()]);
             inputs.extend(entry.precheck.as_deref());
         }
-        selected.check_schedule(config, &actors.iter().zip(&prechecks)
-            .map(|(actor, precheck)| (actor, precheck.as_ref())).collect::<Vec<_>>(),
-            peers, mode, None, &inputs)?;
-    }
-    let accounting_endpoints = accounting.map(|accounting| {
-        let endpoints = accounting.endpoints_with_prechecks(
+        selected.check_schedule(
             config,
-            &actors.iter().collect::<Vec<_>>(),
+            &actors
+                .iter()
+                .zip(&prechecks)
+                .map(|(actor, precheck)| (actor, precheck.as_ref()))
+                .collect::<Vec<_>>(),
             peers,
-            selected_operator,
-            prechecks.iter().filter_map(Option::as_ref),
+            mode,
+            None,
+            &inputs,
         )?;
-        let mut files = accounting_inputs.to_vec();
-        files.extend([path, config.source.path()]);
-        for entry in &plan {
-            files.extend([entry.recipe.as_path(), entry.actor.as_path()]);
-            files.extend(entry.precheck.as_deref());
-        }
-        andon::check_endpoint_files(&endpoints, &files)?;
-        Ok::<_, String>(endpoints)
-    }).transpose()?;
+    }
+    let accounting_endpoints = accounting
+        .map(|accounting| {
+            let endpoints = accounting.endpoints_with_prechecks(
+                config,
+                &actors.iter().collect::<Vec<_>>(),
+                peers,
+                selected_operator,
+                prechecks.iter().filter_map(Option::as_ref),
+            )?;
+            let mut files = accounting_inputs.to_vec();
+            files.extend([path, config.source.path()]);
+            for entry in &plan {
+                files.extend([entry.recipe.as_path(), entry.actor.as_path()]);
+                files.extend(entry.precheck.as_deref());
+            }
+            andon::check_endpoint_files(&endpoints, &files)?;
+            Ok::<_, String>(endpoints)
+        })
+        .transpose()?;
     if let Some(path) = recovery_path {
         governor::requirements::check_path(
             path,
@@ -1050,8 +1113,13 @@ pub(super) fn load_selected_services(
         })
         .transpose()?;
     super::stream_reset::check_selection(
-        mode, selected_operator, history.as_ref(), mediated.is_some(),
-        selected_governor.is_some(), recovery_path.is_some(), credibility,
+        mode,
+        selected_operator,
+        history.as_ref(),
+        mediated.is_some(),
+        selected_governor.is_some(),
+        recovery_path.is_some(),
+        credibility,
     )?;
     if let Some(accounting) = accounting {
         let history = history.as_ref().ok_or(andon::INVALID)?;
@@ -1107,8 +1175,13 @@ pub(super) fn load_selected_services(
             precheck,
         });
     }
-    validate_mode_with_control(config, &entries, peers, mode,
-        mediated.and_then(super::mediated::Selection::topology_control))?;
+    validate_mode_with_control(
+        config,
+        &entries,
+        peers,
+        mode,
+        mediated.and_then(super::mediated::Selection::topology_control),
+    )?;
     Ok((entries, history))
 }
 

@@ -41,22 +41,48 @@ fn independent_governance_and_evaluation_share_every_compatible_first_image() {
             let root = Directory::new();
             let config = configured(ledger);
             let (host, roles) = FileOversight::create_generated_text_stream_from_source_evaluated(
-                root.store(), profile(), fixtures::config(3.0, 65),
-                fixtures::tokenizer(false), selection(mode), config.clone(),
-            ).unwrap();
+                root.store(),
+                profile(),
+                fixtures::config(3.0, 65),
+                fixtures::tokenizer(false),
+                selection(mode),
+                config.clone(),
+            )
+            .unwrap();
             assert!(host.policy_campaigns_required());
             assert!(roles.oversight.policy_governor.is_some());
             assert_eq!(roles.evaluator.check_owner(&host), Ok(()));
-            assert_eq!(host.credibility_protocol().unwrap(), Some(config.protocol()));
+            assert_eq!(
+                host.credibility_protocol().unwrap(),
+                Some(config.protocol())
+            );
             assert_eq!(host.andon_config().unwrap(), config.andon());
-            assert_eq!(host.joint_credibility_policy().unwrap(), config.joint_policy());
-            assert_eq!(host.journal_capacity().unwrap().reserve(), selection(mode).publication.reserve());
-            let guards = host.events.iter().filter_map(|event| match event {
-                Event::Campaign(CampaignEvent::Enable(limits, maximum)) => Some((*limits, *maximum)),
-                _ => None,
-            }).collect::<Vec<_>>();
-            assert_eq!(guards, vec![(campaigns().limits, campaigns().max_campaigns)]);
-            assert_eq!(host.decoder_inspection().unwrap().numerical.sampled_draws, 0);
+            assert_eq!(
+                host.joint_credibility_policy().unwrap(),
+                config.joint_policy()
+            );
+            assert_eq!(
+                host.journal_capacity().unwrap().reserve(),
+                selection(mode).publication.reserve()
+            );
+            let guards = host
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    Event::Campaign(CampaignEvent::Enable(limits, maximum)) => {
+                        Some((*limits, *maximum))
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                guards,
+                vec![(campaigns().limits, campaigns().max_campaigns)]
+            );
+            assert_eq!(
+                host.decoder_inspection().unwrap().numerical.sampled_draws,
+                0
+            );
             assert_eq!(host.inspect().executions, 0);
             assert!(!host.clock_ready());
         }
@@ -82,16 +108,24 @@ fn invalid_or_duplicate_governance_cannot_escape_as_an_unaccounted_owner() {
             _ => selected = selection(5),
         }
         let result = FileOversight::create_generated_text_stream_from_source_evaluated(
-            root.store(), profile(), fixtures::config(3.0, 65),
-            fixtures::tokenizer(false), selected,
+            root.store(),
+            profile(),
+            fixtures::config(3.0, 65),
+            fixtures::tokenizer(false),
+            selected,
             evaluation(3).with_campaigns(requirement).unwrap(),
         );
         assert!(result.is_err(), "case {changed}");
         assert!(!root.store().exists(), "case {changed}");
         let (host, roles) = FileOversight::create_generated_text_stream_from_source_evaluated(
-            root.store(), profile(), fixtures::config(3.0, 65),
-            fixtures::tokenizer(false), selection(1), configured(3),
-        ).unwrap();
+            root.store(),
+            profile(),
+            fixtures::config(3.0, 65),
+            fixtures::tokenizer(false),
+            selection(1),
+            configured(3),
+        )
+        .unwrap();
         assert!(roles.oversight.policy_governor.is_some());
         assert_eq!(roles.evaluator.check_owner(&host), Ok(()));
     }
@@ -106,27 +140,48 @@ fn combined_governance_and_evaluation_charge_the_complete_image_and_terminal_res
         let count = complete.prepared.events.len();
         let root = Directory::new();
         let path = root.store();
-        let identity = std::fs::canonicalize(path.parent().unwrap()).unwrap()
+        let identity = std::fs::canonicalize(path.parent().unwrap())
+            .unwrap()
             .join(path.file_name().unwrap());
-        let create = |p| FileOversight::create_generated_text_stream_from_source_evaluated(
-            &path, p, fixtures::config(3.0, 65), fixtures::tokenizer(false),
-            selected, config.clone(),
-        );
+        let create = |p| {
+            FileOversight::create_generated_text_stream_from_source_evaluated(
+                &path,
+                p,
+                fixtures::config(3.0, 65),
+                fixtures::tokenizer(false),
+                selected,
+                config.clone(),
+            )
+        };
         let mut limited = profile();
         limited.delivery.limits.events = count + RecoveryReserve::terminal().events - 1;
-        assert!(matches!(create(limited), Err(JournalError::Contract(Error::Limit))));
+        assert!(matches!(
+            create(limited),
+            Err(JournalError::Contract(Error::Limit))
+        ));
         assert!(!path.exists());
 
         let mut exact = profile();
         exact.delivery.limits.events = count + RecoveryReserve::terminal().events;
-        let bytes = journal::encode(&exact, &identity, &complete.prepared.events).unwrap().len();
+        let bytes = journal::encode(&exact, &identity, &complete.prepared.events)
+            .unwrap()
+            .len();
         exact.delivery.limits.bytes = bytes + RecoveryReserve::terminal().bytes - 1;
-        assert!(matches!(create(exact.clone()), Err(JournalError::Contract(Error::Limit))));
+        assert!(matches!(
+            create(exact.clone()),
+            Err(JournalError::Contract(Error::Limit))
+        ));
         assert!(!path.exists());
         exact.delivery.limits.bytes += 1;
         let (host, roles) = create(exact).unwrap();
-        assert_eq!(host.journal_capacity().unwrap().ordinary_remaining().events, 0);
-        assert_eq!(host.journal_capacity().unwrap().ordinary_remaining().bytes, 0);
+        assert_eq!(
+            host.journal_capacity().unwrap().ordinary_remaining().events,
+            0
+        );
+        assert_eq!(
+            host.journal_capacity().unwrap().ordinary_remaining().bytes,
+            0
+        );
         assert!(roles.oversight.policy_governor.is_some());
         assert_eq!(roles.evaluator.check_owner(&host), Ok(()));
     }
@@ -140,8 +195,11 @@ fn every_storage_barrier_withholds_both_roles_and_preserves_only_the_complete_im
             let initial = prepared_governed(selection(mode), configured(3)).unwrap();
             let store = storage::Store::create(&root.store()).unwrap();
             let expected = journal::encode(
-                &initial.prepared.profile, store.identity(), &initial.prepared.events,
-            ).unwrap();
+                &initial.prepared.profile,
+                store.identity(),
+                &initial.prepared.events,
+            )
+            .unwrap();
             let identity = store.identity().to_path_buf();
             store.fail_once(stage);
             assert!(matches!(
@@ -154,7 +212,10 @@ fn every_storage_barrier_withholds_both_roles_and_preserves_only_the_complete_im
                 let events = journal::decode(&profile(), &identity, &expected).unwrap();
                 let machine = Machine::replay(&profile(), &events).unwrap();
                 assert!(machine.broker.policy_campaigns_required());
-                assert_eq!(machine.credibility_contract(), Some(&accounting::protocol()));
+                assert_eq!(
+                    machine.credibility_contract(),
+                    Some(&accounting::protocol())
+                );
                 assert_eq!(machine.andon_contract(), Some(&accounting::config()));
                 assert_eq!(machine.broker.joint_credibility_policy(), Some(joint()));
             } else {

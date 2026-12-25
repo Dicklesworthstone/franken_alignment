@@ -1,11 +1,11 @@
 //! Explicit local continuation across acknowledged target restrictions.
 //! The original gate keeps its decision and reservation. Only a completed
 //! driver's readiness cut moves, after proving every intervening control change.
-use super::{FileSupervisedDriver, Job, JournalError, Phase, admitted};
 use super::super::FileOversight;
 use super::super::decoder::learned::sidecar::FileLearnedSidecarFinish;
 use super::super::helpers::learned::FileLearnedProbeStatus;
 use super::super::narrowing::MAX_AUTHORITY_NARROWINGS;
+use super::{FileSupervisedDriver, Job, JournalError, Phase, admitted};
 use crate::Error;
 use crate::action::ActionState;
 use crate::action::consequence::Consequence;
@@ -25,14 +25,30 @@ pub struct FileDriverNarrowingContinuation {
 }
 
 impl FileDriverNarrowingContinuation {
-    pub fn request(&self) -> u64 { self.request }
-    pub fn attempt(&self) -> u64 { self.attempt }
-    pub fn operation(&self) -> u64 { self.operation }
-    pub fn previous_control_sequence(&self) -> u64 { self.previous_control_sequence }
-    pub fn control_sequence(&self) -> u64 { self.control_sequence }
-    pub fn authority_epoch(&self) -> u64 { self.authority_epoch }
-    pub fn narrowing_operations(&self) -> &[u64] { &self.narrowing_operations }
-    pub fn retained_automatic_permit(&self) -> bool { self.retained_automatic_permit }
+    pub fn request(&self) -> u64 {
+        self.request
+    }
+    pub fn attempt(&self) -> u64 {
+        self.attempt
+    }
+    pub fn operation(&self) -> u64 {
+        self.operation
+    }
+    pub fn previous_control_sequence(&self) -> u64 {
+        self.previous_control_sequence
+    }
+    pub fn control_sequence(&self) -> u64 {
+        self.control_sequence
+    }
+    pub fn authority_epoch(&self) -> u64 {
+        self.authority_epoch
+    }
+    pub fn narrowing_operations(&self) -> &[u64] {
+        &self.narrowing_operations
+    }
+    pub fn retained_automatic_permit(&self) -> bool {
+        self.retained_automatic_permit
+    }
 }
 
 impl FileSupervisedDriver {
@@ -44,18 +60,30 @@ impl FileSupervisedDriver {
         &self,
         request: u64,
     ) -> Result<Option<u64>, JournalError> {
-        let Some(job) = &self.job else { return Ok(None); };
-        if job.request != request { return Err(Error::Binding.into()); }
-        if job.phase != Phase::Ready { return Ok(None); }
+        let Some(job) = &self.job else {
+            return Ok(None);
+        };
+        if job.request != request {
+            return Err(Error::Binding.into());
+        }
+        if job.phase != Phase::Ready {
+            return Ok(None);
+        }
         let host = self.supervisor.host()?;
         job.check_owner(&host)?;
-        if host.storage_failure().is_some() { return Err(JournalError::Unavailable); }
+        if host.storage_failure().is_some() {
+            return Err(JournalError::Unavailable);
+        }
         let (attempt, stage) = admitted(host.request_status(request)?)?;
-        if attempt != job.attempt { return Err(Error::Binding.into()); }
+        if attempt != job.attempt {
+            return Err(Error::Binding.into());
+        }
         if !matches!(stage, ActionState::Reviewing | ActionState::Authorized) {
             return Ok(None);
         }
-        if job.control_sequence == Some(host.inspect().control.sequence) { return Ok(None); }
+        if job.control_sequence == Some(host.inspect().control.sequence) {
+            return Ok(None);
+        }
         let (sequence, epoch) = retained_basis(self, job, &host)?;
         Ok(Some(continuation(job, &host, sequence, epoch)?.operation))
     }
@@ -86,20 +114,27 @@ impl FileSupervisedDriver {
         request: u64,
         operation: u64,
     ) -> Result<FileDriverNarrowingContinuation, JournalError> {
-        if operation == 0 { return Err(Error::InvalidInput.into()); }
+        if operation == 0 {
+            return Err(Error::InvalidInput.into());
+        }
         let job = self.job.as_ref().ok_or(Error::Missing)?;
-        if job.request != request { return Err(Error::Binding.into()); }
-        if job.phase != Phase::Ready { return Err(Error::WrongState.into()); }
+        if job.request != request {
+            return Err(Error::Binding.into());
+        }
+        if job.phase != Phase::Ready {
+            return Err(Error::WrongState.into());
+        }
         let host = self.supervisor.host()?;
         let (sequence, epoch) = retained_basis(self, job, &host)?;
         let selected = host.authority_narrowing_receipt(operation)?;
-        if selected.change().sequence != sequence
-            || selected.change().authority_epoch != epoch
-        {
+        if selected.change().sequence != sequence || selected.change().authority_epoch != epoch {
             return Err(Error::Stale.into());
         }
         if job.control_sequence == Some(sequence) {
-            let previous = self.narrowing_continuation.as_ref().ok_or(Error::WrongState)?;
+            let previous = self
+                .narrowing_continuation
+                .as_ref()
+                .ok_or(Error::WrongState)?;
             if previous.request != request
                 || previous.attempt != job.attempt
                 || previous.operation != operation
@@ -112,10 +147,14 @@ impl FileSupervisedDriver {
             return Ok(previous.clone());
         }
         let result = continuation(job, &host, sequence, epoch)?;
-        if result.operation != operation { return Err(Error::Binding.into()); }
+        if result.operation != operation {
+            return Err(Error::Binding.into());
+        }
         drop(host);
-        self.job.as_mut().expect("validated retained Ready job").control_sequence =
-            Some(result.control_sequence);
+        self.job
+            .as_mut()
+            .expect("validated retained Ready job")
+            .control_sequence = Some(result.control_sequence);
         self.narrowing_continuation = Some(result.clone());
         Ok(result)
     }
@@ -129,13 +168,19 @@ fn retained_basis(
     host: &FileOversight,
 ) -> Result<(u64, u64), JournalError> {
     job.check_owner(host)?;
-    if host.storage_failure().is_some() { return Err(JournalError::Unavailable); }
-    if host.source_interrupted { return Err(Error::Incomplete.into()); }
+    if host.storage_failure().is_some() {
+        return Err(JournalError::Unavailable);
+    }
+    if host.source_interrupted {
+        return Err(Error::Incomplete.into());
+    }
     if !host.authority_narrowing_supported() {
         return Err(Error::Incomplete.into());
     }
     match &driver.topology {
-        Some(topology) => topology.source().check_driver_binding(host, host.revision())?,
+        Some(topology) => topology
+            .source()
+            .check_driver_binding(host, host.revision())?,
         None if host.authority_narrowing_requires_topology() => {
             return Err(Error::Incomplete.into());
         }
@@ -150,7 +195,8 @@ fn retained_basis(
         _ => return Err(Error::WrongState.into()),
     }
     let state = host.inspect();
-    if state.stop.is_some() || state.control.suspended
+    if state.stop.is_some()
+        || state.control.suspended
         || state.control.decisions.get(&job.attempt) != Some(&Consequence::Continue)
     {
         return Err(Error::WrongState.into());
@@ -163,11 +209,21 @@ fn retained_basis(
         return Err(Error::Stale.into());
     }
     let target = job.action.spec().target.ok_or(Error::Binding)?;
-    if state.control.ceiling.as_ref().is_some_and(|ceiling| !ceiling.contains(target)) {
+    if state
+        .control
+        .ceiling
+        .as_ref()
+        .is_some_and(|ceiling| !ceiling.contains(target))
+    {
         return Err(Error::Binding.into());
     }
-    retained_numerical_basis(driver, job, host, state.control.sequence,
-        state.control.ledger.epoch)?;
+    retained_numerical_basis(
+        driver,
+        job,
+        host,
+        state.control.sequence,
+        state.control.ledger.epoch,
+    )?;
     Ok((state.control.sequence, state.control.ledger.epoch))
 }
 
@@ -182,7 +238,8 @@ fn retained_numerical_basis(
     epoch: u64,
 ) -> Result<(), JournalError> {
     if host.decoder_required() {
-        if !host.clock_ready() || host.machine.decoder_paused()
+        if !host.clock_ready()
+            || host.machine.decoder_paused()
             || host.machine.pending_decoder_generation().is_some()
             || host.machine.pending_learned_step().is_some()
             || host.machine.pending_learned_reset().is_some()
@@ -199,9 +256,13 @@ fn retained_numerical_basis(
     if current.input_revision() != job.input_revision || current.round().input() != input {
         return Err(Error::Stale.into());
     }
-    let applied = host.machine.broker.latest_applied_review(job.attempt)
+    let applied = host
+        .machine
+        .broker
+        .latest_applied_review(job.attempt)
         .ok_or(Error::Incomplete)?;
-    if applied.control.attempt != job.attempt || applied.control.action != job.action
+    if applied.control.attempt != job.attempt
+        || applied.control.action != job.action
         || applied.control.decision.consequence != Consequence::Continue
         || applied.control.sequence > job.control_sequence.ok_or(Error::Incomplete)?
     {
@@ -209,18 +270,23 @@ fn retained_numerical_basis(
     }
     if let Some(saved) = &driver.learned_review {
         let review = saved.review();
-        if saved.request() != job.request || review.status() != FileLearnedProbeStatus::Finished
-            || review.failure().is_some() || review.input_revision() != job.input_revision
+        if saved.request() != job.request
+            || review.status() != FileLearnedProbeStatus::Finished
+            || review.failure().is_some()
+            || review.input_revision() != job.input_revision
             || review.input() != input
         {
             return Err(Error::Stale.into());
         }
-        let Some(FileLearnedSidecarFinish::Applied { receipt: Ok(receipt), .. }) =
-            review.history().last()
+        let Some(FileLearnedSidecarFinish::Applied {
+            receipt: Ok(receipt),
+            ..
+        }) = review.history().last()
         else {
             return Err(Error::Incomplete.into());
         };
-        if &receipt.policy != applied || receipt.input_revision != job.input_revision
+        if &receipt.policy != applied
+            || receipt.input_revision != job.input_revision
             || receipt.inputs.as_ref() != input
         {
             return Err(Error::Stale.into());
@@ -259,18 +325,24 @@ fn continuation_since(
     // The original native history caps this inventory at 128. No journal replay,
     // numerical work or unbounded search is hidden in this local continuation.
     let mut changes = Vec::new();
-    changes.try_reserve_exact(distance as usize).map_err(|_| Error::Limit)?;
+    changes
+        .try_reserve_exact(distance as usize)
+        .map_err(|_| Error::Limit)?;
     for (operation, receipt) in &host.machine.narrowings {
         if receipt.change().sequence > previous && receipt.change().sequence <= sequence {
             changes.push((*operation, receipt));
         }
     }
-    if changes.len() != distance as usize { return Err(Error::Stale.into()); }
+    if changes.len() != distance as usize {
+        return Err(Error::Stale.into());
+    }
     changes.sort_unstable_by_key(|(_, receipt)| receipt.change().sequence);
     let mut expected = previous;
     let target = job.action.spec().target.ok_or(Error::Binding)?;
     let mut operations = Vec::new();
-    operations.try_reserve_exact(changes.len()).map_err(|_| Error::Limit)?;
+    operations
+        .try_reserve_exact(changes.len())
+        .map_err(|_| Error::Limit)?;
     for (operation, receipt) in &changes {
         let change = receipt.change();
         let next = expected.checked_add(1).ok_or(Error::Overflow)?;

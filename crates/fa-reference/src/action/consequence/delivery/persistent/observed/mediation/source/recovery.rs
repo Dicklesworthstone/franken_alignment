@@ -1,6 +1,8 @@
 //! Reconnect separately recovered observer custody without reviving an old cut.
-use super::{FileMediationObserver, FileOversight, FileTopologySource, JournalError,
-    LoadedAuthorityTopology, TopologySourceWork, TOPOLOGY_REFRESH_READ_BYTES};
+use super::{
+    FileMediationObserver, FileOversight, FileTopologySource, JournalError,
+    LoadedAuthorityTopology, TOPOLOGY_REFRESH_READ_BYTES, TopologySourceWork,
+};
 use crate::Error;
 use std::path::PathBuf;
 
@@ -26,8 +28,12 @@ impl FileTopologySource {
     /// the latest result independently; this does not persist work counters.
     pub fn recovery_requirements(&self, next: LoadedAuthorityTopology) -> TopologySourceRecovery {
         TopologySourceRecovery {
-            topology_path: self.topology_path.clone(), inventory_path: self.inventory_path.clone(),
-            previous: self.expected.clone(), next, work: self.work, last_operation: self.last_operation,
+            topology_path: self.topology_path.clone(),
+            inventory_path: self.inventory_path.clone(),
+            previous: self.expected.clone(),
+            next,
+            work: self.work,
+            last_operation: self.last_operation,
         }
     }
 }
@@ -43,26 +49,49 @@ impl FileMediationObserver {
     /// reinstall it in the driver for its final-publication source check. All
     /// native update/replay/poisoning rules apply. This is not a mandatory-source
     /// deployment flag, a budget reset, automatic retry or an effect resend.
-    pub fn resume_topology_source(self, host: &mut FileOversight, revision: u64,
-        operation: u64, recovery: TopologySourceRecovery) -> Result<FileTopologySource, JournalError>
-    {
+    pub fn resume_topology_source(
+        self,
+        host: &mut FileOversight,
+        revision: u64,
+        operation: u64,
+        recovery: TopologySourceRecovery,
+    ) -> Result<FileTopologySource, JournalError> {
         // Reuse the native withdrawn-source admission, including stop/owner
         // checks and the maximum operation in acknowledged journal history.
-        let mut source = self.bind_withdrawn_topology_source(host, revision,
-            recovery.topology_path, recovery.inventory_path, recovery.previous)?;
-        if recovery.last_operation < recovery.work.checks { return Err(Error::Binding.into()); }
+        let mut source = self.bind_withdrawn_topology_source(
+            host,
+            revision,
+            recovery.topology_path,
+            recovery.inventory_path,
+            recovery.previous,
+        )?;
+        if recovery.last_operation < recovery.work.checks {
+            return Err(Error::Binding.into());
+        }
         let floor = source.last_operation.max(recovery.last_operation);
-        if operation <= floor { return Err(Error::Stale.into()); }
+        if operation <= floor {
+            return Err(Error::Stale.into());
+        }
         // Leave an ID for the mandatory next actual source observation.
-        if operation == u64::MAX { return Err(Error::Overflow.into()); }
+        if operation == u64::MAX {
+            return Err(Error::Overflow.into());
+        }
         let limits = source.limits;
-        if recovery.work.checks.checked_mul(TOPOLOGY_REFRESH_READ_BYTES)
-            != Some(recovery.work.reserved_read_bytes) {
+        if recovery
+            .work
+            .checks
+            .checked_mul(TOPOLOGY_REFRESH_READ_BYTES)
+            != Some(recovery.work.reserved_read_bytes)
+        {
             return Err(Error::Binding.into());
         }
         if recovery.work.checks >= limits.checks
-            || recovery.work.reserved_read_bytes.checked_add(TOPOLOGY_REFRESH_READ_BYTES)
-                .is_none_or(|bytes| bytes > limits.read_bytes) {
+            || recovery
+                .work
+                .reserved_read_bytes
+                .checked_add(TOPOLOGY_REFRESH_READ_BYTES)
+                .is_none_or(|bytes| bytes > limits.read_bytes)
+        {
             return Err(Error::Limit.into());
         }
         // Restore only the independently retained accounting, never a cut.

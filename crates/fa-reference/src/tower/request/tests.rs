@@ -46,7 +46,6 @@ fn proposed() -> TowerRequest {
     result
 }
 
-
 #[cfg(unix)]
 const RESOLVE: &str = concat!(
     "{\"schema_version\":\"fa.tower_request/1\",\"operation_id\":\"resolve-5009\",",
@@ -768,7 +767,11 @@ fn native_resolution_has_an_exact_wire_cut_and_separate_actionable_next_profile(
     let value = resolution_request();
     assert_eq!(encode_request(&value).unwrap(), RESOLVE);
     round_trip(&value);
-    let ReadArguments::Resolve { operation, expected } = value.arguments else {
+    let ReadArguments::Resolve {
+        operation,
+        expected,
+    } = value.arguments
+    else {
         panic!("native resolution arguments");
     };
     assert_eq!(operation, 5009);
@@ -778,7 +781,12 @@ fn native_resolution_has_an_exact_wire_cut_and_separate_actionable_next_profile(
     assert_eq!(expected.journal_revision, 9);
     assert_eq!(expected.control_sequence, 7);
     assert_eq!(expected.recorded_at, Some(ElapsedTick(1)));
-    let next = request(Verb::Next, ReadArguments::ResolutionNext { operation: u64::MAX });
+    let next = request(
+        Verb::Next,
+        ReadArguments::ResolutionNext {
+            operation: u64::MAX,
+        },
+    );
     round_trip(&next);
     let mut keyed = next.clone();
     keyed.idempotency_key = Some(u64::MAX.to_string());
@@ -798,26 +806,49 @@ fn resolution_decoder_rejects_invented_clock_authority_and_inexact_identity_befo
         RESOLVE.replace("\"operation\":\"5009\"", "\"operation\":5009"),
         RESOLVE.replace("\"operation\":\"5009\"", "\"operation\":\"05009\""),
         RESOLVE.replace("\"operation\":\"5009\"", "\"operation\":\"0\""),
-        RESOLVE.replace("\"operation\":\"5009\"", "\"operation\":\"5009\",\"operation\":\"5009\""),
+        RESOLVE.replace(
+            "\"operation\":\"5009\"",
+            "\"operation\":\"5009\",\"operation\":\"5009\"",
+        ),
         RESOLVE.replace("\"idempotency_key\":\"5009\"", "\"idempotency_key\":null"),
-        RESOLVE.replace("\"idempotency_key\":\"5009\"", "\"idempotency_key\":\"5010\""),
+        RESOLVE.replace(
+            "\"idempotency_key\":\"5009\"",
+            "\"idempotency_key\":\"5010\"",
+        ),
         RESOLVE.replace("@41", ""),
         RESOLVE.replace("\"recorded_at\":\"1\"", "\"recorded_at\":1"),
-        RESOLVE.replace("\"recorded_at\":\"1\"", "\"recorded_at\":\"1\",\"now\":\"2\""),
-        RESOLVE.replace("\"origin\":\"acknowledged_owner\"", "\"origin\":\"imported\""),
+        RESOLVE.replace(
+            "\"recorded_at\":\"1\"",
+            "\"recorded_at\":\"1\",\"now\":\"2\"",
+        ),
+        RESOLVE.replace(
+            "\"origin\":\"acknowledged_owner\"",
+            "\"origin\":\"imported\"",
+        ),
         RESOLVE.replace("\"purpose\":\"effect\"", "\"purpose\":\"capture\""),
         RESOLVE.replace("\"request\":\"701\"", "\"request\":\"0\""),
         RESOLVE.replace("\"attempt\":\"1\"", "\"attempt\":\"0\""),
     ] {
-        assert_eq!(decode_request(malformed.as_bytes()), Err(TowerDecodingError::MalformedRequest));
+        assert_eq!(
+            decode_request(malformed.as_bytes()),
+            Err(TowerDecodingError::MalformedRequest)
+        );
     }
     let next = request(Verb::Next, ReadArguments::ResolutionNext { operation: 1 });
-    let both_profiles = encode_request(&next).unwrap()
-        .replace("\"operation\":\"1\"", "\"operation\":\"1\",\"max_cost\":\"1\"");
-    assert_eq!(decode_request(both_profiles.as_bytes()), Err(TowerDecodingError::MalformedRequest));
+    let both_profiles = encode_request(&next).unwrap().replace(
+        "\"operation\":\"1\"",
+        "\"operation\":\"1\",\"max_cost\":\"1\"",
+    );
+    assert_eq!(
+        decode_request(both_profiles.as_bytes()),
+        Err(TowerDecodingError::MalformedRequest)
+    );
     let mut mismatched = next;
     mismatched.idempotency_key = Some("2".to_owned());
-    assert_eq!(encode_request(&mismatched), Err(TowerDecodingError::MalformedRequest));
+    assert_eq!(
+        encode_request(&mismatched),
+        Err(TowerDecodingError::MalformedRequest)
+    );
 }
 
 #[cfg(unix)]
@@ -825,19 +856,37 @@ fn resolution_decoder_rejects_invented_clock_authority_and_inexact_identity_befo
 fn cancellation_requires_an_explicit_action_and_preserves_legacy_reconciliation_bytes() {
     let legacy = resolution_request();
     let mut cancel = legacy.clone();
-    let ReadArguments::Resolve { operation, expected } = legacy.arguments else {
+    let ReadArguments::Resolve {
+        operation,
+        expected,
+    } = legacy.arguments
+    else {
         panic!("legacy reconciliation");
     };
-    cancel.arguments = ReadArguments::CancelUndispatched { operation, expected };
+    cancel.arguments = ReadArguments::CancelUndispatched {
+        operation,
+        expected,
+    };
     let wire = encode_request(&cancel).unwrap();
-    assert_eq!(wire, RESOLVE.replace(
-        "\"arguments\":{\"operation\":",
-        "\"arguments\":{\"action\":\"cancel_undispatched\",\"operation\":",
-    ));
+    assert_eq!(
+        wire,
+        RESOLVE.replace(
+            "\"arguments\":{\"operation\":",
+            "\"arguments\":{\"action\":\"cancel_undispatched\",\"operation\":",
+        )
+    );
     round_trip(&cancel);
-    assert!(matches!(decode_request(RESOLVE.as_bytes()).unwrap().arguments, ReadArguments::Resolve { .. }));
+    assert!(matches!(
+        decode_request(RESOLVE.as_bytes()).unwrap().arguments,
+        ReadArguments::Resolve { .. }
+    ));
     assert_eq!(encode_request(&resolution_request()).unwrap(), RESOLVE);
-    let next = request(Verb::Next, ReadArguments::CancellationNext { operation: u64::MAX });
+    let next = request(
+        Verb::Next,
+        ReadArguments::CancellationNext {
+            operation: u64::MAX,
+        },
+    );
     round_trip(&next);
     let mut keyed = next;
     keyed.idempotency_key = Some(u64::MAX.to_string());
@@ -858,33 +907,63 @@ fn cancellation_decoder_refuses_implicit_actions_or_unbounded_control_inputs() {
     );
     for malformed in [
         wire.replace("\"action\":\"cancel_undispatched\"", "\"action\":\"hold\""),
-        wire.replace("\"action\":\"cancel_undispatched\"", "\"action\":\"reconcile\""),
+        wire.replace(
+            "\"action\":\"cancel_undispatched\"",
+            "\"action\":\"reconcile\"",
+        ),
         wire.replace("\"action\":\"cancel_undispatched\"", "\"action\":null"),
-        wire.replace("\"action\":\"cancel_undispatched\"", "\"action\":\"cancel_undispatched\",\"action\":\"cancel_undispatched\""),
+        wire.replace(
+            "\"action\":\"cancel_undispatched\"",
+            "\"action\":\"cancel_undispatched\",\"action\":\"cancel_undispatched\"",
+        ),
         wire.replace("\"operation\":\"5009\"", "\"operation\":\"0\""),
         wire.replace("\"operation\":\"5009\"", "\"operation\":5009"),
         wire.replace("\"operation\":\"5009\"", "\"operation\":\"05009\""),
         wire.replace("\"idempotency_key\":\"5009\"", "\"idempotency_key\":null"),
-        wire.replace("\"idempotency_key\":\"5009\"", "\"idempotency_key\":\"5010\""),
+        wire.replace(
+            "\"idempotency_key\":\"5009\"",
+            "\"idempotency_key\":\"5010\"",
+        ),
         wire.replace("@41", ""),
-        wire.replace("\"recorded_at\":\"1\"", "\"recorded_at\":\"1\",\"now\":\"2\""),
-        wire.replace("\"origin\":\"acknowledged_owner\"", "\"origin\":\"imported\""),
+        wire.replace(
+            "\"recorded_at\":\"1\"",
+            "\"recorded_at\":\"1\",\"now\":\"2\"",
+        ),
+        wire.replace(
+            "\"origin\":\"acknowledged_owner\"",
+            "\"origin\":\"imported\"",
+        ),
         wire.replace("\"purpose\":\"effect\"", "\"purpose\":\"capture\""),
     ] {
-        assert_eq!(decode_request(malformed.as_bytes()), Err(TowerDecodingError::MalformedRequest));
+        assert_eq!(
+            decode_request(malformed.as_bytes()),
+            Err(TowerDecodingError::MalformedRequest)
+        );
     }
     let next = request(Verb::Next, ReadArguments::CancellationNext { operation: 1 });
     let next_wire = encode_request(&next).unwrap();
     for malformed in [
-        next_wire.replace("\"operation\":\"1\"", "\"operation\":\"1\",\"max_cost\":\"1\""),
-        next_wire.replace("\"action\":\"cancel_undispatched\"", "\"action\":\"cancel_all\""),
+        next_wire.replace(
+            "\"operation\":\"1\"",
+            "\"operation\":\"1\",\"max_cost\":\"1\"",
+        ),
+        next_wire.replace(
+            "\"action\":\"cancel_undispatched\"",
+            "\"action\":\"cancel_all\"",
+        ),
         next_wire.replace("\"operation\":\"1\"", "\"operation\":\"0\""),
     ] {
-        assert_eq!(decode_request(malformed.as_bytes()), Err(TowerDecodingError::MalformedRequest));
+        assert_eq!(
+            decode_request(malformed.as_bytes()),
+            Err(TowerDecodingError::MalformedRequest)
+        );
     }
     let mut mismatch = next;
     mismatch.idempotency_key = Some("2".to_owned());
-    assert_eq!(encode_request(&mismatch), Err(TowerDecodingError::MalformedRequest));
+    assert_eq!(
+        encode_request(&mismatch),
+        Err(TowerDecodingError::MalformedRequest)
+    );
 }
 
 #[cfg(unix)]
@@ -906,7 +985,11 @@ fn fence_request() -> TowerRequest {
 fn narrow_request() -> TowerRequest {
     use crate::action::consequence::delivery::persistent::requests::actor::FileNarrowBasis;
     let mut request = fence_request();
-    let ReadArguments::Fence { operation, expected } = request.arguments else {
+    let ReadArguments::Fence {
+        operation,
+        expected,
+    } = request.arguments
+    else {
         panic!("exact native fence fixture");
     };
     request.operation_id = format!("narrow-{operation}");
@@ -929,7 +1012,11 @@ fn narrow_request() -> TowerRequest {
 fn convene_request() -> TowerRequest {
     use crate::action::consequence::delivery::persistent::requests::actor::FileConveneBasis;
     let mut request = resolution_request();
-    let ReadArguments::Resolve { operation, expected } = request.arguments else {
+    let ReadArguments::Resolve {
+        operation,
+        expected,
+    } = request.arguments
+    else {
         panic!("exact native resolution fixture");
     };
     request.operation_id = format!("convene-{operation}");
@@ -1029,11 +1116,19 @@ fn native_fence_vector_preserves_full_width_identity_and_the_complete_predecesso
     let request = fence_request();
     assert_eq!(encode_request(&request).unwrap(), FENCE);
     round_trip(&request);
-    let full = FENCE.replace("5009", "18446744073709551615")
-        .replace("\"journal_revision\":\"9\"", "\"journal_revision\":\"18446744073709551615\"");
+    let full = FENCE.replace("5009", "18446744073709551615").replace(
+        "\"journal_revision\":\"9\"",
+        "\"journal_revision\":\"18446744073709551615\"",
+    );
     let parsed = decode_request(full.as_bytes()).unwrap();
     assert_eq!(encode_request(&parsed).unwrap(), full);
-    let ReadArguments::Fence { operation, expected } = parsed.arguments else { panic!("fence"); };
+    let ReadArguments::Fence {
+        operation,
+        expected,
+    } = parsed.arguments
+    else {
+        panic!("fence");
+    };
     assert_eq!(operation, u64::MAX);
     assert_eq!(expected.journal_revision, u64::MAX);
     assert_eq!(expected.authority_epoch, 0);
@@ -1047,7 +1142,10 @@ fn native_fence_requires_exact_scope_predecessor_key_and_canonical_numeric_synta
         FENCE.replace("\"operation\":\"5009\"", "\"operation\":\"05009\""),
         FENCE.replace("\"operation\":\"5009\"", "\"operation\":\"0\""),
         FENCE.replace("\"idempotency_key\":\"5009\"", "\"idempotency_key\":null"),
-        FENCE.replace("\"idempotency_key\":\"5009\"", "\"idempotency_key\":\"5010\""),
+        FENCE.replace(
+            "\"idempotency_key\":\"5009\"",
+            "\"idempotency_key\":\"5010\"",
+        ),
         FENCE.replace("fa://1/run/3@41", "fa://1/run/3"),
         FENCE.replace("fa://1/run/3@41", "fa://1/run/4@41"),
         FENCE.replace("fa://1/run/3@41", "fa://2/run/3@41"),
@@ -1055,12 +1153,21 @@ fn native_fence_requires_exact_scope_predecessor_key_and_canonical_numeric_synta
         FENCE.replace("\"principal\":\"2\"", "\"principal\":\"0\""),
         FENCE.replace("\"purpose\":\"effect\"", "\"purpose\":\"experiment\""),
         FENCE.replace("\"authority_epoch\":\"0\"", "\"authority_epoch\":\"00\""),
-        FENCE.replace("\"control_sequence\":\"7\"", "\"control_sequence\":\"7\",\"control_sequence\":\"7\""),
-        FENCE.replace("\"authority_epoch\":\"0\"", "\"authority_epoch\":\"0\",\"grant\":true"),
+        FENCE.replace(
+            "\"control_sequence\":\"7\"",
+            "\"control_sequence\":\"7\",\"control_sequence\":\"7\"",
+        ),
+        FENCE.replace(
+            "\"authority_epoch\":\"0\"",
+            "\"authority_epoch\":\"0\",\"grant\":true",
+        ),
     ] {
         assert!(decode_request(malformed.as_bytes()).is_err(), "{malformed}");
     }
     let mut missing = fence_request();
     missing.arguments = ReadArguments::None;
-    assert_eq!(encode_request(&missing), Err(TowerDecodingError::MalformedRequest));
+    assert_eq!(
+        encode_request(&missing),
+        Err(TowerDecodingError::MalformedRequest)
+    );
 }

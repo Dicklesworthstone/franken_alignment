@@ -44,8 +44,7 @@ pub(super) fn matches(value: &Json, request: &TowerRequest) -> bool {
     };
     if object.len() != fields.len() + 1
         || fields.iter().any(|name| !object.contains_key(*name))
-        || value.get("schema").and_then(Json::as_str)
-            != Some("fa.publication-hold-diagnosis/1")
+        || value.get("schema").and_then(Json::as_str) != Some("fa.publication-hold-diagnosis/1")
         || value.get("operation").and_then(Json::as_str) != Some("why-held")
         || value.get("scope").and_then(Json::as_str) != Some("recorded_publication_state")
         || value.get("request").and_then(decimal) != Some(expected[5])
@@ -53,9 +52,14 @@ pub(super) fn matches(value: &Json, request: &TowerRequest) -> bool {
         || value.get("current_eligibility").and_then(Json::as_str) != Some("not_observed")
         || value.get("blocker_completeness").and_then(Json::as_str)
             != Some("recorded_conditions_only")
-        || ["live_evidence_read", "clock_read", "effect_authority", "payload_disclosed"]
-            .iter()
-            .any(|name| value.get(name).and_then(Json::as_bool) != Some(false))
+        || [
+            "live_evidence_read",
+            "clock_read",
+            "effect_authority",
+            "payload_disclosed",
+        ]
+        .iter()
+        .any(|name| value.get(name).and_then(Json::as_bool) != Some(false))
     {
         return false;
     }
@@ -66,7 +70,10 @@ pub(super) fn matches(value: &Json, request: &TowerRequest) -> bool {
         .and_then(|address| address.strip_prefix(&registration_prefix))
         .and_then(decimal_text);
     if generation.is_none_or(|generation| generation == 0)
-        || request.address.generation.is_some_and(|expected| generation != Some(expected))
+        || request
+            .address
+            .generation
+            .is_some_and(|expected| generation != Some(expected))
     {
         return false;
     }
@@ -76,7 +83,9 @@ pub(super) fn matches(value: &Json, request: &TowerRequest) -> bool {
                 exact(knowledge, &["state", "basis", "value"])
                     && knowledge.get("basis").is_some_and(|basis| {
                         bound_basis(basis, &expected)
-                            && knowledge.get("value").is_some_and(|value| report(value, basis))
+                            && knowledge
+                                .get("value")
+                                .is_some_and(|value| report(value, basis))
                     })
             }
             Some("unknown") => unknown(knowledge),
@@ -134,7 +143,10 @@ pub(super) fn bound_basis(basis: &Json, expected: &[u64; 6]) -> bool {
         ],
     ) || basis.get("origin").and_then(Json::as_str) != Some("acknowledged_owner")
         || basis.get("request").and_then(decimal) != Some(expected[5])
-        || basis.get("attempt").and_then(decimal).is_none_or(|value| value == 0)
+        || basis
+            .get("attempt")
+            .and_then(decimal)
+            .is_none_or(|value| value == 0)
         || ["request_generation", "journal_revision", "control_sequence"]
             .iter()
             .any(|name| basis.get(name).and_then(decimal).is_none())
@@ -148,8 +160,17 @@ pub(super) fn bound_basis(basis: &Json, expected: &[u64; 6]) -> bool {
         return false;
     };
     let names = ["tenant", "principal", "run", "branch", "authority"];
-    exact(scope, &["tenant", "principal", "run", "branch", "authority", "purpose"])
-        && scope.get("purpose").and_then(Json::as_str) == Some("effect")
+    exact(
+        scope,
+        &[
+            "tenant",
+            "principal",
+            "run",
+            "branch",
+            "authority",
+            "purpose",
+        ],
+    ) && scope.get("purpose").and_then(Json::as_str) == Some("effect")
         && names
             .iter()
             .zip(expected)
@@ -159,7 +180,13 @@ pub(super) fn bound_basis(basis: &Json, expected: &[u64; 6]) -> bool {
 fn report(value: &Json, basis: &Json) -> bool {
     if !exact(
         value,
-        &["stage", "proposal_policy_epoch", "current_policy_epoch", "deadline", "predicates"],
+        &[
+            "stage",
+            "proposal_policy_epoch",
+            "current_policy_epoch",
+            "deadline",
+            "predicates",
+        ],
     ) {
         return false;
     }
@@ -168,7 +195,10 @@ fn report(value: &Json, basis: &Json) -> bool {
     };
     let dispatch_not_recorded = match stage {
         "proposed" | "prepared" | "reviewing" | "authorized" | "denied" | "cancelled" => true,
-        "dispatching" | "confirmed" | "unknown" | "confirmed_not_executed"
+        "dispatching"
+        | "confirmed"
+        | "unknown"
+        | "confirmed_not_executed"
         | "irrecoverably_unknown" => false,
         _ => return false,
     };

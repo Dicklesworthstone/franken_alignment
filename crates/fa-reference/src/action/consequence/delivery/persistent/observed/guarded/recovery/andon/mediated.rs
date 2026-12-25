@@ -1,15 +1,15 @@
 //! Sealed ordinary recovery retaining original topology and native evaluation.
 //! The same private engine executes each historical event only once.
-use super::{
-    Error, EvaluationProtocol, FileAndonRecoveryRequirements, FileGuardedRecovery,
-    FileGuardedRecoveryProgress, FileGuardedRecoveryStatus, FileHistoryAnchor, FileOversight,
-    FileOversightProfile, JournalError, Machine, RecoveryReserve, storage,
-};
 use super::super::super::{
     FileOversightRoles,
     mediated::{FileMediatedRoles, FileTopologyRequirement},
 };
 use super::super::mediated::ReconciledMediatedOwner;
+use super::{
+    Error, EvaluationProtocol, FileAndonRecoveryRequirements, FileGuardedRecovery,
+    FileGuardedRecoveryProgress, FileGuardedRecoveryStatus, FileHistoryAnchor, FileOversight,
+    FileOversightProfile, JournalError, Machine, RecoveryReserve, storage,
+};
 use crate::action::ElapsedTick;
 use crate::action::consequence::delivery::persistent::{
     observed::{driver::topology::checkpoint::TopologyCheckpoint, journal},
@@ -88,7 +88,10 @@ impl FileMediatedAndonRecovery {
 
     /// Pin existing reserve bytes before the first event; never add or refill it.
     pub fn require_recovery_reserve(self, expected: RecoveryReserve) -> Result<Self, JournalError> {
-        Ok(Self { inner: self.inner.require_recovery_reserve(expected)?, ..self })
+        Ok(Self {
+            inner: self.inner.require_recovery_reserve(expected)?,
+            ..self
+        })
     }
 
     /// Exact predecessors and native failure/unwind latches remain in force.
@@ -101,9 +104,10 @@ impl FileMediatedAndonRecovery {
         let expected = &self.expected;
         let topology = &self.topology;
         let protocol = &self.protocol;
-        self.inner.advance_checked_with(expected_events, max_events, Machine::apply, |run| {
-            check(run, expected, topology, protocol)
-        })
+        self.inner
+            .advance_checked_with(expected_events, max_events, Machine::apply, |run| {
+                check(run, expected, topology, protocol)
+            })
     }
 
     /// Bounded lookup on the completely verified original request book. No
@@ -125,8 +129,14 @@ impl FileMediatedAndonRecovery {
     /// One original recovery Fence withdraws old source certification, human
     /// keys and clock eligibility. Pending labels and all spent charges remain.
     pub fn finish(self) -> Result<(FileOversight, FileMediatedRoles), JournalError> {
-        let Self { inner, expected, topology, protocol } = self;
-        let (host, oversight) = inner.finish_checked(|run| check(run, &expected, &topology, &protocol))?;
+        let Self {
+            inner,
+            expected,
+            topology,
+            protocol,
+        } = self;
+        let (host, oversight) =
+            inner.finish_checked(|run| check(run, &expected, &topology, &protocol))?;
         let roles = FileMediatedRoles::provision(&host, oversight, false, true);
         Ok((host, roles))
     }
@@ -135,13 +145,23 @@ impl FileMediatedAndonRecovery {
     /// Unknown effects retain their charges and no effect is resent. Complete
     /// independent checks precede time, cleanup, persistence and fresh roles.
     pub fn finish_reconciled<F>(self, clock: F) -> Result<ReconciledMediatedOwner, JournalError>
-    where F: FnOnce() -> ElapsedTick {
-        let Self { inner, expected, topology, protocol } = self;
-        let recovered = inner.finish_reconciled_checked(clock, |run| {
-            check(run, &expected, &topology, &protocol)
-        })?;
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
+        let Self {
+            inner,
+            expected,
+            topology,
+            protocol,
+        } = self;
+        let recovered = inner
+            .finish_reconciled_checked(clock, |run| check(run, &expected, &topology, &protocol))?;
         let roles = FileMediatedRoles::provision(&recovered.owner, recovered.roles, false, true);
-        Ok(ReconciledMediatedOwner { owner: recovered.owner, roles, outcomes: recovered.outcomes })
+        Ok(ReconciledMediatedOwner {
+            owner: recovered.owner,
+            roles,
+            outcomes: recovered.outcomes,
+        })
     }
 
     /// Carry the exact independently retained source work through the SAME
@@ -153,24 +173,39 @@ impl FileMediatedAndonRecovery {
         saved: &TopologyCheckpoint,
         clock: F,
     ) -> Result<(ReconciledMediatedOwner, TopologyCheckpoint), JournalError>
-    where F: FnOnce() -> ElapsedTick {
-        let Self { inner, expected, topology, protocol } = self;
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
+        let Self {
+            inner,
+            expected,
+            topology,
+            protocol,
+        } = self;
         let mut prepared = None;
         let recovered = inner.finish_reconciled_history_checked(clock, |run| {
             check(run, &expected, &topology, &protocol)?;
             prepared = Some(saved.prepare_reconciled_start(
-                &run.profile, run.store.identity(), &run.events,
+                &run.profile,
+                run.store.identity(),
+                &run.events,
                 &run.machine.snapshot(run.events.len()),
             )?);
             Ok(())
         })?;
-        let saved = prepared.expect("complete original checkpoint preflight")
+        let saved = prepared
+            .expect("complete original checkpoint preflight")
             .acknowledge_reconciled(recovered.anchor, &recovered.owner);
         let oversight = FileOversightRoles::provision(&recovered.owner, recovered.human);
         let roles = FileMediatedRoles::provision(&recovered.owner, oversight, false, true);
-        Ok((ReconciledMediatedOwner {
-            owner: recovered.owner, roles, outcomes: recovered.outcomes,
-        }, saved))
+        Ok((
+            ReconciledMediatedOwner {
+                owner: recovered.owner,
+                roles,
+                outcomes: recovered.outcomes,
+            },
+            saved,
+        ))
     }
 
     /// Keep authenticated Stop available after complete verification without an
@@ -181,17 +216,24 @@ impl FileMediatedAndonRecovery {
     pub fn into_recovery_stop(
         self,
         operation: u64,
-    ) -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError> {
+    ) -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError>{
         use crate::action::consequence::delivery::persistent::observed::{
             BaseEvent, Event,
             reviewer::{client::ReviewerExpectation, peer::control::FileRecoveryStop},
         };
-        let Self { inner, expected, topology, protocol } = self;
-        let request = inner.stop_request_checked(operation, |run| {
-            check(run, &expected, &topology, &protocol)
-        })?;
-        if !inner.events.iter().any(|event| matches!(event,
-            Event::Core(BaseEvent::ReserveRecovery(_)))) {
+        let Self {
+            inner,
+            expected,
+            topology,
+            protocol,
+        } = self;
+        let request = inner
+            .stop_request_checked(operation, |run| check(run, &expected, &topology, &protocol))?;
+        if !inner
+            .events
+            .iter()
+            .any(|event| matches!(event, Event::Core(BaseEvent::ReserveRecovery(_))))
+        {
             return Err(Error::Incomplete.into());
         }
         let audience = ReviewerExpectation {
@@ -199,9 +241,8 @@ impl FileMediatedAndonRecovery {
             scope: inner.profile.delivery.scope,
             clock_domain: inner.profile.delivery.clock_domain,
         };
-        let recovery = inner.into_terminal_checked(|run| {
-            check(run, &expected, &topology, &protocol)
-        })?;
+        let recovery =
+            inner.into_terminal_checked(|run| check(run, &expected, &topology, &protocol))?;
         Ok(FileRecoveryStop::from_verified(recovery, audience, request))
     }
 }
@@ -213,7 +254,12 @@ fn check(
     protocol: &EvaluationProtocol,
 ) -> Result<(), Error> {
     expected.check_replayed_with_topology(
-        &run.profile, &run.machine, &run.events, protocol, None, Some(topology),
+        &run.profile,
+        &run.machine,
+        &run.events,
+        protocol,
+        None,
+        Some(topology),
     )
 }
 

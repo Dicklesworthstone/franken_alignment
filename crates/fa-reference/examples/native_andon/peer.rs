@@ -94,7 +94,14 @@ pub(super) fn serve(
     peer_path: &Path,
     out: &mut impl Write,
 ) -> Result<(), String> {
-    serve_selected(config_path, settings_path, recovery_path, peer_path, None, out)
+    serve_selected(
+        config_path,
+        settings_path,
+        recovery_path,
+        peer_path,
+        None,
+        out,
+    )
 }
 
 pub(super) fn serve_selected(
@@ -126,10 +133,19 @@ pub(super) fn serve_selected(
             Duration::from_millis(peer.poll_ms).min(wall.saturating_sub(started.elapsed())),
         )
     };
-    let topology = topology_path.map(|path| super::topology::Selection::admit(
-        &config, &settings, recovery_path, path, true,
-        &[config_path, settings_path, recovery_path, peer_path], &mut checkpoint,
-    )).transpose()?;
+    let topology = topology_path
+        .map(|path| {
+            super::topology::Selection::admit(
+                &config,
+                &settings,
+                recovery_path,
+                path,
+                true,
+                &[config_path, settings_path, recovery_path, peer_path],
+                &mut checkpoint,
+            )
+        })
+        .transpose()?;
     if let Some(selected) = &topology {
         selected.check_socket(&peer.socket, &config.store)?;
     }
@@ -168,12 +184,21 @@ pub(super) fn serve_selected(
                         let mut response = transport::Output::default();
                         let result = match &topology {
                             Some(selected) => selected.assess(
-                                &config, &settings, request.mutation(), &mut checkpoint,
-                                &mut mutations::clock, &mut response,
+                                &config,
+                                &settings,
+                                request.mutation(),
+                                &mut checkpoint,
+                                &mut mutations::clock,
+                                &mut response,
                             ),
                             None => mutations::run(
-                                &config, &settings, recovery_path, request.mutation(),
-                                &mut checkpoint, &mut mutations::clock, &mut response,
+                                &config,
+                                &settings,
+                                recovery_path,
+                                request.mutation(),
+                                &mut checkpoint,
+                                &mut mutations::clock,
+                                &mut response,
                             ),
                         };
                         let delivered = receipt::capture(&request, &response.0, result.is_ok())

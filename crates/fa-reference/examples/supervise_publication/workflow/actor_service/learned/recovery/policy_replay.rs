@@ -119,7 +119,9 @@ pub(in super::super) fn command_with_elapsed(
         format!("learned policy replay output failed: {error}; no authority or effect was changed")
     })?;
     output.flush().map_err(|error| {
-        format!("learned policy replay output flush failed: {error}; no authority or effect was changed")
+        format!(
+            "learned policy replay output flush failed: {error}; no authority or effect was changed"
+        )
     })
 }
 
@@ -145,7 +147,10 @@ pub(in super::super) fn read_with_elapsed(
     elapsed: &mut impl FnMut() -> Duration,
 ) -> Result<(FileDeliverySnapshot, PolicyReplayReport), String> {
     if loaded.recovery_anchor.is_none() || loaded.anchor_output.is_some() {
-        return Err("learned policy replay requires an independent input history anchor without retention".into());
+        return Err(
+            "learned policy replay requires an independent input history anchor without retention"
+                .into(),
+        );
     }
     if topology::history(loaded)?.is_some_and(|history| history.checkpoint().is_none()) {
         return Err("learned policy replay requires an exact v2 topology-source checkpoint".into());

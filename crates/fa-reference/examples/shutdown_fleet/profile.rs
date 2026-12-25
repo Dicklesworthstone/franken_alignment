@@ -1,18 +1,27 @@
 //! Closed independent roster/custody configuration. No live-domain intake here.
+use super::{LearnedLoader, LearnedTopologyPaths};
 use crate::config::{CLOCK_DOMAIN, CONFIG_BYTES, Config};
+pub(super) use archive::export_plan;
+use fa_reference::action::consequence::delivery::persistent::observed::shutdown::coordinator::FileShutdownLearnedMember;
+use fa_reference::action::consequence::delivery::persistent::observed::{
+    guarded::anchored::{FileHistoryAnchor, MAX_HISTORY_ANCHOR_BYTES},
+    shutdown::{
+        FileShutdownDomain, FileShutdownMember, FileShutdownPlan, MAX_SHUTDOWN_ATTEMPTS,
+        MAX_SHUTDOWN_DOMAINS, MAX_SHUTDOWN_HEAD_BYTES,
+    },
+};
 use fa_reference::action::consequence::delivery::persistent::{
     MAX_JOURNAL_BYTES, MAX_JOURNAL_EVENTS,
 };
 use fa_reference::strict_json::{self, Json, Limits};
-use fa_reference::action::consequence::delivery::persistent::observed::{
-    guarded::anchored::{FileHistoryAnchor, MAX_HISTORY_ANCHOR_BYTES},
-    shutdown::{FileShutdownDomain, FileShutdownMember, FileShutdownPlan,
-        MAX_SHUTDOWN_ATTEMPTS, MAX_SHUTDOWN_DOMAINS, MAX_SHUTDOWN_HEAD_BYTES}};
-use fa_reference::action::consequence::delivery::persistent::observed::shutdown::coordinator::FileShutdownLearnedMember;
-use super::{LearnedLoader, LearnedTopologyPaths};
-pub(super) use archive::export_plan;
-use std::{collections::BTreeMap, fs::{self, File}, io::{Cursor, Read},
-    os::unix::fs::{MetadataExt, PermissionsExt}, path::{Component, Path, PathBuf}, time::Duration};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File},
+    io::{Cursor, Read},
+    os::unix::fs::{MetadataExt, PermissionsExt},
+    path::{Component, Path, PathBuf},
+    time::Duration,
+};
 
 #[path = "profile/archive.rs"]
 mod archive;
@@ -23,7 +32,10 @@ const MANIFEST_BYTES: usize = 256 * 1024;
 const INPUT_BYTES: usize = 128 * 1024 * 1024;
 const ANCHOR_OVERHEAD: usize = MAX_HISTORY_ANCHOR_BYTES - MAX_JOURNAL_BYTES;
 struct Member {
-    id: u64, config: PathBuf, anchor: Option<PathBuf>, learned_recipe: Option<PathBuf>,
+    id: u64,
+    config: PathBuf,
+    anchor: Option<PathBuf>,
+    learned_recipe: Option<PathBuf>,
     topology: Option<LearnedTopologyPaths>,
 }
 pub(super) struct Spec {
@@ -41,7 +53,8 @@ pub(super) struct Spec {
     plan_archive: Option<PathBuf>,
 }
 pub(super) struct Prepared {
-    pub spec: Spec, pub plan: FileShutdownPlan,
+    pub spec: Spec,
+    pub plan: FileShutdownPlan,
     pub learned: Vec<FileShutdownLearnedMember>,
     remaining_input_bytes: usize,
 }
@@ -66,11 +79,18 @@ impl Spec {
         let (version, plan_archive) = match f.text("schema_version")?.as_str() {
             "fa.shutdown-fleet/1" => (1, None),
             "fa.shutdown-fleet/2" => (2, Some(path(f.text("plan_archive")?)?)),
-            "fa.shutdown-fleet/3" => (3, match f.take("plan_archive")? {
-                Json::Null => None,
-                Json::String(value) => Some(path(value)?),
-                _ => return Err("v3 plan_archive must be null or an absolute archive path".into()),
-            }),
+            "fa.shutdown-fleet/3" => (
+                3,
+                match f.take("plan_archive")? {
+                    Json::Null => None,
+                    Json::String(value) => Some(path(value)?),
+                    _ => {
+                        return Err(
+                            "v3 plan_archive must be null or an absolute archive path".into()
+                        );
+                    }
+                },
+            ),
             _ => return Err("unknown fleet profile".into()),
         };
         let operation = f.id("operation")?;
@@ -94,15 +114,22 @@ impl Spec {
         let mut members = Vec::<Member>::new();
         for item in raw {
             let mut m = Fields::new(item)?;
-            let id = m.id("id")?; let config = path(m.text("config")?)?;
-            let anchor = if plan_archive.is_none() { Some(path(m.text("history_anchor")?)?) } else { None };
+            let id = m.id("id")?;
+            let config = path(m.text("config")?)?;
+            let anchor = if plan_archive.is_none() {
+                Some(path(m.text("history_anchor")?)?)
+            } else {
+                None
+            };
             let learned_recipe = if version == 3 {
                 match m.0.remove("learned_recipe") {
                     None => None,
                     Some(Json::String(value)) => Some(path(value)?),
                     Some(_) => return Err("learned_recipe must be an absolute recipe path".into()),
                 }
-            } else { None };
+            } else {
+                None
+            };
             let topology = if version == 3 {
                 match (m.0.remove("topology_profile"), m.0.remove("topology_history_anchor")) {
                     (None, None) => None,
@@ -114,7 +141,9 @@ impl Spec {
                     }
                     _ => return Err("topology_profile and topology_history_anchor must be paired absolute paths".into()),
                 }
-            } else { None };
+            } else {
+                None
+            };
             m.end()?;
             if id == 0
                 || members.iter().any(|m| {
@@ -127,7 +156,13 @@ impl Spec {
             {
                 return Err("duplicate or zero fleet member identity/custody".into());
             }
-            members.push(Member { id, config, anchor, learned_recipe, topology });
+            members.push(Member {
+                id,
+                config,
+                anchor,
+                learned_recipe,
+                topology,
+            });
         }
         f.end()?;
         if visits < members.len() {
@@ -149,14 +184,20 @@ impl Spec {
         })
     }
 
-    pub fn prepare(self, manifest: &Path, check: &mut impl FnMut() -> Result<(), String>) -> Result<Prepared, String> {
+    pub fn prepare(
+        self,
+        manifest: &Path,
+        check: &mut impl FnMut() -> Result<(), String>,
+    ) -> Result<Prepared, String> {
         self.prepare_with_learned(manifest, check, &mut super::unavailable_learned)
     }
 
-    pub fn prepare_with_learned(self, manifest: &Path,
-        check: &mut impl FnMut() -> Result<(), String>, loader: &mut LearnedLoader<'_>)
-        -> Result<Prepared, String>
-    {
+    pub fn prepare_with_learned(
+        self,
+        manifest: &Path,
+        check: &mut impl FnMut() -> Result<(), String>,
+        loader: &mut LearnedLoader<'_>,
+    ) -> Result<Prepared, String> {
         check()?;
         // Require the canonical existing parent spelling, so a symlinked parent
         // cannot place this writable coordinator inside an input authority store.
@@ -186,9 +227,16 @@ impl Spec {
                 // original functional grade. Its independent recipe and anchor
                 // remain required, and native replay must finish before Stop.
                 #[cfg(target_os = "linux")]
-                { Config::decode_learned_recovery(&bytes)? }
+                {
+                    Config::decode_learned_recovery(&bytes)?
+                }
                 #[cfg(not(target_os = "linux"))]
-                { return Err("learned fleet members require the Linux operator profile; no fallback".into()); }
+                {
+                    return Err(
+                        "learned fleet members require the Linux operator profile; no fallback"
+                            .into(),
+                    );
+                }
             } else {
                 Config::decode(&bytes)?
             };
@@ -240,16 +288,33 @@ impl Spec {
         for (member, config) in self.members.iter().zip(&configurations) {
             let inputs = if let Some(recipe) = member.learned_recipe.as_deref() {
                 check()?;
-                let inputs = loader(config, recipe, member.topology.as_ref(), &mut remaining, &excluded, check)?;
+                let inputs = loader(
+                    config,
+                    recipe,
+                    member.topology.as_ref(),
+                    &mut remaining,
+                    &excluded,
+                    check,
+                )?;
                 check()?;
                 Some(inputs)
-            } else { None };
-            learned.push(FileShutdownLearnedMember { domain: member.id, inputs });
+            } else {
+                None
+            };
+            learned.push(FileShutdownLearnedMember {
+                domain: member.id,
+                inputs,
+            });
         }
         learned.sort_by_key(|member| member.domain);
         if let Some(archive) = &self.plan_archive {
             let plan = archive::load(&self, archive, configurations, &mut remaining, check)?;
-            return Ok(Prepared { spec: self, plan, learned, remaining_input_bytes: remaining });
+            return Ok(Prepared {
+                spec: self,
+                plan,
+                learned,
+                remaining_input_bytes: remaining,
+            });
         }
         let mut domains = Vec::new();
         let mut retained = 0_usize;
@@ -294,7 +359,12 @@ impl Spec {
         let plan = FileShutdownPlan::new(self.operation, domains, self.visits, self.head_bytes)
             .map_err(err)?;
         check()?;
-        Ok(Prepared { spec: self, plan, learned, remaining_input_bytes: remaining })
+        Ok(Prepared {
+            spec: self,
+            plan,
+            learned,
+            remaining_input_bytes: remaining,
+        })
     }
 }
 

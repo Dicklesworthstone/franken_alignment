@@ -438,8 +438,13 @@ fn recent_suffix_and_live_only_follow_observe_each_new_event_once() {
         let mut output = Vec::new();
         crate::command_with_output(selected, &mut output).unwrap();
         server.join().unwrap();
-        assert_eq!(output.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()).count(),
-            if count == 0 { 2 } else { 3 });
+        assert_eq!(
+            output
+                .split(|byte| *byte == b'\n')
+                .filter(|line| !line.is_empty())
+                .count(),
+            if count == 0 { 2 } else { 3 }
+        );
     }
 }
 
@@ -452,7 +457,10 @@ fn recent_selector_refuses_a_valid_but_differently_sized_suffix_before_output() 
         let mut fixture = Fixture::new(5, 4, 2);
         let mut socket = bounded_socket(&listener);
         let mut document = decode_request(&read_document(&mut socket)).unwrap();
-        assert_eq!(document.arguments, ReadArguments::JournalTailRecent { last_events: 2 });
+        assert_eq!(
+            document.arguments,
+            ReadArguments::JournalTailRecent { last_events: 2 }
+        );
         document.arguments = ReadArguments::JournalTail { after_revision: 1 };
         let other = fixture.reply(encode_request(&document).unwrap().as_bytes());
         send(&mut socket, &other);

@@ -130,7 +130,12 @@ impl Store {
         }
         Self::locked(root, directory, file, false)
     }
-    fn locked(root: PathBuf, directory: File, file: File, creating: bool) -> Result<Self, JournalError> {
+    fn locked(
+        root: PathBuf,
+        directory: File,
+        file: File,
+        creating: bool,
+    ) -> Result<Self, JournalError> {
         match file.try_lock() {
             Ok(()) => {
                 let canonical = if creating {
@@ -139,7 +144,11 @@ impl Store {
                     let path = root.join(CANONICAL);
                     match regular(&path, JournalIo::Read) {
                         Ok(_) => Some(io_result(File::open(path), JournalIo::Read, false)?),
-                        Err(JournalError::Io(failure)) if failure.kind == io::ErrorKind::NotFound => None,
+                        Err(JournalError::Io(failure))
+                            if failure.kind == io::ErrorKind::NotFound =>
+                        {
+                            None
+                        }
                         Err(error) => return Err(error),
                     }
                 };
@@ -262,11 +271,7 @@ impl Store {
                     return Err(JournalError::InvalidFile);
                 }
                 io_result(fs::remove_file(pending), JournalIo::Cleanup, false)?;
-                io_result(
-                    self.directory.sync_all(),
-                    JournalIo::DirectorySync,
-                    false,
-                )?;
+                io_result(self.directory.sync_all(), JournalIo::DirectorySync, false)?;
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(failed(JournalIo::Cleanup, error, false)),
@@ -283,7 +288,12 @@ fn changed(operation: JournalIo, visible: bool) -> JournalError {
     failed(operation, io::ErrorKind::InvalidData.into(), visible)
 }
 
-fn check_named(path: &Path, file: &File, operation: JournalIo, visible: bool) -> Result<(), JournalError> {
+fn check_named(
+    path: &Path,
+    file: &File,
+    operation: JournalIo,
+    visible: bool,
+) -> Result<(), JournalError> {
     let named = io_result(fs::symlink_metadata(path), operation, visible)?;
     let held = io_result(file.metadata(), operation, visible)?;
     if !same_file(&named, &held) || named.file_type().is_symlink() {

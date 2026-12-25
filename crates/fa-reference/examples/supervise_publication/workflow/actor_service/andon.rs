@@ -2,7 +2,9 @@
 //! One original owner spans the finite request schedule and independent evaluator.
 #[path = "andon/history.rs"]
 mod history;
-pub(super) use history::{serve as serve_history, serve_with_topology as serve_history_with_topology};
+pub(super) use history::{
+    serve as serve_history, serve_with_topology as serve_history_with_topology,
+};
 #[path = "andon/topology.rs"]
 mod topology;
 pub(super) use topology::Selection as TopologySelection;
@@ -16,10 +18,7 @@ use crate::recover_stop::guarded::{CreationOutput, Custody, SubmitProfile};
 use crate::workflow::{continuation::guarded, control::Control};
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::{
     FileGuardSet,
-    evaluation::{
-        FileEvaluatedOversightRoles,
-        andon::FileAndonRecovery,
-    },
+    evaluation::{FileEvaluatedOversightRoles, andon::FileAndonRecovery},
     recovery::FileGuardedRecoveryStatus,
 };
 use fa_reference::action::consequence::delivery::publication_gate::PublicationLimits;
@@ -92,7 +91,15 @@ pub(super) fn serve_with_topology<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
-    serve_selected(config, actor, reviewer, publication, selected, Some(topology), time)
+    serve_selected(
+        config,
+        actor,
+        reviewer,
+        publication,
+        selected,
+        Some(topology),
+        time,
+    )
 }
 
 fn serve_selected<F>(
@@ -196,7 +203,8 @@ where
         );
     }
     custody_paths.push(history_output);
-    let topology_output = topology.as_ref()
+    let topology_output = topology
+        .as_ref()
         .map(|topology| topology.admit_output(&config, &custody_paths))
         .transpose()?;
     custody_paths.extend(topology_output.as_ref().map(|output| output.path()));
@@ -268,11 +276,29 @@ where
     let mut control = Control::new(&config, actor.request, Some(reviewer))?;
     if let Some(topology) = topology {
         return topology::serve(
-            config, actor, reviewer, publication,
-            Selection { settings, mode, requests, generation, operator, governor, evaluator,
-                prechecks, inputs },
-            topology, creation, recovery, topology_output.expect("selected source output admitted"),
-            socket, control, deadline, time,
+            config,
+            actor,
+            reviewer,
+            publication,
+            Selection {
+                settings,
+                mode,
+                requests,
+                generation,
+                operator,
+                governor,
+                evaluator,
+                prechecks,
+                inputs,
+            },
+            topology,
+            creation,
+            recovery,
+            topology_output.expect("selected source output admitted"),
+            socket,
+            control,
+            deadline,
+            time,
         );
     }
     let (host, roles, retention, owner_start) = match mode {

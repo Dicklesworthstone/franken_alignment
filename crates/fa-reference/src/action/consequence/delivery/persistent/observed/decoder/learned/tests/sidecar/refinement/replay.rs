@@ -109,7 +109,10 @@ fn opted_in_refinement_audit_retains_the_original_archive_without_applying_it() 
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
     }
     let rich = host.current_learned_sidecar(&handle).unwrap().clone();
-    assert!(host.authorize(host.revision(), 1, &rich, snapshot()).is_err());
+    assert!(
+        host.authorize(host.revision(), 1, &rich, snapshot())
+            .is_err()
+    );
     assert_eq!(host.inspect().executions, 0);
 }
 
@@ -143,12 +146,22 @@ fn refined_round_stays_distinct_from_the_later_applied_round_and_actual_effect()
         .unwrap();
     let revision = host.revision();
     let human = reviewer.approve(&mut host, revision, &request).unwrap();
-    host.dispatch(host.revision(), &automatic, &human, &action, &rich, snapshot())
-        .unwrap();
+    host.dispatch(
+        host.revision(),
+        &automatic,
+        &human,
+        &action,
+        &rich,
+        snapshot(),
+    )
+    .unwrap();
     let publication = host
         .publish_checked(host.revision(), 1, Some(&rich), snapshot(), ElapsedTick(2))
         .unwrap();
-    assert!(matches!(publication.outcome, EndpointOutcome::Executed { .. }));
+    assert!(matches!(
+        publication.outcome,
+        EndpointOutcome::Executed { .. }
+    ));
     host.reconcile(host.revision(), 1).unwrap();
     let before = host.inspect();
     let numerical = host.learned_generation_inspection().unwrap();
@@ -169,7 +182,10 @@ fn refined_round_stays_distinct_from_the_later_applied_round_and_actual_effect()
     assert!(!current.effect().selected_review_dispatched());
     let dispatch = current.effect().dispatch().unwrap();
     assert_eq!(dispatch.authorization().round(), 102);
-    assert_eq!(current.effect().outcome().unwrap().outcome(), publication.outcome);
+    assert_eq!(
+        current.effect().outcome().unwrap().outcome(),
+        publication.outcome
+    );
     assert!(current.effect().reconciliation().is_some());
 
     let applied_anchor = host.history_anchor().unwrap();
@@ -274,7 +290,11 @@ fn refined_audit_requires_the_exact_recipe_and_an_anchor_covering_completion() {
 
     assert_eq!(
         FileOversight::begin_read_review_replay_anchored_with_learned_generation(
-            root.store(), &profile(), &generation, 101, &before_finish
+            root.store(),
+            &profile(),
+            &generation,
+            101,
+            &before_finish
         )
         .unwrap_err(),
         JournalError::Contract(Error::Incomplete)
@@ -282,7 +302,11 @@ fn refined_audit_requires_the_exact_recipe_and_an_anchor_covering_completion() {
     let wrong = config(false, 3).with_required_sidecar().unwrap();
     assert_eq!(
         FileOversight::begin_read_review_replay_anchored_with_learned_generation(
-            root.store(), &profile(), &wrong, 101, &anchor
+            root.store(),
+            &profile(),
+            &wrong,
+            101,
+            &anchor
         )
         .unwrap_err(),
         JournalError::Contract(Error::Binding)
@@ -300,7 +324,11 @@ fn refined_audit_requires_the_exact_recipe_and_an_anchor_covering_completion() {
     assert_eq!(second.revision(), host.revision());
     assert_eq!(
         FileOversight::begin_read_review_replay_anchored_with_learned_generation(
-            other.store(), &profile(), &generation, 101, &anchor
+            other.store(),
+            &profile(),
+            &generation,
+            101,
+            &anchor
         )
         .unwrap_err(),
         JournalError::Contract(Error::Binding)
@@ -315,7 +343,11 @@ fn refined_audit_requires_the_exact_recipe_and_an_anchor_covering_completion() {
     std::fs::write(&path, &older).unwrap();
     assert_eq!(
         FileOversight::begin_read_review_replay_anchored_with_learned_generation(
-            root.store(), &profile(), &generation, 101, &anchor
+            root.store(),
+            &profile(),
+            &generation,
+            101,
+            &anchor
         )
         .unwrap_err(),
         JournalError::Contract(Error::Stale)
@@ -356,9 +388,15 @@ fn a_valid_refinement_anchor_never_excuses_an_unverified_or_invalid_suffix() {
     let failure = cursor.advance(events.len() - 1, 1).unwrap_err();
     assert_eq!(failure, JournalError::Contract(Error::Missing));
     assert_eq!(cursor.advance(events.len() - 1, 1).unwrap_err(), failure);
-    assert_eq!(cursor.finish_completion_with_effects().unwrap_err(), failure);
+    assert_eq!(
+        cursor.finish_completion_with_effects().unwrap_err(),
+        failure
+    );
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
-    assert_eq!(std::fs::read(&pending).unwrap(), b"unacknowledged audit staging");
+    assert_eq!(
+        std::fs::read(&pending).unwrap(),
+        b"unacknowledged audit staging"
+    );
 }
 
 #[test]
@@ -392,7 +430,11 @@ fn a_well_framed_corrupt_refinement_witness_cannot_produce_a_completion_report()
 
     assert_eq!(
         FileOversight::begin_read_review_replay_anchored_with_learned_generation(
-            root.store(), &profile(), &generation, 101, &anchor
+            root.store(),
+            &profile(),
+            &generation,
+            101,
+            &anchor
         )
         .unwrap_err(),
         JournalError::Contract(Error::Binding)
@@ -400,7 +442,10 @@ fn a_well_framed_corrupt_refinement_witness_cannot_produce_a_completion_report()
     // Even deliberately selecting the unanchored historical API cannot treat
     // valid framing as numerical or completed-review proof.
     let mut cursor = FileOversight::begin_read_review_replay_with_learned_generation(
-        root.store(), &profile(), &generation, 101
+        root.store(),
+        &profile(),
+        &generation,
+        101,
     )
     .unwrap()
     .include_refinements()
@@ -444,7 +489,10 @@ fn cancelling_refinement_replay_at_every_cut_never_changes_live_work_or_storage(
         assert_eq!(host.inspect(), before);
         assert_eq!(host.learned_generation_inspection().unwrap(), numerical);
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
-        assert_eq!(std::fs::read(&pending).unwrap(), b"retain unrelated staging");
+        assert_eq!(
+            std::fs::read(&pending).unwrap(),
+            b"retain unrelated staging"
+        );
     }
     assert!(matches!(
         audit(read(&root, &generation, 101, &anchor), 3).review(),
@@ -475,13 +523,19 @@ fn replacement_faults_preserve_acknowledged_vs_visible_refinement_history() {
         assert!(matches!(error, JournalError::Io(ref failure) if failure.operation == barrier));
         assert_eq!(host.inspect(), before);
         assert_eq!(handle.input_revision(), 1);
-        assert_eq!(host.begin_review_replay(101).unwrap_err(), JournalError::Unavailable);
+        assert_eq!(
+            host.begin_review_replay(101).unwrap_err(),
+            JournalError::Unavailable
+        );
         let path = root.store().join(storage::CANONICAL);
         let bytes = std::fs::read(&path).unwrap();
         let pending = root.store().join("delivery.pending");
         let staged = std::fs::read(&pending).ok();
         let disk = FileOversight::begin_read_review_replay_with_learned_generation(
-            root.store(), &profile(), &generation, 101
+            root.store(),
+            &profile(),
+            &generation,
+            101,
         );
         if barrier == JournalIo::DirectorySync {
             // A visible replacement is complete historical data; the poisoned
@@ -491,8 +545,14 @@ fn replacement_faults_preserve_acknowledged_vs_visible_refinement_history() {
                 panic!("visible original refinement");
             };
             assert_eq!(refined.input_revision(), 2);
-            assert_eq!(report.review().completed_snapshot().revision, before.revision + 1);
-            assert_eq!(report.review().archive().policy.abstained, ["reviewer".to_owned()]);
+            assert_eq!(
+                report.review().completed_snapshot().revision,
+                before.revision + 1
+            );
+            assert_eq!(
+                report.review().archive().policy.abstained,
+                ["reviewer".to_owned()]
+            );
             assert!(!report.effect().selected_review_dispatched());
             assert!(report.effect().dispatch().is_none());
         } else {

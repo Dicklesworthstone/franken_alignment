@@ -10,7 +10,6 @@ use fa_reference::action::consequence::delivery::persistent::{
     governance::PolicyUpdate,
     observed::{
         credential::{FILE_OVERSIGHT_CREDENTIAL_PROFILE, FileCredentialPolicy},
-        source::FileSourcePolicy,
         guarded::{
             FileCredentialEpoch, FileCredentialRegistration,
             investigation::FileProposalInvestigation,
@@ -21,6 +20,7 @@ use fa_reference::action::consequence::delivery::persistent::{
                 owned::{FileOwnedPredictiveRecovery, FileOwnedPredictiveRequirements},
             },
         },
+        source::FileSourcePolicy,
     },
 };
 use fa_reference::action::consequence::experiment::{
@@ -734,10 +734,16 @@ fn registration_is_before_replay_once_only_and_partial_drop_has_no_storage_effec
 // This stream recipe reads the supplied snapshot and has no registered file
 // source. Claiming a valid but absent file-source policy must refuse recovery.
 fn unregistered_source(history: &DeniedHistory) -> FileSourcePolicy {
-    use fa_reference::action::consequence::oversight::policy_state::{StateFreshness, StateLimits, StateSource};
+    use fa_reference::action::consequence::oversight::policy_state::{
+        StateFreshness, StateLimits, StateSource,
+    };
     assert!(history.expected.oversight.guards.source.is_none());
     FileSourcePolicy {
-        source: StateSource { scope: history.profile.delivery.scope, source: 901, generation: 1 },
+        source: StateSource {
+            scope: history.profile.delivery.scope,
+            source: 901,
+            generation: 1,
+        },
         freshness: StateFreshness::new(20).unwrap(),
         limits: StateLimits::default(),
     }

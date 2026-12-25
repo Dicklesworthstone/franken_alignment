@@ -470,7 +470,14 @@ fn linked_rows_across_pages_cannot_exceed_retained_requests_at_the_cut() {
     let (response, first) = checked(&mut fixture, &linked_request(1, None));
     let cursor = linked_page(&response).continuation().unwrap().id();
     let (_, last) = checked(&mut fixture, &linked_request(2, Some(cursor)));
-    let retained = ["result", "value", "knowledge", "value", "summary", "retained_requests"];
+    let retained = [
+        "result",
+        "value",
+        "knowledge",
+        "value",
+        "summary",
+        "retained_requests",
+    ];
     let mut fewer = first.clone();
     *at_mut(&mut fewer, &retained) = Json::String("16".into());
     let mut capture = linked_capture(2);

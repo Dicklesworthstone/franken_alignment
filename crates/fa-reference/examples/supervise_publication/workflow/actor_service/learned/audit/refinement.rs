@@ -3,9 +3,7 @@
 use super::{FileReviewReplayProgress, Predicate, Report};
 use fa_reference::action::consequence::{
     activation::tensor::kv::experiment::KvSide,
-    delivery::persistent::observed::replay::{
-        FileRefinedReviewReplay, ReviewEffectAudit,
-    },
+    delivery::persistent::observed::replay::{FileRefinedReviewReplay, ReviewEffectAudit},
 };
 use std::fmt::{self, Write as _};
 

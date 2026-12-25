@@ -1,12 +1,17 @@
 //! Explicit recovery of an acknowledged reset intent before the recovery fence.
 //! Only the original command, original reset and original canonical cut are used.
-use super::{BaseEvent, Event, FileHumanReviewer, FileLearnedRecovery, FileLearnedRecoveryStatus,
-    FileOversight, JournalError, journal};
-use super::super::{DecoderEvent, LearnedEvent, checkpoint::{CheckpointEvent, FileLearnedResetIntent}};
+use super::super::{
+    DecoderEvent, LearnedEvent,
+    checkpoint::{CheckpointEvent, FileLearnedResetIntent},
+};
+use super::{
+    BaseEvent, Event, FileHumanReviewer, FileLearnedRecovery, FileLearnedRecoveryStatus,
+    FileOversight, JournalError, journal,
+};
+use crate::Error;
+use crate::action::consequence::activation::tensor::kv::decoder::monitoring::restart::KvRestartBudget;
 use crate::action::consequence::delivery::persistent::JournalCapacity;
 use crate::action::consequence::delivery::persistent::observed::containment::FileResetRequest;
-use crate::action::consequence::activation::tensor::kv::decoder::monitoring::restart::KvRestartBudget;
-use crate::Error;
 use std::rc::Rc;
 
 impl FileLearnedResetIntent {
@@ -94,19 +99,23 @@ impl FileLearnedRecovery {
     ///     let _ = recovery.finish();
     /// }
     /// ```
-    pub fn finish_pending_stream_reset(self, expected: &FileLearnedResetIntent,
-        first_incident_sequence: u64) -> Result<(FileOversight, FileHumanReviewer), JournalError>
-    {
-        self.prepare_pending_stream_reset(expected, first_incident_sequence)?.finish()
+    pub fn finish_pending_stream_reset(
+        self,
+        expected: &FileLearnedResetIntent,
+        first_incident_sequence: u64,
+    ) -> Result<(FileOversight, FileHumanReviewer), JournalError> {
+        self.prepare_pending_stream_reset(expected, first_incident_sequence)?
+            .finish()
     }
 
     // Guarded wrappers check their complete independently selected contracts
     // both before and after this consuming preparation. No role or mutable
     // partially reconstructed machine is made available to those callers.
-    pub(in super::super::super::super) fn prepare_pending_stream_reset(mut self,
-        expected: &FileLearnedResetIntent, first_incident_sequence: u64)
-        -> Result<Self, JournalError>
-    {
+    pub(in super::super::super::super) fn prepare_pending_stream_reset(
+        mut self,
+        expected: &FileLearnedResetIntent,
+        first_incident_sequence: u64,
+    ) -> Result<Self, JournalError> {
         match self.status {
             FileLearnedRecoveryStatus::Ready => {}
             FileLearnedRecoveryStatus::Failed(error) => return Err(error.into()),
@@ -114,15 +123,24 @@ impl FileLearnedRecovery {
             FileLearnedRecoveryStatus::Replaying => return Err(Error::Incomplete.into()),
         }
         expected.validate()?;
-        if first_incident_sequence == 0 { return Err(Error::InvalidInput.into()); }
+        if first_incident_sequence == 0 {
+            return Err(Error::InvalidInput.into());
+        }
         if let Some(pending) = self.machine.pending_learned_reset() {
             if &pending.intent != expected
-                || self.machine.pending_learned_stream_reset_sequence() != Some(first_incident_sequence)
-            { return Err(Error::Binding.into()); }
+                || self.machine.pending_learned_stream_reset_sequence()
+                    != Some(first_incident_sequence)
+            {
+                return Err(Error::Binding.into());
+            }
             let operation = expected.control().operation;
             self.machine.check_pending_learned_stream_reset(operation)?;
             let shape = Event::Decoder(DecoderEvent::Learned(LearnedEvent::Checkpoint(
-                CheckpointEvent::StreamReset { operation, witness: Rc::from(&b""[..]) })));
+                CheckpointEvent::StreamReset {
+                    operation,
+                    witness: Rc::from(&b""[..]),
+                },
+            )));
             // This cursor contains only the acknowledged canonical prefix; the
             // live owner's unacknowledged source_interrupted latch is not a
             // durable input and no live owner is constructed to clear it here.
@@ -132,10 +150,15 @@ impl FileLearnedRecovery {
             self.machine.preflight_consistency(&shape)?;
             let bytes = journal::encode(&self.profile, self.store.identity(), &self.events)?.len();
             let reserve = self.events.iter().find_map(|event| match event {
-                Event::Core(BaseEvent::ReserveRecovery(reserve)) => Some(*reserve), _ => None,
+                Event::Core(BaseEvent::ReserveRecovery(reserve)) => Some(*reserve),
+                _ => None,
             });
-            let capacity = JournalCapacity::new(self.profile.delivery.limits, reserve,
-                self.events.len(), bytes);
+            let capacity = JournalCapacity::new(
+                self.profile.delivery.limits,
+                reserve,
+                self.events.len(),
+                bytes,
+            );
             // The completion is ordinary work; the final Fence alone is a
             // terminal operation. Reserve both record slots before auditing,
             // using the same capacity law as live learned-reset completion.
@@ -157,7 +180,11 @@ impl FileLearnedRecovery {
             self.events.push(event);
             self.replayed = self.events.len();
             self.status = FileLearnedRecoveryStatus::Ready;
-        } else if self.machine.learned_stream_reset_retry(expected, first_incident_sequence)?.is_none() {
+        } else if self
+            .machine
+            .learned_stream_reset_retry(expected, first_incident_sequence)?
+            .is_none()
+        {
             return Err(Error::Missing.into());
         }
         // The original finish applies the Fence to this SAME private machine,

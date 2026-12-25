@@ -1,11 +1,11 @@
 //! Bounded reconstruction for original native checkpoint transactions.
 //! Ready verifies history only; the original finalizer alone captures or resets.
+use super::super::super::super::MAX_JOURNAL_EVENTS;
 use super::{
     CheckpointRequest, DecoderBudget, Error, FileDecoderCheckpoint, FileOversight,
     FileResetRequest, HostedResetReceipt, JournalError, Machine, Rc,
     stream::FileDecoderStreamCheckpoint,
 };
-use super::super::super::super::MAX_JOURNAL_EVENTS;
 use std::fmt;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -368,7 +368,10 @@ impl FileDecoderResetPreparation {
         self,
         host: &mut FileOversight,
     ) -> Result<Result<HostedResetReceipt, Error>, JournalError> {
-        let operation = self.replay.operation().expect("sealed native reset preparation");
+        let operation = self
+            .replay
+            .operation()
+            .expect("sealed native reset preparation");
         self.replay.finish(host)?;
         host.decoder_reset_result(operation)
     }
@@ -425,7 +428,10 @@ impl FileDecoderStreamResetPreparation {
         self,
         host: &mut FileOversight,
     ) -> Result<Result<HostedResetReceipt, Error>, JournalError> {
-        let operation = self.replay.operation().expect("sealed native stream reset preparation");
+        let operation = self
+            .replay
+            .operation()
+            .expect("sealed native stream reset preparation");
         self.replay.finish(host)?;
         host.decoder_reset_result(operation)
     }

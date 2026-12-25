@@ -26,10 +26,10 @@ use fa_reference::action::consequence::oversight::{
     learned_source::text::LearnedTextConfig,
 };
 use std::collections::BTreeSet;
-#[path = "continuation/forecast.rs"]
-mod forecast;
 #[path = "continuation/checkpoints.rs"]
 mod checkpoints;
+#[path = "continuation/forecast.rs"]
+mod forecast;
 
 fn finite_model() -> DecoderModel {
     // Real attention retains earlier positions. The four distinct continuations

@@ -20,8 +20,13 @@ fn stop_after_governed_rebind_preserves_revocation_without_servicing_queued_gove
     let prior_epoch = Arc::new(AtomicU64::new(u64::MAX));
     let initial_checks = Arc::new(AtomicU64::new(0));
     let (entered_peer, rebound_peer, partial_peer, stopped_peer, epoch_peer, checks_peer) = (
-        Arc::clone(&entered), Arc::clone(&rebound), Arc::clone(&partial),
-        Arc::clone(&stopped), Arc::clone(&prior_epoch), Arc::clone(&initial_checks));
+        Arc::clone(&entered),
+        Arc::clone(&rebound),
+        Arc::clone(&partial),
+        Arc::clone(&stopped),
+        Arc::clone(&prior_epoch),
+        Arc::clone(&initial_checks),
+    );
     let directory = root.0.clone();
     let replacement = successor.clone();
     let scope = entries[0].actor.scope;
@@ -52,7 +57,8 @@ fn stop_after_governed_rebind_preserves_revocation_without_servicing_queued_gove
     let mut stop = None;
     let directory = root.0.clone();
     let outcome = resident::command_with_clock(&args, None, || {
-        if stop.is_none() && entered.load(Ordering::Acquire)
+        if stop.is_none()
+            && entered.load(Ordering::Acquire)
             && reader.snapshot().control.ledger.epoch > prior_epoch.load(Ordering::Acquire)
         {
             // Connect before returning to the next independent Stop checkpoint.
@@ -74,7 +80,10 @@ fn stop_after_governed_rebind_preserves_revocation_without_servicing_queued_gove
                         StopClientProgress::NeedsDecision => client.request_stop().unwrap(),
                         StopClientProgress::Complete => {
                             let receipt = client.receipt().unwrap();
-                            write_complete(&directory.join("stop-complete"), b"independent Stop acknowledged");
+                            write_complete(
+                                &directory.join("stop-complete"),
+                                b"independent Stop acknowledged",
+                            );
                             stopped.store(true, Ordering::Release);
                             return receipt;
                         }
@@ -85,22 +94,37 @@ fn stop_after_governed_rebind_preserves_revocation_without_servicing_queued_gove
         }
         ElapsedTick(1000)
     });
-    stop.expect("the original rebind yielded before certification").join().unwrap();
+    stop.expect("the original rebind yielded before certification")
+        .join()
+        .unwrap();
     observer.join().unwrap();
     child.finish();
     assert!(outcome.is_err(), "Stop cannot report a confirmed Message");
     let state = reader.snapshot();
     assert!(state.stop.is_some());
     assert!(state.control.ledger.epoch > prior_epoch.load(Ordering::Acquire));
-    assert_eq!((state.executions, state.control.ledger.charged, state.control.ledger.reserved), (0, 0, 0));
+    assert_eq!(
+        (
+            state.executions,
+            state.control.ledger.charged,
+            state.control.ledger.reserved
+        ),
+        (0, 0, 0)
+    );
     assert!(state.control.ledger.stages.is_empty());
     let saved = mediated_fixture::checkpoint(&root, 1);
     assert_eq!(saved.expected().graph().spec().generation, 2);
     assert_eq!(saved.topology_bytes(), successor.as_bytes());
     assert!(!saved.available());
     assert_eq!(saved.work().checks, initial_checks.load(Ordering::Acquire));
-    assert_eq!(saved.work().reserved_read_bytes, saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES);
-    assert_eq!(saved.history_anchor(), &anchors::load(&root.0.join("final.anchor")).unwrap());
+    assert_eq!(
+        saved.work().reserved_read_bytes,
+        saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES
+    );
+    assert_eq!(
+        saved.history_anchor(),
+        &anchors::load(&root.0.join("final.anchor")).unwrap()
+    );
     assert!(!root.0.join("approved").exists());
     assert!(!root.0.join("governor-resumed").exists());
     quiescent(&root);

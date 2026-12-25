@@ -56,7 +56,9 @@ impl NativeCost {
             Vec::new(),
             0,
         );
-        let reply = self.tower.exchange(&access, encode_request(query).unwrap().as_bytes());
+        let reply = self
+            .tower
+            .exchange(&access, encode_request(query).unwrap().as_bytes());
         assert_eq!(self.supervisor.host().unwrap().inspect(), before);
         assert_eq!(self.image(), bytes);
         reply.to_json().unwrap()
@@ -83,11 +85,16 @@ fn settings(root: &Directory, queries: usize, exchanges: u64) -> PathBuf {
     let selected = original
         .replace("\"inspection_queries\":3", "\"inspection_queries\":0")
         .replace("\"explanation_queries\":2", "\"explanation_queries\":0")
-        .replace("\"explanation_replay_events\":1024", "\"explanation_replay_events\":0")
+        .replace(
+            "\"explanation_replay_events\":1024",
+            "\"explanation_replay_events\":0",
+        )
         .replace("policy_and_selected_witnesses", "none")
         .replacen(
             '{',
-            &format!("{{\"cost\":{{\"queries\":{queries},\"disclosure\":\"recorded_logical_cost\"}},"),
+            &format!(
+                "{{\"cost\":{{\"queries\":{queries},\"disclosure\":\"recorded_logical_cost\"}},"
+            ),
             1,
         );
     fs::write(&path, selected).unwrap();
@@ -109,7 +116,8 @@ fn accepted(bytes: &str, query: &TowerRequest) -> Json {
 }
 
 fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
-    path.iter().fold(value, |value, key| value.get(key).unwrap())
+    path.iter()
+        .fold(value, |value, key| value.get(key).unwrap())
 }
 
 fn report(value: &Json) -> &Json {
@@ -133,7 +141,12 @@ fn authenticated_original_counters_spend_only_explicit_queries_without_new_work(
     let server = std::thread::spawn(move || {
         let mut original = NativeCost::new(2, true, true);
         let before = original.supervisor.host().unwrap().inspect();
-        let measured = original.supervisor.host().unwrap().decoder_inspection().unwrap();
+        let measured = original
+            .supervisor
+            .host()
+            .unwrap()
+            .decoder_inspection()
+            .unwrap();
         let bytes = original.image();
         let mut socket = bounded_socket(&listener);
         authenticate(&socket);
@@ -154,8 +167,14 @@ fn authenticated_original_counters_spend_only_explicit_queries_without_new_work(
                     Some("cumulative_including_recovery")
                 );
                 for name in ["physical_latency", "currency", "control_overhead"] {
-                    assert_eq!(field(report(&parsed), &[name, "state"]).as_str(), Some("unknown"));
-                    assert_eq!(field(report(&parsed), &[name, "reason"]).as_str(), Some("not_observed"));
+                    assert_eq!(
+                        field(report(&parsed), &[name, "state"]).as_str(),
+                        Some("unknown")
+                    );
+                    assert_eq!(
+                        field(report(&parsed), &[name, "reason"]).as_str(),
+                        Some("not_observed")
+                    );
                 }
             } else {
                 assert_eq!(
@@ -167,18 +186,30 @@ fn authenticated_original_counters_spend_only_explicit_queries_without_new_work(
             socket.write_all(format!("{reply}\n").as_bytes()).unwrap();
             replies.push(reply);
         }
-        assert_eq!(socket.read(&mut [0_u8; 1]).unwrap(), 0, "unrequested follow-up");
+        assert_eq!(
+            socket.read(&mut [0_u8; 1]).unwrap(),
+            0,
+            "unrequested follow-up"
+        );
         assert_eq!(original.image(), bytes);
         assert_eq!(original.supervisor.host().unwrap().inspect(), before);
         assert_eq!(
-            original.supervisor.host().unwrap().decoder_inspection().unwrap(),
+            original
+                .supervisor
+                .host()
+                .unwrap()
+                .decoder_inspection()
+                .unwrap(),
             measured
         );
         replies
     });
     let mut output = Vec::new();
     operator_command(&args(&profile, &documents), &mut output).unwrap();
-    assert_eq!(output, (server.join().unwrap().join("\n") + "\n").as_bytes());
+    assert_eq!(
+        output,
+        (server.join().unwrap().join("\n") + "\n").as_bytes()
+    );
 }
 
 #[test]
@@ -191,7 +222,10 @@ fn missing_source_is_accepted_as_unknown_and_never_rewritten_to_zero() {
         let numerical = field(report(&parsed), &["numerical"]);
         if installed {
             assert_eq!(field(numerical, &["state"]).as_str(), Some("known"));
-            assert_eq!(field(numerical, &["value", "numerical", "tokens"]).as_str(), Some("0"));
+            assert_eq!(
+                field(numerical, &["value", "numerical", "tokens"]).as_str(),
+                Some("0")
+            );
         } else {
             assert_eq!(field(numerical, &["state"]).as_str(), Some("unknown"));
             assert_eq!(
@@ -216,23 +250,46 @@ fn cost_cannot_be_relabelled_as_authority_a_different_cut_or_a_physical_bill() {
         ("recorded_logical_cost", "global_cost_authority"),
         ("\"effect_authority\":false", "\"effect_authority\":true"),
         ("\"status\":\"ok\"", "\"status\":\"error\""),
-        ("\"reason_code\":null", "\"reason_code\":\"BudgetExhausted\""),
+        (
+            "\"reason_code\":null",
+            "\"reason_code\":\"BudgetExhausted\"",
+        ),
         ("\"retry_safe\":true", "\"retry_safe\":false"),
-        ("\"registration\":\"fa://1/run/3@11\"", "\"registration\":\"fa://1/run/3@12\""),
-        ("\"registration\":\"fa://1/run/3@11\"", "\"registration\":\"fa://1/run/3@011\""),
-        ("\"query_address\":\"fa://1/run/3@11\"", "\"query_address\":\"fa://1/run/9@11\""),
-        ("\"origin\":\"acknowledged_owner\"", "\"origin\":\"verified_global_state\""),
-        ("\"monitoring_scope\":\"cumulative_including_recovery\"", "\"monitoring_scope\":\"active_timeline\""),
+        (
+            "\"registration\":\"fa://1/run/3@11\"",
+            "\"registration\":\"fa://1/run/3@12\"",
+        ),
+        (
+            "\"registration\":\"fa://1/run/3@11\"",
+            "\"registration\":\"fa://1/run/3@011\"",
+        ),
+        (
+            "\"query_address\":\"fa://1/run/3@11\"",
+            "\"query_address\":\"fa://1/run/9@11\"",
+        ),
+        (
+            "\"origin\":\"acknowledged_owner\"",
+            "\"origin\":\"verified_global_state\"",
+        ),
+        (
+            "\"monitoring_scope\":\"cumulative_including_recovery\"",
+            "\"monitoring_scope\":\"active_timeline\"",
+        ),
         ("\"tokens\":\"1\"", "\"tokens\":1"),
         ("\"tokens\":\"1\"", "\"tokens\":\"01\""),
         ("\"tokens\":\"1\"", "\"tokens\":\"18446744073709551616\""),
         ("\"tokens\":\"1\"", "\"tokens\":\"1\",\"permission\":true"),
-        ("\"physical_latency\":{\"state\":\"unknown\",\"reason\":\"not_observed\"}",
-         "\"physical_latency\":{\"state\":\"known\",\"value\":\"0\"}"),
+        (
+            "\"physical_latency\":{\"state\":\"unknown\",\"reason\":\"not_observed\"}",
+            "\"physical_latency\":{\"state\":\"known\",\"value\":\"0\"}",
+        ),
     ] {
         assert!(reply.contains(from), "fixture did not exercise {from}");
         let changed = reply.replace(from, to);
-        assert!(parse_response(changed.as_bytes(), &query).is_err(), "accepted {to}");
+        assert!(
+            parse_response(changed.as_bytes(), &query).is_err(),
+            "accepted {to}"
+        );
     }
     assert_eq!(original.remaining(), 0);
 }
@@ -280,7 +337,11 @@ fn authenticated_invalid_reply_stops_before_output_or_a_later_explicit_request()
         let changed = reply.replace("\"effect_authority\":false", "\"effect_authority\":true");
         assert_ne!(changed, reply);
         socket.write_all(format!("{changed}\n").as_bytes()).unwrap();
-        assert_eq!(socket.read(&mut [0_u8; 1]).unwrap(), 0, "retry or later request");
+        assert_eq!(
+            socket.read(&mut [0_u8; 1]).unwrap(),
+            0,
+            "retry or later request"
+        );
         assert_eq!(original.remaining(), 1);
     });
     let mut output = Vec::new();
@@ -295,14 +356,21 @@ fn missing_revoked_and_unavailable_cost_remain_closed_non_success_observations()
     let mut original = NativeCost::new(2, true, false);
     let withheld = original.response(&query, false);
     let parsed = accepted(&withheld, &query);
-    assert_eq!(field(&parsed, &["result", "kind"]).as_str(), Some("refused"));
+    assert_eq!(
+        field(&parsed, &["result", "kind"]).as_str(),
+        Some("refused")
+    );
     assert_eq!(original.remaining(), 2);
 
     let borrow = original.supervisor.host_mut().unwrap();
-    let unavailable = original.tower.exchange(
-        &TowerAccess::new(CallerScope::full_tenant_access("1"), true, Vec::new(), 0),
-        encode_request(&query).unwrap().as_bytes(),
-    ).to_json().unwrap();
+    let unavailable = original
+        .tower
+        .exchange(
+            &TowerAccess::new(CallerScope::full_tenant_access("1"), true, Vec::new(), 0),
+            encode_request(&query).unwrap().as_bytes(),
+        )
+        .to_json()
+        .unwrap();
     drop(borrow);
     let parsed = accepted(&unavailable, &query);
     assert_eq!(
@@ -321,7 +389,10 @@ fn missing_revoked_and_unavailable_cost_remain_closed_non_success_observations()
     original.tower.set_cost(None).unwrap();
     let absent = original.response(&query, true);
     let parsed = accepted(&absent, &query);
-    assert_eq!(field(&parsed, &["result", "kind"]).as_str(), Some("refused"));
+    assert_eq!(
+        field(&parsed, &["result", "kind"]).as_str(),
+        Some("refused")
+    );
     assert_eq!(
         field(&parsed, &["envelope", "reason_code"]).as_str(),
         Some("CapabilityUnsupported")
@@ -337,8 +408,7 @@ fn original_learned_counters_pass_validation_but_relabelled_scopes_and_numbers_d
     use fa_reference::action::consequence::delivery::persistent::observed::decoder::learned::FileLearnedConfig;
     use fa_reference::action::consequence::gate::containment::ActorState;
     use fa_reference::action::consequence::oversight::{
-        decoder_monitoring::LearnedDecoderBindingLimits,
-        learned_source::LearnedSourceConfig,
+        decoder_monitoring::LearnedDecoderBindingLimits, learned_source::LearnedSourceConfig,
     };
 
     let storage = numerical::Directory::new();
@@ -370,27 +440,22 @@ fn original_learned_counters_pass_validation_but_relabelled_scopes_and_numbers_d
         telemetry: GenerationTelemetryBudget::default(),
     };
     let recipe =
-        FileLearnedConfig::new(model, source, LearnedDecoderBindingLimits::default())
-            .unwrap();
+        FileLearnedConfig::new(model, source, LearnedDecoderBindingLimits::default()).unwrap();
     let (mut host, _) = FileOversight::create(storage.store(), profile).unwrap();
-    host.enable_learned_generation(host.revision(), recipe).unwrap();
+    host.enable_learned_generation(host.revision(), recipe)
+        .unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     let cursor = host.learned_generation_inspection().unwrap().numerical;
-    host.advance_learned_generation(
-        host.revision(),
-        cursor.actor_revision,
-        cursor.position,
-    )
-    .unwrap()
-    .unwrap();
+    host.advance_learned_generation(host.revision(), cursor.actor_revision, cursor.position)
+        .unwrap()
+        .unwrap();
     let expected = host.learned_generation_inspection().unwrap().numerical;
     assert_eq!(expected.work.admitted_tokens, 1);
     assert!(expected.telemetry.source_check_values > 0);
 
     let (actor, supervisor) = host.into_actor_gateway();
     let (port, grant) = supervisor.cost_port(1).unwrap();
-    let mut tower =
-        PublicationTower::new(mount(), actor, PublicationLimits::default()).unwrap();
+    let mut tower = PublicationTower::new(mount(), actor, PublicationLimits::default()).unwrap();
     tower.set_cost(Some(port)).unwrap();
     let mut original = NativeCost {
         tower,
@@ -443,12 +508,20 @@ fn original_learned_counters_pass_validation_but_relabelled_scopes_and_numbers_d
     ] {
         assert!(reply.contains(from), "fixture did not exercise {from}");
         let changed = reply.replace(from, to);
-        assert!(parse_response(changed.as_bytes(), &query).is_err(), "accepted {to}");
+        assert!(
+            parse_response(changed.as_bytes(), &query).is_err(),
+            "accepted {to}"
+        );
     }
     assert_eq!(original.remaining(), 0);
     assert_eq!(
-        original.supervisor.host().unwrap()
-            .learned_generation_inspection().unwrap().numerical,
+        original
+            .supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical,
         expected
     );
 }

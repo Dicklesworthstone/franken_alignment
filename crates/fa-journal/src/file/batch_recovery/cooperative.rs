@@ -1,12 +1,12 @@
 //! Yield while verifying an original batch; never return a checked prefix as rights.
-mod resumption;
 mod anchored;
 mod recovery;
+mod resumption;
 
 use super::{BatchAnchor, BatchStatus, Error, FileJournal};
 use crate::batch::{BatchLimits, MAX_BATCH_ENCODED_BYTES, MAX_BATCH_RECORDS};
-use crate::{Event, Head, Journal};
 use crate::replay::{HistoryAnchor, Replay, ReplayBudget, ReplayStatus, ReplayWork};
+use crate::{Event, Head, Journal};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Take};
 
@@ -135,15 +135,22 @@ impl InspectionOrigin {
 
     // Never skip these barriers merely because all original group bytes exist.
     // Existing acknowledged owners still perform no new synchronization here.
-    fn synchronize(&self, file: &File,
-        sync: impl FnOnce(&File, &File) -> io::Result<()>) -> Result<(), Error>
-    {
-        if let Self::Recovery { extent, directory, .. } = self {
+    fn synchronize(
+        &self,
+        file: &File,
+        sync: impl FnOnce(&File, &File) -> io::Result<()>,
+    ) -> Result<(), Error> {
+        if let Self::Recovery {
+            extent, directory, ..
+        } = self
+        {
             if self.current()?.encoded_len() != *extent || file.metadata()?.len() != *extent {
                 return Err(extent_changed());
             }
             sync(file, directory)?;
-            if file.metadata()?.len() != *extent { return Err(extent_changed()); }
+            if file.metadata()?.len() != *extent {
+                return Err(extent_changed());
+            }
         }
         Ok(())
     }
@@ -155,27 +162,47 @@ impl FileJournal {
     /// No payload is read or event applied until advance. Errors consume/drop
     /// the owner; they never return its stale accounting as usable recovery.
     /// Reopen a poisoned writer strictly before calling this method.
-    pub fn begin_inspect_batch(self, anchor: BatchAnchor, events: Vec<Event>,
-        limits: BatchLimits) -> Result<FileBatchInspection, Error>
-    {
+    pub fn begin_inspect_batch(
+        self,
+        anchor: BatchAnchor,
+        events: Vec<Event>,
+        limits: BatchLimits,
+    ) -> Result<FileBatchInspection, Error> {
         self.begin_inspect_batch_checked(anchor, events, limits, None)
     }
 
-    fn begin_inspect_batch_checked(mut self, anchor: BatchAnchor, events: Vec<Event>,
-        limits: BatchLimits, history: Option<HistoryAnchor>) -> Result<FileBatchInspection, Error>
-    {
-        if self.poisoned { return Err(Error::Poisoned); }
+    fn begin_inspect_batch_checked(
+        mut self,
+        anchor: BatchAnchor,
+        events: Vec<Event>,
+        limits: BatchLimits,
+        history: Option<HistoryAnchor>,
+    ) -> Result<FileBatchInspection, Error> {
+        if self.poisoned {
+            return Err(Error::Poisoned);
+        }
         if anchor.identity != self.journal.identity()
             || anchor.encoded_len < self.journal.header().len() as u64
             || anchor.encoded_len > self.journal.encoded_len()
-        { return Err(crate::Error::Binding.into()); }
+        {
+            return Err(crate::Error::Binding.into());
+        }
         admit_batch(&events, limits)?;
-        let covered = self.journal.head().sequence.checked_sub(anchor.head.sequence)
+        let covered = self
+            .journal
+            .head()
+            .sequence
+            .checked_sub(anchor.head.sequence)
             .ok_or(crate::Error::BehindAnchor)?;
         let covered = usize::try_from(covered).map_err(|_| crate::Error::Limit)?;
-        if covered > events.len() { return Err(crate::Error::Binding.into()); }
-        let initial = Journal::configured(anchor.identity, self.journal.limits,
-            self.journal.recovery_reserve())?;
+        if covered > events.len() {
+            return Err(crate::Error::Binding.into());
+        }
+        let initial = Journal::configured(
+            anchor.identity,
+            self.journal.limits,
+            self.journal.recovery_reserve(),
+        )?;
         if let Some(history) = &history {
             history.check_context(&initial)?;
             if history.head() != anchor.head || history.encoded_len() != anchor.encoded_len {
@@ -192,11 +219,23 @@ impl FileJournal {
             Some(history) => initial.replay_cursor_anchored(reader, history)?,
             None => initial.replay_cursor(reader, anchor.head)?,
         };
-        Ok(FileBatchInspection { replay: Some(replay), file: None,
-            origin: InspectionOrigin::Acknowledged(self.journal), candidate: None, retain_candidate: false, anchor, events, limits, covered,
-            prepared: 0, records: Vec::new(), compared: 0,
-            stage: BatchInspectionStatus::ReplayPrefix, failed: false,
-            total: BatchInspectionWork::default() })
+        Ok(FileBatchInspection {
+            replay: Some(replay),
+            file: None,
+            origin: InspectionOrigin::Acknowledged(self.journal),
+            candidate: None,
+            retain_candidate: false,
+            anchor,
+            events,
+            limits,
+            covered,
+            prepared: 0,
+            records: Vec::new(),
+            compared: 0,
+            stage: BatchInspectionStatus::ReplayPrefix,
+            failed: false,
+            total: BatchInspectionWork::default(),
+        })
     }
 }
 
@@ -227,8 +266,12 @@ impl FileBatchInspection {
     /// Only the preexisting acknowledgment, or the independently selected
     /// pre-group minimum during direct recovery. Never a provisional replay
     /// head, acknowledgment of a surviving suffix, or completed-group claim.
-    pub fn acknowledged_head(&self) -> Head { self.origin.minimum() }
-    pub fn cancel(self) -> BatchInspectionWork { self.progress().total }
+    pub fn acknowledged_head(&self) -> Head {
+        self.origin.minimum()
+    }
+    pub fn cancel(self) -> BatchInspectionWork {
+        self.progress().total
+    }
 
     /// Return an owner and exact historical status without completing a missing
     /// suffix. An existing owner needs no sync; direct recovery first syncs the
@@ -243,19 +286,37 @@ impl FileBatchInspection {
         })
     }
 
-    fn finish_with_sync(self, sync: impl FnOnce(&File, &File) -> io::Result<()>)
-        -> Result<(FileJournal, BatchStatus), Error>
-    {
-        if self.failed { return Err(Error::Poisoned); }
-        if self.stage != BatchInspectionStatus::Ready { return Err(Error::RecoveryIncomplete); }
+    fn finish_with_sync(
+        self,
+        sync: impl FnOnce(&File, &File) -> io::Result<()>,
+    ) -> Result<(FileJournal, BatchStatus), Error> {
+        if self.failed {
+            return Err(Error::Poisoned);
+        }
+        if self.stage != BatchInspectionStatus::Ready {
+            return Err(Error::RecoveryIncomplete);
+        }
         let file = self.file.ok_or(Error::RecoveryIncomplete)?;
-        if file.metadata()?.len() != self.origin.current()?.encoded_len() { return Err(extent_changed()); }
+        if file.metadata()?.len() != self.origin.current()?.encoded_len() {
+            return Err(extent_changed());
+        }
         self.origin.synchronize(&file, sync)?;
         let journal = self.origin.into_current()?;
-        let status = BatchStatus { anchor: self.anchor, observed_head: journal.head(),
-            persisted_records: self.covered, total_records: self.events.len(),
-            remaining_bytes: self.records.len() - self.compared };
-        Ok((FileJournal { file, journal, poisoned: false }, status))
+        let status = BatchStatus {
+            anchor: self.anchor,
+            observed_head: journal.head(),
+            persisted_records: self.covered,
+            total_records: self.events.len(),
+            remaining_bytes: self.records.len() - self.compared,
+        };
+        Ok((
+            FileJournal {
+                file,
+                journal,
+                poisoned: false,
+            },
+            status,
+        ))
     }
 
     // Private fault seam only; no public reader callback or alternate data source.
@@ -302,7 +363,10 @@ impl FileBatchInspection {
         Ok(())
     }
     fn observe_boundary(&mut self, prefix: &Journal, prepared: usize) -> Result<(), Error> {
-        if let InspectionOrigin::Recovery { extent, matched, .. } = &mut self.origin {
+        if let InspectionOrigin::Recovery {
+            extent, matched, ..
+        } = &mut self.origin
+        {
             if prefix.encoded_len() == *extent {
                 *matched = Some(prefix.clone());
                 self.covered = prepared;
@@ -318,7 +382,9 @@ impl FileBatchInspection {
         if prefix.head() != acknowledged.head()
             || prefix.encoded_len() != acknowledged.encoded_len()
             || prefix.rights() != acknowledged.rights()
-        { return Err(crate::Error::Binding.into()); }
+        {
+            return Err(crate::Error::Binding.into());
+        }
         Ok(())
     }
     fn prepare(&mut self, allowance: u64) -> Result<(), Error> {
@@ -359,16 +425,21 @@ impl FileBatchInspection {
             // Ordinary inspection retains no reconstructed ledger. Explicit
             // resumption keeps the final candidate private until full byte/EOF
             // verification transfers it into the original bounded writer.
-            if !self.retain_candidate { self.candidate = None; }
+            if !self.retain_candidate {
+                self.candidate = None;
+            }
             self.stage = BatchInspectionStatus::CompareSuffix;
         }
         Ok(())
     }
-    fn compare(&mut self, budget: BatchInspectionBudget,
-        read: &mut impl FnMut(&mut File, &mut [u8]) -> io::Result<usize>) -> Result<(), Error>
-    {
-        let suffix_len = usize::try_from(self.origin.current()?.encoded_len() - self.anchor.encoded_len)
-            .map_err(|_| crate::Error::Limit)?;
+    fn compare(
+        &mut self,
+        budget: BatchInspectionBudget,
+        read: &mut impl FnMut(&mut File, &mut [u8]) -> io::Result<usize>,
+    ) -> Result<(), Error> {
+        let suffix_len =
+            usize::try_from(self.origin.current()?.encoded_len() - self.anchor.encoded_len)
+                .map_err(|_| crate::Error::Limit)?;
         if suffix_len > self.records.len() {
             return Err(crate::Error::Binding.into());
         }
@@ -401,8 +472,16 @@ impl FileBatchInspection {
                 .ok_or(crate::Error::Limit)?;
             bytes += count as u64;
             if eof && count == 0 {
-                if self.file.as_ref().ok_or(Error::RecoveryIncomplete)?.metadata()?.len()
-                    != self.origin.current()?.encoded_len() { return Err(extent_changed()); }
+                if self
+                    .file
+                    .as_ref()
+                    .ok_or(Error::RecoveryIncomplete)?
+                    .metadata()?
+                    .len()
+                    != self.origin.current()?.encoded_len()
+                {
+                    return Err(extent_changed());
+                }
                 self.stage = BatchInspectionStatus::Ready;
                 return Ok(());
             }
@@ -418,11 +497,17 @@ impl FileBatchInspection {
     }
 }
 fn admit_batch(events: &[Event], limits: BatchLimits) -> Result<(), Error> {
-    if events.is_empty() { return Err(crate::Error::InvalidInput.into()); }
-    if limits.max_records == 0 || limits.max_records > MAX_BATCH_RECORDS
-        || limits.max_encoded_bytes == 0 || limits.max_encoded_bytes > MAX_BATCH_ENCODED_BYTES
+    if events.is_empty() {
+        return Err(crate::Error::InvalidInput.into());
+    }
+    if limits.max_records == 0
+        || limits.max_records > MAX_BATCH_RECORDS
+        || limits.max_encoded_bytes == 0
+        || limits.max_encoded_bytes > MAX_BATCH_ENCODED_BYTES
         || events.len() > limits.max_records
-    { return Err(crate::Error::Limit.into()); }
+    {
+        return Err(crate::Error::Limit.into());
+    }
     Ok(())
 }
 

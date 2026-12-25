@@ -47,14 +47,17 @@ fn remaining(service: &Service) -> usize {
 }
 
 fn predicate<'a>(response: &'a Json, name: &str) -> &'a Json {
-    field(response, &["result", "value", "knowledge", "value", "predicates"])
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|predicate| predicate.get("condition").and_then(Json::as_str) == Some(name))
-        .unwrap()
-        .get("satisfied")
-        .unwrap()
+    field(
+        response,
+        &["result", "value", "knowledge", "value", "predicates"],
+    )
+    .as_array()
+    .unwrap()
+    .iter()
+    .find(|predicate| predicate.get("condition").and_then(Json::as_str) == Some(name))
+    .unwrap()
+    .get("satisfied")
+    .unwrap()
 }
 
 #[test]
@@ -65,14 +68,20 @@ fn hold_profile_requires_explicit_bounded_disclosure_without_upgrading_old_profi
     for profile in [original.clone(), with_hold(&original, "null")] {
         let decoded = Settings::decode(profile.as_bytes()).unwrap();
         assert!(decoded.hold_diagnosis.is_none());
-        assert_eq!((decoded.inspection_queries, decoded.explanation_queries), (2, 2));
+        assert_eq!(
+            (decoded.inspection_queries, decoded.explanation_queries),
+            (2, 2)
+        );
     }
     let hold_only = with_hold(
         &profile_json(path, identity, 0, 0),
         &selection(MAX_HOLD_DIAGNOSIS_QUERIES),
     );
     let decoded = Settings::decode(hold_only.as_bytes()).unwrap();
-    assert_eq!((decoded.inspection_queries, decoded.explanation_queries), (0, 0));
+    assert_eq!(
+        (decoded.inspection_queries, decoded.explanation_queries),
+        (0, 0)
+    );
     assert!(decoded.review_explanation.is_none());
     assert!(decoded.policy_replay.is_none());
     let granted = decoded.hold_diagnosis.unwrap();
@@ -85,7 +94,10 @@ fn hold_profile_requires_explicit_bounded_disclosure_without_upgrading_old_profi
         selection(0),
         selection(MAX_HOLD_DIAGNOSIS_QUERIES + 1),
         selection(1).replace("recorded_publication_state", "none"),
-        selection(1).replace("recorded_publication_state", "policy_and_selected_witnesses"),
+        selection(1).replace(
+            "recorded_publication_state",
+            "policy_and_selected_witnesses",
+        ),
         selection(1).replace("\"queries\":1", "\"queries\":\"1\""),
         selection(1).replacen('{', "{\"queries\":1,", 1),
         selection(1).replacen('{', "{\"permit\":true,", 1),
@@ -117,11 +129,15 @@ fn real_diagnosis_preserves_source_admission_and_shares_work_across_operator_rec
         Some("not_observed")
     );
     assert_eq!(
-        predicate(&first, "recorded_stage_authorized").get("value").and_then(Json::as_bool),
+        predicate(&first, "recorded_stage_authorized")
+            .get("value")
+            .and_then(Json::as_bool),
         Some(false)
     );
     assert_eq!(
-        predicate(&first, "current_clock").get("state").and_then(Json::as_str),
+        predicate(&first, "current_clock")
+            .get("state")
+            .and_then(Json::as_str),
         Some("unknown")
     );
     assert_eq!(remaining(&service), 1);
@@ -141,7 +157,10 @@ fn real_diagnosis_preserves_source_admission_and_shares_work_across_operator_rec
     assert_eq!(fixture.config.source.status().read_attempts, 0);
     // Reads and failed exhausted reads left the original one-use actor view intact.
     let ticket = fixture.port.submit(8, &fixture.proposal()).unwrap();
-    assert_eq!(fixture.port.poll(&ticket), Knowledge::Pending { request: 8 });
+    assert_eq!(
+        fixture.port.poll(&ticket),
+        Knowledge::Pending { request: 8 }
+    );
     service.retire();
     assert!(!fixture.settings.socket.exists());
 }
@@ -187,11 +206,17 @@ fn hold_diagnosis_is_separate_from_inspection_policy_disclosure_and_publication(
         Some("PurposeMismatch")
     );
     assert_eq!(remaining(&service), 1);
-    known(&fixture.query(&mut service, request(&fixture)), "hold-diagnosis");
+    known(
+        &fixture.query(&mut service, request(&fixture)),
+        "hold-diagnosis",
+    );
     assert_eq!(fixture.files(), before);
     assert_eq!(fixture.config.source.status().read_attempts, 0);
     let ticket = fixture.port.submit(8, &fixture.proposal()).unwrap();
-    assert_eq!(fixture.port.poll(&ticket), Knowledge::Pending { request: 8 });
+    assert_eq!(
+        fixture.port.poll(&ticket),
+        Knowledge::Pending { request: 8 }
+    );
 }
 
 #[test]
@@ -202,7 +227,9 @@ fn fresh_diagnosis_follows_acknowledged_clock_progress_without_replaying_an_olde
     let first = fixture.query(&mut service, request(&fixture));
     known(&first, "hold-diagnosis");
     assert_eq!(
-        predicate(&first, "recorded_deadline_open").get("value").and_then(Json::as_bool),
+        predicate(&first, "recorded_deadline_open")
+            .get("value")
+            .and_then(Json::as_bool),
         Some(true)
     );
     let deadline = fixture.proposal().deadline;
@@ -216,19 +243,47 @@ fn fresh_diagnosis_follows_acknowledged_clock_progress_without_replaying_an_olde
     let second = fixture.query(&mut service, request(&fixture));
     known(&second, "hold-diagnosis");
     assert_eq!(
-        predicate(&second, "recorded_deadline_open").get("value").and_then(Json::as_bool),
+        predicate(&second, "recorded_deadline_open")
+            .get("value")
+            .and_then(Json::as_bool),
         Some(false)
     );
     assert_ne!(
-        field(&first, &["result", "value", "knowledge", "basis", "journal_revision"]),
-        field(&second, &["result", "value", "knowledge", "basis", "journal_revision"])
+        field(
+            &first,
+            &["result", "value", "knowledge", "basis", "journal_revision"]
+        ),
+        field(
+            &second,
+            &["result", "value", "knowledge", "basis", "journal_revision"]
+        )
     );
     assert_eq!(
-        field(&first, &["result", "value", "knowledge", "basis", "request_generation"]),
-        field(&second, &["result", "value", "knowledge", "basis", "request_generation"])
+        field(
+            &first,
+            &[
+                "result",
+                "value",
+                "knowledge",
+                "basis",
+                "request_generation"
+            ]
+        ),
+        field(
+            &second,
+            &[
+                "result",
+                "value",
+                "knowledge",
+                "basis",
+                "request_generation"
+            ]
+        )
     );
     assert_eq!(
-        predicate(&second, "current_clock").get("state").and_then(Json::as_str),
+        predicate(&second, "current_clock")
+            .get("state")
+            .and_then(Json::as_str),
         Some("unknown")
     );
     let mut missing = request(&fixture);

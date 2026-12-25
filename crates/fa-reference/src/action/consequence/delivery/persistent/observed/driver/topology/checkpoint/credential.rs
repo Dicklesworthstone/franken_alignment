@@ -2,8 +2,8 @@
 //! Only the original healthy owner can attest the successor; no input files,
 //! source work, numerical replay, clock or new authority are created here.
 use super::{FileOversight, JournalError, TopologyCheckpoint, check_work, copy};
-use crate::action::consequence::delivery::persistent::observed::{BaseEvent, Event};
 use crate::Error;
+use crate::action::consequence::delivery::persistent::observed::{BaseEvent, Event};
 
 impl TopologyCheckpoint {
     /// Pair this independently retained source expenditure with the SAME healthy
@@ -25,18 +25,22 @@ impl TopologyCheckpoint {
     ///
     /// No filesystem read/write, clock call, source check or lifecycle mutation
     /// occurs. Independent durable export remains the caller's obligation.
-    pub fn after_credential_lifecycle(&self, host: &FileOversight)
-        -> Result<Self, JournalError>
-    {
-        if host.storage_failure().is_some() { return Err(JournalError::Unavailable); }
+    pub fn after_credential_lifecycle(&self, host: &FileOversight) -> Result<Self, JournalError> {
+        if host.storage_failure().is_some() {
+            return Err(JournalError::Unavailable);
+        }
         check_work(&self.expected, self.work, self.last_operation)?;
-        if host.credential_status()?.is_none() { return Err(Error::Missing.into()); }
+        if host.credential_status()?.is_none() {
+            return Err(Error::Missing.into());
+        }
         let snapshot = host.inspect();
         if snapshot.control.sequence < self.control_sequence
-            || snapshot.control.ledger.epoch < self.authority_epoch {
+            || snapshot.control.ledger.epoch < self.authority_epoch
+        {
             return Err(Error::Stale.into());
         }
-        self.history.check(&host.profile, host.store.identity(), &host.events)?;
+        self.history
+            .check(&host.profile, host.store.identity(), &host.events)?;
         let after = usize::try_from(self.history.revision()).map_err(|_| Error::Limit)?;
         let (graph, available) = super::terminal::topology_at(&host.events[..after])?;
         if graph != self.expected.graph() || available != self.available {
@@ -67,4 +71,3 @@ impl TopologyCheckpoint {
         })
     }
 }
-

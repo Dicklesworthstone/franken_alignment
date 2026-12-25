@@ -28,14 +28,22 @@ pub(super) struct Ledger {
 
 fn increase(value: &mut u64, amount: u64, at: Location) -> Result<(), VerifyError> {
     *value = value.checked_add(amount).ok_or_else(|| {
-        VerifyError::at(ErrorKind::ArithmeticOverflow, at, "accounting addition overflowed")
+        VerifyError::at(
+            ErrorKind::ArithmeticOverflow,
+            at,
+            "accounting addition overflowed",
+        )
     })?;
     Ok(())
 }
 
 fn decrease(value: &mut u64, amount: u64, at: Location) -> Result<(), VerifyError> {
     *value = value.checked_sub(amount).ok_or_else(|| {
-        VerifyError::at(ErrorKind::ConservationFailure, at, "accounting subtraction underflowed")
+        VerifyError::at(
+            ErrorKind::ConservationFailure,
+            at,
+            "accounting subtraction underflowed",
+        )
     })?;
     Ok(())
 }
@@ -66,13 +74,21 @@ impl Ledger {
 
     fn row(&self, id: u64, at: Location) -> Result<&Reservation, VerifyError> {
         self.rows.get(&id).ok_or_else(|| {
-            VerifyError::at(ErrorKind::UnknownReservation, at, "reservation identifier has never been reserved")
+            VerifyError::at(
+                ErrorKind::UnknownReservation,
+                at,
+                "reservation identifier has never been reserved",
+            )
         })
     }
 
     fn require_state(&self, id: u64, state: State, at: Location) -> Result<(), VerifyError> {
         if self.row(id, at)?.state != state {
-            return Err(VerifyError::at(ErrorKind::InvalidTransition, at, "event is not allowed from this reservation state"));
+            return Err(VerifyError::at(
+                ErrorKind::InvalidTransition,
+                at,
+                "event is not allowed from this reservation state",
+            ));
         }
         Ok(())
     }
@@ -84,10 +100,18 @@ impl Ledger {
                 self.require_state(id, State::Reserved, at)?;
                 let row = self.row(id, at)?;
                 if row.epoch != self.accounting.epoch {
-                    return Err(VerifyError::at(ErrorKind::StaleEpoch, at, "dispatch reservation belongs to a revoked epoch"));
+                    return Err(VerifyError::at(
+                        ErrorKind::StaleEpoch,
+                        at,
+                        "dispatch reservation belongs to a revoked epoch",
+                    ));
                 }
                 if row.effect.as_deref() != Some(effect.encoded) {
-                    return Err(VerifyError::at(ErrorKind::EffectMismatch, at, "dispatch effect does not exactly match its reservation"));
+                    return Err(VerifyError::at(
+                        ErrorKind::EffectMismatch,
+                        at,
+                        "dispatch effect does not exactly match its reservation",
+                    ));
                 }
                 self.transition(id, State::Dispatched, at)?;
             }
@@ -101,9 +125,21 @@ impl Ledger {
             }
             Event::Reconcile { id, occurred } => {
                 if !matches!(self.row(id, at)?.state, State::Dispatched | State::Unknown) {
-                    return Err(VerifyError::at(ErrorKind::InvalidTransition, at, "only dispatched or unknown effects can be reconciled"));
+                    return Err(VerifyError::at(
+                        ErrorKind::InvalidTransition,
+                        at,
+                        "only dispatched or unknown effects can be reconciled",
+                    ));
                 }
-                self.transition(id, if occurred { State::Committed } else { State::Aborted }, at)?;
+                self.transition(
+                    id,
+                    if occurred {
+                        State::Committed
+                    } else {
+                        State::Aborted
+                    },
+                    at,
+                )?;
             }
             Event::Revoke => increase(&mut self.accounting.epoch, 1, at)?,
             Event::Reset { keep } => self.reset(&keep, at)?,
@@ -113,24 +149,39 @@ impl Ledger {
 
     fn reserve(&mut self, id: u64, effect: Effect<'_>, at: Location) -> Result<(), VerifyError> {
         if self.rows.contains_key(&id) {
-            return Err(VerifyError::at(ErrorKind::DuplicateReservation, at, "reservation identifiers cannot be reused, including after settlement"));
+            return Err(VerifyError::at(
+                ErrorKind::DuplicateReservation,
+                at,
+                "reservation identifiers cannot be reused, including after settlement",
+            ));
         }
         if effect.units == 0 || !effect.principal_nonempty || !effect.target_nonempty {
-            return Err(VerifyError::at(ErrorKind::InvalidTransition, at, "reservation requires positive units and nonempty principal and target"));
+            return Err(VerifyError::at(
+                ErrorKind::InvalidTransition,
+                at,
+                "reservation requires positive units and nonempty principal and target",
+            ));
         }
         if effect.units > self.accounting.available_units {
-            return Err(VerifyError::at(ErrorKind::InsufficientUnits, at, "reservation exceeds available units"));
+            return Err(VerifyError::at(
+                ErrorKind::InsufficientUnits,
+                at,
+                "reservation exceeds available units",
+            ));
         }
         decrease(&mut self.accounting.available_units, effect.units, at)?;
         increase(&mut self.accounting.reserved_units, effect.units, at)?;
         increase(&mut self.accounting.reserved_count, 1, at)?;
         increase(&mut self.accounting.reservations, 1, at)?;
-        self.rows.insert(id, Reservation {
-            units: effect.units,
-            epoch: self.accounting.epoch,
-            state: State::Reserved,
-            effect: Some(effect.encoded.to_vec().into_boxed_slice()),
-        });
+        self.rows.insert(
+            id,
+            Reservation {
+                units: effect.units,
+                epoch: self.accounting.epoch,
+                state: State::Reserved,
+                effect: Some(effect.encoded.to_vec().into_boxed_slice()),
+            },
+        );
         self.reserved.insert(id);
         Ok(())
     }
@@ -153,7 +204,11 @@ impl Ledger {
                 decrease(&mut stats.unknown_count, 1, at)?;
             }
             State::Committed | State::Aborted => {
-                return Err(VerifyError::at(ErrorKind::InvalidTransition, at, "settled reservations cannot transition"));
+                return Err(VerifyError::at(
+                    ErrorKind::InvalidTransition,
+                    at,
+                    "settled reservations cannot transition",
+                ));
             }
         }
         match next {
@@ -174,16 +229,28 @@ impl Ledger {
                 increase(&mut stats.aborted_count, 1, at)?;
             }
             State::Reserved => {
-                return Err(VerifyError::at(ErrorKind::InvalidTransition, at, "an existing identifier cannot become newly reserved"));
+                return Err(VerifyError::at(
+                    ErrorKind::InvalidTransition,
+                    at,
+                    "an existing identifier cannot become newly reserved",
+                ));
             }
         }
         let row = self.rows.get_mut(&id).ok_or_else(|| {
-            VerifyError::at(ErrorKind::ConservationFailure, at, "reservation disappeared during accounting")
+            VerifyError::at(
+                ErrorKind::ConservationFailure,
+                at,
+                "reservation disappeared during accounting",
+            )
         })?;
         row.state = next;
         row.effect = None;
         if previous == State::Reserved && !self.reserved.remove(&id) {
-            return Err(VerifyError::at(ErrorKind::ConservationFailure, at, "reserved index disagrees with accounting"));
+            return Err(VerifyError::at(
+                ErrorKind::ConservationFailure,
+                at,
+                "reserved index disagrees with accounting",
+            ));
         }
         Ok(())
     }
@@ -226,7 +293,11 @@ impl Ledger {
             false
         });
         if !consistent {
-            return Err(VerifyError::at(ErrorKind::ConservationFailure, at, "reserved index disagrees with reset accounting"));
+            return Err(VerifyError::at(
+                ErrorKind::ConservationFailure,
+                at,
+                "reserved index disagrees with reset accounting",
+            ));
         }
         // Reset does not change epoch or any dispatched/unknown liability.
         Ok(())
@@ -235,19 +306,33 @@ impl Ledger {
     fn check_conservation(&self, at: Location) -> Result<(), VerifyError> {
         let stats = &self.accounting;
         let total = [
-            stats.available_units, stats.spent_units, stats.reserved_units,
-            stats.dispatched_units, stats.unknown_units,
-        ].into_iter().try_fold(0_u64, |sum, value| sum.checked_add(value));
+            stats.available_units,
+            stats.spent_units,
+            stats.reserved_units,
+            stats.dispatched_units,
+            stats.unknown_units,
+        ]
+        .into_iter()
+        .try_fold(0_u64, |sum, value| sum.checked_add(value));
         let count = [
-            stats.reserved_count, stats.dispatched_count, stats.unknown_count,
-            stats.committed_count, stats.aborted_count,
-        ].into_iter().try_fold(0_u64, |sum, value| sum.checked_add(value));
+            stats.reserved_count,
+            stats.dispatched_count,
+            stats.unknown_count,
+            stats.committed_count,
+            stats.aborted_count,
+        ]
+        .into_iter()
+        .try_fold(0_u64, |sum, value| sum.checked_add(value));
         if total != Some(stats.total_units)
             || count != Some(stats.reservations)
             || stats.reservations != self.rows.len() as u64
             || stats.reserved_count != self.reserved.len() as u64
         {
-            return Err(VerifyError::at(ErrorKind::ConservationFailure, at, "rights units or reservation counts are not conserved"));
+            return Err(VerifyError::at(
+                ErrorKind::ConservationFailure,
+                at,
+                "rights units or reservation counts are not conserved",
+            ));
         }
         Ok(())
     }
@@ -258,6 +343,10 @@ impl Ledger {
 
     #[cfg(test)]
     pub fn retained_effect_bytes(&self) -> usize {
-        self.rows.values().filter_map(|row| row.effect.as_ref()).map(|bytes| bytes.len()).sum()
+        self.rows
+            .values()
+            .filter_map(|row| row.effect.as_ref())
+            .map(|bytes| bytes.len())
+            .sum()
     }
 }

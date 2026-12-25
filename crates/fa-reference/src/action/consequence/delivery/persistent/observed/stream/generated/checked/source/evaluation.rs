@@ -154,8 +154,7 @@ impl PreparedEvaluation {
 // The guarded topology constructor is the only consumer of this preparation.
 // All original numerical, evaluation and graph reducers run before the sole
 // first replacement. No source-only or unevaluated intermediate owner escapes.
-pub(in crate::action::consequence::delivery::persistent::observed)
-fn create_mediated_source_evaluated(
+pub(in crate::action::consequence::delivery::persistent::observed) fn create_mediated_source_evaluated(
     directory: &Path,
     profile: FileOversightProfile,
     decoder: FileDecoderConfig,

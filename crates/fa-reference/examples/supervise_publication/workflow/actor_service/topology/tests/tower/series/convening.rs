@@ -36,11 +36,13 @@ fn held_configuration(root: &Root) -> Config {
 
 fn selected_operator(root: &Root, config: &Config) -> Settings {
     let _ = operator_profile(root, config, 0, 0);
-    let text = fs::read_to_string(root.path("operator.json")).unwrap().replacen(
-        '{',
-        r#"{"convening":{"queries":1024,"operations":1,"authority":"convene_held_review"},"#,
-        1,
-    );
+    let text = fs::read_to_string(root.path("operator.json"))
+        .unwrap()
+        .replacen(
+            '{',
+            r#"{"convening":{"queries":1024,"operations":1,"authority":"convene_held_review"},"#,
+            1,
+        );
     let mut selected = Settings::decode(text.as_bytes()).unwrap();
     selected.exchange_limit = 1024;
     selected
@@ -252,28 +254,62 @@ fn mediated_convene_publishes_with_fresh_keys_and_one_source_across_checked_sche
             });
             let result = if scheduled {
                 service::serve_tower_with_topology(
-                    config, &actor, &reviewer, publication.as_ref(),
-                    Options { requests: &[7, 8], open: false, credibility: None },
-                    GENERATION, Some(&operator), selected, || ElapsedTick(1000),
+                    config,
+                    &actor,
+                    &reviewer,
+                    publication.as_ref(),
+                    Options {
+                        requests: &[7, 8],
+                        open: false,
+                        credibility: None,
+                    },
+                    GENERATION,
+                    Some(&operator),
+                    selected,
+                    || ElapsedTick(1000),
                 )
             } else {
                 serve_selected_ingress(
-                    config, &actor, &reviewer, publication.as_ref(), false, None,
-                    Some(selected), None, Some(GENERATION), Some(&operator),
+                    config,
+                    &actor,
+                    &reviewer,
+                    publication.as_ref(),
+                    false,
+                    None,
+                    Some(selected),
+                    None,
+                    Some(GENERATION),
+                    Some(&operator),
                     || ElapsedTick(1000),
                 )
             };
             peer.join().unwrap();
-            assert!(result.is_ok(), "scheduled={scheduled} checked={checked}: {result:?}");
+            assert!(
+                result.is_ok(),
+                "scheduled={scheduled} checked={checked}: {result:?}"
+            );
             let state = FileOversight::read_publication(&store, &bootstrap).unwrap();
             let effects = if scheduled { 2 } else { 1 };
-            assert_eq!((state.executions, state.control.ledger.charged), (effects, effects * 7));
+            assert_eq!(
+                (state.executions, state.control.ledger.charged),
+                (effects, effects * 7)
+            );
             assert_eq!(state.control.ledger.reserved, 0);
-            assert!(state.control.ledger.stages.values().all(|stage| *stage == ActionState::Confirmed));
+            assert!(
+                state
+                    .control
+                    .ledger
+                    .stages
+                    .values()
+                    .all(|stage| *stage == ActionState::Confirmed)
+            );
             assert!(state.stop.is_none());
             let saved = saved_source(&archive);
             assert_eq!(saved.work().checks, checks);
-            assert_eq!(saved.work().reserved_read_bytes, checks * TOPOLOGY_REFRESH_READ_BYTES);
+            assert_eq!(
+                saved.work().reserved_read_bytes,
+                checks * TOPOLOGY_REFRESH_READ_BYTES
+            );
             assert_eq!(saved.history_anchor().revision(), state.revision);
             assert_eq!(fs::read(root.path("evidence.json")).unwrap(), source_bytes);
             assert!(!actor.socket.exists() && !operator.socket.exists());
@@ -310,7 +346,10 @@ fn mediated_convene_refuses_changed_missing_or_exhausted_topology_without_second
                 let command = action(selected_scope, &plan);
                 fs::write(root_path.join("helpers-restored"), b"available").unwrap();
                 match fault {
-                    "bypass" => fs::write(root_path.join("topology.json"), bypass_with_checks(checks)).unwrap(),
+                    "bypass" => {
+                        fs::write(root_path.join("topology.json"), bypass_with_checks(checks))
+                            .unwrap()
+                    }
                     "missing" => fs::remove_file(root_path.join("inventory.json")).unwrap(),
                     "exhausted" => {}
                     _ => unreachable!(),
@@ -328,30 +367,67 @@ fn mediated_convene_refuses_changed_missing_or_exhausted_topology_without_second
                 outcome(&failed, "failed");
                 assert!(field(value(&failed, "convene"), "opened").is_null());
                 assert_eq!(exchange(&mut operator, &command), failed);
-                assert_eq!(helper_runs(&root_path.join("held-helper-runs")), BTreeMap::from([(7, 2)]));
+                assert_eq!(
+                    helper_runs(&root_path.join("held-helper-runs")),
+                    BTreeMap::from([(7, 2)])
+                );
                 let terminal = finish(&mut actor, &first, &poll);
-                assert_ne!(request_knowledge(&terminal).get("value").and_then(Json::as_str), Some("executed"));
+                assert_ne!(
+                    request_knowledge(&terminal)
+                        .get("value")
+                        .and_then(Json::as_str),
+                    Some("executed")
+                );
             });
             let result = if scheduled {
                 service::serve_tower_with_topology(
-                    config, &actor, &reviewer, None,
-                    Options { requests: &[7], open: false, credibility: None },
-                    GENERATION, Some(&operator), selected, || ElapsedTick(1000),
+                    config,
+                    &actor,
+                    &reviewer,
+                    None,
+                    Options {
+                        requests: &[7],
+                        open: false,
+                        credibility: None,
+                    },
+                    GENERATION,
+                    Some(&operator),
+                    selected,
+                    || ElapsedTick(1000),
                 )
             } else {
                 serve_selected_ingress(
-                    config, &actor, &reviewer, None, false, None, Some(selected),
-                    None, Some(GENERATION), Some(&operator), || ElapsedTick(1000),
+                    config,
+                    &actor,
+                    &reviewer,
+                    None,
+                    false,
+                    None,
+                    Some(selected),
+                    None,
+                    Some(GENERATION),
+                    Some(&operator),
+                    || ElapsedTick(1000),
                 )
             };
             peer.join().unwrap();
             assert!(result.is_err(), "{fault}: {result:?}");
             let state = FileOversight::read_publication(&store, &bootstrap).unwrap();
-            assert_eq!((state.executions, state.control.ledger.charged, state.control.ledger.reserved), (0, 0, 0));
+            assert_eq!(
+                (
+                    state.executions,
+                    state.control.ledger.charged,
+                    state.control.ledger.reserved
+                ),
+                (0, 0, 0)
+            );
             assert!(state.stop.is_some());
             let saved = saved_source(&archive);
             assert_eq!(saved.history_anchor().revision(), state.revision);
-            assert_eq!(saved.work().checks, if fault == "exhausted" { 1 } else { 2 });
+            assert_eq!(
+                saved.work().checks,
+                if fault == "exhausted" { 1 } else { 2 }
+            );
             assert!(!reviewer.socket(7).exists());
             assert!(!actor.socket.exists() && !operator.socket.exists());
         }
@@ -384,7 +460,10 @@ fn mediated_convened_publication_still_checks_final_topology_after_both_keys() {
             exchange(&mut actor, &proposal);
             let plan = held_plan(&mut operator, selected_scope);
             fs::write(root_path.join("helpers-restored"), b"available").unwrap();
-            outcome(&exchange(&mut operator, &action(selected_scope, &plan)), "pending");
+            outcome(
+                &exchange(&mut operator, &action(selected_scope, &plan)),
+                "pending",
+            );
             let human = human_for(reviewer_peer, 7);
             if changed {
                 // An unresolved final boundary is allowed to remain Unknown.
@@ -397,11 +476,22 @@ fn mediated_convened_publication_still_checks_final_topology_after_both_keys() {
         });
         let mut changed_at_dispatch = false;
         let result = serve_selected_ingress(
-            config, &actor, &reviewer, None, false, None, Some(selected),
-            None, Some(GENERATION), Some(&operator), || {
-                if changed && !changed_at_dispatch
+            config,
+            &actor,
+            &reviewer,
+            None,
+            false,
+            None,
+            Some(selected),
+            None,
+            Some(GENERATION),
+            Some(&operator),
+            || {
+                if changed
+                    && !changed_at_dispatch
                     && let Ok(state) = FileOversight::read_publication(&store, &bootstrap)
-                    && state.control.ledger.charged == 7 && state.executions == 0
+                    && state.control.ledger.charged == 7
+                    && state.executions == 0
                 {
                     fs::write(root.path("topology.json"), bypass_with_checks(3)).unwrap();
                     changed_at_dispatch = true;

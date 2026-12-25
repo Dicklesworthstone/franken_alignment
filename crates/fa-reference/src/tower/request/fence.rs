@@ -9,9 +9,27 @@ use crate::strict_json::Json;
 
 pub(super) fn decode_basis(value: &Json) -> DecodeResult<FileFenceBasis> {
     let value = object(value)?;
-    fields(value, &["scope", "journal_revision", "control_sequence", "authority_epoch"])?;
+    fields(
+        value,
+        &[
+            "scope",
+            "journal_revision",
+            "control_sequence",
+            "authority_epoch",
+        ],
+    )?;
     let scope = object(field(value, "scope")?)?;
-    fields(scope, &["tenant", "principal", "run", "branch", "authority", "purpose"])?;
+    fields(
+        scope,
+        &[
+            "tenant",
+            "principal",
+            "run",
+            "branch",
+            "authority",
+            "purpose",
+        ],
+    )?;
     if text(scope, "purpose")? != "effect" {
         return Err(TowerDecodingError::MalformedRequest);
     }
@@ -34,8 +52,14 @@ pub(super) fn decode_basis(value: &Json) -> DecodeResult<FileFenceBasis> {
 
 pub(super) fn validate_expected(basis: FileFenceBasis) -> DecodeResult<()> {
     if basis.scope.purpose != Purpose::Effect
-        || [basis.scope.tenant, basis.scope.principal, basis.scope.run,
-            basis.scope.branch, basis.scope.authority].contains(&0)
+        || [
+            basis.scope.tenant,
+            basis.scope.principal,
+            basis.scope.run,
+            basis.scope.branch,
+            basis.scope.authority,
+        ]
+        .contains(&0)
     {
         return Err(TowerDecodingError::MalformedRequest);
     }
@@ -47,14 +71,17 @@ pub(super) fn validate_expected(basis: FileFenceBasis) -> DecodeResult<()> {
 pub(crate) fn encode_basis(basis: FileFenceBasis) -> String {
     let scope = basis.scope;
     object_json(&[
-        ("scope", object_json(&[
-            ("tenant", number(scope.tenant)),
-            ("principal", number(scope.principal)),
-            ("run", number(scope.run)),
-            ("branch", number(scope.branch)),
-            ("authority", number(scope.authority)),
-            ("purpose", quote("effect")),
-        ])),
+        (
+            "scope",
+            object_json(&[
+                ("tenant", number(scope.tenant)),
+                ("principal", number(scope.principal)),
+                ("run", number(scope.run)),
+                ("branch", number(scope.branch)),
+                ("authority", number(scope.authority)),
+                ("purpose", quote("effect")),
+            ]),
+        ),
         ("journal_revision", number(basis.journal_revision)),
         ("control_sequence", number(basis.control_sequence)),
         ("authority_epoch", number(basis.authority_epoch)),

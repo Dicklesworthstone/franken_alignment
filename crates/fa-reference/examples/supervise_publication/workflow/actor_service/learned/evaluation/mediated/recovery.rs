@@ -1,7 +1,7 @@
 //! Choose the complete original mediated/accounted recovery before event zero.
 //! Both variants retain one numerical cursor and return the original role bundle.
-use super::{Config, FileOversight, Loaded, Selection};
 use super::super::predictive;
+use super::{Config, FileOversight, Loaded, Selection};
 use fa_reference::action::consequence::delivery::persistent::{
     JournalError, RecoveryReserve,
     observed::{
@@ -11,8 +11,7 @@ use fa_reference::action::consequence::delivery::persistent::{
             evaluation::andon::{
                 FileAndonRecoveryRequirements,
                 learned::{
-                    FileMediatedAndonLearnedRecovery,
-                    FilePredictiveMediatedAndonLearnedRecovery,
+                    FileMediatedAndonLearnedRecovery, FilePredictiveMediatedAndonLearnedRecovery,
                 },
             },
             mediated::{FileMediatedRoles, FileTopologyRequirement},
@@ -52,15 +51,16 @@ impl Recovery {
             )?;
             Ok(Self::Predictive(Box::new(recovery)))
         } else {
-            let recovery = FileOversight::begin_open_mediated_andon_guarded_anchored_with_learned_generation(
-                &config.store,
-                config.profile.clone(),
-                expected,
-                topology,
-                &selected.settings.protocol,
-                &loaded.generation,
-                anchor,
-            )?;
+            let recovery =
+                FileOversight::begin_open_mediated_andon_guarded_anchored_with_learned_generation(
+                    &config.store,
+                    config.profile.clone(),
+                    expected,
+                    topology,
+                    &selected.settings.protocol,
+                    &loaded.generation,
+                    anchor,
+                )?;
             Ok(Self::Plain(Box::new(recovery)))
         }
     }
@@ -70,7 +70,9 @@ impl Recovery {
         reserve: RecoveryReserve,
     ) -> Result<Self, JournalError> {
         match self {
-            Self::Plain(run) => Ok(Self::Plain(Box::new(run.require_recovery_reserve(reserve)?))),
+            Self::Plain(run) => Ok(Self::Plain(Box::new(
+                run.require_recovery_reserve(reserve)?,
+            ))),
             Self::Predictive(run) => Ok(Self::Predictive(Box::new(
                 run.require_recovery_reserve(reserve)?,
             ))),
@@ -116,7 +118,10 @@ impl Recovery {
         }
     }
 
-    pub(super) fn into_recovery_stop(self, operation: u64) -> Result<FileRecoveryStop, JournalError> {
+    pub(super) fn into_recovery_stop(
+        self,
+        operation: u64,
+    ) -> Result<FileRecoveryStop, JournalError> {
         match self {
             Self::Plain(run) => run.into_recovery_stop(operation),
             Self::Predictive(run) => run.into_recovery_stop(operation),

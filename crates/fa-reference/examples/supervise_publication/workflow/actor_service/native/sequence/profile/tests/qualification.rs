@@ -6,12 +6,23 @@ use super::*;
 fn resident_native_creation_refuses_requalification_before_configuration_or_clock_reads() {
     for operator in [false, true] {
         let mut args = [
-            "serve-native-generated", "/missing/config", "/missing/sequence", "/missing/reviewer",
-        ].map(str::to_owned).to_vec();
+            "serve-native-generated",
+            "/missing/config",
+            "/missing/sequence",
+            "/missing/reviewer",
+        ]
+        .map(str::to_owned)
+        .to_vec();
         if operator {
-            args.extend([
-                "--operator-profile", "/missing/operator", "--tower-generation", "1",
-            ].map(str::to_owned));
+            args.extend(
+                [
+                    "--operator-profile",
+                    "/missing/operator",
+                    "--tower-generation",
+                    "1",
+                ]
+                .map(str::to_owned),
+            );
         }
         assert_eq!(
             command_with_clock(
@@ -26,12 +37,25 @@ fn resident_native_creation_refuses_requalification_before_configuration_or_cloc
     let root = Root::new();
     let (config, peers, entries) = selected(&root);
     let store = config.store.clone();
-    let actors = entries.iter().map(|entry| entry.actor.socket.clone()).collect::<Vec<_>>();
+    let actors = entries
+        .iter()
+        .map(|entry| entry.actor.socket.clone())
+        .collect::<Vec<_>>();
     let result = crate::workflow::actor_service::native::sequence::run_with_qualification(
-        config, entries, &peers, None, (None, None), Some(&root.0.join("capsule")),
-        || panic!("direct creation acquired time"), &mut Vec::new(),
+        config,
+        entries,
+        &peers,
+        None,
+        (None, None),
+        Some(&root.0.join("capsule")),
+        || panic!("direct creation acquired time"),
+        &mut Vec::new(),
     );
-    assert!(result.unwrap_err().contains("explicit --after-message recovery"));
+    assert!(
+        result
+            .unwrap_err()
+            .contains("explicit --after-message recovery")
+    );
     assert!(!store.exists());
     assert!(actors.iter().all(|path| !path.exists()));
 }
@@ -51,7 +75,8 @@ fn resident_qualification_reserves_every_future_endpoint_before_loading_a_recipe
             entry("missing-recipe.json", "actor-1.json", "message"),
             entry("missing-recipe.json", "actor-2.json", "finish"),
         ]),
-    ).unwrap();
+    )
+    .unwrap();
     let operator = operator_tests::operator_selection(&root, &entries[0].actor);
     for capsule in [
         config.source.path().to_owned(),
@@ -62,8 +87,15 @@ fn resident_qualification_reserves_every_future_endpoint_before_loading_a_recipe
         operator.settings.socket.clone(),
     ] {
         let error = load_with_qualification(
-            &plan, &config, &peers, Some(90), Some(&operator), Some(&capsule),
-        ).err().unwrap();
+            &plan,
+            &config,
+            &peers,
+            Some(90),
+            Some(&operator),
+            Some(&capsule),
+        )
+        .err()
+        .unwrap();
         assert!(error.contains("native credibility input"), "{error}");
     }
 
@@ -75,8 +107,15 @@ fn resident_qualification_reserves_every_future_endpoint_before_loading_a_recipe
     later.socket = real.join("later.sock");
     save_actor(&root.0.join("actor-2.json"), &later);
     let error = load_with_qualification(
-        &plan, &config, &peers, Some(90), None, Some(&alias.join("later.sock")),
-    ).err().unwrap();
+        &plan,
+        &config,
+        &peers,
+        Some(90),
+        None,
+        Some(&alias.join("later.sock")),
+    )
+    .err()
+    .unwrap();
     assert!(error.contains("scheduled transport endpoint"), "{error}");
     assert!(!config.store.exists());
     assert!(entries.iter().all(|entry| !entry.actor.socket.exists()));
@@ -93,7 +132,8 @@ fn resident_qualification_admission_keeps_the_capsule_for_the_original_controlle
     std::fs::write(
         root.0.join("second.json"),
         recipe.replace("\"generation\":7", "\"generation\":8"),
-    ).unwrap();
+    )
+    .unwrap();
     let plan = root.0.join("sequence.json");
     std::fs::write(
         &plan,
@@ -102,11 +142,11 @@ fn resident_qualification_admission_keeps_the_capsule_for_the_original_controlle
             entry("second.json", "actor-1.json", "message"),
             entry("second.json", "actor-2.json", "finish"),
         ]),
-    ).unwrap();
+    )
+    .unwrap();
     let missing = root.0.join("independent-qualification.bin");
-    let loaded = load_with_qualification(
-        &plan, &config, &peers, Some(90), None, Some(&missing),
-    ).unwrap();
+    let loaded =
+        load_with_qualification(&plan, &config, &peers, Some(90), None, Some(&missing)).unwrap();
     assert_eq!(loaded.len(), 3);
     assert!(!missing.exists());
     assert!(!config.store.exists());
@@ -120,7 +160,12 @@ fn resident_qualification_admission_keeps_the_capsule_for_the_original_controlle
         ).unwrap(),
     ).unwrap();
     let error = super::super::super::requalification::check_paths(
-        &config, &[(&entries[0].actor, Some(&selected))], &peers, None, Some(&missing),
-    ).unwrap_err();
+        &config,
+        &[(&entries[0].actor, Some(&selected))],
+        &peers,
+        None,
+        Some(&missing),
+    )
+    .unwrap_err();
     assert!(error.contains("scheduled precheck endpoint"), "{error}");
 }

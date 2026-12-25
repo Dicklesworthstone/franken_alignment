@@ -103,7 +103,11 @@ fn known_cost<'a>(fixture: &Fixture, response: &'a Json) -> &'a Json {
         ("authority_epoch", original.control.ledger.epoch),
     ] {
         assert_eq!(
-            field(basis, &[name]).as_str().unwrap().parse::<u64>().unwrap(),
+            field(basis, &[name])
+                .as_str()
+                .unwrap()
+                .parse::<u64>()
+                .unwrap(),
             expected
         );
     }
@@ -221,7 +225,14 @@ fn cost_is_separate_from_inspection_and_absence_never_becomes_zero_cost() {
         Some("CapabilityUnsupported")
     );
     assert_eq!(remaining(&service), 1);
-    service.active.as_mut().unwrap().cost.take().unwrap().revoke();
+    service
+        .active
+        .as_mut()
+        .unwrap()
+        .cost
+        .take()
+        .unwrap()
+        .revoke();
     let withdrawn = read(&fixture, &mut service);
     assert_eq!(
         field(&withdrawn, &["result", "value", "knowledge", "state"]).as_str(),
@@ -244,26 +255,44 @@ fn real_operator_cost_tracks_computed_and_held_tokens_across_finite_reconnects()
     let empty = read(&fixture, &mut service);
     let value = numerical(&fixture, &empty);
     assert_eq!(field(value, &["numerical", "tokens"]).as_str(), Some("0"));
-    assert_eq!(field(value, &["monitoring", "frame_reviews"]).as_str(), Some("0"));
+    assert_eq!(
+        field(value, &["monitoring", "frame_reviews"]).as_str(),
+        Some("0")
+    );
     {
         let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
-        assert!(matches!(native::forced(&mut host, 0), MonitoredStep::Released(_)));
+        assert!(matches!(
+            native::forced(&mut host, 0),
+            MonitoredStep::Released(_)
+        ));
     }
     let computed = read(&fixture, &mut service);
     let value = numerical(&fixture, &computed);
     assert_eq!(field(value, &["numerical", "tokens"]).as_str(), Some("1"));
     {
         let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
-        assert!(matches!(native::sampled(&mut host), MonitoredSampledStep::Held(_)));
+        assert!(matches!(
+            native::sampled(&mut host),
+            MonitoredSampledStep::Held(_)
+        ));
     }
     let held = read(&fixture, &mut service);
     let value = numerical(&fixture, &held);
     assert_eq!(field(value, &["numerical", "tokens"]).as_str(), Some("2"));
     assert_eq!(field(value, &["sampled_draws"]).as_str(), Some("1"));
-    let original = fixture.driver.supervisor().host().unwrap().decoder_inspection().unwrap();
+    let original = fixture
+        .driver
+        .supervisor()
+        .host()
+        .unwrap()
+        .decoder_inspection()
+        .unwrap();
     assert_eq!(
         field(value, &["monitoring", "frame_reviews"])
-            .as_str().unwrap().parse::<u64>().unwrap(),
+            .as_str()
+            .unwrap()
+            .parse::<u64>()
+            .unwrap(),
         original.numerical.monitoring.frame_reviews
     );
     assert_eq!(remaining(&service), 0);
@@ -289,8 +318,20 @@ fn observing_cost_preserves_the_independent_one_use_admission_snapshot() {
     known_cost(&fixture, &response);
     assert_eq!(remaining(&service), 0);
     let ticket = fixture.port.submit(8, &fixture.proposal()).unwrap();
-    assert_eq!(fixture.port.poll(&ticket), Knowledge::Pending { request: 8 });
-    assert_eq!(fixture.driver.supervisor().host().unwrap().inspect().executions, 0);
+    assert_eq!(
+        fixture.port.poll(&ticket),
+        Knowledge::Pending { request: 8 }
+    );
+    assert_eq!(
+        fixture
+            .driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .inspect()
+            .executions,
+        0
+    );
     service.retire();
 }
 
@@ -301,7 +342,11 @@ fn faulted_operator_owner_has_no_cached_cost_response_or_replenished_budget() {
     let original = read(&fixture, &mut service);
     known_cost(&fixture, &original);
     assert_eq!(remaining(&service), 1);
-    fs::write(fixture.config.store.join("delivery.pending"), b"occupied stage").unwrap();
+    fs::write(
+        fixture.config.store.join("delivery.pending"),
+        b"occupied stage",
+    )
+    .unwrap();
     {
         let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
         let revision = host.revision();

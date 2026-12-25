@@ -98,7 +98,12 @@ impl Selection {
     /// Check the independently selected successor before any reset or inference;
     /// the acknowledged owner is checked again before its fresh text intent.
     pub(super) fn check_before_stream_reset(&self, host: &FileOversight) -> Result<(), String> {
-        let successor = host.inspect().control.ledger.epoch.checked_add(1)
+        let successor = host
+            .inspect()
+            .control
+            .ledger
+            .epoch
+            .checked_add(1)
             .ok_or("native stream-reset precheck authority epoch cannot advance")?;
         if self.settings.expected_policy_epoch() != successor {
             return Err("native stream-reset precheck requires the independently selected next authority epoch".into());

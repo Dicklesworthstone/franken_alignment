@@ -3,9 +3,11 @@
 //! observation/control grants and never carries caller-supplied message bytes.
 
 use super::super::operator as shared;
-use super::{Config, Deadline, FileGeneratedTextActorPort, FileSupervisedDriver, PeerProfile, Profile};
-use std::path::{Path, PathBuf};
+use super::{
+    Config, Deadline, FileGeneratedTextActorPort, FileSupervisedDriver, PeerProfile, Profile,
+};
 use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 
 const USAGE: &str = "native text operator selection requires paired --operator-profile PATH --tower-generation NONZERO alongside --native-text RECIPE; only native create/open, checked forms and explicit open continuation/finish are supported";
 
@@ -14,9 +16,10 @@ const USAGE: &str = "native text operator selection requires paired --operator-p
 pub(super) fn take_option(
     args: &[String],
 ) -> Result<(Vec<String>, Option<(PathBuf, u64)>), String> {
-    if !args.iter().any(|value| {
-        matches!(value.as_str(), "--operator-profile" | "--tower-generation")
-    }) {
+    if !args
+        .iter()
+        .any(|value| matches!(value.as_str(), "--operator-profile" | "--tower-generation"))
+    {
         return Ok((args.to_vec(), None));
     }
     let (open, checked) = match args.first().map(String::as_str) {
@@ -67,7 +70,10 @@ pub(super) fn take_option(
     if let Some(continuation) = continuation {
         remaining.extend(continuation);
     }
-    Ok((remaining, Some((profile.ok_or(USAGE)?, generation.ok_or(USAGE)?))))
+    Ok((
+        remaining,
+        Some((profile.ok_or(USAGE)?, generation.ok_or(USAGE)?)),
+    ))
 }
 
 pub(super) struct Selection {
@@ -120,7 +126,13 @@ impl Selection {
             return Err("native topology control requires its complete explicit selection".into());
         }
         settings.check_generated_topology_operator()?;
-        Ok(Self { settings, generation, governed: false, topology_control: true, stream_reset: false })
+        Ok(Self {
+            settings,
+            generation,
+            governed: false,
+            topology_control: true,
+            stream_reset: false,
+        })
     }
 
     /// Campaign-governed control retains its separate promotion payment and
@@ -133,10 +145,18 @@ impl Selection {
             return Err("native topology control requires its complete explicit selection".into());
         }
         settings.check_governed_generated_topology_operator()?;
-        Ok(Self { settings, generation, governed: true, topology_control: true, stream_reset: false })
+        Ok(Self {
+            settings,
+            generation,
+            governed: true,
+            topology_control: true,
+            stream_reset: false,
+        })
     }
 
-    pub(super) fn is_topology_control(&self) -> bool { self.topology_control }
+    pub(super) fn is_topology_control(&self) -> bool {
+        self.topology_control
+    }
 
     /// Only the explicit same-owner reset-to-new-Message lifecycle admits this
     /// grant. Ordinary native constructors retain their original exclusions.
@@ -148,10 +168,18 @@ impl Selection {
             return Err(USAGE.into());
         }
         settings.check_generated_stream_reset_operator()?;
-        Ok(Self { settings, generation, governed: false, topology_control: false, stream_reset: true })
+        Ok(Self {
+            settings,
+            generation,
+            governed: false,
+            topology_control: false,
+            stream_reset: true,
+        })
     }
 
-    pub(super) fn is_stream_reset(&self) -> bool { self.stream_reset }
+    pub(super) fn is_stream_reset(&self) -> bool {
+        self.stream_reset
+    }
 
     pub(super) fn read_stream_reset(path: &Path, generation: u64) -> Result<Self, String> {
         Self::new_stream_reset(shared::Settings::read(path)?, generation)
@@ -190,15 +218,19 @@ impl Selection {
     /// Delayed numerical/configuration inputs must remain separate from every
     /// frozen successor, including hard links and future endpoint aliases.
     pub(super) fn check_topology_paths(&self, paths: &[&Path]) -> Result<(), String> {
-        let Some(control) = &self.settings.topology_control else { return Ok(()); };
+        let Some(control) = &self.settings.topology_control else {
+            return Ok(());
+        };
         for input in control.input_paths() {
             let input = resolve(input)?;
             let metadata = std::fs::metadata(&input).map_err(super::debug)?;
             for path in paths {
                 let path = resolve(path)?;
-                if input.starts_with(&path) || path.starts_with(&input)
-                    || std::fs::metadata(&path).is_ok_and(|other|
-                        (metadata.dev(), metadata.ino()) == (other.dev(), other.ino()))
+                if input.starts_with(&path)
+                    || path.starts_with(&input)
+                    || std::fs::metadata(&path).is_ok_and(|other| {
+                        (metadata.dev(), metadata.ino()) == (other.dev(), other.ino())
+                    })
                 {
                     return Err("native topology successor input aliases selected source, input, archive or endpoint custody".into());
                 }
@@ -220,14 +252,21 @@ impl Selection {
         }
         if self.stream_reset {
             self.settings.check_generated_stream_reset_operator()?;
-            self.settings.check_generated_stream_reset_host(config, actor, reviewer, &[])?;
+            self.settings
+                .check_generated_stream_reset_host(config, actor, reviewer, &[])?;
         } else if self.topology_control {
             if self.governed {
                 self.settings.check_governed_generated_topology_operator()?;
-                self.settings.check_generated_topology_host(config, actor, reviewer, &[])?;
+                self.settings
+                    .check_generated_topology_host(config, actor, reviewer, &[])?;
             } else {
                 self.settings.check_generated_topology_operator()?;
-                self.settings.check_independent_generated_topology_host(config, actor, reviewer, &[])?;
+                self.settings.check_independent_generated_topology_host(
+                    config,
+                    actor,
+                    reviewer,
+                    &[],
+                )?;
             }
         } else if self.governed {
             self.settings.check_governed_generated_operator()?;
@@ -239,19 +278,34 @@ impl Selection {
         }
         let socket = resolve(&self.settings.socket)?;
         if socket.starts_with(resolve(&config.store)?) {
-            return Err("native operator socket must be outside the original authority store".into());
+            return Err(
+                "native operator socket must be outside the original authority store".into(),
+            );
         }
         let review = reviewer.socket(actor.request);
         let stop = crate::workflow::control::socket_path(reviewer, actor.request);
         if let Some(control) = &self.settings.topology_control {
-            let protected = [actor.socket.as_path(), review.as_path(), stop.as_path(),
-                config.source.path(), self.settings.socket.as_path()];
+            let protected = [
+                actor.socket.as_path(),
+                review.as_path(),
+                stop.as_path(),
+                config.source.path(),
+                self.settings.socket.as_path(),
+            ];
             self.check_topology_paths(&protected)?;
             control.prepare(config, &protected)?;
         }
-        for path in [actor.socket.as_path(), review.as_path(), stop.as_path(), config.source.path()] {
+        for path in [
+            actor.socket.as_path(),
+            review.as_path(),
+            stop.as_path(),
+            config.source.path(),
+        ] {
             if socket == resolve(path)? {
-                return Err("native operator socket conflicts with original transport or source custody".into());
+                return Err(
+                    "native operator socket conflicts with original transport or source custody"
+                        .into(),
+                );
             }
         }
         Ok(())
@@ -273,7 +327,9 @@ impl Selection {
             || self.settings.topology_control.is_some()
             || self.settings.stream_reset.is_some()
         {
-            return Err("recorded native receipt recovery accepts only observation operator grants".into());
+            return Err(
+                "recorded native receipt recovery accepts only observation operator grants".into(),
+            );
         }
         Ok(())
     }
@@ -287,15 +343,30 @@ impl Selection {
     ) -> Result<shared::Service, String> {
         if self.stream_reset {
             shared::Service::start_generated_stream_reset(
-                &self.settings, actor, port, driver, self.generation, deadline,
+                &self.settings,
+                actor,
+                port,
+                driver,
+                self.generation,
+                deadline,
             )
         } else if self.topology_control && self.governed {
             shared::Service::start_generated_governed_topology(
-                &self.settings, actor, port, driver, self.generation, deadline,
+                &self.settings,
+                actor,
+                port,
+                driver,
+                self.generation,
+                deadline,
             )
         } else if self.topology_control {
             shared::Service::start_generated_topology(
-                &self.settings, actor, port, driver, self.generation, deadline,
+                &self.settings,
+                actor,
+                port,
+                driver,
+                self.generation,
+                deadline,
             )
         } else if self.governed {
             shared::Service::start_generated_governed(
@@ -334,7 +405,12 @@ pub(super) fn resolve(path: &Path) -> Result<PathBuf, String> {
                 return Ok(canonical);
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                suffix.push(ancestor.file_name().ok_or("missing native path ancestor")?.to_os_string());
+                suffix.push(
+                    ancestor
+                        .file_name()
+                        .ok_or("missing native path ancestor")?
+                        .to_os_string(),
+                );
                 if !ancestor.pop() {
                     return Err("missing native path ancestor".into());
                 }

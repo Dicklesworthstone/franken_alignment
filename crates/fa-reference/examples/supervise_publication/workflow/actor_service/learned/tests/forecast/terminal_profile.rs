@@ -8,9 +8,7 @@ fn version_three(original: &str, reset: &str, policy: &str) -> String {
     assert!(original.contains(r#""schema":"fa.learned-forecast/1""#));
     original.replacen(
         r#""schema":"fa.learned-forecast/1""#,
-        &format!(
-            r#""schema":"fa.learned-forecast/3","reset":"{reset}","terminal_stop":{policy}"#
-        ),
+        &format!(r#""schema":"fa.learned-forecast/3","reset":"{reset}","terminal_stop":{policy}"#),
         1,
     )
 }
@@ -45,12 +43,16 @@ fn explicit_terminal_policy_pins_raw_and_owned_sources_without_changing_legacy_n
         );
         fs::write(&file, version_two).unwrap();
         assert_eq!(
-            recipe::load(&recipe_path, &config, false).unwrap().generation,
+            recipe::load(&recipe_path, &config, false)
+                .unwrap()
+                .generation,
             legacy.generation
         );
         fs::write(&file, version_three(&original, "disabled", "null")).unwrap();
         assert_eq!(
-            recipe::load(&recipe_path, &config, false).unwrap().generation,
+            recipe::load(&recipe_path, &config, false)
+                .unwrap()
+                .generation,
             legacy.generation
         );
 
@@ -67,7 +69,11 @@ fn explicit_terminal_policy_pins_raw_and_owned_sources_without_changing_legacy_n
             Some(policy)
         );
         assert_ne!(selected.generation, legacy.generation);
-        assert!(selected.generation.requires_forecast_text_stream_continuation());
+        assert!(
+            selected
+                .generation
+                .requires_forecast_text_stream_continuation()
+        );
         assert!(!config.store.exists());
     }
 }
@@ -89,12 +95,22 @@ fn explicit_terminal_policy_preserves_the_original_owned_prompt_reset_recipe() {
     )
     .unwrap();
     let legacy = recipe::load(&recipe_path, &config, false).unwrap();
-    fs::write(&file, version_three(&original, "owned_prompt_audit", "null")).unwrap();
+    fs::write(
+        &file,
+        version_three(&original, "owned_prompt_audit", "null"),
+    )
+    .unwrap();
     assert_eq!(
-        recipe::load(&recipe_path, &config, false).unwrap().generation,
+        recipe::load(&recipe_path, &config, false)
+            .unwrap()
+            .generation,
         legacy.generation
     );
-    fs::write(&file, version_three(&original, "owned_prompt_audit", POLICY)).unwrap();
+    fs::write(
+        &file,
+        version_three(&original, "owned_prompt_audit", POLICY),
+    )
+    .unwrap();
     let selected = recipe::load(&recipe_path, &config, false).unwrap();
     assert_eq!(
         consistency(&selected, true),
@@ -122,11 +138,17 @@ fn terminal_profile_is_closed_and_required_before_later_model_intake() {
         fs::remove_file(&weights).unwrap();
 
         let mut invalid = vec![
-            valid.replace(r#""terminal_stop":{"id":91,"generation":7,"operation":9001},"#, ""),
+            valid.replace(
+                r#""terminal_stop":{"id":91,"generation":7,"operation":9001},"#,
+                "",
+            ),
             valid.replace(r#""reset":"disabled","#, ""),
             valid.replace("fa.learned-forecast/3", "fa.learned-forecast/1"),
             valid.replace("fa.learned-forecast/3", "fa.learned-forecast/2"),
-            valid.replace(r#""terminal_stop":"#, r#""terminal_stop":null,"terminal_stop":"#),
+            valid.replace(
+                r#""terminal_stop":"#,
+                r#""terminal_stop":null,"terminal_stop":"#,
+            ),
         ];
         for policy in [
             "{}",

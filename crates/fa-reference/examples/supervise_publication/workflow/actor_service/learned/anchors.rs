@@ -48,7 +48,9 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Options), St
 }
 
 impl Options {
-    pub(super) fn has_input(&self) -> bool { self.input.is_some() }
+    pub(super) fn has_input(&self) -> bool {
+        self.input.is_some()
+    }
 
     pub(super) fn admit(
         self,
@@ -135,10 +137,14 @@ pub(super) fn check_checkpoint_outputs(config: &Config, loaded: &Loaded) -> Resu
         // Original source and credential readers require regular files. Compare
         // their directory entries without opening or reading the selected file.
         let parent = input.parent().ok_or("checkpoint input has no parent")?;
-        let name = input.file_name().ok_or("checkpoint input has no filename")?;
+        let name = input
+            .file_name()
+            .ok_or("checkpoint input has no filename")?;
         let input = fields::resolve_root(parent)?.join(name);
         if outputs.iter().any(|output| input.starts_with(output)) {
-            return Err("checkpoint archive output conflicts with an independently selected input".into());
+            return Err(
+                "checkpoint archive output conflicts with an independently selected input".into(),
+            );
         }
     }
     Ok(())
@@ -201,7 +207,10 @@ fn export(
 /// Persist an already acknowledged native anchor to a separately admitted NEW
 /// private file. This never reads the store, recreates an owner or captures a
 /// newer revision. The caller retains stop/effect acknowledgment on failure.
-pub(in super::super) fn export_acknowledged(anchor: &FileHistoryAnchor, path: &Path) -> Result<(), String> {
+pub(in super::super) fn export_acknowledged(
+    anchor: &FileHistoryAnchor,
+    path: &Path,
+) -> Result<(), String> {
     let parent = File::open(
         path.parent()
             .ok_or("history anchor needs a parent directory")?,

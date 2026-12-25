@@ -11,8 +11,8 @@ use crate::action::consequence::delivery::stream::StreamProfile;
 use crate::action::consequence::oversight::consistency::ConsistencyConfig;
 use std::rc::Rc;
 
-mod progressive;
 mod policy;
+mod progressive;
 mod stopping;
 mod temporal;
 
@@ -96,7 +96,9 @@ impl FileConsistencyConfig {
     /// Version one remains byte-identical for explicitly supplied-frame profiles.
     pub fn with_hosted_residual(self, layer: u64) -> Result<Self, Error> {
         if let Some((inner, domain)) = self.policy_wrapped_inner()? {
-            return inner.with_hosted_residual(layer)?.with_policy_domain(domain);
+            return inner
+                .with_hosted_residual(layer)?
+                .with_policy_domain(domain);
         }
         if layer == 0 {
             return Err(Error::InvalidInput);
@@ -151,7 +153,9 @@ impl FileConsistencyConfig {
     /// This config supports either supplied frames or the actual owned residual.
     pub fn with_stream_messages(self, profile: StreamProfile) -> Result<Self, Error> {
         if let Some((inner, domain)) = self.policy_wrapped_inner()? {
-            return inner.with_stream_messages(profile)?.with_policy_domain(domain);
+            return inner
+                .with_stream_messages(profile)?
+                .with_policy_domain(domain);
         }
         if self.stream_message_profile().is_some() {
             return Err(Error::Duplicate);

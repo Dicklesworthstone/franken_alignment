@@ -248,7 +248,8 @@ fn matching_native_anchor_does_not_approve_invalid_unanchored_suffix() {
 }
 
 #[test]
-fn matching_native_anchor_cannot_replace_original_model_tokenizer_source_or_publication_selection() {
+fn matching_native_anchor_cannot_replace_original_model_tokenizer_source_or_publication_selection()
+{
     let root = Directory::new();
     let selected = selection(5);
     let host = seed_pending(&root, selected);
@@ -268,8 +269,7 @@ fn matching_native_anchor_cannot_replace_original_model_tokenizer_source_or_publ
             2 => wrong.source.source.generation += 1,
             3 => wrong.publication = selection(1).publication,
             4 => {
-                let GeneratedSourcePublication::Joint { publication, .. } =
-                    &mut wrong.publication
+                let GeneratedSourcePublication::Joint { publication, .. } = &mut wrong.publication
                 else {
                     unreachable!()
                 };

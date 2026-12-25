@@ -73,9 +73,23 @@ pub(super) enum Event {
 }
 
 fn core_allowed(event: &BaseEvent) -> bool {
-    matches!(event, BaseEvent::Time(_) | BaseEvent::Propose(..) | BaseEvent::Publish(_)
-        | BaseEvent::Reconcile(_) | BaseEvent::Seal(_) | BaseEvent::AbandonUnknown(_) | BaseEvent::Cancel(_) | BaseEvent::Fence
-        | BaseEvent::Sweep | BaseEvent::Stop(_) | BaseEvent::StopProgress(_) | BaseEvent::SubmitRequest(..) | BaseEvent::ReplacePolicy(_) | BaseEvent::ReserveRecovery(_))
+    matches!(
+        event,
+        BaseEvent::Time(_)
+            | BaseEvent::Propose(..)
+            | BaseEvent::Publish(_)
+            | BaseEvent::Reconcile(_)
+            | BaseEvent::Seal(_)
+            | BaseEvent::AbandonUnknown(_)
+            | BaseEvent::Cancel(_)
+            | BaseEvent::Fence
+            | BaseEvent::Sweep
+            | BaseEvent::Stop(_)
+            | BaseEvent::StopProgress(_)
+            | BaseEvent::SubmitRequest(..)
+            | BaseEvent::ReplacePolicy(_)
+            | BaseEvent::ReserveRecovery(_)
+    )
 }
 
 fn config(p: &FileOversightProfile) -> Result<Vec<u8>, Error> {
@@ -209,8 +223,12 @@ pub(super) fn decode(
 fn check_stream_narrow_revision(index: usize, event: &Event) -> Result<(), Error> {
     use super::decoder::learned::{LearnedEvent, checkpoint::CheckpointEvent};
     if let Event::Decoder(DecoderEvent::Learned(LearnedEvent::Checkpoint(
-        CheckpointEvent::StreamNarrow { request, .. }))) = event
-        && request.revision() != index as u64 { return Err(Error::Binding); }
+        CheckpointEvent::StreamNarrow { request, .. },
+    ))) = event
+        && request.revision() != index as u64
+    {
+        return Err(Error::Binding);
+    }
     Ok(())
 }
 

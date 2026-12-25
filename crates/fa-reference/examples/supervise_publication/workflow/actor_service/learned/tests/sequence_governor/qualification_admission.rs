@@ -159,11 +159,18 @@ fn governed_joint_recovery_admits_its_capsule_but_not_creation_activation_or_for
         let at = creation.iter().position(|arg| arg == flag).unwrap();
         creation.drain(at..at + 2);
     }
-    creation.extend(["--campaign-profile".into(),
-        root.0.join("campaigns.json").display().to_string()]);
-    let error = resident::command_with_clock(&creation, Some(&capsule),
-        || panic!("creation activation reached the clock")).unwrap_err();
-    assert!(error.contains("credibility activation requires explicit live recovery"), "{error}");
+    creation.extend([
+        "--campaign-profile".into(),
+        root.0.join("campaigns.json").display().to_string(),
+    ]);
+    let error = resident::command_with_clock(&creation, Some(&capsule), || {
+        panic!("creation activation reached the clock")
+    })
+    .unwrap_err();
+    assert!(
+        error.contains("credibility activation requires explicit live recovery"),
+        "{error}"
+    );
     assert_ne!(error, asset_error);
     selected.unchanged(&root);
 
@@ -182,10 +189,7 @@ fn governed_joint_recovery_admits_its_capsule_but_not_creation_activation_or_for
             panic!("policy-bound forecast rebinding reached the clock")
         })
         .unwrap_err();
-        assert!(
-            error.contains("predeclared exact policy domain"),
-            "{error}"
-        );
+        assert!(error.contains("predeclared exact policy domain"), "{error}");
         assert_ne!(error, asset_error);
         selected.unchanged(&root);
         selected.restore();

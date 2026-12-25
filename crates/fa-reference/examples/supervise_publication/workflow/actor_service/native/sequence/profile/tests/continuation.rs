@@ -28,8 +28,12 @@ fn ordinary_continuation_owns_its_unary_mode_before_all_pair_parsers() {
         vec!["--publication-profile", "witness"],
         vec!["--operator-profile", "operator", "--tower-generation", "2"],
         vec![
-            "--publication-profile", "witness",
-            "--operator-profile", "operator", "--tower-generation", "2",
+            "--publication-profile",
+            "witness",
+            "--operator-profile",
+            "operator",
+            "--tower-generation",
+            "2",
         ],
     ] {
         let mut args = base.clone();
@@ -41,8 +45,7 @@ fn ordinary_continuation_owns_its_unary_mode_before_all_pair_parsers() {
                 selected.push(flag);
             }
             assert!(andon::take_options(&selected, None).unwrap().1.is_none());
-            let (remaining, continuing) =
-                take_unaccounted_continuation(&selected, None).unwrap();
+            let (remaining, continuing) = take_unaccounted_continuation(&selected, None).unwrap();
             assert!(continuing);
             assert!(!remaining.iter().any(|arg| arg == "--continue-generation"));
             assert_eq!(remaining.len() + 1, selected.len());
@@ -142,16 +145,23 @@ fn ordinary_continuation_accepts_only_a_message_as_its_first_remaining_release()
         vec![entry("recipe.json", "actor.json", "finish")],
         vec![entry("recipe.json", "actor.json", "message"); MAX_ENTRIES + 1],
     ] {
-        assert!(decode_mode(
-            document(&selected).as_bytes(), base, Mode::ContinueGeneration,
-        ).is_err());
+        assert!(
+            decode_mode(
+                document(&selected).as_bytes(),
+                base,
+                Mode::ContinueGeneration,
+            )
+            .is_err()
+        );
     }
     let complete = document(&[
         entry("recipe.json", "actor-1.json", "message"),
         entry("recipe.json", "actor-2.json", "finish"),
     ]);
     assert_eq!(
-        decode_mode(complete.as_bytes(), base, Mode::ContinueGeneration).unwrap().len(),
+        decode_mode(complete.as_bytes(), base, Mode::ContinueGeneration)
+            .unwrap()
+            .len(),
         2,
     );
 }
@@ -161,12 +171,13 @@ fn ordinary_continuation_loader_retains_original_models_and_independent_archive_
     let root = Root::new();
     let (config, peers, entries) = selected(&root);
     let original = &entries[0].inputs;
-    let selection = crate::workflow::actor_service::native::bootstrap::selection(
-        &config, original, None,
-    ).unwrap();
+    let selection =
+        crate::workflow::actor_service::native::bootstrap::selection(&config, original, None)
+            .unwrap();
     let (host, human) = crate::workflow::actor_service::native::bootstrap::prepare(
         &config, original, selection, false,
-    ).unwrap();
+    )
+    .unwrap();
     let input = root.0.join("original.anchor");
     archive::export_acknowledged(&host.history_anchor().unwrap(), &input).unwrap();
     let canonical = std::fs::read(config.store.join("delivery.bin")).unwrap();
@@ -179,13 +190,18 @@ fn ordinary_continuation_loader_retains_original_models_and_independent_archive_
     std::fs::write(
         root.0.join("second.json"),
         recipe.replace("\"generation\":7", "\"generation\":8"),
-    ).unwrap();
+    )
+    .unwrap();
     let path = root.0.join("sequence.json");
-    std::fs::write(&path, document(&[
-        entry("recipe.json", "actor-0.json", "message"),
-        entry("second.json", "actor-1.json", "message"),
-        entry("second.json", "actor-2.json", "finish"),
-    ])).unwrap();
+    std::fs::write(
+        &path,
+        document(&[
+            entry("recipe.json", "actor-0.json", "message"),
+            entry("second.json", "actor-1.json", "message"),
+            entry("second.json", "actor-2.json", "finish"),
+        ]),
+    )
+    .unwrap();
     let mut args = arguments();
     args[6] = input.display().to_string();
     args[8] = root.0.join("continued.anchor").display().to_string();
@@ -193,9 +209,19 @@ fn ordinary_continuation_loader_retains_original_models_and_independent_archive_
     let options = anchors::take_options(&remaining).unwrap().1;
     assert!(options.is_recovery_pair());
     let (loaded, history) = load_with_complete_services(
-        &path, &config, &peers, Mode::ContinueGeneration,
-        None, None, Some(options), None, None, None, &[],
-    ).unwrap();
+        &path,
+        &config,
+        &peers,
+        Mode::ContinueGeneration,
+        None,
+        None,
+        Some(options),
+        None,
+        None,
+        None,
+        &[],
+    )
+    .unwrap();
     assert_eq!(loaded.len(), 3);
     assert_eq!(loaded[0].inputs.generation, 7);
     assert_eq!(loaded[1].inputs.generation, 8);
@@ -205,15 +231,29 @@ fn ordinary_continuation_loader_retains_original_models_and_independent_archive_
     let history = history.unwrap();
     assert!(history.input().is_some());
     assert!(!history.output_path().unwrap().exists());
-    assert_eq!(std::fs::read(config.store.join("delivery.bin")).unwrap(), canonical);
+    assert_eq!(
+        std::fs::read(config.store.join("delivery.bin")).unwrap(),
+        canonical
+    );
     assert!(loaded.iter().all(|entry| !entry.actor.socket.exists()));
 
     // A direct loader cannot omit the pair and proceed on an unanchored mode.
     assert_eq!(
         load_with_complete_services(
-            Path::new("missing-sequence"), &config, &peers, Mode::ContinueGeneration,
-            None, None, None, None, None, None, &[],
-        ).err().unwrap(),
+            Path::new("missing-sequence"),
+            &config,
+            &peers,
+            Mode::ContinueGeneration,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            &[],
+        )
+        .err()
+        .unwrap(),
         USAGE,
     );
 }

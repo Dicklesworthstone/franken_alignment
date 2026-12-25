@@ -7,8 +7,8 @@ use super::{
     ReadArguments, ReasonCode, TowerAccess, TowerInstallError, TowerRequest, Verb,
 };
 use crate::action::consequence::delivery::persistent::requests::actor::{
-    FileAbandonmentError, FileAbandonmentPlanResult, FileAbandonmentRequest,
-    FileAbandonmentResult, FileSupervisorAbandonmentPort,
+    FileAbandonmentError, FileAbandonmentPlanResult, FileAbandonmentRequest, FileAbandonmentResult,
+    FileSupervisorAbandonmentPort,
 };
 use crate::address_resolver::Address;
 use crate::typestate_cx::PurposeTag;

@@ -29,24 +29,40 @@ impl NativeResolution {
             native::oversight::dispatch(&mut host, &keys);
             if publish {
                 let revision = host.revision();
-                let result = host.publish_checked(
-                    revision, keys.automatic.attempt(), Some(&keys.inputs),
-                    native::snapshot(), ElapsedTick(2),
-                ).unwrap();
+                let result = host
+                    .publish_checked(
+                        revision,
+                        keys.automatic.attempt(),
+                        Some(&keys.inputs),
+                        native::snapshot(),
+                        ElapsedTick(2),
+                    )
+                    .unwrap();
                 assert!(matches!(result.outcome, EndpointOutcome::Executed { .. }));
             }
         }
-        let (port, grant) = supervisor.resolution_port(
-            queries, operations, MAX_RESOLUTION_REPLAY_EVENTS,
-        ).unwrap();
+        let (port, grant) = supervisor
+            .resolution_port(queries, operations, MAX_RESOLUTION_REPLAY_EVENTS)
+            .unwrap();
         let mut tower = PublicationTower::new_reconciliation_operator(
-            mount(), actor, PublicationLimits::default(),
-        ).unwrap();
+            mount(),
+            actor,
+            PublicationLimits::default(),
+        )
+        .unwrap();
         tower.set_resolution(Some(port)).unwrap();
-        Self { tower, supervisor, grant, _storage: storage }
+        Self {
+            tower,
+            supervisor,
+            grant,
+            _storage: storage,
+        }
     }
 
-    fn dispatch(&mut self, request: &TowerRequest) -> fa_reference::tower::publication::PublicationResponse {
+    fn dispatch(
+        &mut self,
+        request: &TowerRequest,
+    ) -> fa_reference::tower::publication::PublicationResponse {
         let access = TowerAccess::new(
             CallerScope {
                 caller_tenant: native::profile().delivery.scope.tenant.to_string(),
@@ -57,7 +73,8 @@ impl NativeResolution {
             vec![PurposeTag::Permit],
             0,
         );
-        self.tower.exchange(&access, encode_request(request).unwrap().as_bytes())
+        self.tower
+            .exchange(&access, encode_request(request).unwrap().as_bytes())
     }
 
     fn action(&mut self, operation: u64) -> TowerRequest {
@@ -93,7 +110,10 @@ fn settings(root: &Directory) -> PathBuf {
             1,
         );
     let decoded = OperatorSettings::decode(selected.as_bytes()).unwrap();
-    assert_eq!((decoded.inspection_queries, decoded.explanation_queries), (0, 0));
+    assert_eq!(
+        (decoded.inspection_queries, decoded.explanation_queries),
+        (0, 0)
+    );
     assert_eq!(decoded.resolution.unwrap().operations, 2);
     fs::write(&path, selected).unwrap();
     path
@@ -101,11 +121,15 @@ fn settings(root: &Directory) -> PathBuf {
 
 fn authenticate(socket: &UnixStream) {
     let peer = credentials();
-    PeerPolicy::new(peer.uid(), peer.gid(), Some(peer.pid())).unwrap().verify(socket).unwrap();
+    PeerPolicy::new(peer.uid(), peer.gid(), Some(peer.pid()))
+        .unwrap()
+        .verify(socket)
+        .unwrap();
 }
 
 fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
-    path.iter().fold(value, |value, name| value.get(name).unwrap())
+    path.iter()
+        .fold(value, |value, name| value.get(name).unwrap())
 }
 
 #[test]
@@ -114,25 +138,59 @@ fn genuine_plans_and_receipts_require_exact_actions_native_cuts_and_unknown_econ
     let mut reviewing = NativeResolution::new(None, 1, 1);
     let original = reviewing.dispatch(&query).to_json().unwrap();
     let parsed = parse_response(original.as_bytes(), &query).unwrap();
-    assert_eq!(field(&parsed, &["result", "value", "knowledge", "basis", "request_generation"]).as_str(), Some("0"));
-    assert!(field(&parsed, &["result", "value", "knowledge", "value", "action"]).is_null());
+    assert_eq!(
+        field(
+            &parsed,
+            &[
+                "result",
+                "value",
+                "knowledge",
+                "basis",
+                "request_generation"
+            ]
+        )
+        .as_str(),
+        Some("0")
+    );
+    assert!(
+        field(
+            &parsed,
+            &["result", "value", "knowledge", "value", "action"]
+        )
+        .is_null()
+    );
 
     let mut native = NativeResolution::new(Some(true), 3, 1);
     let response = native.dispatch(&query);
     let original = response.to_json().unwrap();
     validate_response(original.as_bytes(), &query).unwrap();
-    let PublicationResult::ResolutionNext(linked) = response.result else { panic!("missing plan"); };
+    let PublicationResult::ResolutionNext(linked) = response.result else {
+        panic!("missing plan");
+    };
     let command = linked.action().unwrap().unwrap();
     let (operation, predecessor) = match &command.arguments {
-        ReadArguments::Resolve { operation, expected } => (*operation, *expected),
+        ReadArguments::Resolve {
+            operation,
+            expected,
+        } => (*operation, *expected),
         _ => panic!("native plan was not executable"),
     };
     assert_eq!(operation, 901);
     for damaged in [
-        original.replace("fa.publication-resolution-next/1", "fa.publication-resolution-next/2"),
-        original.replace("\"resolution_operation\":\"901\"", "\"resolution_operation\":\"902\""),
+        original.replace(
+            "fa.publication-resolution-next/1",
+            "fa.publication-resolution-next/2",
+        ),
+        original.replace(
+            "\"resolution_operation\":\"901\"",
+            "\"resolution_operation\":\"902\"",
+        ),
         original.replacen("\"verb\":\"resolve\"", "\"verb\":\"propose\"", 1),
-        original.replacen("\"idempotency_key\":\"901\"", "\"idempotency_key\":\"902\"", 1),
+        original.replacen(
+            "\"idempotency_key\":\"901\"",
+            "\"idempotency_key\":\"902\"",
+            1,
+        ),
         original.replace("\"principal\":\"2\"", "\"principal\":\"22\""),
         original.replace("\"clock_read\":false", "\"clock_read\":true"),
         original.replace("\"effect_authority\":false", "\"effect_authority\":true"),
@@ -140,11 +198,16 @@ fn genuine_plans_and_receipts_require_exact_actions_native_cuts_and_unknown_econ
         original.replace("single_connected_reconciliation", "complete_ranked_actions"),
         original.replacen(
             "\"cost_estimate\":{\"state\":\"unknown\",\"reason\":\"controller_unavailable\"}",
-            "\"cost_estimate\":{\"state\":\"known\",\"value\":\"0\"}", 1,
+            "\"cost_estimate\":{\"state\":\"known\",\"value\":\"0\"}",
+            1,
         ),
         original.replacen(
             &format!("\"journal_revision\":\"{}\"", predecessor.journal_revision),
-            &format!("\"journal_revision\":\"{}\"", predecessor.journal_revision + 1), 1,
+            &format!(
+                "\"journal_revision\":\"{}\"",
+                predecessor.journal_revision + 1
+            ),
+            1,
         ),
     ] {
         assert_ne!(damaged, original, "fixture mutation missed its target");
@@ -153,16 +216,28 @@ fn genuine_plans_and_receipts_require_exact_actions_native_cuts_and_unknown_econ
 
     let original = native.dispatch(&command).to_json().unwrap();
     let parsed = parse_response(original.as_bytes(), &command).unwrap();
-    assert_eq!(field(&parsed, &["result", "value", "knowledge", "value", "stage"]).as_str(), Some("confirmed"));
+    assert_eq!(
+        field(&parsed, &["result", "value", "knowledge", "value", "stage"]).as_str(),
+        Some("confirmed")
+    );
     let settled = native.supervisor.host().unwrap().inspect();
     let revision = settled.revision;
     for damaged in [
         original.replace("\"may_write_journal\":true", "\"may_write_journal\":false"),
-        original.replace("\"publication_attempted\":false", "\"publication_attempted\":true"),
+        original.replace(
+            "\"publication_attempted\":false",
+            "\"publication_attempted\":true",
+        ),
         original.replace("\"seal_attempted\":false", "\"seal_attempted\":true"),
-        original.replace("\"resolution_operation\":\"901\"", "\"resolution_operation\":\"902\""),
+        original.replace(
+            "\"resolution_operation\":\"901\"",
+            "\"resolution_operation\":\"902\"",
+        ),
         original.replace("\"stage\":\"confirmed\"", "\"stage\":\"unknown\""),
-        original.replace("\"receipt\":{\"kind\":\"executed\"", "\"receipt\":{\"kind\":\"not_executed\""),
+        original.replace(
+            "\"receipt\":{\"kind\":\"executed\"",
+            "\"receipt\":{\"kind\":\"not_executed\"",
+        ),
         original.replace(
             &format!("\"journal_revision\":\"{revision}\""),
             &format!("\"journal_revision\":\"{}\"", revision + 1),
@@ -180,7 +255,14 @@ fn genuine_plans_and_receipts_require_exact_actions_native_cuts_and_unknown_econ
     let command = absent.action(902);
     let response = absent.dispatch(&command).to_json().unwrap();
     let parsed = parse_response(response.as_bytes(), &command).unwrap();
-    assert_eq!(field(&parsed, &["result", "value", "knowledge", "value", "outcome", "kind"]).as_str(), Some("awaiting_resolution"));
+    assert_eq!(
+        field(
+            &parsed,
+            &["result", "value", "knowledge", "value", "outcome", "kind"]
+        )
+        .as_str(),
+        Some("awaiting_resolution")
+    );
     assert_eq!(absent.supervisor.host().unwrap().inspect().executions, 0);
 }
 
@@ -210,14 +292,21 @@ fn authenticated_client_sends_only_explicit_planned_resolution_and_preserves_exa
             } else {
                 assert_eq!(current.revision, before.revision + 1);
                 assert_eq!(current.executions, 1);
-                assert_eq!(current.control.ledger.charged, before.control.ledger.charged);
+                assert_eq!(
+                    current.control.ledger.charged,
+                    before.control.ledger.charged
+                );
             }
             socket.write_all(response.as_bytes()).unwrap();
             socket.write_all(b"\n").unwrap();
             socket.flush().unwrap();
             replies.push(response);
         }
-        assert_eq!(socket.read(&mut [0_u8]).unwrap(), 0, "unexpected automatic request or retry");
+        assert_eq!(
+            socket.read(&mut [0_u8]).unwrap(),
+            0,
+            "unexpected automatic request or retry"
+        );
         assert_eq!(native.grant.remaining_queries(), 0);
         assert_eq!(native.grant.remaining_operations(), 0);
         assert_eq!(replies[1], replies[2]);
@@ -232,7 +321,10 @@ fn authenticated_client_sends_only_explicit_planned_resolution_and_preserves_exa
     ];
     let mut output = Vec::new();
     operator_command(&args(&profile, &documents), &mut output).unwrap();
-    assert_eq!(output, (server.join().unwrap().join("\n") + "\n").as_bytes());
+    assert_eq!(
+        output,
+        (server.join().unwrap().join("\n") + "\n").as_bytes()
+    );
 }
 
 #[test]
@@ -257,9 +349,16 @@ fn malformed_plan_stops_before_emitting_or_sending_the_explicit_resolution() {
         socket.write_all(damaged.as_bytes()).unwrap();
         socket.write_all(b"\n").unwrap();
         socket.flush().unwrap();
-        assert_eq!(socket.read(&mut [0_u8]).unwrap(), 0, "malformed plan caused a mutation request");
+        assert_eq!(
+            socket.read(&mut [0_u8]).unwrap(),
+            0,
+            "malformed plan caused a mutation request"
+        );
         assert_eq!(native.supervisor.host().unwrap().inspect(), original_state);
-        assert_eq!(fs::read(native._storage.store().join("delivery.bin")).unwrap(), bytes);
+        assert_eq!(
+            fs::read(native._storage.store().join("delivery.bin")).unwrap(),
+            bytes
+        );
         assert_eq!(native.grant.remaining_operations(), 1);
     });
     let document = received.recv_timeout(Duration::from_secs(10)).unwrap();

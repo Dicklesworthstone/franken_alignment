@@ -32,8 +32,10 @@ use super::gate::containment::session::policy::controller::{
     ControllerConfig, PolicyAuthority, PolicyChange, PolicyReceipt, PolicyReview, PolicySession,
     Proposal,
 };
-use super::gate::containment::{ActorState, CheckpointHandle, CheckpointNarrowReceipt,
-    CheckpointNarrowRequest, ResetReceipt, ResetRequest};
+use super::gate::containment::{
+    ActorState, CheckpointHandle, CheckpointNarrowReceipt, CheckpointNarrowRequest, ResetReceipt,
+    ResetRequest,
+};
 use super::mediation::VerifiedCut;
 use super::oversight::policy_state::CapturedSnapshot;
 use crate::action::{
@@ -678,10 +680,12 @@ impl DeliveryBroker {
         self.controller.revoke_epoch()
     }
 
-    pub(crate) fn narrow_targets(&mut self, sequence: u64, epoch: u64,
-        retained: crate::action::consequence::gate::TargetCeiling)
-        -> Result<crate::action::consequence::gate::TargetNarrowReceipt, Error>
-    {
+    pub(crate) fn narrow_targets(
+        &mut self,
+        sequence: u64,
+        epoch: u64,
+        retained: crate::action::consequence::gate::TargetCeiling,
+    ) -> Result<crate::action::consequence::gate::TargetNarrowReceipt, Error> {
         self.check_not_stopping()?;
         self.controller.narrow_targets(sequence, epoch, retained)
     }
@@ -714,13 +718,17 @@ impl DeliveryBroker {
         self.controller.capture_checkpoint(id, revision)
     }
 
-    pub(crate) fn check_checkpoint_narrow(&self, request: &CheckpointNarrowRequest) -> Result<(), Error> {
+    pub(crate) fn check_checkpoint_narrow(
+        &self,
+        request: &CheckpointNarrowRequest,
+    ) -> Result<(), Error> {
         self.controller.check_checkpoint_narrow(request)
     }
 
-    pub(crate) fn narrow_checkpoint(&mut self, request: CheckpointNarrowRequest)
-        -> Result<CheckpointNarrowReceipt, Error>
-    {
+    pub(crate) fn narrow_checkpoint(
+        &mut self,
+        request: CheckpointNarrowRequest,
+    ) -> Result<CheckpointNarrowReceipt, Error> {
         let receipt = self.controller.narrow_checkpoint(request)?;
         // The original restriction advances authority exactly once. A graph
         // remains available, but its previously accepted cut cannot authorize

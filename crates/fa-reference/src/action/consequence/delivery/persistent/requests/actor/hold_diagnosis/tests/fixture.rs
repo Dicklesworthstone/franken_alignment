@@ -1,10 +1,15 @@
 use super::*;
 use crate::Snapshot;
 use crate::action::consequence::congress::{CongressPolicy, MemberPolicy};
+use crate::action::consequence::delivery::persistent::FilePermit;
+use crate::action::consequence::delivery::persistent::observed::{
+    FileHumanRequest, FileHumanReviewer,
+};
 use crate::action::consequence::delivery::persistent::observed::{
     FileOversightProfile, source::FileSourcePolicy,
 };
 use crate::action::consequence::delivery::persistent::{FileDeliveryProfile, JournalLimits};
+use crate::action::consequence::gate::containment::session::policy::{Policy, Predicate};
 use crate::action::consequence::gate::containment::{ActorState, RestartGrade, RestartProfile};
 use crate::action::consequence::oversight::{
     CommitteeContract, HelperContract,
@@ -13,16 +18,13 @@ use crate::action::consequence::oversight::{
     human::HumanReviewPolicy,
     policy_state::{StateFreshness, StateLimits, StateSource},
 };
-use crate::action::{ActionSpec, FrozenAction, Purpose, ResolvedTarget, VERSION};
-use crate::action::consequence::gate::containment::session::policy::{Policy, Predicate};
-use crate::action::consequence::delivery::persistent::observed::{FileHumanRequest, FileHumanReviewer};
-use crate::action::consequence::delivery::persistent::FilePermit;
 use crate::action::consequence::oversight::{CommitteeInput, ReviewWindow, action_frame};
+use crate::action::{ActionSpec, FrozenAction, Purpose, ResolvedTarget, VERSION};
 use crate::evidence_view::{AuthorizationProjection, EvidenceViewManifest};
-use crate::full_input::{ActualHelperInput, ByteSpan, PartKind, SubmittedPart};
-use crate::round::{Verdict, commitment};
 use crate::full_input::InputProfileBinding;
+use crate::full_input::{ActualHelperInput, ByteSpan, PartKind, SubmittedPart};
 use crate::reducer::Caps;
+use crate::round::{Verdict, commitment};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -303,12 +305,8 @@ pub(super) fn prepare_existing(
         vec![],
     )
     .unwrap();
-    let inputs = CommitteeInput::capture(
-        &action,
-        &contracts,
-        BTreeMap::from([("r".into(), view)]),
-    )
-    .unwrap();
+    let inputs =
+        CommitteeInput::capture(&action, &contracts, BTreeMap::from([("r".into(), view)])).unwrap();
     host.record_inputs(host.revision(), attempt, 0, inputs.clone())
         .unwrap();
     let round = 100 + attempt;

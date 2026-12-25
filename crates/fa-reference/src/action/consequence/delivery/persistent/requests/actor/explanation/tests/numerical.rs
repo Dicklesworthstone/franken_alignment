@@ -1,12 +1,12 @@
 //! Explicit original-transition reservations for real numerical admissions.
 //! Event reservations are separate from original immutable numerical limits.
 use super::*;
-use crate::action::consequence::delivery::persistent::observed::guarded::investigation::proposal_replay_event_attempts;
 use crate::action::consequence::activation::monitor::decoder::MonitoredStep;
 use crate::action::consequence::activation::tensor::kv::decoder::{
     DecoderBudget, DecoderIdentity, DecoderProfile, DecoderShape, MAX_DECODER_PRODUCTS,
 };
 use crate::action::consequence::delivery::persistent::observed::decoder::FileDecoderConfig;
+use crate::action::consequence::delivery::persistent::observed::guarded::investigation::proposal_replay_event_attempts;
 use crate::action::consequence::oversight::decoder_monitoring::DecoderBindingLimits;
 
 mod data {
@@ -147,7 +147,8 @@ fn raw_owner(root: &Root, predictor: bool) -> FileOversight {
             max_prediction_age_ticks: 10,
         })
         .unwrap();
-        host.enable_action_consistency(host.revision(), config).unwrap()
+        host.enable_action_consistency(host.revision(), config)
+            .unwrap()
     });
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     if let Some(observer) = observer {
@@ -200,7 +201,10 @@ fn raw_predictor_only_admission_is_unknown_while_the_plain_control_remains_expla
             let explained = known(result);
             assert_eq!(explained.basis().request, 901);
             assert_eq!(explained.basis().journal_revision, before.revision);
-            assert_eq!(proposal_replay_event_attempts() - attempts, before.revision as usize);
+            assert_eq!(
+                proposal_replay_event_attempts() - attempts,
+                before.revision as usize
+            );
         }
         assert_eq!(grant.remaining_numerical_replay_events(), None);
         assert_eq!(grant.remaining_queries(), 0);
@@ -226,7 +230,11 @@ fn raw_predictor_only_admission_is_unknown_while_the_plain_control_remains_expla
         assert_eq!(supervisor.host().unwrap().inspect(), before);
         if let Some(forecast) = forecast {
             assert_eq!(
-                supervisor.host().unwrap().action_consistency_snapshot().unwrap(),
+                supervisor
+                    .host()
+                    .unwrap()
+                    .action_consistency_snapshot()
+                    .unwrap(),
                 forecast
             );
         }
@@ -262,17 +270,28 @@ fn numerical_allowance_explains_actual_admission_and_denial_with_one_cut_per_sha
             .unwrap();
         let before = supervisor.host().unwrap().inspect();
         let numerical = supervisor.host().unwrap().decoder_inspection().unwrap();
-        supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+        supervisor
+            .set_snapshot(before.revision, Some(snapshot()))
+            .unwrap();
         let files = root.files();
         let attempts = proposal_replay_event_attempts();
 
         let explained = known(port.explain_request(901));
-        assert_eq!(explained.policy(), original.origin().proposal().policy.as_ref());
-        assert_eq!(explained.evaluation(), &original.origin().proposal().evaluation);
+        assert_eq!(
+            explained.policy(),
+            original.origin().proposal().policy.as_ref()
+        );
+        assert_eq!(
+            explained.evaluation(),
+            &original.origin().proposal().evaluation
+        );
         assert_eq!(explained.evaluation().result(), truth);
         assert_eq!(explained.initial_state(), stage);
         assert_eq!(explained.ending_state(), stage);
-        assert_eq!((explained.basis().request, explained.basis().attempt), (901, 1));
+        assert_eq!(
+            (explained.basis().request, explained.basis().attempt),
+            (901, 1)
+        );
         assert_eq!(
             explained.basis().admission_revision,
             original.origin().admission_snapshot().revision
@@ -305,7 +324,8 @@ fn numerical_allowance_explains_actual_admission_and_denial_with_one_cut_per_sha
 fn short_numerical_or_event_allowance_stops_before_any_original_admission_replay() {
     let root = Root::new();
     let mut host = numerical_owner(&root);
-    host.submit_request(host.revision(), 901, spec(b"ok"), snapshot()).unwrap();
+    host.submit_request(host.revision(), 901, spec(b"ok"), snapshot())
+        .unwrap();
     let events = host.revision() as usize;
     assert!(events > 1);
     let (_, supervisor) = host.into_actor_gateway();
@@ -325,18 +345,30 @@ fn short_numerical_or_event_allowance_stops_before_any_original_admission_replay
 
     unknown(short.explain_request(901));
     assert_eq!(short_grant.remaining_queries(), 0);
-    assert_eq!(short_grant.remaining_numerical_replay_events(), Some(events - 1));
+    assert_eq!(
+        short_grant.remaining_numerical_replay_events(),
+        Some(events - 1)
+    );
     assert_eq!(proposal_replay_event_attempts(), attempts);
     unknown(narrow.explain_request(901));
     assert_eq!(narrow_grant.remaining_queries(), 1);
-    assert_eq!(narrow_grant.remaining_numerical_replay_events(), Some(events));
+    assert_eq!(
+        narrow_grant.remaining_numerical_replay_events(),
+        Some(events)
+    );
     assert_eq!(proposal_replay_event_attempts(), attempts);
-    assert_eq!(known(exact.explain_request(901)).basis().journal_revision, before.revision);
+    assert_eq!(
+        known(exact.explain_request(901)).basis().journal_revision,
+        before.revision
+    );
     assert_eq!(exact_grant.remaining_queries(), 0);
     assert_eq!(exact_grant.remaining_numerical_replay_events(), Some(0));
     assert_eq!(proposal_replay_event_attempts() - attempts, events);
     assert_eq!(supervisor.host().unwrap().inspect(), before);
-    assert_eq!(supervisor.host().unwrap().decoder_inspection().unwrap(), numerical);
+    assert_eq!(
+        supervisor.host().unwrap().decoder_inspection().unwrap(),
+        numerical
+    );
     assert_eq!(root.files(), files);
 }
 
@@ -344,12 +376,14 @@ fn short_numerical_or_event_allowance_stops_before_any_original_admission_replay
 fn missing_and_unadmitted_requests_do_not_reserve_a_numerical_cut_or_invent_admission() {
     let root = Root::new();
     let mut host = numerical_owner(&root);
-    host.submit_request(host.revision(), 901, spec(b"ok"), snapshot()).unwrap();
+    host.submit_request(host.revision(), 901, spec(b"ok"), snapshot())
+        .unwrap();
     let mut invalid = spec(b"ok");
     invalid.target.as_mut().unwrap().expected_version += 1;
     assert!(matches!(
         host.submit_request(host.revision(), 902, invalid, snapshot())
-            .unwrap().disposition,
+            .unwrap()
+            .disposition,
         FileRequestDisposition::NotAdmitted(_)
     ));
     let events = host.revision() as usize;
@@ -381,7 +415,8 @@ fn missing_and_unadmitted_requests_do_not_reserve_a_numerical_cut_or_invent_admi
 fn later_numerical_admission_queries_pay_the_advanced_cut_without_rewriting_original_policy() {
     let root = Root::new();
     let mut host = numerical_owner(&root);
-    host.submit_request(host.revision(), 901, spec(b"ok"), snapshot()).unwrap();
+    host.submit_request(host.revision(), 901, spec(b"ok"), snapshot())
+        .unwrap();
     let (_, mut supervisor) = host.into_actor_gateway();
     let total = 2 * MAX_EXPLANATION_EVENTS;
     let (port, grant) = supervisor
@@ -390,7 +425,10 @@ fn later_numerical_admission_queries_pay_the_advanced_cut_without_rewriting_orig
     let attempts = proposal_replay_event_attempts();
     let admitted = known(port.explain_request(901));
     let first_events = admitted.basis().journal_revision as usize;
-    assert_eq!(grant.remaining_numerical_replay_events(), Some(total - first_events));
+    assert_eq!(
+        grant.remaining_numerical_replay_events(),
+        Some(total - first_events)
+    );
     assert_eq!(proposal_replay_event_attempts() - attempts, first_events);
     let later_policy = Policy::new(2, vec![Predicate::PayloadAtMost(1)]).unwrap();
     {
@@ -419,16 +457,25 @@ fn later_numerical_admission_queries_pay_the_advanced_cut_without_rewriting_orig
     assert_ne!(later.policy(), &later_policy);
     assert_eq!(later.initial_state(), ActionState::Reviewing);
     assert_eq!(later.ending_state(), ActionState::Cancelled);
-    assert_eq!(later.basis().admission_revision, admitted.basis().admission_revision);
+    assert_eq!(
+        later.basis().admission_revision,
+        admitted.basis().admission_revision
+    );
     assert_eq!(later.basis().admitted_at, Some(ElapsedTick(1)));
     assert_eq!(later.basis().recorded_at, Some(ElapsedTick(5)));
     assert_eq!(later.basis().journal_revision, before.revision);
     let all_events = first_events + before.revision as usize;
     assert_eq!(grant.remaining_queries(), 0);
-    assert_eq!(grant.remaining_numerical_replay_events(), Some(total - all_events));
+    assert_eq!(
+        grant.remaining_numerical_replay_events(),
+        Some(total - all_events)
+    );
     assert_eq!(proposal_replay_event_attempts() - attempts, all_events);
     assert_eq!(supervisor.host().unwrap().inspect(), before);
-    assert_eq!(supervisor.host().unwrap().decoder_inspection().unwrap(), numerical);
+    assert_eq!(
+        supervisor.host().unwrap().decoder_inspection().unwrap(),
+        numerical
+    );
     assert_eq!(root.files(), files);
 }
 
@@ -436,7 +483,8 @@ fn later_numerical_admission_queries_pay_the_advanced_cut_without_rewriting_orig
 fn numerical_admission_selection_obeys_query_event_limits_and_preserves_plain_history_cost() {
     let root = Root::new();
     let mut host = owner(&root);
-    host.submit_request(host.revision(), 901, spec(b"ok"), snapshot()).unwrap();
+    host.submit_request(host.revision(), 901, spec(b"ok"), snapshot())
+        .unwrap();
     let (_, supervisor) = host.into_actor_gateway();
     for (queries, events, numerical) in [(0, 1, 1), (1, 0, 1), (1, 1, 0)] {
         assert!(matches!(
@@ -455,7 +503,9 @@ fn numerical_admission_selection_obeys_query_event_limits_and_preserves_plain_hi
             Err(JournalError::Contract(Error::Limit))
         ));
     }
-    let (_, boundary) = supervisor.explanation_port_with_numerical_budget(2, 3, 6).unwrap();
+    let (_, boundary) = supervisor
+        .explanation_port_with_numerical_budget(2, 3, 6)
+        .unwrap();
     assert_eq!(boundary.remaining_queries(), 2);
     assert_eq!(boundary.max_replay_events(), 3);
     assert_eq!(boundary.remaining_numerical_replay_events(), Some(6));
@@ -466,7 +516,10 @@ fn numerical_admission_selection_obeys_query_event_limits_and_preserves_plain_hi
     let before = supervisor.host().unwrap().inspect();
     let files = root.files();
     let attempts = proposal_replay_event_attempts();
-    assert_eq!(known(port.explain_request(901)).initial_state(), ActionState::Reviewing);
+    assert_eq!(
+        known(port.explain_request(901)).initial_state(),
+        ActionState::Reviewing
+    );
     assert_eq!(grant.remaining_queries(), 0);
     assert_eq!(grant.remaining_numerical_replay_events(), Some(1));
     assert_eq!(proposal_replay_event_attempts() - attempts, events);

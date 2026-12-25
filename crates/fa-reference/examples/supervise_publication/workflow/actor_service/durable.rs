@@ -1,12 +1,17 @@
 //! Runnable actor-only custody of exact requests through the original durable client.
 //! No supervisor config, evidence reader, human role or effect owner is loaded.
-#[path = "durable/settings.rs"] mod settings;
-#[path = "durable/report.rs"] mod report;
-#[path = "durable/cancel.rs"] mod cancel;
+#[path = "durable/cancel.rs"]
+mod cancel;
+#[path = "durable/report.rs"]
+mod report;
+#[path = "durable/settings.rs"]
+mod settings;
 #[cfg(test)]
-#[path = "durable/tests.rs"] mod tests;
+#[path = "durable/stream_tests.rs"]
+mod stream_tests;
 #[cfg(test)]
-#[path = "durable/stream_tests.rs"] mod stream_tests;
+#[path = "durable/tests.rs"]
+mod tests;
 use settings::Settings;
 use super::{Profile, Duration, Instant, debug, pause};
 use crate::config::read_regular;
@@ -99,21 +104,28 @@ fn command_with(
     let actor = Profile::read(call.actor)?;
     let settings = Settings::read(call.settings, &actor)?;
     check_time(&actor, elapsed)?;
-    let command = call.document.map(|path| {
-        let bytes = read_regular(path, MAX_FRAME_BYTES)?;
-        let command = decode_command(&bytes).map_err(debug)?;
-        if !matches!(&command, Command::Submit { request, .. } if *request == actor.request) {
-            return Err("durable intake requires the selected request's original Submit document".into());
-        }
-        if let Command::Submit { proposal, .. } = &command {
-            settings.validate_proposal(proposal)?;
-        }
-        Ok::<_, String>(command)
-    }).transpose()?;
+    let command = call
+        .document
+        .map(|path| {
+            let bytes = read_regular(path, MAX_FRAME_BYTES)?;
+            let command = decode_command(&bytes).map_err(debug)?;
+            if !matches!(&command, Command::Submit { request, .. } if *request == actor.request) {
+                return Err(
+                    "durable intake requires the selected request's original Submit document"
+                        .into(),
+                );
+            }
+            if let Command::Submit { proposal, .. } = &command {
+                settings.validate_proposal(proposal)?;
+            }
+            Ok::<_, String>(command)
+        })
+        .transpose()?;
     check_time(&actor, elapsed)?;
     if call.mode == Mode::Inspect {
         // No listener directory, socket, owner lock, cleanup, clock or send here.
-        let cut = FilePeerClient::read(&settings.directory, &settings.profile, call.minimum).map_err(debug)?;
+        let cut = FilePeerClient::read(&settings.directory, &settings.profile, call.minimum)
+            .map_err(debug)?;
         settings.validate_retained(cut.original_proposal(actor.request))?;
         return report::write(&cut, actor.request, "inspection", out);
     }
@@ -121,11 +133,15 @@ fn command_with(
         // Preflight this canonical cut before socket checks or writer acquisition.
         // Native open still checks the exact binding under its lock; check the
         // selected intent again afterwards before preparing any socket command.
-        let cut = FilePeerClient::read(&settings.directory, &settings.profile, call.minimum).map_err(debug)?;
+        let cut = FilePeerClient::read(&settings.directory, &settings.profile, call.minimum)
+            .map_err(debug)?;
         settings.validate_retained(cut.original_proposal(actor.request))?;
         if call.mode == Mode::Cancel {
-            cancel::check_record(cut.original_proposal(actor.request).is_some(),
-                cut.last_response(actor.request), actor.request)?;
+            cancel::check_record(
+                cut.original_proposal(actor.request).is_some(),
+                cut.last_response(actor.request),
+                actor.request,
+            )?;
         }
     }
     actor.check_directory()?;
@@ -136,7 +152,8 @@ fn command_with(
             FilePeerClient::open(&settings.directory, settings.profile.clone(), call.minimum)
         }
         Mode::Inspect => unreachable!("inspection does not acquire a writer"),
-    }.map_err(debug)?;
+    }
+    .map_err(debug)?;
     settings.validate_retained(client.state().original_proposal(actor.request))?;
     // Resume never accepts replacement document bytes, creates a new key, or
     // treats absence as nonexecution. Missing keys refuse before connecting.
@@ -186,7 +203,11 @@ fn command_with(
     let cut = FilePeerClient::read(&settings.directory, &settings.profile, floor).map_err(|error|
         format!("client result inspection failed: {error:?}; transport result={result:?}; do not replace the request"))?;
     settings.validate_retained(cut.original_proposal(actor.request))?;
-    let status = if result.is_ok() { "observed" } else { "interrupted" };
+    let status = if result.is_ok() {
+        "observed"
+    } else {
+        "interrupted"
+    };
     report::write(&cut, actor.request, status, out)?;
     let response = result?;
     if call.mode == Mode::Cancel {
@@ -223,7 +244,12 @@ fn exchange(
             client.submit(client.revision(), *request, proposal)
         }
         None => {
-            settings.validate_retained(client.state().map_err(debug)?.original_proposal(actor.request))?;
+            settings.validate_retained(
+                client
+                    .state()
+                    .map_err(debug)?
+                    .original_proposal(actor.request),
+            )?;
             client.retry_submission(client.revision(), actor.request)
         }
         _ => return Err("expected exact selected Submit".into()),

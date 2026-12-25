@@ -1,9 +1,7 @@
+use super::super::{FileActorPort, FileActorSupervisor, JournalError, UnknownReason};
 use super::*;
-use super::super::{
-    FileActorPort, FileActorSupervisor, JournalError, UnknownReason,
-};
-use crate::action::consequence::delivery::StopRequest;
 use crate::Error;
+use crate::action::consequence::delivery::StopRequest;
 
 impl FileActorSupervisor<FileOversight> {
     /// Grant exactly one original admission Stop, with bounded historical work.
@@ -43,7 +41,10 @@ impl FileActorSupervisor<FileOversight> {
         {
             return Err(Error::Limit.into());
         }
-        let owner = self.owner.try_borrow().map_err(|_| JournalError::Unavailable)?;
+        let owner = self
+            .owner
+            .try_borrow()
+            .map_err(|_| JournalError::Unavailable)?;
         if owner.host.storage_failure().is_some() {
             return Err(JournalError::Unavailable);
         }
@@ -99,7 +100,9 @@ impl FileSupervisorFencePort {
         {
             return Ok(unknown());
         }
-        let mut record = grant.record.try_borrow_mut()
+        let mut record = grant
+            .record
+            .try_borrow_mut()
             .map_err(|_| FileFenceError::Unavailable)?;
         if let Some(previous) = record.as_ref() {
             if previous.request.operation != input.operation {
@@ -108,7 +111,10 @@ impl FileSupervisorFencePort {
             if previous.request != input {
                 return Err(FileFenceError::IdempotencyConflict);
             }
-            return previous.result.clone().unwrap_or(Err(FileFenceError::Unavailable));
+            return previous
+                .result
+                .clone()
+                .unwrap_or(Err(FileFenceError::Unavailable));
         }
 
         let before = capture(&owner.host, self.scope)?;
@@ -120,7 +126,8 @@ impl FileSupervisorFencePort {
         if owner.host.inspect().stop.is_some() {
             return Err(FileFenceError::Unsupported);
         }
-        let events = usize::try_from(before.journal_revision).ok()
+        let events = usize::try_from(before.journal_revision)
+            .ok()
             .and_then(|events| events.checked_add(1))
             .ok_or(FileFenceError::Capacity)?;
         if events > grant.max_replay_events || grant.operations.get() == 0 {
@@ -128,16 +135,29 @@ impl FileSupervisorFencePort {
         }
         let numerical = owner.host.decoder_required() || owner.host.action_consistency_required();
         let remaining_numerical = if numerical {
-            let allowance = grant.remaining_numerical_replay_events.as_ref()
+            let allowance = grant
+                .remaining_numerical_replay_events
+                .as_ref()
                 .ok_or(FileFenceError::Unsupported)?;
-            Some(allowance.get().checked_sub(events).ok_or(FileFenceError::Capacity)?)
+            Some(
+                allowance
+                    .get()
+                    .checked_sub(events)
+                    .ok_or(FileFenceError::Capacity)?,
+            )
         } else {
             None
         };
         // Encoding this bounded acknowledged history is not numerical replay.
         // The original transaction still checks the exact terminal byte/event
         // admission before it touches storage or applies the native Stop.
-        if owner.host.journal_capacity().map_err(native_error)?.reserve().is_none() {
+        if owner
+            .host
+            .journal_capacity()
+            .map_err(native_error)?
+            .reserve()
+            .is_none()
+        {
             return Err(FileFenceError::Unsupported);
         }
 
@@ -147,16 +167,24 @@ impl FileSupervisorFencePort {
             expected_authority_epoch: before.authority_epoch,
         };
         if let Some(remaining) = remaining_numerical {
-            grant.remaining_numerical_replay_events.as_ref()
-                .expect("numerical reservation admitted").set(remaining);
+            grant
+                .remaining_numerical_replay_events
+                .as_ref()
+                .expect("numerical reservation admitted")
+                .set(remaining);
         }
         grant.operations.set(0);
-        *record = Some(Record { request: input, result: None });
+        *record = Some(Record {
+            request: input,
+            result: None,
+        });
         // Match the supervisor's privileged mutation boundary. No untagged
         // one-use admission observation survives native work, error or unwind.
         owner.snapshot = None;
 
-        let result = owner.host.request_stop(before.journal_revision, native)
+        let result = owner
+            .host
+            .request_stop(before.journal_revision, native)
             .map_err(native_error)
             .and_then(|stop| {
                 let after = capture(&owner.host, self.scope)?;
@@ -215,9 +243,13 @@ fn native_error(error: JournalError) -> FileFenceError {
 }
 
 fn unknown() -> FileFenceObservation {
-    Knowledge::Unknown { reason: UnknownReason::ControllerUnavailable }
+    Knowledge::Unknown {
+        reason: UnknownReason::ControllerUnavailable,
+    }
 }
 
 fn withheld() -> FileFenceObservation {
-    Knowledge::Withheld { authority_required: "supervisor_fence" }
+    Knowledge::Withheld {
+        authority_required: "supervisor_fence",
+    }
 }

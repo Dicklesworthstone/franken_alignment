@@ -3,16 +3,10 @@
 mod receipt;
 pub use receipt::FileReconciledGeneratedReceipt;
 mod plain_receipt;
-pub use plain_receipt::FileReconciledGeneratedHistory;
-use crate::action::consequence::delivery::persistent::{
-    abandonment::FileAbandonRequest,
-    observed::{driver::topology::checkpoint::TopologyCheckpoint, guarded::recovery::FileAbandonedHistory},
-};
 use super::{
-    BaseEvent, ByteBpe, Event, FileDecoderConfig, FileHumanReviewer, FileOversight,
-    FileHistoryAnchor, FileOversightProfile, GeneratedSourceProfile, JournalError,
-    MAX_FILE_TOKENIZER_BYTES, Machine,
-    Path, journal, storage,
+    BaseEvent, ByteBpe, Event, FileDecoderConfig, FileHistoryAnchor, FileHumanReviewer,
+    FileOversight, FileOversightProfile, GeneratedSourceProfile, JournalError,
+    MAX_FILE_TOKENIZER_BYTES, Machine, Path, journal, storage,
 };
 use crate::Error;
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
@@ -24,15 +18,22 @@ use crate::action::consequence::delivery::persistent::{
     observed::{
         decoder::text::{check_text_config, check_text_machine},
         machine::Transition,
-        stream::generated::text_message_request,
         shutdown::{
             FileShutdownDrain,
             recovery::{FileAdmissionStoppedHistory, FileStopRecovery},
         },
+        stream::generated::text_message_request,
+    },
+};
+use crate::action::consequence::delivery::persistent::{
+    abandonment::FileAbandonRequest,
+    observed::{
+        driver::topology::checkpoint::TopologyCheckpoint, guarded::recovery::FileAbandonedHistory,
     },
 };
 use crate::action::consequence::gate::containment::session::policy::Policy;
 use crate::action::consequence::policy_campaign::{PolicyReplayReport, ReplayLimits};
+pub use plain_receipt::FileReconciledGeneratedHistory;
 use std::fmt;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,7 +116,12 @@ impl FileOversight {
         selected: GeneratedSourceProfile,
     ) -> Result<FileGeneratedSourceRecovery, JournalError> {
         FileGeneratedSourceRecovery::begin(
-            directory.as_ref(), profile, decoder, tokenizer, selected, None,
+            directory.as_ref(),
+            profile,
+            decoder,
+            tokenizer,
+            selected,
+            None,
         )
     }
 
@@ -132,7 +138,12 @@ impl FileOversight {
         anchor: &FileHistoryAnchor,
     ) -> Result<FileGeneratedSourceRecovery, JournalError> {
         FileGeneratedSourceRecovery::begin(
-            directory.as_ref(), profile, decoder, tokenizer, selected, Some(anchor),
+            directory.as_ref(),
+            profile,
+            decoder,
+            tokenizer,
+            selected,
+            Some(anchor),
         )
     }
 }
@@ -140,13 +151,15 @@ impl FileOversight {
 impl FileGeneratedSourceRecovery {
     /// Immutable composition hooks for the original independently guarded
     /// wrapper. Neither exposes a candidate owner or permits a second replay.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn guarded_history(&self) -> (&FileOversightProfile, &[Event], &Path) {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn guarded_history(
+        &self,
+    ) -> (&FileOversightProfile, &[Event], &Path) {
         (&self.profile, &self.events, self.store.identity())
     }
 
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn verified_guarded_machine(&self) -> Result<&Machine, JournalError> {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn verified_guarded_machine(
+        &self,
+    ) -> Result<&Machine, JournalError> {
         self.check_ready()?;
         Ok(&self.machine)
     }
@@ -154,8 +167,10 @@ impl FileGeneratedSourceRecovery {
     // Test-only access to the original Store barriers through sealed wrappers.
     // No replacement store, mutable machine or production field is exposed.
     #[cfg(test)]
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn fail_storage_once(&self, barrier: crate::action::consequence::delivery::persistent::JournalIo) {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn fail_storage_once(
+        &self,
+        barrier: crate::action::consequence::delivery::persistent::JournalIo,
+    ) {
         self.store.fail_once(barrier);
     }
 
@@ -328,10 +343,16 @@ impl FileGeneratedSourceRecovery {
     /// event. A caller selecting unmediated history cannot accept an owner
     /// whose topology was installed and subsequently withdrawn.
     pub fn require_unmediated(self) -> Result<Self, JournalError> {
-        if self.progress().replayed_events != 0 || self.status != FileGeneratedSourceRecoveryStatus::Replaying {
+        if self.progress().replayed_events != 0
+            || self.status != FileGeneratedSourceRecoveryStatus::Replaying
+        {
             return Err(Error::WrongState.into());
         }
-        if self.events.iter().any(|event| matches!(event, Event::Mediation(_))) {
+        if self
+            .events
+            .iter()
+            .any(|event| matches!(event, Event::Mediation(_)))
+        {
             return Err(Error::Binding.into());
         }
         Ok(self)
@@ -340,8 +361,7 @@ impl FileGeneratedSourceRecovery {
     // Only sealed ordinary or Andon guard wrappers call this after their
     // complete contract passes. A preceding anchor can confirm one matching
     // disposition, never authorize a new disposition after intervening work.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn finish_anchored_abandonment(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn finish_anchored_abandonment(
         self,
         request: FileAbandonRequest,
     ) -> Result<FileAbandonedHistory, JournalError> {
@@ -354,26 +374,38 @@ impl FileGeneratedSourceRecovery {
             _ => return Err(Error::Stale.into()),
         }
         FileAbandonedHistory::finish_verified(
-            self.profile, self.store, self.canonical, self.events, self.machine, request,
+            self.profile,
+            self.store,
+            self.canonical,
+            self.events,
+            self.machine,
+            request,
         )
     }
 
     // Called only by a sealed topology cursor after its complete guards and
     // accounting contract pass. The independent checkpoint must cover the
     // current cut or its one exact, already acknowledged abandonment.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn finish_topology_abandonment(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn finish_topology_abandonment(
         self,
         request: FileAbandonRequest,
         saved: &TopologyCheckpoint,
     ) -> Result<FileAbandonedHistory, JournalError> {
         self.check_ready()?;
         saved.check_abandoned_start(
-            &self.profile, self.store.identity(), &self.events,
-            &self.machine.snapshot(self.events.len()), request,
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &self.machine.snapshot(self.events.len()),
+            request,
         )?;
         FileAbandonedHistory::finish_verified(
-            self.profile, self.store, self.canonical, self.events, self.machine, request,
+            self.profile,
+            self.store,
+            self.canonical,
+            self.events,
+            self.machine,
+            request,
         )
     }
 
@@ -440,7 +472,10 @@ impl FileGeneratedSourceRecovery {
         if source.generation != generation {
             return Err(Error::Binding.into());
         }
-        let command = self.machine.decoder_text_command(generation).ok_or(Error::Missing)?;
+        let command = self
+            .machine
+            .decoder_text_command(generation)
+            .ok_or(Error::Missing)?;
         let progress = self.machine.decoder_generation_progress(generation)?;
         if command.request() != expected
             || progress.generation_revision() != source.generation_revision

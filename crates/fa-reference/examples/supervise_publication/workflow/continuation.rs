@@ -8,26 +8,26 @@
 
 #[path = "continuation/andon.rs"]
 pub(crate) mod andon;
+#[path = "continuation/checkpoint.rs"]
+pub(crate) mod checkpoint;
 #[path = "continuation/creation.rs"]
 pub(crate) mod creation;
 #[path = "continuation/guarded.rs"]
 pub(crate) mod guarded;
-#[path = "continuation/checkpoint.rs"]
-pub(crate) mod checkpoint;
 
 use super::{Deadline, RunResult, cleanup, execute, plus, resume_existing, stop};
-use fa_reference::action::consequence::oversight::actor::ActorProposal;
 use crate::config::{CLOCK_DOMAIN, Config, debug};
 use crate::peers::PeerProfile;
 use crate::publication::PublicationProfile;
 use fa_reference::Error;
 use fa_reference::action::ElapsedTick;
+use fa_reference::action::consequence::delivery::persistent::observed::driver::topology::FileDriverTopology;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileHumanReviewer, FileOversight,
 };
 use fa_reference::action::consequence::delivery::persistent::{JournalError, RecoveryReserve};
-use fa_reference::action::consequence::delivery::persistent::observed::driver::topology::FileDriverTopology;
 use fa_reference::action::consequence::mediation::CutCheck;
+use fa_reference::action::consequence::oversight::actor::ActorProposal;
 use fa_reference::action::consequence::oversight::actor_wire::{
     ActorWire, Command, decode_command, encode_command,
 };
@@ -125,30 +125,72 @@ struct Continuation<'a> {
 // One implementation of fresh source -> original helper review -> human key ->
 // publication. Retention runs exactly once while the acknowledged owner remains
 // held, including on preparation/refusal errors, and BEFORE child cleanup.
-fn from_recovered<F, R>(config: Config, host: FileOversight, reviewer: FileHumanReviewer,
-    context: Continuation<'_>, time: F, retain: R) -> Result<RunResult, String>
-where F: FnMut() -> ElapsedTick, R: FnOnce(&FileOversight) -> Result<(), String> {
+fn from_recovered<F, R>(
+    config: Config,
+    host: FileOversight,
+    reviewer: FileHumanReviewer,
+    context: Continuation<'_>,
+    time: F,
+    retain: R,
+) -> Result<RunResult, String>
+where
+    F: FnMut() -> ElapsedTick,
+    R: FnOnce(&FileOversight) -> Result<(), String>,
+{
     from_recovered_with_topology(config, host, reviewer, context, None, time, retain)
 }
 
 // Initial mediated creation transfers its original source custody, never a
 // caller's certificate. Legacy/recovery callers keep their original None path.
-fn from_recovered_with_topology<F, R>(config: Config, host: FileOversight,
-    reviewer: FileHumanReviewer, context: Continuation<'_>, topology: Option<FileDriverTopology>,
-    time: F, retain: R) -> Result<RunResult, String>
-where F: FnMut() -> ElapsedTick, R: FnOnce(&FileOversight) -> Result<(), String> {
-    from_recovered_with_topology_retaining(config, host, reviewer, context, topology,
-        time, |host, _| retain(host))
+fn from_recovered_with_topology<F, R>(
+    config: Config,
+    host: FileOversight,
+    reviewer: FileHumanReviewer,
+    context: Continuation<'_>,
+    topology: Option<FileDriverTopology>,
+    time: F,
+    retain: R,
+) -> Result<RunResult, String>
+where
+    F: FnMut() -> ElapsedTick,
+    R: FnOnce(&FileOversight) -> Result<(), String>,
+{
+    from_recovered_with_topology_retaining(
+        config,
+        host,
+        reviewer,
+        context,
+        topology,
+        time,
+        |host, _| retain(host),
+    )
 }
 
 // The same completion boundary can retain ACTUAL source expenditure alongside
 // history before cleanup drops custody. No extra source read or state mutation.
-fn from_recovered_with_topology_retaining<F, R>(mut config: Config, mut host: FileOversight,
-    reviewer: FileHumanReviewer, context: Continuation<'_>, topology: Option<FileDriverTopology>,
-    mut time: F, retain: R) -> Result<RunResult, String>
-where F: FnMut() -> ElapsedTick, R: FnOnce(&FileOversight, Option<&FileDriverTopology>) -> Result<(), String> {
-    let Continuation { document, request, proposal, peers, publication, credibility,
-        runtime_deadline, started } = context;
+fn from_recovered_with_topology_retaining<F, R>(
+    mut config: Config,
+    mut host: FileOversight,
+    reviewer: FileHumanReviewer,
+    context: Continuation<'_>,
+    topology: Option<FileDriverTopology>,
+    mut time: F,
+    retain: R,
+) -> Result<RunResult, String>
+where
+    F: FnMut() -> ElapsedTick,
+    R: FnOnce(&FileOversight, Option<&FileDriverTopology>) -> Result<(), String>,
+{
+    let Continuation {
+        document,
+        request,
+        proposal,
+        peers,
+        publication,
+        credibility,
+        runtime_deadline,
+        started,
+    } = context;
     let prepared = (|| {
         if host.publication_validation_profile().map_err(debug)?
             != publication.map(|profile| profile.limits)
@@ -204,7 +246,12 @@ where F: FnMut() -> ElapsedTick, R: FnOnce(&FileOversight, Option<&FileDriverTop
     })();
     let (existing, deadline, admission) = match prepared {
         Ok(value) => value,
-        Err(error) => return Err(combine_failure(Some(error), retain(&host, topology.as_ref()).err()).expect("original failure")),
+        Err(error) => {
+            return Err(
+                combine_failure(Some(error), retain(&host, topology.as_ref()).err())
+                    .expect("original failure"),
+            );
+        }
     };
     let (port, mut driver) = host.into_supervised_driver();
     let mut wire = ActorWire::new(port);

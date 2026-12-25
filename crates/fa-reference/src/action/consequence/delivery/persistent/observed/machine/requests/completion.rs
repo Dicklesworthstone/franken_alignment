@@ -120,8 +120,7 @@ impl FileOversight {
 impl Machine {
     // Share the original receipt projection with sealed recovery selectors.
     // This reads only the reconstructed request book and accepted evidence.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn request_resolution(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn request_resolution(
         &self,
         request: u64,
     ) -> Result<Option<EndpointOutcome>, JournalError> {

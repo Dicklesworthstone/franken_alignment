@@ -46,7 +46,8 @@ fn fixture(budget: AndonBudget) -> (Fixture, native::Directory, FileIndependentE
     let evaluator = host
         .enable_credibility(host.revision(), native::protocol())
         .unwrap();
-    host.enable_andon(host.revision(), &native::config()).unwrap();
+    host.enable_andon(host.revision(), &native::config())
+        .unwrap();
     let (port, driver) = host.into_supervised_driver();
     fixture.config.store = storage.0.clone();
     fixture.actor.scope = profile.delivery.scope;

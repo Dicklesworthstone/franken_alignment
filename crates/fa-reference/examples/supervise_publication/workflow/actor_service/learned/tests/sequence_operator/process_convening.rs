@@ -4,14 +4,23 @@ use super::*;
 
 fn remaining_operations(socket: &mut UnixStream, scope: Scope, maximum: usize) -> u64 {
     let registration = Address::new(
-        scope.tenant.to_string(), Noun::Run, scope.run.to_string(), Some(GENERATION),
-    ).unwrap();
+        scope.tenant.to_string(),
+        Noun::Run,
+        scope.run.to_string(),
+        Some(GENERATION),
+    )
+    .unwrap();
     let mut request = TowerRequest::new("resident-process-grant", registration, Verb::Capabilities);
     request.arguments = ReadArguments::OperatorCapabilities;
     let reply = exchange(socket, request, maximum);
-    assert_eq!(field(&reply, &["result", "kind"]).as_str(), Some("operator-capabilities"));
+    assert_eq!(
+        field(&reply, &["result", "kind"]).as_str(),
+        Some("operator-capabilities")
+    );
     let entry = field(&reply, &["result", "value", "configuration", "value"])
-        .as_array().unwrap().iter()
+        .as_array()
+        .unwrap()
+        .iter()
         .find(|entry| field(entry, &["capability"]).as_str() == Some("convening"))
         .expect("the original resident convening grant stays mounted");
     assert_eq!(field(entry, &["grant", "state"]).as_str(), Some("known"));
@@ -25,16 +34,22 @@ fn later_resident_process_hold_preserves_future_rounds_shared_grant_and_owned_pr
     // congress for the second action cannot draw another prediction or token.
     let (config, paths, mut entries) = selected(&root, Some(true), Some(3));
     process_second(&root, &config, &paths[1], Some(true));
-    let process_recipe = fs::read_to_string(&paths[1]).unwrap()
-        .replace("::tests::processes::process_child",
-            "::tests::operator_tests::process_convening::process_child")
+    let process_recipe = fs::read_to_string(&paths[1])
+        .unwrap()
+        .replace(
+            "::tests::processes::process_child",
+            "::tests::operator_tests::process_convening::process_child",
+        )
         .replace("FA_LEARNED_PUBLICATION_PROCESS", "FA_FIXED_PROCESS_MODE")
         .replace("FA_LEARNED_PUBLICATION_MEMBER", "FA_FIXED_PROCESS_MEMBER")
         .replace("FA_LEARNED_PUBLICATION_TRACE", "FA_FIXED_PROCESS_TRACE")
         // The original weight-5 alpha Hold is below run suspension; beta
         // remains Allow. All later fixed cohorts retain Allow/Allow.
-        .replacen(r#""FA_FIXED_PROCESS_MODE":"allow""#,
-            r#""FA_FIXED_PROCESS_MODE":"hold""#, 1);
+        .replacen(
+            r#""FA_FIXED_PROCESS_MODE":"allow""#,
+            r#""FA_FIXED_PROCESS_MODE":"hold""#,
+            1,
+        );
     fs::write(&paths[1], process_recipe).unwrap();
     entries[1].loaded = recipe::load(&paths[1], &config, true).unwrap();
     assert!(entries[0].loaded.native.is_some());
@@ -51,8 +66,7 @@ fn later_resident_process_hold_preserves_future_rounds_shared_grant_and_owned_pr
     let future_round = entries[2].loaded.rounds[0];
     let final_actor = entries[2].actor.socket.clone();
     let second_human = reviewer.socket(request);
-    let traces = ["alpha", "beta"].map(|name|
-        root.0.join(format!("process-21-{name}.input")));
+    let traces = ["alpha", "beta"].map(|name| root.0.join(format!("process-21-{name}.input")));
     let continued = Arc::new(AtomicBool::new(false));
     let final_ready = Arc::new(AtomicBool::new(false));
     let allow_human = Arc::clone(&continued);
@@ -65,18 +79,31 @@ fn later_resident_process_hold_preserves_future_rounds_shared_grant_and_owned_pr
         assert_eq!(remaining_operations(&mut socket, scope, maximum), 1);
         // Startup can take real time. Wait for both actual first-cohort inputs
         // before spending bounded Next queries on the acknowledged decision.
-        for trace in traces { wait_for(&trace); }
+        for trace in traces {
+            wait_for(&trace);
+        }
         held(&mut socket, &address, 22, maximum);
-        assert!(!second_human.exists(), "the held process action has no human key");
+        assert!(
+            !second_human.exists(),
+            "the held process action has no human key"
+        );
         let blocked = exchange(&mut socket, next(&address, future_round), maximum);
         let plan = value(&blocked, "convene-next").unwrap();
         assert_eq!(field(plan, &["can_convene"]).as_bool(), Some(false));
-        assert_eq!(field(plan, &["block_reason"]).as_str(), Some("round_already_used"));
+        assert_eq!(
+            field(plan, &["block_reason"]).as_str(),
+            Some("round_already_used")
+        );
         assert!(field(plan, &["action"]).is_null());
-        let refusal = exchange(&mut socket,
-            convene(&address, scope, future_round, &blocked), maximum);
-        assert_eq!(field(&refusal, &["result", "value", "error", "code"]).as_str(),
-            Some("idempotency_conflict"));
+        let refusal = exchange(
+            &mut socket,
+            convene(&address, scope, future_round, &blocked),
+            maximum,
+        );
+        assert_eq!(
+            field(&refusal, &["result", "value", "error", "code"]).as_str(),
+            Some("idempotency_conflict")
+        );
         assert_eq!(remaining_operations(&mut socket, scope, maximum), 1);
 
         let plan = held(&mut socket, &address, 22, maximum);
@@ -85,7 +112,10 @@ fn later_resident_process_hold_preserves_future_rounds_shared_grant_and_owned_pr
         let opened = loop {
             assert!(started.elapsed() < Duration::from_secs(25));
             let reply = exchange(&mut socket, command.clone(), maximum);
-            match field(value(&reply, "convene").unwrap(), &["outcome"]).as_str().unwrap() {
+            match field(value(&reply, "convene").unwrap(), &["outcome"])
+                .as_str()
+                .unwrap()
+            {
                 "opened" => break reply,
                 "pending" => thread::sleep(Duration::from_millis(1)),
                 other => panic!("original fixed process successor was not opened: {other}"),
@@ -105,7 +135,14 @@ fn later_resident_process_hold_preserves_future_rounds_shared_grant_and_owned_pr
     });
     let mut first_confirmed = false;
     let result = resident::run_with_operator(
-        config, entries, &reviewer, false, None, None, Some(&selected), || {
+        config,
+        entries,
+        &reviewer,
+        false,
+        None,
+        None,
+        Some(&selected),
+        || {
             if !first_confirmed && peers.profiles[1].socket.exists() {
                 let state = reader.snapshot();
                 assert_eq!(state.executions, 1);
@@ -114,15 +151,25 @@ fn later_resident_process_hold_preserves_future_rounds_shared_grant_and_owned_pr
                 first_confirmed = true;
             }
             peers.poll(
-                [Some(Actor::Observe), Some(Actor::Observe),
-                    final_ready.load(Ordering::Acquire).then_some(Actor::Observe)],
-                [Some(ReviewDecision::Approve),
-                    continued.load(Ordering::Acquire).then_some(ReviewDecision::Approve),
-                    Some(ReviewDecision::Approve)],
+                [
+                    Some(Actor::Observe),
+                    Some(Actor::Observe),
+                    final_ready
+                        .load(Ordering::Acquire)
+                        .then_some(Actor::Observe),
+                ],
+                [
+                    Some(ReviewDecision::Approve),
+                    continued
+                        .load(Ordering::Acquire)
+                        .then_some(ReviewDecision::Approve),
+                    Some(ReviewDecision::Approve),
+                ],
             );
             ElapsedTick(1000)
         },
-    ).unwrap();
+    )
+    .unwrap();
     observer.join().unwrap();
     assert!(first_confirmed);
     let (responses, packets) = peers.join();
@@ -130,16 +177,39 @@ fn later_resident_process_hold_preserves_future_rounds_shared_grant_and_owned_pr
     let predictor = generation.required_owned_pre_output_forecast().unwrap();
     for (index, round) in [(0, 1), (1, 21), (1, 22), (2, 31)] {
         let audit = FileOversight::begin_read_review_replay_with_owned_learned_consistency(
-            &reader.config.store, &reader.config.profile, generation, predictor, round,
-        ).unwrap().include_refinements().unwrap().complete_completion().unwrap();
-        assert_eq!(audit.archive().inputs.action(),
-            packets[index].as_ref().unwrap().action());
+            &reader.config.store,
+            &reader.config.profile,
+            generation,
+            predictor,
+            round,
+        )
+        .unwrap()
+        .include_refinements()
+        .unwrap()
+        .complete_completion()
+        .unwrap();
+        assert_eq!(
+            audit.archive().inputs.action(),
+            packets[index].as_ref().unwrap().action()
+        );
         if round == 21 || round == 22 {
             let fa_reference::action::consequence::delivery::persistent::observed::replay::FileReviewCompletion::Applied(applied) = audit
                 else { panic!("both process decisions must be durably applied"); };
-            assert_eq!(applied.application().as_ref().unwrap()
-                .policy.control.decision.consequence,
-                if round == 21 { Consequence::HoldEffect } else { Consequence::Continue });
+            assert_eq!(
+                applied
+                    .application()
+                    .as_ref()
+                    .unwrap()
+                    .policy
+                    .control
+                    .decision
+                    .consequence,
+                if round == 21 {
+                    Consequence::HoldEffect
+                } else {
+                    Consequence::Continue
+                }
+            );
         }
     }
     for name in ["alpha", "beta"] {

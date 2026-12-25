@@ -5,8 +5,8 @@
 //! engine, authentication, durable storage or real model restart is claimed.
 //! Checkpoints contain actor state, never permits, reservations or live rights.
 
-pub mod session;
 mod narrow;
+pub mod session;
 pub use narrow::CheckpointNarrowReceipt;
 pub(crate) use narrow::CheckpointNarrowRequest;
 

@@ -56,11 +56,16 @@ fn decoder_unknown(root: &Root) -> FileOversight {
             numerical.actor_revision,
             numerical.position,
             0,
-            DecoderBudget { scalar_products: MAX_DECODER_PRODUCTS },
-        ).unwrap().unwrap(),
+            DecoderBudget {
+                scalar_products: MAX_DECODER_PRODUCTS
+            },
+        )
+        .unwrap()
+        .unwrap(),
         MonitoredStep::Released(_)
     ));
-    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot()).unwrap();
+    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot())
+        .unwrap();
     dispatch_existing(&mut host, &reviewer, 701);
     assert_eq!(
         host.reconcile(host.revision(), 1).unwrap(),
@@ -80,39 +85,66 @@ fn actual_decoder_history_requires_complete_work_and_matches_the_original_dispos
         let operation = 1701;
         let events = before.revision as usize + 1;
         if !scoped {
-            host.abandon_unknown(host.revision(), FileAbandonRequest {
-                operation,
-                attempt: 1,
-                expected_control_sequence: before.control.sequence,
-                expected_authority_epoch: before.control.ledger.epoch,
-            }).unwrap();
+            host.abandon_unknown(
+                host.revision(),
+                FileAbandonRequest {
+                    operation,
+                    attempt: 1,
+                    expected_control_sequence: before.control.sequence,
+                    expected_authority_epoch: before.control.ledger.epoch,
+                },
+            )
+            .unwrap();
             original = Some((host.inspect(), host.decoder_inspection().unwrap().numerical));
             continue;
         }
         let (_, mut supervisor) = host.into_actor_gateway();
-        supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+        supervisor
+            .set_snapshot(before.revision, Some(snapshot()))
+            .unwrap();
         let files = root.files();
         let (default, default_grant) = supervisor.abandonment_port(1, 1, events).unwrap();
         let offered = plan(default.next(701, operation));
-        assert_eq!(offered.block_reason(), Some(FileAbandonmentBlockReason::NumericalReplayUnsupported));
+        assert_eq!(
+            offered.block_reason(),
+            Some(FileAbandonmentBlockReason::NumericalReplayUnsupported)
+        );
         let input = FileAbandonmentRequest::new(operation, offered.basis()).unwrap();
-        assert_eq!(default.abandon(input), Err(FileAbandonmentError::Unsupported));
+        assert_eq!(
+            default.abandon(input),
+            Err(FileAbandonmentError::Unsupported)
+        );
         assert_eq!(default_grant.remaining_operations(), 1);
         assert_eq!(default_grant.remaining_numerical_replay_events(), None);
         let (short, short_grant) = supervisor
-            .abandonment_port_with_numerical_budget(1, 1, events, events - 1).unwrap();
-        assert_eq!(plan(short.next(701, operation)).block_reason(),
-            Some(FileAbandonmentBlockReason::NumericalReplayLimit));
+            .abandonment_port_with_numerical_budget(1, 1, events, events - 1)
+            .unwrap();
+        assert_eq!(
+            plan(short.next(701, operation)).block_reason(),
+            Some(FileAbandonmentBlockReason::NumericalReplayLimit)
+        );
         assert_eq!(short.abandon(input), Err(FileAbandonmentError::Capacity));
         assert_eq!(short_grant.remaining_operations(), 1);
-        assert_eq!(short_grant.remaining_numerical_replay_events(), Some(events - 1));
+        assert_eq!(
+            short_grant.remaining_numerical_replay_events(),
+            Some(events - 1)
+        );
         assert!(supervisor.owner.borrow().snapshot.is_some());
         assert_eq!(supervisor.host().unwrap().inspect(), before);
-        assert_eq!(supervisor.host().unwrap().decoder_inspection().unwrap().numerical, numerical);
+        assert_eq!(
+            supervisor
+                .host()
+                .unwrap()
+                .decoder_inspection()
+                .unwrap()
+                .numerical,
+            numerical
+        );
         assert_eq!(root.files(), files);
 
         let (exact, grant) = supervisor
-            .abandonment_port_with_numerical_budget(1, 1, events, events).unwrap();
+            .abandonment_port_with_numerical_budget(1, 1, events, events)
+            .unwrap();
         assert_eq!(plan(exact.next(701, operation)).request(), Some(input));
         assert_eq!(grant.remaining_numerical_replay_events(), Some(events));
         let acknowledged = receipt(exact.abandon(input));
@@ -121,10 +153,20 @@ fn actual_decoder_history_requires_complete_work_and_matches_the_original_dispos
         assert_eq!(grant.remaining_numerical_replay_events(), Some(0));
         assert!(supervisor.owner.borrow().snapshot.is_none());
         let after = supervisor.host().unwrap().inspect();
-        let after_numerical = supervisor.host().unwrap().decoder_inspection().unwrap().numerical;
+        let after_numerical = supervisor
+            .host()
+            .unwrap()
+            .decoder_inspection()
+            .unwrap()
+            .numerical;
         assert_eq!(after_numerical, numerical);
-        assert_eq!(&(after.clone(), after_numerical), original.as_ref().unwrap());
-        supervisor.set_snapshot(after.revision, Some(snapshot())).unwrap();
+        assert_eq!(
+            &(after.clone(), after_numerical),
+            original.as_ref().unwrap()
+        );
+        supervisor
+            .set_snapshot(after.revision, Some(snapshot()))
+            .unwrap();
         let files = root.files();
         assert_eq!(receipt(exact.clone().abandon(input)), acknowledged);
         assert_eq!(grant.remaining_numerical_replay_events(), Some(0));
@@ -145,10 +187,18 @@ fn raw_unknown(root: &Root) -> FileOversight {
     let mut selected = profile();
     selected.delivery.actor = ActorState::new(
         selected.delivery.actor.profile(),
-        vec![0], vec![1], vec![2], 1,
-    ).unwrap();
+        vec![0],
+        vec![1],
+        vec![2],
+        1,
+    )
+    .unwrap();
     let capture = CaptureProfile {
-        tenant: 1, model: 9, model_generation: 1, tap: 4, layout_generation: 1,
+        tenant: 1,
+        model: 9,
+        model_generation: 1,
+        tap: 4,
+        layout_generation: 1,
     };
     let config = FileConsistencyConfig::new(FileConsistencyParameters {
         probe_id: 1,
@@ -170,19 +220,31 @@ fn raw_unknown(root: &Root) -> FileOversight {
         stream: 17,
         max_predictions: 4,
         max_prediction_age_ticks: 10,
-    }).unwrap();
+    })
+    .unwrap();
     let (mut host, reviewer) = FileOversight::create(root.store(), selected).unwrap();
-    let observer = host.enable_action_consistency(host.revision(), config).unwrap();
+    let observer = host
+        .enable_action_consistency(host.revision(), config)
+        .unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     let frame = SourceFrame::capture(
-        FrameIdentity { profile: capture, stream: 17, sequence: 1, position: 0 },
+        FrameIdentity {
+            profile: capture,
+            stream: 17,
+            sequence: 1,
+            position: 0,
+        },
         &[1.0],
-    ).unwrap();
+    )
+    .unwrap();
     let revision = host.revision();
     let actor_revision = host.actor_snapshot().unwrap().actor_revision;
-    observer.forecast_request(&mut host, revision, 701, actor_revision, &frame)
-        .unwrap().unwrap();
-    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot()).unwrap();
+    observer
+        .forecast_request(&mut host, revision, 701, actor_revision, &frame)
+        .unwrap()
+        .unwrap();
+    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot())
+        .unwrap();
     dispatch_existing(&mut host, &reviewer, 701);
     host.reconcile(host.revision(), 1).unwrap();
     assert!(!host.decoder_required());
@@ -200,21 +262,31 @@ fn raw_predictor_work_is_separate_and_failed_storage_cannot_refund_its_reservati
         let observed = host.action_consistency_observation(1).unwrap().clone();
         let events = before.revision as usize + 1;
         let (_, mut supervisor) = host.into_actor_gateway();
-        supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+        supervisor
+            .set_snapshot(before.revision, Some(snapshot()))
+            .unwrap();
         let (default, default_grant) = supervisor.abandonment_port(1, 1, events).unwrap();
         let offered = plan(default.next(701, 1801));
-        assert_eq!(offered.block_reason(),
-            Some(FileAbandonmentBlockReason::NumericalReplayUnsupported));
+        assert_eq!(
+            offered.block_reason(),
+            Some(FileAbandonmentBlockReason::NumericalReplayUnsupported)
+        );
         let input = FileAbandonmentRequest::new(1801, offered.basis()).unwrap();
-        assert_eq!(default.abandon(input), Err(FileAbandonmentError::Unsupported));
+        assert_eq!(
+            default.abandon(input),
+            Err(FileAbandonmentError::Unsupported)
+        );
         assert_eq!(default_grant.remaining_operations(), 1);
         assert!(supervisor.owner.borrow().snapshot.is_some());
-        let (port, grant) = supervisor.abandonment_port_with_numerical_budget(
-            1, 1, events, events,
-        ).unwrap();
+        let (port, grant) = supervisor
+            .abandonment_port_with_numerical_budget(1, 1, events, events)
+            .unwrap();
         assert_eq!(plan(port.next(701, 1801)).request(), Some(input));
         if fail {
-            supervisor.host().unwrap().fail_storage_once(JournalIo::Write);
+            supervisor
+                .host()
+                .unwrap()
+                .fail_storage_once(JournalIo::Write);
             assert_eq!(port.abandon(input), Err(FileAbandonmentError::Unavailable));
             unknown(port.clone().abandon(input));
         } else {
@@ -226,7 +298,10 @@ fn raw_predictor_work_is_separate_and_failed_storage_cannot_refund_its_reservati
             assert_eq!(retained.pending_attempt, forecast.pending_attempt);
             assert_eq!(retained.coverage_lost, forecast.coverage_lost);
             assert_eq!(host.action_consistency_observation(1).unwrap(), &observed);
-            assert_eq!(host.inspect().control.ledger.charged, before.control.ledger.charged);
+            assert_eq!(
+                host.inspect().control.ledger.charged,
+                before.control.ledger.charged
+            );
             assert_eq!(host.inspect().executions, 0);
             assert_eq!(host.inspect().payload, before.payload);
         }
@@ -241,7 +316,8 @@ fn raw_predictor_work_is_separate_and_failed_storage_cannot_refund_its_reservati
     let events = host.revision() as usize + 1;
     let (_, supervisor) = host.into_actor_gateway();
     let (port, grant) = supervisor
-        .abandonment_port_with_numerical_budget(1, 1, events, 1).unwrap();
+        .abandonment_port_with_numerical_budget(1, 1, events, 1)
+        .unwrap();
     let input = plan(port.next(701, 1802)).request().unwrap();
     assert_eq!(receipt(port.abandon(input)).charged_units(), 8);
     assert_eq!(grant.remaining_numerical_replay_events(), Some(1));

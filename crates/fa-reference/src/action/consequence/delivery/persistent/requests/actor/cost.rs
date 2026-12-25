@@ -267,7 +267,10 @@ impl FileActorSupervisor<FileOversight> {
         if queries > MAX_COST_QUERIES {
             return Err(Error::Limit.into());
         }
-        let owner = self.owner.try_borrow().map_err(|_| JournalError::Unavailable)?;
+        let owner = self
+            .owner
+            .try_borrow()
+            .map_err(|_| JournalError::Unavailable)?;
         if owner.host.storage_failure().is_some() {
             return Err(JournalError::Unavailable);
         }
@@ -362,7 +365,9 @@ impl FileSupervisorCostPort {
             if value.journal_revision != basis.journal_revision {
                 return unknown();
             }
-            Some(FileNumericalCost::Learned(FileLearnedCost::from_native(value.numerical)))
+            Some(FileNumericalCost::Learned(FileLearnedCost::from_native(
+                value.numerical,
+            )))
         } else if host.decoder_required() {
             let Ok(value) = host.decoder_inspection() else {
                 return unknown();
@@ -370,7 +375,9 @@ impl FileSupervisorCostPort {
             if value.journal_revision != basis.journal_revision {
                 return unknown();
             }
-            Some(FileNumericalCost::Decoder(FileDecoderCost::from_native(value.numerical)))
+            Some(FileNumericalCost::Decoder(FileDecoderCost::from_native(
+                value.numerical,
+            )))
         } else {
             None
         };

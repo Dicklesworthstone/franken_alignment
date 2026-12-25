@@ -170,7 +170,10 @@ impl FileSupervisorCredibilityPromotionPort {
     /// The entered sentinel precedes replay and prevents an uncertain retry.
     /// Exact results are historical and disclose only while original owner and
     /// independent grant custody remain healthy. No clock is refreshed here.
-    pub fn promote(&self, input: FileCredibilityPromotionRequest) -> FileCredibilityPromotionResult {
+    pub fn promote(
+        &self,
+        input: FileCredibilityPromotionRequest,
+    ) -> FileCredibilityPromotionResult {
         FileCredibilityPromotionRequest::new(input.operation, input.expected)?;
         let Some(grant) = self.grant.upgrade() else {
             return Ok(withheld());

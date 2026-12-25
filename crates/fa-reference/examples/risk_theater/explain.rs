@@ -2,14 +2,17 @@
 
 use super::{Report, apply_verified, incident_fields, input, profile, quoted};
 use fa_reference::address_resolver::{Address, Noun};
-use fa_reference::governance_assurance::risk_theater_queries::incidents::{IncidentMonitor, RiskIncident};
+use fa_reference::governance_assurance::risk_theater_queries::incidents::{
+    IncidentMonitor, RiskIncident,
+};
 use fa_reference::strict_json::Json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write};
 
 pub(super) fn inspect(bytes: &[u8], address: &str, cut: &str) -> Result<String, String> {
     let target = Address::parse(address).map_err(|_| "invalid incident address")?;
-    if target.to_string() != address || target.kind != Noun::Incident || target.generation.is_none() {
+    if target.to_string() != address || target.kind != Noun::Incident || target.generation.is_none()
+    {
         return Err("expected a canonical generation-qualified incident address".into());
     }
     let sequence: usize = cut.parse().map_err(|_| "expected a positive cut number")?;
@@ -17,7 +20,9 @@ pub(super) fn inspect(bytes: &[u8], address: &str, cut: &str) -> Result<String, 
         return Err("expected a canonical positive cut number".into());
     }
     let (history, document) = input::parse_with_document(bytes)?;
-    if target.tenant != history.policy.scope().tenant || target.generation != Some(history.policy.generation()) {
+    if target.tenant != history.policy.scope().tenant
+        || target.generation != Some(history.policy.generation())
+    {
         return Err("incident address is outside the selected tenant or policy generation".into());
     }
     let mut monitor = IncidentMonitor::new(history.policy).map_err(|e| format!("policy: {e:?}"))?;
@@ -25,10 +30,15 @@ pub(super) fn inspect(bytes: &[u8], address: &str, cut: &str) -> Result<String, 
     for index in 0..history.cuts.len() {
         apply_verified(&mut monitor, &history.cuts[..=index])?;
         if index + 1 == sequence {
-            at_cut = monitor.incidents().find(|incident| incident.address == target).cloned();
+            at_cut = monitor
+                .incidents()
+                .find(|incident| incident.address == target)
+                .cloned();
         }
     }
-    monitor.verify_kernel().map_err(|e| format!("weighted relation verification: {e:?}"))?;
+    monitor
+        .verify_kernel()
+        .map_err(|e| format!("weighted relation verification: {e:?}"))?;
     if sequence > history.cuts.len() {
         return Err(format!("cut {sequence} is outside the supplied history"));
     }
@@ -39,7 +49,11 @@ pub(super) fn inspect(bytes: &[u8], address: &str, cut: &str) -> Result<String, 
     write!(out, r#"{{"row":"explanation","sequence":{sequence},"#).map_err(oversized)?;
     incident_fields(&mut out, &incident).map_err(oversized)?;
     for (_, (record, active)) in sources(&document, &incident, sequence)? {
-        write!(out, r#"{{"row":"source","active_at_cut":{active},"record":"#).map_err(oversized)?;
+        write!(
+            out,
+            r#"{{"row":"source","active_at_cut":{active},"record":"#
+        )
+        .map_err(oversized)?;
         json(&mut out, record).map_err(oversized)?;
         out.write_str("}\n").map_err(oversized)?;
     }
@@ -53,15 +67,27 @@ fn sources<'a>(
     incident: &RiskIncident,
     sequence: usize,
 ) -> Result<BTreeMap<&'a str, (&'a Json, bool)>, String> {
-    let required: BTreeSet<_> = incident.last_supported_findings.iter()
-        .flat_map(|finding| finding.support.iter().map(ToString::to_string)).collect();
+    let required: BTreeSet<_> = incident
+        .last_supported_findings
+        .iter()
+        .flat_map(|finding| finding.support.iter().map(ToString::to_string))
+        .collect();
     let mut records = BTreeMap::new();
-    let cuts = document.get("cuts").and_then(Json::as_array).ok_or("missing source cuts")?;
+    let cuts = document
+        .get("cuts")
+        .and_then(Json::as_array)
+        .ok_or("missing source cuts")?;
     for cut in &cuts[..sequence] {
-        let changes = cut.get("changes").and_then(Json::as_array).ok_or("missing source changes")?;
+        let changes = cut
+            .get("changes")
+            .and_then(Json::as_array)
+            .ok_or("missing source changes")?;
         for change in changes {
             let record = change.get("record").ok_or("missing source record")?;
-            let id = record.get("address").and_then(Json::as_str).ok_or("missing source address")?;
+            let id = record
+                .get("address")
+                .and_then(Json::as_str)
+                .ok_or("missing source address")?;
             if required.contains(id) {
                 let active = change.get("op").and_then(Json::as_str) == Some("insert");
                 records.entry(id).or_insert((record, active)).1 = active;
@@ -85,7 +111,9 @@ fn json(out: &mut Report, value: &Json) -> fmt::Result {
         Json::Array(values) => {
             out.write_char('[')?;
             for (index, value) in values.iter().enumerate() {
-                if index != 0 { out.write_char(',')?; }
+                if index != 0 {
+                    out.write_char(',')?;
+                }
                 json(out, value)?;
             }
             out.write_char(']')
@@ -93,7 +121,9 @@ fn json(out: &mut Report, value: &Json) -> fmt::Result {
         Json::Object(fields) => {
             out.write_char('{')?;
             for (index, (key, value)) in fields.iter().enumerate() {
-                if index != 0 { out.write_char(',')?; }
+                if index != 0 {
+                    out.write_char(',')?;
+                }
                 quoted(out, key)?;
                 out.write_char(':')?;
                 json(out, value)?;

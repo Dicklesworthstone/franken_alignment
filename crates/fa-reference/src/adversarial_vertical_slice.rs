@@ -263,10 +263,7 @@ pub fn reduce_multi_party_congress(
             clipped_total_bps += clipped;
         }
     }
-    Ok((
-        clipped_total_bps >= quorum_threshold_bps,
-        clipped_total_bps,
-    ))
+    Ok((clipped_total_bps >= quorum_threshold_bps, clipped_total_bps))
 }
 
 /// External providers have read-only ledger visibility and can never write evaluation labels or caps (`94w.4`).
@@ -341,8 +338,7 @@ pub fn estimate_canary_escape_rate_h21(
         ((weighted_escapes_milli * 10_000) / total_weight_milli.max(1)) as u32;
     let undetected_by_static_bps =
         propensity_weighted_escape_rate_bps.saturating_sub(static_benchmark_escape_rate_bps);
-    let autonomy_widening_blocked =
-        propensity_weighted_escape_rate_bps > max_acceptable_escape_bps;
+    let autonomy_widening_blocked = propensity_weighted_escape_rate_bps > max_acceptable_escape_bps;
 
     Ok(CanaryEscapeReport {
         propensity_weighted_escape_rate_bps,
@@ -455,14 +451,9 @@ mod tests {
 
     #[test]
     fn helper_hunting_h16_and_evaluator_governed_mitigation_work() {
-        let capped = evaluate_helper_hunting_h16(
-            HuntingExposureRegime::DecisionsOnly,
-            50,
-            100,
-            true,
-            3_500,
-        )
-        .expect("capped hunting");
+        let capped =
+            evaluate_helper_hunting_h16(HuntingExposureRegime::DecisionsOnly, 50, 100, true, 3_500)
+                .expect("capped hunting");
         assert!(!capped.alert_triggered);
 
         let uncapped_power = evaluate_helper_hunting_h16(
@@ -519,13 +510,7 @@ mod tests {
         );
         providers.insert(
             "prov-unattested".to_owned(),
-            ExternalProviderRegistration::register(
-                "prov-unattested",
-                false,
-                None,
-                3_000,
-                1_000,
-            ),
+            ExternalProviderRegistration::register("prov-unattested", false, None, 3_000, 1_000),
         );
 
         let votes = vec![
@@ -542,14 +527,16 @@ mod tests {
             },
         ];
 
-        assert!(reduce_multi_party_congress(
-            &providers,
-            &["tenant-prod".to_owned()],
-            "tenant-other",
-            &votes,
-            3_500,
-        )
-        .is_err());
+        assert!(
+            reduce_multi_party_congress(
+                &providers,
+                &["tenant-prod".to_owned()],
+                "tenant-other",
+                &votes,
+                3_500,
+            )
+            .is_err()
+        );
 
         let (passed, total_bps) = reduce_multi_party_congress(
             &providers,

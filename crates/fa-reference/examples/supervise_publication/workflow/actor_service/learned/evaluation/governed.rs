@@ -34,7 +34,9 @@ impl Selection {
         // governor. Its native Next/Promote paths recheck the current policy's
         // independent evidence after every policy or congress transition.
         self.check_operator_joint(Some(selected_operator))?;
-        selected_operator.settings.check_governed_learned_operator()?;
+        selected_operator
+            .settings
+            .check_governed_learned_operator()?;
         if self.history_input.is_none() {
             self.settings.creation()?;
         }
@@ -275,7 +277,8 @@ impl Selection {
     > {
         if super::predictive::required(loaded) {
             let (custody, governor, evaluator) = self.create_predictive_roles(config, loaded)?;
-            let governor = governor.ok_or("original predictive accounted owner is missing its governor")?;
+            let governor =
+                governor.ok_or("original predictive accounted owner is missing its governor")?;
             return Ok((custody, governor, evaluator));
         }
         self.settings.creation()?;

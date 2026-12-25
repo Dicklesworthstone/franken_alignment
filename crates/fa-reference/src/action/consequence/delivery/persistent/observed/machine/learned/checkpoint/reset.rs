@@ -63,7 +63,9 @@ impl Machine {
         stream: bool,
     ) -> Result<(), Error> {
         let checkpoints = &self.learned.as_ref().ok_or(Error::Incomplete)?.checkpoints;
-        if checkpoints.narrows.completed.contains_key(&operation) { return Err(Error::Binding); }
+        if checkpoints.narrows.completed.contains_key(&operation) {
+            return Err(Error::Binding);
+        }
         let history = &checkpoints.resets;
         if let Some(pending) = &history.pending
             && pending.intent.control.operation == operation
@@ -170,7 +172,10 @@ impl Machine {
                 CheckpointEvent::BeginReset(intent),
             ))) => Some(self.check_learned_reset_intent(intent)),
             Event::Decoder(DecoderEvent::Learned(LearnedEvent::Checkpoint(
-                CheckpointEvent::BeginStreamReset { intent, first_incident_sequence },
+                CheckpointEvent::BeginStreamReset {
+                    intent,
+                    first_incident_sequence,
+                },
             ))) => Some(self.check_learned_stream_reset_intent(intent, *first_incident_sequence)),
             Event::Decoder(DecoderEvent::Learned(LearnedEvent::Checkpoint(
                 CheckpointEvent::Reset { .. } | CheckpointEvent::StreamReset { .. },
@@ -273,7 +278,8 @@ impl Machine {
         intent: &FileLearnedResetIntent,
     ) -> Result<Transition, Error> {
         self.check_learned_reset_intent(intent)?;
-        let history = &mut self.learned
+        let history = &mut self
+            .learned
             .as_mut()
             .expect("checked learned source")
             .checkpoints
@@ -341,24 +347,39 @@ impl Machine {
         let sequence = self.broker.inspect().sequence;
         let result = match first_incident_sequence {
             Some(first) => {
-                let handle = self.learned.as_ref().expect("checked learned source")
-                    .checkpoints.stream_captures.get(&intent.checkpoint)
-                    .ok_or(Error::Missing)?.1.clone();
-                self.broker.reset_hosted_learned_stream(HostedLearnedStreamResetRequest {
-                    checkpoint: handle,
-                    expected_control_sequence: intent.control.expected_control_sequence,
-                    expected_actor_revision: intent.control.expected_actor_revision,
-                    expected_authority_epoch: intent.control.expected_authority_epoch,
-                    binding: intent.control.binding,
-                    retained_targets: TargetCeiling::new(&intent.control.retained_targets)?,
-                    restart_budget: intent.budget,
-                    first_incident_sequence: first,
-                })
+                let handle = self
+                    .learned
+                    .as_ref()
+                    .expect("checked learned source")
+                    .checkpoints
+                    .stream_captures
+                    .get(&intent.checkpoint)
+                    .ok_or(Error::Missing)?
+                    .1
+                    .clone();
+                self.broker
+                    .reset_hosted_learned_stream(HostedLearnedStreamResetRequest {
+                        checkpoint: handle,
+                        expected_control_sequence: intent.control.expected_control_sequence,
+                        expected_actor_revision: intent.control.expected_actor_revision,
+                        expected_authority_epoch: intent.control.expected_authority_epoch,
+                        binding: intent.control.binding,
+                        retained_targets: TargetCeiling::new(&intent.control.retained_targets)?,
+                        restart_budget: intent.budget,
+                        first_incident_sequence: first,
+                    })
             }
             None => {
-                let handle = self.learned.as_ref().expect("checked learned source")
-                    .checkpoints.captures.get(&intent.checkpoint)
-                    .ok_or(Error::Missing)?.1.clone();
+                let handle = self
+                    .learned
+                    .as_ref()
+                    .expect("checked learned source")
+                    .checkpoints
+                    .captures
+                    .get(&intent.checkpoint)
+                    .ok_or(Error::Missing)?
+                    .1
+                    .clone();
                 self.broker.reset_hosted_learned(HostedLearnedResetRequest {
                     checkpoint: handle,
                     expected_control_sequence: intent.control.expected_control_sequence,
@@ -429,9 +450,14 @@ impl Machine {
         result: &Result<HostedLearnedResetReceipt, Error>,
     ) -> Result<Vec<u8>, Error> {
         let mut w = Writer::new(MAX_WITNESS_BYTES);
-        let forecast_audit = self.learned_contract()
+        let forecast_audit = self
+            .learned_contract()
             .is_some_and(|config| config.requires_owned_forecast_restart_audit());
-        w.raw(if forecast_audit { b"FALRST\0\x02" } else { b"FALRST\0\x01" })?;
+        w.raw(if forecast_audit {
+            b"FALRST\0\x02"
+        } else {
+            b"FALRST\0\x01"
+        })?;
         write_intent(&mut w, intent)?;
         self.write_learned_state(&mut w)?;
         self.write_learned_recovery_state(&mut w)?;
@@ -507,15 +533,29 @@ impl Machine {
                 w.u64(audit.compression().work_units_reserved)?;
                 report(&mut w, audit.monitoring())?;
                 if forecast_audit {
-                    let fresh = receipt.restored_forecast_audit.as_ref().ok_or(Error::Incomplete)?;
+                    let fresh = receipt
+                        .restored_forecast_audit
+                        .as_ref()
+                        .ok_or(Error::Incomplete)?;
                     let monitoring = fresh.monitoring();
-                    if !monitoring.complete_quiet() || monitoring.first_position() != 0
+                    if !monitoring.complete_quiet()
+                        || monitoring.first_position() != 0
                         || monitoring.end_position() != restored.position
                         || monitoring.source().descriptor().profile() != restored.source.profile()
-                        || monitoring.source().descriptor().layers().values().any(|layer| {
-                            layer.stream != restored.resumed_stream || layer.first_position != 0
-                                || layer.first_sequence != 1 || layer.token_count as u64 != restored.position
-                        }) { return Err(Error::Binding); }
+                        || monitoring
+                            .source()
+                            .descriptor()
+                            .layers()
+                            .values()
+                            .any(|layer| {
+                                layer.stream != restored.resumed_stream
+                                    || layer.first_position != 0
+                                    || layer.first_sequence != 1
+                                    || layer.token_count as u64 != restored.position
+                            })
+                    {
+                        return Err(Error::Binding);
+                    }
                     w.count(fresh.compression().encoded_bytes)?;
                     w.u64(fresh.compression().work_units_reserved)?;
                     report(&mut w, monitoring)?;

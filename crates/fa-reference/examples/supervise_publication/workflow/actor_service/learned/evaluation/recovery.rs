@@ -1,14 +1,14 @@
 //! Exact accounted recovery over the original cooperative numerical cursor.
 //! Every replay event and Ready retain the original independent Stop admission.
+use super::predictive::Recovery;
 use super::{
-    Config, Control, Deadline, ElapsedTick, FileIndependentEvaluator, Loaded,
-    RecoveryReserve, Selection, debug, learned_recovery,
+    Config, Control, Deadline, ElapsedTick, FileIndependentEvaluator, Loaded, RecoveryReserve,
+    Selection, debug, learned_recovery,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
     governance::campaigns::FilePolicyGovernor,
     guarded::evaluation::andon::FileAndonRecoveryRequirements,
 };
-use super::predictive::Recovery;
 
 impl Selection {
     pub(super) fn recovery_requirements(
@@ -105,7 +105,11 @@ impl Selection {
         deadline: &Deadline,
         time: &mut F,
     ) -> Result<
-        (learned_recovery::Custody, FilePolicyGovernor, FileIndependentEvaluator),
+        (
+            learned_recovery::Custody,
+            FilePolicyGovernor,
+            FileIndependentEvaluator,
+        ),
         String,
     >
     where
@@ -127,7 +131,11 @@ impl Selection {
         time: &mut F,
         historical: Option<Option<u64>>,
     ) -> Result<
-        (learned_recovery::Custody, Option<FilePolicyGovernor>, FileIndependentEvaluator),
+        (
+            learned_recovery::Custody,
+            Option<FilePolicyGovernor>,
+            FileIndependentEvaluator,
+        ),
         String,
     >
     where

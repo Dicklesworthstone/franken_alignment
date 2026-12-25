@@ -32,7 +32,10 @@ impl ConsistencyPolicyDomain {
         if policies.len() > MAX_CONSISTENCY_POLICIES {
             return Err(Error::Limit);
         }
-        if policies.windows(2).any(|pair| pair[0].generation() >= pair[1].generation()) {
+        if policies
+            .windows(2)
+            .any(|pair| pair[0].generation() >= pair[1].generation())
+        {
             return Err(Error::Binding);
         }
         Ok(Self { policies })
@@ -61,7 +64,10 @@ impl OversightBroker {
         &mut self,
         domain: ConsistencyPolicyDomain,
     ) -> Result<(), Error> {
-        if !self.inputs.is_empty() || !self.started_rounds.is_empty() || self.inspect().sequence != 0 {
+        if !self.inputs.is_empty()
+            || !self.started_rounds.is_empty()
+            || self.inspect().sequence != 0
+        {
             return Err(Error::WrongState);
         }
         let policy = self.delivery.controller().policy();
@@ -69,8 +75,11 @@ impl OversightBroker {
         if state.policy_domain.is_some() {
             return Err(Error::Duplicate);
         }
-        if state.jobs != 0 || state.pending.is_some() || !state.observations.is_empty()
-            || state.evidence.samples() != 0 || state.coverage_lost
+        if state.jobs != 0
+            || state.pending.is_some()
+            || !state.observations.is_empty()
+            || state.evidence.samples() != 0
+            || state.coverage_lost
         {
             return Err(Error::WrongState);
         }
@@ -89,11 +98,17 @@ impl OversightBroker {
         self.consistency.as_ref()?.policy_domain.as_ref()
     }
 
-    pub(crate) fn check_consistency_policy_promotion(&self, candidate: &Policy) -> Result<(), Error> {
-        let Some(state) = &self.consistency else { return Ok(()); };
+    pub(crate) fn check_consistency_policy_promotion(
+        &self,
+        candidate: &Policy,
+    ) -> Result<(), Error> {
+        let Some(state) = &self.consistency else {
+            return Ok(());
+        };
         let current = self.delivery.controller().policy();
         let domain = state.policy_domain.as_ref().ok_or(Error::Binding)?;
-        if !domain.contains(current) || !domain.contains(candidate)
+        if !domain.contains(current)
+            || !domain.contains(candidate)
             || candidate.generation() <= current.generation()
         {
             return Err(Error::Binding);
@@ -110,23 +125,41 @@ impl OversightBroker {
         &self,
         candidate: &Policy,
     ) -> Result<Option<PreparedPolicyForecast>, Error> {
-        let Some(state) = &self.consistency else { return Ok(None); };
+        let Some(state) = &self.consistency else {
+            return Ok(None);
+        };
         // Original direct native promotions could leave a single-policy
         // predictor stale. Keep those historical transitions replayable without
         // manufacturing a successor binding. The paid port still refuses them.
-        if state.policy_domain.is_none() { return Ok(None); }
+        if state.policy_domain.is_none() {
+            return Ok(None);
+        }
         self.check_consistency_policy_promotion(candidate)?;
         Ok(Some(PreparedPolicyForecast {
-            model: state.config.model.for_policy_generation(candidate.generation()),
-            learned: state.learned.as_ref().map(|lane| lane.model_for_policy(candidate.generation())),
+            model: state
+                .config
+                .model
+                .for_policy_generation(candidate.generation()),
+            learned: state
+                .learned
+                .as_ref()
+                .map(|lane| lane.model_for_policy(candidate.generation())),
         }))
     }
 
     /// Infallible successor selection after the existing policy transaction.
     /// Historical forecasts keep their original generation and exact factors.
-    pub(in super::super) fn apply_consistency_policy_promotion(&mut self, prepared: Option<PreparedPolicyForecast>) {
-        let Some(prepared) = prepared else { return; };
-        let state = self.consistency.as_mut().expect("prepared original predictor");
+    pub(in super::super) fn apply_consistency_policy_promotion(
+        &mut self,
+        prepared: Option<PreparedPolicyForecast>,
+    ) {
+        let Some(prepared) = prepared else {
+            return;
+        };
+        let state = self
+            .consistency
+            .as_mut()
+            .expect("prepared original predictor");
         state.config.model = prepared.model;
         match (&mut state.learned, prepared.learned) {
             (Some(lane), Some(model)) => lane.select_policy_model(model),

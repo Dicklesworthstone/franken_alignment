@@ -67,7 +67,6 @@ impl Basis {
             self.journal, self.evaluation, self.control, self.epoch
         )
     }
-
 }
 
 impl Outcome {
@@ -79,7 +78,6 @@ impl Outcome {
             Self::Unconfirmed => "unconfirmed",
         }
     }
-
 }
 
 pub(super) fn receipt(
@@ -97,7 +95,11 @@ pub(super) fn receipt(
 
 pub(super) fn validate(expected_request: &Request, wire: &[u8]) -> Result<Outcome, String> {
     let value = parse(wire, RESPONSE_BYTES)?;
-    ack::validate_parsed(&expected_request.parsed, &expected_request.assessment, &value)
+    ack::validate_parsed(
+        &expected_request.parsed,
+        &expected_request.assessment,
+        &value,
+    )
 }
 
 fn audience(settings: &Settings) -> String {

@@ -42,14 +42,8 @@ fn resident_native_operator_and_disclosure_admission_refuses_aliases_before_asse
 
     // The same alias parent is permitted when the final endpoint is distinct.
     // Load real original assets, preserving one selected late disclosure.
-    let mut loaded = load_with_operator(
-        &plan,
-        &config,
-        &peers,
-        None,
-        Some(&selected_operator),
-    )
-    .unwrap();
+    let mut loaded =
+        load_with_operator(&plan, &config, &peers, None, Some(&selected_operator)).unwrap();
     assert_eq!(loaded.len(), 3);
     assert!(loaded[0].precheck.is_none());
     assert!(loaded[1].precheck.is_some());
@@ -79,18 +73,11 @@ fn resident_native_operator_and_disclosure_admission_refuses_aliases_before_asse
         manifest("missing-first-recipe.json", "missing-later-recipe.json"),
     )
     .unwrap();
-    let error = load_with_operator(
-        &plan,
-        &config,
-        &peers,
-        None,
-        Some(&selected_operator),
-    )
-    .err()
-    .unwrap();
+    let error = load_with_operator(&plan, &config, &peers, None, Some(&selected_operator))
+        .err()
+        .unwrap();
     assert_eq!(
-        error,
-        "native precheck and operator sockets must be distinct",
+        error, "native precheck and operator sockets must be distinct",
         "operator disclosure alias must refuse before the missing recipe"
     );
 

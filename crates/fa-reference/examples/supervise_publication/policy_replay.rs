@@ -43,12 +43,19 @@ fn command_with_elapsed(
                 && rest.len() % 2 == 0 =>
         {
             let mut seen = std::collections::BTreeSet::new();
-            if [&args[1], &args[2], &args[4], &args[6]].iter()
+            if [&args[1], &args[2], &args[4], &args[6]]
+                .iter()
                 .any(|value| value.is_empty() || value.starts_with("--"))
                 || rest.chunks_exact(2).any(|pair| {
-                    !matches!(pair[0].as_str(), "--publication-profile" | "--topology-profile"
-                        | "--andon" | "--evaluation-recovery" | "--recovery-requirements")
-                        || pair[1].is_empty() || pair[1].starts_with("--")
+                    !matches!(
+                        pair[0].as_str(),
+                        "--publication-profile"
+                            | "--topology-profile"
+                            | "--andon"
+                            | "--evaluation-recovery"
+                            | "--recovery-requirements"
+                    ) || pair[1].is_empty()
+                        || pair[1].starts_with("--")
                         || !seen.insert(pair[0].as_str())
                 })
                 || seen.contains("--andon") != seen.contains("--evaluation-recovery")
@@ -64,7 +71,9 @@ fn command_with_elapsed(
     checkpoint(wall, elapsed)?;
     #[cfg(target_os = "linux")]
     let native_selection = if native {
-        Some(crate::workflow::actor_service::NativePolicyReplay::admit(args, &config)?)
+        Some(crate::workflow::actor_service::NativePolicyReplay::admit(
+            args, &config,
+        )?)
     } else {
         None
     };
@@ -74,7 +83,10 @@ fn command_with_elapsed(
         #[cfg(target_os = "linux")]
         {
             native_selection.ok_or(USAGE)?.read(
-                &config, request.candidate, request.limits, || checkpoint(wall, elapsed),
+                &config,
+                request.candidate,
+                request.limits,
+                || checkpoint(wall, elapsed),
             )?
         }
         #[cfg(not(target_os = "linux"))]

@@ -20,9 +20,17 @@ impl FileOversight {
         }
         // A raw actor proposal is not a valid origin for the specialized model,
         // forecast and stream lanes. No approximation of their prerequisites.
-        if self.events.iter().any(|event| matches!(event,
-            Event::Decoder(_) | Event::Consistency(_) | Event::StreamBootstrap(_)
-            | Event::GeneratedStreamBootstrap(_))) { return Err(Error::WrongState.into()); }
+        if self.events.iter().any(|event| {
+            matches!(
+                event,
+                Event::Decoder(_)
+                    | Event::Consistency(_)
+                    | Event::StreamBootstrap(_)
+                    | Event::GeneratedStreamBootstrap(_)
+            )
+        }) {
+            return Err(Error::WrongState.into());
+        }
         self.captured_actor_precheck_projection()
     }
 
@@ -35,7 +43,9 @@ impl FileOversight {
         release: LearnedTextRelease,
         deadline: ElapsedTick,
     ) -> Result<(PrecheckProjection, ActionSpec), JournalError> {
-        if !self.policy_only_file_source_required() { return Err(Error::WrongState.into()); }
+        if !self.policy_only_file_source_required() {
+            return Err(Error::WrongState.into());
+        }
         match self.request_status(request) {
             Err(JournalError::Contract(Error::Missing)) => {}
             Ok(_) => return Err(Error::WrongState.into()),
@@ -77,7 +87,9 @@ impl FileOversight {
     }
 
     fn captured_actor_precheck_projection(&self) -> Result<PrecheckProjection, JournalError> {
-        if self.storage_failure().is_some() { return Err(JournalError::Unavailable); }
+        if self.storage_failure().is_some() {
+            return Err(JournalError::Unavailable);
+        }
         let captured = self.capture_file_policy_state()?;
         let current = self.inspect();
         Ok(PrecheckProjection {

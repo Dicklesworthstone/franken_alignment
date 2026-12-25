@@ -39,12 +39,32 @@ pub enum AddressKind {
 
 impl AddressKind {
     pub const ALL: [Self; 26] = [
-        Self::Run, Self::Attempt, Self::Effect, Self::Permit, Self::Closure,
-        Self::Receipt, Self::Round, Self::Consequence, Self::Helper, Self::Evidence,
-        Self::View, Self::Witness, Self::Frontier, Self::Observation, Self::Passport,
-        Self::Policy, Self::Profile, Self::Grade, Self::Fence, Self::Branch,
-        Self::Checkpoint, Self::Incident, Self::Finding, Self::Ledger,
-        Self::Annotation, Self::Handoff,
+        Self::Run,
+        Self::Attempt,
+        Self::Effect,
+        Self::Permit,
+        Self::Closure,
+        Self::Receipt,
+        Self::Round,
+        Self::Consequence,
+        Self::Helper,
+        Self::Evidence,
+        Self::View,
+        Self::Witness,
+        Self::Frontier,
+        Self::Observation,
+        Self::Passport,
+        Self::Policy,
+        Self::Profile,
+        Self::Grade,
+        Self::Fence,
+        Self::Branch,
+        Self::Checkpoint,
+        Self::Incident,
+        Self::Finding,
+        Self::Ledger,
+        Self::Annotation,
+        Self::Handoff,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -132,13 +152,21 @@ pub struct Address {
 }
 
 impl Address {
-    pub fn new(tenant: u64, kind: AddressKind, id: u64, generation: Option<u64>)
-        -> Result<Self, Error>
-    {
+    pub fn new(
+        tenant: u64,
+        kind: AddressKind,
+        id: u64,
+        generation: Option<u64>,
+    ) -> Result<Self, Error> {
         if tenant == 0 || id == 0 || generation == Some(0) {
             return Err(Error::InvalidInput);
         }
-        Ok(Self { tenant, kind, id, generation })
+        Ok(Self {
+            tenant,
+            kind,
+            id,
+            generation,
+        })
     }
 
     pub fn parse(value: &str) -> Result<Self, Error> {
@@ -168,17 +196,28 @@ impl Address {
         Self::new(tenant, kind, id, generation)
     }
 
-    pub const fn tenant(self) -> u64 { self.tenant }
-    pub const fn kind(self) -> AddressKind { self.kind }
-    pub const fn id(self) -> u64 { self.id }
-    pub const fn generation(self) -> Option<u64> { self.generation }
+    pub const fn tenant(self) -> u64 {
+        self.tenant
+    }
+    pub const fn kind(self) -> AddressKind {
+        self.kind
+    }
+    pub const fn id(self) -> u64 {
+        self.id
+    }
+    pub const fn generation(self) -> Option<u64> {
+        self.generation
+    }
 
     pub fn with_generation(self, generation: u64) -> Result<Self, Error> {
         Self::new(self.tenant, self.kind, self.id, Some(generation))
     }
 
     pub const fn without_generation(self) -> Self {
-        Self { generation: None, ..self }
+        Self {
+            generation: None,
+            ..self
+        }
     }
 }
 
@@ -193,7 +232,10 @@ impl fmt::Display for Address {
 }
 
 fn decimal(value: &str) -> Result<u64, Error> {
-    if value.is_empty() || value.starts_with('0') || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+    if value.is_empty()
+        || value.starts_with('0')
+        || !value.bytes().all(|byte| byte.is_ascii_digit())
+    {
         return Err(Error::InvalidInput);
     }
     value.parse::<u64>().map_err(|_| Error::InvalidInput)
@@ -218,13 +260,28 @@ mod tests {
     #[test]
     fn unknown_kind_and_noncanonical_forms_are_refused() {
         for value in [
-            "", "fa:/1/attempt/1", "FA://1/attempt/1", "fa://1/action/1",
-            "fa://1/attempt", "fa://1/attempt/1/extra", "fa://1//1",
-            "fa://01/attempt/1", "fa://1/attempt/01", "fa://1/attempt/1@01",
-            "fa://0/attempt/1", "fa://1/attempt/0", "fa://1/attempt/1@0",
-            "fa://1/attempt/1@", "fa://1/attempt/1@2@3", "fa://1/attempt/-1",
-            "fa://1/attempt/+1", "fa://1/attempt/%31", "fa://1/attempt/1?x=2",
-            "fa://1/attempt/1#x", "fa://1/attempt/1 ", "fa://1/attempt/18446744073709551616",
+            "",
+            "fa:/1/attempt/1",
+            "FA://1/attempt/1",
+            "fa://1/action/1",
+            "fa://1/attempt",
+            "fa://1/attempt/1/extra",
+            "fa://1//1",
+            "fa://01/attempt/1",
+            "fa://1/attempt/01",
+            "fa://1/attempt/1@01",
+            "fa://0/attempt/1",
+            "fa://1/attempt/0",
+            "fa://1/attempt/1@0",
+            "fa://1/attempt/1@",
+            "fa://1/attempt/1@2@3",
+            "fa://1/attempt/-1",
+            "fa://1/attempt/+1",
+            "fa://1/attempt/%31",
+            "fa://1/attempt/1?x=2",
+            "fa://1/attempt/1#x",
+            "fa://1/attempt/1 ",
+            "fa://1/attempt/18446744073709551616",
         ] {
             assert_eq!(Address::parse(value), Err(Error::InvalidInput), "{value}");
         }
@@ -233,8 +290,10 @@ mod tests {
     #[test]
     fn address_identity_keeps_tenant_kind_id_and_generation_distinct() {
         let base = Address::parse("fa://9/attempt/4@2").unwrap();
-        assert_eq!((base.tenant(), base.kind(), base.id(), base.generation()),
-            (9, AddressKind::Attempt, 4, Some(2)));
+        assert_eq!(
+            (base.tenant(), base.kind(), base.id(), base.generation()),
+            (9, AddressKind::Attempt, 4, Some(2))
+        );
         assert_ne!(base, Address::parse("fa://8/attempt/4@2").unwrap());
         assert_ne!(base, Address::parse("fa://9/effect/4@2").unwrap());
         assert_ne!(base, Address::parse("fa://9/attempt/5@2").unwrap());

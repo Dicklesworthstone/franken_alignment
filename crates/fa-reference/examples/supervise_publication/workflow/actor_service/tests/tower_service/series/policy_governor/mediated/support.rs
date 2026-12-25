@@ -63,7 +63,13 @@ fn independently_provisioned_helper_process() {
             let input = client.input().unwrap();
             assert_eq!(input.member(), member);
             let own = format!("review this fixture: {member}");
-            assert!(input.actual_input().submitted_bytes().windows(own.len()).any(|bytes| bytes == own.as_bytes()));
+            assert!(
+                input
+                    .actual_input()
+                    .submitted_bytes()
+                    .windows(own.len())
+                    .any(|bytes| bytes == own.as_bytes())
+            );
             client.respond(Verdict::Allow, member.as_bytes()).unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
@@ -74,26 +80,58 @@ fn independently_provisioned_helper_process() {
 }
 
 fn graph(generation: u64) -> String {
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/authority_topology.json"))
-        .replacen("\"generation\": 1", &format!("\"generation\": {generation}"), 1)
-        .replace("\"inventory_generation\": 1", &format!("\"inventory_generation\": {generation}"))
-        .replace("\"complete_inventory_generation\": 1", &format!("\"complete_inventory_generation\": {generation}"))
-        .replace("\"checks\": 4096", &format!("\"checks\": {CHECKS}"))
-        .replace("\"read_bytes\": 16777216", &format!("\"read_bytes\": {}", CHECKS * TOPOLOGY_REFRESH_READ_BYTES))
+    include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/authority_topology.json"
+    ))
+    .replacen(
+        "\"generation\": 1",
+        &format!("\"generation\": {generation}"),
+        1,
+    )
+    .replace(
+        "\"inventory_generation\": 1",
+        &format!("\"inventory_generation\": {generation}"),
+    )
+    .replace(
+        "\"complete_inventory_generation\": 1",
+        &format!("\"complete_inventory_generation\": {generation}"),
+    )
+    .replace("\"checks\": 4096", &format!("\"checks\": {CHECKS}"))
+    .replace(
+        "\"read_bytes\": 16777216",
+        &format!("\"read_bytes\": {}", CHECKS * TOPOLOGY_REFRESH_READ_BYTES),
+    )
 }
 
 fn documents(root: &Directory, generation: u64) {
-    fs::write(root.0.join(format!("topology-{generation}.json")), graph(generation)).unwrap();
-    fs::write(root.0.join(format!("inventory-{generation}.json")), include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/authority_topology_inventory.json"
-    )))
+    fs::write(
+        root.0.join(format!("topology-{generation}.json")),
+        graph(generation),
+    )
+    .unwrap();
+    fs::write(
+        root.0.join(format!("inventory-{generation}.json")),
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/authority_topology_inventory.json"
+        )),
+    )
     .unwrap();
 }
 
 pub(super) fn creation_selection(root: &Directory) -> CreationSelection {
     documents(root, 1);
-    fs::copy(root.0.join("topology-1.json"), root.0.join("initial-topology.json")).unwrap();
-    fs::copy(root.0.join("inventory-1.json"), root.0.join("initial-inventory.json")).unwrap();
+    fs::copy(
+        root.0.join("topology-1.json"),
+        root.0.join("initial-topology.json"),
+    )
+    .unwrap();
+    fs::copy(
+        root.0.join("inventory-1.json"),
+        root.0.join("initial-inventory.json"),
+    )
+    .unwrap();
     CreationSelection::decode(format!(
         r#"{{"schema_version":"fa.mediated-create/2","topology_path":{:?},"inventory_path":{:?},"retain_checkpoint":{:?}}}"#,
         root.0.join("topology-1.json").to_str().unwrap(),
@@ -211,7 +249,11 @@ pub(super) fn seed(
         &actor,
         &reviewer,
         publication.as_ref(),
-        Options { requests, open: false, credibility: None },
+        Options {
+            requests,
+            open: false,
+            credibility: None,
+        },
         Some(GENERATION),
         None,
         socket,
@@ -219,20 +261,29 @@ pub(super) fn seed(
         roles.oversight.human,
         Some(source),
         OwnerStart::Ordinary,
-        Deadline { logical: ElapsedTick(16000), started: Instant::now(), wall: Duration::from_millis(15000) },
+        Deadline {
+            logical: ElapsedTick(16000),
+            started: Instant::now(),
+            wall: Duration::from_millis(15000),
+        },
         || ElapsedTick(1000),
         |host, source, succeeded| {
             assert!(succeeded);
             output.retain(host, source)?;
             let mut bytes = Vec::new();
-            host.history_anchor().unwrap().write_to(&mut bytes, MAX_HISTORY_ANCHOR_BYTES).unwrap();
+            host.history_anchor()
+                .unwrap()
+                .write_to(&mut bytes, MAX_HISTORY_ANCHOR_BYTES)
+                .unwrap();
             write_complete(&root.0.join("before.anchor"), bytes);
             Ok(())
         },
     );
     peer.join().unwrap();
     first_human.join().unwrap();
-    if let Some(human) = second_human { human.join().unwrap(); }
+    if let Some(human) = second_human {
+        human.join().unwrap();
+    }
     result.unwrap();
     let config = mediated_config(root);
     let saved = read_checkpoint(root, "source-1.bin");
@@ -240,21 +291,27 @@ pub(super) fn seed(
     assert_eq!(saved.work().checks, if two_history { 3 } else { 2 });
     assert_eq!(saved.last_operation(), saved.work().checks);
     let floor = saved.minimum();
-    let recovery = SubmitProfile::decode(format!(
-        concat!(
-            "{{\"schema_version\":\"fa.guarded-submit/2\",\"minimum\":{{",
-            "\"journal_revision\":{},\"control_sequence\":{},\"authority_epoch\":{}}},",
-            "\"history_anchor\":{:?},\"retain_history_anchor\":{:?},",
-            "\"effective_policy\":{{\"generation\":1,\"nodes\":[",
-            "{{\"op\":\"exact_value\",\"key\":7,\"value_hex\":\"6f6b\"}},",
-            "{{\"op\":\"payload_at_most\",\"maximum\":512}},",
-            "{{\"op\":\"units_at_most\",\"maximum\":512}},",
-            "{{\"op\":\"all\",\"children\":[0,1,2]}}]}},",
-            "\"campaigns\":{{\"cases\":16,\"input_bytes\":1048576,\"max_campaigns\":4}}}}"
-        ),
-        floor.journal_revision, floor.control_sequence, floor.authority_epoch,
-        root.0.join("before.anchor").to_str().unwrap(),
-        root.0.join("after.anchor").to_str().unwrap(),
-    ).as_bytes()).unwrap();
+    let recovery = SubmitProfile::decode(
+        format!(
+            concat!(
+                "{{\"schema_version\":\"fa.guarded-submit/2\",\"minimum\":{{",
+                "\"journal_revision\":{},\"control_sequence\":{},\"authority_epoch\":{}}},",
+                "\"history_anchor\":{:?},\"retain_history_anchor\":{:?},",
+                "\"effective_policy\":{{\"generation\":1,\"nodes\":[",
+                "{{\"op\":\"exact_value\",\"key\":7,\"value_hex\":\"6f6b\"}},",
+                "{{\"op\":\"payload_at_most\",\"maximum\":512}},",
+                "{{\"op\":\"units_at_most\",\"maximum\":512}},",
+                "{{\"op\":\"all\",\"children\":[0,1,2]}}]}},",
+                "\"campaigns\":{{\"cases\":16,\"input_bytes\":1048576,\"max_campaigns\":4}}}}"
+            ),
+            floor.journal_revision,
+            floor.control_sequence,
+            floor.authority_epoch,
+            root.0.join("before.anchor").to_str().unwrap(),
+            root.0.join("after.anchor").to_str().unwrap(),
+        )
+        .as_bytes(),
+    )
+    .unwrap();
     (config, recovery, saved)
 }

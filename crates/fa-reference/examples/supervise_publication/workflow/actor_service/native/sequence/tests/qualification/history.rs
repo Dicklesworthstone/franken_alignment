@@ -73,11 +73,7 @@ fn selection(
         .unwrap()
 }
 
-fn verify_retained(
-    reader: &Reader,
-    selected: GeneratedSourceProfile,
-    anchor: &FileHistoryAnchor,
-) {
+fn verify_retained(reader: &Reader, selected: GeneratedSourceProfile, anchor: &FileHistoryAnchor) {
     let canonical = fs::read(reader.store.join("delivery.bin")).unwrap();
     assert_eq!(anchor.revision(), reader.publication().revision);
     let mut recovery = FileOversight::begin_open_generated_text_stream_from_source_anchored(
@@ -90,7 +86,9 @@ fn verify_retained(
     )
     .unwrap();
     while recovery.progress().status == FileGeneratedSourceRecoveryStatus::Replaying {
-        recovery.advance(recovery.progress().replayed_events, 1).unwrap();
+        recovery
+            .advance(recovery.progress().replayed_events, 1)
+            .unwrap();
     }
     assert_eq!(
         recovery.progress().status,
@@ -107,8 +105,18 @@ fn verify_retained(
 #[test]
 fn anchored_resident_requalification_retains_one_activation_and_every_confirmed_suffix_release() {
     let root = Root::new();
-    let (Seed { config, reviewer, reader, before, fresh, .. }, prior, _) =
-        retained_seed(&root);
+    let (
+        Seed {
+            config,
+            reviewer,
+            reader,
+            before,
+            fresh,
+            ..
+        },
+        prior,
+        _,
+    ) = retained_seed(&root);
     let epoch = fresh.expected_epoch + 1;
     let input = root.0.join("qualified-prefix.anchor");
     let retained_path = root.0.join("qualified-suffix.anchor");
@@ -119,8 +127,18 @@ fn anchored_resident_requalification_retains_one_activation_and_every_confirmed_
     let mut entries = suffix(&root, &config, &reader, false);
     let sockets = precheck_tests::select(&root, &mut entries, epoch);
     let selected = bootstrap::selection(&config, &entries[0].inputs, None).unwrap();
-    let actor_profiles = entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
-    let history = selection(&config, &entries, &reviewer, &input, &retained_path, &capsule);
+    let actor_profiles = entries
+        .iter()
+        .map(|entry| entry.actor.clone())
+        .collect::<Vec<_>>();
+    let history = selection(
+        &config,
+        &entries,
+        &reviewer,
+        &input,
+        &retained_path,
+        &capsule,
+    );
     let mut humans = Reviewers::new(&reviewer, &reader, &entries, None);
     let mut output = OnceOutput {
         inner: precheck_tests::CheckedOutput::new(&entries, &reader, &reviewer, epoch),
@@ -178,23 +196,45 @@ fn anchored_resident_requalification_retains_one_activation_and_every_confirmed_
     assert_eq!(retained.revision(), stream.publication.revision);
     verify_retained(&reader, selected, &retained);
     assert_eq!(fs::read(&input).unwrap(), original_archive);
-    assert!(sockets.iter().all(|socket| socket.as_ref().is_none_or(|path| !path.exists())));
+    assert!(
+        sockets
+            .iter()
+            .all(|socket| socket.as_ref().is_none_or(|path| !path.exists()))
+    );
     closed(&actor_profiles, &reviewer);
 }
 
 #[test]
 fn anchored_resident_requalification_rejects_rollback_before_capsule_read_or_recovery_fence() {
     let root = Root::new();
-    let (Seed { config, reviewer, reader, .. }, prior, predecessor) =
-        retained_seed(&root);
+    let (
+        Seed {
+            config,
+            reviewer,
+            reader,
+            ..
+        },
+        prior,
+        predecessor,
+    ) = retained_seed(&root);
     let input = root.0.join("required-qualified-prefix.anchor");
     let retained_path = root.0.join("must-not-be-retained.anchor");
     archive::export_acknowledged(&prior, &input).unwrap();
     let original_archive = fs::read(&input).unwrap();
     let entries = suffix(&root, &config, &reader, false);
-    let actor_profiles = entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
+    let actor_profiles = entries
+        .iter()
+        .map(|entry| entry.actor.clone())
+        .collect::<Vec<_>>();
     let missing = root.0.join("must-not-read-qualification.bin");
-    let history = selection(&config, &entries, &reviewer, &input, &retained_path, &missing);
+    let history = selection(
+        &config,
+        &entries,
+        &reviewer,
+        &input,
+        &retained_path,
+        &missing,
+    );
     assert!(!missing.exists());
     fs::remove_file(root.0.join("evidence.json")).unwrap();
     let canonical = config.store.join("delivery.bin");
@@ -221,12 +261,18 @@ fn anchored_resident_requalification_rejects_rollback_before_capsule_read_or_rec
     )
     .unwrap_err();
     assert!(error.contains("Stale"), "{error}");
-    assert_eq!(clocks, 2, "invalid history must refuse before replay checkpoints");
+    assert_eq!(
+        clocks, 2,
+        "invalid history must refuse before replay checkpoints"
+    );
     assert!(document.is_empty());
     assert!(!retained_path.exists());
     assert!(!missing.exists());
     assert_eq!(fs::read(&canonical).unwrap(), predecessor);
-    assert_eq!(fs::read(&pending).unwrap(), b"retain qualified rollback evidence");
+    assert_eq!(
+        fs::read(&pending).unwrap(),
+        b"retain qualified rollback evidence"
+    );
     assert_eq!(fs::read(&input).unwrap(), original_archive);
     assert_eq!(reader.publication(), before.publication);
     preserved(&reader, &before);
@@ -238,7 +284,14 @@ fn anchored_resident_requalification_retains_failures_before_and_after_activatio
     for scenario in ["stale_capsule", "deadline_after_activation"] {
         let root = Root::new();
         let (
-            Seed { config, reviewer, reader, before, mut fresh, .. },
+            Seed {
+                config,
+                reviewer,
+                reader,
+                before,
+                mut fresh,
+                ..
+            },
             prior,
             _,
         ) = retained_seed(&root);
@@ -254,8 +307,18 @@ fn anchored_resident_requalification_retains_failures_before_and_after_activatio
         fs::write(&capsule, fresh.encode_reference().unwrap()).unwrap();
         let entries = suffix(&root, &config, &reader, false);
         let selected = bootstrap::selection(&config, &entries[0].inputs, None).unwrap();
-        let actor_profiles = entries.iter().map(|entry| entry.actor.clone()).collect::<Vec<_>>();
-        let history = selection(&config, &entries, &reviewer, &input, &retained_path, &capsule);
+        let actor_profiles = entries
+            .iter()
+            .map(|entry| entry.actor.clone())
+            .collect::<Vec<_>>();
+        let history = selection(
+            &config,
+            &entries,
+            &reviewer,
+            &input,
+            &retained_path,
+            &capsule,
+        );
         let mut observed_activation = false;
         let mut document = Vec::new();
         let error = run_with_history(
@@ -286,7 +349,10 @@ fn anchored_resident_requalification_retains_failures_before_and_after_activatio
         .unwrap_err();
         assert!(!error.contains("retention failed"), "{scenario}: {error}");
         if scenario == "deadline_after_activation" {
-            assert!(observed_activation, "the selected capsule must activate first");
+            assert!(
+                observed_activation,
+                "the selected capsule must activate first"
+            );
             assert!(error.contains("deadline"), "{error}");
         } else {
             assert!(!observed_activation, "a stale capsule must never activate");

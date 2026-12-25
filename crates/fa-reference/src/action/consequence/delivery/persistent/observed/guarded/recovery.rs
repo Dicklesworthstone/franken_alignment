@@ -16,8 +16,8 @@ pub use andon::{FileAndonRecovery, mediated::FileMediatedAndonRecovery};
 
 pub mod mediated;
 
-mod stopped;
 mod abandonment;
+mod stopped;
 pub use abandonment::FileAbandonedHistory;
 mod publication;
 pub use publication::FilePublicationRecoveryRequirements;

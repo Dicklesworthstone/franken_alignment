@@ -8,8 +8,8 @@ use super::{
     Write, connect_endpoint, emit_response, parse_response, request_frame,
 };
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
-    FileJournalEventKind, FileJournalTailStart, MAX_JOURNAL_TAIL_CAPTURE_EVENTS, MAX_JOURNAL_TAIL_PAGE_EVENTS,
-    MAX_JOURNAL_TAIL_QUERIES,
+    FileJournalEventKind, FileJournalTailStart, MAX_JOURNAL_TAIL_CAPTURE_EVENTS,
+    MAX_JOURNAL_TAIL_PAGE_EVENTS, MAX_JOURNAL_TAIL_QUERIES,
 };
 use fa_reference::action::{Purpose, Scope};
 use fa_reference::address_resolver::{Address, Noun};
@@ -123,12 +123,7 @@ fn selection(args: &[String]) -> Result<(Address, FileJournalTailStart, usize, u
     {
         return Err(USAGE.into());
     }
-    Ok((
-        address,
-        start,
-        max_pages as usize,
-        max_captures as usize,
-    ))
+    Ok((address, start, max_pages as usize, max_captures as usize))
 }
 
 pub(super) fn matches(response: &Json, request: &TowerRequest) -> bool {
@@ -209,7 +204,12 @@ impl Capture {
     fn successor(self) -> Result<Self, String> {
         let previous = self.basis.ok_or(INVALID)?;
         let revision = number(previous.get("journal_revision").ok_or(INVALID)?)?;
-        if self.start.after_revision(revision).checked_add(self.next_offset) != Some(revision) {
+        if self
+            .start
+            .after_revision(revision)
+            .checked_add(self.next_offset)
+            != Some(revision)
+        {
             return Err(INVALID.into());
         }
         Ok(Self {
@@ -259,7 +259,9 @@ fn observe<'a>(response: &'a Json, request: &TowerRequest) -> Result<Observation
     if request.verb != Verb::Tail
         || !matches!(
             request.arguments,
-            ReadArguments::JournalTail { .. } | ReadArguments::JournalTailRecent { .. } | ReadArguments::JournalTailPage { .. }
+            ReadArguments::JournalTail { .. }
+                | ReadArguments::JournalTailRecent { .. }
+                | ReadArguments::JournalTailPage { .. }
         )
     {
         return Err(INVALID.into());
@@ -446,7 +448,9 @@ fn known<'a>(knowledge: &'a Json, request: &TowerRequest) -> Result<Page<'a>, St
             after_revision: selected,
         } if selected == after_revision && offset == 0 => {}
         ReadArguments::JournalTailRecent { last_events }
-            if FileJournalTailStart::LastEvents(last_events).after_revision(end) == after_revision && offset == 0 => {}
+            if FileJournalTailStart::LastEvents(last_events).after_revision(end)
+                == after_revision
+                && offset == 0 => {}
         ReadArguments::JournalTailPage { cursor: selected }
             if selected != 0 && offset != 0 && cursor != Some(selected) => {}
         _ => return Err(INVALID.into()),

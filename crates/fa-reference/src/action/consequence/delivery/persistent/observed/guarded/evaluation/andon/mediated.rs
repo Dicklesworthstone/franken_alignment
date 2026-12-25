@@ -1,12 +1,14 @@
 //! Atomic ordinary publication with original topology and independent accounting.
 //! Every selected guard precedes the sole first canonical replacement.
+use super::super::super::mediated::{
+    FileMediatedBootstrap, FileMediatedRoles, FileTopologyRequirement,
+};
 use super::{
-    EvaluationProtocol, FileAndonConfig, FileCredentialRegistration, FileGuardSet,
-    FileAndonRecoveryRequirements, FileCredibilitySnapshot, FileHistoryAnchor, FileNativeAndonSnapshot,
+    EvaluationProtocol, FileAndonConfig, FileAndonRecoveryRequirements, FileCredentialRegistration,
+    FileCredibilitySnapshot, FileGuardSet, FileHistoryAnchor, FileNativeAndonSnapshot,
     FileOversight, FileOversightProfile, JointPromotionPolicy, JournalError, Machine,
     PreparedGuardedBootstrap, journal, storage,
 };
-use super::super::super::mediated::{FileMediatedBootstrap, FileMediatedRoles, FileTopologyRequirement};
 use std::path::Path;
 
 impl FileOversight {
@@ -31,10 +33,17 @@ impl FileOversight {
     ) -> Result<(Self, FileMediatedRoles), JournalError> {
         let prepared = match bootstrap.publication {
             Some(publication) => PreparedGuardedBootstrap::prepare_publication_reserved(
-                profile, guards, registration, bootstrap.reserve, publication,
+                profile,
+                guards,
+                registration,
+                bootstrap.reserve,
+                publication,
             )?,
             None => PreparedGuardedBootstrap::prepare_reserved(
-                profile, guards, registration, bootstrap.reserve,
+                profile,
+                guards,
+                registration,
+                bootstrap.reserve,
             )?,
         };
         let prepared = match joint {
@@ -65,12 +74,22 @@ impl FileOversight {
     ) -> Result<FileNativeAndonSnapshot, JournalError> {
         profile.delivery.limits.check()?;
         let identity = storage::identity(directory.as_ref())?;
-        let bytes = storage::read(&identity.join(storage::CANONICAL), profile.delivery.limits.bytes)?;
+        let bytes = storage::read(
+            &identity.join(storage::CANONICAL),
+            profile.delivery.limits.bytes,
+        )?;
         let events = journal::decode(profile, &identity, &bytes)?;
         anchor.check(profile, &identity, &events)?;
         expected.preflight_evaluated_with_topology(&events, protocol, None, Some(topology))?;
         let machine = Machine::replay(profile, &events)?;
-        expected.check_replayed_with_topology(profile, &machine, &events, protocol, None, Some(topology))?;
+        expected.check_replayed_with_topology(
+            profile,
+            &machine,
+            &events,
+            protocol,
+            None,
+            Some(topology),
+        )?;
         let source = machine.broker.andon_source()?;
         Ok(FileNativeAndonSnapshot {
             credibility: FileCredibilitySnapshot {
@@ -79,7 +98,11 @@ impl FileOversight {
                 promotions: machine.broker.credibility_promotions()?.to_vec(),
             },
             accounting: source.ledger().clone(),
-            receipts: source.receipts().iter().map(|receipt| (**receipt).clone()).collect(),
+            receipts: source
+                .receipts()
+                .iter()
+                .map(|receipt| (**receipt).clone())
+                .collect(),
             source_revision: source.revision(),
         })
     }

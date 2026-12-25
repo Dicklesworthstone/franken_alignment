@@ -45,7 +45,9 @@ struct Selection {
 fn selection(args: &[String]) -> Result<Selection, String> {
     let options = args.get(5..).ok_or(USAGE)?;
     let request_links = options.iter().any(|option| option == "--request-links");
-    let through_unresolved = options.iter().any(|option| option == "--through-unresolved");
+    let through_unresolved = options
+        .iter()
+        .any(|option| option == "--through-unresolved");
     if options.len() != usize::from(request_links) + usize::from(through_unresolved)
         || args[0] != "tower-situation"
         || args[1].is_empty()
@@ -66,7 +68,12 @@ fn selection(args: &[String]) -> Result<Selection, String> {
     {
         return Err(USAGE.into());
     }
-    Ok(Selection { address, max_pages: max_pages as usize, request_links, through_unresolved })
+    Ok(Selection {
+        address,
+        max_pages: max_pages as usize,
+        request_links,
+        through_unresolved,
+    })
 }
 
 fn enumerate(
@@ -75,7 +82,12 @@ fn enumerate(
     output: &mut impl Write,
     started: Instant,
 ) -> Result<(), String> {
-    let Selection { address, max_pages, request_links, through_unresolved } = selected;
+    let Selection {
+        address,
+        max_pages,
+        request_links,
+        through_unresolved,
+    } = selected;
     let endpoint = Endpoint::operator(settings);
     let page_limit = (max_pages as u64).min(endpoint.exchanges) as usize;
     let mut budget = Budget::new(&endpoint, started);
@@ -95,7 +107,9 @@ fn enumerate(
         request.arguments = if request_links {
             ReadArguments::SituationLinks { cursor }
         } else {
-            cursor.map_or(ReadArguments::None, |cursor| ReadArguments::SituationPage { cursor })
+            cursor.map_or(ReadArguments::None, |cursor| ReadArguments::SituationPage {
+                cursor,
+            })
         };
         let frame = request_frame(&request)?;
         budget.write_frame(&mut socket, &frame)?;
@@ -206,7 +220,9 @@ impl Capture {
             return Err(INVALID.into());
         }
         if has_error {
-            if has_forecast { return Err(INVALID.into()); }
+            if has_forecast {
+                return Err(INVALID.into());
+            }
             let error = object(&wrapper["error"], &["code"])?;
             if envelope.get("status").and_then(Json::as_str) != Some("error")
                 || !matches!(

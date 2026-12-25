@@ -144,12 +144,14 @@ fn envelope_matches(value: &Json, envelope: &Json) -> bool {
 
 fn validate(value: &Json, request: &TowerRequest) -> Option<()> {
     let (operation, expected) = match (request.verb, &request.arguments) {
-        (Verb::Next, ReadArguments::CredibilityPromotionNext { operation }) => {
-            (*operation, None)
-        }
-        (Verb::Promote, ReadArguments::PromoteCredibility { operation, expected }) => {
-            (*operation, Some(*expected))
-        }
+        (Verb::Next, ReadArguments::CredibilityPromotionNext { operation }) => (*operation, None),
+        (
+            Verb::Promote,
+            ReadArguments::PromoteCredibility {
+                operation,
+                expected,
+            },
+        ) => (*operation, Some(*expected)),
         _ => return None,
     };
     if operation == 0
@@ -270,7 +272,8 @@ fn validate(value: &Json, request: &TowerRequest) -> Option<()> {
     match knowledge.get("state")?.as_str()? {
         "unknown" => unknown(knowledge).then_some(()),
         "withheld" => (exact(knowledge, &["state", "authority_required"])
-            && knowledge.get("authority_required")?.as_str()? == "supervisor_credibility_promotion")
+            && knowledge.get("authority_required")?.as_str()?
+                == "supervisor_credibility_promotion")
             .then_some(()),
         "known" => {
             if !exact(knowledge, &["state", "basis", "value"]) {
@@ -466,14 +469,8 @@ fn receipt(
     after: FileCredibilityPromotionBasis,
     expected: FileCredibilityPromotionBasis,
 ) -> Option<()> {
-    if !exact(
-        value,
-        &[
-            "before",
-            "cancelled",
-            "refunded_units",
-        ],
-    ) || basis(value.get("before")?)? != expected
+    if !exact(value, &["before", "cancelled", "refunded_units"])
+        || basis(value.get("before")?)? != expected
         || after.scope != expected.scope
         || after.recorded_at != expected.recorded_at
         || Some(after.journal_revision) != expected.journal_revision.checked_add(1)

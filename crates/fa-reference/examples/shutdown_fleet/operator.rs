@@ -1,37 +1,62 @@
 //! One explicitly selected fixed-roster pass. Never auto-retry an ambiguous write.
-#[path = "profile.rs"] mod profile;
-#[path = "render.rs"] mod render;
-#[path = "terminal.rs"] mod terminal;
-#[path = "phases.rs"] mod phases;
-#[path = "selected.rs"] mod selected;
-#[path = "reconcile.rs"] mod reconcile;
+#[path = "phases.rs"]
+mod phases;
+#[path = "profile.rs"]
+mod profile;
+#[path = "reconcile.rs"]
+mod reconcile;
+#[path = "render.rs"]
+mod render;
+#[path = "selected.rs"]
+mod selected;
+#[path = "terminal.rs"]
+mod terminal;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
-use profile::{Prepared, Spec, custody::{Options, Custody}};
-use fa_reference::action::ElapsedTick;
-use fa_reference::action::consequence::delivery::persistent::observed::shutdown::coordinator::{
-    FileShutdownClock, FileShutdownCoordinator, FileShutdownLearnedInputs};
 use crate::config::Config;
+use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::delivery::persistent::observed::shutdown::FileShutdownPlan;
-use std::{io::Write, path::{Path, PathBuf}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use fa_reference::action::consequence::delivery::persistent::observed::shutdown::coordinator::{
+    FileShutdownClock, FileShutdownCoordinator, FileShutdownLearnedInputs,
+};
+use profile::{
+    Prepared, Spec,
+    custody::{Custody, Options},
+};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
 
 pub(crate) struct LearnedTopologyPaths {
     pub profile: PathBuf,
     pub history_anchor: PathBuf,
 }
-pub(crate) type LearnedLoader<'a> = dyn FnMut(&Config, &Path, Option<&LearnedTopologyPaths>,
-    &mut usize, &[PathBuf], &mut dyn FnMut() -> Result<(), String>)
-    -> Result<FileShutdownLearnedInputs, String> + 'a;
-fn unavailable_learned(_: &Config, _: &Path, _: Option<&LearnedTopologyPaths>,
-    _: &mut usize, _: &[PathBuf], _: &mut dyn FnMut() -> Result<(), String>)
-    -> Result<FileShutdownLearnedInputs, String>
-{
+pub(crate) type LearnedLoader<'a> = dyn FnMut(
+        &Config,
+        &Path,
+        Option<&LearnedTopologyPaths>,
+        &mut usize,
+        &[PathBuf],
+        &mut dyn FnMut() -> Result<(), String>,
+    ) -> Result<FileShutdownLearnedInputs, String>
+    + 'a;
+fn unavailable_learned(
+    _: &Config,
+    _: &Path,
+    _: Option<&LearnedTopologyPaths>,
+    _: &mut usize,
+    _: &[PathBuf],
+    _: &mut dyn FnMut() -> Result<(), String>,
+) -> Result<FileShutdownLearnedInputs, String> {
     Err("learned fleet members require supervise_publication shutdown-fleet with independent recipes".into())
 }
 
 const USAGE: &str = "usage: shutdown_fleet prepare-plan FLEET_PROFILE NEW_ARCHIVE | shutdown_fleet reconcile FLEET_PROFILE [--coordinator-anchor FILE] [--retain-coordinator-anchor NEW_FILE] | shutdown_fleet create|recover|resume FLEET_PROFILE [--terminal-clocks | --admission-only | --drain-only] [--coordinator-anchor FILE] [--retain-coordinator-anchor NEW_FILE] [--recover-domain ID ... (recover only)]";
-const DEADLINE: &str = "fleet recovery deadline reached; not all registered domains are confirmed drained";
+const DEADLINE: &str =
+    "fleet recovery deadline reached; not all registered domains are confirmed drained";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     Create,
@@ -70,7 +95,12 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
         Ok(ElapsedTick(tick))
     };
     if args.first().is_some_and(|mode| mode == "prepare-plan") {
-        return profile::export_plan(args, &mut || started.elapsed(), &mut unavailable_learned, out);
+        return profile::export_plan(
+            args,
+            &mut || started.elapsed(),
+            &mut unavailable_learned,
+            out,
+        );
     }
     if args.first().is_some_and(|mode| mode == "reconcile") {
         return reconcile::command(args, &mut || started.elapsed(), None, out);
@@ -79,7 +109,13 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
         return selected::command_with(args, clock, &mut || started.elapsed(), out);
     }
     if let Some((phase, args)) = phases::take_flag(args)? {
-        return terminal::command_for_phase(&args, clock, &mut || started.elapsed(), out, Some(phase));
+        return terminal::command_for_phase(
+            &args,
+            clock,
+            &mut || started.elapsed(),
+            out,
+            Some(phase),
+        );
     }
     match terminal::take_flag(args)? {
         Some(args) => terminal::command_with(&args, clock, &mut || started.elapsed(), out),
@@ -91,10 +127,13 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
 /// Learned numerical intake is supplied by the publication executable's exact
 /// existing loader. Every member is explicitly ordinary or independently bound;
 /// no helper or live owner can be returned by this adapter.
-pub(crate) fn command_with_learned(args: &[String],
-    clock: impl FnMut() -> Result<ElapsedTick, String>, elapsed: &mut impl FnMut() -> Duration,
-    loader: &mut LearnedLoader<'_>, out: &mut impl Write) -> Result<(), String>
-{
+pub(crate) fn command_with_learned(
+    args: &[String],
+    clock: impl FnMut() -> Result<ElapsedTick, String>,
+    elapsed: &mut impl FnMut() -> Duration,
+    loader: &mut LearnedLoader<'_>,
+    out: &mut impl Write,
+) -> Result<(), String> {
     if args.first().is_some_and(|mode| mode == "prepare-plan") {
         return profile::export_plan(args, elapsed, loader, out);
     }
@@ -106,11 +145,26 @@ pub(crate) fn command_with_learned(args: &[String],
         return selected::command_with_learned(args, clock, elapsed, loader, out);
     }
     if let Some((phase, args)) = phases::take_flag(args)? {
-        return terminal::command_for_selection_with_learned(&args, clock, elapsed, out,
-            Some(phase), None, Some(loader));
+        return terminal::command_for_selection_with_learned(
+            &args,
+            clock,
+            elapsed,
+            out,
+            Some(phase),
+            None,
+            Some(loader),
+        );
     }
     let args = terminal::take_flag(args)?.unwrap_or_else(|| args.to_vec());
-    terminal::command_for_selection_with_learned(&args, clock, elapsed, out, None, None, Some(loader))
+    terminal::command_for_selection_with_learned(
+        &args,
+        clock,
+        elapsed,
+        out,
+        None,
+        None,
+        Some(loader),
+    )
 }
 
 // Own the COMPLETE original argv before any existing option stripper can make
@@ -119,28 +173,48 @@ fn validate_learned_argv(args: &[String]) -> Result<(), String> {
     if args.len() < 2 || args.len() > 2 + 2 * fa_reference::action::consequence::delivery::persistent::observed::shutdown::MAX_SHUTDOWN_DOMAINS + 5
         || args[1].is_empty() || args[1].starts_with("--") { return Err(USAGE.into()); }
     let mode = Mode::parse(&args[..2])?;
-    let mut phase = false; let mut input = false; let mut output = false;
-    let mut domains = Vec::new(); let mut at = 2;
+    let mut phase = false;
+    let mut input = false;
+    let mut output = false;
+    let mut domains = Vec::new();
+    let mut at = 2;
     while at < args.len() {
         match args[at].as_str() {
             "--terminal-clocks" | "--admission-only" | "--drain-only" => {
-                if std::mem::replace(&mut phase, true) { return Err("select exactly one fleet terminal phase".into()); }
+                if std::mem::replace(&mut phase, true) {
+                    return Err("select exactly one fleet terminal phase".into());
+                }
                 at += 1;
             }
             "--coordinator-anchor" | "--retain-coordinator-anchor" => {
-                let seen = if args[at] == "--coordinator-anchor" { &mut input } else { &mut output };
-                if std::mem::replace(seen, true) { return Err("duplicate coordinator custody option".into()); }
+                let seen = if args[at] == "--coordinator-anchor" {
+                    &mut input
+                } else {
+                    &mut output
+                };
+                if std::mem::replace(seen, true) {
+                    return Err("duplicate coordinator custody option".into());
+                }
                 let value = args.get(at + 1).ok_or(USAGE)?;
-                if value.is_empty() || value.starts_with("--") { return Err(USAGE.into()); }
+                if value.is_empty() || value.starts_with("--") {
+                    return Err(USAGE.into());
+                }
                 at += 2;
             }
             "--recover-domain" => {
-                if mode != Mode::Recover { return Err("domain selection requires explicit recover".into()); }
+                if mode != Mode::Recover {
+                    return Err("domain selection requires explicit recover".into());
+                }
                 let value = args.get(at + 1).ok_or(USAGE)?;
-                if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) { return Err(USAGE.into()); }
+                if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+                    return Err(USAGE.into());
+                }
                 let id = value.parse::<u64>().map_err(|_| USAGE)?;
-                if id == 0 || domains.contains(&id) { return Err("duplicate or zero selected domain".into()); }
-                domains.push(id); at += 2;
+                if id == 0 || domains.contains(&id) {
+                    return Err("duplicate or zero selected domain".into());
+                }
+                domains.push(id);
+                at += 2;
             }
             _ => return Err(USAGE.into()),
         }
@@ -165,16 +239,21 @@ fn command_with(
     run(prepared, mode, tick, custody, elapsed, out)
 }
 
-fn prepare_command(args: &[String], elapsed: &mut impl FnMut() -> Duration)
-    -> Result<(Mode, Prepared, Custody), String>
-{
+fn prepare_command(
+    args: &[String],
+    elapsed: &mut impl FnMut() -> Duration,
+) -> Result<(Mode, Prepared, Custody), String> {
     prepare_command_with_learned(args, elapsed, None)
 }
 
-fn prepare_command_with_learned(args: &[String], elapsed: &mut impl FnMut() -> Duration,
-    loader: Option<&mut LearnedLoader<'_>>) -> Result<(Mode, Prepared, Custody), String>
-{
-    if args.len() < 2 { return Err(USAGE.into()); }
+fn prepare_command_with_learned(
+    args: &[String],
+    elapsed: &mut impl FnMut() -> Duration,
+    loader: Option<&mut LearnedLoader<'_>>,
+) -> Result<(Mode, Prepared, Custody), String> {
+    if args.len() < 2 {
+        return Err(USAGE.into());
+    }
     let mode = Mode::parse(&args[..2])?;
     let options = Options::parse(mode, &args[2..])?;
     let spec = Spec::read(Path::new(&args[1]))?;
@@ -186,7 +265,11 @@ fn prepare_command_with_learned(args: &[String], elapsed: &mut impl FnMut() -> D
         );
     }
     let mut prepared = match loader {
-        Some(loader) => spec.prepare_with_learned(Path::new(&args[1]), &mut || checkpoint(wall, elapsed), loader)?,
+        Some(loader) => spec.prepare_with_learned(
+            Path::new(&args[1]),
+            &mut || checkpoint(wall, elapsed),
+            loader,
+        )?,
         None => spec.prepare(Path::new(&args[1]), &mut || checkpoint(wall, elapsed))?,
     };
     checkpoint(wall, elapsed)?;
@@ -285,10 +368,15 @@ fn acquire_coordinator(
     })
 }
 
-fn report_pass(owner: &FileShutdownCoordinator, custody: &Custody, spec: &Spec,
-    (timed_out, final_revision, phase_complete): (bool, u64, bool), render: impl FnOnce() -> String,
-    elapsed: &mut impl FnMut() -> Duration, out: &mut impl Write) -> Result<(), String>
-{
+fn report_pass(
+    owner: &FileShutdownCoordinator,
+    custody: &Custody,
+    spec: &Spec,
+    (timed_out, final_revision, phase_complete): (bool, u64, bool),
+    render: impl FnOnce() -> String,
+    elapsed: &mut impl FnMut() -> Duration,
+    out: &mut impl Write,
+) -> Result<(), String> {
     // A pass may have changed some domains. Never hide those outcomes merely
     // because a later member failed or the elapsed budget ended.
     let retained = custody.retain(owner, &mut || checkpoint(spec.wall, elapsed)).map_err(|error| format!(
@@ -299,10 +387,15 @@ fn report_pass(owner: &FileShutdownCoordinator, custody: &Custody, spec: &Spec,
         "fleet output failed after coordinator revision {}: {error}; domain effects may already be settled; use explicit resume, never resend publications",
         final_revision));
     let mut failures = Vec::new();
-    if let Err(error) = reported { failures.push(error); }
-    if let Err(error) = retained { failures.push(error); }
-    if timed_out { failures.push(DEADLINE.to_owned()); }
-    else if !phase_complete {
+    if let Err(error) = reported {
+        failures.push(error);
+    }
+    if let Err(error) = retained {
+        failures.push(error);
+    }
+    if timed_out {
+        failures.push(DEADLINE.to_owned());
+    } else if !phase_complete {
         failures.push(format!("fleet recovery incomplete at coordinator revision {}; inspect every member outcome; charges and unvisited members remain explicit",
             final_revision));
     }

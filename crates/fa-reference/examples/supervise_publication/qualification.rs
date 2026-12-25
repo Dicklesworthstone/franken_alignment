@@ -252,9 +252,9 @@ mod native_sequence_tests {
     #[test]
     fn resident_native_activation_routes_exactly_one_independent_capsule() {
         for first in [false, true] {
-            let mut args = [
-                "serve-native-generated", "config", "sequence", "reviewer",
-            ].map(str::to_owned).to_vec();
+            let mut args = ["serve-native-generated", "config", "sequence", "reviewer"]
+                .map(str::to_owned)
+                .to_vec();
             let activation = [FLAG.to_owned(), "capsule".to_owned()];
             if first {
                 args.extend(activation.clone());
@@ -263,11 +263,22 @@ mod native_sequence_tests {
             if !first {
                 args.extend(activation);
             }
-            assert_eq!(take_option(&mut args).unwrap(), Some(PathBuf::from("capsule")));
-            assert_eq!(args, [
-                "serve-native-generated", "config", "sequence", "reviewer",
-                "--after-message", "91",
-            ].map(str::to_owned));
+            assert_eq!(
+                take_option(&mut args).unwrap(),
+                Some(PathBuf::from("capsule"))
+            );
+            assert_eq!(
+                args,
+                [
+                    "serve-native-generated",
+                    "config",
+                    "sequence",
+                    "reviewer",
+                    "--after-message",
+                    "91",
+                ]
+                .map(str::to_owned)
+            );
         }
         for tail in [
             vec![FLAG],

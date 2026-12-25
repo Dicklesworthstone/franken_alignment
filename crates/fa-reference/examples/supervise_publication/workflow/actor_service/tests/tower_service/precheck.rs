@@ -351,7 +351,7 @@ fn checked_tower_precheck_preserves_final_whole_input_validation() {
             None,
             Some(&settings),
             Some(GENERATION),
-        None,
+            None,
             || {
                 if !advanced
                     && let Ok(disk) = FileOversight::read_publication(&store, &bootstrap)
@@ -512,7 +512,7 @@ fn tower_sidecar_socket_preflight_precedes_clocks_source_and_store_creation() {
             None,
             Some(&settings),
             Some(GENERATION),
-        None,
+            None,
             || panic!("preflight entered the clock/source boundary"),
         );
         assert!(result.is_err());

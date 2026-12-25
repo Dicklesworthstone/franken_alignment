@@ -1,24 +1,30 @@
 //! Restricted bridge: the existing driver owns the original source, not its role.
-use super::{FileTopologySource, FileOversight, JournalError};
+use super::{FileOversight, FileTopologySource, JournalError};
 use crate::Error;
 
 impl FileTopologySource {
     /// Last source operation, including a recovered native operation floor and
     /// automatic driver checks. This is not the global journal revision.
-    pub fn last_operation(&self) -> u64 { self.last_operation }
+    pub fn last_operation(&self) -> u64 {
+        self.last_operation
+    }
 
-    pub(in super::super::super) fn check_driver_binding(&self, host: &FileOversight,
-        revision: u64) -> Result<(), JournalError>
-    {
+    pub(in super::super::super) fn check_driver_binding(
+        &self,
+        host: &FileOversight,
+        revision: u64,
+    ) -> Result<(), JournalError> {
         self.observer.check_owner(host)?;
-        if revision != host.revision() { return Err(Error::Stale.into()); }
+        if revision != host.revision() {
+            return Err(Error::Stale.into());
+        }
         if !host.publication_guard_required()
-            || &host.mediation_snapshot()?.graph != self.expected.graph() {
+            || &host.mediation_snapshot()?.graph != self.expected.graph()
+        {
             return Err(Error::Binding.into());
         }
         Ok(())
     }
-
 }
 
 impl super::super::FileMediationObserver {
@@ -45,14 +51,22 @@ impl super::super::FileMediationObserver {
         use std::path::Component;
 
         self.check_owner(host)?;
-        if revision != host.revision() { return Err(Error::Stale.into()); }
+        if revision != host.revision() {
+            return Err(Error::Stale.into());
+        }
         for path in [&topology_path, &inventory_path] {
-            if !path.is_absolute() || path.file_name().is_none()
-                || path.components().any(|part| matches!(part, Component::ParentDir)) {
+            if !path.is_absolute()
+                || path.file_name().is_none()
+                || path
+                    .components()
+                    .any(|part| matches!(part, Component::ParentDir))
+            {
                 return Err(Error::InvalidInput.into());
             }
         }
-        if topology_path == inventory_path { return Err(Error::Binding.into()); }
+        if topology_path == inventory_path {
+            return Err(Error::Binding.into());
+        }
         let current = host.mediation_snapshot()?;
         if current.available || current.accepted.is_some() || host.inspect().stop.is_some() {
             return Err(Error::WrongState.into());
@@ -62,16 +76,30 @@ impl super::super::FileMediationObserver {
         }
         // Scan only the bounded ORIGINAL acknowledged events. A receipt map or
         // a caller-selected counter cannot hide a larger historical operation.
-        let last_operation = host.events.iter().filter_map(|event| match event {
-            Event::Mediation(MediationEvent::Update(update)) => Some(update.operation),
-            _ => None,
-        }).max().unwrap_or(0);
-        if last_operation == u64::MAX { return Err(Error::Overflow.into()); }
+        let last_operation = host
+            .events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Mediation(MediationEvent::Update(update)) => Some(update.operation),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
+        if last_operation == u64::MAX {
+            return Err(Error::Overflow.into());
+        }
         let limits = expected.source_limits();
         Ok(FileTopologySource {
-            observer: self, topology_path, inventory_path, expected, limits,
-            work: super::TopologySourceWork::default(), last_operation,
-            last_rebind: None, last_refusal: None, last_check: None,
+            observer: self,
+            topology_path,
+            inventory_path,
+            expected,
+            limits,
+            work: super::TopologySourceWork::default(),
+            last_operation,
+            last_rebind: None,
+            last_refusal: None,
+            last_check: None,
         })
     }
 }

@@ -444,7 +444,12 @@ fn malformed_or_substituted_receipts_stop_without_retrying_the_entered_mutation(
 
 #[test]
 fn every_explicit_predecessor_and_budget_is_checked_before_connecting() {
-    for changed in ["scope", "budget", "missing_selection", "missing_plan_selection"] {
+    for changed in [
+        "scope",
+        "budget",
+        "missing_selection",
+        "missing_plan_selection",
+    ] {
         let root = Directory::new();
         let profile = if matches!(changed, "missing_selection" | "missing_plan_selection") {
             root.settings(credentials().pid(), 8)

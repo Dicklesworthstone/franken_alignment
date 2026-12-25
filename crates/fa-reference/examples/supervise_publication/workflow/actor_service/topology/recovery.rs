@@ -123,8 +123,20 @@ where
     F: FnMut() -> ElapsedTick,
 {
     serve_selected(
-        config, actor, reviewer, publication, credibility, recovery, topology,
-        generation, Some(operator), None, Some(requests), Some(governor), prechecks, time,
+        config,
+        actor,
+        reviewer,
+        publication,
+        credibility,
+        recovery,
+        topology,
+        generation,
+        Some(operator),
+        None,
+        Some(requests),
+        Some(governor),
+        prechecks,
+        time,
     )
 }
 
@@ -169,13 +181,21 @@ where
     super::super::series::validate(scheduled, actor, reviewer)?;
     if let Some(governor) = governor {
         if requests.is_none() || scheduled.len() < 2 {
-            return Err("governed mediated recovery requires at least two explicitly scheduled requests".into());
+            return Err(
+                "governed mediated recovery requires at least two explicitly scheduled requests"
+                    .into(),
+            );
         }
         if recovery.campaign_requirement() != Some(governor.campaign_requirement()) {
             return Err("governed mediated recovery requires fa.guarded-submit/2 with the exact independently selected governor campaign limits".into());
         }
-        governor.check_host(&config, actor, reviewer,
-            operator.ok_or("governor requires an independently selected operator")?, scheduled)?;
+        governor.check_host(
+            &config,
+            actor,
+            reviewer,
+            operator.ok_or("governor requires an independently selected operator")?,
+            scheduled,
+        )?;
     }
     if let Some(settings) = operator {
         let mut endpoints: Vec<_> = scheduled
@@ -283,11 +303,23 @@ where
     // selects only the original no-clock admission Stop, before ordinary Fence,
     // reconciliation, source acquisition or any live owner role is published.
     if pending {
-        return stop_recovery(&config, &custody, archive.as_ref(), ready, &mut control,
-            &deadline, &mut time);
+        return stop_recovery(
+            &config,
+            &custody,
+            archive.as_ref(),
+            ready,
+            &mut control,
+            &deadline,
+            &mut time,
+        );
     }
     let Recovered {
-        native: ReconciledMediatedOwner { owner, roles, outcomes },
+        native:
+            ReconciledMediatedOwner {
+                owner,
+                roles,
+                outcomes,
+            },
         history,
         checkpoint: saved,
     } = ready.finish(&deadline, &mut time)?;
@@ -303,11 +335,18 @@ where
                 schedule.check_reconciled(&owner)?;
             }
             if governor.is_some() && roles.oversight.policy_governor.is_none() {
-                return Err("guarded mediated recovery did not return the required fresh governor".into());
+                return Err(
+                    "guarded mediated recovery did not return the required fresh governor".into(),
+                );
             }
         }
-        checkpoint_live(&mut control, &mut driver, &roles.oversight.human,
-            &deadline, &mut time)?;
+        checkpoint_live(
+            &mut control,
+            &mut driver,
+            &roles.oversight.human,
+            &deadline,
+            &mut time,
+        )?;
         let owner = driver.supervisor().host().map_err(debug)?;
         let mut has_new_work = false;
         for &request in scheduled {
@@ -333,11 +372,21 @@ where
         }
         drop(owner);
         let next = topology.next(&config, history, &mut || {
-            checkpoint_live(&mut control, &mut driver, &roles.oversight.human,
-                &deadline, &mut time)
+            checkpoint_live(
+                &mut control,
+                &mut driver,
+                &roles.oversight.human,
+                &deadline,
+                &mut time,
+            )
         })?;
-        checkpoint_live(&mut control, &mut driver, &roles.oversight.human,
-            &deadline, &mut time)?;
+        checkpoint_live(
+            &mut control,
+            &mut driver,
+            &roles.oversight.human,
+            &deadline,
+            &mut time,
+        )?;
         // Original rebind preserves spent work and operation floors and requires
         // BOTH graph and inventory to advance. It revokes, never certifies.
         let mut owner = driver.supervisor_mut().host_mut().map_err(debug)?;
@@ -362,8 +411,13 @@ where
         None => (None, None),
     };
     let governor_role = governor.map(|settings| {
-        (settings, roles.oversight.policy_governor
-            .expect("original governor validated before source rebind"))
+        (
+            settings,
+            roles
+                .oversight
+                .policy_governor
+                .expect("original governor validated before source rebind"),
+        )
     });
     // The SAME service installs the original source, performs its initial check,
     // acquires current actor evidence and uses the driver's final cut before
@@ -432,24 +486,44 @@ where
     result.map_err(|error| guarded::acknowledged(revision, &error))
 }
 
-fn checkpoint_live<F>(control: &mut Control, driver: &mut FileSupervisedDriver,
-    reviewer: &FileHumanReviewer, deadline: &Deadline, time: &mut F) -> Result<(), String>
-where F: FnMut() -> ElapsedTick {
+fn checkpoint_live<F>(
+    control: &mut Control,
+    driver: &mut FileSupervisedDriver,
+    reviewer: &FileHumanReviewer,
+    deadline: &Deadline,
+    time: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
     deadline.check(time())?;
     if control.checkpoint(driver, reviewer, deadline, time)? {
-        return Err("original native Stop acknowledged before live actor intake; no new work admitted".into());
+        return Err(
+            "original native Stop acknowledged before live actor intake; no new work admitted"
+                .into(),
+        );
     }
     Ok(())
 }
 
-fn stop_recovery<F>(config: &Config, custody: &Custody,
-    archive: Option<&AcknowledgedOutput>, ready: ReadyRecovery, control: &mut Control,
-    deadline: &Deadline, time: &mut F) -> Result<(), String>
-where F: FnMut() -> ElapsedTick {
+fn stop_recovery<F>(
+    config: &Config,
+    custody: &Custody,
+    archive: Option<&AcknowledgedOutput>,
+    ready: ReadyRecovery,
+    control: &mut Control,
+    deadline: &Deadline,
+    time: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
     // Pin original store identity before native acknowledgment. Only the
     // selected historical checkpoint owns source custody; no next files open.
     let identity = fs::canonicalize(&config.store).map_err(debug)?;
-    let target = ready.recovery.into_recovery_stop(control.recovery_operation()?)
+    let target = ready
+        .recovery
+        .into_recovery_stop(control.recovery_operation()?)
         .map_err(debug)?;
     let outcome = control.stop_recovery(target, deadline, time)?;
     let mut terminal = outcome.terminal_message();
@@ -526,7 +600,9 @@ fn check_destinations(
         .enumerate()
         .any(|(index, path)| sockets[..index].contains(path))
     {
-        return Err("actor, reviewer, Stop, operator and precheck endpoints must be distinct".into());
+        return Err(
+            "actor, reviewer, Stop, operator and precheck endpoints must be distinct".into(),
+        );
     }
     let outputs: Vec<_> = [custody.output_path(), archive.map(AcknowledgedOutput::path)]
         .into_iter()

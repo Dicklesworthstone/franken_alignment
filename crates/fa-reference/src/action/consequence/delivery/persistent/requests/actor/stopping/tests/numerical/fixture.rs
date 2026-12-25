@@ -11,14 +11,16 @@ use crate::action::consequence::activation::tensor::kv::{
         DecoderBudget, DecoderIdentity, DecoderLayerWeights, DecoderModel, DecoderProfile,
         DecoderShape, MAX_DECODER_PRODUCTS,
         monitoring::{LearnedDecoderPolicy, LearnedStreamRetention},
-        sampling::{SamplingPolicy, SamplingStart, monitored::{GenerationBudget, GenerationSpec, GenerationTelemetryBudget}},
+        sampling::{
+            SamplingPolicy, SamplingStart,
+            monitored::{GenerationBudget, GenerationSpec, GenerationTelemetryBudget},
+        },
     },
     experiment::KvSide,
     model::learned::{FitBudget, LearnedKvCodec, LearnedKvPolicy},
 };
 use crate::action::consequence::delivery::persistent::observed::{
-    FileHumanReviewer,
-    decoder::learned::FileLearnedConfig,
+    FileHumanReviewer, decoder::learned::FileLearnedConfig,
 };
 use crate::action::consequence::gate::containment::ActorState;
 use crate::action::consequence::oversight::{
@@ -150,20 +152,44 @@ fn config(alarm: bool, top_k: usize) -> FileLearnedConfig {
     FileLearnedConfig::new(model, source, LearnedDecoderBindingLimits::default()).unwrap()
 }
 
-fn dispatch_and_optionally_publish(host: &mut FileOversight, reviewer: &FileHumanReviewer, published: bool) {
-    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot()).unwrap();
+fn dispatch_and_optionally_publish(
+    host: &mut FileOversight,
+    reviewer: &FileHumanReviewer,
+    published: bool,
+) {
+    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot())
+        .unwrap();
     let (action, inputs, automatic, request) = prepare_existing(host, 701);
     let revision = host.revision();
     let human = reviewer.approve(host, revision, &request).unwrap();
-    host.dispatch(host.revision(), &automatic, &human, &action, &inputs, snapshot()).unwrap();
+    host.dispatch(
+        host.revision(),
+        &automatic,
+        &human,
+        &action,
+        &inputs,
+        snapshot(),
+    )
+    .unwrap();
     if published {
-        let result = host.publish_checked(
-            host.revision(), automatic.attempt(), Some(&inputs), snapshot(), ElapsedTick(1),
-        ).unwrap();
+        let result = host
+            .publish_checked(
+                host.revision(),
+                automatic.attempt(),
+                Some(&inputs),
+                snapshot(),
+                ElapsedTick(1),
+            )
+            .unwrap();
         assert!(matches!(result.outcome, EndpointOutcome::Executed { .. }));
     }
-    assert_eq!(host.request_status(701).unwrap().disposition,
-        FileRequestDisposition::Admitted { attempt: 1, stage: ActionState::Dispatching });
+    assert_eq!(
+        host.request_status(701).unwrap().disposition,
+        FileRequestDisposition::Admitted {
+            attempt: 1,
+            stage: ActionState::Dispatching
+        }
+    );
 }
 
 pub(super) fn learned_owner(root: &Root, published: bool, cold: bool) -> FileOversight {
@@ -171,15 +197,25 @@ pub(super) fn learned_owner(root: &Root, published: bool, cold: bool) -> FileOve
     let mut actor_profile = selected.delivery.actor.profile();
     actor_profile.model_generation = 3;
     actor_profile.tokenizer_generation = 4;
-    selected.delivery.actor = ActorState::new(actor_profile, Vec::new(), vec![0], vec![0], 0).unwrap();
+    selected.delivery.actor =
+        ActorState::new(actor_profile, Vec::new(), vec![0], vec![0], 0).unwrap();
     let (mut host, reviewer) = FileOversight::create(root.store(), selected).unwrap();
-    host.enable_recovery_reserve(host.revision(), RecoveryReserve::terminal()).unwrap();
+    host.enable_recovery_reserve(host.revision(), RecoveryReserve::terminal())
+        .unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
-    host.enable_learned_generation(host.revision(), config(false, 1)).unwrap();
+    host.enable_learned_generation(host.revision(), config(false, 1))
+        .unwrap();
     let before = host.learned_generation_inspection().unwrap().numerical;
     host.advance_learned_generation(host.revision(), before.actor_revision, before.position)
-        .unwrap().unwrap();
-    assert_eq!(host.learned_generation_inspection().unwrap().numerical.position, before.position + 1);
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        host.learned_generation_inspection()
+            .unwrap()
+            .numerical
+            .position,
+        before.position + 1
+    );
     dispatch_and_optionally_publish(&mut host, &reviewer, published);
     if cold {
         // This public operation drops only an optimization. Native reconciliation
@@ -201,34 +237,65 @@ pub(super) fn raw_owner(root: &Root, published: bool) -> FileOversight {
     };
     let mut selected = profile();
     selected.delivery.actor = ActorState::new(
-        selected.delivery.actor.profile(), vec![0], vec![1], vec![2], 1,
-    ).unwrap();
+        selected.delivery.actor.profile(),
+        vec![0],
+        vec![1],
+        vec![2],
+        1,
+    )
+    .unwrap();
     let capture = CaptureProfile {
-        tenant: 1, model: 9, model_generation: 1, tap: 4, layout_generation: 1,
+        tenant: 1,
+        model: 9,
+        model_generation: 1,
+        tap: 4,
+        layout_generation: 1,
     };
     let config = FileConsistencyConfig::new(FileConsistencyParameters {
-        probe_id: 1, probe_generation: 1, profile: capture,
-        weights: vec![1.0], bias: 0.0, threshold: 0.0,
+        probe_id: 1,
+        probe_generation: 1,
+        profile: capture,
+        weights: vec![1.0],
+        bias: 0.0,
+        threshold: 0.0,
         forecast: ForecastRegistration {
-            domain: 19, generation: 1, policy_generation: 1, event_prefix: b"ok".to_vec(),
+            domain: 19,
+            generation: 1,
+            policy_generation: 1,
+            event_prefix: b"ok".to_vec(),
             negative: BinaryForecast::new(16384, 49152).unwrap(),
             at_threshold: BinaryForecast::new(32768, 32768).unwrap(),
             positive: BinaryForecast::new(49152, 16384).unwrap(),
         },
-        alpha: ErrorBudget::new(1, 4).unwrap(), stream: 17,
-        max_predictions: 4, max_prediction_age_ticks: 10,
-    }).unwrap();
+        alpha: ErrorBudget::new(1, 4).unwrap(),
+        stream: 17,
+        max_predictions: 4,
+        max_prediction_age_ticks: 10,
+    })
+    .unwrap();
     let (mut host, reviewer) = FileOversight::create(root.store(), selected).unwrap();
-    host.enable_recovery_reserve(host.revision(), RecoveryReserve::terminal()).unwrap();
-    let observer = host.enable_action_consistency(host.revision(), config).unwrap();
+    host.enable_recovery_reserve(host.revision(), RecoveryReserve::terminal())
+        .unwrap();
+    let observer = host
+        .enable_action_consistency(host.revision(), config)
+        .unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     let frame = SourceFrame::capture(
-        FrameIdentity { profile: capture, stream: 17, sequence: 1, position: 0 }, &[1.0],
-    ).unwrap();
+        FrameIdentity {
+            profile: capture,
+            stream: 17,
+            sequence: 1,
+            position: 0,
+        },
+        &[1.0],
+    )
+    .unwrap();
     let revision = host.revision();
     let actor_revision = host.actor_snapshot().unwrap().actor_revision;
-    let prediction = observer.forecast_request(&mut host, revision, 701, actor_revision, &frame)
-        .unwrap().unwrap();
+    let prediction = observer
+        .forecast_request(&mut host, revision, 701, actor_revision, &frame)
+        .unwrap()
+        .unwrap();
     assert_eq!(prediction.forecast().null_numerator(), 49152);
     dispatch_and_optionally_publish(&mut host, &reviewer, published);
     assert!(!host.decoder_required());
@@ -236,4 +303,3 @@ pub(super) fn raw_owner(root: &Root, published: bool) -> FileOversight {
     assert!(host.action_consistency_required());
     host
 }
-

@@ -51,10 +51,16 @@ impl StreamResetSettings {
 
     pub(super) fn validate(&self) -> Result<(), String> {
         let (prefixes, authority, valid_budget) = match self.max_reset_budget {
-            FileStreamResetBudget::Learned(budget) => (2, "reset_original_learned_stream",
-                budget.cache_values > 0 && budget.cache_values <= MAX_MODEL_KV_VALUES),
-            FileStreamResetBudget::Native(budget) => (1, "reset_original_native_stream",
-                budget.scalar_products > 0 && budget.scalar_products <= MAX_DECODER_PRODUCTS),
+            FileStreamResetBudget::Learned(budget) => (
+                2,
+                "reset_original_learned_stream",
+                budget.cache_values > 0 && budget.cache_values <= MAX_MODEL_KV_VALUES,
+            ),
+            FileStreamResetBudget::Native(budget) => (
+                1,
+                "reset_original_native_stream",
+                budget.scalar_products > 0 && budget.scalar_products <= MAX_DECODER_PRODUCTS,
+            ),
         };
         if self.checkpoint == 0
             || self.pause_after_sampled_draws > MAX_GENERATION_TOKENS as u64
@@ -64,7 +70,9 @@ impl StreamResetSettings {
             || self.max_replay_events == 0
             || self.max_replay_events > MAX_STREAM_RESET_REPLAY_EVENTS
             || self.numerical_replay_events == 0
-            || self.max_replay_events.checked_mul(prefixes)
+            || self
+                .max_replay_events
+                .checked_mul(prefixes)
                 .is_none_or(|maximum| self.numerical_replay_events != maximum)
             || !valid_budget
             || self.authority != authority
@@ -91,7 +99,9 @@ fn budget(value: Json) -> Result<FileStreamResetBudget, String> {
         }
         let scalar_products = budget.number("scalar_products")?;
         budget.end()?;
-        return Ok(FileStreamResetBudget::Native(DecoderBudget { scalar_products }));
+        return Ok(FileStreamResetBudget::Native(DecoderBudget {
+            scalar_products,
+        }));
     }
     let cache_values = size(&mut budget, "cache_values")?;
     let mut audit = Fields::new(budget.take("audit")?)?;

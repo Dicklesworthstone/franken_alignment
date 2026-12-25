@@ -327,9 +327,12 @@ impl PolicyAuthority {
         self.host.gate.revoke_epoch()
     }
 
-    pub(crate) fn narrow_targets(&mut self, sequence: u64, epoch: u64,
-        retained: TargetCeiling) -> Result<crate::action::consequence::gate::TargetNarrowReceipt, Error>
-    {
+    pub(crate) fn narrow_targets(
+        &mut self,
+        sequence: u64,
+        epoch: u64,
+        retained: TargetCeiling,
+    ) -> Result<crate::action::consequence::gate::TargetNarrowReceipt, Error> {
         self.host.gate.narrow_targets(sequence, epoch, retained)
     }
 
@@ -378,13 +381,17 @@ impl PolicyAuthority {
         self.host.capture_checkpoint(id, expected)
     }
 
-    pub(crate) fn check_checkpoint_narrow(&self, request: &CheckpointNarrowRequest) -> Result<(), Error> {
+    pub(crate) fn check_checkpoint_narrow(
+        &self,
+        request: &CheckpointNarrowRequest,
+    ) -> Result<(), Error> {
         self.host.check_checkpoint_narrow(request)
     }
 
-    pub(crate) fn narrow_checkpoint(&mut self, request: CheckpointNarrowRequest)
-        -> Result<CheckpointNarrowReceipt, Error>
-    {
+    pub(crate) fn narrow_checkpoint(
+        &mut self,
+        request: CheckpointNarrowRequest,
+    ) -> Result<CheckpointNarrowReceipt, Error> {
         self.host.narrow_checkpoint(request)
     }
 

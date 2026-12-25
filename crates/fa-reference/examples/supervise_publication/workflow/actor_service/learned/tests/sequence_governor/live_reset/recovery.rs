@@ -3,18 +3,15 @@
 use super::*;
 use crate::workflow::actor_service::learned::anchors;
 use fa_reference::action::consequence::{
-    delivery::persistent::{
-        governance::PolicyUpdate,
-        observed::guarded::FileCampaignRequirement,
-    },
+    delivery::persistent::{governance::PolicyUpdate, observed::guarded::FileCampaignRequirement},
     oversight::policy_governance::CampaignDisposition,
     policy_campaign::ReplayLimits,
 };
 
-#[path = "recovery/peer.rs"]
-mod peer;
 #[path = "recovery/command.rs"]
 mod command;
+#[path = "recovery/peer.rs"]
+mod peer;
 #[path = "recovery/refusals.rs"]
 mod refusals;
 
@@ -64,8 +61,7 @@ fn prepared(
     entries[0].loaded.expected_campaigns = Some(requirement());
     entries[0].loaded.creation_campaigns = Some(requirement());
     let first = &entries[0].loaded;
-    let ((host, reviewer, _, _), governor) =
-        recovery::create_governed(&config, first).unwrap();
+    let ((host, reviewer, _, _), governor) = recovery::create_governed(&config, first).unwrap();
     let (port, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
     let mut driver = FileSupervisedDriver::new(supervisor);
     let mut wire = ActorWire::new(port);
@@ -110,14 +106,17 @@ fn prepared(
         let revision = host.revision();
         let report = host.request_policy_campaign(revision, &update).unwrap();
         let revision = host.revision();
-        let approval = governor.approve(&mut host, revision, &report, false).unwrap();
+        let approval = governor
+            .approve(&mut host, revision, &report, false)
+            .unwrap();
         let revision = host.revision();
         host.promote_policy_campaign(revision, &approval).unwrap();
         assert_eq!(host.current_policy().unwrap(), &policy());
         if captured {
             let continuation = host.prepare_learned_text_stream_continuation(1, 2).unwrap();
             let revision = host.revision();
-            host.begin_learned_text_stream_continuation(revision, continuation).unwrap();
+            host.begin_learned_text_stream_continuation(revision, continuation)
+                .unwrap();
             let numerical = host.learned_generation_inspection().unwrap().numerical;
             let revision = host.revision();
             let epoch = host.inspect().control.ledger.epoch;
@@ -169,7 +168,10 @@ fn arguments(
     input: &Path,
 ) -> Vec<String> {
     let mut args = inputs(root, config, &paths[1..], &entries[1..], None);
-    let at = args.iter().position(|arg| arg == "--campaign-profile").unwrap();
+    let at = args
+        .iter()
+        .position(|arg| arg == "--campaign-profile")
+        .unwrap();
     args.drain(at..at + 2);
     let checkpoint = root.0.join("recovered-reset-checkpoint.json");
     fs::write(
@@ -227,10 +229,14 @@ fn next(scope: Scope, incident: u64, retained: &[ResolvedTarget]) -> TowerReques
 
 fn wait_for_window(socket: &mut UnixStream, scope: Scope, retained: &[ResolvedTarget]) {
     for _ in 0..64 {
-        let response = operator_exchange(socket, &encode_request(&next(scope, 1, retained)).unwrap());
+        let response =
+            operator_exchange(socket, &encode_request(&next(scope, 1, retained)).unwrap());
         let value = operator_known(&response, "stream-reset-next");
         if field(value, "block_reason").as_str() != Some("outside_opportunity") {
-            assert_eq!(field(value, "block_reason").as_str(), Some("invalid_incident_frontier"));
+            assert_eq!(
+                field(value, "block_reason").as_str(),
+                Some("invalid_incident_frontier")
+            );
             return;
         }
         thread::sleep(Duration::from_millis(1));
@@ -239,7 +245,10 @@ fn wait_for_window(socket: &mut UnixStream, scope: Scope, retained: &[ResolvedTa
 }
 
 fn check_deferred(root: &Path, socket: &mut UnixStream, scope: Scope, retained: &[ResolvedTarget]) {
-    write_complete(&root.join("defer-ready"), b"fresh recovered checkpoint window is open");
+    write_complete(
+        &root.join("defer-ready"),
+        b"fresh recovered checkpoint window is open",
+    );
     wait(&root.join("governor-queued"));
     for _ in 0..4 {
         let reply = operator_exchange(socket, &encode_request(&next(scope, 1, retained)).unwrap());
@@ -248,7 +257,10 @@ fn check_deferred(root: &Path, socket: &mut UnixStream, scope: Scope, retained: 
             Some("invalid_incident_frontier"),
         );
     }
-    write_complete(&root.join("check-deferred"), b"four original operator turns acknowledged");
+    write_complete(
+        &root.join("check-deferred"),
+        b"four original operator turns acknowledged",
+    );
     wait(&root.join("governor-deferred"));
 }
 
@@ -258,13 +270,22 @@ fn restore_recovered(
     incident: u64,
     retained: &[ResolvedTarget],
 ) -> String {
-    let reply = operator_exchange(socket, &encode_request(&next(scope, incident, retained)).unwrap());
+    let reply = operator_exchange(
+        socket,
+        &encode_request(&next(scope, incident, retained)).unwrap(),
+    );
     let value = operator_known(&reply, "stream-reset-next");
     assert_eq!(field(value, "can_reset").as_bool(), Some(true));
-    let expected_actor = number(at(&reply, &["result", "value", "knowledge", "basis", "actor_revision"]));
+    let expected_actor = number(at(
+        &reply,
+        &["result", "value", "knowledge", "basis", "actor_revision"],
+    ));
     let action = live_governor::protocol::json(field(value, "action"));
     let queued = operator_exchange(socket, &action);
-    assert_eq!(field(operator_known(&queued, "stream-reset"), "phase").as_str(), Some("pending"));
+    assert_eq!(
+        field(operator_known(&queued, "stream-reset"), "phase").as_str(),
+        Some("pending")
+    );
     for _ in 0..32 {
         let reply = operator_exchange(socket, &action);
         let value = operator_known(&reply, "stream-reset");
@@ -273,7 +294,10 @@ fn restore_recovered(
             assert_eq!(field(control, "restored").as_bool(), Some(true));
             assert_eq!(number(field(control, "incident_count")), 1);
             assert_eq!(number(field(control, "actor_revision")), expected_actor + 1);
-            assert_eq!(number(at(value, &["after", "actor_revision"])), expected_actor + 2);
+            assert_eq!(
+                number(at(value, &["after", "actor_revision"])),
+                expected_actor + 2
+            );
             assert_eq!(number(field(control, "refunded_units")), 0);
             assert!(field(control, "cancelled").as_array().unwrap().is_empty());
             return action;

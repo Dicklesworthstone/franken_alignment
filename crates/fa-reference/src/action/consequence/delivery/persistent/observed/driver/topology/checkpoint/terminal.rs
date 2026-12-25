@@ -1,14 +1,20 @@
 //! Carry retained source work across only acknowledged native terminal events.
 //! The sealed receipt supplies the cut; arbitrary snapshot/anchor pairs do not.
 use super::{TopologyCheckpoint, check_work, copy};
-use crate::action::consequence::delivery::{StopProgress,
-    persistent::{FileDeliverySnapshot, JournalError,
-        observed::{BaseEvent, Event, FileOversightProfile,
+use crate::Error;
+use crate::action::consequence::delivery::{
+    StopProgress,
+    persistent::{
+        FileDeliverySnapshot, JournalError,
+        observed::{
+            BaseEvent, Event, FileOversightProfile,
             guarded::anchored::FileHistoryAnchor,
             mediation::MediationEvent,
-            shutdown::recovery::{FileAdmissionStoppedHistory, FileStoppedHistory}}}};
+            shutdown::recovery::{FileAdmissionStoppedHistory, FileStoppedHistory},
+        },
+    },
+};
 use crate::action::consequence::mediation::AuthorityGraph;
-use crate::Error;
 use std::path::Path;
 
 impl TopologyCheckpoint {
@@ -16,11 +22,16 @@ impl TopologyCheckpoint {
     // original locked image for full semantic replay; this bounded scan grants
     // no owner and does not acknowledge a candidate checkpoint. Only terminal
     // history can explain a successor without spending additional source work.
-    pub(in super::super::super::super) fn terminal_successor_available(&self,
-        profile: &FileOversightProfile, identity: &Path, events: &[Event], operation: u64)
-        -> Result<bool, Error>
-    {
-        if operation == 0 { return Err(Error::InvalidInput); }
+    pub(in super::super::super::super) fn terminal_successor_available(
+        &self,
+        profile: &FileOversightProfile,
+        identity: &Path,
+        events: &[Event],
+        operation: u64,
+    ) -> Result<bool, Error> {
+        if operation == 0 {
+            return Err(Error::InvalidInput);
+        }
         check_work(&self.expected, self.work, self.last_operation)?;
         self.history.check(profile, identity, events)?;
         let after = usize::try_from(self.history.revision()).map_err(|_| Error::Limit)?;
@@ -29,7 +40,8 @@ impl TopologyCheckpoint {
             return Err(Error::Binding);
         }
         let mut stopped = events[..after].iter().rev().find_map(|event| match event {
-            Event::Core(BaseEvent::Stop(request)) => Some(*request), _ => None,
+            Event::Core(BaseEvent::Stop(request)) => Some(*request),
+            _ => None,
         });
         if stopped.is_some_and(|request| request.operation != operation) {
             return Err(Error::Duplicate);
@@ -42,7 +54,8 @@ impl TopologyCheckpoint {
                     }
                     stopped = Some(*request);
                 }
-                Event::Core(BaseEvent::Fence | BaseEvent::StopProgress(_)) if stopped.is_some() => {}
+                Event::Core(BaseEvent::Fence | BaseEvent::StopProgress(_)) if stopped.is_some() => {
+                }
                 _ => return Err(Error::Stale),
             }
         }
@@ -50,7 +63,9 @@ impl TopologyCheckpoint {
         // already contain the selected Stop before any later terminal event;
         // an ordinary recovery Fence cannot silently become terminal custody.
         let (graph, available) = topology_at(events)?;
-        if graph != self.expected.graph() { return Err(Error::Binding); }
+        if graph != self.expected.graph() {
+            return Err(Error::Binding);
+        }
         Ok(available)
     }
 
@@ -71,11 +86,19 @@ impl TopologyCheckpoint {
     /// No filesystem access, clock, semantic replay, source check, journal write
     /// or live authority is created. Independent durable export remains a separate
     /// obligation; export refusal cannot undo the already acknowledged stop.
-    pub fn after_admission_stop(&self, profile: &FileOversightProfile, identity: &Path,
-        history: &FileAdmissionStoppedHistory) -> Result<Self, JournalError>
-    {
-        self.after_terminal(profile, identity, history.snapshot(), history.progress(),
-            history.history_anchor())
+    pub fn after_admission_stop(
+        &self,
+        profile: &FileOversightProfile,
+        identity: &Path,
+        history: &FileAdmissionStoppedHistory,
+    ) -> Result<Self, JournalError> {
+        self.after_terminal(
+            profile,
+            identity,
+            history.snapshot(),
+            history.progress(),
+            history.history_anchor(),
+        )
     }
 
     /// Carry the SAME original source work across an acknowledged combined stop,
@@ -87,24 +110,38 @@ impl TopologyCheckpoint {
     /// The original checkpoint remains necessary until the successor is durably
     /// retained. Trusted custody and protection against rolling back BOTH records
     /// are unchanged. No current topology observation or permission is issued.
-    pub fn after_stopped(&self, profile: &FileOversightProfile, identity: &Path,
-        history: &FileStoppedHistory) -> Result<Self, JournalError>
-    {
-        self.after_terminal(profile, identity, history.stopped().snapshot(),
-            history.stopped().progress(), history.history_anchor())
+    pub fn after_stopped(
+        &self,
+        profile: &FileOversightProfile,
+        identity: &Path,
+        history: &FileStoppedHistory,
+    ) -> Result<Self, JournalError> {
+        self.after_terminal(
+            profile,
+            identity,
+            history.stopped().snapshot(),
+            history.stopped().progress(),
+            history.history_anchor(),
+        )
     }
 
-    fn after_terminal(&self, profile: &FileOversightProfile, identity: &Path,
-        snapshot: &FileDeliverySnapshot, progress: &StopProgress, history: &FileHistoryAnchor)
-        -> Result<Self, JournalError>
-    {
+    fn after_terminal(
+        &self,
+        profile: &FileOversightProfile,
+        identity: &Path,
+        snapshot: &FileDeliverySnapshot,
+        progress: &StopProgress,
+        history: &FileHistoryAnchor,
+    ) -> Result<Self, JournalError> {
         check_work(&self.expected, self.work, self.last_operation)?;
         if snapshot.revision != history.revision()
-            || snapshot.stop.as_ref() != Some(&progress.receipt) {
+            || snapshot.stop.as_ref() != Some(&progress.receipt)
+        {
             return Err(Error::Binding.into());
         }
         if snapshot.control.sequence < self.control_sequence
-            || snapshot.control.ledger.epoch < self.authority_epoch {
+            || snapshot.control.ledger.epoch < self.authority_epoch
+        {
             return Err(Error::Stale.into());
         }
         let events = history.decoded_events(profile, identity)?;
@@ -126,12 +163,20 @@ impl TopologyCheckpoint {
         // Native Fence does. Check the acknowledged inputs so a Stop-only retry
         // cannot manufacture unavailable topology or claim fresh certification.
         let (graph, available) = topology_at(&events)?;
-        if graph != self.expected.graph() { return Err(Error::Binding.into()); }
-        Ok(Self { history: history.clone(), topology: copy(&self.topology)?,
-            inventory: copy(&self.inventory)?, expected: self.expected.clone(),
-            work: self.work, last_operation: self.last_operation, available,
+        if graph != self.expected.graph() {
+            return Err(Error::Binding.into());
+        }
+        Ok(Self {
+            history: history.clone(),
+            topology: copy(&self.topology)?,
+            inventory: copy(&self.inventory)?,
+            expected: self.expected.clone(),
+            work: self.work,
+            last_operation: self.last_operation,
+            available,
             control_sequence: snapshot.control.sequence,
-            authority_epoch: snapshot.control.ledger.epoch })
+            authority_epoch: snapshot.control.ledger.epoch,
+        })
     }
 }
 
@@ -145,10 +190,13 @@ pub(super) fn topology_at(events: &[Event]) -> Result<(&AuthorityGraph, bool), E
     for event in events {
         match event {
             Event::Mediation(MediationEvent::Enable(original)) => {
-                graph = Some(original); available = true;
+                graph = Some(original);
+                available = true;
             }
             Event::Mediation(MediationEvent::Update(update)) => {
-                if let Some(next) = &update.next { graph = Some(next); }
+                if let Some(next) = &update.next {
+                    graph = Some(next);
+                }
                 available = update.next.is_some();
             }
             Event::Core(BaseEvent::Fence) => available = false,
@@ -157,4 +205,3 @@ pub(super) fn topology_at(events: &[Event]) -> Result<(&AuthorityGraph, bool), E
     }
     Ok((graph.ok_or(Error::Missing)?, available))
 }
-

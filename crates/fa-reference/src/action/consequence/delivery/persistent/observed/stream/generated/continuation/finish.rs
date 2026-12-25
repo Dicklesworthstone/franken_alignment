@@ -77,8 +77,7 @@ impl Machine {
     // One immutable native Finish validator shared by the acknowledged live
     // owner and its fully checked original recovery cursor. No current source,
     // clock, numerical cursor or new actor proposal participates in this lookup.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn recorded_decoder_text_finish_request(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn recorded_decoder_text_finish_request(
         &self,
         profile: &FileOversightProfile,
         events: &[Event],
@@ -91,10 +90,7 @@ impl Machine {
         if !self.generated_text_only {
             return Err(Error::Binding.into());
         }
-        let original = self
-            .requests
-            .original_spec(request)
-            .ok_or(Error::Missing)?;
+        let original = self.requests.original_spec(request).ok_or(Error::Missing)?;
         let finish = ReleaseFrame::decode(&original.payload)?;
         if !finish.is_finish()
             || original.version != VERSION
@@ -104,8 +100,8 @@ impl Machine {
         {
             return Err(Error::Binding.into());
         }
-        let source = super::super::text_message_request(events, after_request)
-            .ok_or(Error::Missing)?;
+        let source =
+            super::super::text_message_request(events, after_request).ok_or(Error::Missing)?;
         let previous = match self.requests.status(after_request)?.disposition {
             FileRequestDisposition::NotAdmitted(_) => return Err(Error::WrongState.into()),
             FileRequestDisposition::Admitted { attempt, .. } => {

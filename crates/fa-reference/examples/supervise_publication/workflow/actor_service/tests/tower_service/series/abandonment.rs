@@ -1,8 +1,8 @@
 //! Explicit live Unknown disposition keeps its original charge while an ordinary
 //! schedule proceeds to another genuinely reviewed publication. Helper verdicts
 //! here are synthetic control fixtures, not model-safety evidence.
-use super::*;
 use super::super::operator::{known_operator, settings_document, store_files};
+use super::*;
 use crate::workflow::actor_service::operator::Settings;
 use fa_reference::action::Scope;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
@@ -26,7 +26,8 @@ fn next(scope: Scope, operation: u64) -> String {
     let address = Address::parse(&format!(
         "fa://{}/attempt/request-{}-{}-{}-{}-7@{GENERATION}",
         scope.tenant, scope.run, scope.principal, scope.branch, scope.authority,
-    )).unwrap();
+    ))
+    .unwrap();
     let mut query = TowerRequest::new(format!("abandon-plan-{operation}"), address, Verb::Next);
     query.arguments = ReadArguments::AbandonmentNext { operation };
     encode_request(&query).unwrap()
@@ -49,7 +50,12 @@ fn action(scope: Scope, response: &Json) -> String {
         Address::parse(field(action, "address").as_str().unwrap()).unwrap(),
         Verb::Resolve,
     );
-    request.idempotency_key = Some(field(action, "idempotency_key").as_str().unwrap().to_owned());
+    request.idempotency_key = Some(
+        field(action, "idempotency_key")
+            .as_str()
+            .unwrap()
+            .to_owned(),
+    );
     request.arguments = ReadArguments::AbandonUnknown {
         operation: numeric(field(arguments, "operation")),
         expected: FileHoldDiagnosisBasis {
@@ -59,7 +65,9 @@ fn action(scope: Scope, response: &Json) -> String {
             attempt: numeric(field(expected, "attempt")),
             journal_revision: numeric(field(expected, "journal_revision")),
             control_sequence: numeric(field(expected, "control_sequence")),
-            recorded_at: expected.get("recorded_at").filter(|tick| !tick.is_null())
+            recorded_at: expected
+                .get("recorded_at")
+                .filter(|tick| !tick.is_null())
                 .map(|tick| ElapsedTick(numeric(tick))),
         },
     };
@@ -70,7 +78,10 @@ fn action(scope: Scope, response: &Json) -> String {
 
 fn outcome_unknown(reply: &Json) {
     assert_eq!(field(knowledge(reply), "state").as_str(), Some("unknown"));
-    assert_eq!(field(knowledge(reply), "reason").as_str(), Some("outcome_unknown"));
+    assert_eq!(
+        field(knowledge(reply), "reason").as_str(),
+        Some("outcome_unknown")
+    );
 }
 
 #[test]
@@ -99,9 +110,9 @@ fn plain_and_checked_schedules_continue_after_explicit_unknown_abandonment_witho
         let (offered, offer) = mpsc::channel();
         let (release, released) = mpsc::channel();
         let human = std::thread::spawn(move || {
-            let mut client = human_profile.connect_client_waiting(
-                8, Duration::from_secs(10),
-            ).unwrap();
+            let mut client = human_profile
+                .connect_client_waiting(8, Duration::from_secs(10))
+                .unwrap();
             let started = Instant::now();
             loop {
                 assert!(started.elapsed() < Duration::from_secs(10));
@@ -127,7 +138,10 @@ fn plain_and_checked_schedules_continue_after_explicit_unknown_abandonment_witho
             outcome_unknown(&raw_exchange(&mut actor, &first_poll));
             let original = store_files(&peer_store);
             let withheld = raw_exchange(&mut actor, &second);
-            assert_eq!(field(native(&withheld), "reason").as_str(), Some("withheld"));
+            assert_eq!(
+                field(native(&withheld), "reason").as_str(),
+                Some("withheld")
+            );
             let plan = raw_exchange(&mut operator, &next(scope, 801));
             let command = action(scope, &plan);
             assert_eq!(store_files(&peer_store), original);
@@ -136,16 +150,28 @@ fn plain_and_checked_schedules_continue_after_explicit_unknown_abandonment_witho
             let abandoned = raw_exchange(&mut operator, &command);
             let receipt = field(known_operator(&abandoned, "abandonment"), "value");
             assert_eq!(field(receipt, "before_stage").as_str(), Some("unknown"));
-            assert_eq!(field(receipt, "stage").as_str(), Some("irrecoverably_unknown"));
+            assert_eq!(
+                field(receipt, "stage").as_str(),
+                Some("irrecoverably_unknown")
+            );
             assert_eq!(field(receipt, "charged_units").as_str(), Some("7"));
             wait(&second_control);
             let after = FileOversight::read_publication(&peer_store, &peer_bootstrap).unwrap();
             assert_eq!(after.revision, before.revision + 1);
             assert_eq!(after.control.ledger.elapsed, before.control.ledger.elapsed);
             assert_eq!(after.control.ledger.charged, before.control.ledger.charged);
-            assert_eq!(after.control.ledger.available, before.control.ledger.available);
-            assert_eq!(after.control.ledger.reserved, before.control.ledger.reserved);
-            assert_eq!(after.control.ledger.stages[&1], ActionState::IrrecoverablyUnknown);
+            assert_eq!(
+                after.control.ledger.available,
+                before.control.ledger.available
+            );
+            assert_eq!(
+                after.control.ledger.reserved,
+                before.control.ledger.reserved
+            );
+            assert_eq!(
+                after.control.ledger.stages[&1],
+                ActionState::IrrecoverablyUnknown
+            );
             assert_eq!(after.executions, 0);
             outcome_unknown(&raw_exchange(&mut actor, &first_poll));
             drop(operator);
@@ -156,11 +182,17 @@ fn plain_and_checked_schedules_continue_after_explicit_unknown_abandonment_witho
             let blocked = raw_exchange(&mut operator, &next(scope, 802));
             let plan = field(known_operator(&blocked, "abandonment-next"), "value");
             assert_eq!(field(plan, "can_abandon").as_bool(), Some(false));
-            assert_eq!(field(plan, "block_reason").as_str(), Some("irrecoverably_unknown"));
+            assert_eq!(
+                field(plan, "block_reason").as_str(),
+                Some("irrecoverably_unknown")
+            );
             assert!(field(plan, "action").is_null());
             fs::write(&source, source_bytes).unwrap();
             let submitted = raw_exchange(&mut actor, &second);
-            assert_eq!(field(knowledge(&submitted), "state").as_str(), Some("pending"));
+            assert_eq!(
+                field(knowledge(&submitted), "state").as_str(),
+                Some("pending")
+            );
             offer.recv_timeout(Duration::from_secs(10)).unwrap();
             let waiting = FileOversight::read_publication(&peer_store, &peer_bootstrap).unwrap();
             assert_eq!(waiting.control.ledger.charged, 7);
@@ -182,12 +214,24 @@ fn plain_and_checked_schedules_continue_after_explicit_unknown_abandonment_witho
         human.join().unwrap();
         assert!(result.is_ok(), "checked={checked}: {result:?}");
         let state = FileOversight::read_publication(&store, &bootstrap).unwrap();
-        assert_eq!((state.executions, state.payload.as_slice()), (1, b"second".as_slice()));
+        assert_eq!(
+            (state.executions, state.payload.as_slice()),
+            (1, b"second".as_slice())
+        );
         assert_eq!(state.target.expected_version, 2);
-        assert_eq!(state.control.ledger.stages[&1], ActionState::IrrecoverablyUnknown);
+        assert_eq!(
+            state.control.ledger.stages[&1],
+            ActionState::IrrecoverablyUnknown
+        );
         assert_eq!(state.control.ledger.stages[&2], ActionState::Confirmed);
-        assert_eq!((state.control.ledger.charged, state.control.ledger.reserved), (14, 0));
-        assert_eq!(state.control.ledger.available + 14, bootstrap.delivery.total);
+        assert_eq!(
+            (state.control.ledger.charged, state.control.ledger.reserved),
+            (14, 0)
+        );
+        assert_eq!(
+            state.control.ledger.available + 14,
+            bootstrap.delivery.total
+        );
         assert!(state.stop.is_none());
     }
 }
@@ -227,7 +271,8 @@ fn silence_plan_only_wrong_action_and_stop_cannot_advance_the_unknown_schedule()
                 let command = action(scope, &plan);
                 if mode == "wrong_action" {
                     let refused = raw_exchange(
-                        &mut operator, &command.replace("abandon_unknown", "cancel_undispatched"),
+                        &mut operator,
+                        &command.replace("abandon_unknown", "cancel_undispatched"),
                     );
                     assert_eq!(
                         field(field(&refused, "envelope"), "reason_code").as_str(),
@@ -259,7 +304,11 @@ fn silence_plan_only_wrong_action_and_stop_cannot_advance_the_unknown_schedule()
             }
         });
         let result = fixture::serve(prepared, || {
-            ElapsedTick(if expire.load(Ordering::SeqCst) { 100000 } else { 1002 })
+            ElapsedTick(if expire.load(Ordering::SeqCst) {
+                100000
+            } else {
+                1002
+            })
         });
         peer.join().unwrap();
         assert!(result.is_err(), "{mode}: {result:?}");
@@ -268,7 +317,10 @@ fn silence_plan_only_wrong_action_and_stop_cannot_advance_the_unknown_schedule()
         assert_eq!(state.target.expected_version, 1);
         assert_eq!(state.control.ledger.stages.len(), 1);
         assert_eq!(state.control.ledger.stages[&1], ActionState::Unknown);
-        assert_eq!((state.control.ledger.charged, state.control.ledger.reserved), (7, 0));
+        assert_eq!(
+            (state.control.ledger.charged, state.control.ledger.reserved),
+            (7, 0)
+        );
         assert_eq!(state.control.ledger.available + 7, bootstrap.delivery.total);
         assert!(state.stop.is_some());
     }

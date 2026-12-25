@@ -24,9 +24,7 @@ impl FileSupervisedDriver {
         if self.job.is_some() || !self.helpers_reaped() {
             return Ok(None);
         }
-        if self.learned_review.is_some()
-            || self.supervisor.host()?.learned_sidecar_required()
-        {
+        if self.learned_review.is_some() || self.supervisor.host()?.learned_sidecar_required() {
             return Err(Error::Incomplete.into());
         }
         // A mediated host needs its original fixed source custodian before a

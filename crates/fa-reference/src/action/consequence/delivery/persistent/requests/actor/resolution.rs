@@ -71,7 +71,10 @@ impl FileResolutionRequest {
         if operation == 0 || expected.request == 0 || expected.attempt == 0 {
             return Err(FileResolutionError::MalformedRequest);
         }
-        Ok(Self { operation, expected })
+        Ok(Self {
+            operation,
+            expected,
+        })
     }
 
     pub fn operation(&self) -> u64 {
@@ -235,7 +238,10 @@ impl FileSupervisorResolutionGrant {
     /// None means numerical reconstruction was not granted. These units cover
     /// original journal transitions, not products, CPU time or model quality.
     pub fn remaining_numerical_replay_events(&self) -> Option<usize> {
-        self.grant.remaining_numerical_replay_events.as_ref().map(Cell::get)
+        self.grant
+            .remaining_numerical_replay_events
+            .as_ref()
+            .map(Cell::get)
     }
 
     pub fn revoke(self) {
@@ -249,7 +255,10 @@ impl fmt::Debug for FileSupervisorResolutionGrant {
             .field("remaining_queries", &self.remaining_queries())
             .field("remaining_operations", &self.remaining_operations())
             .field("max_replay_events", &self.max_replay_events())
-            .field("remaining_numerical_replay_events", &self.remaining_numerical_replay_events())
+            .field(
+                "remaining_numerical_replay_events",
+                &self.remaining_numerical_replay_events(),
+            )
             .finish_non_exhaustive()
     }
 }

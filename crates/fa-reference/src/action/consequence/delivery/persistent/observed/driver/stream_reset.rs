@@ -21,9 +21,13 @@ impl FileSupervisedDriver {
     ) -> Result<Option<FileStreamResetReceipt>, FileStreamResetError> {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             {
-                let host = self.supervisor.host().map_err(|_| FileStreamResetError::Unavailable)?;
+                let host = self
+                    .supervisor
+                    .host()
+                    .map_err(|_| FileStreamResetError::Unavailable)?;
                 if let Some(job) = &self.job {
-                    job.check_owner(&host).map_err(|_| FileStreamResetError::Unavailable)?;
+                    job.check_owner(&host)
+                        .map_err(|_| FileStreamResetError::Unavailable)?;
                 }
             }
             self.supervisor.advance_stream_reset(max_events)

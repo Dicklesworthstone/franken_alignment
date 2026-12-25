@@ -427,7 +427,10 @@ fn replay_length(config: &Config, inputs: &Inputs) -> usize {
     recovery.progress().total_events
 }
 
-pub(super) fn stopping_at(reviewer: &PeerProfile, operation: u64) -> JoinHandle<StopControlReceipt> {
+pub(super) fn stopping_at(
+    reviewer: &PeerProfile,
+    operation: u64,
+) -> JoinHandle<StopControlReceipt> {
     // Connect synchronously so the very next original replay checkpoint sees
     // this peer. Only its subsequent authenticated challenge can issue Stop.
     let mut client = reviewer.connect_stop_client(operation).unwrap();
@@ -683,17 +686,13 @@ fn recovered_native_prechecks_bind_new_grants_to_the_original_post_fence_epoch_b
         } = seed(&root, 4);
         let before = reader.progress(8);
         let mut entries = suffix(&root, &config, &reader);
-        let sockets = super::precheck_tests::select(
-            &root,
-            &mut entries,
-            if stale_epoch { 0 } else { 1 },
-        );
+        let sockets =
+            super::precheck_tests::select(&root, &mut entries, if stale_epoch { 0 } else { 1 });
         let profiles = entries
             .iter()
             .map(|entry| entry.actor.clone())
             .collect::<Vec<_>>();
-        let mut output =
-            super::precheck_tests::CheckedOutput::new(&entries, &reader, &reviewer, 1);
+        let mut output = super::precheck_tests::CheckedOutput::new(&entries, &reader, &reviewer, 1);
         let mut humans = Reviewers::new(&reviewer, &reader, &entries);
         let result = run_selected(
             config,
@@ -773,12 +772,13 @@ fn recovered_native_prechecks_bind_new_grants_to_the_original_post_fence_epoch_b
             assert_eq!(progress.numerical.numerical.position, 12);
             assert_eq!(progress.numerical.numerical.sampled_draws, 6);
             assert_eq!(progress.text.command().position(), 8);
-            assert_eq!(progress.text.finish(), Some(Ok(GenerationFinish::StopToken)));
+            assert_eq!(
+                progress.text.finish(),
+                Some(Ok(GenerationFinish::StopToken))
+            );
             reader.no_generation(10);
         }
-        assert!(sockets
-            .iter()
-            .all(|path| !path.as_ref().unwrap().exists()));
+        assert!(sockets.iter().all(|path| !path.as_ref().unwrap().exists()));
         closed(&profiles, &reviewer);
     }
 }

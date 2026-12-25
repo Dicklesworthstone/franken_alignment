@@ -7,8 +7,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::governanc
 };
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FilePolicyPromotionBlockReason, FilePolicyPromotionError, FilePolicyPromotionPlan,
-    FilePolicyPromotionPlanResult, FilePolicyPromotionRequest,
-    MAX_POLICY_PROMOTION_REPLAY_EVENTS,
+    FilePolicyPromotionPlanResult, FilePolicyPromotionRequest, MAX_POLICY_PROMOTION_REPLAY_EVENTS,
 };
 use fa_reference::action::consequence::gate::containment::session::policy::Policy;
 use fa_reference::action::consequence::policy_campaign::ReplayLimits;
@@ -39,7 +38,9 @@ fn approve_policy(
         candidate,
     )
     .unwrap();
-    let review = host.request_policy_campaign(host.revision(), &update).unwrap();
+    let review = host
+        .request_policy_campaign(host.revision(), &update)
+        .unwrap();
     let revision = host.revision();
     governor.approve(host, revision, &review, false).unwrap()
 }
@@ -156,7 +157,9 @@ fn current_policy_labels_qualify_original_weight_grant_after_policy_promotion() 
         host.publish_checked(revision, 7, Some(&inputs), snapshot(), ElapsedTick(29))
             .unwrap()
             .outcome,
-        EndpointOutcome::Executed { resulting_version: 2 }
+        EndpointOutcome::Executed {
+            resulting_version: 2
+        }
     );
     let revision = host.revision();
     host.reconcile(revision, 7).unwrap();

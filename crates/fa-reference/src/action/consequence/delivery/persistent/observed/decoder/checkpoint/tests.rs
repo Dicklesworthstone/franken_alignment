@@ -24,7 +24,12 @@ fn request() -> CheckpointRequest {
 }
 
 fn stream_reset() -> CheckpointRequest {
-    let CheckpointRequest::Reset { checkpoint, control, budget } = request() else {
+    let CheckpointRequest::Reset {
+        checkpoint,
+        control,
+        budget,
+    } = request()
+    else {
         unreachable!();
     };
     CheckpointRequest::StreamReset {
@@ -167,7 +172,11 @@ fn malformed_checkpoint_inputs_and_missing_comparison_material_are_not_admitted(
         Err(Error::InvalidInput)
     );
     let mut invalid = stream_reset();
-    if let CheckpointRequest::StreamReset { first_incident_sequence, .. } = &mut invalid {
+    if let CheckpointRequest::StreamReset {
+        first_incident_sequence,
+        ..
+    } = &mut invalid
+    {
         *first_incident_sequence = 0;
     }
     assert_eq!(

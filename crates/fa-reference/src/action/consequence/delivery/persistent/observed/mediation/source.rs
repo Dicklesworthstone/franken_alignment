@@ -250,10 +250,15 @@ impl FileTopologySource {
     /// Allocate from this same source's native operation sequence. Operator
     /// request IDs are process-local idempotency keys, never a second allocator.
     pub(in crate::action::consequence::delivery::persistent) fn rebind_next(
-        &mut self, host: &mut FileOversight, revision: u64, expected: LoadedAuthorityTopology,
+        &mut self,
+        host: &mut FileOversight,
+        revision: u64,
+        expected: LoadedAuthorityTopology,
     ) -> Result<Option<TopologyChange>, JournalError> {
         self.observer.check_owner(host)?;
-        if revision != host.revision() { return Err(Error::Stale.into()); }
+        if revision != host.revision() {
+            return Err(Error::Stale.into());
+        }
         let operation = self.last_operation.checked_add(1).ok_or(Error::Overflow)?;
         self.rebind(host, revision, operation, expected)
     }

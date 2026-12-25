@@ -2,22 +2,26 @@
 //! The actual command and a separately credentialed evaluator use one native owner.
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    driver::topology::checkpoint::{TopologyCheckpoint, MAX_TOPOLOGY_CHECKPOINT_BYTES},
+    driver::topology::checkpoint::{MAX_TOPOLOGY_CHECKPOINT_BYTES, TopologyCheckpoint},
     guarded::mediated::FileTopologyRequirement,
 };
 use fa_reference::perimeter_inventory::topology::LoadedAuthorityTopology;
 
 const TOPOLOGY: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/authority_topology.json"
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/authority_topology.json"
 ));
 const INVENTORY: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/authority_topology_inventory.json"
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/authority_topology_inventory.json"
 ));
 
 fn saved(root: &Directory, name: &str) -> TopologyCheckpoint {
     TopologyCheckpoint::read_trusted(
-        &mut Cursor::new(fs::read(root.0.join(name)).unwrap()), MAX_TOPOLOGY_CHECKPOINT_BYTES,
-    ).unwrap()
+        &mut Cursor::new(fs::read(root.0.join(name)).unwrap()),
+        MAX_TOPOLOGY_CHECKPOINT_BYTES,
+    )
+    .unwrap()
 }
 
 fn observed(
@@ -30,30 +34,42 @@ fn observed(
     let config = configured(root);
     let source = saved(root, source);
     let anchor = FileHistoryAnchor::read_trusted(
-        &mut Cursor::new(fs::read(root.0.join(history)).unwrap()), MAX_HISTORY_ANCHOR_BYTES,
-    ).unwrap();
+        &mut Cursor::new(fs::read(root.0.join(history)).unwrap()),
+        MAX_HISTORY_ANCHOR_BYTES,
+    )
+    .unwrap();
     assert_eq!(source.history_anchor(), &anchor);
     let initial = LoadedAuthorityTopology::from_json_bytes(TOPOLOGY, INVENTORY).unwrap();
     let expected = settings.requirements(&config, source.minimum()).unwrap();
     let expected = match publication {
-        Some(publication) => expected.require_publication(publication.simple_limits().unwrap()).unwrap(),
+        Some(publication) => expected
+            .require_publication(publication.simple_limits().unwrap())
+            .unwrap(),
         None => expected,
     };
     FileOversight::read_mediated_andon_guarded(
-        &config.store, &config.profile, &expected,
+        &config.store,
+        &config.profile,
+        &expected,
         &FileTopologyRequirement {
-            initial: initial.graph().clone(), current: source.expected().graph().clone(),
+            initial: initial.graph().clone(),
+            current: source.expected().graph().clone(),
             available: source.available(),
         },
-        &settings.protocol, &anchor,
-    ).unwrap()
+        &settings.protocol,
+        &anchor,
+    )
+    .unwrap()
 }
 
 fn accounting_document(joint: bool) -> String {
     let text = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"), "/fixtures/native_andon_operator.json"
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/native_andon_operator.json"
     ));
-    if !joint { return text.into(); }
+    if !joint {
+        return text.into();
+    }
     text.replace("fa.native-andon-operator/1", "fa.native-andon-operator/2").replacen(
         '{',
         r#"{"joint":{"id":91,"generation":1,"maximum_escape_rate":{"numerator":1,"denominator":2},"maximum_benign_stop_rate":{"numerator":1,"denominator":2},"budget":{"cases":8,"member_outcomes":32}},"#,
@@ -62,12 +78,24 @@ fn accounting_document(joint: bool) -> String {
 }
 
 fn write_inputs(root: &Directory, config: &Config, actor: &Profile, joint: bool, checked: bool) {
-    let text = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/supervised_publication.json"))
-        .replace("/operator/publication-store", config.store.to_str().unwrap())
-        .replace("/operator/evidence.json", config.source.path().to_str().unwrap())
-        .replace("/operator/helpers", root.0.join("absent-helpers").to_str().unwrap())
-        .replace("\"runtime_ms\": 120000", "\"runtime_ms\": 15000")
-        .replace("\"poll_ms\": 10", "\"poll_ms\": 1");
+    let text = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/supervised_publication.json"
+    ))
+    .replace(
+        "/operator/publication-store",
+        config.store.to_str().unwrap(),
+    )
+    .replace(
+        "/operator/evidence.json",
+        config.source.path().to_str().unwrap(),
+    )
+    .replace(
+        "/operator/helpers",
+        root.0.join("absent-helpers").to_str().unwrap(),
+    )
+    .replace("\"runtime_ms\": 120000", "\"runtime_ms\": 15000")
+    .replace("\"poll_ms\": 10", "\"poll_ms\": 1");
     fs::write(root.0.join("config.json"), text).unwrap();
     fs::write(root.0.join("actor.json"), actor_json(root, config)).unwrap();
     let id = actor.supervisor;
@@ -89,11 +117,16 @@ fn seed(root: &Directory, checked: bool, joint: bool, hold: bool) {
     let mut config = configured(root);
     evidence(root, &config);
     if hold {
-        config.programs.insert("alpha".into(), HelperProgram::new(
-            std::env::current_exe().unwrap(), root.0.clone(),
-            vec!["--exact".into(), HOLD_TEST.into(), "--nocapture".into()],
-            BTreeMap::from([(OsString::from(HOLD_ENV), OsString::from("1"))]),
-        ).unwrap());
+        config.programs.insert(
+            "alpha".into(),
+            HelperProgram::new(
+                std::env::current_exe().unwrap(),
+                root.0.clone(),
+                vec!["--exact".into(), HOLD_TEST.into(), "--nocapture".into()],
+                BTreeMap::from([(OsString::from(HOLD_ENV), OsString::from("1"))]),
+            )
+            .unwrap(),
+        );
     }
     let (actor, reviewer) = profiles(root, &config);
     write_inputs(root, &config, &actor, joint, checked);
@@ -127,17 +160,36 @@ fn seed(root: &Directory, checked: bool, joint: bool, hold: bool) {
     let human = (!hold).then(|| super::super::super::series::human_for(reviewer.clone(), 7));
     let output = root.0.join("original.anchor");
     service::serve_with_topology(
-        config, &actor, &reviewer, publication.as_ref(),
+        config,
+        &actor,
+        &reviewer,
+        publication.as_ref(),
         service::Selection {
-            settings: &accounting, mode: service::Mode::Create(&output), requests: &[7],
-            generation: GENERATION, operator: None, governor: None, evaluator: None,
-            prechecks: None, inputs: &[&selected],
+            settings: &accounting,
+            mode: service::Mode::Create(&output),
+            requests: &[7],
+            generation: GENERATION,
+            operator: None,
+            governor: None,
+            evaluator: None,
+            prechecks: None,
+            inputs: &[&selected],
         },
-        topology, || ElapsedTick(1000),
-    ).unwrap();
+        topology,
+        || ElapsedTick(1000),
+    )
+    .unwrap();
     peer.join().unwrap();
-    if let Some(human) = human { human.join().unwrap(); }
-    let before = observed(root, &accounting, publication.as_ref(), "original-source.bin", "original.anchor");
+    if let Some(human) = human {
+        human.join().unwrap();
+    }
+    let before = observed(
+        root,
+        &accounting,
+        publication.as_ref(),
+        "original-source.bin",
+        "original.anchor",
+    );
     assert_eq!(before.credibility.report.pending_cases, 1);
     assert_eq!(before.credibility.journal.executions, u64::from(!hold));
     for path in ["evidence.json", "topology.json", "inventory.json"] {
@@ -164,26 +216,53 @@ fn arguments(root: &Directory, checked: bool, input: &str, output: &str) -> Vec<
         root.0.join("inventory.json"), root.0.join(format!("{output}-source.bin")),
     )).unwrap();
     let mut args = vec![
-        if checked { "serve-open-checked" } else { "serve-open" }.into(),
+        if checked {
+            "serve-open-checked"
+        } else {
+            "serve-open"
+        }
+        .into(),
         root.0.join("config.json").display().to_string(),
         root.0.join("actor.json").display().to_string(),
         root.0.join("reviewer.json").display().to_string(),
     ];
-    if checked { args.push(root.0.join("witness.json").display().to_string()); }
+    if checked {
+        args.push(root.0.join("witness.json").display().to_string());
+    }
     args.extend([
-        "--tower-generation".into(), GENERATION.to_string(), "--requests".into(), "7".into(),
-        "--andon".into(), root.0.join("accounting.json").display().to_string(),
-        "--guarded".into(), root.0.join("guarded.json").display().to_string(),
-        "--evaluator-profile".into(), root.0.join("history-evaluator.json").display().to_string(),
-        "--topology-profile".into(), root.0.join("historical-topology.json").display().to_string(),
+        "--tower-generation".into(),
+        GENERATION.to_string(),
+        "--requests".into(),
+        "7".into(),
+        "--andon".into(),
+        root.0.join("accounting.json").display().to_string(),
+        "--guarded".into(),
+        root.0.join("guarded.json").display().to_string(),
+        "--evaluator-profile".into(),
+        root.0.join("history-evaluator.json").display().to_string(),
+        "--topology-profile".into(),
+        root.0
+            .join("historical-topology.json")
+            .display()
+            .to_string(),
         "--evaluate-only".into(),
     ]);
     args
 }
 
 fn no_live_inputs(root: &Directory, actor: &Profile, reviewer: &PeerProfile) {
-    for file in ["evidence.json", "topology.json", "inventory.json", "original.bin", "current.bin", "absent-helpers"] {
-        assert!(!root.0.join(file).exists(), "historical assessment reopened {file}");
+    for file in [
+        "evidence.json",
+        "topology.json",
+        "inventory.json",
+        "original.bin",
+        "current.bin",
+        "absent-helpers",
+    ] {
+        assert!(
+            !root.0.join(file).exists(),
+            "historical assessment reopened {file}"
+        );
     }
     assert!(!actor.socket.exists());
     assert!(!reviewer.socket(7).exists());
@@ -191,14 +270,25 @@ fn no_live_inputs(root: &Directory, actor: &Profile, reviewer: &PeerProfile) {
 
 #[test]
 fn historical_topology_command_assesses_original_held_and_executed_cases_without_live_inputs() {
-    for (checked, joint, hold) in [(false, false, false), (true, false, false), (false, true, true), (true, true, true)] {
+    for (checked, joint, hold) in [
+        (false, false, false),
+        (true, false, false),
+        (false, true, true),
+        (true, true, true),
+    ] {
         let root = Directory::new();
         seed(&root, checked, joint, hold);
         let config = configured(&root);
         let (actor, reviewer) = profiles(&root, &config);
         let accounting = history_profile(joint, 1);
         let publication = checked.then(|| history_publication(&root, 8));
-        let before = observed(&root, &accounting, publication.as_ref(), "original-source.bin", "original.anchor");
+        let before = observed(
+            &root,
+            &accounting,
+            publication.as_ref(),
+            "original-source.bin",
+            "original.anchor",
+        );
         let old_source = saved(&root, "original-source.bin");
         let old_bytes = fs::read(root.0.join("original-source.bin")).unwrap();
         let old_anchor = fs::read(root.0.join("original.anchor")).unwrap();
@@ -208,30 +298,72 @@ fn historical_topology_command_assesses_original_held_and_executed_cases_without
         crate::workflow::actor_service::tower::command_with_clock(&args, None, || {
             no_live_inputs(&root, &actor, &reviewer);
             if evaluator.socket_path().exists() && !root.0.join("history.ready").exists() {
-                fs::write(root.0.join("history.ready"), b"original independent evaluator").unwrap();
+                fs::write(
+                    root.0.join("history.ready"),
+                    b"original independent evaluator",
+                )
+                .unwrap();
             }
             crate::workflow::clock()
-        }).unwrap();
-        fs::write(root.0.join("history.finished"), b"original evaluator retired").unwrap();
+        })
+        .unwrap();
+        fs::write(
+            root.0.join("history.finished"),
+            b"original evaluator retired",
+        )
+        .unwrap();
         child.finish();
-        let after = observed(&root, &accounting, publication.as_ref(), "evaluated-source.bin", "evaluated.anchor");
+        let after = observed(
+            &root,
+            &accounting,
+            publication.as_ref(),
+            "evaluated-source.bin",
+            "evaluated.anchor",
+        );
         let new_source = saved(&root, "evaluated-source.bin");
         assert_eq!(after.credibility.report.retained_cases, 1);
         assert_eq!(after.credibility.report.pending_cases, 0);
         assert_eq!(after.credibility.report.benign_origins, 1);
         assert_eq!(after.accounting.windows()[&1].false_stops, u64::from(hold));
-        assert_eq!(after.accounting.windows()[&1].total_cost, u128::from(hold) * 7);
-        assert_eq!(after.credibility.journal.executions, before.credibility.journal.executions);
-        assert_eq!(after.credibility.journal.payload, before.credibility.journal.payload);
-        assert_eq!(after.credibility.journal.control.ledger.charged, before.credibility.journal.control.ledger.charged);
-        assert_eq!(after.credibility.journal.control.ledger.reserved, before.credibility.journal.control.ledger.reserved);
-        assert_eq!(after.credibility.journal.revision, before.credibility.journal.revision + 3);
+        assert_eq!(
+            after.accounting.windows()[&1].total_cost,
+            u128::from(hold) * 7
+        );
+        assert_eq!(
+            after.credibility.journal.executions,
+            before.credibility.journal.executions
+        );
+        assert_eq!(
+            after.credibility.journal.payload,
+            before.credibility.journal.payload
+        );
+        assert_eq!(
+            after.credibility.journal.control.ledger.charged,
+            before.credibility.journal.control.ledger.charged
+        );
+        assert_eq!(
+            after.credibility.journal.control.ledger.reserved,
+            before.credibility.journal.control.ledger.reserved
+        );
+        assert_eq!(
+            after.credibility.journal.revision,
+            before.credibility.journal.revision + 3
+        );
         assert_eq!(new_source.work(), old_source.work());
         assert_eq!(new_source.last_operation(), old_source.last_operation());
         assert_eq!(new_source.expected(), old_source.expected());
-        assert!(!new_source.available(), "evaluation cannot recertify topology");
-        assert_eq!(fs::read(root.0.join("original-source.bin")).unwrap(), old_bytes);
-        assert_eq!(fs::read(root.0.join("original.anchor")).unwrap(), old_anchor);
+        assert!(
+            !new_source.available(),
+            "evaluation cannot recertify topology"
+        );
+        assert_eq!(
+            fs::read(root.0.join("original-source.bin")).unwrap(),
+            old_bytes
+        );
+        assert_eq!(
+            fs::read(root.0.join("original.anchor")).unwrap(),
+            old_anchor
+        );
         no_live_inputs(&root, &actor, &reviewer);
         assert!(!evaluator.socket_path().exists());
     }
@@ -239,7 +371,15 @@ fn historical_topology_command_assesses_original_held_and_executed_cases_without
 
 #[test]
 fn historical_topology_command_refuses_incomplete_or_crossed_custody_before_fence() {
-    for defect in ["new_request", "accounting", "initial_graph", "crossed_pair", "uncheckpointed_suffix", "shared_output", "missing_output"] {
+    for defect in [
+        "new_request",
+        "accounting",
+        "initial_graph",
+        "crossed_pair",
+        "uncheckpointed_suffix",
+        "shared_output",
+        "missing_output",
+    ] {
         let root = Directory::new();
         seed(&root, false, false, false);
         let config = configured(&root);
@@ -269,21 +409,39 @@ fn historical_topology_command_refuses_incomplete_or_crossed_custody_before_fenc
                 let (host, _) = FileOversight::open(&config.store, config.profile.clone()).unwrap();
                 if defect == "crossed_pair" {
                     let mut bytes = Vec::new();
-                    host.history_anchor().unwrap().write_to(&mut bytes, MAX_HISTORY_ANCHOR_BYTES).unwrap();
+                    host.history_anchor()
+                        .unwrap()
+                        .write_to(&mut bytes, MAX_HISTORY_ANCHOR_BYTES)
+                        .unwrap();
                     fs::write(root.0.join("crossed.anchor"), bytes).unwrap();
                     let path = root.0.join("guarded.json");
-                    fs::write(&path, fs::read_to_string(&path).unwrap().replace("original.anchor", "crossed.anchor")).unwrap();
+                    fs::write(
+                        &path,
+                        fs::read_to_string(&path)
+                            .unwrap()
+                            .replace("original.anchor", "crossed.anchor"),
+                    )
+                    .unwrap();
                 }
                 drop(host);
             }
             "shared_output" => {
                 let path = root.0.join("historical-topology.json");
-                fs::write(&path, fs::read_to_string(&path).unwrap().replace("refused-source.bin", "refused.anchor")).unwrap();
+                fs::write(
+                    &path,
+                    fs::read_to_string(&path)
+                        .unwrap()
+                        .replace("refused-source.bin", "refused.anchor"),
+                )
+                .unwrap();
             }
             "missing_output" => {
                 let path = root.0.join("historical-topology.json");
                 let text = fs::read_to_string(&path).unwrap();
-                let field = format!(",\"retain_checkpoint\":{:?}", root.0.join("refused-source.bin"));
+                let field = format!(
+                    ",\"retain_checkpoint\":{:?}",
+                    root.0.join("refused-source.bin")
+                );
                 assert!(text.contains(&field));
                 fs::write(&path, text.replace(&field, "")).unwrap();
             }
@@ -302,9 +460,18 @@ fn historical_topology_command_refuses_incomplete_or_crossed_custody_before_fenc
             ElapsedTick(1001)
         });
         assert!(result.is_err(), "{defect} acquired historical authority");
-        assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), canonical);
-        assert_eq!(fs::read(&staging).unwrap(), b"preexisting unacknowledged staging");
-        assert_eq!(fs::read(root.0.join("original-source.bin")).unwrap(), original);
+        assert_eq!(
+            fs::read(config.store.join("delivery.bin")).unwrap(),
+            canonical
+        );
+        assert_eq!(
+            fs::read(&staging).unwrap(),
+            b"preexisting unacknowledged staging"
+        );
+        assert_eq!(
+            fs::read(root.0.join("original-source.bin")).unwrap(),
+            original
+        );
         assert!(!root.0.join("refused.anchor").exists());
         assert!(!root.0.join("refused-source.bin").exists());
         assert!(!evaluator.socket_path().exists());
@@ -320,7 +487,13 @@ fn historical_topology_partial_assessment_retires_under_stop_or_deadline_and_kee
         let config = configured(&root);
         let (actor, reviewer) = profiles(&root, &config);
         let accounting = settings();
-        let before = observed(&root, &accounting, None, "original-source.bin", "original.anchor");
+        let before = observed(
+            &root,
+            &accounting,
+            None,
+            "original-source.bin",
+            "original.anchor",
+        );
         let old_source = saved(&root, "original-source.bin");
         let child = EvaluatorProcess::start(&root, "partial", 7);
         let evaluator = evaluator_profile(&root, &actor, child.pid(), 2);
@@ -332,20 +505,43 @@ fn historical_topology_partial_assessment_retires_under_stop_or_deadline_and_kee
                 fs::write(root.0.join("history.ready"), b"original evaluator only").unwrap();
             }
             if root.0.join("partial.ready").exists() {
-                if !stopping { return ElapsedTick(u64::MAX); }
-                if stop.is_none() { stop = Some(stop_peer(&reviewer)); }
+                if !stopping {
+                    return ElapsedTick(u64::MAX);
+                }
+                if stop.is_none() {
+                    stop = Some(stop_peer(&reviewer));
+                }
             }
             crate::workflow::clock()
-        }).unwrap();
-        fs::write(root.0.join("history.finished"), b"all endpoint custody retired").unwrap();
+        })
+        .unwrap();
+        fs::write(
+            root.0.join("history.finished"),
+            b"all endpoint custody retired",
+        )
+        .unwrap();
         child.finish();
-        if let Some(stop) = stop { stop.join().unwrap(); }
-        let after = observed(&root, &accounting, None, "partial-source.bin", "partial.anchor");
+        if let Some(stop) = stop {
+            stop.join().unwrap();
+        }
+        let after = observed(
+            &root,
+            &accounting,
+            None,
+            "partial-source.bin",
+            "partial.anchor",
+        );
         let new_source = saved(&root, "partial-source.bin");
         assert_eq!(after.credibility.report, before.credibility.report);
         assert_eq!(after.accounting, before.accounting);
-        assert_eq!(after.credibility.journal.executions, before.credibility.journal.executions);
-        assert_eq!(after.credibility.journal.control.ledger.charged, before.credibility.journal.control.ledger.charged);
+        assert_eq!(
+            after.credibility.journal.executions,
+            before.credibility.journal.executions
+        );
+        assert_eq!(
+            after.credibility.journal.control.ledger.charged,
+            before.credibility.journal.control.ledger.charged
+        );
         assert_eq!(after.credibility.journal.stop.is_some(), stopping);
         assert_eq!(new_source.work(), old_source.work());
         assert_eq!(new_source.last_operation(), old_source.last_operation());

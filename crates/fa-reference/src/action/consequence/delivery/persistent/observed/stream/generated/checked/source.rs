@@ -19,7 +19,8 @@ pub mod evaluation;
 mod recovery;
 pub use recovery::{
     FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
-    FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedHistory, FileReconciledGeneratedReceipt,
+    FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedHistory,
+    FileReconciledGeneratedReceipt,
 };
 
 /// The complete publication selection, not a flag that can drop a joint policy.
@@ -250,7 +251,11 @@ impl Prepared {
             Event::Core(BaseEvent::ReserveRecovery(reserve)) => Some(*reserve),
             _ => None,
         }) {
-            Admission::new(self.profile.delivery.limits).record(Class::Install(reserve), count, 0)?;
+            Admission::new(self.profile.delivery.limits).record(
+                Class::Install(reserve),
+                count,
+                0,
+            )?;
         }
         // Keep the ORIGINAL generated bootstrap, decoder, tokenizer, source and
         // publication contract. The original mediation reducer validates the
@@ -266,7 +271,9 @@ impl Prepared {
     ) -> Result<(FileOversight, FileHumanReviewer), JournalError> {
         let encode = |identity: &Path| journal::encode(&self.profile, identity, &self.events);
         let store = match destination {
-            InitialStore::Create(directory) => storage::Store::create_with_image(directory, encode)?,
+            InitialStore::Create(directory) => {
+                storage::Store::create_with_image(directory, encode)?
+            }
             #[cfg(test)]
             InitialStore::Injected(store) => {
                 store.replace(&encode(store.identity())?)?;
@@ -301,8 +308,7 @@ impl Prepared {
 // Only the guarded mediation wrapper can turn the acknowledged human role into
 // its complete, separately held role bundle. This hook exposes no prepared
 // machine, event importer or intermediate owner to public callers.
-pub(in crate::action::consequence::delivery::persistent::observed)
-fn create_mediated_source(
+pub(in crate::action::consequence::delivery::persistent::observed) fn create_mediated_source(
     directory: &Path,
     profile: FileOversightProfile,
     decoder: FileDecoderConfig,
@@ -317,8 +323,7 @@ fn create_mediated_source(
 
 // The same atomic native image also carries the explicitly selected campaign
 // contract. Complete mediated roles are provisioned only by the guarded caller.
-pub(in crate::action::consequence::delivery::persistent::observed)
-fn create_mediated_source_governed(
+pub(in crate::action::consequence::delivery::persistent::observed) fn create_mediated_source_governed(
     directory: &Path,
     profile: FileOversightProfile,
     decoder: FileDecoderConfig,

@@ -7,9 +7,12 @@ use crate::action::consequence::delivery::persistent::FileAbandonRequest;
 fn full_predecessors_and_original_operation_keys_are_checked_before_mutation() {
     let root = Root::new();
     let mut host = dispatched(&root, false);
-    host.submit_request(host.revision(), 702, spec(b"ok"), snapshot()).unwrap();
+    host.submit_request(host.revision(), 702, spec(b"ok"), snapshot())
+        .unwrap();
     let (_, mut supervisor) = host.into_actor_gateway();
-    let (port, grant) = supervisor.resolution_port(2, 2, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(2, 2, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let offered = plan(port.next(701, 77));
     let input = offered.request().unwrap();
     let original = offered.basis();
@@ -37,7 +40,9 @@ fn full_predecessors_and_original_operation_keys_are_checked_before_mutation() {
     changes.push(changed);
 
     let inspection = supervisor.host().unwrap().inspect();
-    supervisor.set_snapshot(inspection.revision, Some(snapshot())).unwrap();
+    supervisor
+        .set_snapshot(inspection.revision, Some(snapshot()))
+        .unwrap();
     let image = root.files();
     for basis in &changes {
         assert_eq!(
@@ -66,7 +71,8 @@ fn full_predecessors_and_original_operation_keys_are_checked_before_mutation() {
     let image = root.files();
     for basis in changes {
         assert_eq!(
-            port.clone().resolve(FileResolutionRequest::new(77, basis).unwrap()),
+            port.clone()
+                .resolve(FileResolutionRequest::new(77, basis).unwrap()),
             Err(FileResolutionError::IdempotencyConflict)
         );
     }
@@ -89,15 +95,22 @@ fn pure_next_preserves_missing_source_and_a_real_unused_admission_snapshot() {
     supervisor.set_snapshot(revision, Some(snapshot())).unwrap();
     actor.submit(701, &proposal(b"ok")).unwrap();
     let before = supervisor.host().unwrap().inspect();
-    supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+    supervisor
+        .set_snapshot(before.revision, Some(snapshot()))
+        .unwrap();
     let reads = source.status().read_attempts;
     std::fs::remove_file(root.source()).unwrap();
     let image = root.files();
-    let (port, grant) = supervisor.resolution_port(2, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(2, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let offered = plan(port.next(701, 91));
     assert_eq!(offered.stage(), ActionState::Reviewing);
     assert_eq!(offered.basis().request_generation, 0);
-    assert_eq!(offered.block_reason(), Some(FileResolutionBlockReason::NotDispatched));
+    assert_eq!(
+        offered.block_reason(),
+        Some(FileResolutionBlockReason::NotDispatched)
+    );
     unknown(port.clone().next(999, 91));
     assert_eq!(grant.remaining_queries(), 0);
     assert_eq!(grant.remaining_operations(), 1);
@@ -105,12 +118,21 @@ fn pure_next_preserves_missing_source_and_a_real_unused_admission_snapshot() {
     assert_eq!(source.status().read_attempts, reads);
     assert_eq!(supervisor.host().unwrap().inspect(), before);
     assert_eq!(root.files(), image);
-    for secret in ["unselected private source", "private helper input", "approve?"] {
+    for secret in [
+        "unselected private source",
+        "private helper input",
+        "approve?",
+    ] {
         assert!(!format!("{offered:?}").contains(secret));
     }
     actor.submit(702, &proposal(b"ok")).unwrap();
     assert!(matches!(
-        supervisor.host().unwrap().request_status(702).unwrap().disposition,
+        supervisor
+            .host()
+            .unwrap()
+            .request_status(702)
+            .unwrap()
+            .disposition,
         FileRequestDisposition::Admitted { attempt: 2, .. }
     ));
     assert_eq!(source.status().read_attempts, reads);
@@ -137,9 +159,14 @@ fn independent_finite_budgets_share_across_clones_without_reserving_next_keys() 
             Err(JournalError::Contract(Error::Limit))
         ));
     }
-    let (port, grant) = supervisor.resolution_port(3, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(3, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     assert_eq!(port.next(0, 91), Err(FileResolutionError::MalformedRequest));
-    assert_eq!(port.next(701, 0), Err(FileResolutionError::MalformedRequest));
+    assert_eq!(
+        port.next(701, 0),
+        Err(FileResolutionError::MalformedRequest)
+    );
     assert_eq!(grant.remaining_queries(), 3);
     let first = plan(port.next(701, 91));
     assert_eq!(plan(port.clone().next(701, 91)), first);
@@ -150,7 +177,10 @@ fn independent_finite_budgets_share_across_clones_without_reserving_next_keys() 
     assert_eq!(grant.remaining_queries(), 1);
     assert_eq!(grant.remaining_operations(), 0);
     let next = plan(port.next(701, 92));
-    assert_eq!(next.block_reason(), Some(FileResolutionBlockReason::OperationLimit));
+    assert_eq!(
+        next.block_reason(),
+        Some(FileResolutionBlockReason::OperationLimit)
+    );
     assert_eq!(
         port.resolve(FileResolutionRequest::new(92, next.basis()).unwrap()),
         Err(FileResolutionError::Capacity)
@@ -170,10 +200,15 @@ fn replay_allowance_includes_the_new_record_and_never_consumes_a_refused_snapsho
     let (_, mut supervisor) = host.into_actor_gateway();
     let before = supervisor.host().unwrap().inspect();
     let events = usize::try_from(before.revision).unwrap();
-    supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+    supervisor
+        .set_snapshot(before.revision, Some(snapshot()))
+        .unwrap();
     let (limited, grant) = supervisor.resolution_port(1, 1, events).unwrap();
     let offered = plan(limited.next(701, 101));
-    assert_eq!(offered.block_reason(), Some(FileResolutionBlockReason::ReplayLimit));
+    assert_eq!(
+        offered.block_reason(),
+        Some(FileResolutionBlockReason::ReplayLimit)
+    );
     let image = root.files();
     assert_eq!(
         limited.resolve(FileResolutionRequest::new(101, offered.basis()).unwrap()),
@@ -198,7 +233,9 @@ fn scope_allocation_and_revocation_control_even_cached_acknowledgments() {
     let root = Root::new();
     let host = dispatched(&root, true);
     let (actor, supervisor) = host.into_actor_gateway();
-    let (port, grant) = supervisor.resolution_port(3, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(3, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     assert!(port.belongs_to(&actor));
     let offered = plan(port.next(701, 111));
     let input = offered.request().unwrap();
@@ -216,11 +253,15 @@ fn scope_allocation_and_revocation_control_even_cached_acknowledgments() {
     grant.revoke();
     assert_eq!(
         port.clone().resolve(input),
-        Ok(Knowledge::Withheld { authority_required: "supervisor_resolution" })
+        Ok(Knowledge::Withheld {
+            authority_required: "supervisor_resolution"
+        })
     );
     assert_eq!(
         port.next(701, 112),
-        Ok(Knowledge::Withheld { authority_required: "supervisor_resolution" })
+        Ok(Knowledge::Withheld {
+            authority_required: "supervisor_resolution"
+        })
     );
     assert_eq!(root.files(), image);
 }
@@ -230,12 +271,18 @@ fn cached_results_do_not_adopt_a_replacement_grant_or_reopened_owner() {
     let root = Root::new();
     let host = dispatched(&root, true);
     let (actor, supervisor) = host.into_actor_gateway();
-    let (port, grant) = supervisor.resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let input = plan(port.next(701, 121)).request().unwrap();
     let _resolved = receipt(port.resolve(input));
-    let (replacement, _replacement_grant) =
-        supervisor.resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
-    assert_eq!(replacement.resolve(input), Err(FileResolutionError::StalePredecessor));
+    let (replacement, _replacement_grant) = supervisor
+        .resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
+    assert_eq!(
+        replacement.resolve(input),
+        Err(FileResolutionError::StalePredecessor)
+    );
     drop(supervisor);
     assert!(port.owner.upgrade().is_none());
     unknown(port.resolve(input));
@@ -244,10 +291,14 @@ fn cached_results_do_not_adopt_a_replacement_grant_or_reopened_owner() {
     let (new_actor, new_supervisor) = reopened.into_actor_gateway();
     assert!(port.belongs_to(&actor));
     assert!(!port.belongs_to(&new_actor));
-    let (new_port, _new_grant) =
-        new_supervisor.resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (new_port, _new_grant) = new_supervisor
+        .resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let image = root.files();
-    assert_eq!(new_port.resolve(input), Err(FileResolutionError::StalePredecessor));
+    assert_eq!(
+        new_port.resolve(input),
+        Err(FileResolutionError::StalePredecessor)
+    );
     unknown(port.resolve(input));
     assert_eq!(root.files(), image);
 }
@@ -257,7 +308,9 @@ fn equal_scope_host_replacement_cannot_adopt_an_unused_resolution_grant() {
     let root = Root::new();
     let host = dispatched(&root, true);
     let (_, mut supervisor) = host.into_actor_gateway();
-    let (port, grant) = supervisor.resolution_port(3, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(3, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let input = plan(port.next(701, 151)).request().unwrap();
 
     // Two independent real congresses and human approvals produce numerically
@@ -265,12 +318,15 @@ fn equal_scope_host_replacement_cannot_adopt_an_unused_resolution_grant() {
     let replacement_root = Root::new();
     let replacement = dispatched(&replacement_root, true);
     let original = std::mem::replace(&mut *supervisor.host_mut().unwrap(), replacement);
-    let (fresh, fresh_grant) =
-        supervisor.resolution_port(2, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (fresh, fresh_grant) = supervisor
+        .resolution_port(2, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let fresh_input = plan(fresh.next(701, 151)).request().unwrap();
     assert_eq!(fresh_input, input);
     let before = supervisor.host().unwrap().inspect();
-    supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+    supervisor
+        .set_snapshot(before.revision, Some(snapshot()))
+        .unwrap();
     let original_files = root.files();
     let replacement_files = replacement_root.files();
 
@@ -292,7 +348,10 @@ fn equal_scope_host_replacement_cannot_adopt_an_unused_resolution_grant() {
     assert_eq!(resolved.stage(), ActionState::Confirmed);
     assert_eq!(fresh_grant.remaining_operations(), 0);
     assert_eq!(supervisor.host().unwrap().inspect().executions, 1);
-    assert_eq!(supervisor.host().unwrap().inspect().control.ledger.charged, 8);
+    assert_eq!(
+        supervisor.host().unwrap().inspect().control.ledger.charged,
+        8
+    );
     unknown(port.resolve(input));
 
     // Returning the unchanged original host preserves its original grant; the
@@ -302,7 +361,10 @@ fn equal_scope_host_replacement_cannot_adopt_an_unused_resolution_grant() {
     assert_eq!(original_receipt.stage(), ActionState::Confirmed);
     assert_eq!(grant.remaining_operations(), 0);
     assert_eq!(supervisor.host().unwrap().inspect().executions, 1);
-    assert_eq!(supervisor.host().unwrap().inspect().control.ledger.charged, 8);
+    assert_eq!(
+        supervisor.host().unwrap().inspect().control.ledger.charged,
+        8
+    );
 }
 
 #[test]
@@ -310,7 +372,9 @@ fn replaced_host_cannot_replay_the_original_cached_acknowledgment() {
     let root = Root::new();
     let host = dispatched(&root, false);
     let (_, mut supervisor) = host.into_actor_gateway();
-    let (port, grant) = supervisor.resolution_port(3, 2, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(3, 2, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let input = plan(port.next(701, 161)).request().unwrap();
     let unresolved = receipt(port.resolve(input));
     assert_eq!(unresolved.stage(), ActionState::Unknown);
@@ -330,7 +394,9 @@ fn replaced_host_cannot_replay_the_original_cached_acknowledgment() {
     let replacement = dispatched(&replacement_root, true);
     let _original = std::mem::replace(&mut *supervisor.host_mut().unwrap(), replacement);
     let before = supervisor.host().unwrap().inspect();
-    supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+    supervisor
+        .set_snapshot(before.revision, Some(snapshot()))
+        .unwrap();
     let replacement_files = replacement_root.files();
     assert!(port.issuer.upgrade().is_some());
     unknown(port.clone().resolve(input));
@@ -342,18 +408,23 @@ fn replaced_host_cannot_replay_the_original_cached_acknowledgment() {
     assert_eq!(root.files(), original_files);
     assert_eq!(replacement_root.files(), replacement_files);
 
-    let (fresh, fresh_grant) =
-        supervisor.resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (fresh, fresh_grant) = supervisor
+        .resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let current = plan(fresh.next(701, 162));
     assert_eq!(current.stage(), ActionState::Dispatching);
     let resolved = receipt(fresh.resolve(current.request().unwrap()));
     assert_eq!(resolved.stage(), ActionState::Confirmed);
-    assert!(matches!(resolved.outcome(), Reconciliation::Resolved(
-        EndpointOutcome::Executed { .. }
-    )));
+    assert!(matches!(
+        resolved.outcome(),
+        Reconciliation::Resolved(EndpointOutcome::Executed { .. })
+    ));
     assert_eq!(fresh_grant.remaining_operations(), 0);
     assert_eq!(supervisor.host().unwrap().inspect().executions, 1);
-    assert_eq!(supervisor.host().unwrap().inspect().control.ledger.charged, 8);
+    assert_eq!(
+        supervisor.host().unwrap().inspect().control.ledger.charged,
+        8
+    );
     unknown(port.resolve(input));
     assert_eq!(grant.remaining_operations(), 1);
 }
@@ -365,14 +436,22 @@ fn a_reopened_historical_tick_cannot_replace_a_new_supervisor_time_observation()
     drop(host);
     let (reopened, _reviewer) = FileOversight::open(root.store(), profile()).unwrap();
     assert!(!reopened.clock_ready());
-    assert_eq!(reopened.inspect().control.ledger.elapsed, Some(ElapsedTick(1)));
+    assert_eq!(
+        reopened.inspect().control.ledger.elapsed,
+        Some(ElapsedTick(1))
+    );
     let (_, mut supervisor) = reopened.into_actor_gateway();
-    let (port, grant) = supervisor.resolution_port(2, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(2, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let before = supervisor.host().unwrap().inspect();
     let image = root.files();
     let blocked = plan(port.next(701, 131));
     assert_eq!(blocked.stage(), ActionState::Unknown);
-    assert_eq!(blocked.block_reason(), Some(FileResolutionBlockReason::ClockUnavailable));
+    assert_eq!(
+        blocked.block_reason(),
+        Some(FileResolutionBlockReason::ClockUnavailable)
+    );
     assert_eq!(
         port.resolve(FileResolutionRequest::new(131, blocked.basis()).unwrap()),
         Err(FileResolutionError::Unavailable)
@@ -398,11 +477,15 @@ fn native_write_failure_spends_once_invalidates_snapshot_and_emits_no_receipt() 
     let root = Root::new();
     let host = dispatched(&root, true);
     let (_, mut supervisor) = host.into_actor_gateway();
-    let (port, grant) = supervisor.resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let offered = plan(port.next(701, 141));
     let input = offered.request().unwrap();
     let before = supervisor.host().unwrap().inspect();
-    supervisor.set_snapshot(before.revision, Some(snapshot())).unwrap();
+    supervisor
+        .set_snapshot(before.revision, Some(snapshot()))
+        .unwrap();
     std::fs::write(root.store().join("delivery.pending"), b"occupied stage").unwrap();
     assert_eq!(port.resolve(input), Err(FileResolutionError::Unavailable));
     assert_eq!(grant.remaining_operations(), 0);
@@ -424,7 +507,9 @@ fn a_later_owner_fault_withholds_an_earlier_cached_success() {
     let root = Root::new();
     let host = dispatched(&root, false);
     let (_, mut supervisor) = host.into_actor_gateway();
-    let (port, grant) = supervisor.resolution_port(2, 2, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(2, 2, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let input = plan(port.next(701, 151)).request().unwrap();
     let resolved = receipt(port.resolve(input));
     assert_eq!(resolved.stage(), ActionState::Unknown);
@@ -456,7 +541,8 @@ fn irrecoverable_disposition_never_offers_reconciliation_or_releases_its_charge(
             expected_control_sequence: inspection.control.sequence,
             expected_authority_epoch: inspection.control.ledger.epoch,
         },
-    ).unwrap();
+    )
+    .unwrap();
     let inspection = host.inspect();
     host.abandon_unknown(
         inspection.revision,
@@ -466,14 +552,20 @@ fn irrecoverable_disposition_never_offers_reconciliation_or_releases_its_charge(
             expected_control_sequence: inspection.control.sequence,
             expected_authority_epoch: inspection.control.ledger.epoch,
         },
-    ).unwrap();
+    )
+    .unwrap();
     let (_, supervisor) = host.into_actor_gateway();
-    let (port, grant) = supervisor.resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor
+        .resolution_port(1, 1, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     let before = supervisor.host().unwrap().inspect();
     let image = root.files();
     let offered = plan(port.next(701, 163));
     assert_eq!(offered.stage(), ActionState::IrrecoverablyUnknown);
-    assert_eq!(offered.block_reason(), Some(FileResolutionBlockReason::IrrecoverablyUnknown));
+    assert_eq!(
+        offered.block_reason(),
+        Some(FileResolutionBlockReason::IrrecoverablyUnknown)
+    );
     assert_eq!(
         port.resolve(FileResolutionRequest::new(163, offered.basis()).unwrap()),
         Err(FileResolutionError::Unsupported)

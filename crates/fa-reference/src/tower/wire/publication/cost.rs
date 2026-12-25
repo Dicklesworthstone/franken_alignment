@@ -180,7 +180,10 @@ fn numerical(value: &FileNumericalCost) -> String {
             ("work", generation_work(&value.work())),
             ("telemetry_scope", quote("active_timeline")),
             ("telemetry", telemetry_work(&value.telemetry())),
-            ("cumulative_scope", quote("including_abandoned_continuations")),
+            (
+                "cumulative_scope",
+                quote("including_abandoned_continuations"),
+            ),
             ("cumulative_work", generation_work(&value.cumulative_work())),
             (
                 "cumulative_telemetry",
@@ -197,7 +200,10 @@ fn decoder_work(value: &DecoderWork) -> String {
         ("tokens", number(value.tokens)),
         ("matrix_products", number(value.matrix_products)),
         ("attention_products", number(value.attention_products)),
-        ("attention_exponentials", number(value.attention_exponentials)),
+        (
+            "attention_exponentials",
+            number(value.attention_exponentials),
+        ),
         (
             "normalization_coordinates",
             number(value.normalization_coordinates),

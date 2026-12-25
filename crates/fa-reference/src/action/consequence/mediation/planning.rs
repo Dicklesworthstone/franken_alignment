@@ -9,8 +9,10 @@
 mod cooperative;
 pub use cooperative::{CutPlanningCursor, CutPlanningProgress, CutPlanningStatus};
 
-use super::{AuthorityGraph, CutProposal, GraphSpec, NodeKind, PathWitness, MAX_CUT_NODES,
-    MAX_EDGES, MAX_NODES};
+use super::{
+    AuthorityGraph, CutProposal, GraphSpec, MAX_CUT_NODES, MAX_EDGES, MAX_NODES, NodeKind,
+    PathWitness,
+};
 use crate::Error;
 use std::collections::{BTreeMap, VecDeque};
 

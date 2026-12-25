@@ -1,5 +1,8 @@
 //! Independently select a directly replaced policy or its original campaign guard.
-use super::super::{Config, recovery_requirements::{Selection, governed_campaigns}};
+use super::super::{
+    Config,
+    recovery_requirements::{Selection, governed_campaigns},
+};
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileCampaignRequirement;
 use fa_reference::strict_json::Json;
 use std::path::Path;

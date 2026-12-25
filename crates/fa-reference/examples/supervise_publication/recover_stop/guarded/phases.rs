@@ -1,7 +1,9 @@
 //! Explicit guarded Stop/Fence and later stopped drain through the original cursors.
-use super::{Config, Profile, JournalError, FileGuardedRecoveryStatus,
-    debug, prepare_recovery, report, unconfirmed};
 use super::super::admission::{Phase, admission_report, combine_report};
+use super::{
+    Config, FileGuardedRecoveryStatus, JournalError, Profile, debug, prepare_recovery, report,
+    unconfirmed,
+};
 use fa_reference::action::ElapsedTick;
 use std::{io::Write, path::Path, time::Duration};
 
@@ -10,11 +12,17 @@ const DEADLINE: &str = "guarded terminal replay/acquisition deadline reached; no
 
 // Called before shared or ordinary options can be removed. Only these five
 // arguments select this route; an output-only flag cannot replace input custody.
-pub(crate) fn command_with<F>(args: &[String], clock: F,
-    elapsed: &mut impl FnMut() -> Duration, out: &mut impl Write) -> Result<(), String>
-where F: FnOnce() -> Result<ElapsedTick, JournalError> {
-    if args.len() != 5 || args[3] != "--guarded"
-        || args[4].is_empty() || args[4].starts_with("--") {
+pub(crate) fn command_with<F>(
+    args: &[String],
+    clock: F,
+    elapsed: &mut impl FnMut() -> Duration,
+    out: &mut impl Write,
+) -> Result<(), String>
+where
+    F: FnOnce() -> Result<ElapsedTick, JournalError>,
+{
+    if args.len() != 5 || args[3] != "--guarded" || args[4].is_empty() || args[4].starts_with("--")
+    {
         return Err(USAGE.into());
     }
     let phase = match args[0].as_str() {
@@ -23,7 +31,9 @@ where F: FnOnce() -> Result<ElapsedTick, JournalError> {
         _ => return Err(USAGE.into()),
     };
     let operation = args[2].parse::<u64>().map_err(debug)?;
-    if operation == 0 { return Err("stop operation must be nonzero".into()); }
+    if operation == 0 {
+        return Err("stop operation must be nonzero".into());
+    }
     let config = Config::read(Path::new(&args[1]))?;
     let wall = Duration::from_millis(config.timing.runtime_ms);
     checkpoint(wall, elapsed)?;
@@ -32,29 +42,54 @@ where F: FnOnce() -> Result<ElapsedTick, JournalError> {
 }
 
 fn checkpoint(wall: Duration, elapsed: &mut impl FnMut() -> Duration) -> Result<(), String> {
-    if elapsed() >= wall { Err(DEADLINE.into()) } else { Ok(()) }
+    if elapsed() >= wall {
+        Err(DEADLINE.into())
+    } else {
+        Ok(())
+    }
 }
 
-fn run_with_elapsed<F>(config: &Config, profile: &Profile, phase: Phase, operation: u64,
-    clock: F, elapsed: &mut impl FnMut() -> Duration, out: &mut impl Write) -> Result<(), String>
-where F: FnOnce() -> Result<ElapsedTick, JournalError> {
-    if operation == 0 { return Err("stop operation must be nonzero".into()); }
+fn run_with_elapsed<F>(
+    config: &Config,
+    profile: &Profile,
+    phase: Phase,
+    operation: u64,
+    clock: F,
+    elapsed: &mut impl FnMut() -> Duration,
+    out: &mut impl Write,
+) -> Result<(), String>
+where
+    F: FnOnce() -> Result<ElapsedTick, JournalError>,
+{
+    if operation == 0 {
+        return Err("stop operation must be nonzero".into());
+    }
     let wall = Duration::from_millis(config.timing.runtime_ms);
     // SAME original custody, complete guard inventory, topology, floor and
     // terminal reserve as combined guarded recovery; no inferred requirements.
-    let (mut recovery, custody) = prepare_recovery(config, profile,
-        &mut || checkpoint(wall, elapsed))?;
+    let (mut recovery, custody) =
+        prepare_recovery(config, profile, &mut || checkpoint(wall, elapsed))?;
     loop {
         checkpoint(wall, elapsed)?;
         let progress = recovery.progress();
-        if progress.status == FileGuardedRecoveryStatus::Ready { break; }
-        recovery.advance(progress.replayed_events, 1).map_err(unconfirmed)?;
+        if progress.status == FileGuardedRecoveryStatus::Ready {
+            break;
+        }
+        recovery
+            .advance(progress.replayed_events, 1)
+            .map_err(unconfirmed)?;
     }
     let request = recovery.stop_request(operation).map_err(unconfirmed)?;
     match phase {
         Phase::Admission => {
-            let history = recovery.finish_admission_stop(request).map_err(unconfirmed)?;
-            let retained = retain(&custody, history.history_anchor(), history.snapshot().revision);
+            let history = recovery
+                .finish_admission_stop(request)
+                .map_err(unconfirmed)?;
+            let retained = retain(
+                &custody,
+                history.history_anchor(),
+                history.snapshot().revision,
+            );
             let reported = admission_report(&history, out);
             combine_report(reported, retained)
         }
@@ -72,22 +107,30 @@ where F: FnOnce() -> Result<ElapsedTick, JournalError> {
                 }
                 Ok(tick)
             });
-            if expired { return Err(DEADLINE.into()); }
+            if expired {
+                return Err(DEADLINE.into());
+            }
             let history = result.map_err(unconfirmed)?;
-            let retained = retain(&custody, history.history_anchor(), history.stopped().snapshot().revision);
+            let retained = retain(
+                &custody,
+                history.history_anchor(),
+                history.stopped().snapshot().revision,
+            );
             let reported = report(history.stopped(), out);
             combine_report(reported, retained)
         }
     }
 }
 
-fn retain(custody: &super::Custody,
+fn retain(
+    custody: &super::Custody,
     anchor: &fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor,
-    revision: u64) -> Result<(), String>
-{
+    revision: u64,
+) -> Result<(), String> {
     custody.retain(anchor).map_err(|error| format!(
         "native terminal operation acknowledged at revision {revision}, but history anchor retention failed: {error}; keep the previous archive and select a new output path; no effect was resent"))
 }
 
 #[cfg(test)]
-#[path = "phases/tests.rs"] mod tests;
+#[path = "phases/tests.rs"]
+mod tests;

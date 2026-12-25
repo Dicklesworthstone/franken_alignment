@@ -56,10 +56,16 @@ impl TargetCeiling {
     /// Exact bounded target identities in canonical identity order. This is
     /// ceiling data, not evidence that any particular effect is authorized.
     pub fn targets(&self) -> Vec<ResolvedTarget> {
-        self.0.iter().map(|key| ResolvedTarget {
-            adapter: key[0], object: key[1], contract_version: key[2],
-            expected_version: key[3], generation: key[4],
-        }).collect()
+        self.0
+            .iter()
+            .map(|key| ResolvedTarget {
+                adapter: key[0],
+                object: key[1],
+                contract_version: key[2],
+                expected_version: key[3],
+                generation: key[4],
+            })
+            .collect()
     }
 
     fn key(target: ResolvedTarget) -> [u64; 5] {
@@ -864,7 +870,10 @@ mod tests {
         assert_eq!(gate.retire_invalidated(before.sequence), Ok(None));
         assert_eq!(gate.inspect(), before);
         assert!(gate.retirement_receipts().is_empty());
-        assert_eq!(gate.dispatch(&permit, &old, &snapshot()), Err(Error::WrongState));
+        assert_eq!(
+            gate.dispatch(&permit, &old, &snapshot()),
+            Err(Error::WrongState)
+        );
         gate.observe_time(ElapsedTick(100)).unwrap();
         let receipt = gate.retire_invalidated(before.sequence).unwrap().unwrap();
         assert_eq!(receipt.sequence, before.sequence + 1);
@@ -872,13 +881,17 @@ mod tests {
         assert_eq!(gate.retirement_receipts(), &[receipt]);
         assert_eq!(gate.inspect().decisions[&1], Consequence::Deny);
         assert_eq!(gate.inspect().ledger.stages[&1], ActionState::Cancelled);
-        assert_eq!(gate.dispatch(&permit, &old, &snapshot()), Err(Error::WrongState));
+        assert_eq!(
+            gate.dispatch(&permit, &old, &snapshot()),
+            Err(Error::WrongState)
+        );
         let mut spec = old.spec().clone();
         spec.deadline = ElapsedTick(200);
         let fresh = FrozenAction::freeze(spec).unwrap();
         begin(&mut gate, 2, &fresh);
         assert_eq!(
-            gate.authorize(2, &judgment(&fresh), &snapshot()).unwrap_err(),
+            gate.authorize(2, &judgment(&fresh), &snapshot())
+                .unwrap_err(),
             Error::Incomplete
         );
         let review = request(&gate, 2, &fresh, Restriction::Continue);
@@ -946,7 +959,8 @@ mod tests {
         assert_eq!(gate.inspect(), before);
         assert!(before.suspended);
         assert_eq!(gate.propose(4, first), Err(Error::WrongState));
-        gate.record_trusted_outcome(2, TrustedOutcome::NotExecuted).unwrap();
+        gate.record_trusted_outcome(2, TrustedOutcome::NotExecuted)
+            .unwrap();
         assert_eq!(gate.inspect().ledger.available, 20);
         assert!(gate.inspect().suspended);
         conserved(&gate);
@@ -1008,14 +1022,27 @@ mod tests {
         let _first_permit = authorize(&mut gate, 1, &first);
         let _second_permit = authorize(&mut gate, 2, &second);
         gate.observe_time(ElapsedTick(100)).unwrap();
-        gate.authority.rights.reservations.get_mut(&2).unwrap().state = State::Dispatched;
+        gate.authority
+            .rights
+            .reservations
+            .get_mut(&2)
+            .unwrap()
+            .state = State::Dispatched;
         let before = gate.inspect();
         let reviews = gate.receipts().to_vec();
-        assert_eq!(gate.retire_invalidated(before.sequence), Err(Error::WrongState));
+        assert_eq!(
+            gate.retire_invalidated(before.sequence),
+            Err(Error::WrongState)
+        );
         assert_eq!(gate.inspect(), before);
         assert_eq!(gate.receipts(), reviews.as_slice());
         assert!(gate.retirement_receipts().is_empty());
-        gate.authority.rights.reservations.get_mut(&2).unwrap().state = State::Reserved;
+        gate.authority
+            .rights
+            .reservations
+            .get_mut(&2)
+            .unwrap()
+            .state = State::Reserved;
         let receipt = gate.retire_invalidated(before.sequence).unwrap().unwrap();
         assert_eq!(receipt.batch.refunded_units, 9);
         assert_eq!(gate.inspect().ledger.available, 20);
@@ -1036,19 +1063,32 @@ mod tests {
         gate.mark_unknown(3).unwrap();
         let before = gate.inspect();
         let target = inside.spec().target.unwrap();
-        let receipt = gate.narrow_targets(before.sequence, before.ledger.epoch,
-            TargetCeiling::new(&[target]).unwrap()).unwrap();
+        let receipt = gate
+            .narrow_targets(
+                before.sequence,
+                before.ledger.epoch,
+                TargetCeiling::new(&[target]).unwrap(),
+            )
+            .unwrap();
         assert_eq!(receipt.cancelled, vec![2]);
         assert_eq!(receipt.refunded_units, 5);
         assert_eq!(receipt.authority_epoch, before.ledger.epoch);
         assert_eq!(receipt.sequence, before.sequence + 1);
         assert_eq!(gate.inspect().ledger.charged, 6);
         assert_eq!(gate.inspect().ledger.stages[&3], ActionState::Unknown);
-        assert!(gate.dispatch(&outside_permit, &outside, &snapshot()).is_err());
+        assert!(
+            gate.dispatch(&outside_permit, &outside, &snapshot())
+                .is_err()
+        );
         gate.dispatch(&inside_permit, &inside, &snapshot()).unwrap();
         let now = gate.inspect();
-        let wider = gate.narrow_targets(now.sequence, now.ledger.epoch,
-            TargetCeiling::new(&[target, outside.spec().target.unwrap()]).unwrap()).unwrap();
+        let wider = gate
+            .narrow_targets(
+                now.sequence,
+                now.ledger.epoch,
+                TargetCeiling::new(&[target, outside.spec().target.unwrap()]).unwrap(),
+            )
+            .unwrap();
         assert_eq!(wider.ceiling.targets(), vec![target]);
         assert_eq!(wider.refunded_units, 0);
         assert!(wider.cancelled.is_empty());
@@ -1062,16 +1102,26 @@ mod tests {
         begin(&mut gate, 1, &item);
         let before = gate.inspect();
         let retained = TargetCeiling::new(&[item.spec().target.unwrap()]).unwrap();
-        assert_eq!(gate.narrow_targets(before.sequence + 1, before.ledger.epoch, retained.clone()), Err(Error::Stale));
-        assert_eq!(gate.narrow_targets(before.sequence, before.ledger.epoch + 1, retained.clone()), Err(Error::Stale));
+        assert_eq!(
+            gate.narrow_targets(before.sequence + 1, before.ledger.epoch, retained.clone()),
+            Err(Error::Stale)
+        );
+        assert_eq!(
+            gate.narrow_targets(before.sequence, before.ledger.epoch + 1, retained.clone()),
+            Err(Error::Stale)
+        );
         assert_eq!(gate.inspect(), before);
-        gate.narrow_targets(before.sequence, before.ledger.epoch, retained.clone()).unwrap();
+        gate.narrow_targets(before.sequence, before.ledger.epoch, retained.clone())
+            .unwrap();
         for _ in 1..MAX_DECISIONS {
             let hold = request(&gate, 1, &item, Restriction::HoldEffect);
             gate.apply_review(hold).unwrap();
         }
         let before = gate.inspect();
-        assert_eq!(gate.narrow_targets(before.sequence, before.ledger.epoch, retained), Err(Error::Limit));
+        assert_eq!(
+            gate.narrow_targets(before.sequence, before.ledger.epoch, retained),
+            Err(Error::Limit)
+        );
         let review = request(&gate, 1, &item, Restriction::Continue);
         assert_eq!(gate.apply_review(review), Err(Error::Limit));
         assert_eq!(gate.inspect(), before);

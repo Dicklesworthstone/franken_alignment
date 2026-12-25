@@ -1,28 +1,34 @@
 //! Cooperative replay of the original learned numerical and authority history.
 //! The existing locked store remains the only externally visible effect sink.
+mod abandonment;
+mod investigation;
+mod policy_promotion;
+mod policy_replay;
+mod receipt;
 mod reset;
 mod stopped;
-mod receipt;
-mod investigation;
-mod policy_replay;
-mod policy_promotion;
-mod abandonment;
 mod stream_control;
+pub use policy_promotion::{
+    FileLearnedPolicyPromotionHistory, FileLearnedPolicyPromotionRequest,
+    FileLearnedPolicyPromotionReview,
+};
 pub use receipt::FileReconciledLearnedReceipt;
-pub use policy_promotion::{FileLearnedPolicyPromotionHistory, FileLearnedPolicyPromotionRequest,
-    FileLearnedPolicyPromotionReview};
-pub use stream_control::{FileLearnedStreamCheckpointRequest, FileLearnedStreamControlHistory,
-    FileLearnedStreamControlReceipt};
+pub use stream_control::{
+    FileLearnedStreamCheckpointRequest, FileLearnedStreamControlHistory,
+    FileLearnedStreamControlReceipt,
+};
 
-use super::{FileHumanReviewer, FileLearnedConfig, FileOversight, FileOversightProfile,
-    JournalError, Machine, bind_history, journal, storage};
-use super::super::super::{BaseEvent, Event, Transition};
-use super::super::super::shutdown::FileShutdownDrain;
-use super::super::super::guarded::investigation::Selection;
 use super::super::super::super::MAX_JOURNAL_EVENTS;
+use super::super::super::guarded::investigation::Selection;
+use super::super::super::shutdown::FileShutdownDrain;
+use super::super::super::stream::FileStreamProposal;
+use super::super::super::{BaseEvent, Event, Transition};
+use super::{
+    FileHumanReviewer, FileLearnedConfig, FileOversight, FileOversightProfile, JournalError,
+    Machine, bind_history, journal, storage,
+};
 use crate::Error;
 use crate::action::consequence::oversight::actor::{ActorOutcome, Knowledge};
-use super::super::super::stream::FileStreamProposal;
 use std::fmt;
 use std::path::Path;
 
@@ -97,10 +103,19 @@ impl FileOversight {
         let mut events = journal::decode(&profile, store.identity(), &canonical)?;
         bind_history(&mut events, expected)?;
         let machine = Machine::new(&profile)?;
-        Ok(FileLearnedRecovery { profile, store, events, machine,
-            expected: expected.clone(), canonical, replayed: 0,
-            status: FileLearnedRecoveryStatus::Replaying, investigation: None,
-            promotion: None, last_drain: None })
+        Ok(FileLearnedRecovery {
+            profile,
+            store,
+            events,
+            machine,
+            expected: expected.clone(),
+            canonical,
+            replayed: 0,
+            status: FileLearnedRecoveryStatus::Replaying,
+            investigation: None,
+            promotion: None,
+            last_drain: None,
+        })
     }
 }
 
@@ -167,16 +182,24 @@ impl FileLearnedRecovery {
             // An unwinding caller cannot retry partially applied history.
             self.status = FileLearnedRecoveryStatus::Interrupted;
             if let Some(selection) = self.promotion.as_mut()
-                && let Err(error) = selection.capture(&self.machine, self.replayed) {
+                && let Err(error) = selection.capture(&self.machine, self.replayed)
+            {
                 self.status = FileLearnedRecoveryStatus::Failed(error);
                 return Err(error.into());
             }
             // A selected investigation captures the admission in this SAME
             // reducer pass; it never replays numerical history a second time.
             let applied = match self.investigation.as_mut() {
-                Some(selection) => selection.apply_transition(&self.profile, &mut self.machine,
-                    self.replayed, &self.events[self.replayed]),
-                None => self.machine.apply(&self.events[self.replayed]).map_err(JournalError::from),
+                Some(selection) => selection.apply_transition(
+                    &self.profile,
+                    &mut self.machine,
+                    self.replayed,
+                    &self.events[self.replayed],
+                ),
+                None => self
+                    .machine
+                    .apply(&self.events[self.replayed])
+                    .map_err(JournalError::from),
             };
             let transition = match applied {
                 Ok(transition) => transition,
@@ -189,7 +212,8 @@ impl FileLearnedRecovery {
             };
             if let Transition::StopProgressed(sweep) = transition {
                 self.last_drain = Some(FileShutdownDrain {
-                    journal_revision: (self.replayed + 1) as u64, sweep,
+                    journal_revision: (self.replayed + 1) as u64,
+                    sweep,
                 });
             }
             self.replayed += 1;
@@ -201,7 +225,8 @@ impl FileLearnedRecovery {
                 return Err(Error::Binding.into());
             }
             if let Some(selection) = self.promotion.as_mut()
-                && let Err(error) = selection.capture(&self.machine, self.replayed) {
+                && let Err(error) = selection.capture(&self.machine, self.replayed)
+            {
                 self.status = FileLearnedRecoveryStatus::Failed(error);
                 return Err(error.into());
             }
@@ -255,21 +280,30 @@ impl FileLearnedRecovery {
     /// policy refusals. No live owner, fence, cleanup, clock or approval escapes.
     /// The descriptor is not proof of publication. Finish still checks the exact
     /// canonical cut; dropping this cursor after a bad selection writes nothing.
-    pub fn learned_text_stream_message_request(&self, request: u64)
-        -> Result<FileStreamProposal, JournalError>
-    {
-        Ok(self.verified_guarded_machine()?.learned_text_stream_message_request(
-            self.profile.delivery.scope, request)?)
+    pub fn learned_text_stream_message_request(
+        &self,
+        request: u64,
+    ) -> Result<FileStreamProposal, JournalError> {
+        Ok(self
+            .verified_guarded_machine()?
+            .learned_text_stream_message_request(self.profile.delivery.scope, request)?)
     }
 
     /// Historical finish plus its exact accepted predecessor receipt. Missing,
     /// wrong-kind or unconfirmed requests cannot consume a recovery fence.
     /// As above, incomplete/failed replay supplies no descriptor or live role.
-    pub fn learned_text_stream_finish_request(&self, after_request: u64, request: u64)
-        -> Result<FileStreamProposal, JournalError>
-    {
-        Ok(self.verified_guarded_machine()?.learned_text_stream_finish_request(
-            self.profile.delivery.scope, after_request, request)?)
+    pub fn learned_text_stream_finish_request(
+        &self,
+        after_request: u64,
+        request: u64,
+    ) -> Result<FileStreamProposal, JournalError> {
+        Ok(self
+            .verified_guarded_machine()?
+            .learned_text_stream_finish_request(
+                self.profile.delivery.scope,
+                after_request,
+                request,
+            )?)
     }
 
     /// Consume a complete replay into the ORIGINAL redacted actor observation,
@@ -288,12 +322,18 @@ impl FileLearnedRecovery {
     /// observation. The consumed private machine and lock are dropped on either
     /// outcome. Full journals remain inspectable: no spare event or byte is needed.
     /// Callers must still independently authenticate access to the selected run.
-    pub fn finish_receipt(self, request: u64, finish_after: Option<u64>)
-        -> Result<Knowledge<ActorOutcome>, JournalError>
-    {
+    pub fn finish_receipt(
+        self,
+        request: u64,
+        finish_after: Option<u64>,
+    ) -> Result<Knowledge<ActorOutcome>, JournalError> {
         match finish_after {
-            None => { self.learned_text_stream_message_request(request)?; }
-            Some(after) => { self.learned_text_stream_finish_request(after, request)?; }
+            None => {
+                self.learned_text_stream_message_request(request)?;
+            }
+            Some(after) => {
+                self.learned_text_stream_finish_request(after, request)?;
+            }
         }
         let status = self.verified_guarded_machine()?.requests.status(request)?;
         if self.store.read(self.profile.delivery.limits.bytes)? != self.canonical {
@@ -320,16 +360,34 @@ impl FileLearnedRecovery {
     /// Repeated calls are not zero-event retries. For observation without any
     /// write use finish_receipt; for exhausted ordinary capacity use stopped
     /// recovery. Independent access authorization remains the caller's duty.
-    pub fn finish_reconciled_receipt<F>(self, request: u64, finish_after: Option<u64>, clock: F)
-        -> Result<Knowledge<ActorOutcome>, JournalError>
-    where F: FnOnce() -> crate::action::ElapsedTick {
+    pub fn finish_reconciled_receipt<F>(
+        self,
+        request: u64,
+        finish_after: Option<u64>,
+        clock: F,
+    ) -> Result<Knowledge<ActorOutcome>, JournalError>
+    where
+        F: FnOnce() -> crate::action::ElapsedTick,
+    {
         match finish_after {
-            None => { self.learned_text_stream_message_request(request)?; }
-            Some(after) => { self.learned_text_stream_finish_request(after, request)?; }
+            None => {
+                self.learned_text_stream_message_request(request)?;
+            }
+            Some(after) => {
+                self.learned_text_stream_finish_request(after, request)?;
+            }
         }
-        let Self { profile, store, events, machine, canonical, .. } = self;
+        let Self {
+            profile,
+            store,
+            events,
+            machine,
+            canonical,
+            ..
+        } = self;
         let recovered = FileOversight::finish_reconciled_history(
-            profile, store, events, machine, canonical, clock)?;
+            profile, store, events, machine, canonical, clock,
+        )?;
         // The retained book has no removal/reassignment operation. Reuse the
         // original live-poll projection only AFTER the replacement acknowledges.
         Ok(recovered.owner.request_status(request)?.actor_observation())
@@ -346,13 +404,20 @@ impl FileLearnedRecovery {
 
     // Fleet admission inspects this SAME locked image before event zero.
     // Only a fully checked wrapper may consume the later terminal handoff.
-    pub(in super::super::super) fn shutdown_history(&self)
-        -> (&FileOversightProfile, &[Event], &Path, usize)
-    {
-        (&self.profile, &self.events, self.store.identity(), self.canonical.len())
+    pub(in super::super::super) fn shutdown_history(
+        &self,
+    ) -> (&FileOversightProfile, &[Event], &Path, usize) {
+        (
+            &self.profile,
+            &self.events,
+            self.store.identity(),
+            self.canonical.len(),
+        )
     }
 
-    pub(in super::super::super) fn verified_guarded_machine(&self) -> Result<&Machine, JournalError> {
+    pub(in super::super::super) fn verified_guarded_machine(
+        &self,
+    ) -> Result<&Machine, JournalError> {
         match self.status {
             FileLearnedRecoveryStatus::Ready => Ok(&self.machine),
             FileLearnedRecoveryStatus::Failed(error) => Err(error.into()),

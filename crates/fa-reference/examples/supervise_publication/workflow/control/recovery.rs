@@ -2,7 +2,8 @@
 //! No live owner, reviewer role, effect clock or alternate replay escapes here.
 use super::{
     Control, Deadline, Duration, ElapsedTick, Instant, Rc, RefCell, ReviewStream, Service,
-    StopControlPhase, StopControlProgress, StopRecoveryApplication, UnixStream, debug, nonce, pause,
+    StopControlPhase, StopControlProgress, StopRecoveryApplication, UnixStream, debug, nonce,
+    pause,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::control::{
     FileRecoveryStop, StopRecoveryConnection,
@@ -19,9 +20,12 @@ impl RecoveryOutcome {
         let mut message = match &self.application.result {
             Ok(history) => format!(
                 "native admission Stop acknowledged at revision {}; recovery remains {:?}; startup terminated before live custody; no effect was resent",
-                history.snapshot().revision, self.application.receipt.status),
+                history.snapshot().revision,
+                self.application.receipt.status
+            ),
             Err(error) => format!(
-                "native recovery Stop completion is unconfirmed: {error:?}; startup terminated before live custody; no effect was resent"),
+                "native recovery Stop completion is unconfirmed: {error:?}; startup terminated before live custody; no effect was resent"
+            ),
         };
         if let Some(failure) = &self.failure {
             message.push_str("; ");
@@ -36,8 +40,11 @@ impl Control {
     /// verifies each event. Neither a silent peer nor a failed session can fall
     /// through into ordinary recovery or receive a replacement candidate quota.
     pub(in crate::workflow) fn recovery_pending_peer(&mut self) -> Result<bool, String> {
-        let Some(service) = &self.service else { return Ok(false); };
-        let mut service = service.try_borrow_mut()
+        let Some(service) = &self.service else {
+            return Ok(false);
+        };
+        let mut service = service
+            .try_borrow_mut()
             .map_err(|_| "stop transport is already being driven")?;
         if let Some(result) = &service.outcome {
             return Err(cached_terminal(result));
@@ -51,7 +58,11 @@ impl Control {
                 return Err(error);
             }
         };
-        if pending && service.pending_since.is_some_and(|started| started.elapsed() >= service.runtime) {
+        if pending
+            && service
+                .pending_since
+                .is_some_and(|started| started.elapsed() >= service.runtime)
+        {
             let error = "authenticated stop session timed out".to_owned();
             service.outcome = Some(Err(error.clone()));
             return Err(error);
@@ -60,8 +71,12 @@ impl Control {
     }
 
     pub(in crate::workflow) fn recovery_operation(&self) -> Result<u64, String> {
-        let service = self.service.as_ref().ok_or("no authenticated recovery Stop service")?
-            .try_borrow().map_err(|_| "stop transport is already being driven")?;
+        let service = self
+            .service
+            .as_ref()
+            .ok_or("no authenticated recovery Stop service")?
+            .try_borrow()
+            .map_err(|_| "stop transport is already being driven")?;
         if let Some(result) = &service.outcome {
             return Err(cached_terminal(result));
         }
@@ -74,12 +89,23 @@ impl Control {
     /// Only a sealed native target and the retained verified socket enter this
     /// path. Transport errors retain any native application; they never restart
     /// the original cursor, run a live finalizer or replace the checked socket.
-    pub(in crate::workflow) fn stop_recovery<F>(&mut self, target: FileRecoveryStop,
-        deadline: &Deadline, time: &mut F) -> Result<RecoveryOutcome, String>
-    where F: FnMut() -> ElapsedTick {
-        let service = Rc::clone(self.service.as_ref().ok_or("no authenticated recovery Stop service")?);
+    pub(in crate::workflow) fn stop_recovery<F>(
+        &mut self,
+        target: FileRecoveryStop,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<RecoveryOutcome, String>
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let service = Rc::clone(
+            self.service
+                .as_ref()
+                .ok_or("no authenticated recovery Stop service")?,
+        );
         let (mut connection, session) = {
-            let mut service = service.try_borrow_mut()
+            let mut service = service
+                .try_borrow_mut()
                 .map_err(|_| "stop transport is already being driven")?;
             if let Some(result) = &service.outcome {
                 return Err(cached_terminal(result));
@@ -104,7 +130,9 @@ impl Control {
             // Preserve the returned immutable evidence even if an unexpected
             // temporary borrow prevented caching it immediately after step().
             if service.recovery_application.is_none() {
-                service.recovery_application = result.as_ref().ok()
+                service.recovery_application = result
+                    .as_ref()
+                    .ok()
                     .map(|outcome| outcome.application.clone());
             }
             service.outcome = Some(Err(terminal));
@@ -114,7 +142,12 @@ impl Control {
 
     #[cfg(test)]
     pub(in crate::workflow) fn recovery_application(&self) -> Option<StopRecoveryApplication> {
-        self.service.as_ref()?.try_borrow().ok()?.recovery_application.clone()
+        self.service
+            .as_ref()?
+            .try_borrow()
+            .ok()?
+            .recovery_application
+            .clone()
     }
 }
 
@@ -142,29 +175,43 @@ impl Session {
 }
 
 impl Service {
-    fn prepare_recovery_stop(&mut self, target: FileRecoveryStop)
-        -> Result<(StopRecoveryConnection<UnixStream>, Session), String>
-    {
+    fn prepare_recovery_stop(
+        &mut self,
+        target: FileRecoveryStop,
+    ) -> Result<(StopRecoveryConnection<UnixStream>, Session), String> {
         if target.request().operation != self.operation {
             return Err("recovery Stop operation differs from the admitted endpoint".into());
         }
         let session = Session {
-            started: self.pending_since.ok_or("missing original recovery Stop session")?,
-            runtime: self.runtime, cleanup: self.cleanup, poll_ms: self.poll_ms,
+            started: self
+                .pending_since
+                .ok_or("missing original recovery Stop session")?,
+            runtime: self.runtime,
+            cleanup: self.cleanup,
+            poll_ms: self.poll_ms,
         };
         session.check()?;
         let verified = match self.pending.take() {
             Some(ReviewStream::Checked(socket)) => socket,
             _ => return Err("unchecked recovery Stop connection refused".into()),
         };
-        let connection = verified.into_recovery_stop_connection(target, nonce()?).map_err(debug)?;
+        let connection = verified
+            .into_recovery_stop_connection(target, nonce()?)
+            .map_err(debug)?;
         Ok((connection, session))
     }
 }
 
-fn exchange<F>(service: &Rc<RefCell<Service>>, connection: &mut StopRecoveryConnection<UnixStream>,
-    session: Session, deadline: &Deadline, time: &mut F) -> Result<RecoveryOutcome, String>
-where F: FnMut() -> ElapsedTick {
+fn exchange<F>(
+    service: &Rc<RefCell<Service>>,
+    connection: &mut StopRecoveryConnection<UnixStream>,
+    session: Session,
+    deadline: &Deadline,
+    time: &mut F,
+) -> Result<RecoveryOutcome, String>
+where
+    F: FnMut() -> ElapsedTick,
+{
     let mut failures = Vec::new();
     let (application, cleanup_started) = loop {
         deadline.check(time())?;
@@ -201,8 +248,10 @@ where F: FnMut() -> ElapsedTick {
     }
     // Only the original bounded cleanup allowance drains the immutable reply.
     // No startup/session budget is renewed and no effect-clock callback runs.
-    while !matches!(connection.phase(), StopControlPhase::Complete | StopControlPhase::Failed)
-        && cleanup_started.elapsed() < session.cleanup
+    while !matches!(
+        connection.phase(),
+        StopControlPhase::Complete | StopControlPhase::Failed
+    ) && cleanup_started.elapsed() < session.cleanup
     {
         match connection.step() {
             Ok(StopControlProgress::Complete) => break,
@@ -210,7 +259,9 @@ where F: FnMut() -> ElapsedTick {
                 failures.push("duplicate native recovery Stop application".into());
                 break;
             }
-            Ok(StopControlProgress::Progress | StopControlProgress::Blocked) => pause(session.poll_ms),
+            Ok(StopControlProgress::Progress | StopControlProgress::Blocked) => {
+                pause(session.poll_ms)
+            }
             Err(error) => {
                 failures.push(format!("native Stop reply failed: {error:?}"));
                 break;
@@ -220,6 +271,12 @@ where F: FnMut() -> ElapsedTick {
     if connection.phase() != StopControlPhase::Complete {
         failures.push("Stop reply delivery is unconfirmed".into());
     }
-    Ok(RecoveryOutcome { application,
-        failure: if failures.is_empty() { None } else { Some(failures.join("; ")) } })
+    Ok(RecoveryOutcome {
+        application,
+        failure: if failures.is_empty() {
+            None
+        } else {
+            Some(failures.join("; "))
+        },
+    })
 }

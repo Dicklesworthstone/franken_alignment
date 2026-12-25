@@ -6,16 +6,18 @@
 #![forbid(unsafe_code)]
 #[path = "mediated_learned_recovery/support.rs"]
 mod custody;
-use custody::{graph, protocol, assessment, certify, replacement, update, fresh_identity, snapshot};
+use custody::{
+    assessment, certify, fresh_identity, graph, protocol, replacement, snapshot, update,
+};
 #[path = "mediated_predictive_learned_recovery/native_fixture.rs"]
 mod native_fixture;
 #[path = "support/learned_text_model.rs"]
 #[allow(dead_code)]
 mod numerical;
-#[path = "mediated_predictive_learned_recovery/support.rs"]
-mod support;
 #[path = "mediated_predictive_learned_recovery/stream_control.rs"]
 mod stream_control;
+#[path = "mediated_predictive_learned_recovery/support.rs"]
+mod support;
 use support::*;
 
 use fa_reference::action::consequence::activation::{

@@ -1,6 +1,6 @@
 //! One immutable projection of the ORIGINAL lifetime forecast and local stop.
-use super::{JournalError, Machine};
 use super::super::super::consistency::FileConsistencySnapshot;
+use super::{JournalError, Machine};
 use crate::Error;
 use crate::action::consequence::oversight::consistency::{
     ConsistencyEventDomain, ConsistencyStopIncident, ConsistencyStopPolicy,
@@ -35,16 +35,18 @@ pub struct FileSituationForecast {
 }
 
 impl FileSituationForecast {
-    pub(super) fn capture(machine: &Machine, revision: u64)
-        -> Result<Option<Self>, JournalError>
-    {
+    pub(super) fn capture(machine: &Machine, revision: u64) -> Result<Option<Self>, JournalError> {
         if machine.consistency.is_none() {
             return Ok(None);
         }
-        let (prediction_jobs, max_predictions) = machine.broker.consistency_prediction_allowance()?;
+        let (prediction_jobs, max_predictions) =
+            machine.broker.consistency_prediction_allowance()?;
         Ok(Some(Self {
             consistency: machine.consistency_snapshot(revision)?,
-            event_domain: machine.broker.consistency_event_domain().ok_or(Error::Incomplete)?,
+            event_domain: machine
+                .broker
+                .consistency_event_domain()
+                .ok_or(Error::Incomplete)?,
             prediction_jobs,
             max_predictions,
             pending_request: machine.consistency_request.map(|(request, _)| request),

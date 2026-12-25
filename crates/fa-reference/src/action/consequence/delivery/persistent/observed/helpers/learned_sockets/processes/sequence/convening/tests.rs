@@ -28,7 +28,10 @@ mod fixture;
 use fixture::{Directory, config, owner, profile, propose, snapshot, step};
 
 fn path(root: &Directory, round: u64, member: &str) -> PathBuf {
-    root.store().parent().unwrap().join(format!("{round}-{member}"))
+    root.store()
+        .parent()
+        .unwrap()
+        .join(format!("{round}-{member}"))
 }
 
 fn program(directory: &Path, mode: &str) -> HelperProgram {
@@ -41,10 +44,7 @@ fn program(directory: &Path, mode: &str) -> HelperProgram {
             OsString::from(format!("{module}::process_worker")),
             OsString::from("--nocapture"),
         ],
-        BTreeMap::from([(
-            OsString::from("FA_HELD_PROCESS_TEST"),
-            OsString::from(mode),
-        )]),
+        BTreeMap::from([(OsString::from("FA_HELD_PROCESS_TEST"), OsString::from(mode))]),
     )
     .unwrap()
 }
@@ -68,13 +68,23 @@ fn process_worker() {
             assert_eq!(&payload[..8], b"FASIDE\0\x01");
             std::fs::write("observed", payload).unwrap();
             client
-                .respond(if mode == "hold" { Verdict::Hold } else { Verdict::Allow }, &[11; 32])
+                .respond(
+                    if mode == "hold" {
+                        Verdict::Hold
+                    } else {
+                        Verdict::Allow
+                    },
+                    &[11; 32],
+                )
                 .unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
             return;
         }
-        assert!(Instant::now() < deadline, "child exceeded its protocol fixture limit");
+        assert!(
+            Instant::now() < deadline,
+            "child exceeded its protocol fixture limit"
+        );
         std::thread::sleep(Duration::from_millis(1));
     }
 }
@@ -135,7 +145,10 @@ fn setup(first_holds: bool) -> (Directory, FileOversight, FileLearnedProcessRevi
 fn until(mut condition: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while !condition() {
-        assert!(Instant::now() < deadline, "original process fixture did not settle");
+        assert!(
+            Instant::now() < deadline,
+            "original process fixture did not settle"
+        );
         std::thread::sleep(Duration::from_millis(1));
     }
 }
@@ -145,7 +158,8 @@ fn finish(host: &mut FileOversight, run: &mut FileLearnedProcessReview) {
         if run.status() != LearnedProcessStatus::Running {
             return true;
         }
-        run.advance(host, run.revision(), ElapsedTick(1), snapshot()).unwrap();
+        run.advance(host, run.revision(), ElapsedTick(1), snapshot())
+            .unwrap();
         false
     });
     assert_eq!(run.status(), LearnedProcessStatus::Finished);
@@ -166,13 +180,25 @@ fn assert_unstarted(root: &Directory, run: &FileLearnedProcessReview) {
 fn held_fixed_process_successor_preserves_original_input_work_and_effect_keys() {
     let (root, mut host, mut run) = setup(true);
     finish(&mut host, &mut run);
-    assert_eq!(host.inspect().control.decisions[&1], Consequence::HoldEffect);
+    assert_eq!(
+        host.inspect().control.decisions[&1],
+        Consequence::HoldEffect
+    );
     assert_unstarted(&root, &run);
     let original_input = run.input().clone();
-    let generation = host.learned_generation_inspection().unwrap().numerical.actor_revision;
+    let generation = host
+        .learned_generation_inspection()
+        .unwrap()
+        .numerical
+        .actor_revision;
     let polls = run.polls();
     assert_eq!(run.admitted_starts(), 4);
-    assert_eq!(run.check_held_successor(&host, ElapsedTick(1)).unwrap().round, 102);
+    assert_eq!(
+        run.check_held_successor(&host, ElapsedTick(1))
+            .unwrap()
+            .round,
+        102
+    );
 
     let revision = run.revision();
     assert_eq!(
@@ -183,7 +209,10 @@ fn held_fixed_process_successor_preserves_original_input_work_and_effect_keys() 
     assert_eq!(run.admitted_starts(), 4);
     assert_eq!(run.history().len(), 1);
     assert_eq!(run.input(), &original_input);
-    assert_eq!(run.records()[&102].admission, Some(HelperRoundAdmission::Committed));
+    assert_eq!(
+        run.records()[&102].admission,
+        Some(HelperRoundAdmission::Committed)
+    );
     for status in run.records()[&101].processes.values() {
         assert!(status.exit.is_some());
     }
@@ -191,7 +220,13 @@ fn held_fixed_process_successor_preserves_original_input_work_and_effect_keys() 
     assert_eq!(run.history().len(), 2);
     assert_eq!(host.inspect().control.decisions[&1], Consequence::Continue);
     assert_eq!(run.input(), &original_input);
-    assert_eq!(host.learned_generation_inspection().unwrap().numerical.actor_revision, generation);
+    assert_eq!(
+        host.learned_generation_inspection()
+            .unwrap()
+            .numerical
+            .actor_revision,
+        generation
+    );
     assert_eq!(host.inspect().executions, 0);
     assert_eq!(host.inspect().control.ledger.available, 100);
     for member in ["alpha", "beta"] {
@@ -215,8 +250,12 @@ fn continue_and_stale_source_cannot_reuse_a_finished_process_slot() {
         }
         let polls = run.polls();
         let revision = run.revision();
-        assert!(run.convene_held_with_clock(&mut host, revision, snapshot(),
-            || panic!("ineligible completed review must not acquire a clock")).is_err());
+        assert!(
+            run.convene_held_with_clock(&mut host, revision, snapshot(), || panic!(
+                "ineligible completed review must not acquire a clock"
+            ))
+            .is_err()
+        );
         assert_unstarted(&root, &run);
         assert_eq!(run.polls(), polls);
         assert_eq!(host.inspect().executions, 0);
@@ -235,7 +274,9 @@ fn fixed_window_exhausted_polls_and_unknown_startup_never_refresh_old_custody() 
         let (root, mut host, mut run) = setup(true);
         finish(&mut host, &mut run);
         match case {
-            0 => { host.observe_time(host.revision(), ElapsedTick(40)).unwrap(); }
+            0 => {
+                host.observe_time(host.revision(), ElapsedTick(40)).unwrap();
+            }
             // Private causal injections model exhaustion and lost startup
             // custody after the real positive Hold protocol above.
             1 => run.polls = run.schedule.polls,
@@ -243,14 +284,21 @@ fn fixed_window_exhausted_polls_and_unknown_startup_never_refresh_old_custody() 
             _ => unreachable!(),
         }
         let revision = run.revision();
-        assert!(run.convene_held_with_clock(&mut host, revision, snapshot(),
-            || panic!("ineligible fixed slot must not acquire a clock")).is_err());
+        assert!(
+            run.convene_held_with_clock(&mut host, revision, snapshot(), || panic!(
+                "ineligible fixed slot must not acquire a clock"
+            ))
+            .is_err()
+        );
         assert_unstarted(&root, &run);
         assert!(run.has_held_successor_custody());
         run.cancel(run.revision()).unwrap();
         assert_eq!(run.status(), LearnedProcessStatus::Cancelled);
         assert!(run.programs.is_empty());
-        assert_eq!(run.unresolved_startup(), if case == 2 { Some(102) } else { None });
+        assert_eq!(
+            run.unresolved_startup(),
+            if case == 2 { Some(102) } else { None }
+        );
         assert_eq!(run.all_reaped(), case != 2);
         assert_eq!(host.inspect().executions, 0);
     }
@@ -276,7 +324,10 @@ fn held_successor_post_launch_clock_failure_retains_real_children_and_consumed_r
     assert_eq!(run.polls(), polls + 1);
     assert_eq!(run.admitted_starts(), 4);
     assert_eq!(run.history().len(), 1);
-    assert_eq!(run.records()[&102].admission, Some(HelperRoundAdmission::Committed));
+    assert_eq!(
+        run.records()[&102].admission,
+        Some(HelperRoundAdmission::Committed)
+    );
     assert_eq!(run.records()[&102].processes.len(), 2);
     assert!(run.programs.is_empty());
     until(|| {

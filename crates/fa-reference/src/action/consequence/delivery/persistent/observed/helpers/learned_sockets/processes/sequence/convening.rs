@@ -73,7 +73,8 @@ impl FileLearnedProcessReview {
         let next = self.held_successor_round().ok_or(Error::WrongState)?;
         let current = self.active.as_ref().ok_or(Error::Incomplete)?;
         let sidecar = &current.round.sidecar;
-        host.machine.check_native_learned_convening(sidecar.attempt())?;
+        host.machine
+            .check_native_learned_convening(sidecar.attempt())?;
         let state = host.inspect();
         if state.stop.is_some()
             || state.control.suspended
@@ -83,8 +84,10 @@ impl FileLearnedProcessReview {
         {
             return Err(Error::WrongState.into());
         }
-        let Some(FileLearnedSidecarFinish::Applied { receipt: Ok(receipt), .. }) =
-            self.history.last()
+        let Some(FileLearnedSidecarFinish::Applied {
+            receipt: Ok(receipt),
+            ..
+        }) = self.history.last()
         else {
             return Err(Error::WrongState.into());
         };
@@ -128,7 +131,9 @@ impl FileLearnedProcessReview {
     /// all prior starts, polls, disclosure and records remain cumulative.
     /// Source/time checks run again before Begin and the original launcher keeps
     /// its post-launch clock check and partial-child cleanup custody.
-    pub(in crate::action::consequence::delivery::persistent::observed) fn convene_held_with_clock<F>(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn convene_held_with_clock<
+        F,
+    >(
         &mut self,
         host: &mut FileOversight,
         revision: u64,
@@ -147,7 +152,12 @@ impl FileLearnedProcessReview {
         if !snapshot.complete {
             return Err(Error::Incomplete.into());
         }
-        let recorded = host.inspect().control.ledger.elapsed.ok_or(Error::Incomplete)?;
+        let recorded = host
+            .inspect()
+            .control
+            .ledger
+            .elapsed
+            .ok_or(Error::Incomplete)?;
         self.check_held_successor(host, recorded)?;
         self.revision = self.revision.checked_add(1).ok_or(Error::Overflow)?;
         let mut operation = ReviewOperation {
@@ -163,10 +173,16 @@ impl FileLearnedProcessReview {
                 host.observe_time(host.revision(), now)?;
             }
             operation.owner.check_held_successor(host, now)?;
-            operation.owner.polls = operation.owner.polls.checked_add(1).ok_or(Error::Overflow)?;
+            operation.owner.polls = operation
+                .owner
+                .polls
+                .checked_add(1)
+                .ok_or(Error::Overflow)?;
             operation.owner.status = LearnedProcessStatus::Failed;
             operation.owner.failure = Some(Error::Incomplete.into());
-            let status = operation.owner.start_successor(host, now, snapshot, &mut clock)?;
+            let status = operation
+                .owner
+                .start_successor(host, now, snapshot, &mut clock)?;
             if status != LearnedProcessStatus::Running {
                 return Err(Error::Incomplete.into());
             }

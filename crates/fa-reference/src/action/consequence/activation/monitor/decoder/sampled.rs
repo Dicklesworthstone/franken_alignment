@@ -113,8 +113,13 @@ impl MonitoredSampledDecoder {
             return Err(Error::Binding);
         }
         let sampler = Sampler::seeded(sampling.policy, sampling.stream, sampling.seed)?;
-        let monitored = MonitoredDecoder::new(model, stream, generation, monitors, monitoring_budget)?;
-        Ok(Self { monitored, sampler, verdict_grammar: None })
+        let monitored =
+            MonitoredDecoder::new(model, stream, generation, monitors, monitoring_budget)?;
+        Ok(Self {
+            monitored,
+            sampler,
+            verdict_grammar: None,
+        })
     }
 
     pub fn profile(&self) -> &DecoderProfile {
@@ -180,14 +185,29 @@ impl MonitoredSampledDecoder {
             Some(grammar) => staged.sample_allowed(logits, budget.sampling, grammar.allowed()?)?,
             None => staged.sample(logits, budget.sampling)?,
         };
-        let next = self.verdict_grammar.as_ref().map(|grammar| grammar.next(choice.token)).transpose()?;
-        let Self { monitored, sampler, verdict_grammar } = self;
-        let result = monitored.advance_with_commit(expected_position, choice.token, budget.decoder, || {
-            // Called immediately after the SAME decoder's numeric commit, before
-            // any fallible monitoring or evidence publication. No reroll on hold.
-            *sampler = staged;
-            if let (Some(grammar), Some(next)) = (verdict_grammar, next) { grammar.commit(next); }
-        })?;
+        let next = self
+            .verdict_grammar
+            .as_ref()
+            .map(|grammar| grammar.next(choice.token))
+            .transpose()?;
+        let Self {
+            monitored,
+            sampler,
+            verdict_grammar,
+        } = self;
+        let result = monitored.advance_with_commit(
+            expected_position,
+            choice.token,
+            budget.decoder,
+            || {
+                // Called immediately after the SAME decoder's numeric commit, before
+                // any fallible monitoring or evidence publication. No reroll on hold.
+                *sampler = staged;
+                if let (Some(grammar), Some(next)) = (verdict_grammar, next) {
+                    grammar.commit(next);
+                }
+            },
+        )?;
         Ok(match result {
             MonitoredStep::Released(reviewed) => {
                 MonitoredSampledStep::Released(ReviewedSampledStep { reviewed, choice })

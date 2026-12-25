@@ -1,26 +1,26 @@
 //! Original learned replay, complete guard inventory and receipt-only settlement.
 #[path = "recovery/cooperative.rs"]
 mod cooperative;
-#[path = "recovery/readonly.rs"]
-pub(super) mod readonly;
-#[path = "recovery/diagnosis.rs"]
-pub(super) mod diagnosis;
-#[path = "recovery/policy_replay.rs"]
-pub(super) mod policy_replay;
-#[path = "recovery/policy_promotion.rs"]
-pub(super) mod policy_promotion;
 #[path = "recovery/credential.rs"]
 pub(super) mod credential;
-#[path = "recovery/selected.rs"]
-mod selected;
-#[path = "recovery/terminal.rs"]
-mod terminal;
+#[path = "recovery/diagnosis.rs"]
+pub(super) mod diagnosis;
 #[path = "recovery/live.rs"]
 mod live;
-#[path = "recovery/stream_reset.rs"]
-pub(super) mod stream_reset;
+#[path = "recovery/policy_promotion.rs"]
+pub(super) mod policy_promotion;
+#[path = "recovery/policy_replay.rs"]
+pub(super) mod policy_replay;
+#[path = "recovery/readonly.rs"]
+pub(super) mod readonly;
+#[path = "recovery/selected.rs"]
+mod selected;
 #[path = "recovery/stream_checkpoint.rs"]
 pub(super) mod stream_checkpoint;
+#[path = "recovery/stream_reset.rs"]
+pub(super) mod stream_reset;
+#[path = "recovery/terminal.rs"]
+mod terminal;
 use super::{
     ActorWire, Command, Config, Control, Deadline, Duration, ElapsedTick, FileHumanReviewer,
     FileLearnedTextStreamActorPort, FileOversight, FileSupervisedDriver, Instant,
@@ -92,24 +92,40 @@ pub(super) fn create_selected(config: &Config, loaded: &Loaded) -> Result<Custod
 
 /// Keep the original first-image governor only for an explicitly governed new
 /// resident run. No getter, late Enable, reopen or saved approval supplies it.
-pub(super) fn create_governed(config: &Config, loaded: &Loaded)
-    -> Result<GovernedCustody, String>
-{
+pub(super) fn create_governed(config: &Config, loaded: &Loaded) -> Result<GovernedCustody, String> {
     check_governed_creation(config, loaded)?;
     if loaded.topology.is_some() {
-        return Err("mediated learned governance requires original topology startup custody".into());
+        return Err(
+            "mediated learned governance requires original topology startup custody".into(),
+        );
     }
     let (custody, governor) = create_guarded_roles(config, loaded)?;
-    Ok((custody, governor.ok_or("original learned bootstrap did not provision the selected governor")?))
+    Ok((
+        custody,
+        governor.ok_or("original learned bootstrap did not provision the selected governor")?,
+    ))
 }
 
 /// Direct service callers must present the identical policy-domain contract.
-pub(super) fn check_governed_prediction(loaded: &Loaded, config: Option<&Config>) -> Result<(), String> {
-    let predictor = loaded.generation.required_pre_output_forecast().or_else(||
-        loaded.generation.required_owned_pre_output_forecast().map(|owned| owned.consistency()));
+pub(super) fn check_governed_prediction(
+    loaded: &Loaded,
+    config: Option<&Config>,
+) -> Result<(), String> {
+    let predictor = loaded
+        .generation
+        .required_pre_output_forecast()
+        .or_else(|| {
+            loaded
+                .generation
+                .required_owned_pre_output_forecast()
+                .map(|owned| owned.consistency())
+        });
     if let Some(predictor) = predictor {
-        super::recipe::check_governed_predictor(predictor, Some(&loaded.expected_policy),
-            config.map(|config| &config.profile.delivery.policy))?;
+        super::recipe::check_governed_predictor(
+            predictor,
+            Some(&loaded.expected_policy),
+            config.map(|config| &config.profile.delivery.policy),
+        )?;
     }
     Ok(())
 }
@@ -123,7 +139,10 @@ pub(super) fn check_governed_creation(config: &Config, loaded: &Loaded) -> Resul
     super::credential::check_creation(loaded)?;
     if loaded.creation_campaigns.is_none()
         || loaded.recovery_anchor.is_some()
-        || matches!(loaded.topology.as_ref(), Some(super::topology::Selection::Recover { .. }))
+        || matches!(
+            loaded.topology.as_ref(),
+            Some(super::topology::Selection::Recover { .. })
+        )
     {
         return Err("live learned governor requires a new campaign owner".into());
     }
@@ -136,9 +155,10 @@ fn create_with_guards(config: &Config, loaded: &Loaded) -> Result<Custody, Strin
     create_guarded_roles(config, loaded).map(|(custody, _)| custody)
 }
 
-fn create_guarded_roles(config: &Config, loaded: &Loaded)
-    -> Result<(Custody, Option<FilePolicyGovernor>), String>
-{
+fn create_guarded_roles(
+    config: &Config,
+    loaded: &Loaded,
+) -> Result<(Custody, Option<FilePolicyGovernor>), String> {
     if let Some(prediction) = loaded.generation.required_pre_output_forecast() {
         create_with_raw_guards(config, loaded, prediction)
     } else if let Some(prediction) = loaded.generation.required_owned_pre_output_forecast() {
@@ -171,12 +191,15 @@ fn create_with_raw_guards(
         reserve,
     )
     .map_err(debug)?;
-    Ok(((
-        host,
-        roles.oversight.human,
-        Some(roles.consistency_observer),
-        roles.oversight.identity_observer,
-    ), roles.oversight.policy_governor))
+    Ok((
+        (
+            host,
+            roles.oversight.human,
+            Some(roles.consistency_observer),
+            roles.oversight.identity_observer,
+        ),
+        roles.oversight.policy_governor,
+    ))
 }
 
 #[inline(never)]
@@ -200,16 +223,22 @@ fn create_with_owned_guards(
             reserve,
         )
         .map_err(debug)?;
-    Ok(((
-        host,
-        roles.oversight.human,
-        Some(roles.consistency_observer),
-        roles.oversight.identity_observer,
-    ), roles.oversight.policy_governor))
+    Ok((
+        (
+            host,
+            roles.oversight.human,
+            Some(roles.consistency_observer),
+            roles.oversight.identity_observer,
+        ),
+        roles.oversight.policy_governor,
+    ))
 }
 
 #[inline(never)]
-fn create_with_plain_guards(config: &Config, loaded: &Loaded) -> Result<(Custody, Option<FilePolicyGovernor>), String> {
+fn create_with_plain_guards(
+    config: &Config,
+    loaded: &Loaded,
+) -> Result<(Custody, Option<FilePolicyGovernor>), String> {
     let guards = requirements(config, loaded).guards;
     let reserve = RecoveryReserve::terminal();
     let registration = super::credential::registration(loaded)?;
@@ -222,7 +251,10 @@ fn create_with_plain_guards(config: &Config, loaded: &Loaded) -> Result<(Custody
         reserve,
     )
     .map_err(debug)?;
-    Ok(((host, roles.human, None, roles.identity_observer), roles.policy_governor))
+    Ok((
+        (host, roles.human, None, roles.identity_observer),
+        roles.policy_governor,
+    ))
 }
 pub(super) fn create(
     config: &Config,
@@ -317,7 +349,9 @@ where
     F: FnMut() -> ElapsedTick,
 {
     if loaded.topology.is_some() {
-        return Err("mediated learned governance requires original topology recovery custody".into());
+        return Err(
+            "mediated learned governance requires original topology recovery custody".into(),
+        );
     }
     live::open_governed(config, loaded, control, deadline, time)
         .map(|((custody, _), governor)| (custody, governor))
@@ -355,10 +389,14 @@ pub(super) fn check_governed_recovery(loaded: &Loaded) -> Result<(), String> {
         let super::topology::Selection::Recover { history, .. } = selected else {
             return Err("governed learned recovery cannot install a creation topology".into());
         };
-        let saved = history.checkpoint()
+        let saved = history
+            .checkpoint()
             .ok_or("governed learned topology recovery requires an exact v2 source checkpoint")?;
         if Some(saved.history_anchor()) != loaded.recovery_anchor.as_ref() {
-            return Err("governed learned source checkpoint and history anchor describe different cuts".into());
+            return Err(
+                "governed learned source checkpoint and history anchor describe different cuts"
+                    .into(),
+            );
         }
     }
     Ok(())
@@ -442,7 +480,13 @@ where
     F: FnMut() -> ElapsedTick,
 {
     live::complete_stream_reset(
-        config, loaded, intent, first_incident_sequence, control, deadline, time,
+        config,
+        loaded,
+        intent,
+        first_incident_sequence,
+        control,
+        deadline,
+        time,
     )
 }
 
@@ -543,7 +587,11 @@ pub(super) fn open_selected_credential_with_checkpoints(
     let recovery = ready_selected_with_checkpoints(config, loaded, checkpoint)?;
     let (current, retry) = recovery.credential_preflight(request).map_err(debug)?;
     let (host, _human, _consistency, _identity) = recovery.finish().map_err(debug)?;
-    Ok(super::credential_lifecycle::Recovered { host, current, retry })
+    Ok(super::credential_lifecycle::Recovered {
+        host,
+        current,
+        retry,
+    })
 }
 
 /// Abandonment retains the sealed native cursor through the same event quantum
@@ -553,7 +601,7 @@ pub(super) fn abandon_selected_with_checkpoints(
     loaded: &Loaded,
     request: fa_reference::action::consequence::delivery::persistent::abandonment::FileAbandonRequest,
     checkpoint: &mut impl FnMut(Option<Progress>) -> Result<(), String>,
-) -> Result<fa_reference::action::consequence::delivery::persistent::observed::guarded::recovery::FileAbandonedHistory, String> {
+) -> Result<fa_reference::action::consequence::delivery::persistent::observed::guarded::recovery::FileAbandonedHistory, String>{
     checkpoint(None)?;
     let recovery = selected::AbandonmentCursor::begin(config, loaded)?;
     finish_replay(

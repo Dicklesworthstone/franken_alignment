@@ -14,7 +14,9 @@ pub(super) fn preflight(
     mode: Mode,
     deadline: ElapsedTick,
 ) -> Result<Option<FileDecoderStreamCheckpoint>, String> {
-    if !mode.is_recovery() || mode.after() == Some(0) || mode.reset() == Some(0)
+    if !mode.is_recovery()
+        || mode.after() == Some(0)
+        || mode.reset() == Some(0)
         || entries.is_empty()
     {
         return Err(
@@ -100,7 +102,7 @@ pub(super) fn preflight(
             return live_reset::prepare(host, &first.actor, &first.inputs, checkpoint).map(Some);
         }
         (Mode::ContinueGeneration | Mode::AfterStreamReset(_), Release::Finish)
-            | (Mode::Create, _) => {
+        | (Mode::Create, _) => {
             return Err(
                 "native sequence continuation must begin with its original Message generation"
                     .into(),

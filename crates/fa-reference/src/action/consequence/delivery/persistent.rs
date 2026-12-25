@@ -5,8 +5,8 @@
 //! No imported event can send a network request or operate another filesystem
 //! endpoint. Storage and ballot authenticity remain operator assumptions.
 
-mod codec;
 pub mod abandonment;
+mod codec;
 pub use abandonment::{FileAbandonReceipt, FileAbandonRequest};
 pub mod credibility;
 pub mod recovery_capacity;

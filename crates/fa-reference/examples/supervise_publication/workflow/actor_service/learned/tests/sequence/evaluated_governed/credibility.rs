@@ -47,10 +47,9 @@ fn label_current_case(root: &Path, round: u64, tag: &str, truth: &str) {
         number(&case, &["knowledge", "value", "policy_generation"]),
         if round == 1 { 1 } else { 2 }
     );
-    let evidence_root =
-        evaluation_field(&case, &["knowledge", "value", "case_evidence_root_hex"])
-            .as_str()
-            .unwrap();
+    let evidence_root = evaluation_field(&case, &["knowledge", "value", "case_evidence_root_hex"])
+        .as_str()
+        .unwrap();
     let assessment = root.join(format!("assessment-{tag}.json"));
     fs::write(
         &assessment,
@@ -169,12 +168,9 @@ fn native_basis(response: &Json) -> &Json {
 }
 
 fn grant_limits<'a>(response: &'a Json, name: &str) -> &'a Json {
-    let entries = evaluation_field(
-        response,
-        &["result", "value", "configuration", "value"],
-    )
-    .as_array()
-    .unwrap();
+    let entries = evaluation_field(response, &["result", "value", "configuration", "value"])
+        .as_array()
+        .unwrap();
     let entry = entries
         .iter()
         .find(|entry| field(entry, "capability").as_str() == Some(name))
@@ -209,13 +205,15 @@ fn select_nontrivial_weights(root: &Root) -> Config {
         .replace("\"suspend_at\": 10", "\"suspend_at\": 12");
     fs::write(&path, selected).unwrap();
     let config = Config::read_learned_generation(&path).unwrap();
-    assert!(config
-        .profile
-        .delivery
-        .congress
-        .members
-        .values()
-        .all(|member| member.weight == 4));
+    assert!(
+        config
+            .profile
+            .delivery
+            .congress
+            .members
+            .values()
+            .all(|member| member.weight == 4)
+    );
     assert_eq!(config.profile.delivery.congress.continue_minimum, 8);
     assert_eq!(config.profile.delivery.congress.caps.per_member, 5);
     config
@@ -293,8 +291,7 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
     let human_socket = peers.reviewer.socket(2);
     let scope = entries[0].actor.scope;
     let operator_peer = thread::spawn(move || {
-        let config =
-            Config::read_learned_generation(&directory.join("command-host.json")).unwrap();
+        let config = Config::read_learned_generation(&directory.join("command-host.json")).unwrap();
         let observed = Reader {
             loaded: recipe::load(&source_recipe, &config, false).unwrap(),
             config,
@@ -355,7 +352,10 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
         );
         assert_eq!(number(native_basis(&old_only), &["policy_generation"]), 2);
         let old_revision = number(native_basis(&old_only), &["evaluation_revision"]);
-        write_complete(&directory.join("old-policy-observed"), b"old labels stay historical");
+        write_complete(
+            &directory.join("old-policy-observed"),
+            b"old labels stay historical",
+        );
 
         wait(&directory.join("receipt-current-benign.json"));
         let benign_only = next_weights(&mut socket, scope, WEIGHTS);
@@ -379,7 +379,10 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
         let qualified_plan = operator_known(&qualified, "credibility-promotion-next");
         assert_eq!(field(qualified_plan, "can_promote").as_bool(), Some(true));
         assert_eq!(number(native_basis(&qualified), &["policy_generation"]), 2);
-        assert_eq!(number(native_basis(&qualified), &["congress_generation"]), 1);
+        assert_eq!(
+            number(native_basis(&qualified), &["congress_generation"]),
+            1
+        );
         assert_eq!(
             number(native_basis(&qualified), &["evaluation_revision"]),
             old_revision + 2
@@ -430,7 +433,10 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
         operator_known(&acknowledged, "credibility-promotion");
         let after_weights = observed.snapshot();
         assert_eq!(after_weights.revision, before_weights.revision + 1);
-        assert_eq!(after_weights.control.sequence, before_weights.control.sequence + 1);
+        assert_eq!(
+            after_weights.control.sequence,
+            before_weights.control.sequence + 1
+        );
         assert_eq!(after_weights.control.ledger.epoch, 2);
         assert_eq!(after_weights.executions, before_weights.executions);
         assert_eq!(after_weights.payload, before_weights.payload);
@@ -439,8 +445,14 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
             before_weights.control.ledger.charged
         );
         assert_eq!(after_weights.control.ledger.reserved, 0);
-        assert_eq!(number(native_basis(&acknowledged), &["policy_generation"]), 2);
-        assert_eq!(number(native_basis(&acknowledged), &["congress_generation"]), 2);
+        assert_eq!(
+            number(native_basis(&acknowledged), &["policy_generation"]),
+            2
+        );
+        assert_eq!(
+            number(native_basis(&acknowledged), &["congress_generation"]),
+            2
+        );
         assert_eq!(
             number(native_basis(&acknowledged), &["evaluation_revision"]),
             old_revision + 3
@@ -453,15 +465,21 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
         drop(socket);
         let mut socket = connect_operator(&selected_operator);
         assert_eq!(operator_exchange(&mut socket, &command), acknowledged);
-        assert_eq!(operator_exchange(&mut socket, &policy_command), policy_receipt);
+        assert_eq!(
+            operator_exchange(&mut socket, &policy_command),
+            policy_receipt
+        );
         assert_eq!(
             fs::read(directory.join("store/delivery.bin")).unwrap(),
             canonical
         );
         let used = next_weights(&mut socket, scope, WEIGHTS);
         assert_eq!(
-            field(operator_known(&used, "credibility-promotion-next"), "block_reason")
-                .as_str(),
+            field(
+                operator_known(&used, "credibility-promotion-next"),
+                "block_reason"
+            )
+            .as_str(),
             Some("operation_already_used")
         );
         let another = next_weights(&mut socket, scope, WEIGHTS + 1);
@@ -552,11 +570,17 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
         }
         crate::workflow::clock()
     });
-    write_complete(&root.0.join("service.finished"), b"original resident owner retired");
+    write_complete(
+        &root.0.join("service.finished"),
+        b"original resident owner retired",
+    );
     let (before_weights, after_weights) = operator_peer.join().unwrap();
     governor_peer.finish();
     evaluator_peer.finish();
-    assert!(result.is_err(), "a held Finish acquired an Executed receipt");
+    assert!(
+        result.is_err(),
+        "a held Finish acquired an Executed receipt"
+    );
     assert!(identities.iter().all(Option::is_some));
     let stop: StopControlReceipt = stop_peer.unwrap().join().unwrap();
     assert!(stop.acknowledged() && stop.drained());
@@ -564,7 +588,10 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
     assert!(confirmed(responses[0].as_ref().unwrap()));
     assert!(confirmed(responses[1].as_ref().unwrap()));
     assert!(!confirmed(responses[2].as_ref().unwrap()));
-    assert!(packets[2].is_none(), "a native Hold requested a human permission");
+    assert!(
+        packets[2].is_none(),
+        "a native Hold requested a human permission"
+    );
     let first = packets[0].as_ref().unwrap();
     let second = packets[1].as_ref().unwrap();
     assert_ne!(first.binding().session, second.binding().session);
@@ -579,7 +606,10 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
         final_state.control.ledger.charged,
         first.action().spec().units + second.action().spec().units
     );
-    assert_eq!(final_state.control.ledger.charged, before_weights.control.ledger.charged);
+    assert_eq!(
+        final_state.control.ledger.charged,
+        before_weights.control.ledger.charged
+    );
     assert_eq!(final_state.control.ledger.reserved, 0);
     assert!(final_state.stop.is_some());
     assert!(final_state.control.ledger.epoch > after_weights.control.ledger.epoch);

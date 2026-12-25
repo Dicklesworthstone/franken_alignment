@@ -295,9 +295,10 @@ where
             .governor
             .map(super::governor::Settings::read)
             .transpose()?;
-        let topology = selected.topology.map(|path| {
-            super::andon::TopologySelection::read(path, selected.open)
-        }).transpose()?;
+        let topology = selected
+            .topology
+            .map(|path| super::andon::TopologySelection::read(path, selected.open))
+            .transpose()?;
         let singleton = [actor.request];
         let requests = selected.requests.as_deref().unwrap_or(&singleton);
         let prechecks = selected
@@ -333,7 +334,13 @@ where
         return if selected.evaluate_only {
             if let Some(topology) = topology {
                 super::andon::serve_history_with_topology(
-                    config, &actor, &reviewer, publication.as_ref(), selection, topology, time,
+                    config,
+                    &actor,
+                    &reviewer,
+                    publication.as_ref(),
+                    selection,
+                    topology,
+                    time,
                 )
             } else {
                 super::andon::serve_history(
@@ -347,7 +354,13 @@ where
             }
         } else if let Some(topology) = topology {
             super::andon::serve_with_topology(
-                config, &actor, &reviewer, publication.as_ref(), selection, topology, time,
+                config,
+                &actor,
+                &reviewer,
+                publication.as_ref(),
+                selection,
+                topology,
+                time,
             )
         } else {
             super::andon::serve(

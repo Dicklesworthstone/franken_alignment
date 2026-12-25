@@ -33,15 +33,18 @@ impl TopologyCheckpoint {
     // Only a consumed receipt-recovery cursor can confirm this exact source-free
     // suffix. Prepare every fallible document copy before durability confirmation
     // and staging cleanup; the caller still rechecks the canonical image.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn prepare_reconciled_confirmation(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn prepare_reconciled_confirmation(
         &self,
         profile: &FileOversightProfile,
         identity: &Path,
         events: &[Event],
         snapshot: &FileDeliverySnapshot,
     ) -> Result<PreparedReconciledCheckpoint, JournalError> {
-        if self.history.revision().checked_add(3).ok_or(Error::Overflow)?
+        if self
+            .history
+            .revision()
+            .checked_add(3)
+            .ok_or(Error::Overflow)?
             != events.len() as u64
             || snapshot.revision != events.len() as u64
             || snapshot.control.sequence < self.control_sequence
@@ -72,10 +75,12 @@ impl TopologyCheckpoint {
     // Restricted source-cut repair, before the original numerical replay. A
     // sweep has no triggering-request identity, so this proves only the source
     // cut and expenditure. Full replay and request selection remain mandatory.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn reconciled_successor_available(&self, profile: &FileOversightProfile,
-        identity: &Path, events: &[Event]) -> Result<bool, Error>
-    {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn reconciled_successor_available(
+        &self,
+        profile: &FileOversightProfile,
+        identity: &Path,
+        events: &[Event],
+    ) -> Result<bool, Error> {
         check_work(&self.expected, self.work, self.last_operation)?;
         self.history.check(profile, identity, events)?;
         let after = usize::try_from(self.history.revision()).map_err(|_| Error::Limit)?;
@@ -85,8 +90,11 @@ impl TopologyCheckpoint {
         }
         let expected_available = match &events[after..] {
             [] => available,
-            [Event::Core(BaseEvent::Fence), Event::Core(BaseEvent::Time(_)),
-                Event::Core(BaseEvent::Sweep)] => false,
+            [
+                Event::Core(BaseEvent::Fence),
+                Event::Core(BaseEvent::Time(_)),
+                Event::Core(BaseEvent::Sweep),
+            ] => false,
             _ => return Err(Error::Stale),
         };
         let (graph, available) = super::terminal::topology_at(events)?;

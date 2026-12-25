@@ -3,13 +3,13 @@
 //! a deserializer that trusts model weights or monitor verdicts from disk.
 mod automatic_stop;
 mod consistency;
+mod credential;
+mod held_out_joint;
 mod identity;
 mod policy_source;
-mod text;
-mod sidecar;
-mod held_out_joint;
 mod publication;
-mod credential;
+mod sidecar;
+mod text;
 pub use publication::FileLearnedPublicationProfile;
 
 use super::super::super::super::codec::shared::Writer;
@@ -118,9 +118,31 @@ impl FileLearnedConfig {
         let mut w = Writer::new(MAX_CONFIG_BYTES);
         w.raw(DOMAIN)?;
         w.u64(source.monitor_generation)?;
-        w.count(limits.evidence.token_ids)?; w.count(limits.evidence.score_words)?;
-        w.count(limits.encoded_bytes)?; w.blob(&archive)?;
-        Ok(Self { model, source, limits, bytes: w.finish().into(), text: None, sidecar_required: false, automatic_stop: None, computed_identity_required: false, computed_identity_registration: None, policy_source: None, pre_output_forecast: None, owned_pre_output_forecast: None, forecast_reset_successors: false, owned_forecast_restart_audit: false, text_stream_continuation: false, forecast_text_stream_continuation: false, held_out_joint: None, publication: None, credential: None })
+        w.count(limits.evidence.token_ids)?;
+        w.count(limits.evidence.score_words)?;
+        w.count(limits.encoded_bytes)?;
+        w.blob(&archive)?;
+        Ok(Self {
+            model,
+            source,
+            limits,
+            bytes: w.finish().into(),
+            text: None,
+            sidecar_required: false,
+            automatic_stop: None,
+            computed_identity_required: false,
+            computed_identity_registration: None,
+            policy_source: None,
+            pre_output_forecast: None,
+            owned_pre_output_forecast: None,
+            forecast_reset_successors: false,
+            owned_forecast_restart_audit: false,
+            text_stream_continuation: false,
+            forecast_text_stream_continuation: false,
+            held_out_joint: None,
+            publication: None,
+            credential: None,
+        })
     }
     pub fn encoded_bytes(&self) -> usize {
         self.bytes.len()

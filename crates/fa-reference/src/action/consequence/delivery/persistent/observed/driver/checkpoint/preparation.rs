@@ -1,13 +1,13 @@
 //! Cooperative native checkpoint work through the SAME supervised driver.
 //! Preparation never holds the live host across turns or acquires effect rights.
-use super::{
-    DecoderBudget, Error, FileDecoderCheckpoint, FileDecoderStreamCheckpoint, FileOversight,
-    FileResetRequest, FileSupervisedDriver, HostedResetReceipt, JournalError,
-};
 use super::super::super::decoder::checkpoint::{
     FileDecoderCheckpointPreparation, FileDecoderCheckpointPreparationProgress,
     FileDecoderResetPreparation,
     stream::{FileDecoderStreamCheckpointPreparation, FileDecoderStreamResetPreparation},
+};
+use super::{
+    DecoderBudget, Error, FileDecoderCheckpoint, FileDecoderStreamCheckpoint, FileOversight,
+    FileResetRequest, FileSupervisedDriver, HostedResetReceipt, JournalError,
 };
 
 impl FileSupervisedDriver {
@@ -24,7 +24,11 @@ impl FileSupervisedDriver {
     ) -> Result<FileDecoderCheckpointPreparation, JournalError> {
         self.with_decoder_checkpoint_host(|host| {
             host.prepare_decoder_checkpoint(
-                host.revision(), checkpoint, actor_revision, authority_epoch, max_replay_events,
+                host.revision(),
+                checkpoint,
+                actor_revision,
+                authority_epoch,
+                max_replay_events,
             )
         })
     }
@@ -69,8 +73,12 @@ impl FileSupervisedDriver {
     ) -> Result<FileDecoderStreamCheckpointPreparation, JournalError> {
         self.with_decoder_checkpoint_host(|host| {
             host.prepare_decoder_stream_checkpoint(
-                host.revision(), checkpoint, actor_revision, authority_epoch,
-                after_request, max_replay_events,
+                host.revision(),
+                checkpoint,
+                actor_revision,
+                authority_epoch,
+                after_request,
+                max_replay_events,
             )
         })
     }
@@ -114,7 +122,11 @@ impl FileSupervisedDriver {
     ) -> Result<FileDecoderResetPreparation, JournalError> {
         self.with_decoder_checkpoint_host(|host| {
             host.prepare_decoder_reset(
-                host.revision(), checkpoint, control, budget, max_replay_events,
+                host.revision(),
+                checkpoint,
+                control,
+                budget,
+                max_replay_events,
             )
         })
     }
@@ -159,7 +171,11 @@ impl FileSupervisedDriver {
     ) -> Result<FileDecoderStreamResetPreparation, JournalError> {
         self.with_decoder_checkpoint_host(|host| {
             host.prepare_decoder_stream_reset(
-                host.revision(), checkpoint, control, budget, first_incident_sequence,
+                host.revision(),
+                checkpoint,
+                control,
+                budget,
+                first_incident_sequence,
                 max_replay_events,
             )
         })

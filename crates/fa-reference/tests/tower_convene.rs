@@ -453,7 +453,10 @@ fn fresh_convening_grants_bind_the_complete_scope_after_owner_slot_replacement()
             .expect("replacement owner's admitted successor");
         assert_eq!(ticket.round(), NEXT_ROUND);
         assert_eq!(ticket.expected(), observed(&queued).request().expected());
-        assert_eq!(file.rig.driver.supervisor().host().unwrap().inspect(), before);
+        assert_eq!(
+            file.rig.driver.supervisor().host().unwrap().inspect(),
+            before
+        );
         assert_eq!((image(&file), image(&replacement)), bytes);
         assert_eq!((file.source.status(), replacement.source.status()), reads);
     }
@@ -494,18 +497,26 @@ fn fresh_convening_grants_bind_the_complete_scope_after_owner_slot_replacement()
             Err(TowerInstallError::SnapshotMismatch)
         );
         let request = query(&facade, REQUEST);
-        refused(&exchange(&mut facade, &request), ReasonCode::CapabilityUnsupported);
+        refused(
+            &exchange(&mut facade, &request),
+            ReasonCode::CapabilityUnsupported,
+        );
         assert_eq!(grant.remaining_queries(), 3);
         assert_eq!(grant.remaining_operations(), 1);
         // The fresh grant itself is live on its own owner. That owner has no
         // request, so its independent native query reports exactly that gap.
         assert_eq!(
             port.next(REQUEST, NEXT_ROUND),
-            Ok(Knowledge::Unknown { reason: UnknownReason::OutcomeUnknown })
+            Ok(Knowledge::Unknown {
+                reason: UnknownReason::OutcomeUnknown
+            })
         );
         assert_eq!(grant.remaining_queries(), 2);
         assert_eq!(grant.remaining_operations(), 1);
-        assert_eq!(file.rig.driver.supervisor().host().unwrap().inspect(), before);
+        assert_eq!(
+            file.rig.driver.supervisor().host().unwrap().inspect(),
+            before
+        );
         assert_eq!(original.inspect(), original_state);
         assert_eq!(image(&file), original_bytes);
         assert_eq!(

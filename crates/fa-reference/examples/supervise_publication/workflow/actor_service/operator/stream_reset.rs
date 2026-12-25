@@ -35,13 +35,15 @@ impl Service {
     /// This selection comes only from the admitted host profile. Next is a read
     /// and has no way to pause generation, reopen this window or replace it.
     pub(crate) fn stream_reset_boundary(&self) -> Option<(u64, u64)> {
-        self.stream_reset.as_ref()
+        self.stream_reset
+            .as_ref()
             .filter(|window| window.phase == Phase::Armed)
             .map(|window| (window.checkpoint, window.sampled_draws))
     }
 
     pub(crate) fn stream_reset_open(&self) -> bool {
-        self.stream_reset.as_ref()
+        self.stream_reset
+            .as_ref()
             .is_some_and(|window| window.phase == Phase::Open)
     }
 
@@ -50,7 +52,9 @@ impl Service {
     /// apply; this historical identity grants no generation or effect rights.
     pub(crate) fn completed_stream_reset(&self) -> Option<(u64, u64)> {
         let window = self.stream_reset.as_ref()?;
-        window.completed_operation.map(|operation| (window.checkpoint, operation))
+        window
+            .completed_operation
+            .map(|operation| (window.checkpoint, operation))
     }
 
     /// The caller has just checked the selected quiet original numerical cut.
@@ -61,14 +65,23 @@ impl Service {
     ) -> Result<(), String> {
         if self.retirement.is_some()
             || self.started.elapsed() >= self.wall
-            || self.active.as_ref().is_none_or(|active| active.stream_reset.is_none())
+            || self
+                .active
+                .as_ref()
+                .is_none_or(|active| active.stream_reset.is_none())
         {
-            return Err("selected live reset opportunity lost its original operator custody".into());
+            return Err(
+                "selected live reset opportunity lost its original operator custody".into(),
+            );
         }
-        let window = self.stream_reset.as_mut()
+        let window = self
+            .stream_reset
+            .as_mut()
             .filter(|window| window.phase == Phase::Armed)
             .ok_or("live reset opportunity is absent or already consumed")?;
-        supervisor.set_stream_reset_opportunity(true).map_err(debug)?;
+        supervisor
+            .set_stream_reset_opportunity(true)
+            .map_err(debug)?;
         window.phase = Phase::Open;
         Ok(())
     }
@@ -85,7 +98,10 @@ impl Service {
         }
         if self.retirement.is_some()
             || self.started.elapsed() >= self.wall
-            || self.active.as_ref().is_none_or(|active| active.stream_reset.is_none())
+            || self
+                .active
+                .as_ref()
+                .is_none_or(|active| active.stream_reset.is_none())
         {
             self.close_stream_reset(driver.supervisor_mut())?;
             return Err("live reset opportunity ended before an acknowledged restore".into());
@@ -98,8 +114,10 @@ impl Service {
                 return Err(debug(error));
             }
         };
-        if self.stream_reset.as_ref().is_none_or(|window|
-            receipt.request().selection().checkpoint() != window.checkpoint)
+        if self
+            .stream_reset
+            .as_ref()
+            .is_none_or(|window| receipt.request().selection().checkpoint() != window.checkpoint)
         {
             // The first advance returns private preparation. A different
             // selected capture cannot reach its later Ready finalizer.
@@ -109,13 +127,20 @@ impl Service {
         match receipt.outcome() {
             FileStreamResetOutcome::Completed => {
                 self.close_stream_reset(driver.supervisor_mut())?;
-                let completion = receipt.completion()
+                let completion = receipt
+                    .completion()
                     .ok_or("completed reset lacks its original acknowledgment")?
-                    .as_ref().map_err(debug)?;
+                    .as_ref()
+                    .map_err(debug)?;
                 if !completion.control().restored {
-                    return Err("original reset audit retained suspension; generation remains contained".into());
+                    return Err(
+                        "original reset audit retained suspension; generation remains contained"
+                            .into(),
+                    );
                 }
-                self.stream_reset.as_mut().expect("checked original reset window")
+                self.stream_reset
+                    .as_mut()
+                    .expect("checked original reset window")
                     .completed_operation = Some(receipt.request().operation());
                 Ok(true)
             }
@@ -134,6 +159,8 @@ impl Service {
         if let Some(window) = self.stream_reset.as_mut() {
             window.phase = Phase::Consumed;
         }
-        supervisor.set_stream_reset_opportunity(false).map_err(debug)
+        supervisor
+            .set_stream_reset_opportunity(false)
+            .map_err(debug)
     }
 }

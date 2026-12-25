@@ -296,13 +296,22 @@ fn later_requests_cannot_refill_the_original_cumulative_spending_budget() {
         let (host, _) = FileOversight::open(&path, profile).unwrap();
         assert_eq!(host.retained_requests(), 2);
         if funded {
-            assert!(matches!(host.request_status(8).unwrap().disposition,
-                FileRequestDisposition::Admitted { stage: ActionState::Confirmed, .. }));
+            assert!(matches!(
+                host.request_status(8).unwrap().disposition,
+                FileRequestDisposition::Admitted {
+                    stage: ActionState::Confirmed,
+                    ..
+                }
+            ));
         } else {
-            assert!(matches!(host.request_status(8).unwrap().disposition,
-                FileRequestDisposition::NotAdmitted(Error::Limit)));
-            assert!(matches!(host.request_action(8),
-                Err(JournalError::Contract(Error::WrongState))));
+            assert!(matches!(
+                host.request_status(8).unwrap().disposition,
+                FileRequestDisposition::NotAdmitted(Error::Limit)
+            ));
+            assert!(matches!(
+                host.request_action(8),
+                Err(JournalError::Contract(Error::WrongState))
+            ));
         }
     }
 }

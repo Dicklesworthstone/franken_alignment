@@ -26,7 +26,9 @@ pub(super) fn verify(
                 HistoryChange::Insert(record) => (record, true),
                 HistoryChange::Retract(record) => (record, false),
             };
-            latest.entry(&record.address).or_insert(visible.then_some(record));
+            latest
+                .entry(&record.address)
+                .or_insert(visible.then_some(record));
         }
     }
 
@@ -36,8 +38,9 @@ pub(super) fn verify(
         if let HistoryFact::Audit(AuditFact::Funding { audit, .. }) = &record.fact {
             match latest.get(audit).copied().flatten() {
                 None => complete = false,
-                Some(target) if matches!(target.fact, HistoryFact::Audit(AuditFact::Scheduled { .. }))
-                    && target.occurred_at <= record.occurred_at => {}
+                Some(target)
+                    if matches!(target.fact, HistoryFact::Audit(AuditFact::Scheduled { .. }))
+                        && target.occurred_at <= record.occurred_at => {}
                 Some(_) => return Err("funding references an invalid audit schedule"),
             }
             allocations.entry(audit).or_default().push(record);
@@ -47,7 +50,12 @@ pub(super) fn verify(
     let family = RiskTheaterFamily::AuditFloorStarvation;
     let mut findings = Vec::new();
     for schedule in latest.values().copied().flatten() {
-        let HistoryFact::Audit(AuditFact::Scheduled { required_units, due_at, .. }) = &schedule.fact else {
+        let HistoryFact::Audit(AuditFact::Scheduled {
+            required_units,
+            due_at,
+            ..
+        }) = &schedule.fact
+        else {
             continue;
         };
         let mut paid_by_deadline = 0u128;
@@ -73,12 +81,20 @@ pub(super) fn verify(
         } else {
             support.sort();
             findings.push(QueryFinding {
-                family, subject: schedule.address.clone(), support,
+                family,
+                subject: schedule.address.clone(),
+                support,
                 reason: "scheduled_audit_not_funded",
             });
         }
     }
-    if observed == &(FamilyEvaluation { family, complete, findings }) {
+    if observed
+        == &(FamilyEvaluation {
+            family,
+            complete,
+            findings,
+        })
+    {
         Ok(())
     } else {
         Err("audit-floor finding, proof, or coverage disagrees with source replay")
@@ -121,18 +137,26 @@ mod tests {
     #[test]
     fn the_last_mutation_within_one_closed_cut_controls_visibility() {
         let mut input = input::parse(HISTORY).unwrap();
-        let schedule = input.cuts[0].changes.iter().find_map(|change| match change {
-            HistoryChange::Insert(record)
-                if matches!(record.fact, HistoryFact::Audit(AuditFact::Scheduled { .. })) =>
-                    Some(record.clone()),
-            _ => None,
-        }).unwrap();
+        let schedule = input.cuts[0]
+            .changes
+            .iter()
+            .find_map(|change| match change {
+                HistoryChange::Insert(record)
+                    if matches!(record.fact, HistoryFact::Audit(AuditFact::Scheduled { .. })) =>
+                {
+                    Some(record.clone())
+                }
+                _ => None,
+            })
+            .unwrap();
         let mut transient = schedule.clone();
         transient.address.id = "transient-audit".into();
         transient.occurred_at = 3;
         input.cuts[2].changes.extend([
-            HistoryChange::Retract(schedule.clone()), HistoryChange::Insert(schedule.clone()),
-            HistoryChange::Insert(transient.clone()), HistoryChange::Retract(transient),
+            HistoryChange::Retract(schedule.clone()),
+            HistoryChange::Insert(schedule.clone()),
+            HistoryChange::Insert(transient.clone()),
+            HistoryChange::Retract(transient),
         ]);
 
         let mut monitor = IncidentMonitor::new(input.policy).unwrap();
@@ -150,15 +174,23 @@ mod tests {
     #[test]
     fn late_allocation_is_retained_in_proof_and_cannot_pay_the_deadline() {
         let mut input = input::parse(HISTORY).unwrap();
-        let mut funding = input.cuts[1].changes.iter().find_map(|change| match change {
-            HistoryChange::Insert(record)
-                if matches!(record.fact, HistoryFact::Audit(AuditFact::Funding { .. })) =>
-                    Some(record.clone()),
-            _ => None,
-        }).unwrap();
+        let mut funding = input.cuts[1]
+            .changes
+            .iter()
+            .find_map(|change| match change {
+                HistoryChange::Insert(record)
+                    if matches!(record.fact, HistoryFact::Audit(AuditFact::Funding { .. })) =>
+                {
+                    Some(record.clone())
+                }
+                _ => None,
+            })
+            .unwrap();
         funding.address.id = "late-funding".into();
         funding.occurred_at = 4;
-        input.cuts[3].changes.push(HistoryChange::Insert(funding.clone()));
+        input.cuts[3]
+            .changes
+            .push(HistoryChange::Insert(funding.clone()));
         let mut monitor = IncidentMonitor::new(input.policy).unwrap();
         for cut in &input.cuts[..4] {
             monitor.apply_frontier(cut).unwrap();

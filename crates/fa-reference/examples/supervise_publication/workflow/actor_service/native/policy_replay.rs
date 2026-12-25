@@ -35,8 +35,12 @@ impl NativePolicyReplay {
             ProtectedInput::resolve(&config.store)?,
             ProtectedInput::resolve(config.source.path())?,
         ];
-        let option = |flag: &str| args[7..].chunks_exact(2)
-            .find(|pair| pair[0] == flag).map(|pair| Path::new(&pair[1]));
+        let option = |flag: &str| {
+            args[7..]
+                .chunks_exact(2)
+                .find(|pair| pair[0] == flag)
+                .map(|pair| Path::new(&pair[1]))
+        };
         let publication = if let Some(path) = option("--publication-profile") {
             ProtectedInput::check(&protected, path)?;
             let publication = PublicationProfile::read(path)?;
@@ -63,8 +67,13 @@ impl NativePolicyReplay {
         }
         // These documents have distinct ownership. Check path and inode
         // aliases before opening historical archives or numerical assets.
-        for path in [Path::new(&args[1]), Path::new(&args[2]), Path::new(&args[6])]
-            .into_iter().chain(args[7..].chunks_exact(2).map(|pair| Path::new(&pair[1])))
+        for path in [
+            Path::new(&args[1]),
+            Path::new(&args[2]),
+            Path::new(&args[6]),
+        ]
+        .into_iter()
+        .chain(args[7..].chunks_exact(2).map(|pair| Path::new(&pair[1])))
         {
             ProtectedInput::check(&protected, path)?;
             protected.push(ProtectedInput::resolve(path)?);
@@ -79,19 +88,35 @@ impl NativePolicyReplay {
         let custody = anchors::Options::from_paths(Some(args[6].clone()), None)?
             .admit(config, true)?
             .ok_or("native policy replay requires independent history custody")?;
-        let accounting = match (option("--andon"), option("--evaluation-recovery")) {
-            (Some(settings), Some(floors)) => {
-                if let Some(publication) = &publication {
-                    publication.check_native_evaluation()?;
+        let accounting =
+            match (option("--andon"), option("--evaluation-recovery")) {
+                (Some(settings), Some(floors)) => {
+                    if let Some(publication) = &publication {
+                        publication.check_native_evaluation()?;
+                    }
+                    Some((
+                        andon_settings::Settings::read(settings)?,
+                        Requirements::read(floors)?,
+                    ))
                 }
-                Some((andon_settings::Settings::read(settings)?, Requirements::read(floors)?))
-            }
-            (None, None) => None,
-            _ => return Err("native accounted policy replay requires both accounting and evaluation floors".into()),
-        };
+                (None, None) => None,
+                _ => return Err(
+                    "native accounted policy replay requires both accounting and evaluation floors"
+                        .into(),
+                ),
+            };
         let governed = option("--recovery-requirements")
-            .map(|path| recovery_requirements::Selection::read_historical(path, config)).transpose()?;
-        Ok(Self { recipe: PathBuf::from(&args[4]), custody, publication, protected, topology, accounting, governed })
+            .map(|path| recovery_requirements::Selection::read_historical(path, config))
+            .transpose()?;
+        Ok(Self {
+            recipe: PathBuf::from(&args[4]),
+            custody,
+            publication,
+            protected,
+            topology,
+            accounting,
+            governed,
+        })
     }
 
     pub(crate) fn read(
@@ -102,13 +127,22 @@ impl NativePolicyReplay {
         mut checkpoint: impl FnMut() -> Result<(), String>,
     ) -> Result<(FileDeliverySnapshot, PolicyReplayReport), String> {
         checkpoint()?;
-        let anchor = self.custody.input().ok_or("missing native history anchor")?;
-        let historical = self.topology.as_ref().map(|topology| {
-            let history = topology.history(config, &mut checkpoint)?;
-            let saved = history.checkpoint().ok_or("missing native topology checkpoint")?;
-            history.minimum(anchor, saved.minimum())?;
-            Ok::<_, String>(history)
-        }).transpose()?;
+        let anchor = self
+            .custody
+            .input()
+            .ok_or("missing native history anchor")?;
+        let historical = self
+            .topology
+            .as_ref()
+            .map(|topology| {
+                let history = topology.history(config, &mut checkpoint)?;
+                let saved = history
+                    .checkpoint()
+                    .ok_or("missing native topology checkpoint")?;
+                history.minimum(anchor, saved.minimum())?;
+                Ok::<_, String>(history)
+            })
+            .transpose()?;
         checkpoint()?;
         let inputs = recipe::load_with_path_check(
             &self.recipe,
@@ -118,46 +152,100 @@ impl NativePolicyReplay {
         )?;
         checkpoint()?;
         let selected = bootstrap::selection(config, &inputs, self.publication.as_ref())?;
-        let governed = self.governed.as_ref().map(|requirements| requirements.requirements(config, &inputs));
+        let governed = self
+            .governed
+            .as_ref()
+            .map(|requirements| requirements.requirements(config, &inputs));
         let Some(history) = historical else {
             if let Some((settings, floors)) = self.accounting {
-                let expected = floors.expected_with_inventory(&settings, config, &inputs, &selected, governed.as_ref())?;
+                let expected = floors.expected_with_inventory(
+                    &settings,
+                    config,
+                    &inputs,
+                    &selected,
+                    governed.as_ref(),
+                )?;
                 let run = FileOversight::begin_open_andon_guarded_generated_text_stream_from_source_anchored(
                     &config.store, config.profile.clone(), &expected, &inputs.decoder,
                     &inputs.tokenizer, selected, &settings.protocol, anchor,
                 ).map_err(debug)?;
-                return finish_replay(run, &mut checkpoint, FileAndonGeneratedSourceRecovery::progress,
-                    FileAndonGeneratedSourceRecovery::advance, |run| run.finish_policy_replay(candidate, limits));
+                return finish_replay(
+                    run,
+                    &mut checkpoint,
+                    FileAndonGeneratedSourceRecovery::progress,
+                    FileAndonGeneratedSourceRecovery::advance,
+                    |run| run.finish_policy_replay(candidate, limits),
+                );
             }
             if let Some(expected) = governed {
-                let run = FileOversight::begin_open_guarded_generated_text_stream_from_source_anchored(
-                    &config.store, config.profile.clone(), &expected, &inputs.decoder, &inputs.tokenizer,
-                    selected, anchor,
-                ).map_err(debug)?;
-                return finish_replay(run, &mut checkpoint, FileGuardedGeneratedSourceRecovery::progress,
-                    FileGuardedGeneratedSourceRecovery::advance, |run| run.finish_policy_replay(candidate, limits));
+                let run =
+                    FileOversight::begin_open_guarded_generated_text_stream_from_source_anchored(
+                        &config.store,
+                        config.profile.clone(),
+                        &expected,
+                        &inputs.decoder,
+                        &inputs.tokenizer,
+                        selected,
+                        anchor,
+                    )
+                    .map_err(debug)?;
+                return finish_replay(
+                    run,
+                    &mut checkpoint,
+                    FileGuardedGeneratedSourceRecovery::progress,
+                    FileGuardedGeneratedSourceRecovery::advance,
+                    |run| run.finish_policy_replay(candidate, limits),
+                );
             }
             let run = FileOversight::begin_open_generated_text_stream_from_source_anchored(
-                &config.store, config.profile.clone(), &inputs.decoder, &inputs.tokenizer, selected, anchor,
-            ).and_then(FileGeneratedSourceRecovery::require_unmediated).map_err(debug)?;
-            return finish_replay(run, &mut checkpoint, FileGeneratedSourceRecovery::progress,
-                FileGeneratedSourceRecovery::advance, |run| run.finish_plain_policy_replay(candidate, limits));
+                &config.store,
+                config.profile.clone(),
+                &inputs.decoder,
+                &inputs.tokenizer,
+                selected,
+                anchor,
+            )
+            .and_then(FileGeneratedSourceRecovery::require_unmediated)
+            .map_err(debug)?;
+            return finish_replay(
+                run,
+                &mut checkpoint,
+                FileGeneratedSourceRecovery::progress,
+                FileGeneratedSourceRecovery::advance,
+                |run| run.finish_plain_policy_replay(candidate, limits),
+            );
         };
         checkpoint()?;
         if let Some((settings, floors)) = self.accounting {
             let run = floors.begin_mediated_with_inventory(
-                &settings, config, &inputs, selected, &history, anchor, governed.as_ref(),
+                &settings,
+                config,
+                &inputs,
+                selected,
+                &history,
+                anchor,
+                governed.as_ref(),
             )?;
             history.check_extent(run.progress().total_events)?;
-            finish_replay(run, &mut checkpoint, FileMediatedAndonGeneratedSourceRecovery::progress,
-                FileMediatedAndonGeneratedSourceRecovery::advance, |run| run.finish_policy_replay(candidate, limits))
+            finish_replay(
+                run,
+                &mut checkpoint,
+                FileMediatedAndonGeneratedSourceRecovery::progress,
+                FileMediatedAndonGeneratedSourceRecovery::advance,
+                |run| run.finish_policy_replay(candidate, limits),
+            )
         } else {
             let run = topology::begin_original_with_inventory(
                 config, &inputs, selected, &history, anchor, governed,
             )?;
             history.check_extent(run.progress().total_events)?;
-            finish_replay(run, &mut checkpoint, FileMediatedGeneratedSourceRecovery::progress,
-                FileMediatedGeneratedSourceRecovery::advance, |run| run.finish_policy_replay(candidate, limits))
+            finish_replay(
+                run,
+                &mut checkpoint,
+                FileMediatedGeneratedSourceRecovery::progress,
+                FileMediatedGeneratedSourceRecovery::advance,
+                |run| run.finish_policy_replay(candidate, limits),
+            )
         }
     }
 }

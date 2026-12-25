@@ -10,7 +10,11 @@ pub(super) fn profile(root: &Root, actor: &Profile, funded: bool) -> PathBuf {
     let scope = actor.scope;
     let identity = actor.supervisor;
     let path = root.0.join("operator.json");
-    let allowance = if funded { MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS } else { 1 };
+    let allowance = if funded {
+        MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS
+    } else {
+        1
+    };
     fs::write(&path, format!(
         r#"{{"schema":"fa.tower-operator-service/1",
         "scope":{{"tenant":{},"principal":{},"run":{},"branch":{},"authority":{}}},
@@ -34,8 +38,12 @@ fn connect(selected: &live_operator::Selection) -> UnixStream {
     wait_for(&selected.settings.socket);
     let socket = UnixStream::connect(&selected.settings.socket).unwrap();
     selected.settings.supervisor.verify(&socket).unwrap();
-    socket.set_read_timeout(Some(Duration::from_secs(25))).unwrap();
-    socket.set_write_timeout(Some(Duration::from_secs(25))).unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(25)))
+        .unwrap();
+    socket
+        .set_write_timeout(Some(Duration::from_secs(25)))
+        .unwrap();
     socket
 }
 
@@ -48,15 +56,23 @@ fn exchange(socket: &mut UnixStream, command: &str) -> Json {
         socket.read_exact(&mut byte).unwrap();
         bytes.push(byte[0]);
         assert!(bytes.len() <= 65537);
-        if byte[0] == b'\n' { break; }
+        if byte[0] == b'\n' {
+            break;
+        }
     }
     strict_json::parse(&bytes, KNOWLEDGE_JSON_LIMITS).unwrap()
 }
 
 fn request(scope: Scope, verb: Verb) -> TowerRequest {
-    TowerRequest::new("retained-predictive-weights", Address::parse(&format!(
-        "fa://{}/run/{}@{GENERATION}", scope.tenant, scope.run,
-    )).unwrap(), verb)
+    TowerRequest::new(
+        "retained-predictive-weights",
+        Address::parse(&format!(
+            "fa://{}/run/{}@{GENERATION}",
+            scope.tenant, scope.run,
+        ))
+        .unwrap(),
+        verb,
+    )
 }
 
 fn next(socket: &mut UnixStream, scope: Scope, operation: u64) -> Json {
@@ -68,7 +84,10 @@ fn next(socket: &mut UnixStream, scope: Scope, operation: u64) -> Json {
 fn known<'a>(reply: &'a Json, kind: &str) -> &'a Json {
     assert_eq!(field(reply, &["envelope", "status"]).as_str(), Some("ok"));
     assert_eq!(field(reply, &["result", "kind"]).as_str(), Some(kind));
-    assert_eq!(field(reply, &["result", "value", "knowledge", "state"]).as_str(), Some("known"));
+    assert_eq!(
+        field(reply, &["result", "value", "knowledge", "state"]).as_str(),
+        Some("known")
+    );
     field(reply, &["result", "value", "knowledge", "value"])
 }
 
@@ -80,9 +99,12 @@ fn capabilities(socket: &mut UnixStream, scope: Scope) -> Json {
 
 fn grant(reply: &Json) -> &Json {
     let configurations = field(reply, &["result", "value", "configuration", "value"])
-        .as_array().unwrap();
-    let selected = configurations.iter().find(|entry|
-        field(entry, &["capability"]).as_str() == Some("credibility_promotion")).unwrap();
+        .as_array()
+        .unwrap();
+    let selected = configurations
+        .iter()
+        .find(|entry| field(entry, &["capability"]).as_str() == Some("credibility_promotion"))
+        .unwrap();
     for predicate in ["installed", "route_connected", "purpose_allowed"] {
         assert_eq!(field(selected, &[predicate]).as_bool(), Some(true));
     }
@@ -90,9 +112,12 @@ fn grant(reply: &Json) -> &Json {
     field(selected, &["grant", "value"])
 }
 
-pub(super) fn run(root: &Root, profile: &Path, recipe: &Path, funded: bool)
-    -> JoinHandle<(FileDeliverySnapshot, FileDeliverySnapshot)>
-{
+pub(super) fn run(
+    root: &Root,
+    profile: &Path,
+    recipe: &Path,
+    funded: bool,
+) -> JoinHandle<(FileDeliverySnapshot, FileDeliverySnapshot)> {
     let directory = root.0.clone();
     let profile = profile.to_path_buf();
     let recipe = recipe.to_path_buf();
@@ -120,18 +145,25 @@ pub(super) fn run(root: &Root, profile: &Path, recipe: &Path, funded: bool)
         let canonical = directory.join("store/delivery.bin");
         let original = fs::read(&canonical).unwrap();
         if funded {
-            let command = crate::workflow::actor_service::governor::protocol::json(field(plan, &["action"]));
+            let command =
+                crate::workflow::actor_service::governor::protocol::json(field(plan, &["action"]));
             let mut stale = decode_request(command.as_bytes()).unwrap();
-            let ReadArguments::PromoteCredibility { expected, .. } = &mut stale.arguments
-                else { panic!("qualified plan omitted its native promotion action"); };
+            let ReadArguments::PromoteCredibility { expected, .. } = &mut stale.arguments else {
+                panic!("qualified plan omitted its native promotion action");
+            };
             expected.evaluation_revision -= 1;
             let refused = exchange(&mut socket, &encode_request(&stale).unwrap());
-            assert_eq!(field(&refused, &["envelope", "reason_code"]).as_str(), Some("StaleGeneration"));
+            assert_eq!(
+                field(&refused, &["envelope", "reason_code"]).as_str(),
+                Some("StaleGeneration")
+            );
             assert_eq!(fs::read(&canonical).unwrap(), original);
             let untouched = capabilities(&mut socket, scope);
             assert_eq!(number(grant(&untouched), &["remaining_operations"]), 1);
-            assert_eq!(number(grant(&untouched), &["remaining_numerical_replay_events"]),
-                MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS as u64);
+            assert_eq!(
+                number(grant(&untouched), &["remaining_numerical_replay_events"]),
+                MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS as u64
+            );
             let acknowledged = exchange(&mut socket, &command);
             known(&acknowledged, "credibility-promotion");
             let after = reader.snapshot();
@@ -141,37 +173,74 @@ pub(super) fn run(root: &Root, profile: &Path, recipe: &Path, funded: bool)
             assert_eq!(after.control.ledger.charged, before.control.ledger.charged);
             assert_eq!(after.executions, before.executions);
             assert_eq!(after.payload, before.payload);
-            assert!(!reader.config.source.path().exists(), "promotion reopened live evidence");
+            assert!(
+                !reader.config.source.path().exists(),
+                "promotion reopened live evidence"
+            );
             let saved = fs::read(&canonical).unwrap();
             drop(socket);
             let mut socket = connect(&selected);
             assert_eq!(exchange(&mut socket, &command), acknowledged);
             let exhausted = next(&mut socket, scope, OPERATION + 1);
-            assert_eq!(field(known(&exhausted, "credibility-promotion-next"), &["block_reason"])
-                .as_str(), Some("operation_limit"));
+            assert_eq!(
+                field(
+                    known(&exhausted, "credibility-promotion-next"),
+                    &["block_reason"]
+                )
+                .as_str(),
+                Some("operation_limit")
+            );
             let spent = capabilities(&mut socket, scope);
             assert_eq!(number(grant(&spent), &["remaining_operations"]), 0);
             assert_eq!(number(grant(&spent), &["remaining_queries"]), 1);
-            assert_eq!(number(grant(&spent), &["remaining_numerical_replay_events"]),
-                MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS as u64 - before.revision - 1);
+            assert_eq!(
+                number(grant(&spent), &["remaining_numerical_replay_events"]),
+                MAX_CREDIBILITY_PROMOTION_REPLAY_EVENTS as u64 - before.revision - 1
+            );
             assert_eq!(fs::read(&canonical).unwrap(), saved);
-            fs::write(directory.join("promotion.finished"), b"original entered promotion acknowledged").unwrap();
+            fs::write(
+                directory.join("promotion.finished"),
+                b"original entered promotion acknowledged",
+            )
+            .unwrap();
             (before, after)
         } else {
-            assert_eq!(field(plan, &["block_reason"]).as_str(), Some("numerical_replay_limit"));
+            assert_eq!(
+                field(plan, &["block_reason"]).as_str(),
+                Some("numerical_replay_limit")
+            );
             assert!(field(plan, &["action"]).is_null());
-            assert_eq!(number(grant(&initial_limits), &["remaining_numerical_replay_events"]), 1);
+            assert_eq!(
+                number(
+                    grant(&initial_limits),
+                    &["remaining_numerical_replay_events"]
+                ),
+                1
+            );
             let refused = next(&mut socket, scope, OPERATION);
-            assert_eq!(field(known(&refused, "credibility-promotion-next"), &["block_reason"])
-                .as_str(), Some("numerical_replay_limit"));
+            assert_eq!(
+                field(
+                    known(&refused, "credibility-promotion-next"),
+                    &["block_reason"]
+                )
+                .as_str(),
+                Some("numerical_replay_limit")
+            );
             let retained = capabilities(&mut socket, scope);
             assert_eq!(number(grant(&retained), &["remaining_operations"]), 1);
             assert_eq!(number(grant(&retained), &["remaining_queries"]), 1);
-            assert_eq!(number(grant(&retained), &["remaining_numerical_replay_events"]), 1);
+            assert_eq!(
+                number(grant(&retained), &["remaining_numerical_replay_events"]),
+                1
+            );
             assert_eq!(fs::read(&canonical).unwrap(), original);
             let after = reader.snapshot();
             assert_eq!(after, before);
-            fs::write(directory.join("promotion.finished"), b"unfunded mutation remained unentered").unwrap();
+            fs::write(
+                directory.join("promotion.finished"),
+                b"unfunded mutation remained unentered",
+            )
+            .unwrap();
             (before, after)
         }
     })

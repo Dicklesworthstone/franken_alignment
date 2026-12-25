@@ -1,7 +1,9 @@
 //! Transfer one fully verified original group directly to the original writer.
 //! No public candidate import, second prefix replay, or external effect retry.
-use super::{BatchAnchor, BatchInspectionStatus, BatchLimits, Error, Event,
-    FileBatchInspection, FileJournal, extent_changed};
+use super::{
+    BatchAnchor, BatchInspectionStatus, BatchLimits, Error, Event, FileBatchInspection,
+    FileJournal, extent_changed,
+};
 use crate::file::FileBatchCommit;
 use std::fs::File;
 use std::io;
@@ -21,9 +23,12 @@ impl FileJournal {
     /// retained until handoff/drop. The original per-record preparation still
     /// clones its private ledger. This is bounded logical scheduling, not a
     /// memory reduction, physical-work receipt or latency guarantee.
-    pub fn begin_resume_batch(self, anchor: BatchAnchor, events: Vec<Event>, limits: BatchLimits)
-        -> Result<FileBatchInspection, Error>
-    {
+    pub fn begin_resume_batch(
+        self,
+        anchor: BatchAnchor,
+        events: Vec<Event>,
+        limits: BatchLimits,
+    ) -> Result<FileBatchInspection, Error> {
         let mut inspection = self.begin_inspect_batch(anchor, events, limits)?;
         inspection.retain_candidate = true;
         Ok(inspection)
@@ -66,26 +71,49 @@ impl FileBatchInspection {
         })
     }
 
-    pub(super) fn resume_with_sync(mut self,
-        sync: impl FnOnce(&File, &File) -> io::Result<()>) -> Result<FileBatchCommit, Error>
-    {
-        if self.failed { return Err(Error::Poisoned); }
-        if !self.retain_candidate { return Err(crate::Error::InvalidInput.into()); }
-        if self.stage != BatchInspectionStatus::Ready { return Err(Error::RecoveryIncomplete); }
+    pub(super) fn resume_with_sync(
+        mut self,
+        sync: impl FnOnce(&File, &File) -> io::Result<()>,
+    ) -> Result<FileBatchCommit, Error> {
+        if self.failed {
+            return Err(Error::Poisoned);
+        }
+        if !self.retain_candidate {
+            return Err(crate::Error::InvalidInput.into());
+        }
+        if self.stage != BatchInspectionStatus::Ready {
+            return Err(Error::RecoveryIncomplete);
+        }
         let candidate = self.candidate.take().ok_or(Error::RecoveryIncomplete)?;
         let file = self.file.take().ok_or(Error::RecoveryIncomplete)?;
-        if file.metadata()?.len() != self.origin.current()?.encoded_len() { return Err(extent_changed()); }
+        if file.metadata()?.len() != self.origin.current()?.encoded_len() {
+            return Err(extent_changed());
+        }
         if self.prepared != self.events.len()
-            || self.origin.current()?.encoded_len().checked_sub(self.anchor.encoded_len)
+            || self
+                .origin
+                .current()?
+                .encoded_len()
+                .checked_sub(self.anchor.encoded_len)
                 != Some(self.compared as u64)
             || self.compared > self.records.len()
-        { return Err(crate::Error::Binding.into()); }
-        let missing = self.events.len().checked_sub(self.covered).ok_or(crate::Error::Binding)?;
+        {
+            return Err(crate::Error::Binding.into());
+        }
+        let missing = self
+            .events
+            .len()
+            .checked_sub(self.covered)
+            .ok_or(crate::Error::Binding)?;
         self.origin.synchronize(&file, sync)?;
         // The suffix was encoded against the same preceding CRC, sequence and
         // rights. Keep its exact bytes; do not import an asserted progress flag.
         drop(self.records.drain(..self.compared));
-        let owner = FileJournal { file, journal: self.origin.into_current()?, poisoned: false };
+        let owner = FileJournal {
+            file,
+            journal: self.origin.into_current()?,
+            poisoned: false,
+        };
         FileBatchCommit::from_verified_suffix(owner, candidate, self.records, missing)
     }
 }

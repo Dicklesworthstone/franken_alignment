@@ -1,8 +1,10 @@
 //! Complete original guarded replay and reconcile existing deliveries in one cut.
 //! A sweep queries the original endpoint; it cannot recreate sendable envelopes.
-use super::{BaseEvent, Error, Event, FileGuardedRecovery, FileGuardedRecoveryStatus,
-    FileOversight, FileOversightRoles, JournalError, Machine, Transition, journal};
 use super::super::super::{FileHumanReviewer, FileOversightProfile, storage};
+use super::{
+    BaseEvent, Error, Event, FileGuardedRecovery, FileGuardedRecoveryStatus, FileOversight,
+    FileOversightRoles, JournalError, Machine, Transition, journal,
+};
 use crate::action::ElapsedTick;
 use crate::action::consequence::delivery::persistent::{
     JournalFailure, JournalIo, requests::PendingReconciliations,
@@ -115,7 +117,14 @@ impl FileGuardedRecovery {
             _ => return Err(Error::Incomplete.into()),
         }
         check(&self)?;
-        let Self { profile, store, canonical, events, machine, .. } = self;
+        let Self {
+            profile,
+            store,
+            canonical,
+            events,
+            machine,
+            ..
+        } = self;
         FileOversight::finish_reconciled_history(profile, store, events, machine, canonical, clock)
     }
 }
@@ -125,21 +134,33 @@ impl FileGuardedRecovery {
 pub(in crate::action::consequence::delivery::persistent::observed) struct ReconciledHistory {
     pub(in crate::action::consequence::delivery::persistent::observed) owner: FileOversight,
     pub(in crate::action::consequence::delivery::persistent::observed) human: FileHumanReviewer,
-    pub(in crate::action::consequence::delivery::persistent::observed) outcomes: PendingReconciliations,
-    pub(in crate::action::consequence::delivery::persistent::observed) anchor: super::super::anchored::FileHistoryAnchor,
+    pub(in crate::action::consequence::delivery::persistent::observed) outcomes:
+        PendingReconciliations,
+    pub(in crate::action::consequence::delivery::persistent::observed) anchor:
+        super::super::anchored::FileHistoryAnchor,
 }
 
 impl FileOversight {
     // One fixed Fence/Time/Sweep implementation for plain and numerical recovery.
     // Callers must have completely replayed and independently admitted history.
     // Nothing invokes numerical replay or a caller-controlled transition here.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn finish_reconciled_history<F>(profile: FileOversightProfile, store: storage::Store,
-        events: Vec<Event>, mut machine: Machine, canonical: Vec<u8>, clock: F)
-        -> Result<ReconciledHistory, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn finish_reconciled_history<
+        F,
+    >(
+        profile: FileOversightProfile,
+        store: storage::Store,
+        events: Vec<Event>,
+        mut machine: Machine,
+        canonical: Vec<u8>,
+        clock: F,
+    ) -> Result<ReconciledHistory, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         let count = events.len().checked_add(3).ok_or(Error::Overflow)?;
-        if count > profile.delivery.limits.events { return Err(Error::Limit.into()); }
+        if count > profile.delivery.limits.events {
+            return Err(Error::Limit.into());
+        }
         if store.read(profile.delivery.limits.bytes)? != canonical {
             return Err(Error::Binding.into());
         }
@@ -201,7 +222,12 @@ impl FileOversight {
         host.machine = machine;
         host.fault = None;
         let anchor = super::super::anchored::FileHistoryAnchor::from_acknowledged(count, bytes);
-        Ok(ReconciledHistory { owner: host, human, outcomes, anchor })
+        Ok(ReconciledHistory {
+            owner: host,
+            human,
+            outcomes,
+            anchor,
+        })
     }
 }
 

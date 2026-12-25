@@ -631,7 +631,6 @@ fn archived_mixed_roster_keeps_busy_and_missing_domains_visible_then_recovers_on
     assert_eq!(fleet.coordinated(), coordinator);
 }
 
-
 #[test]
 fn executable_dispatch_stops_a_mixed_fleet_and_preserves_exact_resume() {
     let fleet = Fleet::new(vec![

@@ -83,10 +83,9 @@ fn multiple_exact_retries_preserve_one_snapshot_and_withhold_unselected_or_missi
     let before = supervisor.host().unwrap().inspect();
     let bytes = fs::read(root.store().join("delivery.bin")).unwrap();
 
-    for (request, original, ticket) in [
-        (700, &first, &first_ticket),
-        (701, &second, &second_ticket),
-    ] {
+    for (request, original, ticket) in
+        [(700, &first, &first_ticket), (701, &second, &second_ticket)]
+    {
         let recovered = selected.submit(request, original).unwrap();
         assert_eq!(selected.poll(&recovered), port.poll(ticket));
         for field in 0..5 {
@@ -104,11 +103,19 @@ fn multiple_exact_retries_preserve_one_snapshot_and_withhold_unselected_or_missi
             ));
         }
     }
-    assert!(matches!(selected.submit(703, &missing), Err(ActorError::Withheld)));
-    assert!(matches!(selected.submit(702, &first), Err(ActorError::Withheld)));
+    assert!(matches!(
+        selected.submit(703, &missing),
+        Err(ActorError::Withheld)
+    ));
+    assert!(matches!(
+        selected.submit(702, &first),
+        Err(ActorError::Withheld)
+    ));
     assert_eq!(
         selected.poll(&outside),
-        Knowledge::Withheld { authority_required: "own_request" }
+        Knowledge::Withheld {
+            authority_required: "own_request"
+        }
     );
     assert_eq!(selected.cancel(&outside), Err(ActorError::Withheld));
     assert_eq!(supervisor.host().unwrap().inspect(), before);
@@ -130,11 +137,16 @@ fn multiple_exact_retries_preserve_one_snapshot_and_withhold_unselected_or_missi
     let other_before = other_supervisor.host().unwrap().inspect();
     assert_eq!(
         selected.poll(&foreign),
-        Knowledge::Withheld { authority_required: "own_request" }
+        Knowledge::Withheld {
+            authority_required: "own_request"
+        }
     );
     assert_eq!(selected.cancel(&foreign), Err(ActorError::Withheld));
     assert_eq!(other_supervisor.host().unwrap().inspect(), other_before);
-    assert_eq!(selected.poll(&first_ticket), Knowledge::Pending { request: 700 });
+    assert_eq!(
+        selected.poll(&first_ticket),
+        Knowledge::Pending { request: 700 }
+    );
 }
 
 #[test]
@@ -153,17 +165,30 @@ fn finite_selections_validate_without_an_owner_and_can_only_narrow() {
         ));
     }
     let too_many = vec![700; MAX_RECOVERY_REQUESTS + 1];
-    assert!(matches!(recovery.clone().for_requests(&too_many), Err(Error::Limit)));
+    assert!(matches!(
+        recovery.clone().for_requests(&too_many),
+        Err(Error::Limit)
+    ));
     let maximum: Vec<_> = (700..700 + MAX_RECOVERY_REQUESTS as u64).collect();
     assert_eq!(
-        recovery.clone().for_requests(&maximum).unwrap().selected_requests(),
+        recovery
+            .clone()
+            .for_requests(&maximum)
+            .unwrap()
+            .selected_requests(),
         maximum.as_slice()
     );
 
     let single = recovery.clone().for_request(700).unwrap();
     assert_eq!(single.selected_request(), Some(700));
-    assert!(matches!(single.clone().for_requests(&[701]), Err(Error::Binding)));
-    assert!(matches!(single.clone().for_requests(&[700, 701]), Err(Error::Binding)));
+    assert!(matches!(
+        single.clone().for_requests(&[701]),
+        Err(Error::Binding)
+    ));
+    assert!(matches!(
+        single.clone().for_requests(&[700, 701]),
+        Err(Error::Binding)
+    ));
     assert_eq!(
         single.for_requests(&[700]).unwrap().selected_requests(),
         &[700]
@@ -178,17 +203,32 @@ fn finite_selections_validate_without_an_owner_and_can_only_narrow() {
     let only = narrowed.for_request(701).unwrap();
     assert_eq!(only.selected_requests(), &[701]);
     assert!(matches!(only.clone().for_request(700), Err(Error::Binding)));
-    assert!(matches!(only.clone().for_requests(&[]), Err(Error::InvalidInput)));
-    assert!(matches!(only.clone().for_requests(&[701, 701]), Err(Error::InvalidInput)));
-    assert!(matches!(only.clone().for_requests(&too_many), Err(Error::Limit)));
+    assert!(matches!(
+        only.clone().for_requests(&[]),
+        Err(Error::InvalidInput)
+    ));
+    assert!(matches!(
+        only.clone().for_requests(&[701, 701]),
+        Err(Error::InvalidInput)
+    ));
+    assert!(matches!(
+        only.clone().for_requests(&too_many),
+        Err(Error::Limit)
+    ));
     assert_eq!(selected.selected_requests(), &[700, 701, 702]);
 
     // Selection is independent of live ownership, and an excluded key cannot
     // reveal whether the owner is unavailable or the proposal is malformed.
     let mut malformed = proposal.clone();
     malformed.units = 0;
-    assert!(matches!(only.submit(700, &malformed), Err(ActorError::Withheld)));
-    assert!(matches!(only.submit(701, &proposal), Err(ActorError::Unavailable)));
+    assert!(matches!(
+        only.submit(700, &malformed),
+        Err(ActorError::Withheld)
+    ));
+    assert!(matches!(
+        only.submit(701, &proposal),
+        Err(ActorError::Unavailable)
+    ));
 }
 
 #[test]
@@ -211,7 +251,10 @@ fn selected_cancellation_preserves_executed_liability_and_only_releases_unsent_w
         host.publish_checked(revision, 1, Some(&keys.inputs), snapshot(), ElapsedTick(1))
             .unwrap();
         let revision = host.revision();
-        assert!(matches!(host.reconcile(revision, 1).unwrap(), Reconciliation::Resolved(_)));
+        assert!(matches!(
+            host.reconcile(revision, 1).unwrap(),
+            Reconciliation::Resolved(_)
+        ));
     }
     let selected = port.recovery_only().for_requests(&[701, 700]).unwrap();
     let before = supervisor.host().unwrap().inspect();
@@ -220,7 +263,10 @@ fn selected_cancellation_preserves_executed_liability_and_only_releases_unsent_w
     assert_eq!(supervisor.host().unwrap().inspect(), before);
     assert!(matches!(
         selected.poll(&executed),
-        Knowledge::Known { value: ActorOutcome::Executed, .. }
+        Knowledge::Known {
+            value: ActorOutcome::Executed,
+            ..
+        }
     ));
     assert_eq!(selected.poll(&pending), Knowledge::Pending { request: 701 });
     assert_eq!(before.executions, 1);
@@ -236,16 +282,24 @@ fn selected_cancellation_preserves_executed_liability_and_only_releases_unsent_w
     assert_eq!(after.control.ledger.reserved, 0);
     assert!(matches!(
         selected.poll(&pending),
-        Knowledge::Known { value: ActorOutcome::CancelledBeforeDispatch, .. }
+        Knowledge::Known {
+            value: ActorOutcome::CancelledBeforeDispatch,
+            ..
+        }
     ));
     assert_eq!(supervisor.host().unwrap().retained_requests(), 2);
 
     drop(supervisor);
-    assert!(matches!(selected.submit(700, &first), Err(ActorError::Unavailable)));
+    assert!(matches!(
+        selected.submit(700, &first),
+        Err(ActorError::Unavailable)
+    ));
     assert_eq!(selected.cancel(&pending), Err(ActorError::Unavailable));
     assert_eq!(
         selected.poll(&executed),
-        Knowledge::Unknown { reason: UnknownReason::ControllerUnavailable }
+        Knowledge::Unknown {
+            reason: UnknownReason::ControllerUnavailable
+        }
     );
 }
 
@@ -271,18 +325,26 @@ fn original_wire_recovers_multiple_refusals_without_importing_tickets_or_retaini
     let second_ticket = port.submit(701, &second).unwrap();
     assert!(matches!(
         port.poll(&first_ticket),
-        Knowledge::Known { value: ActorOutcome::NotAdmitted, .. }
+        Knowledge::Known {
+            value: ActorOutcome::NotAdmitted,
+            ..
+        }
     ));
-    let selected = port.clone().recovery_only().for_requests(&[701, 700]).unwrap();
+    let selected = port
+        .clone()
+        .recovery_only()
+        .for_requests(&[701, 700])
+        .unwrap();
     let before = fs::read(root.store().join("delivery.bin")).unwrap();
     let mut wire = ActorWire::new(selected.clone());
-    for (request, original, ticket) in [
-        (700, &first, &first_ticket),
-        (701, &second, &second_ticket),
-    ] {
+    for (request, original, ticket) in
+        [(700, &first, &first_ticket), (701, &second, &second_ticket)]
+    {
         assert_eq!(
             wire.execute(Command::Poll { request }).result,
-            Ok(Knowledge::Withheld { authority_required: "own_request" })
+            Ok(Knowledge::Withheld {
+                authority_required: "own_request"
+            })
         );
         let frame = encode_command(&Command::Submit {
             request,
@@ -290,10 +352,17 @@ fn original_wire_recovers_multiple_refusals_without_importing_tickets_or_retaini
         })
         .unwrap();
         assert_eq!(wire.exchange(&frame).result, Ok(port.poll(ticket)));
-        assert_eq!(wire.execute(Command::Poll { request }).result, Ok(port.poll(ticket)));
+        assert_eq!(
+            wire.execute(Command::Poll { request }).result,
+            Ok(port.poll(ticket))
+        );
     }
     assert_eq!(
-        wire.execute(Command::Submit { request: 702, proposal: first.clone() }).result,
+        wire.execute(Command::Submit {
+            request: 702,
+            proposal: first.clone()
+        })
+        .result,
         Err(WireError::Withheld)
     );
     assert_eq!(fs::read(root.store().join("delivery.bin")).unwrap(), before);
@@ -301,17 +370,30 @@ fn original_wire_recovers_multiple_refusals_without_importing_tickets_or_retaini
     let mut fresh = ActorWire::new(selected.clone());
     assert_eq!(
         fresh.execute(Command::Poll { request: 700 }).result,
-        Ok(Knowledge::Withheld { authority_required: "own_request" })
+        Ok(Knowledge::Withheld {
+            authority_required: "own_request"
+        })
     );
     let borrowed = supervisor.host_mut().unwrap();
-    assert!(matches!(selected.submit(700, &first), Err(ActorError::Unavailable)));
-    assert!(matches!(selected.submit(702, &first), Err(ActorError::Withheld)));
+    assert!(matches!(
+        selected.submit(700, &first),
+        Err(ActorError::Unavailable)
+    ));
+    assert!(matches!(
+        selected.submit(702, &first),
+        Err(ActorError::Withheld)
+    ));
     drop(borrowed);
     drop(supervisor);
-    assert!(matches!(selected.submit(701, &second), Err(ActorError::Unavailable)));
+    assert!(matches!(
+        selected.submit(701, &second),
+        Err(ActorError::Unavailable)
+    ));
     assert_eq!(
         selected.poll(&first_ticket),
-        Knowledge::Unknown { reason: UnknownReason::ControllerUnavailable }
+        Knowledge::Unknown {
+            reason: UnknownReason::ControllerUnavailable
+        }
     );
     // Both wire sessions and all cloned selections have only weak custody.
     let reopened = FileDelivery::open(root.store(), profile).unwrap();

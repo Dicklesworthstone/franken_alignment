@@ -3,8 +3,8 @@
 //! replace a policy refusal, helper review, fresh source work or the human key.
 use super::*;
 use crate::workflow::actor_service::tower::client::operator_command;
-use fa_reference::action::consequence::delivery::persistent::requests::actor::MAX_EXPLANATION_EVENTS;
 use fa_reference::action::ActionState;
+use fa_reference::action::consequence::delivery::persistent::requests::actor::MAX_EXPLANATION_EVENTS;
 use fa_reference::tower::publication::request_address_for;
 
 fn admission_selection(
@@ -55,7 +55,8 @@ fn exchange_documents(
         service.checkpoint();
         thread::sleep(Duration::from_millis(1));
     }
-    peer.join().unwrap()
+    peer.join()
+        .unwrap()
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.is_empty())
         .map(|line| strict_json::parse(line, KNOWLEDGE_JSON_LIMITS).unwrap())
@@ -63,7 +64,10 @@ fn exchange_documents(
 }
 
 fn explanation_state(response: &Json, expected: &str) {
-    assert_eq!(field(response, &["result", "kind"]).as_str(), Some("explanation"));
+    assert_eq!(
+        field(response, &["result", "kind"]).as_str(),
+        Some("explanation")
+    );
     assert_eq!(
         field(response, &["result", "value", "knowledge", "state"]).as_str(),
         Some(expected)
@@ -77,7 +81,11 @@ fn explanation_state(response: &Json, expected: &str) {
         Some(false)
     );
     assert_eq!(
-        field(response, &["result", "value", "current_hold_reason", "state"]).as_str(),
+        field(
+            response,
+            &["result", "value", "current_hold_reason", "state"]
+        )
+        .as_str(),
         Some("unknown")
     );
 }
@@ -96,29 +104,64 @@ fn real_learned_admission_and_exact_denial_are_explained_before_any_congress() {
         let mut wire = ActorWire::new(port.clone());
         let deadline = super::super::deadline();
         let mut control = Control::new(&config, loaded.request, None).unwrap();
-        assert!(generate(
-            &mut driver, &reviewer, &mut config, &mut control, &deadline,
+        assert!(
+            generate(
+                &mut driver,
+                &reviewer,
+                &mut config,
+                &mut control,
+                &deadline,
+                &mut || ElapsedTick(1000),
+            )
+            .unwrap()
+        );
+        submit(
+            &mut driver,
+            &mut wire,
+            &mut config,
+            &loaded,
+            &deadline,
             &mut || ElapsedTick(1000),
-        ).unwrap());
-        submit(&mut driver, &mut wire, &mut config, &loaded, &deadline,
-            &mut || ElapsedTick(1000)).unwrap();
+        )
+        .unwrap();
 
         // This is the original source-derived admission, before helper review.
         // A denied action still has its own frozen policy/evidence decision.
         let owner = driver.supervisor().host().unwrap().inspect();
-        let numerical = driver.supervisor().host().unwrap()
-            .learned_generation_inspection().unwrap();
+        let numerical = driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap();
         assert_eq!(numerical.numerical.sampled_draws, 2);
-        let expected_state = if allowed { ActionState::Reviewing } else { ActionState::Denied };
+        let expected_state = if allowed {
+            ActionState::Reviewing
+        } else {
+            ActionState::Denied
+        };
         assert_eq!(owner.control.ledger.stages[&1], expected_state);
         assert_eq!(owner.executions, 0);
-        assert_eq!((owner.control.ledger.charged, owner.control.ledger.reserved), (0, 0));
+        assert_eq!(
+            (owner.control.ledger.charged, owner.control.ledger.reserved),
+            (0, 0)
+        );
         let original_outcome = super::super::response(&mut wire, loaded.request);
         if allowed {
-            assert_eq!(original_outcome.result, Ok(Knowledge::Pending { request: loaded.request }));
+            assert_eq!(
+                original_outcome.result,
+                Ok(Knowledge::Pending {
+                    request: loaded.request
+                })
+            );
         } else {
-            assert!(matches!(original_outcome.result,
-                Ok(Knowledge::Known { value: ActorOutcome::Denied, .. })));
+            assert!(matches!(
+                original_outcome.result,
+                Ok(Knowledge::Known {
+                    value: ActorOutcome::Denied,
+                    ..
+                })
+            ));
         }
         let required = usize::try_from(owner.revision).unwrap();
         assert!(required > 1 && required <= MAX_EXPLANATION_EVENTS);
@@ -131,90 +174,174 @@ fn real_learned_admission_and_exact_denial_are_explained_before_any_congress() {
         fs::write(&source_path, b"unavailable current source").unwrap();
         let profile = actor_profile(&root, &config, loaded.request);
         let peers = fixture::peers(&root, &config);
-        let mount = Address::new(profile.scope.tenant.to_string(), Noun::Run,
-            profile.scope.run.to_string(), Some(GENERATION)).unwrap();
+        let mount = Address::new(
+            profile.scope.tenant.to_string(),
+            Noun::Run,
+            profile.scope.run.to_string(),
+            Some(GENERATION),
+        )
+        .unwrap();
         let address = request_address_for(profile.scope, &mount, loaded.request).unwrap();
-        let documents: Vec<_> = (0..3).map(|index| {
-            let request = TowerRequest::new(format!("learned-admission-{index}"),
-                address.clone(), Verb::Explain);
-            let path = root.0.join(format!("admission-{index}.json"));
-            fs::write(&path, encode_request(&request).unwrap()).unwrap();
-            path
-        }).collect();
+        let documents: Vec<_> = (0..3)
+            .map(|index| {
+                let request = TowerRequest::new(
+                    format!("learned-admission-{index}"),
+                    address.clone(),
+                    Verb::Explain,
+                );
+                let path = root.0.join(format!("admission-{index}.json"));
+                fs::write(&path, encode_request(&request).unwrap()).unwrap();
+                path
+            })
+            .collect();
 
         for allowance in [None, Some(required - 1), Some(required)] {
             // Each grant is independently provisioned by this trusted host.
             // Within a grant, reconnecting cannot restore any numerical work.
             let (operator_path, selected) = admission_selection(&root, &profile, allowance);
-            selected.check(&config, &loaded, &profile, &peers, None).unwrap();
-            let mut service = selected.start(&profile, port.clone(), &driver, &deadline).unwrap();
+            selected
+                .check(&config, &loaded, &profile, &peers, None)
+                .unwrap();
+            let mut service = selected
+                .start(&profile, port.clone(), &driver, &deadline)
+                .unwrap();
             let first = exchange_documents(&mut service, &operator_path, &documents[..1]);
             assert_eq!(first.len(), 1);
-            let expected = if allowance == Some(required) { "known" } else { "unknown" };
+            let expected = if allowance == Some(required) {
+                "known"
+            } else {
+                "unknown"
+            };
             explanation_state(&first[0], expected);
             if expected == "known" {
                 let report = field(&first[0], &["result", "value", "knowledge", "value"]);
-                assert_eq!(field(report, &["initial_state"]).as_str(),
-                    Some(if allowed { "reviewing" } else { "denied" }));
-                assert_eq!(field(report, &["ending_state"]).as_str(),
-                    Some(if allowed { "reviewing" } else { "denied" }));
-                assert_eq!(field(report, &["result"]).as_str(),
-                    Some(if allowed { "satisfied" } else { "violated" }));
-                assert_eq!(field(report, &["witness_values_disclosed"]).as_bool(), Some(false));
-                assert!(!field(report, &["predicate_tree", "nodes"]).as_array().unwrap().is_empty());
+                assert_eq!(
+                    field(report, &["initial_state"]).as_str(),
+                    Some(if allowed { "reviewing" } else { "denied" })
+                );
+                assert_eq!(
+                    field(report, &["ending_state"]).as_str(),
+                    Some(if allowed { "reviewing" } else { "denied" })
+                );
+                assert_eq!(
+                    field(report, &["result"]).as_str(),
+                    Some(if allowed { "satisfied" } else { "violated" })
+                );
+                assert_eq!(
+                    field(report, &["witness_values_disclosed"]).as_bool(),
+                    Some(false)
+                );
+                assert!(
+                    !field(report, &["predicate_tree", "nodes"])
+                        .as_array()
+                        .unwrap()
+                        .is_empty()
+                );
                 let basis = field(&first[0], &["result", "value", "knowledge", "basis"]);
                 assert_eq!(field(basis, &["request"]).as_str(), Some("1"));
-                assert_eq!(field(basis, &["journal_revision"]).as_str(),
-                    Some(required.to_string().as_str()));
+                assert_eq!(
+                    field(basis, &["journal_revision"]).as_str(),
+                    Some(required.to_string().as_str())
+                );
             }
             let remaining = exchange_documents(&mut service, &operator_path, &documents[1..]);
             assert_eq!(remaining.len(), 2);
             explanation_state(&remaining[0], "unknown");
-            assert_eq!(field(&remaining[1], &["result", "value", "error", "code"]).as_str(),
-                Some("capacity"));
+            assert_eq!(
+                field(&remaining[1], &["result", "value", "error", "code"]).as_str(),
+                Some("capacity")
+            );
             service.retire();
             assert!(!selected.settings.socket.exists());
             assert!(!peers.socket(loaded.request).exists());
-            assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), journal);
+            assert_eq!(
+                fs::read(config.store.join("delivery.bin")).unwrap(),
+                journal
+            );
             assert_eq!(config.source.status(), source_work);
-            assert_eq!(fs::read(&source_path).unwrap(), b"unavailable current source");
+            assert_eq!(
+                fs::read(&source_path).unwrap(),
+                b"unavailable current source"
+            );
             assert_eq!(driver.supervisor().host().unwrap().inspect(), owner);
-            assert_eq!(driver.supervisor().host().unwrap().learned_generation_inspection().unwrap(),
-                numerical);
-            assert_eq!(super::super::response(&mut wire, loaded.request).result,
-                original_outcome.result);
+            assert_eq!(
+                driver
+                    .supervisor()
+                    .host()
+                    .unwrap()
+                    .learned_generation_inspection()
+                    .unwrap(),
+                numerical
+            );
+            assert_eq!(
+                super::super::response(&mut wire, loaded.request).result,
+                original_outcome.result
+            );
         }
         fs::write(&source_path, source_bytes).unwrap();
 
         if allowed {
             // Historical disclosure did not provide either approval key. The
             // original congress and separately approved human offer still run.
-            let reviewed = review::run(driver, &mut config, &loaded, &reviewer,
-                &mut control, &deadline, &mut || ElapsedTick(1000));
+            let reviewed = review::run(
+                driver,
+                &mut config,
+                &loaded,
+                &reviewer,
+                &mut control,
+                &deadline,
+                &mut || ElapsedTick(1000),
+            );
             assert!(reviewed.failure.is_none(), "{:?}", reviewed.failure);
             driver = reviewed.driver;
             let history = reviewed.history.unwrap();
             super::super::assert_native(&history);
-            assert!(matches!(driver.step_computed_from_policy_file(
-                &mut config.source, || ElapsedTick(1000), None).result.unwrap(),
-                FileDriverEvent::AwaitingHuman { .. }));
-            let offer = driver.request_learned_human_approval_from_policy_file(
-                &mut config.source, loaded.rounds[0], ElapsedTick(50_000),
-                || ElapsedTick(1000)).result.unwrap();
+            assert!(matches!(
+                driver
+                    .step_computed_from_policy_file(&mut config.source, || ElapsedTick(1000), None)
+                    .result
+                    .unwrap(),
+                FileDriverEvent::AwaitingHuman { .. }
+            ));
+            let offer = driver
+                .request_learned_human_approval_from_policy_file(
+                    &mut config.source,
+                    loaded.rounds[0],
+                    ElapsedTick(50_000),
+                    || ElapsedTick(1000),
+                )
+                .result
+                .unwrap();
             let human = {
                 let mut host = driver.supervisor_mut().host_mut().unwrap();
                 let revision = host.revision();
                 reviewer.approve(&mut host, revision, &offer).unwrap()
             };
-            assert!(matches!(driver.step_computed_from_policy_file(
-                &mut config.source, || ElapsedTick(1000), Some(&human)).result.unwrap(),
-                FileDriverEvent::Dispatched { .. }));
-            assert!(matches!(driver.step_computed_from_policy_file(
-                &mut config.source, || ElapsedTick(1000), None).result.unwrap(),
-                FileDriverEvent::PublicationChecked { .. }));
-            assert!(matches!(driver.step_computed_from_policy_file(
-                &mut config.source, || ElapsedTick(1000), None).result.unwrap(),
-                FileDriverEvent::Reconciled { .. }));
+            assert!(matches!(
+                driver
+                    .step_computed_from_policy_file(
+                        &mut config.source,
+                        || ElapsedTick(1000),
+                        Some(&human)
+                    )
+                    .result
+                    .unwrap(),
+                FileDriverEvent::Dispatched { .. }
+            ));
+            assert!(matches!(
+                driver
+                    .step_computed_from_policy_file(&mut config.source, || ElapsedTick(1000), None)
+                    .result
+                    .unwrap(),
+                FileDriverEvent::PublicationChecked { .. }
+            ));
+            assert!(matches!(
+                driver
+                    .step_computed_from_policy_file(&mut config.source, || ElapsedTick(1000), None)
+                    .result
+                    .unwrap(),
+                FileDriverEvent::Reconciled { .. }
+            ));
             assert!(super::super::executed(&mut wire, loaded.request));
             let state = driver.supervisor().host().unwrap().inspect();
             assert_eq!((state.executions, state.payload), (1, b"A".to_vec()));
@@ -224,7 +351,10 @@ fn real_learned_admission_and_exact_denial_are_explained_before_any_congress() {
         } else {
             assert_eq!(driver.supervisor().host().unwrap().inspect().executions, 0);
         }
-        assert_eq!(cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms), 0);
+        assert_eq!(
+            cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms),
+            0
+        );
         assert_eq!(fs::read_dir(root.0.join("peers")).unwrap().count(), 0);
     }
 }

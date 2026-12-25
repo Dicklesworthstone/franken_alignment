@@ -81,32 +81,56 @@ impl Session {
     /// Select a new independently provisioned request only after this message's
     /// original forecast was consumed and its publication has an Executed
     /// receipt. Keep the SAME observer and original lifetime evidence owner.
-    pub(super) fn select_request(&mut self, host: &FileOversight, request: u64) -> Result<(), String> {
-        use fa_reference::action::ActionState;
-        use fa_reference::action::consequence::delivery::{EndpointOutcome,
-            persistent::{JournalError, requests::FileRequestDisposition}};
+    pub(super) fn select_request(
+        &mut self,
+        host: &FileOversight,
+        request: u64,
+    ) -> Result<(), String> {
         use fa_reference::Error;
+        use fa_reference::action::ActionState;
+        use fa_reference::action::consequence::delivery::{
+            EndpointOutcome,
+            persistent::{JournalError, requests::FileRequestDisposition},
+        };
         if request == 0 || request == self.request {
             return Err("forecast successor requires a distinct nonzero request".into());
         }
         self.complete_message(host)?;
-        let FileRequestDisposition::Admitted { attempt, stage: ActionState::Confirmed, .. } =
-            host.request_status(self.request).map_err(debug)?.disposition
-            else { return Err("forecast predecessor has no confirmed request".into()); };
-        if !matches!(host.request_resolution(self.request).map_err(debug)?,
-            Some(EndpointOutcome::Executed { .. }))
-            || host.action_consistency_snapshot().map_err(debug)?.pending_attempt.is_some() {
-            return Err("forecast successor requires a consumed prediction and Executed receipt".into());
+        let FileRequestDisposition::Admitted {
+            attempt,
+            stage: ActionState::Confirmed,
+            ..
+        } = host
+            .request_status(self.request)
+            .map_err(debug)?
+            .disposition
+        else {
+            return Err("forecast predecessor has no confirmed request".into());
+        };
+        if !matches!(
+            host.request_resolution(self.request).map_err(debug)?,
+            Some(EndpointOutcome::Executed { .. })
+        ) || host
+            .action_consistency_snapshot()
+            .map_err(debug)?
+            .pending_attempt
+            .is_some()
+        {
+            return Err(
+                "forecast successor requires a consumed prediction and Executed receipt".into(),
+            );
         }
         // Each predictor retains its own native consumed record. An owned
         // learned observation cannot be relabeled as a raw forecast.
         if host.owned_learned_action_consistency_required() {
-            host.learned_action_consistency_observation(attempt).map_err(debug)?;
+            host.learned_action_consistency_observation(attempt)
+                .map_err(debug)?;
         } else {
-            host.action_consistency_observation(attempt).map_err(debug)?;
+            host.action_consistency_observation(attempt)
+                .map_err(debug)?;
         }
         match host.request_status(request) {
-            Err(JournalError::Contract(Error::Missing)) => {},
+            Err(JournalError::Contract(Error::Missing)) => {}
             Ok(_) => return Err("forecast successor request is already recorded".into()),
             Err(error) => return Err(debug(error)),
         }
@@ -213,12 +237,17 @@ impl Session {
     // Exercise the original explicit timer transaction without exporting or
     // duplicating the observer held by the production session.
     #[cfg(test)]
-    pub(super) fn expire_forecast(&self, host: &mut FileOversight,
+    pub(super) fn expire_forecast(
+        &self,
+        host: &mut FileOversight,
         expected: fa_reference::action::consequence::oversight::consistency::ConsistencyDeadline,
-        at: fa_reference::action::ElapsedTick) -> Result<bool, String>
-    {
+        at: fa_reference::action::ElapsedTick,
+    ) -> Result<bool, String> {
         let revision = host.revision();
-        self.observer.expire_forecast(host, revision, expected, at).map_err(debug)?.map_err(debug)
+        self.observer
+            .expire_forecast(host, revision, expected, at)
+            .map_err(debug)?
+            .map_err(debug)
     }
 
     pub(super) fn complete_message(&self, host: &FileOversight) -> Result<(), String> {

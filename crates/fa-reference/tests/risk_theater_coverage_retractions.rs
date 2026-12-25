@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 use fa_reference::address_resolver::{Address, Noun};
 use fa_reference::governance_assurance::RiskTheaterFamily;
 use fa_reference::governance_assurance::risk_theater_queries::{
-    CoverageFact, ExtendedQueryPolicy, HistoryChange, HistoryFact, HistoryFrontier,
-    HistoryRecord, MediationLevel, QueryEngine, QueryError, QueryPolicy, QuerySnapshot,
+    CoverageFact, ExtendedQueryPolicy, HistoryChange, HistoryFact, HistoryFrontier, HistoryRecord,
+    MediationLevel, QueryEngine, QueryError, QueryPolicy, QuerySnapshot,
 };
 
 fn address(kind: Noun, id: &str) -> Address {
@@ -58,13 +58,7 @@ fn state(id: &str, at: u64, family: &str, mediation: MediationLevel) -> HistoryR
     )
 }
 
-fn authorization(
-    id: &str,
-    at: u64,
-    change: &str,
-    previous: &str,
-    current: &str,
-) -> HistoryRecord {
+fn authorization(id: &str, at: u64, change: &str, previous: &str, current: &str) -> HistoryRecord {
     record(
         Noun::Receipt,
         id,
@@ -104,41 +98,78 @@ fn sources(prefix: &str, family: &str, start: u64) -> Vec<HistoryRecord> {
         state(&id("a"), start, family, MediationLevel::Attested),
         state(&id("b"), start + 1, family, MediationLevel::Brokered),
         authorization(&id("allow-ab"), start + 2, &id("ab"), &id("a"), &id("b")),
-        change(&id("ab"), start + 3, family, &id("a"), &id("b"), &id("allow-ab")),
+        change(
+            &id("ab"),
+            start + 3,
+            family,
+            &id("a"),
+            &id("b"),
+            &id("allow-ab"),
+        ),
         state(&id("c"), start + 4, family, MediationLevel::Brokered),
         authorization(&id("allow-bc"), start + 5, &id("bc"), &id("b"), &id("c")),
-        change(&id("bc"), start + 6, family, &id("b"), &id("c"), &id("allow-bc")),
+        change(
+            &id("bc"),
+            start + 6,
+            family,
+            &id("b"),
+            &id("c"),
+            &id("allow-bc"),
+        ),
         state(&id("d"), start + 7, family, MediationLevel::Cooperative),
         authorization(&id("allow-cd"), start + 8, &id("cd"), &id("c"), &id("d")),
-        change(&id("cd"), start + 9, family, &id("c"), &id("d"), &id("allow-cd")),
+        change(
+            &id("cd"),
+            start + 9,
+            family,
+            &id("c"),
+            &id("d"),
+            &id("allow-cd"),
+        ),
     ]
 }
 
 fn selected(records: &[HistoryRecord], id: &str) -> HistoryRecord {
-    records.iter().find(|record| record.address.id == id).unwrap().clone()
+    records
+        .iter()
+        .find(|record| record.address.id == id)
+        .unwrap()
+        .clone()
 }
 
 fn accept(engine: &mut QueryEngine, changes: Vec<HistoryChange>) -> QuerySnapshot {
     let sequence = engine.source_history().len() as u64 + 1;
-    let snapshot = engine.apply_frontier(&HistoryFrontier {
-        sequence,
-        closed: true,
-        changes,
-    }).unwrap();
+    let snapshot = engine
+        .apply_frontier(&HistoryFrontier {
+            sequence,
+            closed: true,
+            changes,
+        })
+        .unwrap();
     assert_eq!(engine.verify_kernel().unwrap(), *snapshot.kernel());
     snapshot
 }
 
 fn insert(engine: &mut QueryEngine, records: &[HistoryRecord]) -> QuerySnapshot {
-    accept(engine, records.iter().cloned().map(HistoryChange::Insert).collect())
+    accept(
+        engine,
+        records.iter().cloned().map(HistoryChange::Insert).collect(),
+    )
 }
 
 fn feed(engine: &mut QueryEngine, records: &[HistoryRecord]) -> QuerySnapshot {
     let first = engine.source_history().len() as u64 + 1;
-    let last = records.iter().map(|record| record.occurred_at).max().unwrap();
+    let last = records
+        .iter()
+        .map(|record| record.occurred_at)
+        .max()
+        .unwrap();
     for sequence in first..=last {
-        let at: Vec<_> = records.iter().filter(|record| record.occurred_at == sequence)
-            .cloned().collect();
+        let at: Vec<_> = records
+            .iter()
+            .filter(|record| record.occurred_at == sequence)
+            .cloned()
+            .collect();
         insert(engine, &at);
     }
     engine.snapshot(last).unwrap()
@@ -154,8 +185,12 @@ fn original() -> (QueryEngine, QuerySnapshot, Vec<HistoryRecord>) {
 }
 
 fn assert_subjects(snapshot: &QuerySnapshot, expected: &[&str]) {
-    let actual: BTreeSet<_> = snapshot.family(RiskTheaterFamily::CoverageErosion)
-        .findings.iter().map(|finding| finding.subject.id.clone()).collect();
+    let actual: BTreeSet<_> = snapshot
+        .family(RiskTheaterFamily::CoverageErosion)
+        .findings
+        .iter()
+        .map(|finding| finding.subject.id.clone())
+        .collect();
     let expected: BTreeSet<_> = expected.iter().map(|id| (*id).to_owned()).collect();
     assert_eq!(actual, expected);
 }
@@ -168,11 +203,14 @@ fn reject(engine: &mut QueryEngine, changes: Vec<HistoryChange>, error: QueryErr
     let history = engine.source_history().to_vec();
     let previous = history.len() as u64;
     let snapshot = engine.snapshot(previous).unwrap();
-    assert_eq!(engine.apply_frontier(&HistoryFrontier {
-        sequence: previous + 1,
-        closed: true,
-        changes,
-    }), Err(error));
+    assert_eq!(
+        engine.apply_frontier(&HistoryFrontier {
+            sequence: previous + 1,
+            closed: true,
+            changes,
+        }),
+        Err(error)
+    );
     assert_eq!(engine.source_history(), history.as_slice());
     assert_eq!(engine.snapshot(previous).unwrap(), snapshot);
     assert_eq!(engine.verify_kernel().unwrap(), *snapshot.kernel());
@@ -192,8 +230,10 @@ fn a_middle_withdrawal_advances_the_frontier_and_retracts_only_dependent_erosion
         initial.family(RiskTheaterFamily::CoverageErosion).findings[0],
     );
     let restored = accept(&mut engine, vec![HistoryChange::Insert(middle)]);
-    assert_eq!(restored.family(RiskTheaterFamily::CoverageErosion),
-        initial.family(RiskTheaterFamily::CoverageErosion));
+    assert_eq!(
+        restored.family(RiskTheaterFamily::CoverageErosion),
+        initial.family(RiskTheaterFamily::CoverageErosion)
+    );
 }
 
 #[test]
@@ -204,8 +244,10 @@ fn a_withdrawn_first_change_cannot_turn_its_successor_into_a_new_baseline() {
     assert_incomplete(&missing);
     assert_subjects(&missing, &[]);
     let restored = accept(&mut engine, vec![HistoryChange::Insert(first)]);
-    assert_eq!(restored.family(RiskTheaterFamily::CoverageErosion),
-        initial.family(RiskTheaterFamily::CoverageErosion));
+    assert_eq!(
+        restored.family(RiskTheaterFamily::CoverageErosion),
+        initial.family(RiskTheaterFamily::CoverageErosion)
+    );
 }
 
 #[test]
@@ -216,18 +258,33 @@ fn a_withdrawn_last_change_is_not_silently_forgotten_by_earlier_complete_history
     assert_incomplete(&missing);
     assert_subjects(&missing, &["ab"]);
     let restored = accept(&mut engine, vec![HistoryChange::Insert(last)]);
-    assert_eq!(restored.family(RiskTheaterFamily::CoverageErosion),
-        initial.family(RiskTheaterFamily::CoverageErosion));
+    assert_eq!(
+        restored.family(RiskTheaterFamily::CoverageErosion),
+        initial.family(RiskTheaterFamily::CoverageErosion)
+    );
 }
 
 #[test]
 fn a_missing_chain_does_not_suppress_an_unrelated_familys_supported_findings() {
     let (mut engine, _, records) = original();
-    let original_changes: Vec<_> = records.iter().filter(|record| matches!(
-        record.fact, HistoryFact::Coverage(CoverageFact::Change { .. })
-    )).cloned().collect();
-    let missing = accept(&mut engine, original_changes.iter().cloned()
-        .map(HistoryChange::Retract).collect());
+    let original_changes: Vec<_> = records
+        .iter()
+        .filter(|record| {
+            matches!(
+                record.fact,
+                HistoryFact::Coverage(CoverageFact::Change { .. })
+            )
+        })
+        .cloned()
+        .collect();
+    let missing = accept(
+        &mut engine,
+        original_changes
+            .iter()
+            .cloned()
+            .map(HistoryChange::Retract)
+            .collect(),
+    );
     assert_incomplete(&missing);
     assert_subjects(&missing, &[]);
 
@@ -235,13 +292,29 @@ fn a_missing_chain_does_not_suppress_an_unrelated_familys_supported_findings() {
     let independent = feed(&mut engine, &other);
     assert_incomplete(&independent);
     assert_subjects(&independent, &["other-ab", "other-cd"]);
-    let absent: BTreeSet<_> = original_changes.iter().map(|record| record.address.clone()).collect();
-    for finding in &independent.family(RiskTheaterFamily::CoverageErosion).findings {
-        assert!(finding.support.iter().all(|address| !absent.contains(address)));
+    let absent: BTreeSet<_> = original_changes
+        .iter()
+        .map(|record| record.address.clone())
+        .collect();
+    for finding in &independent
+        .family(RiskTheaterFamily::CoverageErosion)
+        .findings
+    {
+        assert!(
+            finding
+                .support
+                .iter()
+                .all(|address| !absent.contains(address))
+        );
     }
 
-    let restored = accept(&mut engine, original_changes.into_iter()
-        .map(HistoryChange::Insert).collect());
+    let restored = accept(
+        &mut engine,
+        original_changes
+            .into_iter()
+            .map(HistoryChange::Insert)
+            .collect(),
+    );
     assert!(restored.family(RiskTheaterFamily::CoverageErosion).complete);
     assert_subjects(&restored, &["ab", "cd", "other-ab", "other-cd"]);
 }
@@ -252,19 +325,34 @@ fn stale_forks_refuse_across_withdrawn_first_middle_and_last_predecessors() {
         let (mut engine, _, records) = original();
         let missing = selected(&records, missing_id);
         accept(&mut engine, vec![HistoryChange::Retract(missing.clone())]);
-        insert(&mut engine, &[state("e", 12, "tool.write", MediationLevel::ObserveOnly)]);
-        insert(&mut engine, &[authorization("allow-de", 13, "de", "d", "e")]);
+        insert(
+            &mut engine,
+            &[state("e", 12, "tool.write", MediationLevel::ObserveOnly)],
+        );
+        insert(
+            &mut engine,
+            &[authorization("allow-de", 13, "de", "d", "e")],
+        );
 
         let stale = change("de", 14, "tool.write", "c", "e", "allow-de");
-        reject(&mut engine, vec![HistoryChange::Insert(stale)], QueryError::ConflictingRecord);
+        reject(
+            &mut engine,
+            vec![HistoryChange::Insert(stale)],
+            QueryError::ConflictingRecord,
+        );
 
         let lawful = change("de", 14, "tool.write", "d", "e", "allow-de");
         let continued = insert(&mut engine, &[lawful]);
         assert_incomplete(&continued);
         // The new erosion depends on the missing original prefix. Its private
         // predecessor identity cannot be promoted to live finding support.
-        assert!(!continued.family(RiskTheaterFamily::CoverageErosion).findings.iter()
-            .any(|finding| finding.subject.id == "de"));
+        assert!(
+            !continued
+                .family(RiskTheaterFamily::CoverageErosion)
+                .findings
+                .iter()
+                .any(|finding| finding.subject.id == "de")
+        );
         let restored = accept(&mut engine, vec![HistoryChange::Insert(missing)]);
         assert!(restored.family(RiskTheaterFamily::CoverageErosion).complete);
         assert_subjects(&restored, &["ab", "cd", "de"]);
@@ -275,29 +363,48 @@ fn stale_forks_refuse_across_withdrawn_first_middle_and_last_predecessors() {
 fn withdrawn_source_identity_cannot_be_rebound_to_erase_coverage_history() {
     let (mut engine, initial, records) = original();
     let original_change = selected(&records, "ab");
-    accept(&mut engine, vec![HistoryChange::Retract(original_change.clone())]);
+    accept(
+        &mut engine,
+        vec![HistoryChange::Retract(original_change.clone())],
+    );
     let mut changed = original_change.clone();
     let HistoryFact::Coverage(CoverageFact::Change { current, .. }) = &mut changed.fact else {
         unreachable!("selected change");
     };
     *current = address(Noun::Profile, "d");
-    reject(&mut engine, vec![HistoryChange::Insert(changed)], QueryError::ConflictingRecord);
+    reject(
+        &mut engine,
+        vec![HistoryChange::Insert(changed)],
+        QueryError::ConflictingRecord,
+    );
     let restored = accept(&mut engine, vec![HistoryChange::Insert(original_change)]);
-    assert_eq!(restored.family(RiskTheaterFamily::CoverageErosion),
-        initial.family(RiskTheaterFamily::CoverageErosion));
+    assert_eq!(
+        restored.family(RiskTheaterFamily::CoverageErosion),
+        initial.family(RiskTheaterFamily::CoverageErosion)
+    );
 }
 
 #[test]
 fn rejected_same_boundary_forks_cannot_install_a_predecessor_or_occupy_an_identity() {
     let (mut engine, _, _) = original();
-    insert(&mut engine, &[state("e", 11, "tool.write", MediationLevel::ObserveOnly)]);
-    insert(&mut engine, &[authorization("allow-de", 12, "de", "d", "e")]);
+    insert(
+        &mut engine,
+        &[state("e", 11, "tool.write", MediationLevel::ObserveOnly)],
+    );
+    insert(
+        &mut engine,
+        &[authorization("allow-de", 12, "de", "d", "e")],
+    );
     let valid = change("de", 13, "tool.write", "d", "e", "allow-de");
     let ambiguous = change("other-de", 13, "tool.write", "d", "e", "allow-de");
-    reject(&mut engine, vec![
-        HistoryChange::Insert(valid.clone()),
-        HistoryChange::Insert(ambiguous),
-    ], QueryError::ConflictingRecord);
+    reject(
+        &mut engine,
+        vec![
+            HistoryChange::Insert(valid.clone()),
+            HistoryChange::Insert(ambiguous),
+        ],
+        QueryError::ConflictingRecord,
+    );
     let accepted = insert(&mut engine, &[valid]);
     assert!(accepted.family(RiskTheaterFamily::CoverageErosion).complete);
     assert_subjects(&accepted, &["ab", "cd", "de"]);
@@ -314,8 +421,10 @@ fn every_original_source_can_be_withdrawn_and_restored_without_phantom_support()
             assert!(!finding.support.contains(&source.address));
         }
         let restored = accept(&mut engine, vec![HistoryChange::Insert(source.clone())]);
-        assert_eq!(restored.family(RiskTheaterFamily::CoverageErosion),
-            initial.family(RiskTheaterFamily::CoverageErosion));
+        assert_eq!(
+            restored.family(RiskTheaterFamily::CoverageErosion),
+            initial.family(RiskTheaterFamily::CoverageErosion)
+        );
     }
 }
 
@@ -331,8 +440,10 @@ fn accepted_history_replay_reconstructs_predecessors_through_missing_boundaries(
     accept(&mut engine, vec![HistoryChange::Retract(last.clone())]);
     accept(&mut engine, vec![HistoryChange::Insert(first)]);
     let restored = accept(&mut engine, vec![HistoryChange::Insert(last)]);
-    assert_eq!(restored.family(RiskTheaterFamily::CoverageErosion),
-        initial.family(RiskTheaterFamily::CoverageErosion));
+    assert_eq!(
+        restored.family(RiskTheaterFamily::CoverageErosion),
+        initial.family(RiskTheaterFamily::CoverageErosion)
+    );
 
     let mut replay = new_engine();
     for frontier in engine.source_history() {

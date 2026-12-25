@@ -902,8 +902,14 @@ mod tests {
                 panic!("event must be an object");
             };
             assert_eq!(fields.len(), if hint_value.is_some() { 4 } else { 3 });
-            assert_eq!(fields["event"].as_str(), Some(event_address.canonical_string().as_str()));
-            assert_eq!(fields["subject"].as_str(), Some(subject_address.canonical_string().as_str()));
+            assert_eq!(
+                fields["event"].as_str(),
+                Some(event_address.canonical_string().as_str())
+            );
+            assert_eq!(
+                fields["subject"].as_str(),
+                Some(subject_address.canonical_string().as_str())
+            );
             assert_eq!(fields["verb"].as_str(), Some(verb.as_str()));
             assert_eq!(
                 fields.get("would_change_this").and_then(Json::as_str),

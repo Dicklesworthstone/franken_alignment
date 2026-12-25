@@ -30,7 +30,13 @@ impl AssessmentRequest {
         evaluator.check_owner(host).map_err(debug)?;
         let ticket = host.evaluation_ticket(self.round).map_err(debug)?;
         let case = ticket.case();
-        if !self.binds_case(case.round, case.attempt, case.policy_generation, case.congress_generation, case.evidence_root) {
+        if !self.binds_case(
+            case.round,
+            case.attempt,
+            case.policy_generation,
+            case.congress_generation,
+            case.evidence_root,
+        ) {
             return Err("assessment does not bind the original applied case".into());
         }
         let repeated =

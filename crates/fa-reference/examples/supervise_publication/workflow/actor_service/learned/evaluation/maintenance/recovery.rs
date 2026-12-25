@@ -20,13 +20,21 @@ pub(super) enum Recovery {
 }
 
 impl Recovery {
-    pub(super) fn begin(config: &Config, loaded: &Loaded, settings: &Settings,
-        expected: &FileAndonRecoveryRequirements) -> Result<Self, String>
-    {
-        let anchor = loaded.recovery_anchor.as_ref().ok_or("maintenance requires an independent history anchor")?;
+    pub(super) fn begin(
+        config: &Config,
+        loaded: &Loaded,
+        settings: &Settings,
+        expected: &FileAndonRecoveryRequirements,
+    ) -> Result<Self, String> {
+        let anchor = loaded
+            .recovery_anchor
+            .as_ref()
+            .ok_or("maintenance requires an independent history anchor")?;
         let prediction = if super::super::predictive::required(loaded) {
             Some(super::super::predictive::prediction(loaded).map_err(debug)?)
-        } else { None };
+        } else {
+            None
+        };
         if let Some(history) = topology::history(loaded)? {
             if let Some(prediction) = prediction.as_ref() {
                 let run = FileOversight::begin_open_predictive_mediated_andon_guarded_anchored_with_learned_generation(
@@ -36,10 +44,18 @@ impl Recovery {
                 history.check_extent(run.progress().total_events)?;
                 return Ok(Self::PredictiveMediated(Box::new(run)));
             }
-            let run = FileOversight::begin_open_mediated_andon_guarded_anchored_with_learned_generation(
-                &config.store, config.profile.clone(), expected, &history.requirement,
-                &settings.protocol, &loaded.generation, anchor,
-            ).and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal())).map_err(debug)?;
+            let run =
+                FileOversight::begin_open_mediated_andon_guarded_anchored_with_learned_generation(
+                    &config.store,
+                    config.profile.clone(),
+                    expected,
+                    &history.requirement,
+                    &settings.protocol,
+                    &loaded.generation,
+                    anchor,
+                )
+                .and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal()))
+                .map_err(debug)?;
             // A paired source cut must cover this complete canonical history,
             // not merely a valid prefix. Refuse a stale cut before any replay,
             // recovery Fence, or accounting mutation can be acknowledged.
@@ -54,28 +70,43 @@ impl Recovery {
                 return Ok(Self::Predictive(Box::new(run)));
             }
             let run = FileOversight::begin_open_andon_guarded_anchored_with_learned_generation(
-                &config.store, config.profile.clone(), expected, &settings.protocol,
-                &loaded.generation, anchor,
-            ).and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal())).map_err(debug)?;
+                &config.store,
+                config.profile.clone(),
+                expected,
+                &settings.protocol,
+                &loaded.generation,
+                anchor,
+            )
+            .and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal()))
+            .map_err(debug)?;
             Ok(Self::Plain(Box::new(run)))
         }
     }
 
     pub(super) fn progress(&self) -> FileLearnedRecoveryProgress {
         match self {
-            Self::Plain(run) => run.progress(), Self::Mediated(run) => run.progress(),
-            Self::Predictive(run) => run.progress(), Self::PredictiveMediated(run) => run.progress(),
+            Self::Plain(run) => run.progress(),
+            Self::Mediated(run) => run.progress(),
+            Self::Predictive(run) => run.progress(),
+            Self::PredictiveMediated(run) => run.progress(),
         }
     }
 
-    pub(super) fn advance(&mut self, completed: usize) -> Result<FileLearnedRecoveryProgress, JournalError> {
+    pub(super) fn advance(
+        &mut self,
+        completed: usize,
+    ) -> Result<FileLearnedRecoveryProgress, JournalError> {
         match self {
-            Self::Plain(run) => run.advance(completed, 1), Self::Mediated(run) => run.advance(completed, 1),
-            Self::Predictive(run) => run.advance(completed, 1), Self::PredictiveMediated(run) => run.advance(completed, 1),
+            Self::Plain(run) => run.advance(completed, 1),
+            Self::Mediated(run) => run.advance(completed, 1),
+            Self::Predictive(run) => run.advance(completed, 1),
+            Self::PredictiveMediated(run) => run.advance(completed, 1),
         }
     }
 
-    pub(super) fn finish(self) -> Result<(FileOversight, Option<FileMediationObserver>), JournalError> {
+    pub(super) fn finish(
+        self,
+    ) -> Result<(FileOversight, Option<FileMediationObserver>), JournalError> {
         match self {
             Self::Plain(run) => {
                 let (host, roles) = run.finish()?;

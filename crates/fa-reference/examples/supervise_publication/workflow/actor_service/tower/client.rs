@@ -554,9 +554,12 @@ fn parse_response(bytes: &[u8], request: &TowerRequest) -> Result<Json, String> 
                 MAX_FENCE_REPLY_ITEMS
             } else if matches!(
                 &request.arguments,
-                ReadArguments::NarrowingNext { .. } | ReadArguments::Narrow { .. }
-                    | ReadArguments::StreamResetNext { .. } | ReadArguments::StreamReset { .. }
-                    | ReadArguments::TopologyNext { .. } | ReadArguments::TopologyControl { .. }
+                ReadArguments::NarrowingNext { .. }
+                    | ReadArguments::Narrow { .. }
+                    | ReadArguments::StreamResetNext { .. }
+                    | ReadArguments::StreamReset { .. }
+                    | ReadArguments::TopologyNext { .. }
+                    | ReadArguments::TopologyControl { .. }
             ) {
                 MAX_NARROWING_REPLY_ITEMS
             } else if matches!(

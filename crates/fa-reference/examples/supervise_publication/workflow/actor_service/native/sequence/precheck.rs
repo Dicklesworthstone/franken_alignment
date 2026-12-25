@@ -124,14 +124,14 @@ where
             }
             if !refresh.used {
                 service = Some(shared::Service::start_generated(
-                &selected.settings,
-                &entry.actor,
-                peers,
-                config,
-                driver,
-                deadline,
-                time,
-                proposal,
+                    &selected.settings,
+                    &entry.actor,
+                    peers,
+                    config,
+                    driver,
+                    deadline,
+                    time,
+                    proposal,
                 )?);
             }
         }

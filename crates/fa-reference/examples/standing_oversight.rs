@@ -11,8 +11,8 @@ use fa_reference::observation_algebra::{
 };
 use fa_reference::product_frontier::ProjectionKey;
 use fa_reference::standing_oversight::{
-    FindingEvaluation, IncrementalOversightEngine, SemanticGenerationVector,
-    StandingQueryFamily, SupportPrecision,
+    FindingEvaluation, IncrementalOversightEngine, SemanticGenerationVector, StandingQueryFamily,
+    SupportPrecision,
 };
 use input::MAX_INPUT_BYTES;
 use std::collections::{BTreeMap, BTreeSet};
@@ -86,12 +86,20 @@ fn finding(
     evidence_seq: u64,
     f: &FindingEvaluation,
 ) -> fmt::Result {
-    write!(out, r#"{{"row":"finding","sequence":{seq},"change":"{change}","evidence_sequence":{evidence_seq},"subject":{},"target":{},"total_weight":{},"#,
-        f.key.subject, f.key.target, f.total_support_weight)?;
+    write!(
+        out,
+        r#"{{"row":"finding","sequence":{seq},"change":"{change}","evidence_sequence":{evidence_seq},"subject":{},"target":{},"total_weight":{},"#,
+        f.key.subject, f.key.target, f.total_support_weight
+    )?;
     match f.precision {
         SupportPrecision::ExactMinimalAntichain => out.write_str(r#""precision":"exact","#)?,
-        SupportPrecision::CoarsenedConservative { retained_union_atoms } => {
-            write!(out, r#""precision":"coarsened","distinct_positive_atoms":{retained_union_atoms},"#)?;
+        SupportPrecision::CoarsenedConservative {
+            retained_union_atoms,
+        } => {
+            write!(
+                out,
+                r#""precision":"coarsened","distinct_positive_atoms":{retained_union_atoms},"#
+            )?;
         }
     }
     out.write_str(r#""supports":["#)?;
@@ -110,7 +118,12 @@ fn finding(
 
 fn replay(bytes: &[u8]) -> Result<String, String> {
     let input = match input::parse(bytes)? {
-        input::ReplayInput::Route { projection, source, sink, cuts } => {
+        input::ReplayInput::Route {
+            projection,
+            source,
+            sink,
+            cuts,
+        } => {
             return route::report(projection, source, sink, cuts);
         }
         input::ReplayInput::Supports(replay) => replay,
@@ -118,8 +131,13 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
     let p = input.projection;
     let mut engine = IncrementalOversightEngine::new(
         declared_basis(p, input.query, input.cuts[0].generations),
-        input.query, input.cuts[0].generations, p, input.width, input.overflow,
-    ).map_err(|e| format!("engine: {e:?}"))?;
+        input.query,
+        input.cuts[0].generations,
+        p,
+        input.width,
+        input.overflow,
+    )
+    .map_err(|e| format!("engine: {e:?}"))?;
     let mut out = Report::default();
     let too_large = |_: fmt::Error| "report exceeds 4 MiB";
     writeln!(out, r#"{{"row":"profile","schema":"fa.standing-replay-report/1","source_basis":"caller_declared","effect_authority":false,"query":"{:?}","source":{},"branch":{},"projection":{},"source_epoch":{},"width":{},"overflow":"{:?}"}}"#,
@@ -131,10 +149,16 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
         let rebuilt = engine.generations() != g;
         // Each input cut explicitly declares its own source completeness and
         // semantics. Its source sequence is never an authority control clock.
-        let observation = engine.apply_delta_and_close_frontier_with_basis(
-            declared_basis(p, input.query, g),
-            g, &cut.deltas, cut.sequence, cut.negative_closed, cut.closed,
-        ).map_err(|e| format!("cut {}: {e:?}", cut.sequence))?;
+        let observation = engine
+            .apply_delta_and_close_frontier_with_basis(
+                declared_basis(p, input.query, g),
+                g,
+                &cut.deltas,
+                cut.sequence,
+                cut.negative_closed,
+                cut.closed,
+            )
+            .map_err(|e| format!("cut {}: {e:?}", cut.sequence))?;
         let Knowledge::Known { value: receipt, .. } = observation else {
             return Err(format!("cut {}: unavailable", cut.sequence));
         };
@@ -155,8 +179,14 @@ fn replay(bytes: &[u8]) -> Result<String, String> {
         }
         for (key, previous) in &prior {
             if !receipt.findings.contains_key(key) {
-                finding(&mut out, seq, "withdrawn", receipt.from_frontier_seq, previous)
-                    .map_err(too_large)?;
+                finding(
+                    &mut out,
+                    seq,
+                    "withdrawn",
+                    receipt.from_frontier_seq,
+                    previous,
+                )
+                .map_err(too_large)?;
             }
         }
         prior = receipt.findings;
@@ -170,7 +200,10 @@ fn run() -> Result<(), String> {
     if args.next().is_some() {
         return Err("usage: standing_oversight REPLAY.json".into());
     }
-    if !std::fs::metadata(&path).map_err(|e| e.to_string())?.is_file() {
+    if !std::fs::metadata(&path)
+        .map_err(|e| e.to_string())?
+        .is_file()
+    {
         return Err("expected a regular replay file".into());
     }
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
@@ -182,7 +215,10 @@ fn run() -> Result<(), String> {
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
     let report = replay(&bytes)?;
-    io::stdout().lock().write_all(report.as_bytes()).map_err(|e| e.to_string())
+    io::stdout()
+        .lock()
+        .write_all(report.as_bytes())
+        .map_err(|e| e.to_string())
 }
 
 fn main() -> ExitCode {

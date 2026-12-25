@@ -1,14 +1,14 @@
 //! Original broker transitions and real canonical replacements under I/O faults.
 //! These are deterministic barrier scenarios, not hardware power-cut evidence.
 use super::*;
-#[path = "recovery_capacity_faults.rs"]
-mod recovery_capacity_tests;
-#[path = "governance_storage_tests.rs"]
-mod policy_update_storage_tests;
-#[path = "containment/storage_tests.rs"]
-mod containment_storage_tests;
 #[path = "abandonment/tests.rs"]
 mod abandonment_tests;
+#[path = "containment/storage_tests.rs"]
+mod containment_storage_tests;
+#[path = "governance_storage_tests.rs"]
+mod policy_update_storage_tests;
+#[path = "recovery_capacity_faults.rs"]
+mod recovery_capacity_tests;
 use super::super::JournalLimits;
 use crate::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use crate::action::consequence::gate::containment::session::policy::{Policy, Predicate};
@@ -180,9 +180,15 @@ fn oversight_first_image_byte_refusal_allows_exact_fit_at_the_same_path() {
     let expected = journal::encode(&selected, &identity, &[]).unwrap();
     let _owner = FileOversight::create(&directory, selected.clone()).unwrap();
     assert_eq!(expected.len(), needed);
-    assert_eq!(std::fs::read(directory.join(storage::CANONICAL)).unwrap(), expected);
+    assert_eq!(
+        std::fs::read(directory.join(storage::CANONICAL)).unwrap(),
+        expected
+    );
     assert!(FileOversight::create(&directory, selected).is_err());
-    assert_eq!(std::fs::read(directory.join(storage::CANONICAL)).unwrap(), expected);
+    assert_eq!(
+        std::fs::read(directory.join(storage::CANONICAL)).unwrap(),
+        expected
+    );
 }
 
 fn create(root: &Directory) -> (FileOversight, FileHumanReviewer) {

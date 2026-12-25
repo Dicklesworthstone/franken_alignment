@@ -40,7 +40,10 @@ fn partial(case: &mut Case, run: &mut FileNativeSidecarReview) {
         poll(case, run, 1).unwrap();
     }
     for record in run.records().values() {
-        assert_eq!(record.progress.native.status, NativeEvaluationStatus::Admitting);
+        assert_eq!(
+            record.progress.native.status,
+            NativeEvaluationStatus::Admitting
+        );
         assert_eq!(record.progress.native.admission_steps, 0);
         assert_eq!(record.progress.native.tokenization.pair_lookups, 0);
         assert_eq!(record.progress.native.work, NativeEvaluationWork::default());
@@ -49,7 +52,10 @@ fn partial(case: &mut Case, run: &mut FileNativeSidecarReview) {
     poll(case, run, 1).unwrap();
     assert_eq!(run.polls(), polls + 1);
     for record in run.records().values() {
-        assert_eq!(record.progress.native.status, NativeEvaluationStatus::Admitting);
+        assert_eq!(
+            record.progress.native.status,
+            NativeEvaluationStatus::Admitting
+        );
         assert_eq!(record.progress.native.admission_steps, 256);
         assert!(record.progress.native.tokenization.pair_lookups > 0);
         assert_eq!(record.progress.native.work, NativeEvaluationWork::default());
@@ -66,10 +72,11 @@ pub(super) fn admit(case: &mut Case, run: &mut FileNativeSidecarReview) {
             .values()
             .all(|r| r.progress.native.status == NativeEvaluationStatus::Running)
         {
-            assert!(run
-                .records()
-                .values()
-                .all(|r| r.progress.native.work == NativeEvaluationWork::default()));
+            assert!(
+                run.records()
+                    .values()
+                    .all(|r| r.progress.native.work == NativeEvaluationWork::default())
+            );
             return;
         }
         let before = run.records().clone();
@@ -95,11 +102,23 @@ fn retained(run: &FileNativeSidecarReview, before: &BTreeMap<String, NativeMembe
     for (member, record) in run.records() {
         let original = before[member].progress;
         assert_eq!(record.progress.status, SidecarEvaluationStatus::Cancelled);
-        assert_eq!(record.progress.native.status, NativeEvaluationStatus::Cancelled);
-        assert_eq!(record.progress.native.tokenization, original.native.tokenization);
-        assert_eq!(record.progress.native.admission_steps, original.native.admission_steps);
+        assert_eq!(
+            record.progress.native.status,
+            NativeEvaluationStatus::Cancelled
+        );
+        assert_eq!(
+            record.progress.native.tokenization,
+            original.native.tokenization
+        );
+        assert_eq!(
+            record.progress.native.admission_steps,
+            original.native.admission_steps
+        );
         assert_eq!(record.progress.native.work, original.native.work);
-        assert_eq!(record.progress.completed_probe_work, original.completed_probe_work);
+        assert_eq!(
+            record.progress.completed_probe_work,
+            original.completed_probe_work
+        );
         assert_eq!(record.progress.receive, original.receive);
         assert_eq!(record.progress.basis, None);
         assert!(!record.commitment_queued && !record.reveal_queued);
@@ -127,8 +146,13 @@ fn a_real_multiquantum_prompt_completes_original_commit_reveal_and_both_publicat
     let before = run.records().clone();
     let polls = run.polls();
     assert_eq!(
-        run.advance(&mut case.host, run.revision() - 1, ElapsedTick(1), snapshot())
-            .err(),
+        run.advance(
+            &mut case.host,
+            run.revision() - 1,
+            ElapsedTick(1),
+            snapshot()
+        )
+        .err(),
         Some(JournalError::Contract(Error::Stale))
     );
     assert_eq!(run.records(), &before);
@@ -146,8 +170,14 @@ fn a_real_multiquantum_prompt_completes_original_commit_reveal_and_both_publicat
     assert_eq!(run.input(), &original_input);
     assert_eq!(run.reservation(), cost);
     for record in run.records().values() {
-        assert_eq!(record.progress.status, SidecarEvaluationStatus::Judged(Verdict::Allow));
-        assert_eq!(record.progress.basis, Some(SidecarDecisionBasis::NativeModel));
+        assert_eq!(
+            record.progress.status,
+            SidecarEvaluationStatus::Judged(Verdict::Allow)
+        );
+        assert_eq!(
+            record.progress.basis,
+            Some(SidecarDecisionBasis::NativeModel)
+        );
         assert!(record.commitment_queued && record.reveal_queued);
         assert_eq!(record.progress.native.work.sampled_draws, 2);
         assert_eq!(
@@ -156,7 +186,10 @@ fn a_real_multiquantum_prompt_completes_original_commit_reveal_and_both_publicat
         );
     }
     assert_eq!(run.outcome().unwrap().archive().commit_times.len(), 2);
-    assert_eq!(case.host.learned_generation_inspection().unwrap().numerical, numerical);
+    assert_eq!(
+        case.host.learned_generation_inspection().unwrap().numerical,
+        numerical
+    );
     publish(&mut case, &run);
     assert_eq!(case.host.inspect().control.ledger.charged, 16);
 }
@@ -200,7 +233,11 @@ fn original_stop_or_source_loss_prevents_another_prompt_quantum_and_preserves_sp
         assert_eq!(run.records(), &closed);
         assert_eq!(run.polls(), polls);
         assert_eq!(run.reservation(), cost);
-        assert!(case.host.authorize(case.host.revision(), 1, run.input(), snapshot()).is_err());
+        assert!(
+            case.host
+                .authorize(case.host.revision(), 1, run.input(), snapshot())
+                .is_err()
+        );
         assert_eq!(case.host.inspect().executions, 0);
         assert_eq!(case.host.inspect().payload, b"initial");
     }
@@ -223,7 +260,11 @@ fn the_original_commit_deadline_closes_partial_tokenization_without_a_default_vo
     assert_eq!(run.status(), NativeReviewStatus::Finished);
     retained(&run, &before);
     assert!(run.outcome().unwrap().archive().commit_times.is_empty());
-    assert!(case.host.authorize(case.host.revision(), 1, run.input(), snapshot()).is_err());
+    assert!(
+        case.host
+            .authorize(case.host.revision(), 1, run.input(), snapshot())
+            .is_err()
+    );
     assert_eq!(case.host.inspect().executions, 0);
 }
 

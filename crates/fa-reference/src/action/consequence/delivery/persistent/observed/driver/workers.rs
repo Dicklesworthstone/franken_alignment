@@ -104,9 +104,11 @@ pub struct FileDriverHandoffError {
 }
 impl std::fmt::Debug for FileDriverHandoffError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FileDriverHandoffError").field("error", &self.error)
+        f.debug_struct("FileDriverHandoffError")
+            .field("error", &self.error)
             .field("topology_retained", &self.release.topology.is_some())
-            .field("children_retained", &self.release.children.is_some()).finish_non_exhaustive()
+            .field("children_retained", &self.release.children.is_some())
+            .finish_non_exhaustive()
     }
 }
 impl FileDriverRelease {
@@ -125,14 +127,21 @@ impl FileDriverRelease {
     pub fn into_driver(self) -> Result<FileSupervisedDriver, Box<FileDriverHandoffError>> {
         let admitted = (|| {
             let host = self.supervisor.host()?;
-            if host.storage_failure().is_some() { return Err(JournalError::Unavailable); }
+            if host.storage_failure().is_some() {
+                return Err(JournalError::Unavailable);
+            }
             if let Some(topology) = &self.topology {
-                topology.source().check_driver_binding(&host, host.revision())?;
+                topology
+                    .source()
+                    .check_driver_binding(&host, host.revision())?;
             }
             Ok(())
         })();
         if let Err(error) = admitted {
-            return Err(Box::new(FileDriverHandoffError { error, release: self }));
+            return Err(Box::new(FileDriverHandoffError {
+                error,
+                release: self,
+            }));
         }
         let mut driver = FileSupervisedDriver::new(self.supervisor);
         driver.retiring = self.children;
@@ -246,7 +255,8 @@ impl FileSupervisedDriver {
             job.permit = None;
         }
         let retire = self.job.as_ref().is_some_and(|job| {
-            native_unavailable || job.phase != Phase::Review
+            native_unavailable
+                || job.phase != Phase::Review
                 || self.supervisor.host().map_or(true, |host| {
                     job.check_owner(&host).is_err()
                         || host.storage_failure().is_some()
@@ -294,7 +304,11 @@ impl FileSupervisedDriver {
         }
         self.reap_helpers();
         self.job = None;
-        FileDriverRelease { supervisor: self.supervisor, children: self.retiring,
-            learned_review: self.learned_review, topology: self.topology }
+        FileDriverRelease {
+            supervisor: self.supervisor,
+            children: self.retiring,
+            learned_review: self.learned_review,
+            topology: self.topology,
+        }
     }
 }

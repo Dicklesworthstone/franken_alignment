@@ -6,15 +6,16 @@
 #[path = "evaluation_profile/credibility.rs"]
 mod credibility;
 
-use super::*;
-use super::super::super::evaluation_tests::{
-    accounting_file, peer_file, with_joint_policy,
-};
 use super::super::super::super::{anchors, evaluation as evaluated};
+use super::super::super::evaluation_tests::{accounting_file, peer_file, with_joint_policy};
+use super::*;
 
 fn remove_option(args: &mut Vec<String>, flag: &str) {
     let at = args.iter().position(|value| value == flag).unwrap();
-    assert_eq!(args.iter().filter(|value| value.as_str() == flag).count(), 1);
+    assert_eq!(
+        args.iter().filter(|value| value.as_str() == flag).count(),
+        1
+    );
     drop(args.drain(at..at + 2));
 }
 
@@ -32,8 +33,10 @@ fn add_evaluation(
     let accounting = accounting_file(root);
     let peer = peer_file(root, actor, evaluator_pid);
     args.extend([
-        "--andon".into(), accounting.display().to_string(),
-        "--evaluator-profile".into(), peer.display().to_string(),
+        "--andon".into(),
+        accounting.display().to_string(),
+        "--evaluator-profile".into(),
+        peer.display().to_string(),
     ]);
     (accounting, peer)
 }
@@ -46,9 +49,10 @@ fn block_first_asset(root: &Root) -> String {
 }
 
 fn preflight_error(args: &[String]) -> String {
-    resident::command_with_clock(args, None,
-        || panic!("profile or asset admission must precede the invocation clock"))
-        .unwrap_err()
+    resident::command_with_clock(args, None, || {
+        panic!("profile or asset admission must precede the invocation clock")
+    })
+    .unwrap_err()
 }
 
 fn no_live_custody(root: &Root, config: &Config) {
@@ -94,9 +98,18 @@ fn evaluated_governor_freezes_every_required_forecast_domain_before_model_assets
             fs::write(recipe, changed).unwrap();
             artifacts.push((artifact, original));
         }
-        selections(&root, &entries[0].actor, std::process::id().checked_add(10_000).unwrap());
+        selections(
+            &root,
+            &entries[0].actor,
+            std::process::id().checked_add(10_000).unwrap(),
+        );
         let mut args = inputs(&root, &config, &paths, &entries, None);
-        add_evaluation(&root, &entries[0].actor, std::process::id().checked_add(20_000).unwrap(), &mut args);
+        add_evaluation(
+            &root,
+            &entries[0].actor,
+            std::process::id().checked_add(20_000).unwrap(),
+            &mut args,
+        );
         let blocked = block_first_asset(&root);
         assert_eq!(preflight_error(&args), blocked);
         let (last, original) = artifacts.last().unwrap();
@@ -138,8 +151,12 @@ fn creation_profile(joint: bool) {
     let error = resident::command_with_clock(&args, None, || {
         clock_reads += 1;
         ElapsedTick(u64::MAX)
-    }).unwrap_err();
-    assert_eq!(clock_reads, 1, "complete governed evaluation was refused: {error}");
+    })
+    .unwrap_err();
+    assert_eq!(
+        clock_reads, 1,
+        "complete governed evaluation was refused: {error}"
+    );
     no_live_custody(&root, &config);
 
     let admitted = block_first_asset(&root);
@@ -161,9 +178,11 @@ fn creation_profile(joint: bool) {
                 // independent policy governor and independent truth source.
                 let from = format!("\"pid\":{evaluator_pid}");
                 assert!(original_peer.contains(&from));
-                fs::write(&peer, original_peer.replace(
-                    &from, &format!("\"pid\":{governor_pid}"),
-                )).unwrap();
+                fs::write(
+                    &peer,
+                    original_peer.replace(&from, &format!("\"pid\":{governor_pid}")),
+                )
+                .unwrap();
             }
             1 => {
                 // A future recipe still owns its declared input name even
@@ -172,9 +191,11 @@ fn creation_profile(joint: bool) {
                 let prompt = root.0.join("prompt.txt");
                 let prompt = prompt.to_str().unwrap();
                 assert!(original_last.contains(prompt));
-                fs::write(&paths[2], original_last.replace(
-                    prompt, governor.socket.to_str().unwrap(),
-                )).unwrap();
+                fs::write(
+                    &paths[2],
+                    original_last.replace(prompt, governor.socket.to_str().unwrap()),
+                )
+                .unwrap();
             }
             2 => {
                 select_option(&mut chosen, "--retain-history-anchor", &governor.socket);
@@ -199,25 +220,35 @@ fn creation_profile(joint: bool) {
             _ => unreachable!(),
         }
         let refused = preflight_error(&chosen);
-        assert_ne!(refused, admitted, "case {case} reached the blocked model asset");
+        assert_ne!(
+            refused, admitted,
+            "case {case} reached the blocked model asset"
+        );
         no_live_custody(&root, &config);
     }
     fs::write(&peer, &original_peer).unwrap();
     fs::write(&accounting, &original_accounting).unwrap();
     fs::write(&paths[2], &original_last).unwrap();
     fs::write(&args[2], &original_plan).unwrap();
-    assert_eq!(preflight_error(&args), admitted,
-        "restoring the exact original independent selection must restore admission");
+    assert_eq!(
+        preflight_error(&args),
+        admitted,
+        "restoring the exact original independent selection must restore admission"
+    );
     no_live_custody(&root, &config);
 }
 
 fn policy_json(maximum: usize) -> String {
-    format!(r#"{{"generation":1,"nodes":[{{"op":"exact_value","key":7,"value_hex":"6f6b"}},{{"op":"payload_at_most","maximum":{maximum}}},{{"op":"units_at_most","maximum":512}},{{"op":"all","children":[0,1,2]}}]}}"#)
+    format!(
+        r#"{{"generation":1,"nodes":[{{"op":"exact_value","key":7,"value_hex":"6f6b"}},{{"op":"payload_at_most","maximum":{maximum}}},{{"op":"units_at_most","maximum":512}},{{"op":"all","children":[0,1,2]}}]}}"#
+    )
 }
 
 fn wrapped(original: &str, maximum: usize, cases: usize) -> String {
-    format!(r#"{{"schema":"fa.learned-recovery-policy/2","effective_policy":{},"campaigns":{{"cases":{cases},"input_bytes":1048576,"max_campaigns":4}},"recipe":{original}}}"#,
-        policy_json(maximum))
+    format!(
+        r#"{{"schema":"fa.learned-recovery-policy/2","effective_policy":{},"campaigns":{{"cases":{cases},"input_bytes":1048576,"max_campaigns":4}},"recipe":{original}}}"#,
+        policy_json(maximum)
+    )
 }
 
 #[test]
@@ -231,12 +262,21 @@ fn governed_evaluated_recovery_requires_exact_independent_policy_and_campaign_ex
 fn recovery_profile(joint: bool) {
     let root = Root::new();
     let (config, paths, mut entries) = selected(&root, None, None);
-    let (governor_path, _, _) = selections(&root, &entries[0].actor,
-        std::process::id().checked_add(10_000).unwrap());
-    let campaigns = live_governor::Settings::read(&governor_path).unwrap().campaign_requirement();
+    let (governor_path, _, _) = selections(
+        &root,
+        &entries[0].actor,
+        std::process::id().checked_add(10_000).unwrap(),
+    );
+    let campaigns = live_governor::Settings::read(&governor_path)
+        .unwrap()
+        .campaign_requirement();
     let mut creation = inputs(&root, &config, &paths, &entries, None);
-    let (accounting, peer) = add_evaluation(&root, &entries[0].actor,
-        std::process::id().checked_add(20_000).unwrap(), &mut creation);
+    let (accounting, peer) = add_evaluation(
+        &root,
+        &entries[0].actor,
+        std::process::id().checked_add(20_000).unwrap(),
+        &mut creation,
+    );
     if joint {
         let original = fs::read_to_string(&accounting).unwrap();
         fs::write(&accounting, with_joint_policy(&original)).unwrap();
@@ -264,14 +304,22 @@ fn recovery_profile(joint: bool) {
     let mut args = inputs(&root, &config, &paths[1..], &entries[1..], None);
     remove_option(&mut args, "--campaign-profile");
     args.extend([
-        "--after-message".into(), "1".into(),
-        "--history-anchor".into(), anchor.display().to_string(),
-        "--andon".into(), accounting.display().to_string(),
-        "--evaluator-profile".into(), peer.display().to_string(),
+        "--after-message".into(),
+        "1".into(),
+        "--history-anchor".into(),
+        anchor.display().to_string(),
+        "--andon".into(),
+        accounting.display().to_string(),
+        "--evaluator-profile".into(),
+        peer.display().to_string(),
     ]);
-    let originals = paths[1..].iter().map(|path| fs::read_to_string(path).unwrap())
+    let originals = paths[1..]
+        .iter()
+        .map(|path| fs::read_to_string(path).unwrap())
         .collect::<Vec<_>>();
-    let documents = originals.iter().map(|original| wrapped(original, 512, 16))
+    let documents = originals
+        .iter()
+        .map(|original| wrapped(original, 512, 16))
         .collect::<Vec<_>>();
     for (path, document) in paths[1..].iter().zip(&documents) {
         fs::write(path, document).unwrap();
@@ -300,8 +348,14 @@ fn recovery_profile(joint: bool) {
         }
         let refused = preflight_error(&chosen);
         assert_ne!(refused, admitted, "case {case} reached model intake");
-        assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), canonical);
-        assert_eq!(fs::read(&staged).unwrap(), b"preserve original pre-admission staging");
+        assert_eq!(
+            fs::read(config.store.join("delivery.bin")).unwrap(),
+            canonical
+        );
+        assert_eq!(
+            fs::read(&staged).unwrap(),
+            b"preserve original pre-admission staging"
+        );
         assert_eq!(fs::read(&anchor).unwrap(), archive);
         assert!(!root.0.join("final.anchor").exists());
         assert!(!root.0.join("evaluator.sock").exists());
@@ -312,8 +366,14 @@ fn recovery_profile(joint: bool) {
     }
     fs::write(&accounting, &original_accounting).unwrap();
     assert_eq!(preflight_error(&args), admitted);
-    assert_eq!(fs::read(config.store.join("delivery.bin")).unwrap(), canonical);
-    assert_eq!(fs::read(&staged).unwrap(), b"preserve original pre-admission staging");
+    assert_eq!(
+        fs::read(config.store.join("delivery.bin")).unwrap(),
+        canonical
+    );
+    assert_eq!(
+        fs::read(&staged).unwrap(),
+        b"preserve original pre-admission staging"
+    );
     assert_eq!(fs::read(&anchor).unwrap(), archive);
     assert!(!root.0.join("final.anchor").exists());
     assert!(!root.0.join("evaluator.sock").exists());

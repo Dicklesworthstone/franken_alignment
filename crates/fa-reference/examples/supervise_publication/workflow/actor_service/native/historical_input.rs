@@ -6,7 +6,11 @@ use fa_reference::action::consequence::delivery::persistent::{
         FileGeneratedSourceRecoveryProgress, FileGeneratedSourceRecoveryStatus,
     },
 };
-use std::{fs, io, os::unix::fs::MetadataExt, path::{Path, PathBuf}};
+use std::{
+    fs, io,
+    os::unix::fs::MetadataExt,
+    path::{Path, PathBuf},
+};
 
 /// Paths are operator-controlled for the duration of this read. Check existing
 /// inode identities as well as canonical paths, including paths that do not yet

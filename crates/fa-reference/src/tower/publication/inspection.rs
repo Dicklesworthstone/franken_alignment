@@ -109,9 +109,7 @@ impl PublicationTower {
             _ => None,
         };
         self.inspection_cursor = match retained {
-            Some(Ok(ActorKnowledge::Known { value, .. })) => {
-                value.continuation().cloned()
-            }
+            Some(Ok(ActorKnowledge::Known { value, .. })) => value.continuation().cloned(),
             _ => None,
         };
         response
@@ -135,12 +133,7 @@ impl PublicationTower {
         // The native basis remains inside the original result profile. Mount
         // generation, journal revision, control sequence and recorded time are
         // different coordinates and cannot replace one another in the envelope.
-        self.bounded_response(self.response(
-            request,
-            result,
-            reason,
-            true,
-        ))
+        self.bounded_response(self.response(request, result, reason, true))
     }
 }
 

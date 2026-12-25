@@ -64,7 +64,11 @@ pub(in super::super) fn export_plan(
     let prepared = spec.prepare_with_learned(manifest, &mut check, loader)?;
     let mut excluded = vec![prepared.spec.coordinator];
     excluded.extend(
-        prepared.plan.domains().iter().map(|domain| domain.directory().to_owned()),
+        prepared
+            .plan
+            .domains()
+            .iter()
+            .map(|domain| domain.directory().to_owned()),
     );
     check()?;
     let bytes = prepared.plan.encode().map_err(err)?;

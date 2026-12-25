@@ -1,16 +1,23 @@
 //! One exact stream operation under complete original mediation custody.
-use super::{FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus,
-    FileMediatedPredictor, FilePredictiveMediatedLearnedRecovery, JournalError,
-    check_recovery_reserve};
-use super::super::{FileTopologyRequirement, learned::FileMediatedLearnedRecovery};
 use super::super::super::FileRecoveryFloor;
+use super::super::{FileTopologyRequirement, learned::FileMediatedLearnedRecovery};
+use super::{
+    FileLearnedRecovery, FileLearnedRecoveryProgress, FileLearnedRecoveryStatus,
+    FileMediatedPredictor, FilePredictiveMediatedLearnedRecovery, JournalError,
+    check_recovery_reserve,
+};
 use crate::Error;
-use crate::action::consequence::delivery::persistent::{RecoveryReserve, observed::{
-    decoder::learned::{FileLearnedStreamCheckpointRequest, FileLearnedStreamControlHistory,
-        FileLearnedStreamControlReceipt, FileLearnedStreamNarrowRequest,
-        checkpoint::FileLearnedResetIntent},
-    driver::topology::checkpoint::TopologyCheckpoint,
-}};
+use crate::action::consequence::delivery::persistent::{
+    RecoveryReserve,
+    observed::{
+        decoder::learned::{
+            FileLearnedStreamCheckpointRequest, FileLearnedStreamControlHistory,
+            FileLearnedStreamControlReceipt, FileLearnedStreamNarrowRequest,
+            checkpoint::FileLearnedResetIntent,
+        },
+        driver::topology::checkpoint::TopologyCheckpoint,
+    },
+};
 use std::fmt;
 
 enum Inner {
@@ -30,9 +37,11 @@ impl Inner {
             Self::Predictive(run) => run.progress(),
         }
     }
-    fn advance(&mut self, expected_events: usize, max_events: usize)
-        -> Result<FileLearnedRecoveryProgress, JournalError>
-    {
+    fn advance(
+        &mut self,
+        expected_events: usize,
+        max_events: usize,
+    ) -> Result<FileLearnedRecoveryProgress, JournalError> {
         match self {
             Self::Mediated(run) => run.advance(expected_events, max_events),
             Self::Predictive(run) => run.advance(expected_events, max_events),
@@ -43,32 +52,35 @@ impl Inner {
             Self::Mediated(run) => {
                 run.check_ready()?;
                 run.inner.check_plain_stream_control_recipe()
-            },
+            }
             Self::Predictive(run) => {
                 run.check_ready()?;
                 run.check_owned_stream_recipe()
-            },
+            }
         }
     }
-    fn prepare(self, request: &FileMediatedStreamControlRequest)
-        -> Result<(Self, FileLearnedStreamControlReceipt, usize), JournalError>
-    {
+    fn prepare(
+        self,
+        request: &FileMediatedStreamControlRequest,
+    ) -> Result<(Self, FileLearnedStreamControlReceipt, usize), JournalError> {
         match self {
             Self::Mediated(mut run) => {
                 let (inner, receipt, appended) = prepare_operation(run.inner, request)?;
                 run.inner = inner;
                 Ok((Self::Mediated(run), receipt, appended))
-            },
+            }
             Self::Predictive(mut run) => {
                 let (inner, receipt, appended) = prepare_operation(run.inner, request)?;
                 run.inner = inner;
                 Ok((Self::Predictive(run), receipt, appended))
-            },
+            }
         }
     }
-    fn finish(self, receipt: FileLearnedStreamControlReceipt, appended: usize)
-        -> Result<FileLearnedStreamControlHistory, JournalError>
-    {
+    fn finish(
+        self,
+        receipt: FileLearnedStreamControlReceipt,
+        appended: usize,
+    ) -> Result<FileLearnedStreamControlHistory, JournalError> {
         match self {
             Self::Mediated(run) => run.inner.finish_stream_control(receipt, appended),
             Self::Predictive(run) => run.inner.finish_stream_control(receipt, appended),
@@ -76,16 +88,21 @@ impl Inner {
     }
 }
 
-fn prepare_operation(inner: FileLearnedRecovery, request: &FileMediatedStreamControlRequest)
-    -> Result<(FileLearnedRecovery, FileLearnedStreamControlReceipt, usize), JournalError>
-{
+fn prepare_operation(
+    inner: FileLearnedRecovery,
+    request: &FileMediatedStreamControlRequest,
+) -> Result<(FileLearnedRecovery, FileLearnedStreamControlReceipt, usize), JournalError> {
     match request {
-        FileMediatedStreamControlRequest::Capture(request) =>
-            inner.prepare_captured_stream_checkpoint(*request),
-        FileMediatedStreamControlRequest::Narrow(request) =>
-            inner.prepare_narrowed_stream_checkpoint(request),
-        FileMediatedStreamControlRequest::BeginReset { intent, first_incident_sequence } =>
-            inner.prepare_begun_stream_reset(intent, *first_incident_sequence),
+        FileMediatedStreamControlRequest::Capture(request) => {
+            inner.prepare_captured_stream_checkpoint(*request)
+        }
+        FileMediatedStreamControlRequest::Narrow(request) => {
+            inner.prepare_narrowed_stream_checkpoint(request)
+        }
+        FileMediatedStreamControlRequest::BeginReset {
+            intent,
+            first_incident_sequence,
+        } => inner.prepare_begun_stream_reset(intent, *first_incident_sequence),
     }
 }
 
@@ -95,17 +112,26 @@ fn prepare_operation(inner: FileLearnedRecovery, request: &FileMediatedStreamCon
 pub enum FileMediatedStreamControlRequest {
     Capture(FileLearnedStreamCheckpointRequest),
     Narrow(FileLearnedStreamNarrowRequest),
-    BeginReset { intent: FileLearnedResetIntent, first_incident_sequence: u64 },
+    BeginReset {
+        intent: FileLearnedResetIntent,
+        first_incident_sequence: u64,
+    },
 }
 impl FileMediatedStreamControlRequest {
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn validate(&self) -> Result<(), Error> {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn validate(
+        &self,
+    ) -> Result<(), Error> {
         match self {
             Self::Capture(_) => Ok(()),
             Self::Narrow(request) => request.validate(),
-            Self::BeginReset { intent, first_incident_sequence } => {
+            Self::BeginReset {
+                intent,
+                first_incident_sequence,
+            } => {
                 intent.validate()?;
-                if *first_incident_sequence == 0 { return Err(Error::InvalidInput); }
+                if *first_incident_sequence == 0 {
+                    return Err(Error::InvalidInput);
+                }
                 Ok(())
             }
         }
@@ -121,8 +147,12 @@ pub struct FileMediatedStreamControlHistory {
     topology: TopologyCheckpoint,
 }
 impl FileMediatedStreamControlHistory {
-    pub fn control(&self) -> &FileLearnedStreamControlHistory { &self.control }
-    pub fn topology_checkpoint(&self) -> &TopologyCheckpoint { &self.topology }
+    pub fn control(&self) -> &FileLearnedStreamControlHistory {
+        &self.control
+    }
+    pub fn topology_checkpoint(&self) -> &TopologyCheckpoint {
+        &self.topology
+    }
     pub fn into_parts(self) -> (FileLearnedStreamControlHistory, TopologyCheckpoint) {
         (self.control, self.topology)
     }
@@ -151,7 +181,8 @@ pub struct FileMediatedStreamControlRecovery {
 impl fmt::Debug for FileMediatedStreamControlRecovery {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileMediatedStreamControlRecovery")
-            .field("progress", &self.progress()).finish_non_exhaustive()
+            .field("progress", &self.progress())
+            .finish_non_exhaustive()
     }
 }
 
@@ -160,19 +191,29 @@ impl FilePredictiveMediatedLearnedRecovery {
     /// cut before event zero. This does not weaken raw/legacy/optional predictor
     /// refusal or import a new source quota. Terminal recovery remains reserved;
     /// the eventual original capture/narrow/intent consumes ordinary capacity.
-    pub fn require_stream_control_checkpoint(mut self, saved: &TopologyCheckpoint,
-        request: FileMediatedStreamControlRequest)
-        -> Result<FileMediatedStreamControlRecovery, JournalError>
-    {
+    pub fn require_stream_control_checkpoint(
+        mut self,
+        saved: &TopologyCheckpoint,
+        request: FileMediatedStreamControlRequest,
+    ) -> Result<FileMediatedStreamControlRecovery, JournalError> {
         let progress = self.progress();
-        if progress.replayed_events != 0 || progress.status != FileLearnedRecoveryStatus::Replaying {
+        if progress.replayed_events != 0 || progress.status != FileLearnedRecoveryStatus::Replaying
+        {
             return Err(Error::WrongState.into());
         }
         self.check_owned_stream_recipe()?;
-        FileMediatedStreamControlRecovery::prepare(&self.inner, progress,
-            &mut self.expected.topology, &mut self.expected.oversight.minimum, saved, &request)?;
+        FileMediatedStreamControlRecovery::prepare(
+            &self.inner,
+            progress,
+            &mut self.expected.topology,
+            &mut self.expected.oversight.minimum,
+            saved,
+            &request,
+        )?;
         Ok(FileMediatedStreamControlRecovery {
-            inner: Inner::Predictive(self), saved: saved.clone(), request,
+            inner: Inner::Predictive(self),
+            saved: saved.clone(),
+            request,
         })
     }
 
@@ -188,19 +229,22 @@ impl FileMediatedStreamControlRecovery {
     // Shared structural source admission. Each caller additionally admits its
     // exact ordinary/owned recipe, and the private variant preserves its full
     // independent wrapper checks throughout replay and preparation.
-    pub(in crate::action::consequence::delivery::persistent::observed::guarded::mediated)
-    fn prepare(inner: &FileLearnedRecovery, progress: FileLearnedRecoveryProgress,
-        topology: &mut FileTopologyRequirement, minimum: &mut FileRecoveryFloor,
-        saved: &TopologyCheckpoint, request: &FileMediatedStreamControlRequest)
-        -> Result<(), JournalError>
-    {
-        if progress.replayed_events != 0 || progress.status != FileLearnedRecoveryStatus::Replaying {
+    pub(in crate::action::consequence::delivery::persistent::observed::guarded::mediated) fn prepare(
+        inner: &FileLearnedRecovery,
+        progress: FileLearnedRecoveryProgress,
+        topology: &mut FileTopologyRequirement,
+        minimum: &mut FileRecoveryFloor,
+        saved: &TopologyCheckpoint,
+        request: &FileMediatedStreamControlRequest,
+    ) -> Result<(), JournalError> {
+        if progress.replayed_events != 0 || progress.status != FileLearnedRecoveryStatus::Replaying
+        {
             return Err(Error::WrongState.into());
         }
         request.validate()?;
         check_recovery_reserve(inner, RecoveryReserve::terminal())?;
-        if &topology.current != saved.expected().graph()
-            || topology.available != saved.available() {
+        if &topology.current != saved.expected().graph() || topology.available != saved.available()
+        {
             return Err(Error::Binding.into());
         }
         let (profile, events, identity) = inner.guarded_history();
@@ -212,17 +256,26 @@ impl FileMediatedStreamControlRecovery {
         Ok(())
     }
 
-    pub(in crate::action::consequence::delivery::persistent::observed::guarded::mediated)
-    fn mediated(inner: FileMediatedLearnedRecovery, saved: &TopologyCheckpoint,
-        request: FileMediatedStreamControlRequest) -> Self
-    {
-        Self { inner: Inner::Mediated(inner), saved: saved.clone(), request }
+    pub(in crate::action::consequence::delivery::persistent::observed::guarded::mediated) fn mediated(
+        inner: FileMediatedLearnedRecovery,
+        saved: &TopologyCheckpoint,
+        request: FileMediatedStreamControlRequest,
+    ) -> Self {
+        Self {
+            inner: Inner::Mediated(inner),
+            saved: saved.clone(),
+            request,
+        }
     }
 
-    pub fn progress(&self) -> FileLearnedRecoveryProgress { self.inner.progress() }
-    pub fn advance(&mut self, expected_events: usize, max_events: usize)
-        -> Result<FileLearnedRecoveryProgress, JournalError>
-    {
+    pub fn progress(&self) -> FileLearnedRecoveryProgress {
+        self.inner.progress()
+    }
+    pub fn advance(
+        &mut self,
+        expected_events: usize,
+        max_events: usize,
+    ) -> Result<FileLearnedRecoveryProgress, JournalError> {
         self.inner.advance(expected_events, max_events)
     }
 
@@ -231,7 +284,9 @@ impl FileMediatedStreamControlRecovery {
     /// successor before the sole original canonical replacement. No Fence,
     /// source read, new numerical work or role is produced. Exact retry adds
     /// no event; lost archive output never authorizes an unrelated suffix.
-    pub fn finish_stream_control(mut self) -> Result<FileMediatedStreamControlHistory, JournalError> {
+    pub fn finish_stream_control(
+        mut self,
+    ) -> Result<FileMediatedStreamControlHistory, JournalError> {
         self.check_ready_custody()?;
         let (inner, receipt, appended) = self.inner.prepare(&self.request)?;
         self.inner = inner;
@@ -241,7 +296,11 @@ impl FileMediatedStreamControlRecovery {
         let identity = identity.to_path_buf();
         let control = self.inner.finish(receipt, appended)?;
         let topology = self.saved.after_learned_stream_control(
-            &profile, &identity, &self.request, &control)?;
+            &profile,
+            &identity,
+            &self.request,
+            &control,
+        )?;
         Ok(FileMediatedStreamControlHistory { control, topology })
     }
 
@@ -250,6 +309,7 @@ impl FileMediatedStreamControlRecovery {
         let recovery = self.inner.recovery();
         let (profile, events, identity) = recovery.guarded_history();
         let snapshot = recovery.verified_guarded_machine()?.snapshot(events.len());
-        self.saved.check_stream_control_start(profile, identity, events, &snapshot, &self.request)
+        self.saved
+            .check_stream_control_start(profile, identity, events, &snapshot, &self.request)
     }
 }

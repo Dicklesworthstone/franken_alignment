@@ -4,17 +4,20 @@ mod precheck;
 
 use super::*;
 use crate::workflow::actor_service::operator::Settings;
-use fa_reference::action::{ResolvedTarget, Scope};
+use fa_reference::action::consequence::delivery::persistent::observed::narrowing::FileAuthorityNarrowRequest;
 use fa_reference::action::consequence::{
     activation::tensor::kv::decoder::{DecoderBudget, MAX_DECODER_PRODUCTS},
     delivery::persistent::requests::actor::{
-        FileStreamResetBasis, FileStreamResetRequest,
-        FileStreamResetSelection, MAX_STREAM_RESET_REPLAY_EVENTS,
+        FileStreamResetBasis, FileStreamResetRequest, FileStreamResetSelection,
+        MAX_STREAM_RESET_REPLAY_EVENTS,
     },
-    gate::{ReviewBinding, containment::{ActorState, RestartGrade}},
+    gate::{
+        ReviewBinding,
+        containment::{ActorState, RestartGrade},
+    },
 };
+use fa_reference::action::{ResolvedTarget, Scope};
 use fa_reference::address_resolver::{Address, Noun};
-use fa_reference::action::consequence::delivery::persistent::observed::narrowing::FileAuthorityNarrowRequest;
 use fa_reference::knowledge_surface::KNOWLEDGE_JSON_LIMITS;
 use fa_reference::strict_json::{self, Json};
 use fa_reference::tower::{ReadArguments, TowerRequest, Verb, encode_request};
@@ -31,33 +34,65 @@ fn configured_reset(root: &Root) -> Config {
     let mut profile = original.profile();
     profile.grade = RestartGrade::FunctionalRestart;
     config.profile.delivery.actor = ActorState::new(
-        profile, original.tokens().to_vec(), original.cache().to_vec(),
-        original.sampler().to_vec(), original.next_position(),
-    ).unwrap();
+        profile,
+        original.tokens().to_vec(),
+        original.cache().to_vec(),
+        original.sampler().to_vec(),
+        original.next_position(),
+    )
+    .unwrap();
     let epoch = if config.store.exists() {
-        FileOversight::read_publication(&config.store, &config.profile).unwrap()
-            .control.ledger.epoch + 1
-    } else { 0 };
+        FileOversight::read_publication(&config.store, &config.profile)
+            .unwrap()
+            .control
+            .ledger
+            .epoch
+            + 1
+    } else {
+        0
+    };
     config.programs = fixture::native_programs_at_epoch(root, epoch);
     config
 }
 
-fn first_message(root: &Root, max_replay_events: usize)
-    -> (Result<(), String>, WireResponse, ReviewPacket)
-{
+fn first_message(
+    root: &Root,
+    max_replay_events: usize,
+) -> (Result<(), String>, WireResponse, ReviewPacket) {
     let config = configured_reset(root);
     let native = inputs(root, &config);
     let (peer, reviewer) = profiles(root, &config);
     let (sender, receiver) = mpsc::channel();
     let client = actor(peer.clone(), receiver);
-    let review = human(reviewer.clone(), peer.request, &config, ReviewDecision::Approve);
-    let mut output = Output { bytes: Vec::new(), sender: Some(sender) };
-    let capture = live_reset::Capture { checkpoint: CHECKPOINT, max_replay_events };
+    let review = human(
+        reviewer.clone(),
+        peer.request,
+        &config,
+        ReviewDecision::Approve,
+    );
+    let mut output = Output {
+        bytes: Vec::new(),
+        sender: Some(sender),
+    };
+    let capture = live_reset::Capture {
+        checkpoint: CHECKPOINT,
+        max_replay_events,
+    };
     let result = serve_lifecycle_with_checkpoint_capture(
-        config, (&peer, &reviewer), native,
+        config,
+        (&peer, &reviewer),
+        native,
         (false, None, None, finish::Intent::Existing),
-        Services { operator: None, precheck: None, history: None, evaluation: None },
-        None, Some(&capture), || ElapsedTick(1000), &mut output,
+        Services {
+            operator: None,
+            precheck: None,
+            history: None,
+            evaluation: None,
+        },
+        None,
+        Some(&capture),
+        || ElapsedTick(1000),
+        &mut output,
     );
     (result, client.join().unwrap(), review.join().unwrap())
 }
@@ -79,40 +114,51 @@ fn incident(root: &Root, pending: bool) -> Incident {
     let (mut host, _) = bootstrap::prepare(&config, &native, selected, true).unwrap();
     let saved = host.decoder_stream_checkpoint(CHECKPOINT).unwrap();
     let revision = host.revision();
-    host.refresh_file_source(revision, &mut config.source, ElapsedTick(2000)).unwrap();
+    host.refresh_file_source(revision, &mut config.source, ElapsedTick(2000))
+        .unwrap();
     if !host.clock_ready() || host.inspect().control.ledger.elapsed != Some(ElapsedTick(2000)) {
-        host.observe_time(host.revision(), ElapsedTick(2000)).unwrap();
+        host.observe_time(host.revision(), ElapsedTick(2000))
+            .unwrap();
     }
     // Declare an actual original control incident after the saved cut. Numerical
     // progress and recovery fencing alone do not advance this control sequence.
     let target = host.stream_snapshot().unwrap().confirmed_target;
     let control = host.inspect().control;
-    let restriction = FileAuthorityNarrowRequest::new(
-        1601, control.sequence, control.ledger.epoch, vec![target],
-    ).unwrap();
+    let restriction =
+        FileAuthorityNarrowRequest::new(1601, control.sequence, control.ledger.epoch, vec![target])
+            .unwrap();
     host.narrow_authority(host.revision(), restriction).unwrap();
     let first_sequence = host.inspect().control.sequence;
     assert!(first_sequence > saved.info().control_sequence);
     let n = host.decoder_inspection().unwrap().numerical;
-    host.resume_decoder(host.revision(), n.actor_revision, n.position).unwrap();
-    let command = host.prepare_decoder_text_continuation(91, 8, native.request.clone()).unwrap();
-    host.begin_decoder_text_continuation(host.revision(), 91, command).unwrap();
+    host.resume_decoder(host.revision(), n.actor_revision, n.position)
+        .unwrap();
+    let command = host
+        .prepare_decoder_text_continuation(91, 8, native.request.clone())
+        .unwrap();
+    host.begin_decoder_text_continuation(host.revision(), 91, command)
+        .unwrap();
     loop {
         let progress = host.decoder_generation_progress(8).unwrap();
         if progress.is_complete() {
             assert_eq!(progress.finish(), Some(Ok(GenerationFinish::StopToken)));
             break;
         }
-        host.advance_decoder_text(host.revision(), 8, progress.generation_revision()).unwrap();
-        if pending { break; }
+        host.advance_decoder_text(host.revision(), 8, progress.generation_revision())
+            .unwrap();
+        if pending {
+            break;
+        }
     }
     let state = host.stream_snapshot().unwrap();
     assert_eq!(state.confirmed.messages().collect::<Vec<_>>(), vec!["A"]);
     assert_eq!(state.confirmed, state.published);
     let numerical = host.decoder_inspection().unwrap().numerical;
     Incident {
-        first_sequence, target: state.confirmed_target,
-        draws: numerical.sampled_draws, products: numerical.numerical.scalar_products().unwrap(),
+        first_sequence,
+        target: state.confirmed_target,
+        draws: numerical.sampled_draws,
+        products: numerical.numerical.scalar_products().unwrap(),
     }
 }
 
@@ -120,7 +166,8 @@ fn settings_document(root: &Root, peer: &Profile, draws: u64) -> String {
     let scope = peer.scope;
     let identity = peer.supervisor;
     let products = MAX_DECODER_PRODUCTS;
-    format!(r#"{{"schema":"fa.tower-operator-service/1",
+    format!(
+        r#"{{"schema":"fa.tower-operator-service/1",
         "scope":{{"tenant":{},"principal":{},"run":{},"branch":{},"authority":{}}},
         "socket":"{}/operator.sock",
         "supervisor":{{"uid":{},"gid":{},"pid":{}}},
@@ -133,9 +180,18 @@ fn settings_document(root: &Root, peer: &Profile, draws: u64) -> String {
             "numerical_replay_events":{MAX_STREAM_RESET_REPLAY_EVENTS},
             "max_reset_budget":{{"backend":"native_decoder","scalar_products":{products}}},
             "authority":"reset_original_native_stream"}}}}"#,
-        scope.tenant, scope.principal, scope.run, scope.branch, scope.authority,
-        root.0.display(), identity.uid(), identity.gid(), identity.pid().unwrap(),
-        identity.uid(), identity.gid(), identity.pid().unwrap(),
+        scope.tenant,
+        scope.principal,
+        scope.run,
+        scope.branch,
+        scope.authority,
+        root.0.display(),
+        identity.uid(),
+        identity.gid(),
+        identity.pid().unwrap(),
+        identity.uid(),
+        identity.gid(),
+        identity.pid().unwrap(),
     )
 }
 
@@ -145,7 +201,8 @@ fn selection(root: &Root, peer: &Profile, draws: u64) -> operator::Selection {
 }
 
 fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
-    path.iter().fold(value, |value, key| &value.as_object().unwrap()[*key])
+    path.iter()
+        .fold(value, |value, key| &value.as_object().unwrap()[*key])
 }
 fn number(value: &Json, path: &[&str]) -> u64 {
     field(value, path).as_str().unwrap().parse().unwrap()
@@ -161,19 +218,32 @@ fn exchange(socket: &mut UnixStream, request: &TowerRequest) -> Json {
         socket.read_exact(&mut byte).unwrap();
         response.push(byte[0]);
         assert!(response.len() <= 256 * 1024);
-        if byte[0] == b'\n' { break; }
+        if byte[0] == b'\n' {
+            break;
+        }
     }
     strict_json::parse(&response, KNOWLEDGE_JSON_LIMITS).unwrap()
 }
 
-fn operator_thread(settings: Settings, scope: Scope, incident: &Incident)
-    -> std::thread::JoinHandle<Json>
-{
+fn operator_thread(
+    settings: Settings,
+    scope: Scope,
+    incident: &Incident,
+) -> std::thread::JoinHandle<Json> {
     let selection = FileStreamResetSelection::new(
-        CHECKPOINT, incident.first_sequence,
-        ReviewBinding { round: OPERATION, reducer_generation: 1, evidence_root: [7; 32] },
-        vec![incident.target], DecoderBudget { scalar_products: MAX_DECODER_PRODUCTS },
-    ).unwrap();
+        CHECKPOINT,
+        incident.first_sequence,
+        ReviewBinding {
+            round: OPERATION,
+            reducer_generation: 1,
+            evidence_root: [7; 32],
+        },
+        vec![incident.target],
+        DecoderBudget {
+            scalar_products: MAX_DECODER_PRODUCTS,
+        },
+    )
+    .unwrap();
     std::thread::spawn(move || {
         let started = Instant::now();
         while !settings.socket.exists() {
@@ -182,12 +252,24 @@ fn operator_thread(settings: Settings, scope: Scope, incident: &Incident)
         }
         let mut socket = UnixStream::connect(&settings.socket).unwrap();
         settings.supervisor.verify(&socket).unwrap();
-        socket.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
-        socket.set_write_timeout(Some(Duration::from_secs(20))).unwrap();
-        let address = Address::new(scope.tenant.to_string(), Noun::Run,
-            scope.run.to_string(), Some(REGISTRATION)).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(20)))
+            .unwrap();
+        socket
+            .set_write_timeout(Some(Duration::from_secs(20)))
+            .unwrap();
+        let address = Address::new(
+            scope.tenant.to_string(),
+            Noun::Run,
+            scope.run.to_string(),
+            Some(REGISTRATION),
+        )
+        .unwrap();
         let mut next = TowerRequest::new("native-reset-plan", address.clone(), Verb::Next);
-        next.arguments = ReadArguments::StreamResetNext { operation: OPERATION, selection: selection.clone() };
+        next.arguments = ReadArguments::StreamResetNext {
+            operation: OPERATION,
+            selection: selection.clone(),
+        };
         let mut action = None;
         for _ in 0..64 {
             let plan = exchange(&mut socket, &next);
@@ -198,19 +280,30 @@ fn operator_thread(settings: Settings, scope: Scope, incident: &Incident)
                     Json::Null => None,
                     at => Some(ElapsedTick(at.as_str().unwrap().parse().unwrap())),
                 };
-                let request = FileStreamResetRequest::new(OPERATION, FileStreamResetBasis {
-                    scope, journal_revision: number(basis, &["journal_revision"]),
-                    control_sequence: number(basis, &["control_sequence"]),
-                    actor_revision: number(basis, &["actor_revision"]),
-                    authority_epoch: number(basis, &["authority_epoch"]), recorded_at,
-                }, selection.clone()).unwrap();
-                let mut reset = TowerRequest::new("native-reset-original", address.clone(), Verb::Reset);
+                let request = FileStreamResetRequest::new(
+                    OPERATION,
+                    FileStreamResetBasis {
+                        scope,
+                        journal_revision: number(basis, &["journal_revision"]),
+                        control_sequence: number(basis, &["control_sequence"]),
+                        actor_revision: number(basis, &["actor_revision"]),
+                        authority_epoch: number(basis, &["authority_epoch"]),
+                        recorded_at,
+                    },
+                    selection.clone(),
+                )
+                .unwrap();
+                let mut reset =
+                    TowerRequest::new("native-reset-original", address.clone(), Verb::Reset);
                 reset.idempotency_key = Some(OPERATION.to_string());
                 reset.arguments = ReadArguments::StreamReset { request };
                 action = Some(reset);
                 break;
             }
-            assert_eq!(field(value, &["block_reason"]).as_str(), Some("outside_opportunity"));
+            assert_eq!(
+                field(value, &["block_reason"]).as_str(),
+                Some("outside_opportunity")
+            );
             pause(1);
         }
         let action = action.expect("fresh quiet native opportunity became usable");
@@ -220,11 +313,23 @@ fn operator_thread(settings: Settings, scope: Scope, incident: &Incident)
             let receipt = exchange(&mut socket, &action);
             let value = field(&receipt, &["result", "value", "knowledge", "value"]);
             let phase = field(value, &["phase"]).as_str().unwrap();
-            assert!(!matches!(phase, "preparing_intent" | "intent_ready" | "begun" | "failed"));
+            assert!(!matches!(
+                phase,
+                "preparing_intent" | "intent_ready" | "begun" | "failed"
+            ));
             if phase == "completed" {
-                assert_eq!(field(value, &["completion", "control", "restored"]).as_bool(), Some(true));
-                assert_eq!(number(value, &["completion", "control", "incident_count"]), 1);
-                assert_eq!(number(value, &["completion", "control", "refunded_units"]), 0);
+                assert_eq!(
+                    field(value, &["completion", "control", "restored"]).as_bool(),
+                    Some(true)
+                );
+                assert_eq!(
+                    number(value, &["completion", "control", "incident_count"]),
+                    1
+                );
+                assert_eq!(
+                    number(value, &["completion", "control", "refunded_units"]),
+                    0
+                );
                 return receipt;
             }
             pause(1);
@@ -246,7 +351,11 @@ fn native_live_reset_retains_incident_work_and_requires_a_fresh_reviewed_full_me
         // The new owner fences once, then the original successful reset advances
         // authority once more. Helpers must review the resulting fresh epoch.
         let epoch = FileOversight::read_publication(&config.store, &config.profile)
-            .unwrap().control.ledger.epoch + 2;
+            .unwrap()
+            .control
+            .ledger
+            .epoch
+            + 2;
         config.programs = fixture::native_programs_at_epoch(&root, epoch);
         let mut native = inputs(&root, &config);
         native.generation = 9;
@@ -256,52 +365,118 @@ fn native_live_reset_retains_incident_work_and_requires_a_fresh_reviewed_full_me
         let reset_client = operator_thread(selected.settings.clone(), peer.scope, &incident);
         let (sender, receiver) = mpsc::channel();
         let client = actor(peer.clone(), receiver);
-        let review = human(reviewer.clone(), peer.request, &config,
-            if approve { ReviewDecision::Approve } else { ReviewDecision::Reject });
-        let mut output = Output { bytes: Vec::new(), sender: Some(sender) };
+        let review = human(
+            reviewer.clone(),
+            peer.request,
+            &config,
+            if approve {
+                ReviewDecision::Approve
+            } else {
+                ReviewDecision::Reject
+            },
+        );
+        let mut output = Output {
+            bytes: Vec::new(),
+            sender: Some(sender),
+        };
         let outcome = serve_lifecycle_selected(
-            config, &peer, &reviewer, native,
-            (true, None, None, finish::Intent::AfterStreamReset(CHECKPOINT)),
-            Some(&selected), || ElapsedTick(3000), &mut output,
+            config,
+            &peer,
+            &reviewer,
+            native,
+            (
+                true,
+                None,
+                None,
+                finish::Intent::AfterStreamReset(CHECKPOINT),
+            ),
+            Some(&selected),
+            || ElapsedTick(3000),
+            &mut output,
         );
         let reset = reset_client.join().unwrap();
         let second = review.join().unwrap();
         let response = client.join().unwrap();
         assert!(outcome.is_ok(), "{outcome:?}");
         assert_eq!(executed(&response), approve);
-        assert_eq!(number(&reset,
-            &["result", "value", "knowledge", "value", "completion", "control", "incident_count"]), 1);
+        assert_eq!(
+            number(
+                &reset,
+                &[
+                    "result",
+                    "value",
+                    "knowledge",
+                    "value",
+                    "completion",
+                    "control",
+                    "incident_count"
+                ]
+            ),
+            1
+        );
         let frame = ReleaseFrame::decode(&second.action().spec().payload).unwrap();
         assert_eq!(frame.prior_messages(), &["A"]);
         assert_eq!(frame.message(), Some("A"));
 
         let config = configured_reset(&root);
         let native = inputs(&root, &config);
-        let state = FileOversight::read_stream_publication(
-            &config.store, &config.profile, native.stream,
-        ).unwrap();
-        assert_eq!(state.published.messages().collect::<Vec<_>>(),
-            if approve { vec!["A", "A"] } else { vec!["A"] });
+        let state =
+            FileOversight::read_stream_publication(&config.store, &config.profile, native.stream)
+                .unwrap();
+        assert_eq!(
+            state.published.messages().collect::<Vec<_>>(),
+            if approve { vec!["A", "A"] } else { vec!["A"] }
+        );
         assert_eq!(state.confirmed, state.published);
-        assert_eq!(state.publication.control.ledger.charged,
-            first.action().spec().units + if approve { second.action().spec().units } else { 0 });
+        assert_eq!(
+            state.publication.control.ledger.charged,
+            first.action().spec().units
+                + if approve {
+                    second.action().spec().units
+                } else {
+                    0
+                }
+        );
         assert_eq!(state.publication.control.ledger.reserved, 0);
         let progress = FileOversight::read_decoder_text_progress(
-            &config.store, &config.profile, &native.decoder, &native.tokenizer, 9,
-        ).unwrap();
+            &config.store,
+            &config.profile,
+            &native.decoder,
+            &native.tokenizer,
+            9,
+        )
+        .unwrap();
         assert_eq!(progress.text.command().position(), 4);
         assert_eq!(progress.numerical.numerical.position, 8);
-        assert!(progress.numerical.numerical.numerical.scalar_products().unwrap() > incident.products);
-        assert!(!String::from_utf8(output.bytes).unwrap().contains("token_ids"));
+        assert!(
+            progress
+                .numerical
+                .numerical
+                .numerical
+                .scalar_products()
+                .unwrap()
+                > incident.products
+        );
+        assert!(
+            !String::from_utf8(output.bytes)
+                .unwrap()
+                .contains("token_ids")
+        );
 
         // A later owner adds a recovery Fence. That old success cannot authorize
         // another numerical intent, even with the opaque original checkpoint.
         let selected = bootstrap::selection(&config, &native, None).unwrap();
         let (host, _) = bootstrap::prepare(&config, &native, selected, true).unwrap();
         let saved = host.decoder_stream_checkpoint(CHECKPOINT).unwrap();
-        assert!(host.prepare_decoder_text_after_stream_reset(
-            &saved, OPERATION, 10, native.request.clone(),
-        ).is_err());
+        assert!(
+            host.prepare_decoder_text_after_stream_reset(
+                &saved,
+                OPERATION,
+                10,
+                native.request.clone(),
+            )
+            .is_err()
+        );
     }
 }
 
@@ -309,16 +484,22 @@ fn native_live_reset_retains_incident_work_and_requires_a_fresh_reviewed_full_me
 fn native_capture_exhaustion_keeps_the_already_published_message_and_spend() {
     let root = Root::new();
     let (outcome, response, packet) = first_message(&root, 1);
-    assert!(outcome.as_ref().is_err_and(|error| error.contains("Limit")), "{outcome:?}");
+    assert!(
+        outcome.as_ref().is_err_and(|error| error.contains("Limit")),
+        "{outcome:?}"
+    );
     assert!(executed(&response));
     let config = configured_reset(&root);
     let native = inputs(&root, &config);
-    let state = FileOversight::read_stream_publication(
-        &config.store, &config.profile, native.stream,
-    ).unwrap();
+    let state =
+        FileOversight::read_stream_publication(&config.store, &config.profile, native.stream)
+            .unwrap();
     assert_eq!(state.published.messages().collect::<Vec<_>>(), vec!["A"]);
     assert_eq!(state.confirmed, state.published);
-    assert_eq!(state.publication.control.ledger.charged, packet.action().spec().units);
+    assert_eq!(
+        state.publication.control.ledger.charged,
+        packet.action().spec().units
+    );
     assert_eq!(state.publication.control.ledger.reserved, 0);
 }
 
@@ -337,20 +518,47 @@ fn native_live_reset_does_not_cancel_or_adopt_a_pending_generation() {
     let selected = selection(&root, &peer, incident.draws);
     let mut output = Vec::new();
     let outcome = serve_lifecycle_selected(
-        config, &peer, &reviewer, native,
-        (true, None, None, finish::Intent::AfterStreamReset(CHECKPOINT)),
-        Some(&selected), || ElapsedTick(3000), &mut output,
+        config,
+        &peer,
+        &reviewer,
+        native,
+        (
+            true,
+            None,
+            None,
+            finish::Intent::AfterStreamReset(CHECKPOINT),
+        ),
+        Some(&selected),
+        || ElapsedTick(3000),
+        &mut output,
     );
-    assert!(outcome.as_ref().is_err_and(|error| error.contains("completed or cancelled")),
-        "{outcome:?}");
+    assert!(
+        outcome
+            .as_ref()
+            .is_err_and(|error| error.contains("completed or cancelled")),
+        "{outcome:?}"
+    );
     assert!(output.is_empty());
     assert!(!selected.settings.socket.exists());
     let config = configured_reset(&root);
     let native = inputs(&root, &config);
     let progress = FileOversight::read_decoder_text_progress(
-        &config.store, &config.profile, &native.decoder, &native.tokenizer, 8,
-    ).unwrap();
+        &config.store,
+        &config.profile,
+        &native.decoder,
+        &native.tokenizer,
+        8,
+    )
+    .unwrap();
     assert!(!progress.text.is_complete());
-    assert_eq!(progress.numerical.numerical.numerical.scalar_products().unwrap(), incident.products);
+    assert_eq!(
+        progress
+            .numerical
+            .numerical
+            .numerical
+            .scalar_products()
+            .unwrap(),
+        incident.products
+    );
     assert_eq!(progress.publication.executions, 1);
 }

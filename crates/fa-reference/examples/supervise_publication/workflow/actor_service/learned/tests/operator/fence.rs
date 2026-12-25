@@ -76,32 +76,58 @@ fn learned_operator_fence_cancels_original_work_without_source_reads_or_new_gene
     let mut driver = FileSupervisedDriver::new(supervisor);
     let limit = deadline();
     let mut control = Control::new(&config, loaded.request, None).unwrap();
-    assert!(generate(
-        &mut driver, &reviewer, &mut config, &mut control,
-        &limit, &mut || ElapsedTick(1000),
-    ).unwrap());
+    assert!(
+        generate(
+            &mut driver,
+            &reviewer,
+            &mut config,
+            &mut control,
+            &limit,
+            &mut || ElapsedTick(1000),
+        )
+        .unwrap()
+    );
     submit(
-        &mut driver, &mut wire, &mut config, &loaded,
-        &limit, &mut || ElapsedTick(1000),
-    ).unwrap();
+        &mut driver,
+        &mut wire,
+        &mut config,
+        &loaded,
+        &limit,
+        &mut || ElapsedTick(1000),
+    )
+    .unwrap();
     let reviewed = review::run(
-        driver, &mut config, &loaded, &reviewer, &mut control,
-        &limit, &mut || ElapsedTick(1000),
+        driver,
+        &mut config,
+        &loaded,
+        &reviewer,
+        &mut control,
+        &limit,
+        &mut || ElapsedTick(1000),
     );
     assert!(reviewed.failure.is_none(), "{:?}", reviewed.failure);
     assert_native(reviewed.history.as_ref().unwrap());
     let mut driver = reviewed.driver;
     assert!(matches!(
-        driver.step_computed_from_policy_file(
-            &mut config.source, || ElapsedTick(1000), None,
-        ).result.unwrap(),
+        driver
+            .step_computed_from_policy_file(&mut config.source, || ElapsedTick(1000), None,)
+            .result
+            .unwrap(),
         FileDriverEvent::AwaitingHuman { .. },
     ));
     let original = driver.supervisor().host().unwrap().inspect();
-    assert_eq!((original.executions, original.control.ledger.charged), (0, 0));
+    assert_eq!(
+        (original.executions, original.control.ledger.charged),
+        (0, 0)
+    );
     assert!(original.control.ledger.reserved > 0);
-    let numerical = driver.supervisor().host().unwrap()
-        .learned_generation_inspection().unwrap().numerical;
+    let numerical = driver
+        .supervisor()
+        .host()
+        .unwrap()
+        .learned_generation_inspection()
+        .unwrap()
+        .numerical;
     assert_eq!(numerical.sampled_draws, 2);
     let events = usize::try_from(original.revision).unwrap() + 1;
     assert!(events > 1 && events <= MAX_FENCE_REPLAY_EVENTS);
@@ -111,13 +137,18 @@ fn learned_operator_fence_cancels_original_work_without_source_reads_or_new_gene
     fs::write(root.0.join("evidence.json"), b"unavailable current source").unwrap();
 
     let (profile_path, selected) = fence_selection(&root, &actor, events);
-    selected.check(&config, &loaded, &actor, &peers, None).unwrap();
+    selected
+        .check(&config, &loaded, &actor, &peers, None)
+        .unwrap();
     let mut service = selected.start(&actor, port, &driver, &limit).unwrap();
     assert_eq!(fs::read(&journal).unwrap(), original_bytes);
     let mount = Address::new(
-        actor.scope.tenant.to_string(), Noun::Run,
-        actor.scope.run.to_string(), Some(GENERATION),
-    ).unwrap();
+        actor.scope.tenant.to_string(),
+        Noun::Run,
+        actor.scope.run.to_string(),
+        Some(GENERATION),
+    )
+    .unwrap();
     let mut command = TowerRequest::new("learned-admission-stop", mount, Verb::Fence);
     command.idempotency_key = Some("1201".to_owned());
     command.arguments = ReadArguments::Fence {
@@ -130,15 +161,23 @@ fn learned_operator_fence_cancels_original_work_without_source_reads_or_new_gene
         },
     };
     let acknowledged = exchange(
-        &root, &mut service, &profile_path, "learned-fence", &command,
+        &root,
+        &mut service,
+        &profile_path,
+        "learned-fence",
+        &command,
     );
-    assert_eq!(field(&acknowledged, &["result", "kind"]).as_str(), Some("fence"));
+    assert_eq!(
+        field(&acknowledged, &["result", "kind"]).as_str(),
+        Some("fence")
+    );
     assert_eq!(
         field(&acknowledged, &["result", "value", "knowledge", "state"]).as_str(),
         Some("known"),
     );
     let progress = field(
-        &acknowledged, &["result", "value", "knowledge", "value", "progress"],
+        &acknowledged,
+        &["result", "value", "knowledge", "value", "progress"],
     );
     assert_eq!(field(progress, &["endpoint_fenced"]).as_bool(), Some(false));
     assert_eq!(field(progress, &["drained"]).as_bool(), Some(false));
@@ -147,39 +186,82 @@ fn learned_operator_fence_cancels_original_work_without_source_reads_or_new_gene
     assert_eq!(stopped.revision, original.revision + 1);
     assert!(stopped.stop.is_some());
     assert_eq!(stopped.control.ledger.stages[&1], ActionState::Cancelled);
-    assert_eq!((stopped.control.ledger.charged, stopped.control.ledger.reserved), (0, 0));
-    assert_eq!(stopped.control.ledger.elapsed, original.control.ledger.elapsed);
+    assert_eq!(
+        (
+            stopped.control.ledger.charged,
+            stopped.control.ledger.reserved
+        ),
+        (0, 0)
+    );
+    assert_eq!(
+        stopped.control.ledger.elapsed,
+        original.control.ledger.elapsed
+    );
     assert_eq!(stopped.executions, original.executions);
     assert_eq!(stopped.payload, original.payload);
-    assert_eq!(driver.supervisor().host().unwrap()
-        .learned_generation_inspection().unwrap().numerical, numerical);
+    assert_eq!(
+        driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical,
+        numerical
+    );
     assert_eq!(config.source.status(), source_work);
     let stopped_bytes = fs::read(&journal).unwrap();
 
     // This reconnect keeps the same custodian after its full-cut allowance was
     // spent. Exact retry cannot run numerical replay, publish or append Stop.
     assert_eq!(
-        exchange(&root, &mut service, &profile_path, "same-learned-fence", &command),
+        exchange(
+            &root,
+            &mut service,
+            &profile_path,
+            "same-learned-fence",
+            &command
+        ),
         acknowledged,
     );
     assert!(matches!(
-        driver.step_computed_from_policy_file(
-            &mut config.source,
-            || panic!("stopped learned driver sampled a clock"),
-            None,
-        ).result.unwrap(),
-        FileDriverEvent::Stopped { stage: ActionState::Cancelled, .. },
+        driver
+            .step_computed_from_policy_file(
+                &mut config.source,
+                || panic!("stopped learned driver sampled a clock"),
+                None,
+            )
+            .result
+            .unwrap(),
+        FileDriverEvent::Stopped {
+            stage: ActionState::Cancelled,
+            ..
+        },
     ));
     assert!(matches!(
         response(&mut wire, loaded.request).result,
-        Ok(Knowledge::Known { value: ActorOutcome::CancelledBeforeDispatch, .. }),
+        Ok(Knowledge::Known {
+            value: ActorOutcome::CancelledBeforeDispatch,
+            ..
+        }),
     ));
     assert_eq!(config.source.status(), source_work);
     assert_eq!(fs::read(&journal).unwrap(), stopped_bytes);
     assert_eq!(driver.supervisor().host().unwrap().inspect(), stopped);
-    assert_eq!(driver.supervisor().host().unwrap()
-        .learned_generation_inspection().unwrap().numerical, numerical);
+    assert_eq!(
+        driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical,
+        numerical
+    );
     drop(service);
     assert!(!selected.settings.socket.exists());
-    assert_eq!(cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms), 0);
+    assert_eq!(
+        cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms),
+        0
+    );
 }

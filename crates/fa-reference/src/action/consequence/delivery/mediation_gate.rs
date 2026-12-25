@@ -63,7 +63,9 @@ impl DeliveryBroker {
     /// second epoch. Its old certificate is historical until the original
     /// checker qualifies the graph at the current explicit predecessor.
     pub(super) fn invalidate_mediation_cut(&mut self) {
-        if let Some(state) = &mut self.mediation { state.accepted = None; }
+        if let Some(state) = &mut self.mediation {
+            state.accepted = None;
+        }
     }
 
     /// Explicit trusted activation. Every candidate is independently checked

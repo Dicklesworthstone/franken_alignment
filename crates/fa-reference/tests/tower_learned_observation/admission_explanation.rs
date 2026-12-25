@@ -35,8 +35,14 @@ fn explained(response: &PublicationResponse) -> &FileAdmissionExplanation {
     assert_eq!(basis.request, REQUEST);
     assert_ne!(basis.attempt, REQUEST);
     assert_eq!(response.envelope.reason_code, None);
-    assert!(matches!(response.envelope.control_seq, Knowledge::Unknown { .. }));
-    assert!(matches!(response.envelope.affordances, Knowledge::Unknown { .. }));
+    assert!(matches!(
+        response.envelope.control_seq,
+        Knowledge::Unknown { .. }
+    ));
+    assert!(matches!(
+        response.envelope.affordances,
+        Knowledge::Unknown { .. }
+    ));
     value
 }
 
@@ -80,7 +86,11 @@ fn learned_admission_and_actual_policy_denial_require_the_complete_explicit_cut(
         let ticket = actor
             .submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100))
             .unwrap();
-        let stage = if denied { ActionState::Denied } else { ActionState::Reviewing };
+        let stage = if denied {
+            ActionState::Denied
+        } else {
+            ActionState::Reviewing
+        };
         let original = {
             let host = supervisor.host().unwrap();
             let attempt = support::attempt(&host, REQUEST);
@@ -98,13 +108,20 @@ fn learned_admission_and_actual_policy_denial_require_the_complete_explicit_cut(
         if denied {
             assert!(matches!(
                 outcome,
-                ActorKnowledge::Known { value: ActorOutcome::Denied, .. }
+                ActorKnowledge::Known {
+                    value: ActorOutcome::Denied,
+                    ..
+                }
             ));
         } else {
             assert_eq!(outcome, ActorKnowledge::Pending { request: REQUEST });
         }
         let state = supervisor.host().unwrap().inspect();
-        let numerical = supervisor.host().unwrap().learned_generation_inspection().unwrap();
+        let numerical = supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap();
         assert!(numerical.numerical.work.admitted_tokens > 0);
         assert!(numerical.numerical.work.reserved_decoder_products > 0);
         assert!(numerical.numerical.telemetry.compression_work_units > 0);
@@ -113,8 +130,7 @@ fn learned_admission_and_actual_policy_denial_require_the_complete_explicit_cut(
         let acknowledged = image(&root);
         let mut facade = tower(actor.clone());
 
-        let (default, default_grant) =
-            supervisor.explanation_port_with_budget(1, events).unwrap();
+        let (default, default_grant) = supervisor.explanation_port_with_budget(1, events).unwrap();
         facade.set_explanation(Some(default)).unwrap();
         unknown(&explain(&mut facade));
         assert_eq!(default_grant.remaining_queries(), 0);
@@ -126,7 +142,10 @@ fn learned_admission_and_actual_policy_denial_require_the_complete_explicit_cut(
         facade.set_explanation(Some(short)).unwrap();
         unknown(&explain(&mut facade));
         assert_eq!(short_grant.remaining_queries(), 0);
-        assert_eq!(short_grant.remaining_numerical_replay_events(), Some(events - 1));
+        assert_eq!(
+            short_grant.remaining_numerical_replay_events(),
+            Some(events - 1)
+        );
 
         let (exact, exact_grant) = supervisor
             .explanation_port_with_numerical_budget(1, events, events)
@@ -134,11 +153,21 @@ fn learned_admission_and_actual_policy_denial_require_the_complete_explicit_cut(
         facade.set_explanation(Some(exact)).unwrap();
         let response = explain(&mut facade);
         let historical = explained(&response);
-        assert_eq!(historical.policy(), original.origin().proposal().policy.as_ref());
-        assert_eq!(historical.evaluation(), &original.origin().proposal().evaluation);
+        assert_eq!(
+            historical.policy(),
+            original.origin().proposal().policy.as_ref()
+        );
+        assert_eq!(
+            historical.evaluation(),
+            &original.origin().proposal().evaluation
+        );
         assert_eq!(
             historical.evaluation().result(),
-            if denied { Truth::Violated } else { Truth::Satisfied }
+            if denied {
+                Truth::Violated
+            } else {
+                Truth::Satisfied
+            }
         );
         assert_eq!(historical.initial_state(), stage);
         assert_eq!(historical.ending_state(), stage);
@@ -151,7 +180,11 @@ fn learned_admission_and_actual_policy_denial_require_the_complete_explicit_cut(
         assert_eq!(exact_grant.remaining_numerical_replay_events(), Some(0));
         assert_eq!(supervisor.host().unwrap().inspect(), state);
         assert_eq!(
-            supervisor.host().unwrap().learned_generation_inspection().unwrap(),
+            supervisor
+                .host()
+                .unwrap()
+                .learned_generation_inspection()
+                .unwrap(),
             numerical
         );
         assert_eq!(actor.poll(&ticket), outcome);
@@ -173,7 +206,11 @@ fn learned_admission_reads_preserve_original_intake_then_independent_two_key_pub
         .submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100))
         .unwrap();
     let state = supervisor.host().unwrap().inspect();
-    let numerical = supervisor.host().unwrap().learned_generation_inspection().unwrap();
+    let numerical = supervisor
+        .host()
+        .unwrap()
+        .learned_generation_inspection()
+        .unwrap();
     let events = state.revision as usize;
     let total = 2 * MAX_EXPLANATION_EVENTS;
     let (port, grant) = supervisor
@@ -182,7 +219,10 @@ fn learned_admission_reads_preserve_original_intake_then_independent_two_key_pub
     let mut facade = tower(actor.clone());
     facade.set_explanation(Some(port)).unwrap();
     assert_eq!(
-        facade.dispatch(&access(false), query(&facade)).envelope.reason_code,
+        facade
+            .dispatch(&access(false), query(&facade))
+            .envelope
+            .reason_code,
         Some(ReasonCode::DeniedByPolicy)
     );
     assert_eq!(grant.remaining_queries(), 2);
@@ -200,13 +240,23 @@ fn learned_admission_reads_preserve_original_intake_then_independent_two_key_pub
     assert_eq!(original.initial_state(), ActionState::Reviewing);
     assert_eq!(original.ending_state(), ActionState::Reviewing);
     assert_eq!(original.basis().journal_revision, state.revision);
-    assert_eq!(grant.remaining_numerical_replay_events(), Some(total - events));
+    assert_eq!(
+        grant.remaining_numerical_replay_events(),
+        Some(total - events)
+    );
     assert_eq!(supervisor.host().unwrap().inspect(), state);
     assert_eq!(
-        supervisor.host().unwrap().learned_generation_inspection().unwrap(),
+        supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap(),
         numerical
     );
-    assert_eq!(actor.poll(&ticket), ActorKnowledge::Pending { request: REQUEST });
+    assert_eq!(
+        actor.poll(&ticket),
+        ActorKnowledge::Pending { request: REQUEST }
+    );
     assert_eq!(image(&root), b"unacknowledged foreign journal");
     std::fs::write(&canonical, acknowledged).unwrap();
 
@@ -231,13 +281,20 @@ fn learned_admission_reads_preserve_original_intake_then_independent_two_key_pub
         host.reconcile(revision, keys.automatic.attempt()).unwrap();
     }
     let ending = supervisor.host().unwrap().inspect();
-    let numerical = supervisor.host().unwrap().learned_generation_inspection().unwrap();
+    let numerical = supervisor
+        .host()
+        .unwrap()
+        .learned_generation_inspection()
+        .unwrap();
     let acknowledged = image(&root);
     let later_response = explain(&mut facade);
     let later = explained(&later_response);
     assert_eq!(later.policy(), original.policy());
     assert_eq!(later.evaluation(), original.evaluation());
-    assert_eq!(later.basis().admission_revision, original.basis().admission_revision);
+    assert_eq!(
+        later.basis().admission_revision,
+        original.basis().admission_revision
+    );
     assert!(later.basis().journal_revision > original.basis().journal_revision);
     assert_eq!(later.basis().journal_revision, ending.revision);
     assert_eq!(later.initial_state(), ActionState::Reviewing);
@@ -249,15 +306,27 @@ fn learned_admission_reads_preserve_original_intake_then_independent_two_key_pub
     assert_eq!(grant.remaining_queries(), 0);
     assert_eq!(supervisor.host().unwrap().inspect(), ending);
     assert_eq!(
-        supervisor.host().unwrap().learned_generation_inspection().unwrap(),
+        supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap(),
         numerical
     );
     assert_eq!(image(&root), acknowledged);
     assert!(matches!(
         actor.poll(&ticket),
-        ActorKnowledge::Known { value: ActorOutcome::Executed, .. }
+        ActorKnowledge::Known {
+            value: ActorOutcome::Executed,
+            ..
+        }
     ));
-    assert!(!later_response.to_json().unwrap().contains("PRIVATE-SOURCE-BYTES"));
+    assert!(
+        !later_response
+            .to_json()
+            .unwrap()
+            .contains("PRIVATE-SOURCE-BYTES")
+    );
 }
 
 #[test]
@@ -278,10 +347,17 @@ fn learned_admission_output_loss_keeps_the_original_numerical_reservation_spent(
         .unwrap();
     assert!(matches!(
         actor.poll(&ticket),
-        ActorKnowledge::Known { value: ActorOutcome::Denied, .. }
+        ActorKnowledge::Known {
+            value: ActorOutcome::Denied,
+            ..
+        }
     ));
     let state = supervisor.host().unwrap().inspect();
-    let numerical = supervisor.host().unwrap().learned_generation_inspection().unwrap();
+    let numerical = supervisor
+        .host()
+        .unwrap()
+        .learned_generation_inspection()
+        .unwrap();
     let acknowledged = image(&root);
     let events = state.revision as usize;
     let (port, grant) = supervisor
@@ -291,7 +367,10 @@ fn learned_admission_output_loss_keeps_the_original_numerical_reservation_spent(
     bounded.set_explanation(Some(port.clone())).unwrap();
     let response = explain(&mut bounded);
     assert!(matches!(response.result, PublicationResult::Refused(_)));
-    assert_eq!(response.envelope.reason_code, Some(ReasonCode::BudgetExhausted));
+    assert_eq!(
+        response.envelope.reason_code,
+        Some(ReasonCode::BudgetExhausted)
+    );
     assert!(!response.to_json().unwrap().contains("aaaa"));
     assert_eq!(grant.remaining_queries(), 1);
     assert_eq!(grant.remaining_numerical_replay_events(), Some(events));
@@ -301,7 +380,9 @@ fn learned_admission_output_loss_keeps_the_original_numerical_reservation_spent(
     let mut admitted = PublicationTower::new_learned_observer(
         mount(),
         actor,
-        PublicationLimits { max_response_bytes: 128 * 1024 },
+        PublicationLimits {
+            max_response_bytes: 128 * 1024,
+        },
     )
     .unwrap();
     admitted.set_explanation(Some(port)).unwrap();
@@ -315,7 +396,11 @@ fn learned_admission_output_loss_keeps_the_original_numerical_reservation_spent(
     assert_eq!(grant.remaining_numerical_replay_events(), Some(0));
     assert_eq!(supervisor.host().unwrap().inspect(), state);
     assert_eq!(
-        supervisor.host().unwrap().learned_generation_inspection().unwrap(),
+        supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap(),
         numerical
     );
     assert_eq!(image(&root), acknowledged);

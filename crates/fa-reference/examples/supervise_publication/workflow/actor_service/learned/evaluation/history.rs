@@ -53,7 +53,15 @@ where
             actor_path,
         ],
     )?;
-    run(config, loaded, &reviewer, &actor, &selected, finish_after, time)
+    run(
+        config,
+        loaded,
+        &reviewer,
+        &actor,
+        &selected,
+        finish_after,
+        time,
+    )
 }
 
 fn run<F>(
@@ -78,7 +86,10 @@ where
     let start = time();
     // This is a fresh finite assessment transport, never a renewed action
     // deadline or numerical allowance. Replay spends this same remaining lease.
-    let lifetime = loaded.ttl_ms.min(config.timing.runtime_ms).min(actor.runtime_ms);
+    let lifetime = loaded
+        .ttl_ms
+        .min(config.timing.runtime_ms)
+        .min(actor.runtime_ms);
     let deadline = Deadline {
         logical: plus(start, lifetime)?,
         started: Instant::now(),
@@ -89,7 +100,12 @@ where
     // through the final evaluator quantum. No human approval session is opened.
     let mut control = Control::new(&config, loaded.request, Some(reviewer))?;
     let ((host, human, _observer, _identity), role, source) = selected.start_history(
-        &config, &loaded, &mut control, &deadline, &mut time, finish_after,
+        &config,
+        &loaded,
+        &mut control,
+        &deadline,
+        &mut time,
+        finish_after,
     )?;
     let custody = startup_custody::Captured::capture(&loaded, true, &host, None, None)?;
     let source_cut = source

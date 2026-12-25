@@ -1,11 +1,11 @@
 //! Bind original final-publication witnesses to the independent learned recipe.
-use super::{FileLearnedConfig, Writer, DOMAIN, MAX_CONFIG_BYTES};
-use crate::action::consequence::delivery::publication_gate::PublicationLimits;
+use super::{DOMAIN, FileLearnedConfig, MAX_CONFIG_BYTES, Writer};
+use crate::Error;
 use crate::action::consequence::delivery::persistent::observed::{
     publication::witness_gate::{self, WitnessEvent, freshness::FreshnessEvent},
     stream::generated::checked::GeneratedPublicationFeed,
 };
-use crate::Error;
+use crate::action::consequence::delivery::publication_gate::PublicationLimits;
 
 /// Exact original witness and optional change-tail/freshness contract. The
 /// existing learned recipe already binds its stream; the owning constructor
@@ -23,7 +23,9 @@ impl FileLearnedPublicationProfile {
         let mut events = vec![WitnessEvent::Enable(self.limits)];
         if let Some(feed) = self.feed {
             events.push(WitnessEvent::ChangeProfile(feed.changes));
-            events.push(WitnessEvent::Freshness(FreshnessEvent::Enable(feed.freshness)));
+            events.push(WitnessEvent::Freshness(FreshnessEvent::Enable(
+                feed.freshness,
+            )));
             if feed.snapshot_fallback {
                 events.push(WitnessEvent::Freshness(FreshnessEvent::SnapshotFallback));
             }
@@ -48,16 +50,23 @@ impl FileLearnedConfig {
     /// Existing configurations keep their exact bytes. This disjoint wrapper
     /// retains all identity, credibility, source, predictor and sidecar choices;
     /// complete wrapper order remains part of recipe identity.
-    pub fn with_required_publication_validation(mut self, profile: FileLearnedPublicationProfile)
-        -> Result<Self, Error>
-    {
-        if self.publication.is_some() { return Err(Error::Duplicate); }
+    pub fn with_required_publication_validation(
+        mut self,
+        profile: FileLearnedPublicationProfile,
+    ) -> Result<Self, Error> {
+        if self.publication.is_some() {
+            return Err(Error::Duplicate);
+        }
         let mut writer = Writer::new(MAX_CONFIG_BYTES);
-        writer.raw(DOMAIN)?; writer.u64(0)?; writer.raw(b"FALPUB\0\x01")?;
+        writer.raw(DOMAIN)?;
+        writer.u64(0)?;
+        writer.raw(b"FALPUB\0\x01")?;
         writer.blob(&self.bytes)?;
         let events = profile.events();
         writer.count(events.len())?;
-        for event in &events { witness_gate::write(&mut writer, event)?; }
+        for event in &events {
+            witness_gate::write(&mut writer, event)?;
+        }
         self.bytes = writer.finish().into();
         self.publication = Some(profile);
         Ok(self)

@@ -4,12 +4,14 @@ mod cooperative;
 pub use cooperative::{FileMediationPlanning, FileMediationPlanningProgress, TopologyPlanningTask};
 
 use super::{FileMediationObserver, FileMediationUpdate, FileOversight, JournalError};
-use crate::action::consequence::delivery::TopologyChange;
-use crate::action::consequence::mediation::{CutCheck, MAX_CHECK_EDGE_VISITS};
-use crate::action::consequence::mediation::planning::{CutPlan, CutPlanningLimits, CutPlanningStatus, EnforcerCost};
 use crate::Error;
+use crate::action::consequence::delivery::TopologyChange;
 #[cfg(test)]
 use crate::action::consequence::mediation::planning::CutPlanOutcome;
+use crate::action::consequence::mediation::planning::{
+    CutPlan, CutPlanningLimits, CutPlanningStatus, EnforcerCost,
+};
+use crate::action::consequence::mediation::{CutCheck, MAX_CHECK_EDGE_VISITS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MediationPlanningBudget {
@@ -55,10 +57,14 @@ impl FileMediationObserver {
     /// by the original checker. Neither can manufacture a certificate. A rejected
     /// advisory plan does not withdraw an earlier valid cut of the SAME immutable
     /// graph. Actual topology changes use update_and_plan instead.
-    pub fn plan_and_certify(&self, host: &mut FileOversight, revision: u64, epoch: u64,
-        costs: &[EnforcerCost], budget: MediationPlanningBudget)
-        -> Result<MediationPlanReceipt, JournalError>
-    {
+    pub fn plan_and_certify(
+        &self,
+        host: &mut FileOversight,
+        revision: u64,
+        epoch: u64,
+        costs: &[EnforcerCost],
+        budget: MediationPlanningBudget,
+    ) -> Result<MediationPlanReceipt, JournalError> {
         let mut run = self.begin_plan_and_certify(host, revision, epoch, costs, budget)?;
         while run.progress().solver.status == CutPlanningStatus::Planning {
             run.advance(host, revision, usize::MAX)?;

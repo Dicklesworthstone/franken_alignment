@@ -35,16 +35,17 @@ pub(super) fn encode(
             .generation
             .is_some_and(|generation| Some(generation) != registration.generation)
         || registration.kind != Noun::Run
-        || registration.generation.is_none_or(|generation| generation == 0)
+        || registration
+            .generation
+            .is_none_or(|generation| generation == 0)
         || linked.request() == 0
     {
         return Err(TowerEncodingError::InvalidKnowledge);
     }
     let (field, value) = match linked.native() {
-        Ok(Knowledge::Known { value, basis }) => (
-            "knowledge",
-            known(value, *basis, linked, encoder)?,
-        ),
+        Ok(Knowledge::Known { value, basis }) => {
+            ("knowledge", known(value, *basis, linked, encoder)?)
+        }
         Ok(Knowledge::Unknown {
             reason: UnknownReason::ControllerUnavailable,
         }) => ("knowledge", unknown()),
@@ -109,8 +110,14 @@ fn known(
         .collect::<Result<Vec<_>, _>>()?;
     let value = encoder.bounded(object_json(&[
         ("stage", quote(super::inspection::stage(diagnosis.stage()))),
-        ("proposal_policy_epoch", number(diagnosis.proposal_policy_epoch())),
-        ("current_policy_epoch", number(diagnosis.current_policy_epoch())),
+        (
+            "proposal_policy_epoch",
+            number(diagnosis.proposal_policy_epoch()),
+        ),
+        (
+            "current_policy_epoch",
+            number(diagnosis.current_policy_epoch()),
+        ),
         ("deadline", number(diagnosis.deadline().0)),
         ("predicates", format!("[{}]", predicates.join(","))),
     ]))?;
@@ -136,7 +143,13 @@ fn predicate_json(
         _ => true,
     };
     let satisfied = match (predicate.satisfied(), observed) {
-        (Knowledge::Known { value, basis: native }, true) if *native == basis => object_json(&[
+        (
+            Knowledge::Known {
+                value,
+                basis: native,
+            },
+            true,
+        ) if *native == basis => object_json(&[
             ("state", quote("known")),
             ("basis", basis_json(*native)),
             ("value", value.to_string()),
@@ -192,7 +205,9 @@ fn basis_json(basis: FileHoldDiagnosisBasis) -> String {
         ("control_sequence", number(basis.control_sequence)),
         (
             "recorded_at",
-            basis.recorded_at.map_or_else(|| "null".to_owned(), |tick| number(tick.0)),
+            basis
+                .recorded_at
+                .map_or_else(|| "null".to_owned(), |tick| number(tick.0)),
         ),
     ])
 }

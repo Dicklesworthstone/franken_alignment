@@ -17,8 +17,7 @@ use fa_reference::action::consequence::delivery::{
     EndpointOutcome, persistent::observed::FileHumanReviewer,
 };
 use fa_reference::action::consequence::oversight::actor::{
-    ActorError, ActorProposal, Knowledge as ActorKnowledge,
-    UnknownReason as ActorUnknown,
+    ActorError, ActorProposal, Knowledge as ActorKnowledge, UnknownReason as ActorUnknown,
 };
 use fa_reference::action::{ActionState, ElapsedTick};
 use fa_reference::address_resolver::{Address, CallerScope, Noun};
@@ -32,8 +31,8 @@ use fa_reference::tower::publication::{
     PublicationLimits, PublicationResponse, PublicationResult, PublicationTower,
 };
 use fa_reference::tower::{
-    ENVELOPE_FIELDS, ReadArguments, ReasonCode, TowerAccess, TowerEncodingError, TowerRequest,
-    TowerBuilder, TowerLimits, Verb, decode_request, encode_request,
+    ENVELOPE_FIELDS, ReadArguments, ReasonCode, TowerAccess, TowerBuilder, TowerEncodingError,
+    TowerLimits, TowerRequest, Verb, decode_request, encode_request,
 };
 use fa_reference::typestate_cx::{PurposeTag, RootCx};
 use std::collections::BTreeSet;
@@ -179,14 +178,14 @@ fn authorized() -> Fixture {
     }
 }
 
-
 fn unknown() -> Fixture {
     let mut f = authorized();
     {
         let mut host = f.supervisor.host_mut().unwrap();
         oversight::dispatch(&mut host, &f.keys);
         let revision = host.revision();
-        host.reconcile(revision, f.keys.automatic.attempt()).unwrap();
+        host.reconcile(revision, f.keys.automatic.attempt())
+            .unwrap();
     }
     f
 }
@@ -218,7 +217,10 @@ fn explicit_abandonment_retains_selected_liability_and_keeps_other_publication_a
     let command = action(&proposed);
     assert_eq!(command.verb, Verb::Resolve);
     assert_eq!(command.idempotency_key, Some(OPERATION.to_string()));
-    assert!(matches!(command.arguments, ReadArguments::AbandonUnknown { .. }));
+    assert!(matches!(
+        command.arguments,
+        ReadArguments::AbandonUnknown { .. }
+    ));
     let wire = encode_request(&command).unwrap();
     assert!(wire.contains("\"action\":\"abandon_unknown\""));
     assert_eq!(decode_request(wire.as_bytes()).unwrap(), command);
@@ -247,8 +249,14 @@ fn explicit_abandonment_retains_selected_liability_and_keeps_other_publication_a
     let after = f.supervisor.host().unwrap().inspect();
     assert_eq!(after.executions, 0);
     assert_eq!(after.payload, before.payload);
-    assert_eq!(after.control.ledger.available, before.control.ledger.available);
-    assert_eq!(after.control.ledger.reserved, before.control.ledger.reserved);
+    assert_eq!(
+        after.control.ledger.available,
+        before.control.ledger.available
+    );
+    assert_eq!(
+        after.control.ledger.reserved,
+        before.control.ledger.reserved
+    );
     assert_eq!(after.control.ledger.charged, 32);
     assert_eq!(after.control.ledger.elapsed, before.control.ledger.elapsed);
     assert_eq!(after.control.ledger.epoch, before.control.ledger.epoch);
@@ -263,7 +271,9 @@ fn explicit_abandonment_retains_selected_liability_and_keeps_other_publication_a
     let ticket = f.actor.submit(REQUEST, &f.proposal).unwrap();
     assert!(matches!(
         f.actor.poll(&ticket),
-        ActorKnowledge::Unknown { reason: ActorUnknown::OutcomeUnknown }
+        ActorKnowledge::Unknown {
+            reason: ActorUnknown::OutcomeUnknown
+        }
     ));
     assert_eq!(f.grant.remaining_operations(), 7);
     assert!(matches!(
@@ -285,12 +295,24 @@ fn explicit_abandonment_retains_selected_liability_and_keeps_other_publication_a
         assert_eq!(image(&f.root), committed);
         let revision = host.revision();
         assert_eq!(
-            host.publish(revision, other_keys.automatic.attempt()).unwrap(),
-            EndpointOutcome::Executed { resulting_version: 2 }
+            host.publish(revision, other_keys.automatic.attempt())
+                .unwrap(),
+            EndpointOutcome::Executed {
+                resulting_version: 2
+            }
         );
     }
     assert_eq!(f.supervisor.host().unwrap().inspect().executions, 1);
-    assert_eq!(f.supervisor.host().unwrap().inspect().control.ledger.charged, 32);
+    assert_eq!(
+        f.supervisor
+            .host()
+            .unwrap()
+            .inspect()
+            .control
+            .ledger
+            .charged,
+        32
+    );
     let progressed = image(&f.root);
     assert_eq!(
         native(&f.facade.dispatch(&access(true, true), command)),
@@ -300,7 +322,9 @@ fn explicit_abandonment_retains_selected_liability_and_keeps_other_publication_a
     assert_eq!(f.grant.remaining_operations(), 7);
     assert!(matches!(
         f.actor.poll(&ticket),
-        ActorKnowledge::Unknown { reason: ActorUnknown::OutcomeUnknown }
+        ActorKnowledge::Unknown {
+            reason: ActorUnknown::OutcomeUnknown
+        }
     ));
 
     // The disposition is request-local; it does not fence later admission.
@@ -318,8 +342,10 @@ fn separate_abandonment_custody_and_explicit_control_mount_are_required() {
     let permitted = next(&mut f.facade, OPERATION);
     let command = action(&permitted);
     f.facade.set_abandonment(None).unwrap();
-    let (resolution, resolution_grant) = f.supervisor
-        .resolution_port(4, 2, MAX_RESOLUTION_REPLAY_EVENTS).unwrap();
+    let (resolution, resolution_grant) = f
+        .supervisor
+        .resolution_port(4, 2, MAX_RESOLUTION_REPLAY_EVENTS)
+        .unwrap();
     f.facade.set_resolution(Some(resolution)).unwrap();
     let original = image(&f.root);
     let query = next_request(&f.facade, REQUEST, OPERATION);
@@ -331,7 +357,9 @@ fn separate_abandonment_custody_and_explicit_control_mount_are_required() {
     }
     // Omitting the discriminator retains the existing reconciliation profile.
     let mut legacy = query.clone();
-    legacy.arguments = ReadArguments::ResolutionNext { operation: OPERATION };
+    legacy.arguments = ReadArguments::ResolutionNext {
+        operation: OPERATION,
+    };
     let wire = encode_request(&legacy).unwrap();
     assert!(!wire.contains("\"action\""));
     assert_eq!(decode_request(wire.as_bytes()).unwrap(), legacy);
@@ -339,20 +367,34 @@ fn separate_abandonment_custody_and_explicit_control_mount_are_required() {
     let PublicationResult::ResolutionNext(linked) = observed.result else {
         panic!("legacy reconciliation profile");
     };
-    let legacy_action = linked.action().unwrap().expect("original reconciliation remains offered");
-    assert!(matches!(legacy_action.arguments, ReadArguments::Resolve { .. }));
-    assert!(!encode_request(&legacy_action).unwrap().contains("abandon_unknown"));
+    let legacy_action = linked
+        .action()
+        .unwrap()
+        .expect("original reconciliation remains offered");
+    assert!(matches!(
+        legacy_action.arguments,
+        ReadArguments::Resolve { .. }
+    ));
+    assert!(
+        !encode_request(&legacy_action)
+            .unwrap()
+            .contains("abandon_unknown")
+    );
 
-    let (port, grant) = f.supervisor
-        .abandonment_port(8, 2, MAX_ABANDONMENT_REPLAY_EVENTS).unwrap();
+    let (port, grant) = f
+        .supervisor
+        .abandonment_port(8, 2, MAX_ABANDONMENT_REPLAY_EVENTS)
+        .unwrap();
     f.facade.set_abandonment(Some(port.clone())).unwrap();
     let mut legacy_mount = PublicationTower::new_reconciliation_operator(
-        mount(), f.actor.clone(), PublicationLimits::default(),
-    ).unwrap();
+        mount(),
+        f.actor.clone(),
+        PublicationLimits::default(),
+    )
+    .unwrap();
     legacy_mount.set_abandonment(Some(port.clone())).unwrap();
-    let mut actor_mount = PublicationTower::new(
-        mount(), f.actor.clone(), PublicationLimits::default(),
-    ).unwrap();
+    let mut actor_mount =
+        PublicationTower::new(mount(), f.actor.clone(), PublicationLimits::default()).unwrap();
     actor_mount.set_abandonment(Some(port)).unwrap();
     for request in [query.clone(), command.clone()] {
         refused(
@@ -374,7 +416,10 @@ fn separate_abandonment_custody_and_explicit_control_mount_are_required() {
         );
     }
     let foreign = TowerAccess::new(
-        CallerScope::full_tenant_access("2"), true, vec![PurposeTag::Permit], 0,
+        CallerScope::full_tenant_access("2"),
+        true,
+        vec![PurposeTag::Permit],
+        0,
     );
     refused(
         &f.facade.dispatch(&foreign, command.clone()),
@@ -382,15 +427,21 @@ fn separate_abandonment_custody_and_explicit_control_mount_are_required() {
     );
     let mut proposal = TowerRequest::new("operator-cannot-submit", mount(), Verb::Propose);
     proposal.arguments = ReadArguments::Propose {
-        request: REQUEST + 1, proposal: f.proposal.clone(),
+        request: REQUEST + 1,
+        proposal: f.proposal.clone(),
     };
     proposal.idempotency_key = Some((REQUEST + 1).to_string());
     refused(
-        &f.facade.exchange(&access(true, true), encode_request(&proposal).unwrap().as_bytes()),
+        &f.facade.exchange(
+            &access(true, true),
+            encode_request(&proposal).unwrap().as_bytes(),
+        ),
         ReasonCode::CapabilityUnsupported,
     );
     let poll = TowerRequest::new(
-        "operator-cannot-acquire-ticket", f.facade.request_address(REQUEST).unwrap(), Verb::Get,
+        "operator-cannot-acquire-ticket",
+        f.facade.request_address(REQUEST).unwrap(),
+        Verb::Get,
     );
     refused(
         &f.facade.dispatch(&access(true, true), poll),
@@ -401,7 +452,10 @@ fn separate_abandonment_custody_and_explicit_control_mount_are_required() {
     assert_eq!(resolution_grant.remaining_operations(), 2);
     assert_eq!(image(&f.root), original);
     let completed = f.facade.dispatch(&access(true, true), command);
-    assert_eq!(receipt(&completed).stage(), ActionState::IrrecoverablyUnknown);
+    assert_eq!(
+        receipt(&completed).stage(),
+        ActionState::IrrecoverablyUnknown
+    );
     assert_eq!(grant.remaining_operations(), 1);
     assert_eq!(resolution_grant.remaining_operations(), 2);
 }
@@ -434,7 +488,10 @@ fn exact_predecessor_and_explicit_action_are_checked_before_spending_or_abandoni
         wire.replace("\"scope\":{", "\"scope\":{\"extra\":\"1\","),
     ];
     for input in malformed {
-        assert_ne!(input, wire, "negative fixture must change the original request");
+        assert_ne!(
+            input, wire,
+            "negative fixture must change the original request"
+        );
         assert!(decode_request(input.as_bytes()).is_err());
         refused(
             &f.facade.exchange(&access(true, true), input.as_bytes()),
@@ -479,7 +536,10 @@ fn exact_predecessor_and_explicit_action_are_checked_before_spending_or_abandoni
         if change < 2 {
             refused(&denied, ReasonCode::IntegrityFailure);
         } else {
-            assert_eq!(native(&denied), &Err(FileAbandonmentError::StalePredecessor));
+            assert_eq!(
+                native(&denied),
+                &Err(FileAbandonmentError::StalePredecessor)
+            );
         }
         assert_eq!(image(&f.root), original);
         assert_eq!(f.grant.remaining_queries(), queries);
@@ -513,19 +573,29 @@ fn only_recorded_unknown_can_be_abandoned_and_an_old_offer_cannot_dispose_a_new_
         let proposed = next(&mut f.facade, OPERATION);
         assert_eq!(
             plan(&proposed).stage(),
-            if dispatched { ActionState::Dispatching } else { ActionState::Authorized }
+            if dispatched {
+                ActionState::Dispatching
+            } else {
+                ActionState::Authorized
+            }
         );
-        assert_eq!(plan(&proposed).block_reason(), Some(FileAbandonmentBlockReason::NotUnknown));
+        assert_eq!(
+            plan(&proposed).block_reason(),
+            Some(FileAbandonmentBlockReason::NotUnknown)
+        );
         assert!(!plan(&proposed).can_abandon());
         let PublicationResult::AbandonmentNext(linked) = &proposed.result else {
             panic!("original abandonment plan");
         };
         assert!(linked.action().unwrap().is_none());
         let mut forged = TowerRequest::new(
-            "unsupported-abandonment", f.facade.request_address(REQUEST).unwrap(), Verb::Resolve,
+            "unsupported-abandonment",
+            f.facade.request_address(REQUEST).unwrap(),
+            Verb::Resolve,
         );
         forged.arguments = ReadArguments::AbandonUnknown {
-            operation: OPERATION, expected: plan(&proposed).basis(),
+            operation: OPERATION,
+            expected: plan(&proposed).basis(),
         };
         forged.idempotency_key = Some(OPERATION.to_string());
         assert_eq!(
@@ -539,7 +609,8 @@ fn only_recorded_unknown_can_be_abandoned_and_an_old_offer_cannot_dispose_a_new_
     {
         let mut host = f.supervisor.host_mut().unwrap();
         let revision = host.revision();
-        host.reconcile(revision, f.keys.automatic.attempt()).unwrap();
+        host.reconcile(revision, f.keys.automatic.attempt())
+            .unwrap();
     }
     let proposed = next(&mut f.facade, OPERATION);
     let stale = action(&proposed);
@@ -558,7 +629,10 @@ fn only_recorded_unknown_can_be_abandoned_and_an_old_offer_cannot_dispose_a_new_
     assert_eq!(f.grant.remaining_operations(), 8);
     let current = next(&mut f.facade, OPERATION);
     let completed = f.facade.dispatch(&access(true, true), action(&current));
-    assert_eq!(receipt(&completed).stage(), ActionState::IrrecoverablyUnknown);
+    assert_eq!(
+        receipt(&completed).stage(),
+        ActionState::IrrecoverablyUnknown
+    );
     let terminal = next(&mut f.facade, OPERATION + 1);
     assert!(!plan(&terminal).can_abandon());
     assert_eq!(
@@ -574,15 +648,20 @@ fn only_recorded_unknown_can_be_abandoned_and_an_old_offer_cannot_dispose_a_new_
 #[test]
 fn shared_grant_is_revocable_and_foreign_equal_scope_cannot_replace_its_owner() {
     let mut f = unknown();
-    let (port, grant) = f.supervisor
-        .abandonment_port(2, 1, MAX_ABANDONMENT_REPLAY_EVENTS).unwrap();
+    let (port, grant) = f
+        .supervisor
+        .abandonment_port(2, 1, MAX_ABANDONMENT_REPLAY_EVENTS)
+        .unwrap();
     f.facade.set_abandonment(Some(port.clone())).unwrap();
     let mut second = tower(f.actor.clone());
     second.set_abandonment(Some(port.clone())).unwrap();
     let proposed = next(&mut f.facade, OPERATION);
     let command = action(&proposed);
     let completed = second.dispatch(&access(true, true), command.clone());
-    assert_eq!(receipt(&completed).stage(), ActionState::IrrecoverablyUnknown);
+    assert_eq!(
+        receipt(&completed).stage(),
+        ActionState::IrrecoverablyUnknown
+    );
     assert_eq!(grant.remaining_operations(), 0);
     assert_eq!(
         native(&f.facade.dispatch(&access(true, true), command.clone())),
@@ -593,13 +672,16 @@ fn shared_grant_is_revocable_and_foreign_equal_scope_cannot_replace_its_owner() 
         let _host = f.supervisor.host_mut().unwrap();
         assert!(matches!(
             native(&second.dispatch(&access(true, true), command.clone())),
-            Ok(ActorKnowledge::Unknown { reason: ActorUnknown::ControllerUnavailable })
+            Ok(ActorKnowledge::Unknown {
+                reason: ActorUnknown::ControllerUnavailable
+            })
         ));
     }
     let foreign_root = Directory::new();
     let (_, foreign, _, _) = create(&foreign_root);
     let (foreign_port, foreign_grant) = foreign
-        .abandonment_port(2, 1, MAX_ABANDONMENT_REPLAY_EVENTS).unwrap();
+        .abandonment_port(2, 1, MAX_ABANDONMENT_REPLAY_EVENTS)
+        .unwrap();
     assert!(f.facade.set_abandonment(Some(foreign_port)).is_err());
     refused(
         &next(&mut f.facade, OPERATION + 1),
@@ -611,11 +693,15 @@ fn shared_grant_is_revocable_and_foreign_equal_scope_cannot_replace_its_owner() 
     grant.revoke();
     assert!(matches!(
         native(&f.facade.dispatch(&access(true, true), command)),
-        Ok(ActorKnowledge::Withheld { authority_required: "supervisor_abandonment" })
+        Ok(ActorKnowledge::Withheld {
+            authority_required: "supervisor_abandonment"
+        })
     ));
     assert!(matches!(
         native_next(&next(&mut second, OPERATION + 1)),
-        Ok(ActorKnowledge::Withheld { authority_required: "supervisor_abandonment" })
+        Ok(ActorKnowledge::Withheld {
+            authority_required: "supervisor_abandonment"
+        })
     ));
     assert_eq!(image(&f.root), committed);
 }
@@ -623,8 +709,10 @@ fn shared_grant_is_revocable_and_foreign_equal_scope_cannot_replace_its_owner() 
 #[test]
 fn canonical_abandonment_results_seal_correlation_and_report_only_retained_liability() {
     let mut f = unknown();
-    let (port, grant) = f.supervisor
-        .abandonment_port(2, 2, MAX_ABANDONMENT_REPLAY_EVENTS).unwrap();
+    let (port, grant) = f
+        .supervisor
+        .abandonment_port(2, 2, MAX_ABANDONMENT_REPLAY_EVENTS)
+        .unwrap();
     f.facade.set_abandonment(Some(port)).unwrap();
     let proposed = next(&mut f.facade, OPERATION);
     let command = action(&proposed);
@@ -639,12 +727,24 @@ fn canonical_abandonment_results_seal_correlation_and_report_only_retained_liabi
         ENVELOPE_FIELDS.into_iter().collect()
     );
     let body = field(field(&parsed, "result"), "value");
-    assert_eq!(field(body, "schema").as_str(), Some("fa.publication-abandonment/1"));
-    assert_eq!(field(body, "scope").as_str(), Some("original_unknown_request"));
-    assert_eq!(field(body, "idempotency_scope").as_str(), Some("live_abandonment_grant"));
+    assert_eq!(
+        field(body, "schema").as_str(),
+        Some("fa.publication-abandonment/1")
+    );
+    assert_eq!(
+        field(body, "scope").as_str(),
+        Some("original_unknown_request")
+    );
+    assert_eq!(
+        field(body, "idempotency_scope").as_str(),
+        Some("live_abandonment_grant")
+    );
     assert_eq!(field(body, "may_write_journal").as_bool(), Some(true));
     for name in [
-        "publication_attempted", "seal_attempted", "clock_read", "effect_authority",
+        "publication_attempted",
+        "seal_attempted",
+        "clock_read",
+        "effect_authority",
         "payload_disclosed",
     ] {
         assert_eq!(field(body, name).as_bool(), Some(false));
@@ -652,7 +752,10 @@ fn canonical_abandonment_results_seal_correlation_and_report_only_retained_liabi
     let value = field(field(body, "knowledge"), "value");
     assert_eq!(field(value, "before"), field(body, "expected"));
     assert_eq!(field(value, "before_stage").as_str(), Some("unknown"));
-    assert_eq!(field(value, "stage").as_str(), Some("irrecoverably_unknown"));
+    assert_eq!(
+        field(value, "stage").as_str(),
+        Some("irrecoverably_unknown")
+    );
     assert_eq!(field(value, "charged_units").as_str(), Some("16"));
     assert!(value.get("refunded_units").is_none());
     let observed = document(&proposed);
@@ -662,8 +765,16 @@ fn canonical_abandonment_results_seal_correlation_and_report_only_retained_liabi
         Some("fa.publication-abandonment-next/1")
     );
     let plan_value = field(field(plan_body, "knowledge"), "value");
-    for name in ["cost_estimate", "expected_information_gain", "ranking", "current_eligibility"] {
-        assert_eq!(field(field(plan_value, name), "state").as_str(), Some("unknown"));
+    for name in [
+        "cost_estimate",
+        "expected_information_gain",
+        "ranking",
+        "current_eligibility",
+    ] {
+        assert_eq!(
+            field(field(plan_value, name), "state").as_str(),
+            Some("unknown")
+        );
     }
     let unavailable = {
         let _host = f.supervisor.host_mut().unwrap();
@@ -672,7 +783,15 @@ fn canonical_abandonment_results_seal_correlation_and_report_only_retained_liabi
     grant.revoke();
     let withheld_next = next(&mut f.facade, OPERATION + 1);
     let withheld = f.facade.dispatch(&access(true, true), command);
-    for response in [proposed, missing, exhausted, completed, unavailable, withheld_next, withheld] {
+    for response in [
+        proposed,
+        missing,
+        exhausted,
+        completed,
+        unavailable,
+        withheld_next,
+        withheld,
+    ] {
         let json = response.to_json().unwrap();
         assert!(!json.contains("PRIVATE-SOURCE-BYTES"));
         assert!(!json.contains("Approve this exact publication?"));
@@ -727,12 +846,15 @@ fn imported_snapshot_and_branch_never_dispatch_original_abandonment_or_spend_rea
         DomainEventJournal::new_production("1", "3"),
         DomainEventJournal::new_branch(&branch, "1", "3", 9),
     ] {
-        let mut snapshot = TowerBuilder::new(
-            journal, snapshot_basis(), TowerLimits::default(), 2,
-        ).unwrap().build();
+        let mut snapshot = TowerBuilder::new(journal, snapshot_basis(), TowerLimits::default(), 2)
+            .unwrap()
+            .build();
         for request in [query.clone(), command.clone()] {
             let refused = snapshot.dispatch(&access(true, true), request);
-            assert_eq!(refused.envelope.reason_code, Some(ReasonCode::CapabilityUnsupported));
+            assert_eq!(
+                refused.envelope.reason_code,
+                Some(ReasonCode::CapabilityUnsupported)
+            );
             assert_eq!(snapshot.remaining_read_units(), 2);
             assert_eq!(snapshot.journal_control_seq(), 0);
         }
@@ -740,5 +862,8 @@ fn imported_snapshot_and_branch_never_dispatch_original_abandonment_or_spend_rea
     assert_eq!(f.grant.remaining_queries(), 31);
     assert_eq!(f.grant.remaining_operations(), 8);
     let completed = f.facade.dispatch(&access(true, true), command);
-    assert_eq!(receipt(&completed).stage(), ActionState::IrrecoverablyUnknown);
+    assert_eq!(
+        receipt(&completed).stage(),
+        ActionState::IrrecoverablyUnknown
+    );
 }

@@ -107,9 +107,15 @@ pub(super) fn prepare_andon_selected(
     selected: GeneratedSourceProfile,
     settings: &super::super::andon_settings::Settings,
     campaigns: Option<FileCampaignRequirement>,
-) -> Result<(
-    FileOversight, FileHumanReviewer, Option<FilePolicyGovernor>, FileIndependentEvaluator,
-), String> {
+) -> Result<
+    (
+        FileOversight,
+        FileHumanReviewer,
+        Option<FilePolicyGovernor>,
+        FileIndependentEvaluator,
+    ),
+    String,
+> {
     settings.creation()?;
     let mut evaluation = FileGeneratedEvaluationConfig::new(settings.protocol.clone());
     if let Some(policy) = settings.joint {
@@ -130,5 +136,10 @@ pub(super) fn prepare_andon_selected(
         evaluation,
     )
     .map_err(debug)?;
-    Ok((host, roles.oversight.human, roles.oversight.policy_governor, roles.evaluator))
+    Ok((
+        host,
+        roles.oversight.human,
+        roles.oversight.policy_governor,
+        roles.evaluator,
+    ))
 }

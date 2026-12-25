@@ -2,8 +2,12 @@
 //! Reuse the original stop request, terminal transaction and no-clock retry.
 use super::{FileMediatedRecovery, JournalError, check_machine};
 use crate::action::ElapsedTick;
-use crate::action::consequence::delivery::{StopRequest,
-    persistent::observed::shutdown::recovery::{FileAdmissionStoppedHistory, FileStoppedHistory, FileStoppedRecovery}};
+use crate::action::consequence::delivery::{
+    StopRequest,
+    persistent::observed::shutdown::recovery::{
+        FileAdmissionStoppedHistory, FileStoppedHistory, FileStoppedRecovery,
+    },
+};
 
 impl FileMediatedRecovery {
     /// Transfer this fully verified ORIGINAL mediated history into the existing
@@ -29,15 +33,19 @@ impl FileMediatedRecovery {
     #[cfg(target_os = "linux")]
     pub fn into_recovery_stop(self, operation: u64)
         -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError>
-    {
+{
         use crate::Error;
         use crate::action::consequence::delivery::persistent::observed::{
-            BaseEvent, Event, reviewer::{client::ReviewerExpectation,
-                peer::control::FileRecoveryStop},
+            BaseEvent, Event,
+            reviewer::{client::ReviewerExpectation, peer::control::FileRecoveryStop},
         };
         let request = self.stop_request(operation)?;
-        if !self.inner.events.iter().any(|event| matches!(event,
-            Event::Core(BaseEvent::ReserveRecovery(_)))) {
+        if !self
+            .inner
+            .events
+            .iter()
+            .any(|event| matches!(event, Event::Core(BaseEvent::ReserveRecovery(_))))
+        {
             return Err(Error::Incomplete.into());
         }
         let audience = ReviewerExpectation {
@@ -46,8 +54,9 @@ impl FileMediatedRecovery {
             clock_domain: self.inner.profile.delivery.clock_domain,
         };
         let expected = self.expected;
-        let recovery = self.inner.into_terminal_checked(
-            |run| check_machine(&run.profile, &run.machine, &run.events, &expected))?;
+        let recovery = self.inner.into_terminal_checked(|run| {
+            check_machine(&run.profile, &run.machine, &run.events, &expected)
+        })?;
         Ok(FileRecoveryStop::from_verified(recovery, audience, request))
     }
 
@@ -57,43 +66,60 @@ impl FileMediatedRecovery {
     /// No topology source is read, clock sampled or authority returned here.
     /// A retained stop reuses its exact request; a different operation refuses.
     pub fn stop_request(&self, operation: u64) -> Result<StopRequest, JournalError> {
-        self.inner.stop_request_checked(operation,
-            |run| check_machine(&run.profile, &run.machine, &run.events, &self.expected))
+        self.inner.stop_request_checked(operation, |run| {
+            check_machine(&run.profile, &run.machine, &run.events, &self.expected)
+        })
     }
 
     /// Clock-free admission withdrawal with the COMPLETE mediated requirements.
     /// No weaker cursor, ordinary recovery fence or second replay is exposed.
     /// Initial/current topology, availability, prediction/evaluation and the
     /// underlying independent guards, policy, credentials and floors all apply.
-    pub fn finish_admission_stop(self, request: StopRequest)
-        -> Result<FileAdmissionStoppedHistory, JournalError>
-    {
+    pub fn finish_admission_stop(
+        self,
+        request: StopRequest,
+    ) -> Result<FileAdmissionStoppedHistory, JournalError> {
         let expected = self.expected;
-        self.inner.finish_admission_stop_checked(request,
-            |run| check_machine(&run.profile, &run.machine, &run.events, &expected))
+        self.inner.finish_admission_stop_checked(request, |run| {
+            check_machine(&run.profile, &run.machine, &run.events, &expected)
+        })
     }
 
     /// Settle only an existing stop using the original one-event drain. The
     /// independently supplied availability must match the stopped pre-drain cut;
     /// an old permitting topology is not silently substituted during recovery.
-    pub fn finish_stopped_drain<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> Result<ElapsedTick, JournalError> {
+    pub fn finish_stopped_drain<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedHistory, JournalError>
+    where
+        F: FnOnce() -> Result<ElapsedTick, JournalError>,
+    {
         let expected = self.expected;
-        self.inner.finish_stopped_drain_checked(request, clock,
-            |run| check_machine(&run.profile, &run.machine, &run.events, &expected))
+        self.inner
+            .finish_stopped_drain_checked(request, clock, |run| {
+                check_machine(&run.profile, &run.machine, &run.events, &expected)
+            })
     }
 
     /// Fallible clock acquisition retains ALL independent mediated checks.
     /// Failure or deadline refusal cannot select a weaker reconstruction, write
     /// a partial stop, or return an unacknowledged anchor. Exact drained retries
     /// continue to skip time acquisition, including at the journal ceiling.
-    pub fn try_finish_stopped_with_anchor<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> Result<ElapsedTick, JournalError> {
+    pub fn try_finish_stopped_with_anchor<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedHistory, JournalError>
+    where
+        F: FnOnce() -> Result<ElapsedTick, JournalError>,
+    {
         let expected = self.expected;
-        self.inner.try_finish_stopped_checked_with_anchor(request, clock,
-            |run| check_machine(&run.profile, &run.machine, &run.events, &expected))
+        self.inner
+            .try_finish_stopped_checked_with_anchor(request, clock, |run| {
+                check_machine(&run.profile, &run.machine, &run.events, &expected)
+            })
     }
 
     /// Finish through the ORIGINAL Stop -> Fence -> StopProgress transaction.
@@ -101,10 +127,16 @@ impl FileMediatedRecovery {
     /// observation escapes; no live owner, helper, reviewer or observer role does.
     /// Dispatched/unknown obligations are settled only by the native endpoint;
     /// missing or expired receipts keep their original charges.
-    pub fn finish_stopped<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedRecovery, JournalError>
-    where F: FnOnce() -> ElapsedTick {
-        self.finish_stopped_with_anchor(request, clock).map(|history| history.into_parts().0)
+    pub fn finish_stopped<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedRecovery, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
+        self.finish_stopped_with_anchor(request, clock)
+            .map(|history| history.into_parts().0)
     }
 
     /// Return the stopped observation and exact acknowledged history together.
@@ -131,12 +163,19 @@ impl FileMediatedRecovery {
     ///     history.into_parts().0
     /// }
     /// ```
-    pub fn finish_stopped_with_anchor<F>(self, request: StopRequest, clock: F)
-        -> Result<FileStoppedHistory, JournalError>
-    where F: FnOnce() -> ElapsedTick {
+    pub fn finish_stopped_with_anchor<F>(
+        self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<FileStoppedHistory, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
         let expected = self.expected;
-        self.inner.finish_stopped_checked_with_anchor(request, clock,
-            |run| check_machine(&run.profile, &run.machine, &run.events, &expected))
+        self.inner
+            .finish_stopped_checked_with_anchor(request, clock, |run| {
+                check_machine(&run.profile, &run.machine, &run.events, &expected)
+            })
     }
 }
 

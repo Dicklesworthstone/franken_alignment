@@ -6,10 +6,10 @@
 mod port;
 
 use super::{Knowledge, OwnerRef};
-use crate::action::consequence::delivery::persistent::observed::FileOversight;
-use crate::action::consequence::delivery::persistent::MAX_JOURNAL_EVENTS;
-use crate::action::consequence::delivery::{StopProgress, StopReceipt};
 use crate::action::Scope;
+use crate::action::consequence::delivery::persistent::MAX_JOURNAL_EVENTS;
+use crate::action::consequence::delivery::persistent::observed::FileOversight;
+use crate::action::consequence::delivery::{StopProgress, StopReceipt};
 use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::{Rc, Weak};
@@ -56,7 +56,10 @@ impl FileFenceRequest {
         if operation == 0 {
             return Err(FileFenceError::MalformedRequest);
         }
-        Ok(Self { operation, expected })
+        Ok(Self {
+            operation,
+            expected,
+        })
     }
 
     pub fn operation(&self) -> u64 {
@@ -153,7 +156,10 @@ impl FileSupervisorFenceGrant {
     }
 
     pub fn remaining_numerical_replay_events(&self) -> Option<usize> {
-        self.grant.remaining_numerical_replay_events.as_ref().map(Cell::get)
+        self.grant
+            .remaining_numerical_replay_events
+            .as_ref()
+            .map(Cell::get)
     }
 
     pub fn revoke(self) {

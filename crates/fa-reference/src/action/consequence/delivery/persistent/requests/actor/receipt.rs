@@ -1,19 +1,31 @@
 //! Sealed, immutable actor access to one verified learned stream receipt.
 //! The original recovery finalizers own every historical and durable decision.
+use super::super::super::{
+    JournalError,
+    observed::{
+        decoder::learned::FileLearnedRecovery,
+        guarded::{
+            learned_recovery::FileGuardedLearnedRecovery,
+            mediated::{
+                learned::FileMediatedLearnedRecovery,
+                predictive::FilePredictiveMediatedLearnedRecovery,
+            },
+            predictive::{
+                learned::FilePredictiveLearnedRecovery, owned::FileOwnedPredictiveRecovery,
+            },
+        },
+    },
+};
 use super::{FileLearnedTextStreamActorPort, LearnedTextRelease};
-use super::super::super::{JournalError, observed::{
-    decoder::learned::FileLearnedRecovery,
-    guarded::{learned_recovery::FileGuardedLearnedRecovery,
-        mediated::{learned::FileMediatedLearnedRecovery,
-            predictive::FilePredictiveMediatedLearnedRecovery},
-        predictive::{learned::FilePredictiveLearnedRecovery, owned::FileOwnedPredictiveRecovery}},
-}};
 use crate::action::ElapsedTick;
 use crate::action::consequence::oversight::{
     actor::{ActorError, ActorOutcome, ActorProposal, Knowledge},
     actor_wire::{ActorRequestPort, backend},
 };
-use std::{fmt, rc::{Rc, Weak}};
+use std::{
+    fmt,
+    rc::{Rc, Weak},
+};
 
 struct Receipt {
     request: u64,
@@ -38,52 +50,85 @@ struct Receipt {
 /// use fa_reference::action::consequence::delivery::persistent::requests::actor::receipt::FileLearnedReceiptActorPort;
 /// fn forge() { let _ = FileLearnedReceiptActorPort::new(); }
 /// ```
-pub struct FileLearnedReceiptActorPort { receipt: Rc<Receipt> }
+pub struct FileLearnedReceiptActorPort {
+    receipt: Rc<Receipt>,
+}
 
 /// A request-local handle bound to the exact recovered port, not just its key.
 /// Retaining a ticket cannot retain a Store lock or publication capability.
 #[derive(Clone)]
-pub struct FileLearnedReceiptTicket { receipt: Weak<Receipt>, request: u64 }
+pub struct FileLearnedReceiptTicket {
+    receipt: Weak<Receipt>,
+    request: u64,
+}
 
 impl fmt::Debug for FileLearnedReceiptActorPort {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileLearnedReceiptActorPort")
-            .field("request", &self.receipt.request).finish_non_exhaustive()
+            .field("request", &self.receipt.request)
+            .finish_non_exhaustive()
     }
 }
 impl fmt::Debug for FileLearnedReceiptTicket {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileLearnedReceiptTicket")
-            .field("request", &self.request).finish_non_exhaustive()
+            .field("request", &self.request)
+            .finish_non_exhaustive()
     }
 }
-impl FileLearnedReceiptTicket { pub fn request(&self) -> u64 { self.request } }
+impl FileLearnedReceiptTicket {
+    pub fn request(&self) -> u64 {
+        self.request
+    }
+}
 
 impl FileLearnedReceiptActorPort {
     // There is deliberately no public constructor accepting an outcome. The
     // only production callers below have consumed an original typed finalizer.
     fn verified(request: u64, proposal: ActorProposal, outcome: Knowledge<ActorOutcome>) -> Self {
-        Self { receipt: Rc::new(Receipt { request, proposal, outcome }) }
+        Self {
+            receipt: Rc::new(Receipt {
+                request,
+                proposal,
+                outcome,
+            }),
+        }
     }
 
-    pub fn request(&self) -> u64 { self.receipt.request }
+    pub fn request(&self) -> u64 {
+        self.receipt.request
+    }
 
-    pub fn submit(&self, request: u64, proposal: &ActorProposal)
-        -> Result<FileLearnedReceiptTicket, ActorError>
-    {
-        if request == 0 { return Err(ActorError::MalformedProposal); }
-        if request != self.receipt.request { return Err(ActorError::Withheld); }
+    pub fn submit(
+        &self,
+        request: u64,
+        proposal: &ActorProposal,
+    ) -> Result<FileLearnedReceiptTicket, ActorError> {
+        if request == 0 {
+            return Err(ActorError::MalformedProposal);
+        }
+        if request != self.receipt.request {
+            return Err(ActorError::Withheld);
+        }
         // Compare the ENTIRE original source-only envelope, including all
         // sentinel target fields, charge, kind, request bytes and old deadline.
         // No malformed envelope can be normalized into a matching receipt.
-        if proposal != &self.receipt.proposal { return Err(ActorError::IdempotencyConflict); }
-        Ok(FileLearnedReceiptTicket { receipt: Rc::downgrade(&self.receipt), request })
+        if proposal != &self.receipt.proposal {
+            return Err(ActorError::IdempotencyConflict);
+        }
+        Ok(FileLearnedReceiptTicket {
+            receipt: Rc::downgrade(&self.receipt),
+            request,
+        })
     }
 
     pub fn poll(&self, ticket: &FileLearnedReceiptTicket) -> Knowledge<ActorOutcome> {
         if ticket.request != self.receipt.request
-            || !Weak::ptr_eq(&ticket.receipt, &Rc::downgrade(&self.receipt)) {
-            return Knowledge::Withheld { authority_required: "own_request" };
+            || !Weak::ptr_eq(&ticket.receipt, &Rc::downgrade(&self.receipt))
+        {
+            return Knowledge::Withheld {
+                authority_required: "own_request",
+            };
         }
         self.receipt.outcome.clone()
     }
@@ -100,8 +145,12 @@ impl ActorRequestPort for FileLearnedReceiptActorPort {
     fn submit(&self, request: u64, proposal: &ActorProposal) -> Result<Self::Ticket, ActorError> {
         Self::submit(self, request, proposal)
     }
-    fn poll(&self, ticket: &Self::Ticket) -> Knowledge<ActorOutcome> { Self::poll(self, ticket) }
-    fn cancel(&self, ticket: &Self::Ticket) -> Result<(), ActorError> { Self::cancel(self, ticket) }
+    fn poll(&self, ticket: &Self::Ticket) -> Knowledge<ActorOutcome> {
+        Self::poll(self, ticket)
+    }
+    fn cancel(&self, ticket: &Self::Ticket) -> Result<(), ActorError> {
+        Self::cancel(self, ticket)
+    }
 }
 
 // Only these concrete, independently checked cursor types receive this
@@ -188,9 +237,14 @@ macro_rules! learned_receipt_ports {
         }
     )+ };
 }
-learned_receipt_ports!(FileLearnedRecovery, FileGuardedLearnedRecovery,
-    FilePredictiveLearnedRecovery, FileOwnedPredictiveRecovery,
-    FileMediatedLearnedRecovery, FilePredictiveMediatedLearnedRecovery);
+learned_receipt_ports!(
+    FileLearnedRecovery,
+    FileGuardedLearnedRecovery,
+    FilePredictiveLearnedRecovery,
+    FileOwnedPredictiveRecovery,
+    FileMediatedLearnedRecovery,
+    FilePredictiveMediatedLearnedRecovery
+);
 
 impl crate::action::consequence::delivery::persistent::observed::guarded::mediated::receipt::FileReceiptTopologyRecovery {
     /// Repair the selected source cut and expose only its original immutable

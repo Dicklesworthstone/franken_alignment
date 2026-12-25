@@ -1,12 +1,12 @@
 //! Archive custody must remain independent of every selected command and
 //! manifest input, including future paths which cannot yet be opened.
-use super::*;
 use super::super::super::anchors as custody;
+use super::*;
 
 fn selected_custody(input: Option<&Path>, output: Option<&Path>) -> custody::Options {
-    let mut args = [
-        "serve-native-generated", "config", "sequence", "reviewer",
-    ].map(str::to_owned).to_vec();
+    let mut args = ["serve-native-generated", "config", "sequence", "reviewer"]
+        .map(str::to_owned)
+        .to_vec();
     for (flag, path) in [
         ("--history-anchor", input),
         ("--retain-history-anchor", output),
@@ -35,21 +35,35 @@ fn resident_custody_rejects_command_input_aliases_before_opening_any_configurati
         reviewer.to_string_lossy().into_owned(),
     ];
     base.extend([
-        "--publication-profile".to_owned(), publication.to_string_lossy().into_owned(),
-        "--operator-profile".to_owned(), operator.to_string_lossy().into_owned(),
-        "--tower-generation".to_owned(), "7".to_owned(),
-        "--after-message".to_owned(), "90".to_owned(),
+        "--publication-profile".to_owned(),
+        publication.to_string_lossy().into_owned(),
+        "--operator-profile".to_owned(),
+        operator.to_string_lossy().into_owned(),
+        "--tower-generation".to_owned(),
+        "7".to_owned(),
+        "--after-message".to_owned(),
+        "90".to_owned(),
     ]);
     for selected in [&config, &sequence, &reviewer, &publication, &operator] {
         let canonical_alias = alias.join(selected.file_name().unwrap());
         for flag in ["--history-anchor", "--retain-history-anchor"] {
             let mut args = base.clone();
-            args.extend([flag.to_owned(), canonical_alias.to_string_lossy().into_owned()]);
+            args.extend([
+                flag.to_owned(),
+                canonical_alias.to_string_lossy().into_owned(),
+            ]);
             let mut output = Vec::new();
             let error = command_with_clock(
-                &args, None, || panic!("input alias acquired time"), &mut output,
-            ).unwrap_err();
-            assert!(error.contains("custody aliases a selected input file"), "{error}");
+                &args,
+                None,
+                || panic!("input alias acquired time"),
+                &mut output,
+            )
+            .unwrap_err();
+            assert!(
+                error.contains("custody aliases a selected input file"),
+                "{error}"
+            );
             assert!(output.is_empty());
             assert!(!selected.exists());
         }
@@ -65,7 +79,10 @@ fn resident_custody_rejects_command_input_aliases_before_opening_any_configurati
     let expected = Config::read(&config).err().unwrap();
     assert_eq!(
         command_with_clock(
-            &args, None, || panic!("missing configuration acquired time"), &mut Vec::new(),
+            &args,
+            None,
+            || panic!("missing configuration acquired time"),
+            &mut Vec::new(),
         ),
         Err(expected),
     );
@@ -105,10 +122,14 @@ fn resident_custody_reserves_manifest_files_before_actor_precheck_and_model_read
             } else {
                 selected_custody(None, Some(&reserved))
             };
-            let error = load_with_history(
-                &plan, &config, &peers, Some(90), None, None, Some(history),
-            ).err().unwrap();
-            assert!(error.contains("custody aliases a selected input file"), "{error}");
+            let error =
+                load_with_history(&plan, &config, &peers, Some(90), None, None, Some(history))
+                    .err()
+                    .unwrap();
+            assert!(
+                error.contains("custody aliases a selected input file"),
+                "{error}"
+            );
             assert_eq!(std::fs::read(&plan).unwrap(), before);
             assert_eq!(std::fs::read(config.source.path()).unwrap(), source);
             assert!(!root.0.join("missing-recipe.json").exists());
@@ -122,7 +143,8 @@ fn resident_custody_reserves_manifest_files_before_actor_precheck_and_model_read
     std::fs::write(
         root.0.join("second.json"),
         recipe.replace("\"generation\":7", "\"generation\":8"),
-    ).unwrap();
+    )
+    .unwrap();
     std::fs::write(
         &plan,
         document(&[
@@ -130,12 +152,19 @@ fn resident_custody_reserves_manifest_files_before_actor_precheck_and_model_read
             entry("second.json", "actor-1.json", "message"),
             entry("second.json", "actor-2.json", "finish"),
         ]),
-    ).unwrap();
+    )
+    .unwrap();
     let output = root.0.join("independent.anchor");
     let (loaded, history) = load_with_history(
-        &plan, &config, &peers, None, None, None,
+        &plan,
+        &config,
+        &peers,
+        None,
+        None,
+        None,
         Some(selected_custody(None, Some(&output))),
-    ).unwrap();
+    )
+    .unwrap();
     assert!(history.is_some());
     assert_eq!(loaded.len(), 3);
     assert_eq!(loaded[1].inputs.generation, 8);

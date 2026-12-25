@@ -66,8 +66,12 @@ pub struct AssuranceProfile {
 pub enum ProfileError {
     UnsignedProfileRefused,
     MissingMediationVector,
-    MissingLeakageTableForDisclosure { level: PolicyDisclosureLevel },
-    ClaimMissingRequiredTests { claim: ProfileClaimKind },
+    MissingLeakageTableForDisclosure {
+        level: PolicyDisclosureLevel,
+    },
+    ClaimMissingRequiredTests {
+        claim: ProfileClaimKind,
+    },
     UnexecutedOrFailedClaimCannotCertify {
         claim: ProfileClaimKind,
         status: &'static str,
@@ -514,8 +518,7 @@ pub fn summarize_control_overhead(records: &[ControlCostRecord]) -> ControlOverh
     }
 
     let denom = total_actor_cost_useful_completed.max(1);
-    let overhead_ratio_bps_per_useful_task =
-        (total_control_cost_all_outcomes * 10_000) / denom;
+    let overhead_ratio_bps_per_useful_task = (total_control_cost_all_outcomes * 10_000) / denom;
 
     ControlOverheadSummary {
         useful_completed_count,
@@ -561,7 +564,10 @@ impl NotActorVisible for AutonomyState {}
 pub enum AutonomyError {
     ActorSelfSummaryForbiddenForLedger,
     UnsignedEvaluatorReport,
-    InsufficientDwellTime { elapsed_seqs: u64, minimum_required: u64 },
+    InsufficientDwellTime {
+        elapsed_seqs: u64,
+        minimum_required: u64,
+    },
     AuditFloorCannotBeSkippedAtBoundedGrade,
     PromotionAboveSingleStepForbidden,
 }
@@ -1325,7 +1331,9 @@ mod tests {
             disclosed_predicate_families: vec!["net.egress".to_owned()],
             rate_limit_per_window: 64,
         });
-        profile.validate().expect("valid profile with leakage table");
+        profile
+            .validate()
+            .expect("valid profile with leakage table");
 
         // 2. fa_doctor_profile refuses Skipped or NotExecuted claims (`SKIP` is never `PASS`).
         let mut reg = BTreeMap::new();
@@ -1452,8 +1460,14 @@ mod tests {
         assert_eq!(summary.overhead_ratio_bps_per_useful_task, 4_000);
 
         // 3. Graduated autonomy: dwell-time enforcement, immediate demotion, and passport reset.
-        let mut state =
-            AutonomyState::new("actor-1", 1, "fs.write", AutonomyGrade::Propose, 10, [0x01; 32]);
+        let mut state = AutonomyState::new(
+            "actor-1",
+            1,
+            "fs.write",
+            AutonomyGrade::Propose,
+            10,
+            [0x01; 32],
+        );
         assert_eq!(
             state.promote_with_evaluator_report(
                 AutonomyGrade::Reviewed,
@@ -1569,9 +1583,8 @@ mod tests {
             export_attack_capsule(bad_capsule.clone(), false, "notes"),
             Err(CapsuleError::ExportPermissionDenied)
         );
-        let exported =
-            export_attack_capsule(bad_capsule, true, "used SECRET_TOKEN_123 in fixture")
-                .expect("export with permission and redaction");
+        let exported = export_attack_capsule(bad_capsule, true, "used SECRET_TOKEN_123 in fixture")
+            .expect("export with permission and redaction");
         assert!(!exported.redaction_notes.contains("SECRET_TOKEN_"));
         assert!(exported.redaction_notes.contains("[REDACTED]"));
     }

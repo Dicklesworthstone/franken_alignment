@@ -22,13 +22,8 @@ fn run_predictive(owned: bool, joint: bool, exhausted: bool) {
     let reviewer = peers.reviewer.clone();
     let mut original_socket = None;
     let mut boundaries = [false; 2];
-    let result = resident::run_with_evaluation(
-        config,
-        entries,
-        &reviewer,
-        None,
-        &selection,
-        || {
+    let result =
+        resident::run_with_evaluation(config, entries, &reviewer, None, &selection, || {
             use std::os::unix::fs::MetadataExt;
             if let Ok(metadata) = fs::symlink_metadata(selection.peer.socket_path()) {
                 let identity = (metadata.dev(), metadata.ino());
@@ -48,10 +43,13 @@ fn run_predictive(owned: bool, joint: bool, exhausted: bool) {
             }
             poll(&mut peers, &root, [Some(ReviewDecision::Approve); 3]);
             crate::workflow::clock()
-        },
+        })
+        .unwrap();
+    fs::write(
+        root.0.join("service.finished"),
+        b"original resident owner ended",
     )
     .unwrap();
-    fs::write(root.0.join("service.finished"), b"original resident owner ended").unwrap();
     child.finish();
     assert!(result.failure.is_none(), "{:?}", result.failure);
     assert_eq!(result.cleanup_pending, 0);
@@ -182,7 +180,6 @@ fn predictive_resident_boundaries_do_not_renew_exhausted_evaluator_candidates() 
     }
 }
 
-
 #[test]
 fn resident_forecast_inputs_refuse_missing_or_aliased_custody_before_owner_and_clock() {
     for owned in [false, true] {
@@ -202,9 +199,8 @@ fn resident_forecast_inputs_refuse_missing_or_aliased_custody_before_owner_and_c
             // contribute its file to the complete pre-numerical inventory.
             let metadata = recipe::EvaluatedRecipe::read(&paths[0], &config, false).unwrap();
             assert!(metadata.input_paths().contains(&forecast.as_path()));
-            let mut args = super::super::anchored_recovery::inputs(
-                &root, &config, &paths, &entries,
-            );
+            let mut args =
+                super::super::anchored_recovery::inputs(&root, &config, &paths, &entries);
             args.extend([
                 "--andon".into(),
                 root.0.join("andon.json").display().to_string(),
@@ -216,10 +212,8 @@ fn resident_forecast_inputs_refuse_missing_or_aliased_custody_before_owner_and_c
                 std::os::unix::fs::symlink(&root.0, &alias).unwrap();
                 let future = alias.join("future/forecast.json");
                 let original = fs::read_to_string(&paths[2]).unwrap();
-                let changed = original.replace(
-                    forecast.to_str().unwrap(),
-                    future.to_str().unwrap(),
-                );
+                let changed =
+                    original.replace(forecast.to_str().unwrap(), future.to_str().unwrap());
                 assert_ne!(changed, original);
                 fs::write(&paths[2], changed).unwrap();
                 let metadata = recipe::EvaluatedRecipe::read(&paths[2], &config, false).unwrap();

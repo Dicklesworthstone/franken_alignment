@@ -15,41 +15,84 @@ impl FileShutdownCoordinator {
     /// session read/attempt. Existing reserve, custody and liability rules apply.
     /// A selected pending intent is an explicit new recovery request, not proof
     /// that its prior operation failed; native idempotency still decides the cut.
-    pub fn recover_selected_pass_with_clocks<C, P>(&mut self, revision: u64,
-        bindings: &[FileShutdownClockBinding], selected: &[u64], max_events: usize,
-        clock: C, checkpoint: P) -> Result<FileShutdownClockedRecoveryPass, JournalError>
-    where C: FnMut(FileShutdownClockBinding) -> Result<ElapsedTick, JournalError>,
+    pub fn recover_selected_pass_with_clocks<C, P>(
+        &mut self,
+        revision: u64,
+        bindings: &[FileShutdownClockBinding],
+        selected: &[u64],
+        max_events: usize,
+        clock: C,
+        checkpoint: P,
+    ) -> Result<FileShutdownClockedRecoveryPass, JournalError>
+    where
+        C: FnMut(FileShutdownClockBinding) -> Result<ElapsedTick, JournalError>,
         P: FnMut(FileShutdownRecoveryCheckpoint) -> bool,
     {
-        self.run_selected_pass(revision, bindings, max_events,
-            (VisitSelection::Explicit(selected), RegisteredPhase::Combined), Some(clock), checkpoint)
+        self.run_selected_pass(
+            revision,
+            bindings,
+            max_events,
+            (
+                VisitSelection::Explicit(selected),
+                RegisteredPhase::Combined,
+            ),
+            Some(clock),
+            checkpoint,
+        )
     }
 
     /// Clock-free admission stop only for selected members. All others undergo
     /// the same fresh passive resolution as recover_selected_pass_with_clocks.
     /// No member can be omitted or treated as drained because it was unselected.
-    pub fn stop_selected_admission<P>(&mut self, revision: u64,
-        bindings: &[FileShutdownClockBinding], selected: &[u64], max_events: usize,
-        checkpoint: P) -> Result<FileShutdownClockedRecoveryPass, JournalError>
-    where P: FnMut(FileShutdownRecoveryCheckpoint) -> bool,
+    pub fn stop_selected_admission<P>(
+        &mut self,
+        revision: u64,
+        bindings: &[FileShutdownClockBinding],
+        selected: &[u64],
+        max_events: usize,
+        checkpoint: P,
+    ) -> Result<FileShutdownClockedRecoveryPass, JournalError>
+    where
+        P: FnMut(FileShutdownRecoveryCheckpoint) -> bool,
     {
-        self.run_selected_pass(revision, bindings, max_events,
-            (VisitSelection::Explicit(selected), RegisteredPhase::Admission),
-            None::<fn(FileShutdownClockBinding) -> Result<ElapsedTick, JournalError>>, checkpoint)
+        self.run_selected_pass(
+            revision,
+            bindings,
+            max_events,
+            (
+                VisitSelection::Explicit(selected),
+                RegisteredPhase::Admission,
+            ),
+            None::<fn(FileShutdownClockBinding) -> Result<ElapsedTick, JournalError>>,
+            checkpoint,
+        )
     }
 
     /// Explicit stopped-drain work only for selected members; active selected
     /// domains still refuse. Unselected undrained receipts are reported as such,
     /// never drained implicitly. Each required selected settlement acquires its
     /// own clock. Cancellation and acknowledgment failure retain an unvisited tail.
-    pub fn drain_selected_stopped_with_clocks<C, P>(&mut self, revision: u64,
-        bindings: &[FileShutdownClockBinding], selected: &[u64], max_events: usize,
-        clock: C, checkpoint: P) -> Result<FileShutdownClockedRecoveryPass, JournalError>
-    where C: FnMut(FileShutdownClockBinding) -> Result<ElapsedTick, JournalError>,
+    pub fn drain_selected_stopped_with_clocks<C, P>(
+        &mut self,
+        revision: u64,
+        bindings: &[FileShutdownClockBinding],
+        selected: &[u64],
+        max_events: usize,
+        clock: C,
+        checkpoint: P,
+    ) -> Result<FileShutdownClockedRecoveryPass, JournalError>
+    where
+        C: FnMut(FileShutdownClockBinding) -> Result<ElapsedTick, JournalError>,
         P: FnMut(FileShutdownRecoveryCheckpoint) -> bool,
     {
-        self.run_selected_pass(revision, bindings, max_events,
-            (VisitSelection::Explicit(selected), RegisteredPhase::Drain), Some(clock), checkpoint)
+        self.run_selected_pass(
+            revision,
+            bindings,
+            max_events,
+            (VisitSelection::Explicit(selected), RegisteredPhase::Drain),
+            Some(clock),
+            checkpoint,
+        )
     }
 }
 

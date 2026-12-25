@@ -4,19 +4,19 @@
 mod client;
 mod recovery;
 mod wire;
-pub use recovery::{FileRecoveryStop, StopRecoveryApplication, StopRecoveryConnection};
-pub use wire::{StopBinding, StopControlReceipt, StopStatus};
-pub use client::{StopClient, StopClientPhase, StopClientProgress};
-use wire::{OFFER_BYTES, RECEIPT_BYTES};
-use super::super::{ReviewerError, transient};
-use super::super::client::ReviewerExpectation;
-use super::super::super::{FileHumanReviewer, FileOversight, JournalError};
 use super::super::super::driver::{CapacityDrain, CapacityStop, FileSupervisedDriver};
+use super::super::super::{FileHumanReviewer, FileOversight, JournalError};
+use super::super::client::ReviewerExpectation;
+use super::super::{ReviewerError, transient};
 use crate::Error;
 use crate::action::ElapsedTick;
 use crate::action::consequence::delivery::StopRequest;
+pub use client::{StopClient, StopClientPhase, StopClientProgress};
+pub use recovery::{FileRecoveryStop, StopRecoveryApplication, StopRecoveryConnection};
 use std::io::{self, Read, Write};
 use std::rc::Rc;
+use wire::{OFFER_BYTES, RECEIPT_BYTES};
+pub use wire::{StopBinding, StopControlReceipt, StopStatus};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StopControlPhase {

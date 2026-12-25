@@ -92,7 +92,8 @@ impl Selection {
                 let selection = Continuation::read(path)?;
                 if matches!(mode, Mode::Historical) && selection.retention_requested() {
                     return Err(
-                        "historical recovery cannot export a fresh topology-source checkpoint".into(),
+                        "historical recovery cannot export a fresh topology-source checkpoint"
+                            .into(),
                     );
                 }
                 let history = selection.history(config, &mut || Ok(()))?;
@@ -106,7 +107,9 @@ impl Selection {
             return Err("learned topology is already selected".into());
         }
         if let Self::Recover { history, .. } = &self {
-            let anchor = loaded.recovery_anchor.as_ref()
+            let anchor = loaded
+                .recovery_anchor
+                .as_ref()
                 .ok_or("learned topology recovery requires an independent history anchor")?;
             loaded.floor = history.minimum(anchor, loaded.floor)?;
         }
@@ -173,7 +176,8 @@ where
     match selected {
         Selection::Create(selection) => start_created(
             config, loaded, selection, continuing, control, deadline, time,
-        ).map(|(started, _)| started),
+        )
+        .map(|(started, _)| started),
         Selection::Recover { selection, history } => start_recovered(
             config,
             loaded,
@@ -183,7 +187,8 @@ where
             control,
             deadline,
             time,
-        ).map(|(started, _)| started),
+        )
+        .map(|(started, _)| started),
     }
 }
 
@@ -212,14 +217,28 @@ where
         } else {
             recovery::create_governed(config, loaded)?
         };
-        return Ok((Started { custody, source: None, output: None }, governor));
+        return Ok((
+            Started {
+                custody,
+                source: None,
+                output: None,
+            },
+            governor,
+        ));
     };
     let (started, governor) = match selected {
         Selection::Create(selection) => start_created(
             config, loaded, selection, continuing, control, deadline, time,
         ),
         Selection::Recover { selection, history } => start_recovered(
-            config, loaded, (selection, history), continuing, true, control, deadline, time,
+            config,
+            loaded,
+            (selection, history),
+            continuing,
+            true,
+            control,
+            deadline,
+            time,
         ),
     }?;
     let governor = governor
@@ -295,16 +314,19 @@ where
     }
     .map_err(debug)?;
     let source = prepared.bind(&host, roles.topology_observer)?;
-    Ok((Started {
-        custody: (
-            host,
-            roles.oversight.human,
-            roles.consistency_observer,
-            roles.oversight.identity_observer,
-        ),
-        source: Some(source),
-        output,
-    }, roles.oversight.policy_governor))
+    Ok((
+        Started {
+            custody: (
+                host,
+                roles.oversight.human,
+                roles.consistency_observer,
+                roles.oversight.identity_observer,
+            ),
+            source: Some(source),
+            output,
+        },
+        roles.oversight.policy_governor,
+    ))
 }
 
 fn start_recovered<F>(
@@ -323,19 +345,21 @@ where
     if !continuing {
         return Err("topology recovery inputs cannot create a learned history".into());
     }
-    let mut retention = super::startup_custody::FenceRetention::admit(
-        config, loaded, history, selection,
-    )?;
+    let mut retention =
+        super::startup_custody::FenceRetention::admit(config, loaded, history, selection)?;
     let (custody, governor) = if governed {
-        let (custody, governor) = recovery::open_governed_live_with_topology(
-            config, loaded, control, deadline, time,
-        )?;
+        let (custody, governor) =
+            recovery::open_governed_live_with_topology(config, loaded, control, deadline, time)?;
         (custody, Some(governor))
     } else {
-        (recovery::open_selected_live_with_topology(config, loaded, control, deadline, time)?, None)
+        (
+            recovery::open_selected_live_with_topology(config, loaded, control, deadline, time)?,
+            None,
+        )
     };
     let ((mut host, human, forecast, identity), observer) = custody;
-    retention.capture(&host, observer.as_ref())
+    retention
+        .capture(&host, observer.as_ref())
         .map_err(|error| retention.retain_error(&host, error))?;
     let bound = bind_recovered_source(
         config, loaded, selection, history, &mut host, observer, control, deadline, time,
@@ -344,11 +368,14 @@ where
         Ok(bound) => bound,
         Err(error) => return Err(retention.retain_error(&host, error)),
     };
-    Ok((Started {
-        custody: (host, human, forecast, identity),
-        source: Some(source),
-        output,
-    }, governor))
+    Ok((
+        Started {
+            custody: (host, human, forecast, identity),
+            source: Some(source),
+            output,
+        },
+        governor,
+    ))
 }
 
 /// Bind the explicitly selected fresh source through the original observer.
@@ -461,7 +488,8 @@ pub(super) fn retain_selected(
     let result = (|| {
         let host = driver.supervisor().host().map_err(debug)?;
         if let Some(source) = driver.topology()
-            && let Some(inputs) = selected.and_then(|settings| settings.topology_control.as_ref())
+            && let Some(inputs) = selected
+                .and_then(|settings| settings.topology_control.as_ref())
                 .and_then(|selection| selection.retained_inputs(source.source().expected()))
         {
             return output.retain_with_inputs(&host, source, inputs.0, inputs.1);

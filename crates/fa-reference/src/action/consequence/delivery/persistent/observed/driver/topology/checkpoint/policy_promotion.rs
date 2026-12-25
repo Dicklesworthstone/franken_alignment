@@ -17,8 +17,7 @@ impl TopologyCheckpoint {
     // replay. This admits an exact retained cut or its one matching atomic
     // Request/Approve/Promote suffix; ordinary recovery still requires equality.
     // Full original replay and acceptance-bit binding remain mandatory.
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn policy_promotion_successor_available(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn policy_promotion_successor_available(
         &self,
         profile: &FileOversightProfile,
         identity: &Path,
@@ -53,8 +52,7 @@ impl TopologyCheckpoint {
         Ok(available)
     }
 
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn check_policy_promotion_start(
+    pub(in crate::action::consequence::delivery::persistent::observed) fn check_policy_promotion_start(
         &self,
         profile: &FileOversightProfile,
         identity: &Path,
@@ -92,7 +90,8 @@ impl TopologyCheckpoint {
         let anchor = history.history_anchor();
         let snapshot = history.snapshot();
         let request = history.review().request();
-        if snapshot.revision != anchor.revision() || history.receipt().update() != request.update() {
+        if snapshot.revision != anchor.revision() || history.receipt().update() != request.update()
+        {
             return Err(Error::Binding.into());
         }
         let events = anchor.decoded_events(profile, identity)?;
@@ -100,11 +99,13 @@ impl TopologyCheckpoint {
         let at = usize::try_from(request.revision()).map_err(|_| Error::Limit)?;
         let end = at.checked_add(3).ok_or(Error::Overflow)?;
         match events.get(at..end) {
-            Some([
-                Event::Campaign(CampaignEvent::Request(update)),
-                Event::Campaign(CampaignEvent::Approve(approved, accepted)),
-                Event::Campaign(CampaignEvent::Promote(promoted)),
-            ]) if update == request.update()
+            Some(
+                [
+                    Event::Campaign(CampaignEvent::Request(update)),
+                    Event::Campaign(CampaignEvent::Approve(approved, accepted)),
+                    Event::Campaign(CampaignEvent::Promote(promoted)),
+                ],
+            ) if update == request.update()
                 && *approved == update.operation()
                 && *promoted == update.operation()
                 && *accepted == history.accepted_newly_reviewable() => {}

@@ -1,7 +1,7 @@
 //! Freeze the original nonsecret credential policy, never a secret or permit.
-use super::{FileLearnedConfig, Writer, DOMAIN, MAX_CONFIG_BYTES};
-use crate::action::consequence::delivery::persistent::observed::credential::FileCredentialPolicy;
+use super::{DOMAIN, FileLearnedConfig, MAX_CONFIG_BYTES, Writer};
 use crate::Error;
+use crate::action::consequence::delivery::persistent::observed::credential::FileCredentialPolicy;
 
 impl FileLearnedConfig {
     /// Require this exact ORIGINAL credential guard before learned Enable. The
@@ -16,13 +16,18 @@ impl FileLearnedConfig {
     /// or provider-equality assertion enters the recipe or its journal encoding.
     /// Existing unselected recipes keep their bytes and behavior. Other wrappers
     /// retain this selection; wrapper order remains part of recipe identity.
-    pub fn with_required_credential_policy(mut self, policy: FileCredentialPolicy)
-        -> Result<Self, Error>
-    {
-        if self.credential.is_some() { return Err(Error::Duplicate); }
+    pub fn with_required_credential_policy(
+        mut self,
+        policy: FileCredentialPolicy,
+    ) -> Result<Self, Error> {
+        if self.credential.is_some() {
+            return Err(Error::Duplicate);
+        }
         policy.check()?;
         let mut writer = Writer::new(MAX_CONFIG_BYTES);
-        writer.raw(DOMAIN)?; writer.u64(0)?; writer.raw(b"FALCRD\0\x01")?;
+        writer.raw(DOMAIN)?;
+        writer.u64(0)?;
+        writer.raw(b"FALCRD\0\x01")?;
         writer.blob(&self.bytes)?;
         writer.blob(policy.family.as_bytes())?;
         writer.blob(policy.route.as_bytes())?;

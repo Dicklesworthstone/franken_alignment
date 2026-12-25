@@ -81,8 +81,7 @@ fn cooperative_admission_preserves_binary_question_and_the_original_complete_nat
                     <= before.native.tokenization.pair_lookups + 512
             );
             assert!(
-                next.native.tokenization.heap_pops
-                    <= before.native.tokenization.heap_pops + 256
+                next.native.tokenization.heap_pops <= before.native.tokenization.heap_pops + 256
             );
         }
         let admitted = worker.progress();
@@ -104,7 +103,10 @@ fn cooperative_admission_preserves_binary_question_and_the_original_complete_nat
         assert_eq!(result.status, SidecarEvaluationStatus::Judged(verdict));
         assert_eq!(result.basis, Some(SidecarDecisionBasis::NativeModel));
         assert_eq!(result.receive, whole.progress().receive);
-        assert_eq!(result.completed_probe_work, whole.progress().completed_probe_work);
+        assert_eq!(
+            result.completed_probe_work,
+            whole.progress().completed_probe_work
+        );
         let mut original_work = result.native;
         original_work.admission_steps = 0;
         assert_eq!(original_work, whole.progress().native);
@@ -118,7 +120,14 @@ fn cancelling_real_partial_prompt_admission_preserves_work_and_cannot_restart_ei
     let (_round, ports) = setup.workers(10);
     let port = &ports["reviewer"];
     let packet = input(port);
-    let mut worker = evaluator(&setup, port, vec![query(0, 10.0)], budget(), b"allow", false);
+    let mut worker = evaluator(
+        &setup,
+        port,
+        vec![query(0, 10.0)],
+        budget(),
+        b"allow",
+        false,
+    );
     quiet(&mut worker, &packet);
     worker.advance(worker.progress().revision).unwrap();
     let partial = worker.progress();
@@ -131,7 +140,10 @@ fn cancelling_real_partial_prompt_admission_preserves_work_and_cannot_restart_ei
     assert_eq!(cancelled.status, SidecarEvaluationStatus::Cancelled);
     assert_eq!(cancelled.native.status, NativeEvaluationStatus::Cancelled);
     assert_eq!(cancelled.native.tokenization, partial.native.tokenization);
-    assert_eq!(cancelled.native.admission_steps, partial.native.admission_steps);
+    assert_eq!(
+        cancelled.native.admission_steps,
+        partial.native.admission_steps
+    );
     assert_eq!(cancelled.native.work, partial.native.work);
     assert_eq!(cancelled.completed_probe_work, partial.completed_probe_work);
     assert_eq!(cancelled.receive, partial.receive);

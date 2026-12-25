@@ -10,9 +10,9 @@ pub mod process;
 pub use incremental::{NativeEvaluationProgress, NativeEvaluationWork};
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod grammar_tests;
+#[cfg(test)]
+mod tests;
 
 use super::super::helper_workers::wire::WorkerInput;
 use crate::Error;
@@ -190,8 +190,15 @@ impl NativeEvaluator {
             return Err(Error::WrongState);
         }
         policy.check_tokenizer(decoder.tokenizer())?;
-        Ok(Self { execution: incremental::Execution::Decoder(Box::new(decoder)), policy, status: NativeEvaluationStatus::AwaitingInput, input: None, report: None, admission_steps: 0,
-            verdict_grammar: NativeVerdictGrammar::Unrestricted })
+        Ok(Self {
+            execution: incremental::Execution::Decoder(Box::new(decoder)),
+            policy,
+            status: NativeEvaluationStatus::AwaitingInput,
+            input: None,
+            report: None,
+            admission_steps: 0,
+            verdict_grammar: NativeVerdictGrammar::Unrestricted,
+        })
     }
 
     /// Select a grammar on a fresh sole evaluator before accepting any input.
@@ -202,7 +209,9 @@ impl NativeEvaluator {
     pub fn with_verdict_grammar(mut self, grammar: NativeVerdictGrammar) -> Result<Self, Error> {
         if self.status != NativeEvaluationStatus::AwaitingInput
             || self.verdict_grammar != NativeVerdictGrammar::Unrestricted
-        { return Err(Error::WrongState); }
+        {
+            return Err(Error::WrongState);
+        }
         let incremental::Execution::Decoder(decoder) = &mut self.execution else {
             return Err(Error::WrongState);
         };
@@ -213,9 +222,15 @@ impl NativeEvaluator {
         Ok(self)
     }
 
-    pub fn policy(&self) -> &NativeHelperPolicy { &self.policy }
-    pub fn verdict_grammar(&self) -> NativeVerdictGrammar { self.verdict_grammar }
-    pub fn status(&self) -> NativeEvaluationStatus { self.status }
+    pub fn policy(&self) -> &NativeHelperPolicy {
+        &self.policy
+    }
+    pub fn verdict_grammar(&self) -> NativeVerdictGrammar {
+        self.verdict_grammar
+    }
+    pub fn status(&self) -> NativeEvaluationStatus {
+        self.status
+    }
     /// Historical source data, not current evidence or an authority handle.
     pub fn input(&self) -> Option<&WorkerInput> {
         self.input.as_ref()

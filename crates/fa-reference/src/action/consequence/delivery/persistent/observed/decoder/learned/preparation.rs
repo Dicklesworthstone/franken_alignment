@@ -1,28 +1,35 @@
 //! Cooperative reconstruction for one ORIGINAL pending numerical completion.
 //! The live owner remains available; any journal mutation invalidates this cut.
 mod catch_up;
-mod continuation;
 mod checkpoint;
-mod reset;
+mod continuation;
 mod intent;
+mod reset;
 mod stream_reset;
-pub use reset::{FileLearnedResetPreparation, FileLearnedResetPreparationProgress};
 pub use checkpoint::{FileLearnedCheckpointPreparation, FileLearnedCheckpointPreparationProgress};
 pub use continuation::FileLearnedReplayContinuation;
 pub use intent::FileLearnedIntentPreparation;
+pub use reset::{FileLearnedResetPreparation, FileLearnedResetPreparationProgress};
 pub use stream_reset::FileLearnedStreamResetIntentPreparation;
 
 #[derive(Clone, PartialEq, Eq)]
 enum Operation {
     Intent,
     Completion,
-    Checkpoint { checkpoint: u64, authority_epoch: u64 },
-    ResetCompletion { operation: u64 },
+    Checkpoint {
+        checkpoint: u64,
+        authority_epoch: u64,
+    },
+    ResetCompletion {
+        operation: u64,
+    },
     StreamResetIntent {
         intent: Rc<super::checkpoint::FileLearnedResetIntent>,
         first_incident_sequence: u64,
     },
-    StreamResetCompletion { operation: u64 },
+    StreamResetCompletion {
+        operation: u64,
+    },
 }
 
 use super::super::super::super::MAX_JOURNAL_EVENTS;
@@ -144,14 +151,23 @@ impl FileLearnedStepPreparation {
         }
         let event = match &self.operation {
             Operation::Intent => LearnedEvent::Begin(self.intent),
-            Operation::Completion => LearnedEvent::Step { actor_revision: self.intent.actor_revision,
-                position: self.intent.position, witness: Rc::from(&b""[..]) },
-            Operation::Checkpoint { checkpoint, authority_epoch } =>
-                checkpoint::shape(*checkpoint, self.intent.actor_revision, *authority_epoch),
+            Operation::Completion => LearnedEvent::Step {
+                actor_revision: self.intent.actor_revision,
+                position: self.intent.position,
+                witness: Rc::from(&b""[..]),
+            },
+            Operation::Checkpoint {
+                checkpoint,
+                authority_epoch,
+            } => checkpoint::shape(*checkpoint, self.intent.actor_revision, *authority_epoch),
             Operation::ResetCompletion { operation } => reset::shape(*operation),
-            Operation::StreamResetIntent { intent, first_incident_sequence } =>
-                stream_reset::intent_shape(Rc::clone(intent), *first_incident_sequence),
-            Operation::StreamResetCompletion { operation } => stream_reset::completion_shape(*operation),
+            Operation::StreamResetIntent {
+                intent,
+                first_incident_sequence,
+            } => stream_reset::intent_shape(Rc::clone(intent), *first_incident_sequence),
+            Operation::StreamResetCompletion { operation } => {
+                stream_reset::completion_shape(*operation)
+            }
         };
         host.check_source_admission(&Event::Decoder(DecoderEvent::Learned(event)))?;
         Ok(())

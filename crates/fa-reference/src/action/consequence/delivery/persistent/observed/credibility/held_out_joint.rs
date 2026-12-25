@@ -147,10 +147,7 @@ impl Prepared {
             machine,
         })
     }
-    fn create(
-        self,
-        directory: &Path,
-    ) -> Result<(FileOversight, FileHumanReviewer), JournalError> {
+    fn create(self, directory: &Path) -> Result<(FileOversight, FileHumanReviewer), JournalError> {
         let store = storage::Store::create_with_image(directory, |identity| {
             journal::encode(&self.profile, identity, &self.events)
         })?;

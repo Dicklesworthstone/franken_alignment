@@ -53,10 +53,7 @@ impl Inventory {
         receipt: &[u8],
     ) -> Result<Progress, String> {
         match (self, request) {
-            (
-                Self::Pending { previous, received },
-                Outbound::Pending(request),
-            ) => {
+            (Self::Pending { previous, received }, Outbound::Pending(request)) => {
                 let Some(page) = pending::page_metadata(request, receipt)? else {
                     return Ok(Progress::Unknown);
                 };
@@ -104,7 +101,10 @@ impl Inventory {
                         || page.total_cases != prior.total_cases
                         || page.unapplied_rounds != prior.unapplied_rounds
                 }) {
-                    return Err("case inventory changed its original cut or complete retained counts".into());
+                    return Err(
+                        "case inventory changed its original cut or complete retained counts"
+                            .into(),
+                    );
                 }
                 let remaining = page
                     .total_cases
@@ -154,7 +154,10 @@ pub(super) fn send(
         for candidate in 0..max_pages {
             checkpoint()?;
             if candidate >= candidate_bound {
-                return Err("original evaluator candidate allowance exhausted before inventory completion".into());
+                return Err(
+                    "original evaluator candidate allowance exhausted before inventory completion"
+                        .into(),
+                );
             }
             // Reserve this exchange's entire request plus maximum response and
             // overlength sentinel before connecting. Unused response capacity

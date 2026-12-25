@@ -83,8 +83,7 @@ fn exchange(profile: &Path, requests: &[&Path]) -> Vec<Json> {
     ];
     args.extend(requests.iter().map(|path| path.display().to_string()));
     let mut output = Vec::new();
-    crate::workflow::actor_service::tower::client::operator_command(&args, &mut output)
-        .unwrap();
+    crate::workflow::actor_service::tower::client::operator_command(&args, &mut output).unwrap();
     let replies: Vec<_> = output
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.is_empty())
@@ -228,8 +227,7 @@ fn run(owned: bool, approve: bool) {
         );
 
         // A new connection and operation reuse the spent original lifetime.
-        let mut exhausted =
-            TowerRequest::new("window-grant-after-reconnect", address, Verb::Next);
+        let mut exhausted = TowerRequest::new("window-grant-after-reconnect", address, Verb::Next);
         exhausted.arguments = ReadArguments::AndonWindowNext {
             operation: OPERATION + 1,
         };
@@ -237,8 +235,14 @@ fn run(owned: bool, approve: bool) {
         let last = exchange(&operator_path, &[&exhausted_path, &capabilities_path]);
         let blocked = known(&last[0], "andon-window-next");
         assert_eq!(field(blocked, &["can_register"]).as_bool(), Some(false));
-        assert_eq!(field(blocked, &["already_registered"]).as_bool(), Some(true));
-        assert_eq!(field(blocked, &["block_reason"]).as_str(), Some("operation_limit"));
+        assert_eq!(
+            field(blocked, &["already_registered"]).as_bool(),
+            Some(true)
+        );
+        assert_eq!(
+            field(blocked, &["block_reason"]).as_str(),
+            Some("operation_limit")
+        );
         assert_eq!(field(blocked, &["action"]), &Json::Null);
         assert_eq!(
             field(&last[0], &["result", "value", "knowledge", "basis"]),

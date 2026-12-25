@@ -115,9 +115,13 @@ pub(super) fn run(
         FileReviewCompletion::Applied(applied) => {
             render(applied, &decision, anchor.revision(), progress)
         }
-        FileReviewCompletion::Refined(refined) => {
-            refinement::render(refined, &decision, audit.effect(), anchor.revision(), progress)
-        }
+        FileReviewCompletion::Refined(refined) => refinement::render(
+            refined,
+            &decision,
+            audit.effect(),
+            anchor.revision(),
+            progress,
+        ),
     }
     .map_err(|_| "audit summary exceeds its bounded output allowance".to_owned())?;
     checkpoint()?;
@@ -143,7 +147,10 @@ fn complete(
     }
     checkpoint()?;
     let progress = cursor.progress();
-    Ok((cursor.finish_completion_with_effects().map_err(debug)?, progress))
+    Ok((
+        cursor.finish_completion_with_effects().map_err(debug)?,
+        progress,
+    ))
 }
 
 struct Report(String);

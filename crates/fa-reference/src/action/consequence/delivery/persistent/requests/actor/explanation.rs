@@ -277,11 +277,7 @@ impl FileActorSupervisor<FileOversight> {
         ),
         JournalError,
     > {
-        self.explanation_port_with_limits(
-            queries,
-            max_replay_events,
-            Some(numerical_replay_events),
-        )
+        self.explanation_port_with_limits(queries, max_replay_events, Some(numerical_replay_events))
     }
 
     fn explanation_port_with_limits(

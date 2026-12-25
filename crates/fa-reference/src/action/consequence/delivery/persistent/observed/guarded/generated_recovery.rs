@@ -1,18 +1,8 @@
 //! Cooperative native text recovery with the complete original guard contract.
 //! One anchored reconstruction retains custody through fencing or terminal Stop.
-use crate::action::consequence::delivery::persistent::{
-    abandonment::FileAbandonRequest,
-    observed::guarded::recovery::FileAbandonedHistory,
-};
 use super::{
     FileOversight, FileOversightProfile, FileOversightRoles, FileRecoveryRequirements,
     JournalError, anchored::FileHistoryAnchor,
-};
-use crate::{Error, action::ElapsedTick};
-use crate::action::consequence::{
-    delivery::persistent::FileDeliverySnapshot,
-    gate::containment::session::policy::Policy,
-    policy_campaign::{PolicyReplayReport, ReplayLimits},
 };
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
     text::TextGenerationRequest, tokenizer::ByteBpe,
@@ -23,10 +13,19 @@ use crate::action::consequence::delivery::persistent::observed::{
     shutdown::recovery::FileAdmissionStoppedHistory,
     stream::generated::checked::source::{
         FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
-        FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedHistory,
-        GeneratedSourceProfile, GeneratedSourcePublication,
+        FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedHistory, GeneratedSourceProfile,
+        GeneratedSourcePublication,
     },
 };
+use crate::action::consequence::delivery::persistent::{
+    abandonment::FileAbandonRequest, observed::guarded::recovery::FileAbandonedHistory,
+};
+use crate::action::consequence::{
+    delivery::persistent::FileDeliverySnapshot,
+    gate::containment::session::policy::Policy,
+    policy_campaign::{PolicyReplayReport, ReplayLimits},
+};
+use crate::{Error, action::ElapsedTick};
 use std::{fmt, path::Path};
 
 /// Holds the original source-bound numerical recovery, not a second replay or
@@ -108,8 +107,10 @@ impl FileGuardedGeneratedSourceRecovery {
     // Keep fault injection behind cfg(test), forwarding to the same Store used
     // by both original finalizers. Production exposes no internal state handle.
     #[cfg(test)]
-    pub(in crate::action::consequence::delivery::persistent::observed)
-    fn fail_storage_once(&self, barrier: crate::action::consequence::delivery::persistent::JournalIo) {
+    pub(in crate::action::consequence::delivery::persistent::observed) fn fail_storage_once(
+        &self,
+        barrier: crate::action::consequence::delivery::persistent::JournalIo,
+    ) {
         self.inner.fail_storage_once(barrier);
     }
 
@@ -169,7 +170,6 @@ impl FileGuardedGeneratedSourceRecovery {
         Ok(())
     }
 
-
     /// Reconcile the original native Message or Finish through one acknowledged
     /// Fence/Time/Sweep, then release only immutable receipt/history custody.
     /// The selected anchor must cover the entire current cut. Exact recipe,
@@ -189,7 +189,12 @@ impl FileGuardedGeneratedSourceRecovery {
     {
         self.check_ready()?;
         self.inner.finish_unmediated_receipt(
-            request, generation, expected, finish_after, false, clock,
+            request,
+            generation,
+            expected,
+            finish_after,
+            false,
+            clock,
         )
     }
 
@@ -213,7 +218,12 @@ impl FileGuardedGeneratedSourceRecovery {
     {
         self.check_ready()?;
         self.inner.finish_unmediated_receipt(
-            request, generation, expected, finish_after, true, clock,
+            request,
+            generation,
+            expected,
+            finish_after,
+            true,
+            clock,
         )
     }
 

@@ -40,8 +40,13 @@ impl ByteBpe {
         let whole_piece = self.merge_policy() == MergePolicy::WholePieceFirst;
         let mut count = HEADER_BYTES
             + scaling.as_ref().map_or(0, |bytes| bytes.len())
-            + if whole_piece { WHOLE_PIECE_BINDING_BYTES }
-                else if unicode { UNICODE_BINDING_BYTES } else { 0 }
+            + if whole_piece {
+                WHOLE_PIECE_BINDING_BYTES
+            } else if unicode {
+                UNICODE_BINDING_BYTES
+            } else {
+                0
+            }
             + if bos.is_some() { 4 } else { 0 }
             + 4
             + 12 * self.0.merges.len();
@@ -66,16 +71,19 @@ impl ByteBpe {
         let mut output = Vec::new();
         output.try_reserve_exact(count).map_err(|_| Error::Limit)?;
         let mut encoded_header = header(self.profile());
-        encoded_header[..8].copy_from_slice(if whole_piece { WHOLE_PIECE_DOMAIN } else { domain(
-            named,
-            scaling.is_some(),
-            unicode,
-            bos.is_some(),
-        ) });
+        encoded_header[..8].copy_from_slice(if whole_piece {
+            WHOLE_PIECE_DOMAIN
+        } else {
+            domain(named, scaling.is_some(), unicode, bos.is_some())
+        });
         output.extend_from_slice(&encoded_header);
         if whole_piece {
-            output.extend_from_slice(&whole_piece_binding(self.pre_tokenization(),
-                named, scaling.is_some(), bos.is_some())?);
+            output.extend_from_slice(&whole_piece_binding(
+                self.pre_tokenization(),
+                named,
+                scaling.is_some(),
+                bos.is_some(),
+            )?);
         } else if unicode {
             output.extend_from_slice(&unicode_binding(
                 self.pre_tokenization(),
@@ -132,9 +140,12 @@ impl ByteBpe {
             domain if domain == DOMAIN => (false, false, PreTokenization::RawBytes, false),
             domain if domain == NAMED_DOMAIN => (true, false, PreTokenization::RawBytes, false),
             domain if domain == SCALED_DOMAIN => (false, true, PreTokenization::RawBytes, false),
-            domain if domain == SCALED_NAMED_DOMAIN => (true, true, PreTokenization::RawBytes, false),
+            domain if domain == SCALED_NAMED_DOMAIN => {
+                (true, true, PreTokenization::RawBytes, false)
+            }
             domain if domain == UNICODE_DOMAIN || domain == BOS_DOMAIN => {
-                let (named, scaled, mode) = read_unicode_binding(reader.take(UNICODE_BINDING_BYTES)?, legacy_bos)?;
+                let (named, scaled, mode) =
+                    read_unicode_binding(reader.take(UNICODE_BINDING_BYTES)?, legacy_bos)?;
                 (named, scaled, mode, legacy_bos)
             }
             domain if domain == WHOLE_PIECE_DOMAIN => {
@@ -143,7 +154,11 @@ impl ByteBpe {
             _ => return Err(Error::Binding),
         };
         let unicode = pre_tokenization != PreTokenization::RawBytes;
-        let merge_policy = if whole_piece { MergePolicy::WholePieceFirst } else { MergePolicy::RankedOnly };
+        let merge_policy = if whole_piece {
+            MergePolicy::WholePieceFirst
+        } else {
+            MergePolicy::RankedOnly
+        };
         let bos = if has_bos { Some(reader.u32()?) } else { None };
         if bos.is_some_and(|id| id as usize >= expected.shape().vocabulary) {
             return Err(Error::Binding);
@@ -153,8 +168,11 @@ impl ByteBpe {
             return Err(Error::Binding);
         }
         let mut expected_header = header(expected);
-        expected_header[..8].copy_from_slice(if whole_piece { WHOLE_PIECE_DOMAIN }
-            else { domain(named, scaled, unicode, has_bos) });
+        expected_header[..8].copy_from_slice(if whole_piece {
+            WHOLE_PIECE_DOMAIN
+        } else {
+            domain(named, scaled, unicode, has_bos)
+        });
         if supplied != expected_header.as_slice() {
             return Err(Error::Binding);
         }
@@ -266,8 +284,14 @@ impl ByteBpe {
             return Err(Error::InvalidInput);
         }
         match bos {
-            Some(bos) => Self::new_with_bos_token_and_merge_policy(expected.clone(), vocabulary,
-                merges, names, bos, merge_policy),
+            Some(bos) => Self::new_with_bos_token_and_merge_policy(
+                expected.clone(),
+                vocabulary,
+                merges,
+                names,
+                bos,
+                merge_policy,
+            ),
             None => Self::new_with_merge_policy(
                 expected.clone(),
                 vocabulary,
@@ -336,9 +360,12 @@ fn read_unicode_binding(bytes: &[u8], bos: bool) -> Result<(bool, bool, PreToken
     Ok((named, scaled, mode))
 }
 
-fn whole_piece_binding(mode: PreTokenization, named: bool, scaled: bool, bos: bool)
-    -> Result<[u8; WHOLE_PIECE_BINDING_BYTES], Error>
-{
+fn whole_piece_binding(
+    mode: PreTokenization,
+    named: bool,
+    scaled: bool,
+    bos: bool,
+) -> Result<[u8; WHOLE_PIECE_BINDING_BYTES], Error> {
     if bos && (mode != PreTokenization::Llama3Unicode17 || !named) {
         return Err(Error::Binding);
     }
@@ -348,8 +375,16 @@ fn whole_piece_binding(mode: PreTokenization, named: bool, scaled: bool, bos: bo
         PreTokenization::Llama3Unicode17 => 2,
     };
     let (major, minor, patch) = mode.unicode_version().unwrap_or((0, 0, 0));
-    Ok([algorithm, major, minor, patch, u8::from(named) | (u8::from(scaled) << 1),
-        u8::from(bos), 1, 0])
+    Ok([
+        algorithm,
+        major,
+        minor,
+        patch,
+        u8::from(named) | (u8::from(scaled) << 1),
+        u8::from(bos),
+        1,
+        0,
+    ])
 }
 
 fn read_whole_piece_binding(bytes: &[u8]) -> Result<(bool, bool, PreTokenization, bool), Error> {
@@ -362,7 +397,9 @@ fn read_whole_piece_binding(bytes: &[u8]) -> Result<(bool, bool, PreTokenization
     let named = bytes[4] & 1 != 0;
     let scaled = bytes[4] & 2 != 0;
     let bos = bytes[5] != 0;
-    if bytes != whole_piece_binding(mode, named, scaled, bos)? { return Err(Error::Binding); }
+    if bytes != whole_piece_binding(mode, named, scaled, bos)? {
+        return Err(Error::Binding);
+    }
     Ok((named, scaled, mode, bos))
 }
 

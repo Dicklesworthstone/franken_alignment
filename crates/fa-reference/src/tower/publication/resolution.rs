@@ -25,13 +25,27 @@ pub struct LinkedResolutionNext {
 }
 
 impl LinkedResolutionNext {
-    pub fn registration(&self) -> &Address { &self.registration }
-    pub fn query_address(&self) -> &Address { &self.query_address }
-    pub fn query_operation_id(&self) -> &str { &self.query_operation_id }
-    pub fn query_idempotency_key(&self) -> Option<&str> { self.query_idempotency_key.as_deref() }
-    pub fn request(&self) -> u64 { self.request }
-    pub fn operation(&self) -> u64 { self.operation }
-    pub fn native(&self) -> &FileResolutionPlanResult { &self.native }
+    pub fn registration(&self) -> &Address {
+        &self.registration
+    }
+    pub fn query_address(&self) -> &Address {
+        &self.query_address
+    }
+    pub fn query_operation_id(&self) -> &str {
+        &self.query_operation_id
+    }
+    pub fn query_idempotency_key(&self) -> Option<&str> {
+        self.query_idempotency_key.as_deref()
+    }
+    pub fn request(&self) -> u64 {
+        self.request
+    }
+    pub fn operation(&self) -> u64 {
+        self.operation
+    }
+    pub fn native(&self) -> &FileResolutionPlanResult {
+        &self.native
+    }
 
     /// Return the exact structured request proposed by the original native
     /// plan. Availability is rechecked when this request is actually executed.
@@ -39,15 +53,26 @@ impl LinkedResolutionNext {
         let Ok(ActorKnowledge::Known { value, basis }) = &self.native else {
             return Ok(None);
         };
-        let Some(native) = value.request() else { return Ok(None); };
-        if native.operation() != self.operation || native.expected() != *basis
-            || value.basis() != *basis || basis.request != self.request
+        let Some(native) = value.request() else {
+            return Ok(None);
+        };
+        if native.operation() != self.operation
+            || native.expected() != *basis
+            || value.basis() != *basis
+            || basis.request != self.request
         {
             return Err(TowerInstallError::SnapshotMismatch);
         }
         let address = super::request_address_for(basis.scope, &self.registration, basis.request)?;
-        let mut request = TowerRequest::new(format!("resolve-{}", self.operation), address, Verb::Resolve);
-        request.arguments = ReadArguments::Resolve { operation: self.operation, expected: *basis };
+        let mut request = TowerRequest::new(
+            format!("resolve-{}", self.operation),
+            address,
+            Verb::Resolve,
+        );
+        request.arguments = ReadArguments::Resolve {
+            operation: self.operation,
+            expected: *basis,
+        };
         request.idempotency_key = Some(self.operation.to_string());
         Ok(Some(request))
     }
@@ -66,12 +91,24 @@ pub struct LinkedResolution {
 }
 
 impl LinkedResolution {
-    pub fn registration(&self) -> &Address { &self.registration }
-    pub fn query_address(&self) -> &Address { &self.query_address }
-    pub fn query_operation_id(&self) -> &str { &self.query_operation_id }
-    pub fn request(&self) -> u64 { self.request }
-    pub fn attempted(&self) -> FileResolutionRequest { self.attempted }
-    pub fn native(&self) -> &FileResolutionResult { &self.native }
+    pub fn registration(&self) -> &Address {
+        &self.registration
+    }
+    pub fn query_address(&self) -> &Address {
+        &self.query_address
+    }
+    pub fn query_operation_id(&self) -> &str {
+        &self.query_operation_id
+    }
+    pub fn request(&self) -> u64 {
+        self.request
+    }
+    pub fn attempted(&self) -> FileResolutionRequest {
+        self.attempted
+    }
+    pub fn native(&self) -> &FileResolutionResult {
+        &self.native
+    }
 }
 
 impl PublicationTower {
@@ -108,8 +145,11 @@ impl PublicationTower {
         };
         match &request.arguments {
             ReadArguments::ResolutionNext { operation } if request.verb == Verb::Next => {
-                if *operation == 0 || request.idempotency_key.as_ref()
-                    .is_some_and(|value| value != &operation.to_string())
+                if *operation == 0
+                    || request
+                        .idempotency_key
+                        .as_ref()
+                        .is_some_and(|value| value != &operation.to_string())
                 {
                     return self.refusal(&request, ReasonCode::IntegrityFailure, false);
                 }
@@ -128,11 +168,18 @@ impl PublicationTower {
                     native,
                 };
                 self.bounded_response(self.response(
-                    &request, PublicationResult::ResolutionNext(linked), reason, true,
+                    &request,
+                    PublicationResult::ResolutionNext(linked),
+                    reason,
+                    true,
                 ))
             }
-            ReadArguments::Resolve { operation, expected } if request.verb == Verb::Resolve => {
-                if expected.scope != self.scope || expected.request != key
+            ReadArguments::Resolve {
+                operation,
+                expected,
+            } if request.verb == Verb::Resolve => {
+                if expected.scope != self.scope
+                    || expected.request != key
                     || request.idempotency_key.as_deref() != Some(operation.to_string().as_str())
                 {
                     return self.refusal(&request, ReasonCode::IntegrityFailure, false);
@@ -156,7 +203,10 @@ impl PublicationTower {
                 // Retry identity is exact and scoped to the retained native grant.
                 // No automatic retry is advised across transport or owner loss.
                 self.bounded_response(self.response(
-                    &request, PublicationResult::Resolution(linked), reason, false,
+                    &request,
+                    PublicationResult::Resolution(linked),
+                    reason,
+                    false,
                 ))
             }
             _ => self.refusal(&request, ReasonCode::IntegrityFailure, false),
@@ -169,12 +219,12 @@ fn resolution_reason<T>(
 ) -> Option<ReasonCode> {
     match result {
         Ok(ActorKnowledge::Known { .. }) => None,
-        Ok(ActorKnowledge::Unknown { reason: ActorUnknownReason::ControllerUnavailable }) => {
-            Some(ReasonCode::LowerLayerUnverified)
-        }
-        Ok(ActorKnowledge::Withheld { authority_required: "supervisor_resolution" }) => {
-            Some(ReasonCode::DeniedByPolicy)
-        }
+        Ok(ActorKnowledge::Unknown {
+            reason: ActorUnknownReason::ControllerUnavailable,
+        }) => Some(ReasonCode::LowerLayerUnverified),
+        Ok(ActorKnowledge::Withheld {
+            authority_required: "supervisor_resolution",
+        }) => Some(ReasonCode::DeniedByPolicy),
         Err(FileResolutionError::Capacity) => Some(ReasonCode::BudgetExhausted),
         Err(FileResolutionError::Unsupported) => Some(ReasonCode::CapabilityUnsupported),
         Err(FileResolutionError::StalePredecessor) => Some(ReasonCode::StaleGeneration),

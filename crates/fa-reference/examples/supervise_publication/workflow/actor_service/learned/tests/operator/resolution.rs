@@ -2,10 +2,10 @@
 //! explicitly budgeted reconciliation through the ordinary operator client.
 use super::*;
 use crate::workflow::actor_service::tower::client::operator_command;
-use fa_reference::action::{ActionState, Scope};
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileHoldDiagnosisBasis, MAX_RESOLUTION_REPLAY_EVENTS,
 };
+use fa_reference::action::{ActionState, Scope};
 use fa_reference::tower::{ReadArguments, publication::request_address_for};
 
 fn resolution_selection(
@@ -33,8 +33,12 @@ fn resolution_selection(
 
 fn next(scope: Scope, request: u64, operation: u64) -> TowerRequest {
     let mount = Address::new(
-        scope.tenant.to_string(), Noun::Run, scope.run.to_string(), Some(GENERATION),
-    ).unwrap();
+        scope.tenant.to_string(),
+        Noun::Run,
+        scope.run.to_string(),
+        Some(GENERATION),
+    )
+    .unwrap();
     let mut query = TowerRequest::new(
         format!("learned-next-{operation}"),
         request_address_for(scope, &mount, request).unwrap(),
@@ -125,7 +129,12 @@ fn result_value(response: &Json, kind: &str) {
         field(response, &["result", "value", "knowledge", "state"]).as_str(),
         Some("known"),
     );
-    for marker in ["clock_read", "live_evidence_read", "effect_authority", "payload_disclosed"] {
+    for marker in [
+        "clock_read",
+        "live_evidence_read",
+        "effect_authority",
+        "payload_disclosed",
+    ] {
         assert_eq!(
             field(response, &["result", "value", marker]).as_bool(),
             Some(false),
@@ -149,48 +158,81 @@ fn learned_operator_reconciles_real_receipts_with_exact_budget_and_preserves_cha
         let mut driver = FileSupervisedDriver::new(supervisor);
         let limit = deadline();
         let mut control = Control::new(&config, loaded.request, None).unwrap();
-        assert!(generate(
-            &mut driver, &reviewer, &mut config, &mut control,
-            &limit, &mut || ElapsedTick(1000),
-        ).unwrap());
+        assert!(
+            generate(
+                &mut driver,
+                &reviewer,
+                &mut config,
+                &mut control,
+                &limit,
+                &mut || ElapsedTick(1000),
+            )
+            .unwrap()
+        );
         submit(
-            &mut driver, &mut wire, &mut config, &loaded,
-            &limit, &mut || ElapsedTick(1000),
-        ).unwrap();
+            &mut driver,
+            &mut wire,
+            &mut config,
+            &loaded,
+            &limit,
+            &mut || ElapsedTick(1000),
+        )
+        .unwrap();
         let reviewed = review::run(
-            driver, &mut config, &loaded, &reviewer, &mut control,
-            &limit, &mut || ElapsedTick(1000),
+            driver,
+            &mut config,
+            &loaded,
+            &reviewer,
+            &mut control,
+            &limit,
+            &mut || ElapsedTick(1000),
         );
         assert!(reviewed.failure.is_none(), "{:?}", reviewed.failure);
         assert_native(reviewed.history.as_ref().unwrap());
         let mut driver = reviewed.driver;
-        let offer = driver.request_learned_human_approval_from_policy_file(
-            &mut config.source, 701, ElapsedTick(50_000), || ElapsedTick(1000),
-        ).result.unwrap();
+        let offer = driver
+            .request_learned_human_approval_from_policy_file(
+                &mut config.source,
+                701,
+                ElapsedTick(50_000),
+                || ElapsedTick(1000),
+            )
+            .result
+            .unwrap();
         let human = {
             let mut host = driver.supervisor_mut().host_mut().unwrap();
             let revision = host.revision();
             reviewer.approve(&mut host, revision, &offer).unwrap()
         };
         assert!(matches!(
-            driver.step_computed_from_policy_file(
-                &mut config.source, || ElapsedTick(1000), Some(&human),
-            ).result.unwrap(),
+            driver
+                .step_computed_from_policy_file(
+                    &mut config.source,
+                    || ElapsedTick(1000),
+                    Some(&human),
+                )
+                .result
+                .unwrap(),
             FileDriverEvent::Dispatched { .. },
         ));
         if publish {
             assert!(matches!(
-                driver.step_computed_from_policy_file(
-                    &mut config.source, || ElapsedTick(1000), None,
-                ).result.unwrap(),
+                driver
+                    .step_computed_from_policy_file(&mut config.source, || ElapsedTick(1000), None,)
+                    .result
+                    .unwrap(),
                 FileDriverEvent::PublicationChecked { .. },
             ));
         }
         let original = driver.supervisor().host().unwrap().inspect();
         assert_eq!(original.executions, u64::from(publish));
         assert!(original.control.ledger.charged > 0);
-        let generation = driver.supervisor().host().unwrap()
-            .learned_generation_inspection().unwrap();
+        let generation = driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap();
         let required = usize::try_from(original.revision).unwrap() + 1;
         assert!(required > 1 && required <= MAX_RESOLUTION_REPLAY_EVENTS);
         let journal = config.store.join("delivery.bin");
@@ -201,17 +243,37 @@ fn learned_operator_reconciles_real_receipts_with_exact_budget_and_preserves_cha
         // allowance. Both planning and a direct explicit command refuse before
         // changing the native image or entering any new numerical generation.
         let (profile_path, selected) = resolution_selection(&root, &actor, required - 1);
-        selected.check(&config, &loaded, &actor, &peers, None).unwrap();
-        let mut service = selected.start(&actor, port.clone(), &driver, &limit).unwrap();
+        selected
+            .check(&config, &loaded, &actor, &peers, None)
+            .unwrap();
+        let mut service = selected
+            .start(&actor, port.clone(), &driver, &limit)
+            .unwrap();
         let query = next(actor.scope, loaded.request, 901);
-        let plans = exchange(&root, &mut service, &profile_path, "short-next", &[query.clone()]);
+        let plans = exchange(
+            &root,
+            &mut service,
+            &profile_path,
+            "short-next",
+            &[query.clone()],
+        );
         result_value(&plans[0], "resolution-next");
         assert_eq!(
-            field(&plans[0], &["result", "value", "knowledge", "value", "block_reason"]).as_str(),
+            field(
+                &plans[0],
+                &["result", "value", "knowledge", "value", "block_reason"]
+            )
+            .as_str(),
             Some("numerical_replay_limit"),
         );
         let attempted = command(&plans[0], actor.scope, 901, false);
-        let refused = exchange(&root, &mut service, &profile_path, "short-resolve", &[attempted]);
+        let refused = exchange(
+            &root,
+            &mut service,
+            &profile_path,
+            "short-resolve",
+            &[attempted],
+        );
         assert_eq!(
             field(&refused[0], &["result", "value", "error", "code"]).as_str(),
             Some("capacity"),
@@ -219,7 +281,12 @@ fn learned_operator_reconciles_real_receipts_with_exact_budget_and_preserves_cha
         assert_eq!(fs::read(&journal).unwrap(), original_bytes);
         assert_eq!(driver.supervisor().host().unwrap().inspect(), original);
         assert_eq!(
-            driver.supervisor().host().unwrap().learned_generation_inspection().unwrap(),
+            driver
+                .supervisor()
+                .host()
+                .unwrap()
+                .learned_generation_inspection()
+                .unwrap(),
             generation,
         );
         drop(service);
@@ -227,62 +294,109 @@ fn learned_operator_reconciles_real_receipts_with_exact_budget_and_preserves_cha
         // Explicit replacement provisioning supplies exactly one full-cut
         // reservation. A healthy reconnect must never replenish this custodian.
         let (profile_path, selected) = resolution_selection(&root, &actor, required);
-        let mut service = selected.start(&actor, port.clone(), &driver, &limit).unwrap();
+        let mut service = selected
+            .start(&actor, port.clone(), &driver, &limit)
+            .unwrap();
         let plans = exchange(&root, &mut service, &profile_path, "next", &[query]);
         result_value(&plans[0], "resolution-next");
         let resolve = command(&plans[0], actor.scope, 901, true);
         assert_eq!(fs::read(&journal).unwrap(), original_bytes);
         let acknowledged = exchange(
-            &root, &mut service, &profile_path, "resolve", &[resolve.clone()],
+            &root,
+            &mut service,
+            &profile_path,
+            "resolve",
+            &[resolve.clone()],
         );
         result_value(&acknowledged[0], "resolution");
         let expected_stage = if publish { "confirmed" } else { "unknown" };
         assert_eq!(
-            field(&acknowledged[0], &["result", "value", "knowledge", "value", "stage"]).as_str(),
+            field(
+                &acknowledged[0],
+                &["result", "value", "knowledge", "value", "stage"]
+            )
+            .as_str(),
             Some(expected_stage),
         );
         assert_eq!(
-            field(&acknowledged[0], &["result", "value", "knowledge", "value", "outcome", "kind"]).as_str(),
-            Some(if publish { "resolved" } else { "awaiting_resolution" }),
+            field(
+                &acknowledged[0],
+                &["result", "value", "knowledge", "value", "outcome", "kind"]
+            )
+            .as_str(),
+            Some(if publish {
+                "resolved"
+            } else {
+                "awaiting_resolution"
+            }),
         );
         let settled = driver.supervisor().host().unwrap().inspect();
         assert_eq!(settled.revision, original.revision + 1);
         assert_eq!(settled.executions, original.executions);
         assert_eq!(settled.payload, original.payload);
-        assert_eq!(settled.control.ledger.charged, original.control.ledger.charged);
+        assert_eq!(
+            settled.control.ledger.charged,
+            original.control.ledger.charged
+        );
         let settled_bytes = fs::read(&journal).unwrap();
         let repeated = exchange(&root, &mut service, &profile_path, "repeat", &[resolve]);
         assert_eq!(repeated, acknowledged);
         assert_eq!(fs::read(&journal).unwrap(), settled_bytes);
         let later = exchange(
-            &root, &mut service, &profile_path, "later",
+            &root,
+            &mut service,
+            &profile_path,
+            "later",
             &[next(actor.scope, loaded.request, 902)],
         );
         assert_eq!(
-            field(&later[0], &["result", "value", "knowledge", "value", "block_reason"]).as_str(),
-            Some(if publish { "terminal" } else { "numerical_replay_limit" }),
+            field(
+                &later[0],
+                &["result", "value", "knowledge", "value", "block_reason"]
+            )
+            .as_str(),
+            Some(if publish {
+                "terminal"
+            } else {
+                "numerical_replay_limit"
+            }),
         );
-        assert!(field(
-            &later[0], &["result", "value", "knowledge", "value", "action"],
-        ).is_null());
+        assert!(
+            field(
+                &later[0],
+                &["result", "value", "knowledge", "value", "action"],
+            )
+            .is_null()
+        );
         assert_eq!(fs::read(&journal).unwrap(), settled_bytes);
         assert_eq!(config.source.status().read_attempts, reads);
         let mut expected_generation = generation.clone();
         expected_generation.journal_revision = settled.revision;
         assert_eq!(
-            driver.supervisor().host().unwrap().learned_generation_inspection().unwrap(),
+            driver
+                .supervisor()
+                .host()
+                .unwrap()
+                .learned_generation_inspection()
+                .unwrap(),
             expected_generation,
         );
         if publish {
             // The original job observes the already-settled native state before
             // any clock/source callback. It cannot publish the learned output again.
             assert!(matches!(
-                driver.step_computed_from_policy_file(
-                    &mut config.source,
-                    || panic!("settled driver sampled another clock"),
-                    None,
-                ).result.unwrap(),
-                FileDriverEvent::Stopped { stage: ActionState::Confirmed, .. },
+                driver
+                    .step_computed_from_policy_file(
+                        &mut config.source,
+                        || panic!("settled driver sampled another clock"),
+                        None,
+                    )
+                    .result
+                    .unwrap(),
+                FileDriverEvent::Stopped {
+                    stage: ActionState::Confirmed,
+                    ..
+                },
             ));
             assert!(executed(&mut wire, loaded.request));
             assert_eq!(fs::read(&journal).unwrap(), settled_bytes);

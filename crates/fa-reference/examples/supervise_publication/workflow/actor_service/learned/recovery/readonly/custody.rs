@@ -26,11 +26,17 @@ pub(super) struct Outputs {
 /// stripped. The original parsers still own the complete path/numeric laws.
 pub(super) fn take_repair_option(args: &[String]) -> Result<(Vec<String>, bool), String> {
     for (index, arg) in args.iter().enumerate() {
-        if matches!(arg.as_str(), "--history-anchor" | "--retain-history-anchor"
-            | "--topology-profile" | "--retain-topology-checkpoint"
-            | "--serve-receipts" | "--finish-after-message")
-        {
-            let value = args.get(index + 1)
+        if matches!(
+            arg.as_str(),
+            "--history-anchor"
+                | "--retain-history-anchor"
+                | "--topology-profile"
+                | "--retain-topology-checkpoint"
+                | "--serve-receipts"
+                | "--finish-after-message"
+        ) {
+            let value = args
+                .get(index + 1)
                 .ok_or_else(|| format!("{arg} requires an immediate value"))?;
             if value.is_empty() || value.starts_with("--") {
                 return Err(format!("{arg} requires an immediate non-option value"));
@@ -41,10 +47,19 @@ pub(super) fn take_repair_option(args: &[String]) -> Result<(Vec<String>, bool),
     let mut repair = false;
     for (index, arg) in args.iter().enumerate() {
         if arg == REPAIR {
-            if index < 4 || repair || args.get(index.wrapping_sub(1)).is_some_and(|prior|
-                matches!(prior.as_str(), "--history-anchor" | "--retain-history-anchor"
-                    | "--topology-profile" | "--retain-topology-checkpoint"
-                    | "--serve-receipts" | "--finish-after-message"))
+            if index < 4
+                || repair
+                || args.get(index.wrapping_sub(1)).is_some_and(|prior| {
+                    matches!(
+                        prior.as_str(),
+                        "--history-anchor"
+                            | "--retain-history-anchor"
+                            | "--topology-profile"
+                            | "--retain-topology-checkpoint"
+                            | "--serve-receipts"
+                            | "--finish-after-message"
+                    )
+                })
             {
                 return Err(REPAIR_REQUIRED.into());
             }
@@ -97,15 +112,24 @@ pub(super) fn check_options(
 /// Repair is an explicit historical receipt consumer, never a mode upgrade.
 /// These shape checks run before configuration or archive intake in both clients.
 pub(super) fn check_repair_options(
-    args: &[String], topology: Option<&Path>, source: Option<&Path>, repair: bool,
+    args: &[String],
+    topology: Option<&Path>,
+    source: Option<&Path>,
+    repair: bool,
 ) -> Result<(), String> {
     check_options(args, topology, source)?;
-    if repair && (topology.is_none() || source.is_none()
-        || !args.iter().any(|arg| arg == "--history-anchor")
-        || !args.iter().any(|arg| arg == "--retain-history-anchor")
-        || args.get(3).map(String::as_str) != Some("--resume")
-        || args.iter().filter(|arg| arg.as_str() == "--reconcile-receipts").count() != 1
-        || args.iter().any(|arg| arg == "--receipts-only"))
+    if repair
+        && (topology.is_none()
+            || source.is_none()
+            || !args.iter().any(|arg| arg == "--history-anchor")
+            || !args.iter().any(|arg| arg == "--retain-history-anchor")
+            || args.get(3).map(String::as_str) != Some("--resume")
+            || args
+                .iter()
+                .filter(|arg| arg.as_str() == "--reconcile-receipts")
+                .count()
+                != 1
+            || args.iter().any(|arg| arg == "--receipts-only"))
     {
         return Err(REPAIR_REQUIRED.into());
     }
@@ -123,7 +147,10 @@ pub(super) fn admit(
 }
 
 pub(super) fn admit_repair(
-    config: &Config, loaded: &Loaded, source: Option<&Path>, repair: bool,
+    config: &Config,
+    loaded: &Loaded,
+    source: Option<&Path>,
+    repair: bool,
 ) -> Result<Option<Outputs>, String> {
     if repair && (source.is_none() || topology::history(loaded)?.is_none()) {
         return Err(REPAIR_REQUIRED.into());
@@ -166,19 +193,34 @@ pub(super) fn admit_repair(
 }
 
 impl Outputs {
-    pub(super) fn repair_requested(&self) -> bool { self.repair }
+    pub(super) fn repair_requested(&self) -> bool {
+        self.repair
+    }
 
     /// Binding the service endpoint must not occupy either newly admitted
     /// archive destination. Resolve its parent exactly as archive admission does
     /// so a symlinked ancestor cannot hide this deterministic collision.
     pub(super) fn check_service_socket(&self, socket: &Path) -> Result<(), String> {
-        let parent = fs::canonicalize(socket.parent().ok_or("receipt service socket needs a parent directory")?)
-            .map_err(debug)?;
+        let parent = fs::canonicalize(
+            socket
+                .parent()
+                .ok_or("receipt service socket needs a parent directory")?,
+        )
+        .map_err(debug)?;
         if !fs::metadata(&parent).map_err(debug)?.is_dir() {
             return Err("receipt service socket parent is not a directory".into());
         }
-        let socket = parent.join(socket.file_name().ok_or("receipt service socket needs a filename")?);
-        if self.history == socket || self.source.as_ref().is_some_and(|source| source.path() == socket.as_path()) {
+        let socket = parent.join(
+            socket
+                .file_name()
+                .ok_or("receipt service socket needs a filename")?,
+        );
+        if self.history == socket
+            || self
+                .source
+                .as_ref()
+                .is_some_and(|source| source.path() == socket.as_path())
+        {
             return Err("receipt custody outputs must be distinct from the service socket".into());
         }
         Ok(())

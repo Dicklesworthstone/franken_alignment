@@ -1,9 +1,10 @@
 //! Bind mandatory numerical identity provenance into the independent recipe.
-use super::{FileLearnedConfig, Writer, DOMAIN, MAX_CONFIG_BYTES};
-use crate::action::consequence::delivery::persistent::observed::{
-    guarded::FileIdentityRequirement, identity::{self, IdentityEvent},
-};
+use super::{DOMAIN, FileLearnedConfig, MAX_CONFIG_BYTES, Writer};
 use crate::Error;
+use crate::action::consequence::delivery::persistent::observed::{
+    guarded::FileIdentityRequirement,
+    identity::{self, IdentityEvent},
+};
 use std::rc::Rc;
 
 impl FileLearnedConfig {
@@ -36,7 +37,9 @@ impl FileLearnedConfig {
     }
 
     /// Frozen admission policy, not an assertion that an identity check passed.
-    pub fn requires_computed_identity(&self) -> bool { self.computed_identity_required }
+    pub fn requires_computed_identity(&self) -> bool {
+        self.computed_identity_required
+    }
 
     /// Require original-model identity computation AND this exact independent
     /// passport/policy registration. Every learned reader binds the full recipe,
@@ -49,17 +52,24 @@ impl FileLearnedConfig {
     /// boolean-only modifier. Either prior selection refuses as a duplicate.
     /// Existing boolean-only recipes keep their bytes and behavior. Other recipe
     /// wrappers retain this requirement; complete wrapper order remains identity.
-    pub fn with_required_computed_identity_registration(mut self, requirement: FileIdentityRequirement)
-        -> Result<Self, Error>
-    {
-        if self.computed_identity_required { return Err(Error::Duplicate); }
+    pub fn with_required_computed_identity_registration(
+        mut self,
+        requirement: FileIdentityRequirement,
+    ) -> Result<Self, Error> {
+        if self.computed_identity_required {
+            return Err(Error::Duplicate);
+        }
         let mut writer = Writer::new(MAX_CONFIG_BYTES);
-        writer.raw(DOMAIN)?; writer.u64(0)?; writer.raw(b"FALCIR\0\x01")?;
+        writer.raw(DOMAIN)?;
+        writer.u64(0)?;
+        writer.raw(b"FALCIR\0\x01")?;
         writer.blob(&self.bytes)?;
         // Reuse the original complete, bounded registration encoding, including
         // passport stimuli/intervals, manifest commitments and policy validation.
-        identity::write(&mut writer, &IdentityEvent::Enable(
-            Rc::new(requirement.passport.clone()), requirement.policy))?;
+        identity::write(
+            &mut writer,
+            &IdentityEvent::Enable(Rc::new(requirement.passport.clone()), requirement.policy),
+        )?;
         self.bytes = writer.finish().into();
         self.computed_identity_required = true;
         self.computed_identity_registration = Some(requirement);

@@ -29,10 +29,17 @@ pub(super) fn encode(
     let mut w = Writer::new(max_bytes);
     // Preserve earlier encodings unless an explicitly new operation is present.
     // Phase-specific intents cannot masquerade as combined terminal recovery.
-    let domain = if visits.iter().any(|visit| matches!(visit.kind,
-        ShutdownVisitKind::StopAdmission | ShutdownVisitKind::DrainStoppedAtCompletion)) {
+    let domain = if visits.iter().any(|visit| {
+        matches!(
+            visit.kind,
+            ShutdownVisitKind::StopAdmission | ShutdownVisitKind::DrainStoppedAtCompletion
+        )
+    }) {
         PHASED_DOMAIN
-    } else if visits.iter().any(|visit| visit.kind == ShutdownVisitKind::RecoverStoppedAtCompletion) {
+    } else if visits
+        .iter()
+        .any(|visit| visit.kind == ShutdownVisitKind::RecoverStoppedAtCompletion)
+    {
         CLOCKED_DOMAIN
     } else if visits
         .iter()
@@ -137,7 +144,9 @@ pub(super) fn decode(
             },
             1 => ShutdownVisitKind::InspectCanonical,
             2 => ShutdownVisitKind::Unavailable,
-            3 if version >= 2 => ShutdownVisitKind::RecoverStopped { at: ElapsedTick(r.u64()?) },
+            3 if version >= 2 => ShutdownVisitKind::RecoverStopped {
+                at: ElapsedTick(r.u64()?),
+            },
             4 if version >= 3 => ShutdownVisitKind::RecoverStoppedAtCompletion,
             5 if version == 4 => ShutdownVisitKind::StopAdmission,
             6 if version == 4 => ShutdownVisitKind::DrainStoppedAtCompletion,

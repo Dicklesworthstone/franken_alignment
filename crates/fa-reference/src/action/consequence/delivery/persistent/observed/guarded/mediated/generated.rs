@@ -1,39 +1,42 @@
 //! Native source-bound generation with the original independently held topology.
 //! One first image, one anchored numerical replay and one original recovery fence.
 pub(in crate::action::consequence::delivery::persistent::observed::guarded) mod receipt;
-pub use receipt::FileGeneratedReceiptTopologyRecovery;
+use super::super::{FileCampaignRequirement, anchored::FileHistoryAnchor};
+use super::{
+    AuthorityGraph, FileMediatedRequirements, FileMediatedRoles, FileOversight,
+    FileOversightProfile, FileOversightRoles, JournalError,
+};
+use crate::Error;
+use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
+    text::TextGenerationRequest, tokenizer::ByteBpe,
+};
+use crate::action::consequence::delivery::StopRequest;
+use crate::action::consequence::delivery::persistent::observed::{
+    BaseEvent, Event,
+    consistency::ConsistencyEvent,
+    credibility::CredibilityEvent,
+    decoder::FileDecoderConfig,
+    governance::campaigns::CampaignEvent,
+    shutdown::recovery::FileAdmissionStoppedHistory,
+    stream::generated::checked::source::{
+        self, FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
+        FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedReceipt, GeneratedSourceProfile,
+        GeneratedSourcePublication, evaluation::FileGeneratedEvaluationConfig,
+    },
+};
+use crate::action::consequence::delivery::persistent::{MAX_JOURNAL_EVENTS, RecoveryReserve};
 use crate::action::consequence::delivery::persistent::{
     abandonment::FileAbandonRequest,
-    observed::{driver::topology::checkpoint::TopologyCheckpoint, guarded::recovery::FileAbandonedHistory},
+    observed::{
+        driver::topology::checkpoint::TopologyCheckpoint, guarded::recovery::FileAbandonedHistory,
+    },
 };
 use crate::action::consequence::{
     delivery::persistent::FileDeliverySnapshot,
     gate::containment::session::policy::Policy,
     policy_campaign::{PolicyReplayReport, ReplayLimits},
 };
-use super::{
-    AuthorityGraph, FileMediatedRequirements, FileMediatedRoles, FileOversight,
-    FileOversightProfile, FileOversightRoles, JournalError,
-};
-use super::super::{FileCampaignRequirement, anchored::FileHistoryAnchor};
-use crate::Error;
-use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
-    text::TextGenerationRequest, tokenizer::ByteBpe,
-};
-use crate::action::consequence::delivery::StopRequest;
-use crate::action::consequence::delivery::persistent::{MAX_JOURNAL_EVENTS, RecoveryReserve};
-use crate::action::consequence::delivery::persistent::observed::{
-    BaseEvent, Event, consistency::ConsistencyEvent, credibility::CredibilityEvent,
-    decoder::FileDecoderConfig,
-    governance::campaigns::CampaignEvent,
-    shutdown::recovery::FileAdmissionStoppedHistory,
-    stream::generated::checked::source::{
-        self, FileGeneratedSourceRecovery, FileGeneratedSourceRecoveryProgress,
-        FileGeneratedSourceRecoveryStatus, FileReconciledGeneratedReceipt,
-        GeneratedSourceProfile, GeneratedSourcePublication,
-        evaluation::FileGeneratedEvaluationConfig,
-    },
-};
+pub use receipt::FileGeneratedReceiptTopologyRecovery;
 use std::{fmt, path::Path};
 
 /// Seals the ORIGINAL source/native reconstruction with the independently
@@ -93,7 +96,12 @@ impl FileOversight {
         topology: AuthorityGraph,
     ) -> Result<(Self, FileMediatedRoles), JournalError> {
         let (host, human) = source::create_mediated_source(
-            directory.as_ref(), profile, decoder, &tokenizer, selected, topology,
+            directory.as_ref(),
+            profile,
+            decoder,
+            &tokenizer,
+            selected,
+            topology,
         )?;
         let oversight = FileOversightRoles::provision(&host, human);
         let roles = FileMediatedRoles::provision(&host, oversight, false, false);
@@ -118,7 +126,13 @@ impl FileOversight {
         topology: AuthorityGraph,
     ) -> Result<(Self, FileMediatedRoles), JournalError> {
         let (host, human) = source::create_mediated_source_governed(
-            directory.as_ref(), profile, decoder, &tokenizer, selected, campaigns, topology,
+            directory.as_ref(),
+            profile,
+            decoder,
+            &tokenizer,
+            selected,
+            campaigns,
+            topology,
         )?;
         let oversight = FileOversightRoles::provision(&host, human);
         let roles = FileMediatedRoles::provision(&host, oversight, false, false);
@@ -152,7 +166,13 @@ impl FileOversight {
             return Err(Error::Binding.into());
         }
         let (host, human) = source::evaluation::create_mediated_source_evaluated(
-            directory.as_ref(), profile, decoder, &tokenizer, selected, evaluation, topology,
+            directory.as_ref(),
+            profile,
+            decoder,
+            &tokenizer,
+            selected,
+            evaluation,
+            topology,
         )?;
         let oversight = FileOversightRoles::provision(&host, human);
         let roles = FileMediatedRoles::provision(&host, oversight, false, true);
@@ -209,19 +229,24 @@ impl FileOversight {
         // The original source cursor already pins the complete held-out joint
         // and publication-feed selection, including required absence; no
         // unselected qualification guard can pass this wrapper.
-        if events.iter().any(|event| matches!(event,
-            Event::Credibility(CredibilityEvent::EnableJoint(..)
-                | CredibilityEvent::EnableAndon(_))
-                | Event::Consistency(ConsistencyEvent::EnableLearned(_))
-                | Event::Identity(_)
-                | Event::CredentialGuard(_)
-        )) {
+        if events.iter().any(|event| {
+            matches!(
+                event,
+                Event::Credibility(
+                    CredibilityEvent::EnableJoint(..) | CredibilityEvent::EnableAndon(_)
+                ) | Event::Consistency(ConsistencyEvent::EnableLearned(_))
+                    | Event::Identity(_)
+                    | Event::CredentialGuard(_)
+            )
+        }) {
             return Err(Error::Binding.into());
         }
         check_campaigns(events, guards.campaigns)?;
         super::check_history(events, expected)?;
         Ok(FileMediatedGeneratedSourceRecovery {
-            inner, expected: expected.clone(), failure: None,
+            inner,
+            expected: expected.clone(),
+            failure: None,
         })
     }
 
@@ -251,7 +276,10 @@ impl FileOversight {
 // The same original source cursor pins complete checked publication contracts
 // for marginal, Andon and jointly accounted evaluation, including feed/fallback.
 pub(in super::super) fn check_publication(selected: GeneratedSourceProfile) -> Result<(), Error> {
-    if matches!(selected.publication, GeneratedSourcePublication::Joint { .. }) {
+    if matches!(
+        selected.publication,
+        GeneratedSourcePublication::Joint { .. }
+    ) {
         return Err(Error::Binding);
     }
     Ok(())
@@ -266,7 +294,10 @@ pub(in super::super) fn check_campaigns(
 ) -> Result<(), Error> {
     let mut configured = events.iter().filter_map(|event| match event {
         Event::Campaign(CampaignEvent::Enable(limits, max_campaigns)) => {
-            Some(FileCampaignRequirement { limits: *limits, max_campaigns: *max_campaigns })
+            Some(FileCampaignRequirement {
+                limits: *limits,
+                max_campaigns: *max_campaigns,
+            })
         }
         _ => None,
     });
@@ -286,10 +317,15 @@ impl FileMediatedGeneratedSourceRecovery {
         {
             return Err(Error::WrongState.into());
         }
-        let mut reserves = self.inner.guarded_history().1.iter().filter_map(|event| match event {
-            Event::Core(BaseEvent::ReserveRecovery(actual)) => Some(*actual),
-            _ => None,
-        });
+        let mut reserves = self
+            .inner
+            .guarded_history()
+            .1
+            .iter()
+            .filter_map(|event| match event {
+                Event::Core(BaseEvent::ReserveRecovery(actual)) => Some(*actual),
+                _ => None,
+            });
         if reserves.next() != Some(expected) || reserves.next().is_some() {
             return Err(Error::Binding.into());
         }
@@ -319,7 +355,10 @@ impl FileMediatedGeneratedSourceRecovery {
         if self.inner.progress().status == FileGeneratedSourceRecoveryStatus::Ready {
             let (profile, events, _) = self.inner.guarded_history();
             if let Err(error) = super::check_machine(
-                profile, self.inner.verified_guarded_machine()?, events, &self.expected,
+                profile,
+                self.inner.verified_guarded_machine()?,
+                events,
+                &self.expected,
             ) {
                 self.failure = Some(error);
                 return Err(error.into());
@@ -331,9 +370,10 @@ impl FileMediatedGeneratedSourceRecovery {
     /// Preserve canonical and staging bytes while discarding only private replay.
     pub fn cancel(self) -> FileGeneratedSourceRecoveryProgress {
         let mut progress = self.progress();
-        if matches!(progress.status, FileGeneratedSourceRecoveryStatus::Replaying
-            | FileGeneratedSourceRecoveryStatus::Ready)
-        {
+        if matches!(
+            progress.status,
+            FileGeneratedSourceRecoveryStatus::Replaying | FileGeneratedSourceRecoveryStatus::Ready
+        ) {
             progress.status = FileGeneratedSourceRecoveryStatus::Cancelled;
         }
         progress
@@ -345,7 +385,10 @@ impl FileMediatedGeneratedSourceRecovery {
         }
         let (profile, events, _) = self.inner.guarded_history();
         super::check_machine(
-            profile, self.inner.verified_guarded_machine()?, events, &self.expected,
+            profile,
+            self.inner.verified_guarded_machine()?,
+            events,
+            &self.expected,
         )?;
         Ok(())
     }
@@ -369,13 +412,26 @@ impl FileMediatedGeneratedSourceRecovery {
     /// immutable paired custody, never live roles or another effect send.
     /// Missing or expired receipts remain unknown and charged. This requires
     /// ordinary three-event capacity; terminal reserve cannot fund settlement.
-    pub fn finish_reconciled_receipt_with_checkpoint<F>(self, request: u64, generation: u64,
-        expected: &TextGenerationRequest, finish_after: Option<u64>, saved: &TopologyCheckpoint,
-        clock: F) -> Result<FileReconciledGeneratedReceipt, JournalError>
-    where F: FnOnce() -> crate::action::ElapsedTick {
+    pub fn finish_reconciled_receipt_with_checkpoint<F>(
+        self,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+        saved: &TopologyCheckpoint,
+        clock: F,
+    ) -> Result<FileReconciledGeneratedReceipt, JournalError>
+    where
+        F: FnOnce() -> crate::action::ElapsedTick,
+    {
         self.check_ready()?;
         self.inner.finish_reconciled_receipt_with_checkpoint(
-            request, generation, expected, finish_after, saved, clock,
+            request,
+            generation,
+            expected,
+            finish_after,
+            saved,
+            clock,
         )
     }
 
@@ -383,28 +439,51 @@ impl FileMediatedGeneratedSourceRecovery {
     /// Only the exact saved cut or its one Fence/Time/Sweep suffix is admitted.
     /// The restricted result can confirm an already visible settlement without
     /// another clock or append, but cannot finalize into live authority.
-    pub fn require_receipt_checkpoint(mut self, saved: &TopologyCheckpoint, request: u64,
-        generation: u64, expected: &TextGenerationRequest, finish_after: Option<u64>)
-        -> Result<FileGeneratedReceiptTopologyRecovery, JournalError>
-    {
+    pub fn require_receipt_checkpoint(
+        mut self,
+        saved: &TopologyCheckpoint,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+    ) -> Result<FileGeneratedReceiptTopologyRecovery, JournalError> {
         self = self.require_recovery_reserve(RecoveryReserve::terminal())?;
         let progress = self.progress();
-        let reconciled = receipt::prepare(&self.inner, progress,
-            &mut self.expected.topology, &mut self.expected.oversight.minimum, saved)?;
+        let reconciled = receipt::prepare(
+            &self.inner,
+            progress,
+            &mut self.expected.topology,
+            &mut self.expected.oversight.minimum,
+            saved,
+        )?;
         Ok(FileGeneratedReceiptTopologyRecovery::mediated(
-            self, saved, request, generation, expected, finish_after, reconciled,
+            self,
+            saved,
+            request,
+            generation,
+            expected,
+            finish_after,
+            reconciled,
         ))
     }
 
     // Only the restricted receipt cursor calls this; it cannot release a live
     // owner after adapting availability for an already acknowledged suffix.
-    fn confirm_reconciled_receipt_with_checkpoint(self, request: u64, generation: u64,
-        expected: &TextGenerationRequest, finish_after: Option<u64>, saved: &TopologyCheckpoint)
-        -> Result<FileReconciledGeneratedReceipt, JournalError>
-    {
+    fn confirm_reconciled_receipt_with_checkpoint(
+        self,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
+        finish_after: Option<u64>,
+        saved: &TopologyCheckpoint,
+    ) -> Result<FileReconciledGeneratedReceipt, JournalError> {
         self.check_ready()?;
         self.inner.confirm_reconciled_receipt_with_checkpoint(
-            request, generation, expected, finish_after, saved,
+            request,
+            generation,
+            expected,
+            finish_after,
+            saved,
         )
     }
 
@@ -423,7 +502,10 @@ impl FileMediatedGeneratedSourceRecovery {
 
     /// Bind an original Message's raw recipe without exposing text or authority.
     pub fn recorded_message(
-        &self, request: u64, generation: u64, expected: &TextGenerationRequest,
+        &self,
+        request: u64,
+        generation: u64,
+        expected: &TextGenerationRequest,
     ) -> Result<(), JournalError> {
         self.check_ready()?;
         self.inner.recorded_message(request, generation, expected)
@@ -431,11 +513,15 @@ impl FileMediatedGeneratedSourceRecovery {
 
     /// Bind Finish to the explicitly selected original Message and its receipt.
     pub fn recorded_finish(
-        &self, after_request: u64, request: u64, generation: u64,
+        &self,
+        after_request: u64,
+        request: u64,
+        generation: u64,
         expected: &TextGenerationRequest,
     ) -> Result<(), JournalError> {
         self.check_ready()?;
-        self.inner.recorded_finish(after_request, request, generation, expected)
+        self.inner
+            .recorded_finish(after_request, request, generation, expected)
     }
 
     /// Acknowledge the ONE original Fence before issuing separate human,
@@ -446,7 +532,10 @@ impl FileMediatedGeneratedSourceRecovery {
         let (host, human) = self.inner.finish()?;
         let oversight = FileOversightRoles::provision(&host, human);
         let roles = FileMediatedRoles::provision(
-            &host, oversight, false, self.expected.evaluation.is_some(),
+            &host,
+            oversight,
+            false,
+            self.expected.evaluation.is_some(),
         );
         Ok((host, roles))
     }
@@ -459,7 +548,8 @@ impl FileMediatedGeneratedSourceRecovery {
     /// Consume the same reconstruction into the original no-clock Stop/Fence
     /// transaction, without an ordinary Fence or live owner first.
     pub fn finish_admission_stop(
-        self, request: StopRequest,
+        self,
+        request: StopRequest,
     ) -> Result<FileAdmissionStoppedHistory, JournalError> {
         self.check_ready()?;
         self.inner.finish_admission_stop(request)
@@ -472,13 +562,16 @@ impl FileMediatedGeneratedSourceRecovery {
     ) -> Result<
         crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop,
         JournalError,
-    > {
+    >{
         self.check_ready()?;
         self.inner.into_recovery_stop(operation)
     }
 
     #[cfg(test)]
-    fn fail_storage_once(&self, barrier: crate::action::consequence::delivery::persistent::JournalIo) {
+    fn fail_storage_once(
+        &self,
+        barrier: crate::action::consequence::delivery::persistent::JournalIo,
+    ) {
         self.inner.fail_storage_once(barrier);
     }
 }

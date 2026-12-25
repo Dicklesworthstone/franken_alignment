@@ -9,16 +9,18 @@ pub(super) fn prepare(
     checkpoint_captured: bool,
     predictor: Option<&prediction::Session>,
 ) -> Result<(), String> {
-    let Some(service) = operator.as_mut() else { return Ok(()); };
+    let Some(service) = operator.as_mut() else {
+        return Ok(());
+    };
     let Some((checkpoint, sampled_draws)) = service.stream_reset_boundary() else {
         return Ok(());
     };
     let host = driver.supervisor().host().map_err(debug)?;
     let current = host.learned_generation_inspection().map_err(debug)?;
-    if current.numerical.sampled_draws > sampled_draws
-        || !current.numerical.status.is_active()
-    {
-        return Err("generation crossed the host-selected reset opportunity before it opened".into());
+    if current.numerical.sampled_draws > sampled_draws || !current.numerical.status.is_active() {
+        return Err(
+            "generation crossed the host-selected reset opportunity before it opened".into(),
+        );
     }
     if !checkpoint_captured
         || current.paused

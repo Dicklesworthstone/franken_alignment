@@ -76,8 +76,11 @@ impl Machine {
                     return Err(Error::WrongState);
                 }
                 let domain = config.policy_domain();
-                if domain.is_some() && self.learned_contract()
-                    .and_then(|recipe| recipe.required_pre_output_forecast()) != Some(config.as_ref())
+                if domain.is_some()
+                    && self
+                        .learned_contract()
+                        .and_then(|recipe| recipe.required_pre_output_forecast())
+                        != Some(config.as_ref())
                 {
                     return Err(Error::Binding);
                 }
@@ -113,8 +116,11 @@ impl Machine {
                     return Err(Error::WrongState);
                 }
                 let domain = config.consistency().policy_domain();
-                if domain.is_some() && self.learned_contract()
-                    .and_then(|recipe| recipe.required_owned_pre_output_forecast()) != Some(config)
+                if domain.is_some()
+                    && self
+                        .learned_contract()
+                        .and_then(|recipe| recipe.required_owned_pre_output_forecast())
+                        != Some(config)
                 {
                     return Err(Error::Binding);
                 }

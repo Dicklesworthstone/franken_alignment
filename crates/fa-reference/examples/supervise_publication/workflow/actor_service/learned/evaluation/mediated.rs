@@ -16,8 +16,7 @@ use crate::workflow::continuation::{
     guarded::mediated::profile::{History, Selection as Continuation},
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    driver::topology::checkpoint::TopologyCheckpoint,
-    governance::campaigns::FilePolicyGovernor,
+    driver::topology::checkpoint::TopologyCheckpoint, governance::campaigns::FilePolicyGovernor,
     mediation::FileMediationObserver,
 };
 
@@ -85,20 +84,18 @@ impl Selection {
                     evaluator,
                 ))
             }
-            Some(topology::Selection::Create(selection)) => {
-                self.create_mediated(config, loaded, selection, control, deadline, time)
-                    .map(|(started, governor, evaluator)| {
-                        drop(governor);
-                        (started, evaluator)
-                    })
-            }
-            Some(topology::Selection::Recover { selection, history }) => {
-                self.open_mediated(config, loaded, selection, history, control, deadline, time)
-                    .map(|(started, governor, evaluator)| {
-                        drop(governor);
-                        (started, evaluator)
-                    })
-            }
+            Some(topology::Selection::Create(selection)) => self
+                .create_mediated(config, loaded, selection, control, deadline, time)
+                .map(|(started, governor, evaluator)| {
+                    drop(governor);
+                    (started, evaluator)
+                }),
+            Some(topology::Selection::Recover { selection, history }) => self
+                .open_mediated(config, loaded, selection, history, control, deadline, time)
+                .map(|(started, governor, evaluator)| {
+                    drop(governor);
+                    (started, evaluator)
+                }),
         }
     }
 
@@ -111,7 +108,11 @@ impl Selection {
         deadline: &Deadline,
         time: &mut F,
     ) -> Result<
-        (topology::Started, Option<FilePolicyGovernor>, FileIndependentEvaluator),
+        (
+            topology::Started,
+            Option<FilePolicyGovernor>,
+            FileIndependentEvaluator,
+        ),
         String,
     >
     where
@@ -206,7 +207,11 @@ impl Selection {
         deadline: &Deadline,
         time: &mut F,
     ) -> Result<
-        (topology::Started, Option<FilePolicyGovernor>, FileIndependentEvaluator),
+        (
+            topology::Started,
+            Option<FilePolicyGovernor>,
+            FileIndependentEvaluator,
+        ),
         String,
     >
     where
@@ -274,32 +279,35 @@ impl Selection {
             "evaluated learned topology requires an independently retained history anchor",
         )?;
         let mut pending = false;
-        let recovery =
-            {
-                let mut checkpoint = |_| {
-                    deadline.check(time())?;
-                    pending |= control.recovery_pending_peer()?;
-                    Ok(())
-                };
-                checkpoint(None)?;
-                let recovery =
-                Recovery::begin(
-                    self, config, loaded, &expected, &history.requirement, anchor,
-                )
-                .map_err(debug)?
-                .require_recovery_reserve(RecoveryReserve::terminal())
-                .map_err(debug)?;
-                // An older source-work cut cannot cover an uncheckpointed suffix.
-                // This check precedes event zero, staging cleanup and role release.
-                history.check_extent(recovery.progress().total_events)?;
-                learned_recovery::finish_replay(
-                    recovery,
-                    &mut checkpoint,
-                    Recovery::progress,
-                    |recovery, done| recovery.advance(done, 1),
-                    Ok,
-                )?
+        let recovery = {
+            let mut checkpoint = |_| {
+                deadline.check(time())?;
+                pending |= control.recovery_pending_peer()?;
+                Ok(())
             };
+            checkpoint(None)?;
+            let recovery = Recovery::begin(
+                self,
+                config,
+                loaded,
+                &expected,
+                &history.requirement,
+                anchor,
+            )
+            .map_err(debug)?
+            .require_recovery_reserve(RecoveryReserve::terminal())
+            .map_err(debug)?;
+            // An older source-work cut cannot cover an uncheckpointed suffix.
+            // This check precedes event zero, staging cleanup and role release.
+            history.check_extent(recovery.progress().total_events)?;
+            learned_recovery::finish_replay(
+                recovery,
+                &mut checkpoint,
+                Recovery::progress,
+                |recovery, done| recovery.advance(done, 1),
+                Ok,
+            )?
+        };
         if !pending {
             if let Some(finish_after) = historical {
                 match finish_after {

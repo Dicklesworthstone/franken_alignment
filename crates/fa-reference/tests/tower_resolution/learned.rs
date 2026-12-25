@@ -1,8 +1,8 @@
 //! Actual learned source release through the separately granted operator path.
 //! Numerical weights and synthetic ballots exercise custody, not detection quality.
 use super::{
-    OPERATION, REQUEST, Directory, Supervisor, access, action, document, field, image,
-    native_next, native_resolution, next, next_request, plan, receipt, refused, support,
+    Directory, OPERATION, REQUEST, Supervisor, access, action, document, field, image, native_next,
+    native_resolution, next, next_request, plan, receipt, refused, support,
 };
 use fa_reference::action::consequence::delivery::{
     EndpointOutcome,
@@ -31,8 +31,8 @@ use fa_reference::action::{ActionState, ElapsedTick};
 use fa_reference::address_resolver::{Address, CallerScope, Noun};
 use fa_reference::tower::publication::{PublicationLimits, PublicationTower};
 use fa_reference::tower::{
-    ReadArguments, ReasonCode, TowerAccess, TowerInstallError, TowerRequest, Verb,
-    decode_request, encode_request,
+    ReadArguments, ReasonCode, TowerAccess, TowerInstallError, TowerRequest, Verb, decode_request,
+    encode_request,
 };
 use fa_reference::typestate_cx::PurposeTag;
 
@@ -74,7 +74,13 @@ fn recipe() -> FileLearnedConfig {
     .unwrap()
 }
 
-fn create(root: &Directory) -> (FileLearnedTextStreamActorPort, Supervisor, FileHumanReviewer) {
+fn create(
+    root: &Directory,
+) -> (
+    FileLearnedTextStreamActorPort,
+    Supervisor,
+    FileHumanReviewer,
+) {
     let (mut host, reviewer) =
         FileOversight::create_with_learned_text_stream(root.store(), profile(), recipe()).unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
@@ -107,7 +113,9 @@ fn mount() -> Address {
 
 fn tower(actor: FileLearnedTextStreamActorPort) -> PublicationTower {
     PublicationTower::new_learned_reconciliation_operator(
-        mount(), actor, PublicationLimits::default(),
+        mount(),
+        actor,
+        PublicationLimits::default(),
     )
     .unwrap()
 }
@@ -127,7 +135,10 @@ fn dispatched(published: bool) -> Learned {
     let ticket = actor
         .submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100))
         .unwrap();
-    assert_eq!(actor.poll(&ticket), ActorKnowledge::Pending { request: REQUEST });
+    assert_eq!(
+        actor.poll(&ticket),
+        ActorKnowledge::Pending { request: REQUEST }
+    );
     let keys = support::ready(&mut supervisor, &reviewer, REQUEST);
     {
         let mut host = supervisor.host_mut().unwrap();
@@ -146,7 +157,12 @@ fn dispatched(published: bool) -> Learned {
             assert!(matches!(result.outcome, EndpointOutcome::Executed { .. }));
         }
     }
-    Learned { root, actor, supervisor, ticket }
+    Learned {
+        root,
+        actor,
+        supervisor,
+        ticket,
+    }
 }
 
 fn install(
@@ -156,7 +172,10 @@ fn install(
 ) -> FileSupervisorResolutionGrant {
     let (port, grant) = supervisor
         .resolution_port_with_numerical_budget(
-            16, 4, MAX_RESOLUTION_REPLAY_EVENTS, numerical_events,
+            16,
+            4,
+            MAX_RESOLUTION_REPLAY_EVENTS,
+            numerical_events,
         )
         .unwrap();
     facade.set_resolution(Some(port)).unwrap();
@@ -164,16 +183,23 @@ fn install(
 }
 
 #[test]
-fn learned_next_executes_original_receipt_reconciliation_and_preserves_exact_retry_across_facades() {
+fn learned_next_executes_original_receipt_reconciliation_and_preserves_exact_retry_across_facades()
+{
     let f = dispatched(true);
     let mut facade = tower(f.actor.clone());
     let total = 4 * MAX_RESOLUTION_REPLAY_EVENTS;
-    let (port, grant) = f.supervisor
+    let (port, grant) = f
+        .supervisor
         .resolution_port_with_numerical_budget(8, 4, MAX_RESOLUTION_REPLAY_EVENTS, total)
         .unwrap();
     facade.set_resolution(Some(port.clone())).unwrap();
     let before = f.supervisor.host().unwrap().inspect();
-    let generation = f.supervisor.host().unwrap().learned_generation_inspection().unwrap();
+    let generation = f
+        .supervisor
+        .host()
+        .unwrap()
+        .learned_generation_inspection()
+        .unwrap();
     let original = image(&f.root);
     let response = next(&mut facade, OPERATION);
     assert!(plan(&response).can_reconcile());
@@ -182,7 +208,14 @@ fn learned_next_executes_original_receipt_reconciliation_and_preserves_exact_ret
     assert_ne!(plan(&response).basis().attempt, REQUEST);
     assert_eq!(image(&f.root), original);
     assert_eq!(f.supervisor.host().unwrap().inspect(), before);
-    assert_eq!(f.supervisor.host().unwrap().learned_generation_inspection().unwrap(), generation);
+    assert_eq!(
+        f.supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap(),
+        generation
+    );
     assert_eq!(grant.remaining_numerical_replay_events(), Some(total));
     assert_eq!(grant.remaining_operations(), 4);
 
@@ -190,8 +223,16 @@ fn learned_next_executes_original_receipt_reconciliation_and_preserves_exact_ret
     let encoded = encode_request(&command).unwrap();
     assert_eq!(decode_request(encoded.as_bytes()).unwrap(), command);
     let parsed = document(&response);
-    let value = field(field(field(field(&parsed, "result"), "value"), "knowledge"), "value");
-    for name in ["cost_estimate", "expected_information_gain", "ranking", "current_eligibility"] {
+    let value = field(
+        field(field(field(&parsed, "result"), "value"), "knowledge"),
+        "value",
+    );
+    for name in [
+        "cost_estimate",
+        "expected_information_gain",
+        "ranking",
+        "current_eligibility",
+    ] {
         assert_eq!(field(field(value, name), "state").as_str(), Some("unknown"));
     }
     let completed = facade.exchange(&access(true, true), encoded.as_bytes());
@@ -200,15 +241,32 @@ fn learned_next_executes_original_receipt_reconciliation_and_preserves_exact_ret
     assert_eq!(resolved.after().journal_revision, before.revision + 1);
     assert_eq!(resolved.before().recorded_at, resolved.after().recorded_at);
     assert_eq!(resolved.stage(), ActionState::Confirmed);
-    assert!(matches!(resolved.outcome(), Reconciliation::Resolved(EndpointOutcome::Executed { .. })));
+    assert!(matches!(
+        resolved.outcome(),
+        Reconciliation::Resolved(EndpointOutcome::Executed { .. })
+    ));
     let after = f.supervisor.host().unwrap().inspect();
-    let after_generation = f.supervisor.host().unwrap().learned_generation_inspection().unwrap();
+    let after_generation = f
+        .supervisor
+        .host()
+        .unwrap()
+        .learned_generation_inspection()
+        .unwrap();
     assert_eq!(after_generation.numerical, generation.numerical);
     assert_eq!(after.executions, 1);
     assert_eq!(after.control.ledger.charged, before.control.ledger.charged);
-    assert!(matches!(f.actor.poll(&f.ticket), ActorKnowledge::Known { value: ActorOutcome::Executed, .. }));
+    assert!(matches!(
+        f.actor.poll(&f.ticket),
+        ActorKnowledge::Known {
+            value: ActorOutcome::Executed,
+            ..
+        }
+    ));
     let reserved = before.revision as usize + 1;
-    assert_eq!(grant.remaining_numerical_replay_events(), Some(total - reserved));
+    assert_eq!(
+        grant.remaining_numerical_replay_events(),
+        Some(total - reserved)
+    );
     assert_eq!(grant.remaining_operations(), 3);
 
     let committed = image(&f.root);
@@ -218,10 +276,16 @@ fn learned_next_executes_original_receipt_reconciliation_and_preserves_exact_ret
     assert_eq!(native_resolution(&repeated), native_resolution(&completed));
     assert_eq!(image(&f.root), committed);
     assert_eq!(f.supervisor.host().unwrap().inspect(), after);
-    assert_eq!(grant.remaining_numerical_replay_events(), Some(total - reserved));
+    assert_eq!(
+        grant.remaining_numerical_replay_events(),
+        Some(total - reserved)
+    );
     assert_eq!(grant.remaining_operations(), 3);
     let terminal = next(&mut reconnected, OPERATION + 1);
-    assert_eq!(plan(&terminal).block_reason(), Some(FileResolutionBlockReason::Terminal));
+    assert_eq!(
+        plan(&terminal).block_reason(),
+        Some(FileResolutionBlockReason::Terminal)
+    );
     assert!(!plan(&terminal).can_reconcile());
 }
 
@@ -232,32 +296,53 @@ fn learned_constructor_and_review_grant_supply_no_resolution_work_and_one_short_
     let before = f.supervisor.host().unwrap().inspect();
     let original = image(&f.root);
     let cut = before.revision as usize + 1;
-    refused(&next(&mut facade, OPERATION), ReasonCode::CapabilityUnsupported);
+    refused(
+        &next(&mut facade, OPERATION),
+        ReasonCode::CapabilityUnsupported,
+    );
 
     // This original owner already has a completed congress. Its independently
     // granted historical explanation cannot be spent as mutation authority.
-    let (review, review_grant) = f.supervisor
+    let (review, review_grant) = f
+        .supervisor
         .review_explanation_port_with_numerical_budget(
-            1, MAX_REVIEW_EXPLANATION_EVENTS, MAX_REVIEW_EXPLANATION_EVENTS,
+            1,
+            MAX_REVIEW_EXPLANATION_EVENTS,
+            MAX_REVIEW_EXPLANATION_EVENTS,
         )
         .unwrap();
     facade.set_review_explanation(Some(review)).unwrap();
-    refused(&next(&mut facade, OPERATION), ReasonCode::CapabilityUnsupported);
+    refused(
+        &next(&mut facade, OPERATION),
+        ReasonCode::CapabilityUnsupported,
+    );
     assert_eq!(review_grant.remaining_queries(), 1);
-    assert_eq!(review_grant.remaining_numerical_replay_events(), Some(MAX_REVIEW_EXPLANATION_EVENTS));
+    assert_eq!(
+        review_grant.remaining_numerical_replay_events(),
+        Some(MAX_REVIEW_EXPLANATION_EVENTS)
+    );
 
     let mut capable = tower(f.actor.clone());
     let capable_grant = install(&mut capable, &f.supervisor, cut);
     let possible = next(&mut capable, OPERATION);
     let command = action(&possible);
-    let (default, default_grant) = f.supervisor
+    let (default, default_grant) = f
+        .supervisor
         .resolution_port(4, 2, MAX_RESOLUTION_REPLAY_EVENTS)
         .unwrap();
     facade.set_resolution(Some(default)).unwrap();
     let blocked = next(&mut facade, OPERATION);
-    assert_eq!(plan(&blocked).block_reason(), Some(FileResolutionBlockReason::NumericalReplayUnsupported));
+    assert_eq!(
+        plan(&blocked).block_reason(),
+        Some(FileResolutionBlockReason::NumericalReplayUnsupported)
+    );
     assert!(!plan(&blocked).can_reconcile());
-    assert!(blocked.to_json().unwrap().contains("\"block_reason\":\"numerical_replay_unsupported\""));
+    assert!(
+        blocked
+            .to_json()
+            .unwrap()
+            .contains("\"block_reason\":\"numerical_replay_unsupported\"")
+    );
     assert_eq!(
         native_resolution(&facade.dispatch(&access(true, true), command.clone())),
         &Err(FileResolutionError::Unsupported),
@@ -267,16 +352,28 @@ fn learned_constructor_and_review_grant_supply_no_resolution_work_and_one_short_
 
     let short_grant = install(&mut facade, &f.supervisor, cut - 1);
     let short = next(&mut facade, OPERATION);
-    assert_eq!(plan(&short).block_reason(), Some(FileResolutionBlockReason::NumericalReplayLimit));
+    assert_eq!(
+        plan(&short).block_reason(),
+        Some(FileResolutionBlockReason::NumericalReplayLimit)
+    );
     assert!(!plan(&short).can_reconcile());
     let parsed = document(&short);
-    let value = field(field(field(field(&parsed, "result"), "value"), "knowledge"), "value");
-    assert_eq!(field(value, "block_reason").as_str(), Some("numerical_replay_limit"));
+    let value = field(
+        field(field(field(&parsed, "result"), "value"), "knowledge"),
+        "value",
+    );
+    assert_eq!(
+        field(value, "block_reason").as_str(),
+        Some("numerical_replay_limit")
+    );
     assert_eq!(
         native_resolution(&facade.dispatch(&access(true, true), command.clone())),
         &Err(FileResolutionError::Capacity),
     );
-    assert_eq!(short_grant.remaining_numerical_replay_events(), Some(cut - 1));
+    assert_eq!(
+        short_grant.remaining_numerical_replay_events(),
+        Some(cut - 1)
+    );
     assert_eq!(short_grant.remaining_operations(), 4);
     assert_eq!(image(&f.root), original);
     assert_eq!(f.supervisor.host().unwrap().inspect(), before);
@@ -284,7 +381,10 @@ fn learned_constructor_and_review_grant_supply_no_resolution_work_and_one_short_
 
     // An exact complete-cut allowance independently enables the native work.
     let completed = capable.dispatch(&access(true, true), command);
-    assert_eq!(receipt(&completed).outcome(), Reconciliation::AwaitingResolution);
+    assert_eq!(
+        receipt(&completed).outcome(),
+        Reconciliation::AwaitingResolution
+    );
     assert_eq!(capable_grant.remaining_numerical_replay_events(), Some(0));
     assert_eq!(capable_grant.remaining_operations(), 3);
 }
@@ -293,25 +393,37 @@ fn learned_constructor_and_review_grant_supply_no_resolution_work_and_one_short_
 fn original_learned_observer_refuses_next_and_resolve_even_with_the_actual_numerical_grant() {
     let f = dispatched(true);
     let mut capable = tower(f.actor.clone());
-    let (port, grant) = f.supervisor
+    let (port, grant) = f
+        .supervisor
         .resolution_port_with_numerical_budget(
-            4, 2, MAX_RESOLUTION_REPLAY_EVENTS, 2 * MAX_RESOLUTION_REPLAY_EVENTS,
+            4,
+            2,
+            MAX_RESOLUTION_REPLAY_EVENTS,
+            2 * MAX_RESOLUTION_REPLAY_EVENTS,
         )
         .unwrap();
     capable.set_resolution(Some(port.clone())).unwrap();
     let proposed = next(&mut capable, OPERATION);
     let command = action(&proposed);
     let mut observer = PublicationTower::new_learned_observer(
-        mount(), f.actor.clone(), PublicationLimits::default(),
+        mount(),
+        f.actor.clone(),
+        PublicationLimits::default(),
     )
     .unwrap();
     observer.set_resolution(Some(port)).unwrap();
     let remaining = grant.remaining_queries();
     let work = grant.remaining_numerical_replay_events();
     let before = image(&f.root);
-    refused(&next(&mut observer, OPERATION), ReasonCode::CapabilityUnsupported);
     refused(
-        &observer.exchange(&access(true, true), encode_request(&command).unwrap().as_bytes()),
+        &next(&mut observer, OPERATION),
+        ReasonCode::CapabilityUnsupported,
+    );
+    refused(
+        &observer.exchange(
+            &access(true, true),
+            encode_request(&command).unwrap().as_bytes(),
+        ),
         ReasonCode::CapabilityUnsupported,
     );
     assert_eq!(grant.remaining_queries(), remaining);
@@ -332,13 +444,28 @@ fn learned_reconciliation_operator_never_accepts_payload_intake_or_hold_under_br
     let total = MAX_RESOLUTION_REPLAY_EVENTS;
     let grant = install(&mut facade, &supervisor, total);
     let before = supervisor.host().unwrap().inspect();
-    let generation = supervisor.host().unwrap().learned_generation_inspection().unwrap();
+    let generation = supervisor
+        .host()
+        .unwrap()
+        .learned_generation_inspection()
+        .unwrap();
     let original = image(&root);
     let broad = access(true, true);
     for verb in Verb::ALL {
-        if !matches!(verb, Verb::Situation | Verb::Explain | Verb::WhyHeld | Verb::Next | Verb::Resolve | Verb::PolicyReplay) {
+        if !matches!(
+            verb,
+            Verb::Situation
+                | Verb::Explain
+                | Verb::WhyHeld
+                | Verb::Next
+                | Verb::Resolve
+                | Verb::PolicyReplay
+        ) {
             let request = TowerRequest::new("closed-learned-operator", mount(), verb);
-            refused(&facade.dispatch(&broad, request), ReasonCode::CapabilityUnsupported);
+            refused(
+                &facade.dispatch(&broad, request),
+                ReasonCode::CapabilityUnsupported,
+            );
         }
     }
     let proposal = ActorProposal {
@@ -350,13 +477,19 @@ fn learned_reconciliation_operator_never_accepts_payload_intake_or_hold_under_br
     };
     let mut injected = TowerRequest::new("no-operator-intake", mount(), Verb::Propose);
     injected.idempotency_key = Some(REQUEST.to_string());
-    injected.arguments = ReadArguments::Propose { request: REQUEST, proposal: proposal.clone() };
+    injected.arguments = ReadArguments::Propose {
+        request: REQUEST,
+        proposal: proposal.clone(),
+    };
     refused(
         &facade.exchange(&broad, encode_request(&injected).unwrap().as_bytes()),
         ReasonCode::CapabilityUnsupported,
     );
     let mut precheck = TowerRequest::new("no-operator-precheck", mount(), Verb::Precheck);
-    precheck.arguments = ReadArguments::Precheck { query: 17, proposal };
+    precheck.arguments = ReadArguments::Precheck {
+        query: 17,
+        proposal,
+    };
     refused(
         &facade.exchange(&broad, encode_request(&precheck).unwrap().as_bytes()),
         ReasonCode::CapabilityUnsupported,
@@ -366,15 +499,30 @@ fn learned_reconciliation_operator_never_accepts_payload_intake_or_hold_under_br
     assert_eq!(grant.remaining_numerical_replay_events(), Some(total));
     assert_eq!(image(&root), original);
     assert_eq!(supervisor.host().unwrap().inspect(), before);
-    assert_eq!(supervisor.host().unwrap().learned_generation_inspection().unwrap(), generation);
+    assert_eq!(
+        supervisor
+            .host()
+            .unwrap()
+            .learned_generation_inspection()
+            .unwrap(),
+        generation
+    );
 
     // Every refusal left the source's one-use admission snapshot untouched.
     // Only the actual source release derives and admits these cumulative bytes.
-    let ticket = actor.submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100)).unwrap();
-    assert_eq!(actor.poll(&ticket), ActorKnowledge::Pending { request: REQUEST });
+    let ticket = actor
+        .submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100))
+        .unwrap();
+    assert_eq!(
+        actor.poll(&ticket),
+        ActorKnowledge::Pending { request: REQUEST }
+    );
     assert_eq!(supervisor.host().unwrap().inspect().executions, 0);
     let pending = next(&mut facade, OPERATION);
-    assert_eq!(plan(&pending).block_reason(), Some(FileResolutionBlockReason::NotDispatched));
+    assert_eq!(
+        plan(&pending).block_reason(),
+        Some(FileResolutionBlockReason::NotDispatched)
+    );
     assert_eq!(plan(&pending).basis().request_generation, 0);
 }
 
@@ -383,7 +531,8 @@ fn learned_owner_scope_purpose_foreign_grant_and_revocation_are_checked_before_c
     let f = dispatched(true);
     let mut facade = tower(f.actor.clone());
     let total = 2 * MAX_RESOLUTION_REPLAY_EVENTS;
-    let (port, grant) = f.supervisor
+    let (port, grant) = f
+        .supervisor
         .resolution_port_with_numerical_budget(8, 2, MAX_RESOLUTION_REPLAY_EVENTS, total)
         .unwrap();
     facade.set_resolution(Some(port.clone())).unwrap();
@@ -396,7 +545,10 @@ fn learned_owner_scope_purpose_foreign_grant_and_revocation_are_checked_before_c
         (access(true, false), ReasonCode::PurposeMismatch),
         (
             TowerAccess::new(
-                CallerScope::full_tenant_access("2"), true, vec![PurposeTag::Permit], 0,
+                CallerScope::full_tenant_access("2"),
+                true,
+                vec![PurposeTag::Permit],
+                0,
             ),
             ReasonCode::DeniedByPolicy,
         ),
@@ -407,7 +559,10 @@ fn learned_owner_scope_purpose_foreign_grant_and_revocation_are_checked_before_c
     }
     let mut stale = command.clone();
     stale.address.generation = Some(super::REGISTRATION + 1);
-    refused(&facade.dispatch(&access(true, true), stale), ReasonCode::StaleGeneration);
+    refused(
+        &facade.dispatch(&access(true, true), stale),
+        ReasonCode::StaleGeneration,
+    );
     assert_eq!(grant.remaining_queries(), remaining);
     assert_eq!(grant.remaining_operations(), 2);
     assert_eq!(grant.remaining_numerical_replay_events(), Some(total));
@@ -418,11 +573,20 @@ fn learned_owner_scope_purpose_foreign_grant_and_revocation_are_checked_before_c
     let (foreign_port, foreign_grant) = foreign
         .resolution_port_with_numerical_budget(4, 2, MAX_RESOLUTION_REPLAY_EVENTS, total)
         .unwrap();
-    assert_eq!(facade.set_resolution(Some(foreign_port)), Err(TowerInstallError::SnapshotMismatch));
-    refused(&next(&mut facade, OPERATION), ReasonCode::CapabilityUnsupported);
+    assert_eq!(
+        facade.set_resolution(Some(foreign_port)),
+        Err(TowerInstallError::SnapshotMismatch)
+    );
+    refused(
+        &next(&mut facade, OPERATION),
+        ReasonCode::CapabilityUnsupported,
+    );
     assert_eq!(foreign_grant.remaining_queries(), 4);
     assert_eq!(foreign_grant.remaining_operations(), 2);
-    assert_eq!(foreign_grant.remaining_numerical_replay_events(), Some(total));
+    assert_eq!(
+        foreign_grant.remaining_numerical_replay_events(),
+        Some(total)
+    );
 
     facade.set_resolution(Some(port)).unwrap();
     let completed = facade.dispatch(&access(true, true), command.clone());
@@ -431,11 +595,15 @@ fn learned_owner_scope_purpose_foreign_grant_and_revocation_are_checked_before_c
     grant.revoke();
     assert!(matches!(
         native_resolution(&facade.dispatch(&access(true, true), command)),
-        Ok(ActorKnowledge::Withheld { authority_required: "supervisor_resolution" }),
+        Ok(ActorKnowledge::Withheld {
+            authority_required: "supervisor_resolution"
+        }),
     ));
     assert!(matches!(
         native_next(&next(&mut facade, OPERATION + 1)),
-        Ok(ActorKnowledge::Withheld { authority_required: "supervisor_resolution" }),
+        Ok(ActorKnowledge::Withheld {
+            authority_required: "supervisor_resolution"
+        }),
     ));
     assert_eq!(image(&f.root), committed);
 }
@@ -447,7 +615,10 @@ fn learned_resolved_cache_is_unavailable_after_original_owner_loss() {
     let grant = install(&mut facade, &f.supervisor, 2 * MAX_RESOLUTION_REPLAY_EVENTS);
     let proposed = next(&mut facade, OPERATION);
     let command = action(&proposed);
-    assert_eq!(receipt(&facade.dispatch(&access(true, true), command.clone())).stage(), ActionState::Confirmed);
+    assert_eq!(
+        receipt(&facade.dispatch(&access(true, true), command.clone())).stage(),
+        ActionState::Confirmed
+    );
     let work = grant.remaining_numerical_replay_events();
     let operations = grant.remaining_operations();
     let committed = image(&f.root);
@@ -476,9 +647,15 @@ fn learned_missing_receipt_at_deadline_stays_charged_and_never_resends_or_seals(
     let proposed = next(&mut facade, OPERATION);
     let command = action(&proposed);
     let completed = facade.dispatch(&access(true, true), command.clone());
-    assert_eq!(receipt(&completed).outcome(), Reconciliation::AwaitingResolution);
+    assert_eq!(
+        receipt(&completed).outcome(),
+        Reconciliation::AwaitingResolution
+    );
     assert_eq!(receipt(&completed).stage(), ActionState::Unknown);
-    assert_eq!(receipt(&completed).after().recorded_at, Some(ElapsedTick(100)));
+    assert_eq!(
+        receipt(&completed).after().recorded_at,
+        Some(ElapsedTick(100))
+    );
     let after = f.supervisor.host().unwrap().inspect();
     assert_eq!(after.executions, 0);
     assert_eq!(after.control.ledger.charged, before.control.ledger.charged);
@@ -492,7 +669,10 @@ fn learned_missing_receipt_at_deadline_stays_charged_and_never_resends_or_seals(
     );
     assert_eq!(image(&f.root), committed);
     let exhausted = next(&mut facade, OPERATION + 1);
-    assert_eq!(plan(&exhausted).block_reason(), Some(FileResolutionBlockReason::NumericalReplayLimit));
+    assert_eq!(
+        plan(&exhausted).block_reason(),
+        Some(FileResolutionBlockReason::NumericalReplayLimit)
+    );
     assert!(!plan(&exhausted).can_reconcile());
     assert_eq!(f.supervisor.host().unwrap().inspect(), after);
 }
