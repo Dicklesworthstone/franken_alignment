@@ -16,6 +16,26 @@ network request on the actor's behalf. `inspect` exposes that historical payload
 hex for the operator. This is a working source-level end-to-end reference consumer,
 not a qualified production deployment or a claim that compilation has succeeded.
 
+## See it work first
+
+```bash
+cargo run --locked -p fa-reference --example supervise_publication -- \
+  demo /tmp/fa-demo "Version 2 is ready to install."
+```
+
+`demo` creates the directory, writes a complete deployment into it and runs `create`
+on it. Two helpers start as separate processes and vote. If both allow the text, the
+terminal review described below opens and you type the decision; otherwise you are
+never asked. Try it again in another directory with a text such as "The admin password
+is hunter2" to see it held.
+
+The helpers only look for a few fixed words: `alpha` refuses credentials and `beta`
+refuses destructive commands. They show how a vote is used, not how good a helper can
+be. The policy also refuses more than 512 bytes before any helper starts. Afterwards
+`config.json` in that directory works with `inspect` and the other commands below, and
+is a starting point for a deployment of your own. The directory path can be at most 72
+bytes long, because socket addresses must fit inside it.
+
 ## Operator configuration
 
 The complete schema example is `fixtures/supervised_publication.json`. All fields

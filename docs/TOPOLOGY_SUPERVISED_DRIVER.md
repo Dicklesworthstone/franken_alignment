@@ -18,19 +18,21 @@ through manual review. Their existing non-topology counterparts preserve the
 same original body through a private, non-exported pre-capture hook.
 
 `step_from_file_with_topology` decorates the ORIGINAL private evidence provider.
-It checks topology before each policy capture, not before selecting the job
-phase. In particular the second capture after reservation checks topology again
-before native dispatch. `request_human_approval_from_file_with_topology` uses
+It checks topology before each review, approval and dispatch policy capture, not
+before selecting the job phase. In particular the second capture after
+reservation checks topology again before native dispatch. First publication is
+the exception: it captures policy and then makes the
+[final topology check](DRIVER_TOPOLOGY_GUARD.md#closing-the-explicit-adapters-policy-read-publication-gap). `request_human_approval_from_file_with_topology` uses
 the same original human-request implementation, with the same before/after
 input-cut checks. The credentialed step variant still requires the original
 separate credential and both native approval keys.
 
 ## Loss is not permission or an outcome
 
-An acknowledged topology withdrawal produces missing evidence; original policy
-capture does not run. During first publication this reaches the original
-checked endpoint's nonexecution seal rather than accidentally skipping directly
-to reconciliation. The charge stays until the original endpoint outcome is
+An acknowledged topology withdrawal produces missing evidence. Before dispatch
+the original policy capture does not run. During first publication policy has
+already been read, and the withdrawal reaches the original checked endpoint's
+nonexecution seal rather than accidentally skipping directly to reconciliation. The charge stays until the original endpoint outcome is
 reconciled. A failure to acknowledge the topology operation is an outer journal
 error and cannot attempt publication afterward. The original fault/unwind and
 query-only recovery behavior remain unchanged.

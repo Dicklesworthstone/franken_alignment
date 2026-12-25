@@ -112,6 +112,12 @@ is only an additional prerequisite: it does not replace exact policy, complete
 helper inputs, empirical approval, an effect permit, a human key or endpoint
 fencing. The shared approval check covers `dispatch_with_human` too.
 
+A crossing does not by itself refuse the proposal that caused it: the action is
+admitted as Reviewing and every later key refuses. Two configurations are
+stricter. A terminal stop refuses with `WrongState`, and an installed decoder
+refuses with `Incomplete`, because it binds no generated output to a crossed or
+incomplete forecast. The observed sample is retained in all three cases.
+
 ## Lifetime, resource and failure boundaries
 
 Actor checkpoint reset retains the evidence, first crossing, original alpha,
