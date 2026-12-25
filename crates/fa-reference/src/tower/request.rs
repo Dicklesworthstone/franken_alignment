@@ -9,6 +9,7 @@ use std::fmt::{self, Write};
 
 #[cfg(unix)]
 pub(super) mod andon_window;
+mod argv;
 #[cfg(unix)]
 pub(super) mod convening;
 #[cfg(unix)]
@@ -26,6 +27,8 @@ pub(super) mod resolution;
 pub(super) mod stream_reset;
 #[cfg(unix)]
 pub(super) mod topology_control;
+
+pub use argv::{ARGV_USAGE, TowerArgvError, request_from_words};
 
 use super::{ReadArguments, TowerRequest, Verb, replay, validate_address};
 use crate::action::consequence::experiment::{Intervention, MAX_INTERVENTION_BYTES};

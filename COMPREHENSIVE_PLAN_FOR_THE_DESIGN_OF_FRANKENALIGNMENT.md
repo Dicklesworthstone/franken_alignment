@@ -342,7 +342,7 @@ All three use common identities and claim classes. Only the control plane owns l
 | `fa-reference`, `fa-sim` | Independent logical oracle; lab fault and model bridge | reference: std and its own types; sim: public contracts plus lab |
 | `xtask` | Local development gates and receipts | std in this draft; future admitted serde for metadata parsing |
 
-These are architectural families, not a demand to create empty crates. Only `fa-reference` and `xtask` are materialized in this package. Independent reference code must not import production decision algorithms merely to make differentials agree. The compiler may share syntax/identity definitions after an explicit review, but not the semantic oracle.
+These are architectural families, not a demand to create empty crates. Only `fa-reference`, `fa-journal` and `xtask` are materialized in this package. Independent reference code must not import production decision algorithms merely to make differentials agree. The compiler may share syntax/identity definitions after an explicit review, but not the semantic oracle.
 
 ### 6.3 Purpose contexts and obligations
 

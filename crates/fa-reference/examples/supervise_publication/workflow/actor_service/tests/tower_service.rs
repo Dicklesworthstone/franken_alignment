@@ -168,6 +168,71 @@ fn tower_cli_submits_and_reads_through_both_original_keys_and_one_effect() {
 }
 
 #[test]
+fn typed_fa_command_publishes_once_through_the_same_live_service() {
+    let root = Directory::new();
+    let config = configured(&root);
+    evidence(&root, &config);
+    let (actor, reviewer) = profiles(&root, &config);
+    let profile = root.0.join("tower-actor.json");
+    fs::write(&profile, actor_json(&root, &config)).unwrap();
+    let scope = config.profile.delivery.scope;
+    let document = proposal_document(&config, 7);
+    let (_, arguments) = document.split_once("\"arguments\":").unwrap();
+    let (arguments, _) = arguments.split_once(",\"idempotency_key\"").unwrap();
+    let words: Vec<String> = [
+        "fa",
+        "propose",
+        &format!("fa://{}/run/{}@{GENERATION}", scope.tenant, scope.run),
+        "--arguments",
+        arguments,
+        "--id",
+        "tower-submit",
+        "--as-actor",
+        profile.to_str().unwrap(),
+        "--key",
+        "7",
+    ]
+    .map(str::to_owned)
+    .into();
+    // Printed without a profile, the words are the document written by hand.
+    let mut printed = Vec::new();
+    let unsent = [&words[..7], &words[9..]].concat();
+    crate::command_with_output(unsent, &mut printed).unwrap();
+    assert_eq!(parse(&printed), parse(document.as_bytes()));
+
+    let socket = actor.socket.clone();
+    let peer = std::thread::spawn(move || {
+        wait(&socket);
+        // Another request's key stops here, before the profile is opened.
+        let mut refused = Vec::new();
+        let mut wrong = words.clone();
+        *wrong.last_mut().unwrap() = "8".to_owned();
+        crate::command_with_output(wrong, &mut refused).unwrap_err();
+        assert!(refused.is_empty());
+        let mut output = Vec::new();
+        crate::command_with_output(words, &mut output).unwrap();
+        output
+    });
+    let human = human(reviewer.clone());
+    serve_tower(config, &actor, &reviewer, false, 1000).unwrap();
+    human.join().unwrap();
+    let submitted = parse(&peer.join().unwrap());
+    assert_eq!(field(native(&submitted), "request").as_str(), Some("7"));
+    assert_eq!(
+        field(knowledge(&submitted), "state").as_str(),
+        Some("pending")
+    );
+    let config = configured(&root);
+    let disk = FileOversight::read_publication(&config.store, &config.profile).unwrap();
+    assert_eq!(disk.executions, 1);
+    assert_eq!(disk.payload, b"network");
+    assert_eq!(
+        (disk.control.ledger.charged, disk.control.ledger.reserved),
+        (7, 0)
+    );
+}
+
+#[test]
 fn tower_reopened_original_request_is_observation_only_without_source_or_review() {
     let root = Directory::new();
     let config = configured(&root);

@@ -128,6 +128,15 @@ pub(crate) fn precheck_command(
     precheck::client::command(args, output)
 }
 
+pub(crate) fn tower_request_command(
+    operator: bool,
+    profile: &std::path::Path,
+    request: fa_reference::tower::TowerRequest,
+    output: &mut impl std::io::Write,
+) -> Result<(), String> {
+    tower::client::request_command(operator, profile, request, output)
+}
+
 pub(crate) fn tower_exchange_command(
     args: &[String],
     output: &mut impl std::io::Write,

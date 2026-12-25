@@ -116,6 +116,36 @@ fn request_paths<'a>(
     Ok(args[2..].iter().map(Path::new).collect())
 }
 
+/// Send one request already read from command-line words. The profile chosen by
+/// the caller supplies the endpoint and its bounds, exactly as for files.
+pub(crate) fn request_command(
+    operator: bool,
+    profile: &Path,
+    request: TowerRequest,
+    output: &mut impl Write,
+) -> Result<(), String> {
+    let started = Instant::now();
+    if operator {
+        let settings = OperatorSettings::read(profile)?;
+        exchange_requests(
+            Endpoint::operator(&settings),
+            [Ok(request)],
+            output,
+            started,
+            || settings.check_directory(),
+        )
+    } else {
+        let profile = Profile::read(profile)?;
+        exchange_requests(
+            Endpoint::actor(&profile),
+            [Ok(request)],
+            output,
+            started,
+            || profile.check_directory(),
+        )
+    }
+}
+
 pub(crate) fn command(args: &[String], output: &mut impl Write) -> Result<(), String> {
     let paths = request_paths(args, "tower-exchange", USAGE)?;
     let started = Instant::now();
@@ -242,17 +272,36 @@ fn exchange_endpoint(
     started: Instant,
     check_directory: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
-    if paths.is_empty() || paths.len() > MAX_DOCUMENTS || paths.len() as u64 > endpoint.exchanges {
+    // Files are opened one at a time inside the budget, never all at once here.
+    let requests = paths.iter().map(|path| {
+        decode_request(&read_regular(path, MAX_REQUEST_BYTES)?)
+            .map_err(|_| "invalid bounded Tower request document".to_owned())
+    });
+    exchange_requests(endpoint, requests, output, started, check_directory)
+}
+
+fn exchange_requests(
+    endpoint: Endpoint<'_>,
+    requests: impl IntoIterator<Item = Result<TowerRequest, String>, IntoIter: ExactSizeIterator>,
+    output: &mut impl Write,
+    started: Instant,
+    check_directory: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    let mut requests = requests.into_iter();
+    let count = requests.len();
+    if count == 0 || count > MAX_DOCUMENTS || count as u64 > endpoint.exchanges {
         return Err("Tower document sequence exceeds its original exchange allowance".into());
     }
     let mut budget = Budget::new(&endpoint, started);
-    let mut documents = Vec::with_capacity(paths.len());
+    let mut documents = Vec::with_capacity(count);
     // Validate and freeze the WHOLE sequence before connecting. A malformed
     // later file cannot follow a successfully submitted earlier effect.
-    for path in paths {
+    loop {
         budget.check()?;
-        let request = decode_request(&read_regular(path, MAX_REQUEST_BYTES)?)
-            .map_err(|_| "invalid bounded Tower request document".to_owned())?;
+        let Some(request) = requests.next() else {
+            break;
+        };
+        let request = request?;
         policy_promotion::check_request(&request, endpoint.scope)?;
         stream_reset::check_request(&request, endpoint.scope)?;
         topology_control::check_request(&request, endpoint.scope, endpoint.operator)?;

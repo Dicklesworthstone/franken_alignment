@@ -218,6 +218,17 @@ without replenishing their exchange allowance. The existing Stop service remains
 live during partial input. Complete response output is an observation, and the
 client performs no implicit polling, resubmission or effect-status promotion.
 
+The same request can be typed instead of written to a file:
+
+```text
+supervise_publication fa next fa://7/run/8@3 --operation 9001 --as-operator OPERATOR.json
+```
+
+`fa` takes the verb, the address and the arguments of the request, sends that one
+request through the client above and prints the reply. Leave the profile out and
+it prints the request document instead. See
+[typing a request](TOWER_REQUEST.md#typing-a-request).
+
 ## The first ten minutes on an unfamiliar deployment
 
 | Step | Command | What you learn | If it fails |
@@ -432,7 +443,8 @@ publication still requires the original native and human review.
 
 1. `fa situation --scope run` lists it under unknown effects with its adapter's idempotency contract.
 2. If the adapter is `RemoteIdempotent`: `fa resolve <attempt> --reconcile` re-queries under the same key. If `NonIdempotent`: `fa resolve <attempt> --disposition <ConfirmedNotExecuted|Confirmed>` requires an independently established outcome and the authority to record it. Selecting `IrrecoverablyUnknown` instead records a permanent unresolved liability; it never establishes whether the effect executed.
-3. Never `propose` the same effect again to "make sure". Unknown and irrecoverably unknown effects retain their conservative charge; retention expiry alone never selects abandonment (plan §25.3).
+3. For a stopped native publication, `fa reconcile-receipts <attempt>` replays the retained original history and asks the original endpoint for its receipt; without one the effect stays Unknown.
+4. Never `propose` the same effect again to "make sure". Unknown and irrecoverably unknown effects retain their conservative charge; retention expiry alone never selects abandonment (plan §25.3).
 
 **Implemented original-receipt reconciliation.** An ordinary live Tower operator
 can select the independent `resolution` grant and use native `next` followed by
@@ -507,10 +519,11 @@ history and an exact paired topology profile when required. Retain the complete
 successor window inventory and history; maintenance does not resume generation,
 settle an Unknown effect or provide a publication key.
 
-1. `fa ledger fa://…/helper/<generation>` → precision, recall, lead time, caps, andon consumption, all from independent-evaluator labels.
-2. A selection change requires an evaluator report with attack-conditioned metrics (FA-INV-032). `fa promote|rotate <generation> --report <report>`; without the report the transition is refused, and that refusal is itself journaled.
-3. New generations run in shadow first; `fa policy-replay --candidate <roster>` shows what the last N closures would have decided.
-4. Check `fa findings --family roster` afterwards: the risk-theater detector will show a churn finding if the change was near a confirmed hold.
+1. The evaluator lists applied cases with `fa evaluator-case <round>`, and `fa evaluator-assess <round>` records the independent label. If a label is blocked by a missing occurrence window, the operator holding that grant registers it with `fa register-andon-window <run>`.
+2. `fa ledger fa://…/helper/<generation>` → precision, recall, lead time, caps, andon consumption, all from independent-evaluator labels.
+3. A selection change requires an evaluator report with attack-conditioned metrics (FA-INV-032). `fa promote|rotate <generation> --report <report>`; without the report the transition is refused, and that refusal is itself journaled.
+4. New generations run in shadow first; `fa policy-replay --candidate <roster>` shows what the last N closures would have decided.
+5. Check `fa findings --family roster` afterwards: the risk-theater detector will show a churn finding if the change was near a confirmed hold.
 
 ### P5. Widening an agent's autonomy
 
@@ -560,6 +573,7 @@ later documents on malformed replies. It follows no returned action itself.
 1. `fa preregister H<n> --protocol <file>` before any confirmatory data; the ledger records the digest and date.
 2. Run under `ExperimentCx` only: `fa branch`, `fa intervene`, `fa replay`, canaries through the audit floor. No branch returns a permit.
 3. Record the result artifact against the preregistered row; a late protocol is labeled exploratory and cannot be promoted.
+4. To test one edit of a prompt, `fa compare-learned-prompt <plan>` runs the paired seed schedule with the edit and without it, and reports every trial, including the ones that were held or never started.
 
 The implemented source-token experiment is
 `supervise_publication compare-learned-prompt PLAN`. Its
@@ -573,8 +587,9 @@ store nor registers a confirmatory protocol in an external ledger.
 ### P8. Fencing a fleet
 
 1. `fa fence --scope <scope> --floor <epoch>` → the fence address.
-2. `fa get <fence>` → the acknowledgment frontier: which domains fenced at which sequence, which are unacknowledged, which are under a partition lease and fence at expiry.
-3. Post-fence effects in unacknowledged domains appear in the reconciliation report; treat them as effects, not as hypotheticals.
+2. `fa stop-fleet <profile>` → one stop receipt per member session, with every member that did not confirm listed as unconfirmed.
+3. `fa get <fence>` → the acknowledgment frontier: which domains fenced at which sequence, which are unacknowledged, which are under a partition lease and fence at expiry.
+4. Post-fence effects in unacknowledged domains appear in the reconciliation report; treat them as effects, not as hypotheticals.
 
 The bounded native Tower profile now connects a **single original owner's
 permanent admission stop** through `fence`, under its separately retained

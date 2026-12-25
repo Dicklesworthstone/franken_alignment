@@ -1222,7 +1222,7 @@ These are the constitutional, non-negotiable constraints governing the entire pr
 
 ### The Subsystems
 
-The crate families below are the principal ones named in plan §6.2. Only `fa-reference` and `xtask` exist today.
+The crate families below are the principal ones named in plan §6.2. Only `fa-reference`, `fa-journal` and `xtask` exist today.
 
 - **`fa-types` / `fa-formats`**: Typed identities, exact scalar and framing contracts, bounded canonical encodings; the only crates every other family may depend on.
 

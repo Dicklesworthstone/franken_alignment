@@ -60,6 +60,36 @@ zeros, fractional/exponent forms, numeric JSON values and overflow are rejected.
 | `convene` | On Unix, `{"round":"8","expected":{...}}` explicitly admits one ordinary held-review successor. Requires the separate original convening grant, complete held predecessor, matching round key and exact nonzero registration generation; Pending admission is not an opened round |
 | Other registered verbs | `null`; the original dispatcher returns `CapabilityUnsupported` |
 
+## Typing a request
+
+`supervise_publication fa` reads the same request from command-line words:
+
+```text
+fa VERB ADDRESS [--NAME VALUE | --NAME]... [--arguments JSON] [--key KEY] [--id ID]
+                [--as-actor PROFILE | --as-operator PROFILE]
+```
+
+Each `--NAME` is an argument field from the table above, with `-` for `_`. A name
+without a value is sent as `true`. Structured arguments, such as a proposal, go in
+whole as `--arguments JSON`. `--key` is the idempotency key and `--id` the operation
+ID, which is `fa-VERB` when left out.
+
+```text
+fa tail fa://7/run/8@3 --since-seq 0 --max-events 64
+fa situation fa://7/run/8@3 --request-links --as-operator OPERATOR.json
+fa propose fa://7/run/8@3 --arguments '{"request":"1","proposal":{...}}' --key 1 --as-actor ACTOR.json
+```
+
+With a profile the command connects as that actor or operator, sends one request
+through the `tower-exchange` client and prints the reply unchanged; sending needs
+Linux. Without a profile it prints the request document, on any Unix host, ready
+for a `tower-exchange` file. The words become that document before anything else
+happens and are read by the same decoder, so the command accepts exactly what the
+wire accepts. An error names the word that is wrong and what to write instead.
+A profile selects a server and a role; the server decides what the caller may do.
+
+An integrating host can call the same parser, `tower::request_from_words`.
+
 The six relation strings are `closure_strong_ref`, `closure_weak_ref`,
 `provenance`, `thought_graph_edge`, `support_set_member` and `annotation_target`.
 Snapshot `tail` accepts 1 through 128 events at the syntax boundary; the host's actual
