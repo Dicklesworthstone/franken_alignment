@@ -58,7 +58,7 @@ The first review, at `5e947702bb68c1852d1237895ebd069d88e58c1e`, covered seven `
 | File writes | Four `fa-journal` files, which hold the append-only journal, and six in `fa-reference`: the publication endpoint, the publication journal, two generation archives, probe training output and evaluation output |
 | Environment variables | None read by either library. The helper program and `xtask` read their command lines |
 | Clock | One place in the library, the deadline of a native helper process. Every other time is supplied by the host |
-| Randomness | None. Seeds and salts are supplied by the host |
+| Randomness | None in either library; seeds and salts are supplied by the host. The example programs read `/dev/urandom` for review codes and salts |
 | Files compiled in from outside the scanned folders | Seven, exactly those the gate names in `EMBEDDED_INPUTS` |
 
 A pattern scan can miss an unusual spelling. It supports the review of a source snapshot and does not replace it.
