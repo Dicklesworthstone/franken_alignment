@@ -64,6 +64,53 @@ fn failed_fresh_policy_read_spends_selected_roster_and_retires_unused_owners() {
 }
 
 #[test]
+fn prepaid_round_opens_on_the_reviewed_policy_facts_and_refuses_a_changed_witness() {
+    for changed in [false, true] {
+        let (mut case, run) = held(&[b"allow"]);
+        let polls = run.review().polls();
+        let (mut run, ticket, command) = case.queue(run, MESSAGE, NEXT);
+        assert!(
+            !run.review()
+                .input()
+                .action()
+                .spec()
+                .required_witnesses
+                .is_empty(),
+            "this policy reads a fact, and the admitted action names it"
+        );
+        let fresh = if changed {
+            let mut facts = snapshot();
+            facts.values.insert(7, b"no".to_vec());
+            EvidenceSnapshot::new(capture(2).identity(), facts, capture(2).contexts().clone())
+                .unwrap()
+        } else {
+            capture(1)
+        };
+        publish(&case.root.store().with_extension("policy"), &fresh);
+        let report =
+            run.convene_reserved_from_policy_file(&mut case.source, ticket, window(), || {
+                ElapsedTick(6)
+            });
+        // Both captures are well formed and acknowledged. Only the facts differ.
+        assert_eq!(report.source_updates, vec![Ok(fresh.identity())]);
+        assert_eq!(run.review().records()[&NEXT].started, !changed);
+        assert_eq!(run.review().pending_convene_rosters(), 0);
+        assert_eq!(run.review().polls(), polls);
+        let host = run.supervisor().host().unwrap();
+        assert_eq!(host.review_anchor(NEXT).is_ok(), !changed);
+        assert_eq!(host.inspect().executions, 0);
+        assert_eq!(host.inspect().control.ledger.reserved, 0);
+        if changed {
+            assert_eq!(report.result.err(), Some(Error::Stale.into()));
+            assert_eq!(case.receipt(command).outcome(), FileConveneOutcome::Failed);
+        } else {
+            report.result.unwrap();
+            assert_eq!(case.receipt(command).outcome(), FileConveneOutcome::Opened);
+        }
+    }
+}
+
+#[test]
 fn stale_ticket_and_changed_source_cut_are_refused_before_clock_or_file_work() {
     for changed_input in [false, true] {
         let (mut case, run) = held(&[b"allow"]);

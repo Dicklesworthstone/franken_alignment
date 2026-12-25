@@ -15,6 +15,10 @@ mod operator;
 #[allow(dead_code)]
 #[path = "supervise_publication/recover_stop/guarded/profile.rs"]
 mod profile;
+// The reused profile brings its own tests, which need this fixture root.
+#[cfg(all(test, unix))]
+#[path = "supervise_publication/test_directory.rs"]
+mod test_directory;
 
 #[cfg(unix)]
 fn main() {

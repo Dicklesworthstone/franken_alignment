@@ -17,7 +17,7 @@ use fa_reference::action::consequence::oversight::{
 };
 use fa_reference::action::{ActionSpec, ElapsedTick, VERSION};
 use fa_reference::round::{Verdict, commitment};
-use std::{io::Cursor, thread::JoinHandle};
+use std::{collections::BTreeMap, io::Cursor, thread::JoinHandle};
 
 struct Case {
     root: Directory,

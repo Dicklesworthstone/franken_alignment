@@ -34,7 +34,7 @@ pub(super) enum Mutation {
 }
 impl Mutation {
     pub(super) fn read(mode: &str, path: &Path) -> Result<Self, String> {
-        Self::decode(mode, &read_regular(path, 8192)?)
+        Self::decode(mode, &read_regular(path, assessment::MAX_ASSESSMENT_BYTES)?)
     }
     pub(super) fn decode(mode: &str, bytes: &[u8]) -> Result<Self, String> {
         if mode == "assess" {
