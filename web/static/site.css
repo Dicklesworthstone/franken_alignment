@@ -288,6 +288,14 @@ code {
   border-radius: 0.8rem;
   font-size: 0.85rem;
 }
+.btn.bare {
+  padding-inline: 0.7rem;
+  border-color: transparent;
+  background: none;
+}
+.btn.bare:hover {
+  color: var(--sky-2);
+}
 .btn:disabled {
   opacity: 0.45;
   pointer-events: none;
