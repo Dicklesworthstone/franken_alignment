@@ -306,7 +306,10 @@ fn raw_predictor_also_requires_numerical_budget_and_never_reforecasts_on_cancel(
         before.control.ledger.charged
     );
     assert_eq!(host.inspect().executions, 0);
-    assert_eq!(host.action_consistency_snapshot().unwrap(), forecast);
+    // Cancellation appends one journal event and changes no forecast evidence.
+    let mut expected = forecast;
+    expected.journal_revision += 1;
+    assert_eq!(host.action_consistency_snapshot().unwrap(), expected);
     assert_eq!(
         host.action_consistency_observation(1).unwrap(),
         &observation

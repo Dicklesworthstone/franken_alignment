@@ -549,12 +549,41 @@ impl Case {
     }
 }
 
+/// Learned sources compare by allocation and every commit replays a new one.
+/// Keep the retained fields plus the actual source and refinement bits instead.
+#[derive(Debug, PartialEq, Eq)]
+struct OwnedObservation {
+    fields: String,
+    source: Vec<u8>,
+    refined: Vec<Option<[u32; 2]>>,
+}
+impl OwnedObservation {
+    fn capture(observation: &LearnedConsistencyObservation) -> Self {
+        let view = observation.prediction().observation().view();
+        let source = view.source();
+        Self {
+            fields: format!("{observation:?}"),
+            source: source.encode().unwrap(),
+            refined: view
+                .refined_groups()
+                .flat_map(|group| {
+                    (0..source.channels(group).unwrap()).map(move |channel| {
+                        view.interval(group, channel)
+                            .ok()
+                            .map(|interval| interval.map(f32::to_bits))
+                    })
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct PredictorProof {
     pub evidence: FileConsistencySnapshot,
     owned: Option<FileLearnedConsistencySnapshot>,
     raw_observation: Option<ConsistencyObservation>,
-    owned_observation: Option<LearnedConsistencyObservation>,
+    owned_observation: Option<OwnedObservation>,
 }
 impl PredictorProof {
     pub fn capture(case: &Case) -> Self {
@@ -577,9 +606,10 @@ impl PredictorProof {
                     .clone()
             }),
             owned_observation: case.owned.then(|| {
-                host.learned_action_consistency_observation(case.attempt)
-                    .unwrap()
-                    .clone()
+                OwnedObservation::capture(
+                    host.learned_action_consistency_observation(case.attempt)
+                        .unwrap(),
+                )
             }),
         }
     }

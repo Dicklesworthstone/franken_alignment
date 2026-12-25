@@ -163,7 +163,9 @@ fn original_fence_cancels_reviewing_and_two_key_authorized_work() {
         });
         let (actor, mut supervisor) = host.into_actor_gateway();
         let before = supervisor.host().unwrap().inspect();
-        assert_eq!(before.control.ledger.reserved, 8);
+        // Reviewing work holds no units; authorization is what reserves them.
+        let reserved_units = if authorized { 8 } else { 0 };
+        assert_eq!(before.control.ledger.reserved, reserved_units);
         supervisor
             .set_snapshot(before.revision, Some(snapshot()))
             .unwrap();
@@ -173,7 +175,7 @@ fn original_fence_cancels_reviewing_and_two_key_authorized_work() {
         let stopped = receipt(port.fence(input));
         assert_eq!(stopped.before(), input.expected());
         assert_eq!(stopped.stop().cancelled(), &[1]);
-        assert_eq!(stopped.stop().refunded_units(), 8);
+        assert_eq!(stopped.stop().refunded_units(), reserved_units);
         assert_eq!(stopped.progress().charged_units, 0);
         assert!(stopped.progress().unresolved.is_empty());
         assert_eq!(grant.remaining_operations(), 0);
@@ -215,6 +217,7 @@ fn sent_and_executed_effects_stay_charged_until_the_original_separate_drain() {
     }
     host.submit_request(host.revision(), 703, spec(b"ok"), snapshot())
         .unwrap();
+    let _authorized = prepare_existing(&mut host, 703);
     assert!(matches!(
         host.publish(host.revision(), 2).unwrap(),
         EndpointOutcome::Executed { .. }
@@ -496,6 +499,7 @@ fn storage_failure_latches_spent_work_and_returns_no_candidate_stop_or_refund() 
     let (mut host, _) = reserved(&root);
     host.submit_request(host.revision(), 701, spec(b"ok"), snapshot())
         .unwrap();
+    let _authorized = prepare_existing(&mut host, 701);
     let (_, mut supervisor) = host.into_actor_gateway();
     let (port, grant) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
     let input = request(&supervisor, 1101);
@@ -604,7 +608,8 @@ fn missing_live_source_cannot_block_an_explicit_reserved_admission_stop() {
     let (port, _grant) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
     let stopped = receipt(port.fence(request(&supervisor, 1301)));
     assert_eq!(stopped.stop().cancelled(), &[1]);
-    assert_eq!(stopped.stop().refunded_units(), 8);
+    // The request was still Reviewing, so there was no reservation to return.
+    assert_eq!(stopped.stop().refunded_units(), 0);
     assert_eq!(source.status().read_attempts, reads);
     assert_eq!(supervisor.host().unwrap().inspect().executions, 0);
 }

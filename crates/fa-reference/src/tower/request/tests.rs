@@ -104,6 +104,20 @@ fn fixed_request_vector_is_stable_and_all_registered_verbs_are_recognized() {
             Verb::Promote => value = credibility_promotion_request(),
             #[cfg(unix)]
             Verb::RegisterAndonWindow => value = andon_window_request(),
+            #[cfg(unix)]
+            Verb::Reset => value = stream_reset_request(),
+            #[cfg(unix)]
+            Verb::Verify => {
+                use crate::action::consequence::delivery::persistent::requests::actor::FileMediationVerificationPin;
+                value.arguments = ReadArguments::MediationVerification {
+                    expected: FileMediationVerificationPin {
+                        graph_generation: 1,
+                        inventory_generation: 1,
+                        authority_epoch: 0,
+                    },
+                    enforcers: vec![2, 3],
+                };
+            }
             Verb::Precheck => {
                 value.arguments = ReadArguments::Precheck {
                     query: 1,
@@ -256,10 +270,16 @@ fn native_situation_cursor_is_nonzero_canonical_data_and_never_an_offset() {
             encode_request(&request(verb, ReadArguments::SituationPage { cursor: 17 })),
             Err(TowerDecodingError::MalformedRequest)
         );
-        assert_eq!(
-            decode_request(document(verb.as_str(), "{\"cursor\":\"17\"}").as_bytes()),
-            Err(TowerDecodingError::MalformedRequest)
-        );
+        let decoded = decode_request(document(verb.as_str(), "{\"cursor\":\"17\"}").as_bytes());
+        if verb == Verb::Tail {
+            // Tail pages its own journal by cursor; it never becomes a Situation page.
+            assert_eq!(
+                decoded.unwrap().arguments,
+                ReadArguments::JournalTailPage { cursor: 17 }
+            );
+        } else {
+            assert_eq!(decoded, Err(TowerDecodingError::MalformedRequest));
+        }
     }
     round_trip(&request(Verb::Situation, ReadArguments::None));
 }
@@ -1106,6 +1126,54 @@ fn andon_window_request() -> TowerRequest {
             false_stops_allowed: 2,
             cost_per_stop: 7,
         },
+    };
+    request
+}
+
+#[cfg(unix)]
+fn stream_reset_request() -> TowerRequest {
+    use crate::action::consequence::activation::tensor::kv::decoder::DecoderBudget;
+    use crate::action::consequence::delivery::persistent::requests::actor::{
+        FileStreamResetBasis, FileStreamResetRequest, FileStreamResetSelection,
+    };
+    use crate::action::consequence::gate::ReviewBinding;
+    let mut request = fence_request();
+    let ReadArguments::Fence {
+        operation,
+        expected,
+    } = request.arguments
+    else {
+        panic!("exact native fence fixture");
+    };
+    request.operation_id = format!("reset-{operation}");
+    request.verb = Verb::Reset;
+    request.arguments = ReadArguments::StreamReset {
+        request: FileStreamResetRequest::new(
+            operation,
+            FileStreamResetBasis {
+                scope: expected.scope,
+                journal_revision: expected.journal_revision,
+                control_sequence: expected.control_sequence,
+                actor_revision: 1,
+                authority_epoch: expected.authority_epoch,
+                recorded_at: Some(ElapsedTick(1)),
+            },
+            FileStreamResetSelection::new(
+                1,
+                2,
+                ReviewBinding {
+                    round: 3,
+                    evidence_root: [7; 32],
+                    reducer_generation: 1,
+                },
+                Vec::new(),
+                DecoderBudget {
+                    scalar_products: 64,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap(),
     };
     request
 }

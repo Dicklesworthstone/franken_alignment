@@ -593,7 +593,7 @@ fn cleanup(driver: FileSupervisedDriver, limit_ms: u64, poll_ms: u64) -> usize {
         0
     }
 }
-fn nonce() -> Result<[u8; 32], String> {
+pub(crate) fn nonce() -> Result<[u8; 32], String> {
     let mut bytes = [0; 32];
     File::open("/dev/urandom")
         .map_err(debug)?

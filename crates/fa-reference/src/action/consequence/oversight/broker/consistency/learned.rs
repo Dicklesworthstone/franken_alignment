@@ -39,6 +39,51 @@ pub struct LearnedConsistencyConfig {
 /// ```
 pub type LearnedConsistencyObservation = ConsistencyObservation<LearnedPrediction>;
 
+#[cfg(test)]
+impl LearnedConsistencyObservation {
+    /// Learned sources compare by allocation, and every journal commit replays
+    /// a new one. Compare each retained field and the actual source and
+    /// refinement bits, so equal probabilities cannot hide other evidence.
+    pub(crate) fn same_evidence(&self, other: &Self) -> bool {
+        let (left, right) = (&self.prediction, &other.prediction);
+        let (a, b) = (left.observation(), right.observation());
+        let (x, y) = (a.view(), b.view());
+        self.attempt == other.attempt
+            && self.forecast_actor_revision == other.forecast_actor_revision
+            && self.observed_actor_revision == other.observed_actor_revision
+            && self.epoch == other.epoch
+            && self.forecast_at == other.forecast_at
+            && self.observed_at == other.observed_at
+            && self.event == other.event
+            && self.event_domain == other.event_domain
+            && self.factor == other.factor
+            && self.sample == other.sample
+            && self.crossed == other.crossed
+            && left.forecast() == right.forecast()
+            && left.domain() == right.domain()
+            && left.generation() == right.generation()
+            && left.policy_generation() == right.policy_generation()
+            && left.work() == right.work()
+            && a.row() == b.row()
+            && a.frame() == b.frame()
+            && a.probe() == b.probe()
+            && a.interval() == b.interval()
+            && a.outcome() == b.outcome()
+            && a.work() == b.work()
+            && x.source().encode().unwrap() == y.source().encode().unwrap()
+            && x.source().report() == y.source().report()
+            && x.revision() == y.revision()
+            && x.materialized_values() == y.materialized_values()
+            && x.refined_groups().eq(y.refined_groups())
+            && x.refined_groups().all(|group| {
+                (0..x.source().channels(group).unwrap()).all(|channel| {
+                    x.interval(group, channel).unwrap().map(f32::to_bits)
+                        == y.interval(group, channel).unwrap().map(f32::to_bits)
+                })
+            })
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct LearnedLane {
     model: LearnedForecastModel,

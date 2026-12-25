@@ -205,7 +205,9 @@ fn own_fixed_successor_remains_available_with_the_complete_schedule_reserved() {
     let (mut case, mut driver) =
         Case::new_with_schedule(&[(MESSAGE, HELD), (MESSAGE, NEXT), (FINISH, FINISH_ROUND)]);
     case.admit(&mut driver, MESSAGE, LearnedTextRelease::Message);
-    let mut launch = launch(&mut driver, MESSAGE, HELD, b"abstain");
+    // An abstention refines at once and spends the next fixed slot. Only a
+    // firm Hold leaves that slot for an explicit successor.
+    let mut launch = launch(&mut driver, MESSAGE, HELD, b"hold");
     let second = reserves(&launch, &[b"allow"]).pop().unwrap();
     launch.rounds.push(LearnedWorkerRound {
         round: NEXT,

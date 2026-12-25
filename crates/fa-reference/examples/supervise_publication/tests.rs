@@ -162,7 +162,7 @@ fn synthetic_helper_process() {
     }
 }
 
-fn reviewer(
+pub(crate) fn reviewer(
     path: PathBuf,
     expected: ReviewerExpectation,
     decision: ReviewDecision,
@@ -220,7 +220,7 @@ fn reviewer(
         }
     })
 }
-fn expected(c: &Config) -> ReviewerExpectation {
+pub(crate) fn expected(c: &Config) -> ReviewerExpectation {
     ReviewerExpectation {
         reviewer: c.profile.human.reviewer_id,
         scope: c.profile.delivery.scope,

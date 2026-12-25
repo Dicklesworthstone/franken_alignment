@@ -129,8 +129,21 @@ fn every_truncation_invalid_stop_identity_nested_wrapper_and_extra_suffix_refuse
         Err(Error::Binding)
     );
     let mut bad = bytes;
+    // Seven is the policy-domain wrapper. Its parser reads the stop identity as
+    // an empty domain and refuses the bytes that remain.
     bad[7] = 7;
-    assert_eq!(FileConsistencyConfig::from_bytes(&bad), Err(Error::Binding));
+    assert_eq!(
+        FileConsistencyConfig::from_bytes(&bad),
+        Err(Error::InvalidInput)
+    );
+    for unknown in [0, 8, 255] {
+        bad[7] = unknown;
+        assert_eq!(
+            FileConsistencyConfig::from_bytes(&bad),
+            Err(Error::Binding),
+            "version {unknown}"
+        );
+    }
     assert_eq!(
         original
             .with_terminal_stop(ConsistencyStopPolicy::new(11, 12, 14).unwrap())

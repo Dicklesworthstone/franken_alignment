@@ -111,8 +111,12 @@ fn pending_starts_unadmitted_requests_and_missing_requests_remain_distinct() {
     let mut host = owner(&root);
     admit(&mut host, 701, b"ok");
     let input = begin(&mut host, 701, 801);
+    // A policy denial is admitted as a Denied attempt. Only a failed native
+    // admission, here a superseded target version, is retained without one.
+    let mut superseded = spec(b"ok");
+    superseded.target.as_mut().unwrap().expected_version = 99;
     let denied = host
-        .submit_request(host.revision(), 702, spec(b"denied"), snapshot())
+        .submit_request(host.revision(), 702, superseded, snapshot())
         .unwrap();
     assert!(matches!(
         denied.disposition,

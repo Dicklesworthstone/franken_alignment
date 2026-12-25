@@ -362,11 +362,21 @@ fn bytes(case: &Pending) -> Vec<u8> {
     std::fs::read(case.root.store().join("delivery.bin")).unwrap()
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 enum Observation {
     Raw(ConsistencyObservation),
     Owned(LearnedConsistencyObservation),
 }
+impl PartialEq for Observation {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Raw(left), Self::Raw(right)) => left == right,
+            (Self::Owned(left), Self::Owned(right)) => left.same_evidence(right),
+            _ => false,
+        }
+    }
+}
+impl Eq for Observation {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ForecastState {
     evidence: LikelihoodEvidence,

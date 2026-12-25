@@ -229,30 +229,32 @@ fn native_shutdown_before_failed_completion_is_not_reported_as_a_successful_pass
     let p = roster(&[&h1, &h2], 2);
     let native_profile = h1.profile.clone();
     drop((h1, h2));
-    let visit = ShutdownVisit {
-        domain: 1,
-        kind: ShutdownVisitKind::RecoverStopped { at: ElapsedTick(2) },
-        result: ShutdownVisitResult::Entered,
-    };
-    let cap = codec::encode(
-        &control.store(),
-        &p.encode().unwrap(),
-        MAX_JOURNAL_BYTES,
-        1,
-        &[visit],
-        &p.start(),
-    )
-    .unwrap()
-    .len();
-    let mut c = FileShutdownCoordinator::create(control.store(), &p, cap).unwrap();
+    let mut c = coordinator(&control, &p);
     let later = r2.image();
+    // Entry admission reserves completion bytes, so capacity cannot fail here.
+    // Occupy the coordinator's staging path once native work is ready instead.
     let pass = c
-        .recover_registered_pass(0, &[clock(1, 99, 2), clock(2, 99, 2)])
+        .recover_registered_pass_with_checkpoints(
+            0,
+            &[clock(1, 99, 2), clock(2, 99, 2)],
+            MAX_JOURNAL_EVENTS,
+            |point| {
+                if point.domain == 1
+                    && point
+                        .replay
+                        .is_some_and(|replay| replay.status == FileStopRecoveryStatus::Ready)
+                {
+                    std::fs::write(control.store().join("delivery.pending"), b"occupied").unwrap();
+                }
+                true
+            },
+        )
         .unwrap();
-    assert_eq!(
-        pass.members()[0].result,
-        FileShutdownPassResult::Unacknowledged(Error::Limit.into())
-    );
+    assert!(matches!(
+        &pass.members()[0].result,
+        FileShutdownPassResult::Unacknowledged(JournalError::Io(failure))
+            if failure.operation == JournalIo::Stage && !failure.replacement_may_be_visible
+    ));
     assert_eq!(pass.members()[1].result, FileShutdownPassResult::NotVisited);
     assert!(!pass.all_observed_stopped());
     assert!(!pass.all_observed_drained());

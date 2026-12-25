@@ -341,7 +341,12 @@ fn historical_accounted_interval_ends_at_native_stop_without_refunding_unknowns(
     // still-retained missing dispatch could legitimately be sealed and refunded.
     host.progress_stop(host.revision(), ElapsedTick(2000))
         .unwrap();
-    assert_eq!(host.stop_progress().unwrap().irrecoverable, vec![2]);
+    // Expiry leaves the effect Unknown; only an explicit abandonment makes it
+    // irrecoverable.
+    let progress = host.stop_progress().unwrap();
+    assert_eq!(progress.unresolved, vec![2]);
+    assert!(progress.irrecoverable.is_empty());
+    assert!(!progress.drained());
     let before = root.bytes();
     let stopped = roles
         .topology_observer

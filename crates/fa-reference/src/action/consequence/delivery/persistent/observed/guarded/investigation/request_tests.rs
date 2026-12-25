@@ -310,7 +310,6 @@ fn terminal_outcome_and_exact_retry_do_not_replace_the_original_request_admissio
     let root = Root::new();
     let (mut host, expected, anchor) = setup_writer(&root);
     let original = host.investigate_proposal(3, scope()).unwrap();
-    fs::remove_file(root.store().join("delivery.pending")).unwrap();
     host.cancel_request(host.revision(), 2).unwrap();
     let before_retry = host.revision();
     let status = host

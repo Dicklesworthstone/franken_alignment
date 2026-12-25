@@ -93,6 +93,8 @@ fn phased_cuts_match_original_machine_bytes_for_all_liabilities_and_quanta() {
             let admission_bytes =
                 journal::encode(&profile(), live.host.store.identity(), &events).unwrap();
             let admission_state = machine.snapshot(events.len());
+            let progress = machine.broker.stop_progress().unwrap();
+            assert_eq!(progress.drained(), mode == 0);
             let drain = Event::Core(BaseEvent::StopProgress(tick));
             let Transition::StopProgressed(sweep) = machine.apply(&drain).unwrap() else {
                 panic!("native drain");
@@ -115,14 +117,34 @@ fn phased_cuts_match_original_machine_bytes_for_all_liabilities_and_quanta() {
             );
             let mut run = begin(&root, profile(), &expected, admission.history_anchor());
             ready(&mut run, quantum);
-            let result = run.finish_stopped_drain(request, || Ok(tick)).unwrap();
-            assert_eq!(
-                result.stopped(),
-                &FileStoppedRecovery::Advanced {
-                    snapshot: final_state,
-                    sweep
-                }
-            );
+            // With nothing dispatched the stop itself leaves nothing outstanding, so
+            // the drain confirms that cut without a clock read or another event.
+            let (expected, final_bytes) = if mode == 0 {
+                (
+                    FileStoppedRecovery::AlreadyDrained {
+                        snapshot: admission_state,
+                        progress,
+                    },
+                    admission_bytes,
+                )
+            } else {
+                (
+                    FileStoppedRecovery::Advanced {
+                        snapshot: final_state,
+                        sweep,
+                    },
+                    final_bytes,
+                )
+            };
+            let mut clock_reads = 0;
+            let result = run
+                .finish_stopped_drain(request, || {
+                    clock_reads += 1;
+                    Ok(tick)
+                })
+                .unwrap();
+            assert_eq!(clock_reads, usize::from(mode != 0));
+            assert_eq!(result.stopped(), &expected);
             assert_eq!(root.bytes(), final_bytes);
             assert_eq!(result.stopped().progress().drained(), mode != 3);
             assert_eq!(

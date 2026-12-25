@@ -309,12 +309,14 @@ mod sockets {
             })
             .unwrap();
         for _ in 0..4096 {
-            session
+            // One I/O call reads and evaluates the request; its reply stays unsent.
+            let report = session
                 .drive(DriveBudget {
-                    write_bytes: 0,
+                    io_calls: 1,
                     ..DriveBudget::default()
                 })
                 .unwrap();
+            assert_eq!(report.progress.written_bytes, 0);
             if grant.remaining_queries() == 1 {
                 break;
             }
@@ -380,25 +382,37 @@ mod sockets {
                 DriveProgress::default()
             );
         }
-        // Conversely, capabilities never become a passing exact precheck.
-        let (socket, mut server) = UnixStream::pair().unwrap();
-        let policy = policy(&socket);
-        let mut client = PrecheckPeerClient::connect(socket, policy, ordinary(7), 0).unwrap();
-        server.write_all(&good).unwrap();
-        server.shutdown(std::net::Shutdown::Write).unwrap();
-        for _ in 0..4096 {
-            client.drive(DriveBudget::default()).unwrap();
-            if client.status().closed() {
-                break;
+        // Conversely, capabilities never become a passing exact precheck. A full
+        // document exceeds that reply's item limit before its schema is read; a
+        // short refusal reaches the schema check.
+        let refusal = PrecheckCapabilitiesResponse {
+            query: Some(7),
+            result: Err(PrecheckWireError::Capacity),
+        };
+        for (reply, expected) in [
+            (good, PrecheckResponseError::Capacity),
+            (
+                line(refusal.encode().unwrap()),
+                PrecheckResponseError::UnsupportedVersion,
+            ),
+        ] {
+            let (socket, mut server) = UnixStream::pair().unwrap();
+            let policy = policy(&socket);
+            let mut client = PrecheckPeerClient::connect(socket, policy, ordinary(7), 0).unwrap();
+            server.write_all(&reply).unwrap();
+            server.shutdown(std::net::Shutdown::Write).unwrap();
+            for _ in 0..4096 {
+                client.drive(DriveBudget::default()).unwrap();
+                if client.status().closed() {
+                    break;
+                }
             }
+            assert_eq!(
+                client.status().failure,
+                Some(PrecheckClientError::Response(expected))
+            );
+            assert!(client.take_response().is_none());
         }
-        assert_eq!(
-            client.status().failure,
-            Some(PrecheckClientError::Response(
-                PrecheckResponseError::UnsupportedVersion
-            ))
-        );
-        assert!(client.take_response().is_none());
         drop(fixture);
     }
 }

@@ -537,13 +537,13 @@ fn owned_learned_predictor_receipt_uses_its_original_forecast_without_new_predic
         after_forecast.consistency.coverage_lost,
         forecast.consistency.coverage_lost
     );
-    assert_eq!(
+    assert!(
         supervisor
             .host()
             .unwrap()
             .learned_action_consistency_observation(1)
-            .unwrap(),
-        &observation
+            .unwrap()
+            .same_evidence(&observation)
     );
     let files = root.files();
     assert_eq!(receipt(port.clone().resolve(input)), acknowledged);

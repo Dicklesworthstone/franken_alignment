@@ -2,6 +2,7 @@
 //! Synthetic weights exercise custody/accounting; they do not qualify a model.
 use super::*;
 use crate::action::consequence::activation::{
+    CaptureProfile,
     consistency::{BinaryForecast, ErrorBudget, ForecastRegistration},
     monitor::learned::LearnedMonitorBudget,
     probe::learned::MAX_CHECKED_KV_BYTES,
@@ -472,12 +473,16 @@ fn ordinary_narrowing_requires_the_complete_unsampled_prompt_and_no_pending_step
 }
 
 fn predictor() -> FileConsistencyConfig {
-    let neutral = BinaryForecast::new(32_768, 32_768).unwrap();
     let (model, _, _) = recipe();
+    predictor_on(model.cache_profile().layers()[&1].values().profile())
+}
+
+fn predictor_on(profile: CaptureProfile) -> FileConsistencyConfig {
+    let neutral = BinaryForecast::new(32_768, 32_768).unwrap();
     FileConsistencyConfig::new(FileConsistencyParameters {
         probe_id: 91,
         probe_generation: 1,
-        profile: model.cache_profile().layers()[&1].values().profile(),
+        profile,
         weights: vec![1.0, 0.0],
         bias: 0.0,
         threshold: 0.0,
@@ -500,37 +505,73 @@ fn predictor() -> FileConsistencyConfig {
     .unwrap()
 }
 
+// Hosted and owned sources bind before the first token, so their owner never
+// holds a stream checkpoint of its own. Present a real ordinary owner's request:
+// admission must refuse the predictor itself, not a missing capture.
+fn predicted(
+    root: &Directory,
+    selection: usize,
+) -> (
+    FileOversight,
+    FileLearnedConfig,
+    FileLearnedStreamNarrowRequest,
+) {
+    let ordinary = Directory::new();
+    let (_, generation, request) = prepared(&ordinary);
+    let (mut host, _) = FileOversight::create_guarded_with_learned_generation_reserved(
+        root.store(),
+        delivery_profile(),
+        &guards(),
+        None,
+        generation.clone(),
+        RecoveryReserve::terminal(),
+    )
+    .unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+    if selection == 1 {
+        let (model, _, _) = recipe();
+        let hosted = predictor_on(model.residual_contract(1).unwrap().profile())
+            .with_hosted_residual(1)
+            .unwrap()
+            .with_pre_output_forecast()
+            .unwrap();
+        host.enable_action_consistency(host.revision(), hosted)
+            .unwrap();
+    } else {
+        let mut owned = FileLearnedConsistencyConfig::new(
+            predictor(),
+            1,
+            KvSide::Value,
+            LearnedMonitorBudget::default(),
+            LearnedMonitorBudget::default(),
+            MAX_CHECKED_KV_BYTES,
+        )
+        .unwrap()
+        .with_owned_generation()
+        .unwrap();
+        if selection == 3 {
+            owned = owned.with_pre_output_forecast().unwrap();
+        }
+        host.enable_learned_action_consistency(host.revision(), owned)
+            .unwrap();
+    }
+    step(&mut host);
+    (host, generation, request)
+}
+
 #[test]
 fn installed_raw_optional_and_legacy_owned_predictors_cannot_borrow_ordinary_admission() {
     for selection in 0..4 {
         let root = Directory::new();
-        let (mut host, generation, request) = prepared(&root);
-        if selection < 2 {
-            let raw = if selection == 0 {
-                predictor()
-            } else {
-                predictor().with_pre_output_forecast().unwrap()
-            };
-            host.enable_action_consistency(host.revision(), raw)
+        let (mut host, generation, request) = if selection == 0 {
+            // Only a supplied-frame predictor can follow a quiet capture.
+            let (mut host, generation, request) = prepared(&root);
+            host.enable_action_consistency(host.revision(), predictor())
                 .unwrap();
+            (host, generation, request)
         } else {
-            let mut owned = FileLearnedConsistencyConfig::new(
-                predictor(),
-                1,
-                KvSide::Value,
-                LearnedMonitorBudget::default(),
-                LearnedMonitorBudget::default(),
-                MAX_CHECKED_KV_BYTES,
-            )
-            .unwrap()
-            .with_owned_generation()
-            .unwrap();
-            if selection == 3 {
-                owned = owned.with_pre_output_forecast().unwrap();
-            }
-            host.enable_learned_action_consistency(host.revision(), owned)
-                .unwrap();
-        }
+            predicted(&root, selection)
+        };
         assert!(host.action_consistency_required());
         let request = FileLearnedStreamNarrowRequest::new(
             host.revision(),
@@ -552,17 +593,34 @@ fn installed_raw_optional_and_legacy_owned_predictors_cannot_borrow_ordinary_adm
         );
         assert_eq!(bytes(&root), canonical);
         drop(host);
-        assert!(
-            FileOversight::begin_open_guarded_anchored_with_learned_generation(
-                root.store(),
-                delivery_profile(),
-                &required,
-                &generation,
-                &anchor,
-            )
-            .is_err(),
-            "installed predictor {selection} cannot be omitted"
+        let opened = FileOversight::begin_open_guarded_anchored_with_learned_generation(
+            root.store(),
+            delivery_profile(),
+            &required,
+            &generation,
+            &anchor,
         );
+        if selection < 2 {
+            assert_eq!(
+                opened.err(),
+                Some(Error::Binding.into()),
+                "installed predictor {selection} cannot be omitted"
+            );
+        } else {
+            // An omitted owned recipe stays unbound, so replay itself refuses.
+            let mut run = opened.unwrap();
+            let total = run.progress().total_events;
+            assert_eq!(
+                run.advance(0, total).err(),
+                Some(Error::Incomplete.into()),
+                "installed predictor {selection} cannot be omitted"
+            );
+            assert_eq!(
+                run.progress().status,
+                FileLearnedRecoveryStatus::Failed(Error::Incomplete)
+            );
+            assert!(run.finish_narrowed_stream_checkpoint(&request).is_err());
+        }
         assert_eq!(bytes(&root), canonical);
     }
     let root = Directory::new();

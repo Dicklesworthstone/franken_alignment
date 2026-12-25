@@ -172,14 +172,31 @@ fn mediated_phases_preserve_original_native_outcomes_and_require_stopped_availab
             Event::Core(BaseEvent::StopProgress(tick)),
         ]);
         let mut oracle = Machine::new(&profile()).unwrap();
-        let mut sweep = None;
-        for event in &events {
-            if let Transition::StopProgressed(value) = oracle.apply(event).unwrap() {
-                sweep = Some(value);
-            }
+        let (drain, admitted) = events.split_last().unwrap();
+        for event in admitted {
+            oracle.apply(event).unwrap();
         }
-        let expected_state = oracle.snapshot(events.len());
-        let bytes = journal::encode(&profile(), live.host.store.identity(), &events).unwrap();
+        // With nothing dispatched the stop itself leaves nothing outstanding, so
+        // the drain confirms that cut without a clock read or another event.
+        let progress = oracle.broker.stop_progress().unwrap();
+        assert_eq!(progress.drained(), mode == 0);
+        let (expected_stop, written) = if mode == 0 {
+            let snapshot = oracle.snapshot(admitted.len());
+            (
+                FileStoppedRecovery::AlreadyDrained { snapshot, progress },
+                admitted,
+            )
+        } else {
+            let Transition::StopProgressed(sweep) = oracle.apply(drain).unwrap() else {
+                panic!("native drain");
+            };
+            let snapshot = oracle.snapshot(events.len());
+            (
+                FileStoppedRecovery::Advanced { snapshot, sweep },
+                events.as_slice(),
+            )
+        };
+        let bytes = journal::encode(&profile(), live.host.store.identity(), written).unwrap();
         drop(live);
         let mut run = begin(&root, &e, &anchor);
         ready(&mut run);
@@ -197,14 +214,15 @@ fn mediated_phases_preserve_original_native_outcomes_and_require_stopped_availab
         e.topology.available = false;
         let mut run = begin(&root, &e, admission.history_anchor());
         ready(&mut run);
-        let drained = run.finish_stopped_drain(request, || Ok(tick)).unwrap();
-        assert_eq!(
-            drained.stopped(),
-            &FileStoppedRecovery::Advanced {
-                snapshot: expected_state,
-                sweep: sweep.unwrap()
-            }
-        );
+        let mut clock_reads = 0;
+        let drained = run
+            .finish_stopped_drain(request, || {
+                clock_reads += 1;
+                Ok(tick)
+            })
+            .unwrap();
+        assert_eq!(clock_reads, usize::from(mode != 0));
+        assert_eq!(drained.stopped(), &expected_stop);
         assert_eq!(root.bytes(), bytes);
         assert_eq!(drained.stopped().progress().drained(), mode != 3);
         assert_eq!(

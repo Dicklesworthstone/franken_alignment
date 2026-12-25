@@ -298,8 +298,16 @@ fn loss_inside_publication_seals_nonexecution_but_only_reconciliation_refunds_th
     let report = session.step(None);
     assert_eq!(report.topology.len(), 1);
     assert!(report.topology[0].as_ref().unwrap().refusal.is_some());
-    assert!(report.result.observations.is_empty());
-    assert_eq!(session.policy.status().read_attempts, reads);
+    // First publication captures policy, then makes the final topology check.
+    assert_eq!(
+        report.result.observations,
+        vec![Ok(EvidenceIdentity {
+            source: 501,
+            generation: 1,
+            scope: profile().delivery.scope,
+        })]
+    );
+    assert_eq!(session.policy.status().read_attempts, reads + 1);
     assert!(
         matches!(report.result.result.unwrap(), FileDriverEvent::PublicationChecked { publication, .. }
         if matches!(publication.outcome, EndpointOutcome::NotExecuted { .. }))
@@ -369,7 +377,7 @@ fn valid_topology_does_not_replace_missing_policy_and_post_capture_expiry_still_
 }
 
 #[test]
-fn source_check_storage_failure_never_reaches_policy_or_publication_at_any_original_barrier() {
+fn source_check_storage_failure_never_reaches_publication_at_any_original_barrier() {
     for barrier in [
         JournalIo::Stage,
         JournalIo::Write,
@@ -393,8 +401,16 @@ fn source_check_storage_failure_never_reaches_policy_or_publication_at_any_origi
         let report = session.step(None);
         assert_eq!(report.topology.len(), 1);
         assert!(report.topology[0].is_err());
-        assert!(report.result.observations.is_empty());
-        assert_eq!(session.policy.status().read_attempts, reads);
+        // First publication captures policy, then makes the final topology check.
+        assert_eq!(
+            report.result.observations,
+            vec![Ok(EvidenceIdentity {
+                source: 501,
+                generation: 1,
+                scope: profile().delivery.scope,
+            })]
+        );
+        assert_eq!(session.policy.status().read_attempts, reads + 1);
         assert!(matches!(
             report.result.result.unwrap(),
             FileDriverEvent::PublicationUnknown { .. }
@@ -430,7 +446,7 @@ fn operation_ids_continue_the_same_custodian_and_never_wrap_into_a_stale_success
         [Err(JournalError::Contract(Error::Overflow))]
     ));
     assert_eq!(session.topology.work(), work);
-    assert_eq!(session.policy.status().read_attempts, reads);
+    assert_eq!(session.policy.status().read_attempts, reads + 1);
     assert!(matches!(
         report.result.result.unwrap(),
         FileDriverEvent::PublicationUnknown { .. }

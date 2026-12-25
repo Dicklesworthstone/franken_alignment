@@ -111,7 +111,7 @@ fn forecast(host: &mut FileOversight, observer: &FileConsistencyObserver, attemp
         .unwrap();
 }
 
-fn crossing(host: &mut FileOversight) {
+fn crossing(host: &mut FileOversight, terminal: bool) {
     let spec = ActionSpec {
         version: VERSION,
         scope: forecast_profile().delivery.scope,
@@ -122,11 +122,19 @@ fn crossing(host: &mut FileOversight) {
         deadline: ElapsedTick(100),
         units: 16,
     };
-    assert!(
-        host.propose_consistent(host.revision(), 2, spec, snapshot())
-            .unwrap()
-            .is_err()
-    );
+    let result = host
+        .propose_consistent(host.revision(), 2, spec, snapshot())
+        .unwrap();
+    let stages = host.inspect().control.ledger.stages;
+    if terminal {
+        assert_eq!(result, Err(Error::WrongState));
+        assert!(!stages.contains_key(&2));
+    } else {
+        // Without a terminal stop a crossing holds effects, not admission. The
+        // proposal only awaits review; review and dispatch both refuse it.
+        assert!(result.is_ok());
+        assert_eq!(stages[&2], ActionState::Reviewing);
+    }
 }
 
 fn read(root: &Root, anchor: Option<&FileHistoryAnchor>) -> FileSituation {
@@ -260,7 +268,7 @@ fn threshold_and_coverage_remain_distinct_and_local_stop_does_not_settle_dispatc
         dispatch(&mut host, &reviewer, 1);
         assert_eq!(host.inspect().control.ledger.charged, 16);
         forecast(&mut host, &observer, 2);
-        crossing(&mut host);
+        crossing(&mut host, terminal);
         let (result, _) = page(&read(&root, None), None, 1);
         let observed = result.forecast.as_ref().unwrap();
         assert_eq!(

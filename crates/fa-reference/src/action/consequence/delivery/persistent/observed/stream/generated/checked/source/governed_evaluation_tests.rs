@@ -184,6 +184,13 @@ fn real_native_publications_policy_changes_and_delayed_labels_survive_the_same_r
         let captured = host
             .refresh_file_source(host.revision(), &mut source, ElapsedTick(1))
             .unwrap();
+        // Recovery leaves generation paused; a fresh source does not resume it.
+        host.resume_decoder(
+            host.revision(),
+            numerical.actor_revision,
+            numerical.position,
+        )
+        .unwrap();
         let command = host
             .prepare_decoder_text_continuation(91, 8, request(b"ab", 2))
             .unwrap();

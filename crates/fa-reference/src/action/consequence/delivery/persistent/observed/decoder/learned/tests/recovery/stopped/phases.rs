@@ -93,6 +93,8 @@ fn learned_phases_preserve_numerics_and_match_original_terminal_bytes_for_all_li
         }
         let expected_stop = journal::encode(&p, host.store.identity(), &events).unwrap();
         let stopped_snapshot = oracle.snapshot(events.len());
+        let progress = oracle.broker.stop_progress().unwrap();
+        assert_eq!(progress.drained(), mode == 0);
         let tick = ElapsedTick(if mode == 3 { 2000 } else { 3 });
         let event = Event::Core(BaseEvent::StopProgress(tick));
         let Transition::StopProgressed(sweep) = oracle.apply(&event).unwrap() else {
@@ -112,16 +114,34 @@ fn learned_phases_preserve_numerics_and_match_original_terminal_bytes_for_all_li
             stopped.progress().charged_units,
             if mode > 0 { 16 } else { 0 }
         );
+        // With nothing dispatched the stop itself leaves nothing outstanding, so
+        // the drain confirms that cut without a clock read or another event.
+        let (expected, expected_drain) = if mode == 0 {
+            (
+                FileStoppedRecovery::AlreadyDrained {
+                    snapshot: stopped_snapshot,
+                    progress,
+                },
+                expected_stop,
+            )
+        } else {
+            (
+                FileStoppedRecovery::Advanced {
+                    snapshot: final_snapshot,
+                    sweep,
+                },
+                expected_drain,
+            )
+        };
+        let mut clock_reads = 0;
         let drained = open(&root, &p, &config)
-            .finish_stopped_drain(stop, || Ok(tick))
+            .finish_stopped_drain(stop, || {
+                clock_reads += 1;
+                Ok(tick)
+            })
             .unwrap();
-        assert_eq!(
-            drained.stopped(),
-            &FileStoppedRecovery::Advanced {
-                snapshot: final_snapshot,
-                sweep
-            }
-        );
+        assert_eq!(clock_reads, usize::from(mode != 0));
+        assert_eq!(drained.stopped(), &expected);
         assert_eq!(bytes(&root), expected_drain);
         assert_eq!(drained.stopped().progress().drained(), mode != 3);
         assert_eq!(

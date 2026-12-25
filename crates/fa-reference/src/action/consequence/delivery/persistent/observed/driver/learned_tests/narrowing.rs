@@ -122,23 +122,16 @@ fn refined_original_review_continues_repeated_restrictions_and_publishes_with_fr
             .unwrap();
         let old_human = approve_current(&mut driver, &reviewer, 1001);
         if reserve {
-            let mut captures = 0;
+            // Refuse the second key, not the evidence: a failed capture
+            // withdraws the reviewed input, and withdrawn input cannot continue.
+            let other = Directory::new();
+            let (_, _, mut foreign, foreign_reviewer) = setup(&other, 1);
+            complete(&mut foreign);
+            let wrong = approve_current(&mut foreign, &foreign_reviewer, 1001);
             assert!(matches!(
-                driver.step_with_learned_evidence(
-                    || ElapsedTick(1),
-                    || {
-                        captures += 1;
-                        if captures == 1 {
-                            Ok(snapshot())
-                        } else {
-                            Err(Error::Incomplete)
-                        }
-                    },
-                    Some(&old_human)
-                ),
-                Err(JournalError::Contract(Error::Incomplete))
+                progress(&mut driver, Some(&wrong)),
+                Err(JournalError::Contract(Error::Binding))
             ));
-            assert_eq!(captures, 2);
         }
         let first = retain(&mut driver, 501);
         assert_eq!(first.change().refunded_units, 0);

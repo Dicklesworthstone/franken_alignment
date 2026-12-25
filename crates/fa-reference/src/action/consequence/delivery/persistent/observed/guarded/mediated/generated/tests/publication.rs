@@ -184,6 +184,30 @@ fn observations(revision: u64, keys: &[u64]) -> FilePublicationInputs {
     )
 }
 
+/// Checked publication refuses authorization until the exact original
+/// observations are bound to the reviewed attempt.
+pub(super) fn bind_original(host: &mut FileOversight, attempt: u64) {
+    let original = observations(1, &[0]);
+    host.bind_publication_evidence(
+        host.revision(),
+        attempt,
+        FilePublicationEvidence::new(
+            original.clone(),
+            vec![
+                WitnessRequest::ExactValue {
+                    key: 0,
+                    role: QueryRole::Subject,
+                },
+                WitnessRequest::AbsentKey { key: 1 },
+            ],
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    host.record_publication_inputs(host.revision(), attempt, 0, Some(original))
+        .unwrap();
+}
+
 fn refresh_feed(host: &mut FileOversight, root: &Directory) {
     let path = root.store().parent().unwrap().join("publication-feed.bin");
     let heartbeat = PublicationHeartbeat {
@@ -238,25 +262,7 @@ fn dispatch(
     let intent = command(&host, 7, request(b"ab", 2));
     host.generate_decoder_text(host.revision(), intent).unwrap();
     let attempt = submit(&mut host, captured.snapshot().clone());
-    let original = observations(1, &[0]);
-    host.bind_publication_evidence(
-        host.revision(),
-        attempt,
-        FilePublicationEvidence::new(
-            original.clone(),
-            vec![
-                WitnessRequest::ExactValue {
-                    key: 0,
-                    role: QueryRole::Subject,
-                },
-                WitnessRequest::AbsentKey { key: 1 },
-            ],
-        )
-        .unwrap(),
-    )
-    .unwrap();
-    host.record_publication_inputs(host.revision(), attempt, 0, Some(original))
-        .unwrap();
+    bind_original(&mut host, attempt);
     let keys = review(&mut host, &roles.oversight.human, &captured, attempt);
     host.dispatch(
         host.revision(),

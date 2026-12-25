@@ -75,7 +75,7 @@ impl FileNativeSidecarSequence {
         // original generation/audience cut. Derive its exact current action.
         let action = self.input.action();
         let frame = ReleaseFrame::decode(&action.spec().payload)?;
-        let current = host.machine.broker.learned_stream_spec(
+        let mut current = host.machine.broker.learned_stream_spec(
             if frame.is_finish() {
                 Release::Finish
             } else {
@@ -83,6 +83,12 @@ impl FileNativeSidecarSequence {
             },
             action.spec().deadline,
         )?;
+        // The stream builder carries no witnesses; the original proposal froze
+        // the policy's complete set into this action. Callers compare that
+        // whole action and Begin re-evaluates it, so only the cut is derived.
+        current
+            .required_witnesses
+            .clone_from(&action.spec().required_witnesses);
         if &current != action.spec() {
             return Err(Error::Stale.into());
         }

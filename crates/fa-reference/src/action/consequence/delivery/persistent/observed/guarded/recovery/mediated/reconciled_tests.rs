@@ -214,7 +214,7 @@ fn all_native_dispositions_match_original_replay_bytes_and_outcomes_without_rese
                 assert_eq!(recovered.owner.inspect().executions, u64::from(mode == 2));
                 assert_eq!(
                     recovered.owner.inspect().control.ledger.charged,
-                    if mode == 2 { 16 } else { 0 }
+                    if mode > 0 { 16 } else { 0 }
                 );
                 assert!(!recovered.owner.mediation_snapshot().unwrap().available);
                 assert!(recovered.roles.consistency_observer.is_none());
@@ -365,10 +365,9 @@ fn every_reconciliation_storage_barrier_exposes_only_original_canonical_outcomes
             revision + if visible { 3 } else { 0 }
         );
         assert_eq!(disk.journal.executions, 0);
-        assert_eq!(
-            disk.journal.control.ledger.charged,
-            if visible { 0 } else { 16 }
-        );
+        // No receipt exists before the execution deadline, so the reconciled
+        // history still carries the complete charge on either side of the write.
+        assert_eq!(disk.journal.control.ledger.charged, 16);
         if !visible {
             assert_eq!(root.bytes(), before);
         }
@@ -376,6 +375,6 @@ fn every_reconciliation_storage_barrier_exposes_only_original_canonical_outcomes
         ready(&mut retry, 1);
         let recovered = retry.finish_reconciled(|| ElapsedTick(3)).unwrap();
         assert_eq!(recovered.owner.inspect().executions, 0);
-        assert_eq!(recovered.owner.inspect().control.ledger.charged, 0);
+        assert_eq!(recovered.owner.inspect().control.ledger.charged, 16);
     }
 }

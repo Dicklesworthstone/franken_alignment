@@ -1,7 +1,7 @@
 //! Original learned inference, exact predictor, durable request book and two keys.
 //! Synthetic models and registration probabilities are controls, not calibration.
 use crate::action::consequence::activation::consistency::{
-    BinaryForecast, ErrorBudget, ForecastRegistration,
+    BinaryForecast, ErrorBudget, ForecastRegistration, LikelihoodEvidence,
 };
 use crate::action::consequence::activation::tensor::kv::decoder::sampling::monitored::GenerationEvent;
 use crate::action::consequence::delivery::persistent::observed::decoder::learned::{
@@ -65,6 +65,29 @@ fn forecast(role: &FileConsistencyObserver, host: &mut FileOversight, attempt: u
     role.forecast_hosted_action(host, revision, attempt, n.actor_revision)
         .unwrap()
         .unwrap()
+}
+
+fn survives(
+    root: &Directory,
+    host: FileOversight,
+    config: &FileLearnedConfig,
+    evidence: &LikelihoodEvidence,
+) {
+    let replayed = read_machine(&host, config);
+    assert_eq!(
+        &replayed
+            .consistency_snapshot(host.revision())
+            .unwrap()
+            .evidence,
+        evidence
+    );
+    drop(host);
+    let (host, _) =
+        FileOversight::open_with_learned_generation(root.store(), profile(), config).unwrap();
+    assert_eq!(
+        &host.action_consistency_snapshot().unwrap().evidence,
+        evidence
+    );
 }
 
 #[test]
@@ -310,8 +333,15 @@ fn actual_likelihood_crossing_holds_the_effect_and_survives_reconstruction() {
             evidence.numerator_words(),
             evidence.denominator_words()
         );
-        // Recording the proposed category is not effect authorization. The
-        // original contract gates permitting review and authorization instead.
+        if crossing {
+            // The sample is retained, but a decoder binds no proposal to a
+            // crossed forecast, so nothing exists to review or authorize.
+            assert_eq!(result, Err(Error::Incomplete));
+            assert!(host.inspect().control.ledger.stages.is_empty());
+            assert_eq!(host.inspect().executions, 0);
+            survives(&root, host, &config, &evidence);
+            continue;
+        }
         let action = result.unwrap();
         let contracts = profile().committee;
         let helper = &contracts.members()["reviewer"];
@@ -386,66 +416,41 @@ fn actual_likelihood_crossing_holds_the_effect_and_survives_reconstruction() {
         let reviewed = host
             .finish_review(host.revision(), 101, Some(&inputs), snapshot())
             .unwrap();
-        if crossing {
-            assert!(matches!(reviewed, Err(Error::Incomplete)));
-            let bytes = disk(&host);
-            assert!(matches!(
-                host.authorize(host.revision(), 1, &inputs, snapshot()),
-                Err(JournalError::Contract(Error::Incomplete))
-            ));
-            assert_eq!(disk(&host), bytes);
-            assert_eq!(host.inspect().executions, 0);
-        } else {
-            reviewed.unwrap();
-            let automatic = host
-                .authorize(host.revision(), 1, &inputs, snapshot())
-                .unwrap();
-            let request = host
-                .request_human_approval(host.revision(), 1001, 1, &inputs, ElapsedTick(10))
-                .unwrap();
-            let revision = host.revision();
-            let human = reviewer.approve(&mut host, revision, &request).unwrap();
-            host.dispatch(
+        reviewed.unwrap();
+        let automatic = host
+            .authorize(host.revision(), 1, &inputs, snapshot())
+            .unwrap();
+        let request = host
+            .request_human_approval(host.revision(), 1001, 1, &inputs, ElapsedTick(10))
+            .unwrap();
+        let revision = host.revision();
+        let human = reviewer.approve(&mut host, revision, &request).unwrap();
+        host.dispatch(
+            host.revision(),
+            &automatic,
+            &human,
+            &action,
+            &inputs,
+            snapshot(),
+        )
+        .unwrap();
+        let result = host
+            .publish_checked(
                 host.revision(),
-                &automatic,
-                &human,
-                &action,
-                &inputs,
+                1,
+                Some(&inputs),
                 snapshot(),
+                ElapsedTick(2),
             )
             .unwrap();
-            let result = host
-                .publish_checked(
-                    host.revision(),
-                    1,
-                    Some(&inputs),
-                    snapshot(),
-                    ElapsedTick(2),
-                )
-                .unwrap();
-            assert_eq!(
-                result.outcome,
-                EndpointOutcome::Executed {
-                    resulting_version: 2
-                }
-            );
-            assert_eq!(host.inspect().executions, 1);
-        }
-        let replayed = read_machine(&host, &config);
         assert_eq!(
-            replayed
-                .consistency_snapshot(host.revision())
-                .unwrap()
-                .evidence,
-            evidence
+            result.outcome,
+            EndpointOutcome::Executed {
+                resulting_version: 2
+            }
         );
-        drop(host);
-        let (host, _) =
-            FileOversight::open_with_learned_generation(root.store(), profile(), &config).unwrap();
-        assert_eq!(
-            host.action_consistency_snapshot().unwrap().evidence,
-            evidence
-        );
+        assert_eq!(host.inspect().executions, 1);
+        survives(&root, host, &config, &evidence);
     }
 }
 

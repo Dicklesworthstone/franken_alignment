@@ -39,7 +39,7 @@ pub fn review_peer(profile: &PeerProfile, request: u64) -> Result<(), String> {
     let client = profile.connect_client(request)?;
     review_client(client, request, profile.runtime_ms, profile.poll_ms)
 }
-fn terminal() -> Result<(), String> {
+pub fn terminal() -> Result<(), String> {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         Err("review requires an interactive input and output terminal; no command-line default approval exists".into())
     } else {

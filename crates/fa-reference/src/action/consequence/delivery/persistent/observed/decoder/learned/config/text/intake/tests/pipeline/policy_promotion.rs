@@ -111,6 +111,15 @@ fn prepared(root: &Directory, unknown: bool, denied: bool, next: Policy) -> Case
         ));
         port.cancel(&ticket).unwrap();
         assert!(matches!(port.poll(&ticket), Knowledge::Unknown { .. }));
+        // The actor already sees Unknown while the ledger still says
+        // Dispatching. An original status query records the native stage.
+        let mut host = run.supervisor_mut().host_mut().unwrap();
+        let revision = host.revision();
+        host.reconcile(revision, attempt).unwrap();
+        assert_eq!(
+            host.inspect().control.ledger.stages[&attempt],
+            ActionState::Unknown
+        );
     } else {
         let mut host = run.supervisor_mut().host_mut().unwrap();
         let inputs = host

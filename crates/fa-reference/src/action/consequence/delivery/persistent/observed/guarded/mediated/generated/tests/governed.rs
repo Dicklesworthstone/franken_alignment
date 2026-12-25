@@ -11,6 +11,7 @@ use crate::action::consequence::delivery::persistent::observed::{
 };
 use crate::action::consequence::oversight::{
     credibility::{Assessment, Fraction, GroundTruth},
+    decoder_host::HostedDecoderInspection,
     joint_credibility::{JointPromotionPolicy, JointReplayBudget},
 };
 
@@ -221,6 +222,62 @@ fn campaign(host: &mut FileOversight, id: u64, generation: u64) -> FilePolicyCam
         .unwrap()
 }
 
+/// Recovery leaves both the topology and generation unavailable. Certify the
+/// next graph, resume explicitly and propose one more genuine native message.
+fn next_message(
+    host: &mut FileOversight,
+    roles: &FileMediatedRoles,
+    numerical: &HostedDecoderInspection,
+    captured: &EvidenceSnapshot,
+) -> u64 {
+    let update = FileMediationUpdate {
+        operation: 11,
+        expected_generation: 1,
+        expected_authority_epoch: host.inspect().control.ledger.epoch,
+        next: Some(graph(2)),
+    };
+    let revision = host.revision();
+    roles
+        .topology_observer
+        .update(host, revision, &update)
+        .unwrap();
+    certify(host, &roles.topology_observer, graph(2));
+    host.resume_decoder(
+        host.revision(),
+        numerical.actor_revision,
+        numerical.position,
+    )
+    .unwrap();
+    let command = host
+        .prepare_decoder_text_continuation(91, 8, request(b"ab", 2))
+        .unwrap();
+    host.begin_decoder_text_continuation(host.revision(), 91, command)
+        .unwrap();
+    while host.decoder_text_progress(8).unwrap().finish().is_none() {
+        let step = host.decoder_text_progress(8).unwrap().generation_revision();
+        host.advance_decoder_text(host.revision(), 8, step).unwrap();
+    }
+    let input = FileTextMessageRequest {
+        request: 92,
+        generation: 8,
+        generation_revision: host
+            .decoder_generation_progress(8)
+            .unwrap()
+            .generation_revision(),
+        target: host.inspect().target,
+        policy_epoch: host.inspect().control.ledger.epoch,
+        deadline: ElapsedTick(100),
+    };
+    let status = host
+        .submit_decoder_text_message(host.revision(), input, captured.snapshot().clone())
+        .unwrap();
+    let FileRequestDisposition::Admitted { attempt, stage } = status.disposition else {
+        panic!("the second native message was not admitted")
+    };
+    assert_eq!(stage, ActionState::Reviewing);
+    attempt
+}
+
 #[test]
 fn native_campaigns_topology_and_delayed_labels_survive_the_same_single_fence() {
     for checked in [false, true] {
@@ -237,6 +294,9 @@ fn native_campaigns_topology_and_delayed_labels_survive_the_same_single_fence() 
             let intent = command(&host, 7, request(b"ab", 2));
             host.generate_decoder_text(host.revision(), intent).unwrap();
             let attempt = submit(&mut host, captured.snapshot().clone());
+            if checked {
+                publication::bind_original(&mut host, attempt);
+            }
             let keys = review(&mut host, &roles.oversight.human, &captured, attempt);
             host.dispatch(
                 host.revision(),
@@ -349,7 +409,8 @@ fn native_campaigns_topology_and_delayed_labels_survive_the_same_single_fence() 
                     Err(Error::Binding.into())
                 );
             }
-            host.refresh_file_source(host.revision(), &mut source(&root), ElapsedTick(2))
+            let captured = host
+                .refresh_file_source(host.revision(), &mut source(&root), ElapsedTick(2))
                 .unwrap();
             if let Some(evaluator) = fresh.evaluator.as_ref() {
                 let ticket = evaluator.evaluation_case(&host, 100).unwrap();
@@ -375,7 +436,27 @@ fn native_campaigns_topology_and_delayed_labels_survive_the_same_single_fence() 
                     "a delayed label cannot publish"
                 );
             }
+            // A campaign replays proposals made under the current policy and
+            // refuses an empty corpus. Nothing has run under policy 2 yet.
+            let control = host.inspect().control;
+            assert_eq!(
+                host.request_policy_campaign(
+                    host.revision(),
+                    &PolicyUpdate::new(
+                        702,
+                        control.sequence,
+                        control.ledger.epoch,
+                        Policy::new(3, vec![Predicate::PayloadAtMost(1024)]).unwrap(),
+                    )
+                    .unwrap(),
+                )
+                .err(),
+                Some(Error::Incomplete.into())
+            );
+            let second = next_message(&mut host, &fresh, &numerical, &captured);
+            let numerical = host.decoder_inspection().unwrap().numerical;
             let review = campaign(&mut host, 702, 3);
+            assert_eq!(review.report().cases().len(), 1);
             let revision = host.revision();
             let permit = fresh
                 .oversight
@@ -387,6 +468,11 @@ fn native_campaigns_topology_and_delayed_labels_survive_the_same_single_fence() 
             host.promote_policy_campaign(host.revision(), &permit)
                 .unwrap();
             assert_eq!(host.current_policy().unwrap().generation(), 3);
+            assert_eq!(
+                host.inspect().control.ledger.stages[&second],
+                ActionState::Cancelled,
+                "a promotion withdraws work reviewed under the old policy"
+            );
             assert_eq!(host.decoder_inspection().unwrap().numerical, numerical);
             assert_eq!(host.inspect().control.ledger.charged, charged);
             assert_eq!(host.inspect().executions, 1);
@@ -474,6 +560,9 @@ fn campaign_promotion_withdraws_preexisting_native_review_and_topology_authority
         let intent = command(&host, 7, request(b"ab", 2));
         host.generate_decoder_text(host.revision(), intent).unwrap();
         let attempt = submit(&mut host, captured.snapshot().clone());
+        if checked {
+            publication::bind_original(&mut host, attempt);
+        }
         let keys = review(&mut host, &roles.oversight.human, &captured, attempt);
         let numerical = host.decoder_inspection().unwrap().numerical;
         let charged = host.inspect().control.ledger.charged;

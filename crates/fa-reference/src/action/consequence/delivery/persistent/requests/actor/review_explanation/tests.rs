@@ -204,7 +204,8 @@ fn replayable_continue_keeps_real_application_success_and_stale_refusal_distinct
                 explained.application().unwrap().consequence,
                 Consequence::Continue
             );
-            assert_eq!(before.control.ledger.reserved, 8);
+            // Continue mints no permit; only authorization reserves units.
+            assert_eq!(before.control.ledger.reserved, 0);
         }
         assert_eq!(
             explained.completed_state(),
