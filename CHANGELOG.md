@@ -15,6 +15,18 @@ Give `reconcile-receipts` its Rust name, put `compare-learned-prompt` on the sys
 map and add playbook steps for six verbs that had none. The system-map check now
 reports a registered verb that no layer offers.
 
+Let a review round that was reserved in advance open under a policy that reads a
+fact. The check before such a round compared the admitted action with one rebuilt
+without its recorded facts, so every such round was refused as out of date. A fact
+that has changed since the review still refuses it.
+
+Correct the `fa-reference` tests that failed when they first ran. Among them were
+payloads longer than the units they paid for, a key used after a later decision,
+and a refusal expected one step before the contract makes it. Where a test had
+expected the wrong rule, it now checks the refusal and a permitted case beside it.
+Test directories on macOS are named by their real path, because the stores record
+that path and refuse an alias of it.
+
 ## 2026-12-14 · Resume resident native publication through original stream reset
 
 Add explicit resident `--after-stream-reset` admission with matching native
