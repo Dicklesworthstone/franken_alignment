@@ -15,7 +15,6 @@ mod numerical;
 #[path = "learned_file_convene/fixture.rs"]
 mod ordinary;
 
-use fa_reference::Snapshot;
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::activation::probe::LinearProbe;
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
@@ -65,7 +64,8 @@ use fa_reference::action::consequence::oversight::{
     },
 };
 use fa_reference::action::{ActionState, ElapsedTick};
-use fixture::{Case, Mode, PredictorProof};
+use fa_reference::{Error, Snapshot};
+use fixture::{Case, Mode, PredictorProof, Submitted};
 use ordinary::{blocked, command, receipt};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -78,7 +78,7 @@ fn required_predictors_reuse_the_exact_settled_message_or_finish_observation_and
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
             for finish in [false, true] {
-                let (mut case, port, grant) = Case::held(owned, mode, finish, false, &[b"allow"]);
+                let (mut case, port, grant) = Case::held(owned, mode, finish, &[b"allow"]);
                 let proof = PredictorProof::capture(&case);
                 assert_eq!(
                     proof.evidence.evidence.samples(),
@@ -180,7 +180,7 @@ fn required_predictors_reuse_the_exact_settled_message_or_finish_observation_and
 fn a_fresh_native_continue_cannot_replace_human_rejection_of_predictive_finish() {
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
-            let (mut case, port, _grant) = Case::held(owned, mode, true, false, &[b"allow"]);
+            let (mut case, port, _grant) = Case::held(owned, mode, true, &[b"allow"]);
             let proof = PredictorProof::capture(&case);
             let (numerical, stream, ledger) = {
                 let host = case.run.supervisor().host().unwrap();
@@ -232,7 +232,7 @@ fn a_fresh_native_continue_cannot_replace_human_rejection_of_predictive_finish()
 fn settled_observation_outlives_pending_forecast_ttl_without_reforecast_or_new_work() {
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
-            let (mut case, port, _grant) = Case::held(owned, mode, false, false, &[b"allow"]);
+            let (mut case, port, _grant) = Case::held(owned, mode, false, &[b"allow"]);
             let proof = PredictorProof::capture(&case);
             receipt(&port, command(&port, NEXT_ROUND));
             let ticket = case.run.take_pending_convene().unwrap().unwrap();
@@ -253,7 +253,7 @@ fn coverage_loss_stop_cancel_or_stale_input_revoke_taken_tickets_before_acquisit
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
             for change in 0..4 {
-                let (mut case, port, grant) = Case::held(owned, mode, false, false, &[b"allow"]);
+                let (mut case, port, grant) = Case::held(owned, mode, false, &[b"allow"]);
                 let selected = command(&port, NEXT_ROUND);
                 receipt(&port, selected);
                 let ticket = case.run.take_pending_convene().unwrap().unwrap();
@@ -335,30 +335,69 @@ fn coverage_loss_stop_cancel_or_stale_input_revoke_taken_tickets_before_acquisit
     }
 }
 
+/// An installed decoder binds no generated output to a crossed forecast, so the
+/// message that causes the crossing is refused before any helper is asked. The
+/// other half is `required_predictors_reuse_the_exact_settled_message...`: the
+/// same recipe without a crossing is admitted, held and convened.
 #[test]
-fn actually_crossed_predictors_cannot_offer_or_convene_a_retained_native_hold() {
+fn a_message_that_crosses_its_forecast_is_refused_before_a_native_hold_can_exist() {
     for owned in [false, true] {
-        for mode in [Mode::Fixed, Mode::Reserved] {
-            let (case, port, grant) = Case::held(owned, mode, false, true, &[b"allow"]);
-            let proof = PredictorProof::capture(&case);
-            assert_eq!(proof.evidence.evidence.samples(), 1);
-            assert!(proof.evidence.evidence.crossed());
-            let image = case.image();
-            let reads = case.source.status();
-            let progress = case.run.progress();
-            blocked(&port, NEXT_ROUND);
-            assert!(case.run.held_successor_round().is_none());
-            assert!(!case.run.has_reserved_successor());
-            assert!(case.run.take_pending_convene().unwrap().is_none());
+        for crossing in [false, true] {
+            let submitted = Submitted::new(owned, crossing, false);
+            let supervisor = submitted.driver.supervisor();
+            let (port, grant) = supervisor.convene_port(32, 4).unwrap();
+            let image = || std::fs::read(submitted.root.store().join("delivery.bin")).unwrap();
+            let before = image();
+            {
+                let host = supervisor.host().unwrap();
+                let evidence = host.action_consistency_snapshot().unwrap();
+                // The sample is kept either way: a refusal cannot hide it.
+                assert_eq!(evidence.evidence.samples(), 1);
+                assert_eq!(evidence.evidence.crossed(), crossing);
+                assert_eq!(evidence.pending_attempt, None);
+                assert!(!evidence.coverage_lost);
+                let disposition = host.request_status(REQUEST).unwrap().disposition;
+                if crossing {
+                    assert_eq!(
+                        disposition,
+                        FileRequestDisposition::NotAdmitted(Error::Incomplete)
+                    );
+                } else {
+                    assert!(matches!(
+                        disposition,
+                        FileRequestDisposition::Admitted {
+                            stage: ActionState::Reviewing,
+                            ..
+                        }
+                    ));
+                }
+                let state = host.inspect();
+                assert_eq!(state.executions, 0);
+                assert_eq!(state.control.ledger.charged, 0);
+                assert_eq!(state.control.ledger.reserved, 0);
+            }
+            if crossing {
+                assert!(matches!(
+                    port.next(REQUEST, NEXT_ROUND),
+                    Ok(Knowledge::Unknown { .. })
+                ));
+                assert!(matches!(
+                    submitted.actor.poll(&submitted.ticket),
+                    Knowledge::Known {
+                        value: ActorOutcome::NotAdmitted,
+                        ..
+                    }
+                ));
+            } else {
+                // Admitted, but nothing has been held yet, so nothing to convene.
+                blocked(&port, NEXT_ROUND);
+                assert!(matches!(
+                    submitted.actor.poll(&submitted.ticket),
+                    Knowledge::Pending { request: REQUEST }
+                ));
+            }
             assert_eq!(grant.remaining_operations(), 4);
-            assert_eq!(case.source.status(), reads);
-            assert_eq!(case.run.progress(), progress);
-            assert_eq!(case.image(), image);
-            assert_eq!(PredictorProof::capture(&case), proof);
-            assert_eq!(
-                case.run.supervisor().host().unwrap().inspect().executions,
-                0
-            );
+            assert_eq!(image(), before);
         }
     }
 }
@@ -368,8 +407,7 @@ fn policy_capture_failure_retires_native_reserves_without_refreshing_predictive_
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
             for missing in [false, true] {
-                let (mut case, port, grant) =
-                    Case::held(owned, mode, false, false, &[b"allow", b"allow"]);
+                let (mut case, port, grant) = Case::held(owned, mode, false, &[b"allow", b"allow"]);
                 let proof = PredictorProof::capture(&case);
                 let progress = case.run.progress();
                 let selected = command(&port, NEXT_ROUND);
@@ -430,8 +468,7 @@ fn policy_capture_failure_retires_native_reserves_without_refreshing_predictive_
 fn a_clock_crossing_after_real_source_capture_cannot_begin_the_paid_predictive_successor() {
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
-            let (mut case, port, grant) =
-                Case::held(owned, mode, false, false, &[b"allow", b"allow"]);
+            let (mut case, port, grant) = Case::held(owned, mode, false, &[b"allow", b"allow"]);
             let proof = PredictorProof::capture(&case);
             let progress = case.run.progress();
             let selected = command(&port, NEXT_ROUND);
@@ -504,7 +541,7 @@ fn a_clock_crossing_after_real_source_capture_cannot_begin_the_paid_predictive_s
 fn an_overlarge_grant_cannot_create_a_third_predictive_native_roster_after_two_holds() {
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
-            let (mut case, port, grant) = Case::held(owned, mode, false, false, &[b"hold"]);
+            let (mut case, port, grant) = Case::held(owned, mode, false, &[b"hold"]);
             let proof = PredictorProof::capture(&case);
             let reservation = case.run.progress().reservation;
             receipt(&port, command(&port, NEXT_ROUND));

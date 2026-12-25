@@ -4,6 +4,7 @@ use fa_reference::action::consequence::activation::tensor::kv::decoder::DecoderL
 use fa_reference::action::consequence::delivery::persistent::observed::identity::{
     FileComputedIdentityObservation, FileLearnedIdentityInput,
 };
+use fa_reference::action::consequence::oversight::CommitteeInput;
 
 fn input(c: &FileIdentityChallenge) -> FileLearnedIdentityInput {
     FileLearnedIdentityInput {
@@ -58,10 +59,6 @@ fn computed_measurements_match_the_existing_stepped_engine_and_leave_installatio
     assert_eq!(outcome.work.measured_anchors, 2);
     assert!(host.identity_installation(1).unwrap().is_none());
     assert_eq!(host.identity_status().unwrap(), IdentityStatus::Missing);
-    assert!(
-        host.propose(host.revision(), 1, spec(&host), snapshot())
-            .is_err()
-    );
     let other = control_roles.identity_observer.as_ref().unwrap();
     let mut run = start(&mut control, other, 1);
     while control.identity_report(1).unwrap().outcome == IdentityOutcome::Collecting {
@@ -113,6 +110,98 @@ fn computed_measurements_match_the_existing_stepped_engine_and_leave_installatio
     );
 }
 
+/// One complete permitting round on the exact input, whatever the owner makes of it.
+fn congress(host: &mut FileOversight, view: &CommitteeInput) -> Result<(), Error> {
+    host.begin_review(
+        host.revision(),
+        1,
+        101,
+        [9; 32],
+        ReviewWindow {
+            commit_by: ElapsedTick(10),
+            reveal_by: ElapsedTick(15),
+        },
+        snapshot(),
+    )
+    .unwrap();
+    host.commit_review(
+        host.revision(),
+        101,
+        "reviewer",
+        commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap(),
+    )
+    .unwrap();
+    host.open_reveals(host.revision(), 101).unwrap();
+    host.reveal_review(
+        host.revision(),
+        101,
+        "reviewer",
+        Verdict::Allow,
+        b"salt".to_vec(),
+    )
+    .unwrap();
+    host.finish_review(host.revision(), 101, Some(view), snapshot())
+        .unwrap()
+        .map(|_| ())
+}
+
+/// A match is only a measurement until the owner installs it. The proposal and
+/// its review may start without one; the permitting result may not be applied.
+#[test]
+fn an_uninstalled_match_admits_a_proposal_but_never_applies_its_permitting_review() {
+    for installed in [false, true] {
+        let root = Directory::new();
+        let (mut host, roles, _, _) = setup(&root, fixture::model(1.0));
+        step(&mut host);
+        step(&mut host);
+        let c = challenge(&mut host, 1);
+        let observer = roles.identity_observer.as_ref().unwrap();
+        let outcome = compute(&mut host, observer, &c, 1);
+        assert_eq!(
+            outcome.observation.measurement.unwrap().outcome,
+            IdentityOutcome::Matched
+        );
+        if installed {
+            install(&mut host, &c);
+        } else {
+            assert_eq!(host.identity_status().unwrap(), IdentityStatus::Missing);
+        }
+        let numerical = host.learned_generation_inspection().unwrap().numerical;
+        host.propose(host.revision(), 1, spec(&host), snapshot())
+            .unwrap();
+        let packet = host
+            .begin_learned_sidecar(
+                host.revision(),
+                1,
+                numerical.actor_revision,
+                LearnedSidecarRequest {
+                    identity: SidecarIdentity {
+                        object_id: 1001,
+                        generation: 1,
+                        transform_id: 7,
+                    },
+                    priority: Vec::new(),
+                    budget: SidecarCongressBudget::default(),
+                },
+            )
+            .unwrap();
+        let view = packet.packet.input();
+        let applied = congress(&mut host, view);
+        let key = host.authorize(host.revision(), 1, view, snapshot());
+        if installed {
+            assert_eq!(applied, Ok(()));
+            assert!(key.is_ok());
+            assert_eq!(host.inspect().control.ledger.reserved, 16);
+        } else {
+            assert_eq!(applied, Err(Error::Incomplete));
+            assert_eq!(key.err(), Some(Error::Incomplete.into()));
+            assert_eq!(host.inspect().control.ledger.reserved, 0);
+        }
+        assert_eq!(host.inspect().control.ledger.charged, 0);
+        assert_eq!(host.inspect().executions, 0);
+    }
+}
+
 #[test]
 fn computed_check_flows_through_both_original_keys_and_canonical_publication() {
     let root = Directory::new();
@@ -148,37 +237,7 @@ fn computed_check_flows_through_both_original_keys_and_canonical_publication() {
         host.authorize(host.revision(), 1, view, snapshot())
             .is_err()
     );
-    host.begin_review(
-        host.revision(),
-        1,
-        101,
-        [9; 32],
-        ReviewWindow {
-            commit_by: ElapsedTick(10),
-            reveal_by: ElapsedTick(15),
-        },
-        snapshot(),
-    )
-    .unwrap();
-    host.commit_review(
-        host.revision(),
-        101,
-        "reviewer",
-        commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap(),
-    )
-    .unwrap();
-    host.open_reveals(host.revision(), 101).unwrap();
-    host.reveal_review(
-        host.revision(),
-        101,
-        "reviewer",
-        Verdict::Allow,
-        b"salt".to_vec(),
-    )
-    .unwrap();
-    host.finish_review(host.revision(), 101, Some(view), snapshot())
-        .unwrap()
-        .unwrap();
+    congress(&mut host, view).unwrap();
     let automatic = host
         .authorize(host.revision(), 1, view, snapshot())
         .unwrap();
@@ -757,6 +816,26 @@ fn changed_actor_or_withdrawn_basis_refuses_before_clock_and_fresh_challenge_sti
         );
         assert_eq!(calls, 0);
         assert_eq!(root.bytes(), bytes);
+        if actor {
+            // The stale challenge still occupies the one collection slot until
+            // its owner withdraws it. A second challenge cannot displace it.
+            let control = host.inspect().control.sequence;
+            let current = host
+                .learned_generation_inspection()
+                .unwrap()
+                .numerical
+                .actor_revision;
+            let refused = host
+                .begin_identity_check(host.revision(), 2, control, current)
+                .unwrap();
+            assert_eq!(refused.err(), Some(Error::WrongState));
+            host.identity_unavailable(host.revision(), host.identity_basis().unwrap())
+                .unwrap();
+        }
+        assert_eq!(
+            host.identity_report(1).unwrap().outcome,
+            IdentityOutcome::Unavailable
+        );
         let fresh = challenge(&mut host, 2);
         assert_eq!(
             compute(&mut host, observer, &fresh, 1)

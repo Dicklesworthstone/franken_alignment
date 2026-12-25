@@ -172,11 +172,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 fn abstention_purchases_exact_residual_then_a_new_round_can_authorize_and_execute() {
     let (mut broker, mut endpoint, committee) = setup();
     let proposal = broker
-        .propose(
-            1,
-            action(&broker, b"sidecar publication"),
-            &host::snapshot(),
-        )
+        .propose(1, action(&broker, b"sidecar output"), &host::snapshot())
         .unwrap();
     let source = checked(ResidualRetention::All);
     let residual = source.residual_bytes(group()).unwrap().to_vec();
@@ -246,7 +242,7 @@ fn abstention_purchases_exact_residual_then_a_new_round_can_authorize_and_execut
     );
     broker.accept_receipt(endpoint_receipt).unwrap();
     assert_eq!(endpoint.execution_count(), 1);
-    assert_eq!(endpoint.payload(), b"sidecar publication");
+    assert_eq!(endpoint.payload(), b"sidecar output");
 }
 
 #[test]

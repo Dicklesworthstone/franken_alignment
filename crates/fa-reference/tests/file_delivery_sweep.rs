@@ -11,7 +11,7 @@ use fixture::*;
 fn recovered_batch_preserves_unknown_until_expiry_and_accepts_execution_without_resend() {
     let root = Directory::new();
     let mut host = create(&root);
-    dispatched(&mut host, 1, b"already published");
+    dispatched(&mut host, 1, b"published first");
     host.publish(host.revision(), 1).unwrap();
     dispatched(&mut host, 2, b"not published");
     assert_eq!(host.inspect().control.ledger.charged, 32);
@@ -64,7 +64,7 @@ fn recovered_batch_preserves_unknown_until_expiry_and_accepts_execution_without_
     assert_eq!(settled.control.ledger.available, 84);
     assert_eq!(settled.control.ledger.charged, 16);
     assert_eq!(settled.executions, 1);
-    assert_eq!(settled.payload, b"already published");
+    assert_eq!(settled.payload, b"published first");
     drop(host);
     let host = FileDelivery::open(root.store(), profile()).unwrap();
     assert_eq!(

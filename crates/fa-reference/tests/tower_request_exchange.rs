@@ -129,6 +129,8 @@ fn strict_framing_and_claimed_authority_are_redacted_before_any_reference_charge
             r#"{"since_seq":"18446744073709551616","max_events":"64"}"#,
             "null",
         ),
+        // A verification has to name the cut it checks.
+        document(tower.domain_address(), "verify", "null", "null"),
     ];
     for bytes in malformed
         .iter()
@@ -169,7 +171,13 @@ fn strict_framing_and_claimed_authority_are_redacted_before_any_reference_charge
     for unsupported in [
         good.replace("fa.tower_request/1", "fa.tower_request/999"),
         good.replace(r#""verb":"get""#, r#""verb":"invented-command""#),
-        document(&evidence(TENANT), "verify", "null", "null"),
+        // Complete, but no topology grant is mounted on this imported view.
+        document(
+            tower.domain_address(),
+            "verify",
+            r#"{"kind":"mediation_cut","expected":{"graph_generation":"1","inventory_generation":"1","authority_epoch":"1"},"enforcers":["2"]}"#,
+            "null",
+        ),
     ] {
         assert_eq!(
             tower

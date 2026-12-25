@@ -96,10 +96,13 @@ fn prepaid_round_opens_on_the_reviewed_policy_facts_and_refuses_a_changed_witnes
         assert_eq!(run.review().records()[&NEXT].started, !changed);
         assert_eq!(run.review().pending_convene_rosters(), 0);
         assert_eq!(run.review().polls(), polls);
-        let host = run.supervisor().host().unwrap();
-        assert_eq!(host.review_anchor(NEXT).is_ok(), !changed);
-        assert_eq!(host.inspect().executions, 0);
-        assert_eq!(host.inspect().control.ledger.reserved, 0);
+        {
+            // The port below needs the same controller, so end this borrow first.
+            let host = run.supervisor().host().unwrap();
+            assert_eq!(host.review_anchor(NEXT).is_ok(), !changed);
+            assert_eq!(host.inspect().executions, 0);
+            assert_eq!(host.inspect().control.ledger.reserved, 0);
+        }
         if changed {
             assert_eq!(report.result.err(), Some(Error::Stale.into()));
             assert_eq!(case.receipt(command).outcome(), FileConveneOutcome::Failed);

@@ -68,6 +68,9 @@ impl TopologyCheckpoint {
     /// native cut, with no live observer, source read, extra semantic replay,
     /// clock or authority. Use the cursor's with_checkpoint finalizer to admit
     /// this source selection BEFORE mutation; archive writes remain separate.
+    ///
+    /// `identity` is the store's resolved path, the one its journal retains. An
+    /// alias of it, such as macOS's `/var` for `/private/var`, is `Binding`.
     pub fn after_abandoned_history(
         &self,
         profile: &FileOversightProfile,

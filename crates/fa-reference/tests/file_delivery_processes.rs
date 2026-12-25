@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 const CHILD_TEST: &str = "file_delivery_process_child";
 const ROOT_ENV: &str = "FA_FILE_DELIVERY_PROCESS_ROOT";
 const MODE_ENV: &str = "FA_FILE_DELIVERY_PROCESS_MODE";
+/// At most the 16 units the fixture asks for: one unit per byte.
+const PAYLOAD: &[u8] = b"child published";
 struct ChildGuard(Child);
 impl Drop for ChildGuard {
     fn drop(&mut self) {
@@ -37,7 +39,7 @@ fn file_delivery_process_child() {
     let mode = std::env::var(MODE_ENV).unwrap();
     let mut host = FileDelivery::create(root.join("publication"), profile()).unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
-    let (action, permit) = approved(&mut host, 1, b"child publication");
+    let (action, permit) = approved(&mut host, 1, PAYLOAD);
     match mode.as_str() {
         "authorized" => {}
         "dispatched" => {
@@ -135,7 +137,7 @@ fn abrupt_owner_death_preserves_exact_liabilities_and_releases_the_kernel_lock()
                     }))
                 );
                 assert_eq!(recovered.inspect().control.ledger.charged, 16);
-                assert_eq!(recovered.inspect().payload, b"child publication");
+                assert_eq!(recovered.inspect().payload, PAYLOAD);
             }
             _ => unreachable!(),
         }

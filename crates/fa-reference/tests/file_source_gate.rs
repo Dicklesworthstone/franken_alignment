@@ -469,7 +469,7 @@ fn native_capture_exhaustion_is_persisted_and_cannot_be_reset_by_reopening_or_ne
         host.propose(
             host.revision(),
             1,
-            spec(&host, b"no allowance reset"),
+            spec(&host, b"no new allowance"),
             snapshot()
         )
         .is_err()

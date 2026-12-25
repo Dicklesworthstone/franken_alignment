@@ -300,8 +300,19 @@ fn launch(
     (attempt, run)
 }
 
-impl Case {
-    pub fn new(owned: bool, mode: Mode, finish: bool, crossing: bool, next: &[&[u8]]) -> Self {
+/// A real generated message handed in under its settled forecast, before review.
+pub struct Submitted {
+    pub root: legacy::Directory,
+    pub actor: FileLearnedTextStreamActorPort,
+    pub ticket: FileActorTicket<FileOversight>,
+    pub reviewer: FileHumanReviewer,
+    pub observer: FileConsistencyObserver,
+    pub driver: FileSupervisedDriver,
+    pub source: FileEvidenceSource,
+    pub path: PathBuf,
+}
+impl Submitted {
+    pub fn new(owned: bool, crossing: bool, finish: bool) -> Self {
         let root = legacy::Directory::new();
         let path = root.0.join("predictive-policy-evidence.json");
         ordinary::replace(&path, &ordinary::document(1, legacy::snapshot(), &[]));
@@ -341,7 +352,32 @@ impl Case {
         let ticket = actor
             .submit(request, LearnedTextRelease::Message, ElapsedTick(100))
             .unwrap();
-        let driver = FileSupervisedDriver::new(supervisor);
+        Self {
+            root,
+            actor,
+            ticket,
+            reviewer,
+            observer,
+            driver: FileSupervisedDriver::new(supervisor),
+            source,
+            path,
+        }
+    }
+}
+
+impl Case {
+    pub fn new(owned: bool, mode: Mode, finish: bool, next: &[&[u8]]) -> Self {
+        let Submitted {
+            root,
+            actor,
+            ticket,
+            reviewer,
+            observer,
+            driver,
+            source,
+            path,
+        } = Submitted::new(owned, false, finish);
+        let request = if finish { REQUEST - 1 } else { REQUEST };
         let spellings: Vec<&[u8]> = std::iter::once(b"hold".as_slice())
             .chain(next.iter().copied())
             .collect();
@@ -401,6 +437,13 @@ impl Case {
                 numerical
             );
         }
+        // Every submission spends its own policy snapshot. The message's was
+        // spent with it and cannot admit the Finish.
+        let supervisor = driver.supervisor_mut();
+        let revision = supervisor.host().unwrap().revision();
+        supervisor
+            .set_snapshot(revision, Some(legacy::snapshot()))
+            .unwrap();
         let ticket = actor
             .submit(REQUEST, LearnedTextRelease::Finish, ElapsedTick(100))
             .unwrap();
@@ -425,10 +468,9 @@ impl Case {
         owned: bool,
         mode: Mode,
         finish: bool,
-        crossing: bool,
         next: &[&[u8]],
     ) -> (Self, FileSupervisorConvenePort, FileSupervisorConveneGrant) {
-        let mut case = Self::new(owned, mode, finish, crossing, next);
+        let mut case = Self::new(owned, mode, finish, next);
         let (port, grant) = case.run.supervisor().convene_port(32, 4).unwrap();
         case.complete(Consequence::HoldEffect, ElapsedTick(1));
         (case, port, grant)

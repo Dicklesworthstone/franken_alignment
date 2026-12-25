@@ -105,7 +105,7 @@ fn reviewed_request(
     request: u64,
     verdict: Verdict,
 ) -> (u64, CommitteeInput) {
-    let spec = ordinary::spec(host, b"original accounted publication");
+    let spec = ordinary::spec(host, b"accounted output");
     let status = host
         .submit_request(host.revision(), request, spec, snapshot())
         .unwrap();

@@ -238,6 +238,8 @@ fn complete_grant_selection_reports_original_finite_limits_without_spending_any(
                     | Kind::CredibilityPromotion
                     | Kind::AndonWindow
                     | Kind::StreamReset
+                    // Granted by the supervised driver, which this owner lacks.
+                    | Kind::TopologyControl
             ) {
                 assert!(!entry(&response, kind).configured());
                 continue;

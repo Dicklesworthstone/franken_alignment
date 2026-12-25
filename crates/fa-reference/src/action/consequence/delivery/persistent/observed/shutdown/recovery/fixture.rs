@@ -31,7 +31,10 @@ impl Directory {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!(
+        // Stores retain their resolved path; macOS reaches temporary files
+        // through an alias, so resolve it before any path is compared.
+        let base = std::env::temp_dir().canonicalize().unwrap();
+        let path = base.join(format!(
             "fa-local-stop-recovery-{}-{stamp}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)

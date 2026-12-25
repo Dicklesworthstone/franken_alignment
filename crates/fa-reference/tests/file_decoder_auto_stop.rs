@@ -192,9 +192,8 @@ fn automatic_stop_preserves_executed_and_unknown_charges_until_original_endpoint
     forced(&mut host, 0);
     let first = ready(&mut host, &human, 1, b"published");
     dispatch(&mut host, &first);
-    let second = ready(&mut host, &human, 2, b"not published");
-    dispatch(&mut host, &second);
-    let third = ready(&mut host, &human, 3, b"not dispatched");
+    // Publish before anything else is reviewed: a later review moves the
+    // control sequence, and a key issued before it would only seal.
     assert_eq!(
         host.publish_checked(
             host.revision(),
@@ -209,6 +208,9 @@ fn automatic_stop_preserves_executed_and_unknown_charges_until_original_endpoint
             resulting_version: 2
         }
     );
+    let second = ready(&mut host, &human, 2, b"not published");
+    dispatch(&mut host, &second);
+    let third = ready(&mut host, &human, 3, b"not dispatched");
     assert_eq!(host.inspect().control.ledger.charged, 32);
     assert!(matches!(sampled(&mut host), MonitoredSampledStep::Held(_)));
     let stopped = host.inspect();

@@ -205,9 +205,19 @@ fn own_fixed_successor_remains_available_with_the_complete_schedule_reserved() {
     let (mut case, mut driver) =
         Case::new_with_schedule(&[(MESSAGE, HELD), (MESSAGE, NEXT), (FINISH, FINISH_ROUND)]);
     case.admit(&mut driver, MESSAGE, LearnedTextRelease::Message);
-    // An abstention refines at once and spends the next fixed slot. Only a
-    // firm Hold leaves that slot for an explicit successor.
-    let mut launch = launch(&mut driver, MESSAGE, HELD, b"hold");
+    // An abstention refines at once and spends the next fixed slot, and two
+    // firm holds reach `narrow_at` and take authority away. One firm hold
+    // against one permit is the plain HoldEffect that keeps the slot.
+    let mut launch = launch(&mut driver, MESSAGE, HELD, b"allow");
+    let holding = launch
+        .rosters
+        .get_mut(&HELD)
+        .unwrap()
+        .values_mut()
+        .next()
+        .unwrap();
+    holding.evaluator =
+        native_fixture::evaluator(holding.evaluator.policy().input_profile.clone(), b"hold");
     let second = reserves(&launch, &[b"allow"]).pop().unwrap();
     launch.rounds.push(LearnedWorkerRound {
         round: NEXT,
@@ -219,6 +229,9 @@ fn own_fixed_successor_remains_available_with_the_complete_schedule_reserved() {
         .start_native_learned_sequence(launch, snapshot(), ElapsedTick(1))
         .unwrap();
     complete(&mut run, &mut case.source, 1);
+    assert!(matches!(run.review().history(),
+        [FileLearnedSidecarFinish::Applied { receipt: Ok(receipt), .. }]
+            if receipt.policy.control.decision.consequence == Consequence::HoldEffect));
     assert_eq!(run.held_successor_round().unwrap().round, NEXT);
     assert!(!case.plan(MESSAGE, FINISH_ROUND).can_convene());
     let (mut run, ticket, command) = case.queue(run, MESSAGE, NEXT);

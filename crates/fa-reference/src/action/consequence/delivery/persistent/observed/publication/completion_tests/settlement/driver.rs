@@ -67,6 +67,9 @@ fn start(host: FileOversight, request: u64, round: u64) -> DriverPair {
     let inputs = input_for(&host, request);
     let (port, mut driver) = host.into_supervised_driver();
     let (worker, peer) = UnixStream::pair().unwrap();
+    // Set while both ends are open: macOS refuses it once the other has closed.
+    peer.set_read_timeout(Some(Duration::from_millis(250)))
+        .unwrap();
     driver
         .start_review(
             FileDriverLaunch {
@@ -117,9 +120,8 @@ fn reviewing(root: &Directory) -> DriverPair {
 
 fn assert_peer_closed(peer: &mut UnixStream) {
     // A queued input frame may precede EOF; this asserts closure, not that no
-    // bytes were previously sent. A still-open regressed worker fails promptly.
-    peer.set_read_timeout(Some(Duration::from_millis(250)))
-        .unwrap();
+    // bytes were previously sent. A still-open regressed worker fails at the
+    // read timeout `start` set.
     let mut bytes = Vec::new();
     peer.take(65_537).read_to_end(&mut bytes).unwrap();
     assert!(bytes.len() <= 65_536);
