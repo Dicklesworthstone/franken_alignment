@@ -95,6 +95,13 @@ check. The original policy provider captures complete current evidence for
 the exact same learned packet. Changed source binding cannot replace that
 packet or turn a different generation into the held request.
 
+The held action keeps every witness its policy named when it was proposed, so a
+policy that reads facts can use its prepaid rounds. The successor check derives
+the current generation and audience again and compares the whole action with the
+admitted one. The fresh capture must equal the reviewed one: any difference,
+including a witness that no longer holds, withdraws the reviewed input and the
+round refuses as stale. Begin then evaluates the exact policy once more.
+
 The trusted host selects the fresh review window within the unchanged action
 deadline. The operator supplies neither a clock nor a claimed verdict. Capture
 and Begin recheck the actual time and current predecessor. An admitted failure
