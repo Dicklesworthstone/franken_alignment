@@ -168,7 +168,7 @@ fn native_hold_reuses_the_original_learned_packet_and_publishes_only_after_both_
 
 #[test]
 fn only_the_next_original_roster_and_its_exact_owner_can_receive_a_handoff() {
-    let (mut case, port, grant) = Case::held_with_grant(8, 1);
+    let (case, port, grant) = Case::held_with_grant(8, 1);
     let image = case.image();
     let progress = case.run.progress();
     for round in [HELD_ROUND, NEXT_ROUND + 1, 999] {

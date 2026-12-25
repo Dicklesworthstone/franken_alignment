@@ -1,4 +1,5 @@
-//! Public native controls shared only by the live learned promotion target.
+#![allow(dead_code)] // Each target that mounts this uses a different part.
+//! Public native controls shared by the live learned promotion targets.
 use super::*;
 pub(super) use legacy::{Directory, snapshot};
 

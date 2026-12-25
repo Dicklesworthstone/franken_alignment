@@ -1,4 +1,5 @@
 //! Render only original typed observations, never infer an outcome from a failure.
+#[path = "report/controlled.rs"]
 mod controlled;
 
 use super::{assets::{Campaign, Loaded}, plan::{CampaignPlan, Plan}};

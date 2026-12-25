@@ -171,7 +171,6 @@ pub use policy_replay::{
     MAX_POLICY_REPLAY_PAGE_RETAINED_BYTES, MAX_POLICY_REPLAY_QUERIES,
     MAX_POLICY_REPLAY_RETAINED_BYTES,
 };
-#[cfg(target_os = "linux")]
 pub mod learned_intake;
 pub mod receipt;
 mod recovery;

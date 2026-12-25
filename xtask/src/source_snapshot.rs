@@ -788,51 +788,6 @@ fn hash_one(tool: &Tool, root: &Path, relative: &str) -> Result<String, HashErro
     Ok(digest.to_string())
 }
 
-/// Fast-path batch hash for a slice of relative paths using the pinned `tool`.
-/// Returns `None` on any precheck, process, or output anomaly so the caller can
-/// fall back to `hash_one` per file and record the exact causal [`Finding`].
-fn hash_chunk_fast(tool: &Tool, root: &Path, chunk: &[String]) -> Option<Vec<(String, String)>> {
-    if chunk.is_empty() {
-        return Some(Vec::new());
-    }
-    let mut absolutes = Vec::with_capacity(chunk.len());
-    for relative in chunk {
-        let absolute = checked_path(root, relative).ok()?;
-        if !absolute.is_file() {
-            return None;
-        }
-        absolutes.push(absolute);
-    }
-    let mut command = Command::new(&tool.program);
-    for argument in &tool.args {
-        command.arg(argument);
-    }
-    for absolute in &absolutes {
-        command.arg(absolute);
-    }
-    let output = command.output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8(output.stdout).ok()?;
-    let lines: Vec<&str> = text.lines().collect();
-    if lines.len() != chunk.len() {
-        return None;
-    }
-    let mut pairs = Vec::with_capacity(chunk.len());
-    for ((relative, absolute), line) in chunk.iter().zip(absolutes.iter()).zip(lines) {
-        let (digest, echoed) = line.split_once("  ")?;
-        if !is_sha256_hex(digest) {
-            return None;
-        }
-        if Path::new(echoed.trim_end()) != absolute.as_path() {
-            return None;
-        }
-        pairs.push((relative.clone(), digest.to_string()));
-    }
-    Some(pairs)
-}
-
 /// Hash several already-discovered files with one invocation of the pinned
 /// operator tool. Every input is revalidated as a contained regular file before
 /// the process starts. This is only a positive-path acceleration: any batch
@@ -1626,31 +1581,15 @@ mod tests {
     }
 
     #[test]
-    fn hash_chunk_fast_matches_hash_one_and_returns_none_on_missing_or_non_regular_entry() {
-        let root = std::fs::canonicalize(crate::workspace_root().expect("workspace root"))
-            .expect("canonical root");
-        let tool = Tool::candidates_for_host()
-            .into_iter()
-            .find(|candidate| hash_one(candidate, &root, "Cargo.toml").is_ok())
-            .expect("host operator SHA-256 tool must be available");
-        let chunk = vec!["Cargo.toml".to_string(), "LICENSE".to_string()];
-        let batched = hash_chunk_fast(&tool, &root, &chunk).expect("batch of regular files");
-        assert_eq!(
-            batched,
-            vec![
-                (
-                    "Cargo.toml".to_string(),
-                    hash_one(&tool, &root, "Cargo.toml").expect("hash Cargo.toml")
-                ),
-                (
-                    "LICENSE".to_string(),
-                    hash_one(&tool, &root, "LICENSE").expect("hash LICENSE")
-                ),
-            ]
+    fn a_batch_with_a_non_regular_entry_is_refused_by_name() {
+        let root = crate::workspace_root().expect("actual invocation workspace");
+        // The refusal precedes the process, so any tool will do; this one would
+        // answer a regular file with a different finding.
+        let unused = Tool::new("/usr/bin/false", &[]);
+        let batch = ["Cargo.toml".to_string(), "xtask".to_string()];
+        assert!(
+            matches!(hash_many(&unused, &root, &batch), Err(HashError::Refusal(finding))
+                if finding.code == "not_regular_file" && finding.path == "xtask")
         );
-        // Causal negative: any non-regular entry in the chunk forces `None` so
-        // `verify` falls back to `hash_one` and records `not_regular_file`.
-        let with_dir = vec!["Cargo.toml".to_string(), "xtask".to_string()];
-        assert_eq!(hash_chunk_fast(&tool, &root, &with_dir), None);
     }
 }

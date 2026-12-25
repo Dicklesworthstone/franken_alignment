@@ -1,7 +1,7 @@
 //! Independent, deliberately small logical models. No external effects,
 //! persistence, cryptographic claims, calibration, or deployment guarantees.
 #![forbid(unsafe_code)]
-#![feature(peer_credentials_unix_socket)]
+#![cfg_attr(target_os = "linux", feature(peer_credentials_unix_socket))]
 #![allow(
     dead_code,
     unused_imports,

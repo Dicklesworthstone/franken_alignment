@@ -32,7 +32,7 @@ static NEXT_CURSOR_ID: AtomicU64 = AtomicU64::new(1);
 
 fn next_cursor_id() -> Option<u64> {
     NEXT_CURSOR_ID
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
             if id == 0 { None } else { id.checked_add(1) }
         })
         .ok()

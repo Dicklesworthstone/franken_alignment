@@ -306,7 +306,7 @@ fn stale_predecessor_stop_cancel_or_numerical_change_refuses_before_source_or_cl
 
 #[test]
 fn process_successor_keeps_its_original_window_and_refuses_unprovisioned_capacity() {
-    let (mut one, port, grant) = Case::held(&["hold"], 1);
+    let (one, port, grant) = Case::held(&["hold"], 1);
     assert!(one.run.held_successor_round().is_none());
     assert!(!one.run.has_fixed_successor());
     assert_blocked(&port, 102);

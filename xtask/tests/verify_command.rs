@@ -677,7 +677,9 @@ fn opened_hardlink_aliases_and_symbolic_link_inputs_are_refused() {
     successful(&fixture.run());
 }
 
-#[cfg(unix)]
+// Apple file systems refuse to create a name that is not UTF-8 (EILSEQ), so
+// there is no such file to admit there; every other Unix host runs this.
+#[cfg(all(unix, not(target_vendor = "apple")))]
 #[test]
 fn non_utf8_regular_file_paths_survive_argument_and_file_admission() {
     use std::os::unix::ffi::OsStringExt;

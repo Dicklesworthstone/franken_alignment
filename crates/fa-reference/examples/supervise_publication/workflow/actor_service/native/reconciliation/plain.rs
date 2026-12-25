@@ -168,4 +168,5 @@ fn report(receipt: &FileReconciledGeneratedHistory, selected: &Options<'_>,
 }
 
 #[cfg(test)]
+#[path = "plain/tests.rs"]
 mod tests;

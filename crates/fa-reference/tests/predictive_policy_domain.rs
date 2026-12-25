@@ -16,7 +16,7 @@ use fa_reference::Error;
 use fa_reference::action::consequence::activation::probe::LinearProbe;
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use fa_reference::action::consequence::delivery::{
-    EndpointOutcome, StopRequest,
+    EndpointOutcome,
     persistent::{
         JournalError, RecoveryReserve,
         governance::PolicyUpdate,
@@ -24,7 +24,7 @@ use fa_reference::action::consequence::delivery::{
             FileHumanReviewer, FileOversight, FileOversightProfile,
             decoder::learned::FileLearnedConfig,
             driver::{
-                FileDriverEvent, FileDriverPhase, FileSupervisedDriver,
+                FileDriverEvent, FileSupervisedDriver,
                 native_learned::{
                     FileNativeDriverEvent, FileNativeDriverLaunch, FileNativeSupervisedDriver,
                 },
@@ -53,7 +53,7 @@ use fa_reference::action::consequence::gate::containment::{
 };
 use fa_reference::action::consequence::oversight::{
     CommitteeContract, HelperContract, ReviewWindow,
-    actor::{ActorError, ActorOutcome, Knowledge},
+    actor::{ActorOutcome, Knowledge},
     decoder_monitoring::LearnedDecoderBindingLimits,
     learned_host::sidecar::{
         LearnedSidecarRequest,
@@ -74,7 +74,6 @@ use support::*;
 
 const CAMPAIGN: u64 = 901;
 const PROMOTION: u64 = 1001;
-const SEED: u64 = 900_001;
 const REQUEST: u64 = 71;
 type Supervisor = FileActorSupervisor<FileOversight>;
 
@@ -86,6 +85,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
     consistency::{FileConsistencyConfig, FileConsistencyObserver, FileConsistencyParameters,
         learned::FileLearnedConsistencyConfig, pre_output::FileOwnedPreOutputStart},
     credibility::FileIndependentEvaluator,
+    replay::{FileReviewReplay, FileReviewReplayCursor, FileReviewReplayStatus},
 };
 use fa_reference::action::consequence::oversight::{
     consistency::ConsistencyPolicyDomain,
@@ -105,6 +105,14 @@ struct Predicted {
     recipe: FileLearnedConfig,
     owned: bool,
     first_attempt: u64,
+}
+
+/// Audits one event at a time, through the calls that code outside the crate has.
+fn replayed(mut cursor: FileReviewReplayCursor) -> FileReviewReplay {
+    while cursor.progress().status == FileReviewReplayStatus::Replaying {
+        cursor.advance(cursor.progress().replayed_events, 1).unwrap();
+    }
+    cursor.finish().unwrap()
 }
 
 fn evaluation() -> EvaluationProtocol {
@@ -337,7 +345,7 @@ fn raw_and_owned_domains_promote_one_original_owner_then_forecast_review_and_pub
                 FileOversight::begin_read_review_replay_anchored_with_learned_generation(
                     case.root.store(), &profile(), &case.recipe, 201, &anchor)
             }.unwrap();
-            let replay = cursor.complete().unwrap();
+            let replay = replayed(cursor);
             assert_eq!(replay.journal_snapshot(), &host.inspect());
             assert!(replay.application().is_ok());
         }
@@ -461,7 +469,7 @@ fn legacy_direct_native_promotion_replays_without_rebinding_its_single_policy_pr
             FileOversight::begin_read_review_replay_anchored_with_learned_generation(
                 case.root.store(), &profile(), &case.recipe, 101, &anchor)
         }.unwrap();
-        let replay = cursor.complete().unwrap();
+        let replay = replayed(cursor);
         assert_eq!(replay.journal_snapshot(), &host.inspect());
     }
 }

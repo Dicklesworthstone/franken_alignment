@@ -27,7 +27,7 @@ fn certify(broker: &mut DeliveryBroker, graph: &AuthorityGraph) {
 fn mediated_pair() -> (DeliveryBroker, PublicationEndpoint, AuthorityGraph) {
     let mut endpoint =
         PublicationEndpoint::new(spec(0).target.unwrap(), Vec::new(), 200, 128).unwrap();
-    let mut broker = DeliveryBroker::new(config(), &endpoint).unwrap();
+    let mut broker = DeliveryBroker::new(config(), &mut endpoint).unwrap();
     let graph = topology::graph(1);
     broker.enable_mediation(graph.clone()).unwrap();
     broker.observe_time(ElapsedTick(1)).unwrap();

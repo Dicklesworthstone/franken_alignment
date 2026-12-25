@@ -3,7 +3,7 @@
 //! Synthetic helper verdicts exercise enforcement, not model-quality claims.
 #[path = "file_credibility_promotion.rs"]
 mod original;
-pub use original::{Directory, assess, begin, finish, profile, protocol, review, snapshot};
+pub use original::{Directory, assess, profile, protocol, review, snapshot};
 
 use fa_reference::action::consequence::delivery::persistent::{
     RecoveryReserve,

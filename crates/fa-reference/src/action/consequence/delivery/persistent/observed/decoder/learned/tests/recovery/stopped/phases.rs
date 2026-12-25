@@ -139,7 +139,7 @@ fn learned_active_drain_and_failed_or_panicking_clocks_leave_canonical_and_stagi
             assert_eq!(run.finish_stopped_drain(stop, || panic!("active domain")).unwrap_err(),
                 JournalError::Contract(Error::WrongState));
             assert_eq!(bytes(&root), original);
-            open(&root, &p, &config).finish_admission_stop(stop).unwrap();
+            drop(open(&root, &p, &config).finish_admission_stop(stop).unwrap());
         } else { drop(run); }
         let canonical = bytes(&root); let staged = root.store().join("delivery.pending");
         fs::write(&staged, b"preserve").unwrap();
@@ -166,7 +166,7 @@ fn both_learned_terminal_phases_preserve_real_write_ambiguity_and_exact_retry_id
         let host = build(&root, &config, 2, 64); let p = host.profile.clone();
         let n = host.learned_generation_inspection().unwrap().numerical; drop(host);
         let run = open(&root, &p, &config); let stop = run.stop_request(701).unwrap();
-        if drain { run.finish_admission_stop(stop).unwrap(); } else { drop(run); }
+        if drain { drop(run.finish_admission_stop(stop).unwrap()); } else { drop(run); }
         let run = open(&root, &p, &config); let before = run.progress().total_events as u64;
         run.fail_once(barrier);
         let failure = if drain { run.finish_stopped_drain(stop, || Ok(ElapsedTick(3))).unwrap_err() }
