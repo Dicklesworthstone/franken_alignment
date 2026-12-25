@@ -60,9 +60,6 @@
   border-radius: 50%;
   background: currentcolor;
 }
-.evd-live {
-  --e: #72e6c0;
-}
 .evd-recorded {
   --e: #b4a8ff;
 }
@@ -75,16 +72,6 @@
 .evd-design::before {
   border: 1.5px solid currentcolor;
   background: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .evd-live::before {
-    animation: beat 2.4s infinite;
-  }
-}
-@keyframes beat {
-  50% {
-    opacity: 0.35;
-  }
 }
 .src {
   overflow: hidden;
@@ -122,13 +109,13 @@
   color: var(--gold);
 }
 .stats li:nth-child(3) svg {
-  color: #5fd39a;
+  color: var(--free);
 }
 .stats li:nth-child(4) svg {
-  color: #c8ea6a;
+  color: var(--sky);
 }
 .stats li:nth-child(5) svg {
-  color: #ff8fa8;
+  color: var(--log);
 }
 .stats b {
   font-size: clamp(1.55rem, 2.3vw, 2.15rem);
@@ -280,6 +267,7 @@ small {
   margin-top: 1.8rem;
 }
 .figures div {
+  justify-content: flex-end;
   display: flex;
   flex-direction: column-reverse;
 }
@@ -291,7 +279,9 @@ small {
   color: var(--tone);
 }
 .figures dt {
+  max-width: 11rem;
   margin-top: 0.25rem;
+  line-height: 1.4;
   font-size: 0.84rem;
   color: var(--muted);
 }
@@ -581,30 +571,44 @@ small {
   background: rgb(var(--wash) / 0.2);
   color: #fff;
 }
-.fig [data-say] {
-  font-size: 0.92rem;
-  line-height: 1.5;
-  color: var(--soft);
-}
-.fig [data-say][data-kind="bad"] {
-  color: var(--sky-2);
-}
-.fig [data-say][data-kind="ok"] {
-  color: var(--free);
-}
-.due {
-  flex: none;
-  padding: 0.18rem 0.5rem;
-  border: 1px solid var(--line-2);
-  border-radius: 99rem;
-  font: 500 0.68rem/1.3 var(--mono);
-  letter-spacing: 0;
-  text-transform: none;
-  white-space: nowrap;
-  color: var(--soft);
-}
-.due.now {
-  border-color: rgb(114 230 192 / 0.45);
-  color: var(--free);
-}
 
+/* ---------- Closing ---------- */
+.finale {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-top: 1px solid var(--line);
+  background: #000;
+}
+.finale .wrap {
+  position: relative;
+  padding-block: clamp(5.5rem, 13vw, 11rem);
+}
+.finale .art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+.finale .art img {
+  object-fit: cover;
+}
+.finale .mark {
+  display: none;
+}
+.finale .lede {
+  max-width: 36rem;
+  margin-top: 1.5rem;
+}
+@media (min-width: 900px) {
+  .finale .art {
+    left: auto;
+    width: 60%;
+    mask-image: linear-gradient(90deg, transparent, #000 40%);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%);
+  }
+}
+@media (max-width: 899px) {
+  .finale .art {
+    opacity: 0.28;
+  }
+}

@@ -198,7 +198,7 @@ em.g {
   font-style: normal;
   color: var(--sky);
 }
-.d1 em.g {
+:is(.d1, .ideas h1, .missing h1) em.g {
   background: linear-gradient(96deg, #e6f6ff 0%, #a5dbff 36%, #7fb8ff 70%, #a99cff 100%);
   background-clip: text;
   -webkit-background-clip: text;
@@ -239,30 +239,6 @@ code {
 :is(code, pre, textarea, input, .ink, .typed) {
   font-variant-ligatures: none !important;
 }
-/* The colours of code (src/highlight.ts), everywhere on the site. */
-.tk-c {
-  color: #a39587;
-}
-.tk-s {
-  color: #f5d58f;
-}
-.tk-n {
-  color: #c9b6ff;
-}
-.tk-k {
-  color: #ff9b85;
-}
-.tk-t,
-.tk-a {
-  color: #8fd6fb;
-}
-.tk-f {
-  color: #8ce8d2;
-}
-.tk-p {
-  color: #aa9d92;
-}
-
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;
@@ -318,7 +294,7 @@ code {
 }
 
 /* ---------- Header ---------- */
-/* Shared by the home page, the library and the error page. */
+/* Shared by every page. */
 .kick {
   display: flex;
   align-items: center;
@@ -394,6 +370,24 @@ code {
   font-size: 0.98rem;
   letter-spacing: -0.025em;
   color: #fff;
+}
+.mark .ring {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.mark .gem {
+  fill: var(--sky);
+}
+.mark .facet {
+  fill: none;
+  stroke: #0a1a33;
+  stroke-width: 1.1;
+}
+.brand b {
+  font-weight: 800;
+  color: var(--sky);
 }
 .mark {
   width: 1.75rem;
