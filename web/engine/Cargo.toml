@@ -1,0 +1,18 @@
+[package]
+name = "fa-web"
+version = "0.0.1"
+edition = "2024"
+license-file = "../../LICENSE"
+repository = "https://github.com/Dicklesworthstone/franken_alignment"
+description = "Puts the website's questions to modules of the fa-reference crate and prints their answers. It is run to record what the page shows, and is not part of a release."
+publish = false
+
+# A workspace of its own: it is not a member of the reference workspace, its gates or its release.
+# It has no dependencies.
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+overflow-checks = true
