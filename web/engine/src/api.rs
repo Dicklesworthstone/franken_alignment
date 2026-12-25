@@ -7,39 +7,39 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-use crate::perimeter::PerimeterScope;
-use crate::perimeter::coverage::synthesis::{
+use fa_reference::perimeter::PerimeterScope;
+use fa_reference::perimeter::coverage::synthesis::{
     CutBudget, CutSynthesis, MAX_CUT_AUGMENTATIONS, MAX_CUT_RESIDUAL_CELLS, MAX_CUT_RESIDUAL_SCANS,
 };
-use crate::perimeter::coverage::{
+use fa_reference::perimeter::coverage::{
     CoverageDeclaration, CoverageIdentity, CoverageProblem, SinkCoverage,
 };
-use crate::product_frontier::{
+use fa_reference::product_frontier::{
     FrontierStage, ProductFrontiers, ProjectionKey, TrustedClosingMarker,
 };
-use crate::reducer::{self, Caps, Recommendation, Reduction, Vote};
-use crate::round::review::{
+use fa_reference::reducer::{self, Caps, Recommendation, Reduction, Vote};
+use fa_reference::round::review::{
     CongressReview, ExactStatus, HoldReason, Member, Requirements, ReviewDecision, ReviewPolicy,
 };
-use crate::round::{self, MemberOutcome, Verdict};
-use crate::strict_json::{self, Json, Limits};
-use crate::witness::{
+use fa_reference::round::{self, MemberOutcome, Verdict};
+use fa_reference::strict_json::{self, Json, Limits};
+use fa_reference::witness::{
     AdapterDomainInput, DomainClosure, DomainProjection, QueryRole, Reuse, SnapshotEntry,
     WitnessJudgment, WitnessRequest, WitnessSnapshot,
 };
-use crate::{Effect, Error, EvidenceFrontiers, Graph, Rights, State, linear_sign};
+use fa_reference::{Effect, Error, EvidenceFrontiers, Graph, Rights, State, linear_sign};
 
 pub const MAX_REQUEST: u64 = 256 * 1024;
 
 /// The reply, or why the request made no sense.
-type Reply = Result<String, String>;
+pub type Reply = Result<String, String>;
 
 pub fn answer(request: &[u8]) -> String {
     let limits = Limits {
         max_bytes: MAX_REQUEST as usize,
         max_depth: 8,
         max_items: 20_000,
-        max_string_bytes: 16 * 1024,
+        max_string_bytes: 32 * 1024,
     };
     let reply = strict_json::parse(request, limits)
         .map_err(|error| format!("The request is not JSON: {:?}", error.kind))
@@ -50,6 +50,8 @@ pub fn answer(request: &[u8]) -> String {
                 "congress" => congress(ask),
                 "witness" => witness(ask),
                 "rights" => rights(ask),
+                "sweep" => sweep(ask),
+                "journal" => crate::journal::journal(ask),
                 "explore" => explore(ask),
                 "frontier" => frontier(ask),
                 "probe" => probe(ask),
@@ -69,7 +71,7 @@ pub fn refused(why: &str) -> String {
 /* ---------- Reading ---------- */
 
 #[derive(Clone, Copy)]
-struct Ask<'a>(&'a Json);
+pub struct Ask<'a>(&'a Json);
 
 fn int(value: &Json) -> Result<i64, String> {
     match value {
@@ -87,43 +89,43 @@ fn node(value: &Json) -> Result<usize, String> {
 }
 
 impl<'a> Ask<'a> {
-    fn get(self, key: &str) -> Result<&'a Json, String> {
+    pub fn get(self, key: &str) -> Result<&'a Json, String> {
         self.0.get(key).ok_or_else(|| format!("{key} is missing"))
     }
-    fn text(self, key: &str) -> Result<&'a str, String> {
+    pub fn text(self, key: &str) -> Result<&'a str, String> {
         self.get(key)?
             .as_str()
             .ok_or_else(|| format!("{key} must be text"))
     }
-    fn number(self, key: &str) -> Result<u64, String> {
+    pub fn number(self, key: &str) -> Result<u64, String> {
         self.get(key)?
             .as_u64()
             .ok_or_else(|| format!("{key} must be a whole number"))
     }
-    fn flag(self, key: &str) -> Result<bool, String> {
+    pub fn flag(self, key: &str) -> Result<bool, String> {
         self.get(key)?
             .as_bool()
             .ok_or_else(|| format!("{key} must be true or false"))
     }
-    fn list(self, key: &str) -> Result<&'a [Json], String> {
+    pub fn list(self, key: &str) -> Result<&'a [Json], String> {
         self.get(key)?
             .as_array()
             .ok_or_else(|| format!("{key} must be a list"))
     }
-    fn asks(self, key: &str) -> Result<impl Iterator<Item = Ask<'a>>, String> {
+    pub fn asks(self, key: &str) -> Result<impl Iterator<Item = Ask<'a>>, String> {
         Ok(self.list(key)?.iter().map(Ask))
     }
     fn nodes(self, key: &str) -> Result<BTreeSet<usize>, String> {
         self.list(key)?.iter().map(node).collect()
     }
-    fn ints(self, key: &str) -> Result<Vec<i64>, String> {
+    pub fn ints(self, key: &str) -> Result<Vec<i64>, String> {
         self.list(key)?.iter().map(int).collect()
     }
 }
 
 /* ---------- Writing ---------- */
 
-fn quote(text: &str) -> String {
+pub fn quote(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
     for c in text.chars() {
@@ -140,7 +142,7 @@ fn quote(text: &str) -> String {
     out
 }
 
-fn list<T>(items: impl IntoIterator<Item = T>, write: impl FnMut(T) -> String) -> String {
+pub fn list<T>(items: impl IntoIterator<Item = T>, write: impl FnMut(T) -> String) -> String {
     let items: Vec<String> = items.into_iter().map(write).collect();
     format!("[{}]", items.join(","))
 }
@@ -586,6 +588,33 @@ fn rights(ask: Ask) -> Reply {
 
 /// Every standing that the given moves can lead to within `depth` moves, and what each move does in
 /// each of them: the number of the standing it leads to, and the refusal if there was one.
+
+/// Approves one effect, then sends it with each bit of its payload flipped in turn, and at last as it was.
+fn sweep(ask: Ask) -> Reply {
+    let mut sent = Effect {
+        principal: ask.text("principal")?.to_owned(),
+        resolved_target: ask.text("target")?.to_owned(),
+        payload: ask.text("payload")?.as_bytes().to_vec(),
+        units: ask.number("units")?,
+    };
+    let mut ledger = Rights::new(ask.number("total")?);
+    ledger
+        .reserve(1, sent.clone())
+        .map_err(|error| format!("The effect was refused: {error:?}"))?;
+    let tried = sent.payload.len() * 8;
+    let mut refused = 0_usize;
+    for bit in 0..tried {
+        sent.payload[bit / 8] ^= 1 << (bit % 8);
+        refused += usize::from(ledger.dispatch(1, &sent).is_err());
+        sent.payload[bit / 8] ^= 1 << (bit % 8);
+    }
+    let untouched = matches!(ledger.state(1), Ok(State::Reserved));
+    let original = ledger.dispatch(1, &sent);
+    Ok(format!(
+        "\"tried\":{tried},\"refused\":{refused},\"untouched\":{untouched},\"original\":{}",
+        outcome(&original)
+    ))
+}
 fn explore(ask: Ask) -> Reply {
     let total = ask.number("total")?;
     let depth = usize::try_from(ask.number("depth")?).map_err(|_| "Too deep")?;

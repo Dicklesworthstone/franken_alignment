@@ -2,17 +2,33 @@
 name = "fa-web"
 version = "0.0.1"
 edition = "2024"
-license-file = "../../LICENSE"
-repository = "https://github.com/Dicklesworthstone/franken_alignment"
-description = "Puts the website's questions to modules of the fa-reference crate and prints their answers. It is run to record what the page shows, and is not part of a release."
+description = "Runs parts of the fa-reference and fa-journal crates on the website. Not part of a release."
 publish = false
 
-# A workspace of its own: it is not a member of the reference workspace, its gates or its release.
-# It has no dependencies.
+# A workspace of its own: it is not a member of the reference workspace, its gates or its release. build.ts lays out
+# the two crates beside it from one commit. They have no other dependencies.
 [workspace]
+members = ["fa-reference", "fa-journal"]
+
+[dependencies]
+fa-reference = { path = "fa-reference" }
+fa-journal = { path = "fa-journal" }
+
+[[bin]]
+name = "rules"
+path = "src/rules.rs"
+
+[[bin]]
+name = "mind"
+path = "src/mind.rs"
 
 [lints.rust]
 unsafe_code = "forbid"
 
 [profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
 overflow-checks = true
