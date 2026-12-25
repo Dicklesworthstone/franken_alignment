@@ -47,7 +47,21 @@ Official tool contracts: [rustup toolchains](https://rust-lang.github.io/rustup/
 
 The initial inventory uses one normalized source descriptor and one row for each of the three local packages. Each row references the same reviewed workspace snapshot, names its exact version and manifest, enumerates the target profiles, and carries its reason, owner, decision, date, evidence, build closure and runtime review. The descriptor records the repository URL and SHA-256 of the source-manifest bytes; each row records its exact package version. The gate establishes this content identity. Git base/overlay provenance belongs to the outer RCH receipt: its frozen source archive contains no Git history, so the inner gate makes no ancestry claim. Target feature sets remain normalized in `target_profiles` and are checked against newly collected metadata. Both the Apple and Linux target profiles are mandatory; jointly deleting a profile and its row references refuses.
 
-Source review of all seven `fa-reference` package files at `5e947702bb68c1852d1237895ebd069d88e58c1e` found only in-memory Rust models and tests. The manifest has no dependency sections or build script; imports are standard collections and local reference types. There are no filesystem, process, networking, dynamic-loader or download calls. `Rights::dispatch` changes simulated state only. The epoch4 source snapshot pins these unchanged bytes.
+The first review, at `5e947702bb68c1852d1237895ebd069d88e58c1e`, covered seven `fa-reference` files that only modelled state in memory. The package has grown since, and on 2026-12-25 a pattern scan of every Rust file in the three packages, 3,023 of them, comments excluded, found the following. Test-only code was set aside except in the first two rows, and the one function that starts a program was read.
+
+| What the code can reach | Where |
+|---|---|
+| Unsafe code, foreign functions, inline assembly, build scripts | None in any package, tests included |
+| TCP, UDP, name lookup | None. `std::net` appears only for `Shutdown`, the argument that closes a Unix socket |
+| Unix sockets | The library uses sockets the host hands it, and checks the peer's user and process on Linux. It never binds or connects one. The example programs do, at paths given in their profiles |
+| Other programs | One place in the library: `helper_processes.rs` starts a reviewed helper by absolute path, with a cleared environment and one end of a socket pair as input. The examples start programs only through it. `xtask` runs Cargo, rustc and the host's SHA-256 tool |
+| File writes | Four `fa-journal` files, which hold the append-only journal, and six in `fa-reference`: the publication endpoint, the publication journal, two generation archives, probe training output and evaluation output |
+| Environment variables | None read by either library. The helper program and `xtask` read their command lines |
+| Clock | One place in the library, the deadline of a native helper process. Every other time is supplied by the host |
+| Randomness | None. Seeds and salts are supplied by the host |
+| Files compiled in from outside the scanned folders | Seven, exactly those the gate names in `EMBEDDED_INPUTS` |
+
+A pattern scan can miss an unusual spelling. It supports the review of a source snapshot and does not replace it.
 
 The reviewed xtask paths intentionally read workspace/operator files and invoke Cargo, rustc and SHA-256 utilities. Its non-test Rust entry points contain no direct networking or dynamic-loader calls and download no artifacts themselves. Cargo/rustc/hash executables and their effects remain trusted operator infrastructure; `std`, OS and toolchain are explicit trust boundaries. Tests create and remove owned temporary sandboxes, run real Cargo/hash subprocesses and an intentionally refusing operator command. These facts describe the inspected local code, not the hidden behavior or authenticity of operator binaries. New source must be reviewed and rebound before it receives the same scope of admission.
 
