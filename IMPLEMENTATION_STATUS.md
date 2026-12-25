@@ -1,5 +1,27 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-25 · The workspace compiles again; tests are being run
+
+`cargo check --locked --workspace --all-targets` finishes without errors for
+`aarch64-apple-darwin` (rustc c54751567, 2026-08-22, run remotely). It is the first
+complete type-check on record since October 24; most of the 527 commits to `crates`
+and `xtask` in between were written where Cargo could not run. Read "remote RCH
+validation remains pending" in the entries below in that light.
+
+`cargo test -p xtask -p fa-journal` ran on the same target. All 245 `fa-journal` tests
+passed, 13 of them documentation tests. In `xtask`, 300 passed and 4 failed. Three
+failures are corrected, and those corrections have not been rerun: the vocabulary
+registry had outgrown a test's own size limit, six verbs had no playbook step, and
+one test needs file names that macOS cannot store. The fourth is correct to fail:
+the reviewed source inventory is out of date, with 688 source files unlisted.
+
+An operator or agent can now type a Tower request as `fa VERB ADDRESS ...` instead
+of writing its JSON file. This compiles; its tests, including one that publishes
+through a live Linux service, have not run.
+
+Still open: the complete `fa-reference` test suite, the Linux build, Clippy with
+warnings denied, the source inventory and the full `xtask -- check` gate.
+
 ## 2026-12-14 · Continue a resident native sequence after explicit reset
 
 The resident native service now selects an original stream checkpoint through

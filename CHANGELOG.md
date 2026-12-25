@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-25 · Type a Tower request, and compile the whole workspace again
+
+Add `supervise_publication fa VERB ADDRESS [--NAME VALUE]...`. The words become an
+ordinary `fa.tower_request/1` document, pass through the same decoder and are sent
+by the existing client; without a profile the document is printed. Hosts can call
+the same parser as `tower::request_from_words`.
+
+Fix what stopped the workspace from compiling after two months of commits made
+without a compiler, reconnect six test modules whose `mod` lines merges had
+dropped, and format every file. `fa-reference` builds for macOS again.
+
+Give `reconcile-receipts` its Rust name, put `compare-learned-prompt` on the system
+map and add playbook steps for six verbs that had none. The system-map check now
+reports a registered verb that no layer offers.
+
 ## 2026-12-14 · Resume resident native publication through original stream reset
 
 Add explicit resident `--after-stream-reset` admission with matching native
