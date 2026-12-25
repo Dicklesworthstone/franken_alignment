@@ -1,12 +1,20 @@
-/** Checks the built site: one title a page, every internal link and anchor, every figure's script, the share cards. */
+/** Checks the built site: one title a page, every internal link and anchor, every figure's script, the engine's files, the share cards. */
 import assert from "node:assert/strict";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { origin } from "./layout";
 
 const root = resolve(import.meta.dir, "..");
 const out = join(root, "out");
-const scripts = readdirSync(join(root, "src/figures")).map((f) => f.replace(/\.ts$/, ""));
+const scripts = readdirSync(join(root, "src/figures"))
+  .map((f) => f.replace(/\.ts$/, ""))
+  .filter((f) => f !== "lib" && f !== "live");
+const CARDS = { "og:image": "1200x630", "twitter:image": "1200x600" };
+/** The width and height a JPEG states. */
+function measure(jpeg: Buffer) {
+  for (let at = 2; at < jpeg.length; at += 2 + jpeg.readUInt16BE(at + 2)) if (jpeg[at + 1]! >= 0xc0 && jpeg[at + 1]! <= 0xc2) return `${jpeg.readUInt16BE(at + 7)}x${jpeg.readUInt16BE(at + 5)}`;
+  return "no size";
+}
 
 const pages = new Map<string, { links: Set<string>; ids: Set<string> }>();
 let figures = 0;
@@ -55,10 +63,10 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
   assert.equal(titles, 1, `${url} needs one h1.`);
   const about = meta.get("description")?.length ?? 0;
   assert(about > 50 && about < 220, `${url} has a description of ${about} letters.`);
-  for (const key of ["og:image", "twitter:image"]) {
+  for (const [key, size] of Object.entries(CARDS)) {
     const card = meta.get(key) ?? "";
     assert(card.startsWith(`${origin}/media/share/`) && /\?v=\w+$/.test(card), `${url} has no ${key}. Run \`bun run share\`.`);
-    assert(statSync(join(out, new URL(card).pathname)).size > 20_000, `${card} is too small to be a card.`);
+    assert.equal(measure(readFileSync(join(out, new URL(card).pathname))), size, card);
   }
   pages.set(url, { links, ids });
 }
@@ -75,5 +83,17 @@ for (const [from, { links }] of pages)
     checked++;
   }
 assert.equal(pages.size, 3, "The home page, the ideas and the error page.");
-assert.equal(figures, scripts.length - 1, "A figure in src/figures/ is on no page, or on two.");
-console.log(`Checked ${pages.size} pages, ${checked} internal links and ${figures} figures.`);
+assert.equal(figures, scripts.length, "A figure in src/figures/ is on no page, or on two.");
+
+// What the figures ask for by themselves: the worker, its two programs, and the agent with its weights.
+const assets = readdirSync(join(out, "assets"));
+const code = assets
+  .filter((a) => a.endsWith(".js"))
+  .map((a) => readFileSync(join(out, "assets", a), "utf8"))
+  .join("");
+for (const [name, kind] of [["worker", "js"], ["rules", "wasm"], ["mind", "wasm"], ["agent", "json"], ["agent", "safetensors"]] as const) {
+  const found = assets.filter((a) => a.startsWith(`${name}-`) && a.endsWith(`.${kind}`));
+  assert(found.length === 1 && code.includes(found[0]!), `The build has ${found.length} files like ${name}-*.${kind}, or no script asks for it.`);
+  if (kind === "wasm") await WebAssembly.compile(readFileSync(join(out, "assets", found[0]!)));
+}
+console.log(`Checked ${pages.size} pages, ${checked} internal links, ${figures} figures and the engine.`);

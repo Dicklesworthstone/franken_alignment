@@ -24,24 +24,25 @@ export interface Shell {
   nav?: string;
   head?: string;
   solid?: boolean;
-  /** The page's share card, with its content hash, and what it shows. */
-  share: { src: string; alt: string };
+  /** The page's share cards with their content hashes, the second one for X, and what they show. */
+  share: { src: string; wide: string; alt: string };
   version: (file: string) => string;
 }
 
 const site = (path: string) =>
   [
     ["/", "Overview"],
+    ["/#attack", "Attack it"],
+    ["/#inside", "Inside"],
     ["/#gate", "The gate"],
-    ["/#reviewers", "Reviewers"],
     ["/ideas/", "The ideas"],
-    ["/#status", "Status"],
+    ["/#open", "Open"],
   ]
     .map(([to, label]) => `<a href="${to}"${path === to ? ' aria-current="page"' : ""}>${label}</a>`)
     .join("");
 
 export const DESCRIPTION =
-  "External control for AI agents. An agent proposes one exact action, reviewers it can’t see judge the evidence, and a gate it can’t reach decides. Try to get past it in your browser.";
+  "External control for AI agents. Run a real supply-chain attack against the real Rust engine in your browser, and watch a planted note get a model stopped before it says a word.";
 
 export function shell(o: Shell) {
   const description = o.description ?? DESCRIPTION;
@@ -62,7 +63,7 @@ export function shell(o: Shell) {
     ["name", "twitter:card", "summary_large_image"],
     ["name", "twitter:title", full],
     ["name", "twitter:description", description],
-    ["name", "twitter:image", origin + o.share.src],
+    ["name", "twitter:image", origin + o.share.wide],
     ["name", "twitter:image:alt", o.share.alt],
   ];
   const nav = o.nav ?? site(o.path);
@@ -70,5 +71,5 @@ export function shell(o: Shell) {
     .map(([kind, key, value]) => `<meta ${kind}="${key}" content="${escape(value)}">`)
     .join("")}<link rel="canonical" href="${url}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${o.version("/site.css")}">${o.head ?? ""}<script type="module" src="${o.version("/site.js")}"></script></head>
 <body${o.solid ? ' class="solid"' : ""}><a class="skip" href="#main">Skip to content</a><header class="top"><div class="bar"><a href="/" class="brand">${mark}<span>Franken<b>Alignment</b></span></a><nav class="chapters" aria-label="${o.nav ? "Chapters" : "Site"}">${nav}</nav><div class="tools"><a class="btn go sm" href="${repo}">GitHub${icon("out")}</a><details class="menu"><summary aria-label="Menu">${icon("menu")}</summary><nav aria-label="Menu">${nav}${o.nav ? '<a href="/ideas/">All 38 ideas</a>' : ""}<a class="btn go" href="${repo}">GitHub${icon("out")}</a></nav></details></div></div><span class="progress" aria-hidden="true"><i></i></span></header>
-<main id="main">${o.body}</main><footer class="end"><div class="wrap"><a href="/" class="brand">${mark}<span>Franken<b>Alignment</b></span></a><a href="/ideas/">The ideas</a><a href="${essay.control}">Essay, 2024</a><a href="${essay.memory}">Essay, 2025</a><a href="${plan}">The plan</a><a href="${repo}">Source</a><a href="/licenses.txt">Licenses</a></div></footer></body></html>`;
+<main id="main">${o.body}</main><footer class="end"><div class="wrap"><a href="/" class="brand">${mark}<span>Franken<b>Alignment</b></span></a><a href="/ideas/">The ideas</a><a href="${essay.control}">Essay, 2024</a><a href="${essay.memory}">Essay, 2025</a><a href="${plan}">The plan</a><a href="${file("IMPLEMENTATION_STATUS.md")}">Status</a><a href="${repo}">Source</a><a href="/licenses.txt">Licenses</a></div></footer></body></html>`;
 }

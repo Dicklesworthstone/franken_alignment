@@ -1,5 +1,5 @@
 /** One object for each chapter that has a picture. They are rendered once, by `bun run art`. */
-import { Group, IcosahedronGeometry, Mesh, PlaneGeometry, SphereGeometry, Vector3 } from "three";
+import { CatmullRomCurve3, Color, Group, IcosahedronGeometry, Mesh, PlaneGeometry, SphereGeometry, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { arc, crystal, gem, glow, HUE, iron, line, metal, on, pane, pool, rod, roundedRect, slab, stone, tube } from "./kit";
 
@@ -166,44 +166,74 @@ function agents() {
   return g;
 }
 
-/** Seven posts on the way up. The first one has its light on. */
-function status() {
+/** A release as a block of bytes. One of them isn't what was approved. */
+function attack() {
   const g = new Group();
-  const warm = "#ffa05c";
-  const spots = Array.from({ length: 7 }, (_, i) => new Vector3(-3.1 + i * 1.02, i * 0.3, 0.9 * Math.cos(i * 0.9)));
-  spots.forEach((p, i) => {
-    const lit = i === 0;
-    const post = new Group();
-    post.add(put(rod(0.42, 0.9 + i * 0.3, iron(HUE.steel), 6), 0, (0.9 + i * 0.3) / 2 - i * 0.3, 0), put(rod(0.46, 0.07, metal(), 6), 0, 0.93, 0));
-    const lamp = new Mesh(new IcosahedronGeometry(0.3, 0), lit ? glow(warm, 3.2) : stone("#7a86ad", "#39435f", 0.8));
-    lamp.position.y = 1.42;
-    post.add(lamp);
-    if (lit) post.add(line(0.56, 0, Math.PI * 2, 1.42, 0.02, glow(warm, 2.6)));
-    post.position.copy(p);
-    g.add(post);
-  });
-  const path = spots.map((p) => new Vector3(p.x, p.y + 1.0, p.z));
-  g.add(tube([path[0]!, path[0]!.clone().lerp(path[1]!, 0.5)], 0.035, glow(warm, 3)));
-  for (let i = 0; i < 6; i++)
-    for (let k = i ? 1 : 3; k < 6; k++) {
-      const dot = new Mesh(new SphereGeometry(0.035, 10, 8), glow("#8e9ac0", 0.9));
-      dot.position.copy(path[i]!).lerp(path[i + 1]!, k / 6);
-      g.add(dot);
-    }
-  g.position.set(0, -1.5, 0);
+  const [n, step] = [5, 0.86];
+  const wrong = [3, 3, 4];
+  const hot = () => Object.assign(iron("#e8301c", 0.35), { metalness: 0.05, emissive: new Color("#ff2f1a"), emissiveIntensity: 0.55 });
+  const at = (i: number) => (i - (n - 1) / 2) * step;
+  for (let x = 0; x < n; x++)
+    for (let y = 0; y < n; y++)
+      for (let z = 0; z < n; z++) {
+        // Only what can be seen from outside.
+        if (![x, y, z].some((v) => v === 0 || v === n - 1)) continue;
+        const bad = x === wrong[0] && y === wrong[1] && z === wrong[2];
+        const v = 0.5 + 0.5 * Math.sin(x * 2.3 + y * 1.7 + z * 3.1);
+        const out = bad ? 1.15 : 0;
+        const size = 0.66;
+        const cell = put(box(size, size, size, 0.09, bad ? hot() : v > 0.82 ? glow("#4d9dff", 0.7) : iron(v > 0.4 ? HUE.steel : "#1d2c5c", 0.3)), at(x), at(y), at(z) + out);
+        if (bad) cell.rotation.set(0.35, 0.5, 0.2);
+        g.add(cell);
+      }
+  // The way it was pulled out by.
+  const [x, y] = [at(wrong[0]!), at(wrong[1]!)];
+  g.add(line(1.02, 0, Math.PI * 2, 0, 0.03, glow(HUE.held, 2.6)), line(1.28, 0.4, Math.PI * 1.55, 0, 0.018, glow(HUE.gold, 2)));
+  for (const ring of g.children.slice(-2)) {
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(x, y, at(n - 1) + 1.15);
+  }
+  g.add(put(pool("#8f2f28", 10, 0.32) as Mesh, 0, -2.6, 0));
+  g.children.at(-1)!.rotation.x = -Math.PI / 2;
   return g;
 }
 
-export const things = { idea, gate, reviewers, evidence, inside, agents, status };
+/** Four steps, and the model on the second one, with a light over the ones it has earned. */
+function trust() {
+  const g = new Group();
+  const warm = "#ffa57c";
+  for (let i = 0; i < 4; i++) {
+    const h = 0.7 + i * 0.95;
+    const x = -2.7 + i * 1.8;
+    const earned = i <= 1;
+    g.add(put(box(1.62, h, 2.5, 0.09, iron(earned ? "#4a3340" : HUE.steel, 0.3)), x, h / 2, 0));
+    const rim = roundedRect(1.42, 2.3, 0.14).getSpacedPoints(60).slice(0, -1).map((p) => new Vector3(x + p.x, h + 0.02, -p.y));
+    g.add(tube(rim, earned ? 0.034 : 0.016, glow(earned ? warm : "#8e9ac0", earned ? 3 : 0.9), true));
+    for (let k = 0; k <= i; k++) g.add(put(box(0.16, 0.05, 0.05, 0.02, glow(earned ? HUE.gold : "#8e9ac0", earned ? 2.6 : 0.8)), x - 0.42 + k * 0.28, h - 0.24, 1.26));
+  }
+  const model = crystal(0.62, warm, HUE.gold);
+  model.position.set(-0.9, 3.05, 0);
+  model.rotation.z = 0.1;
+  g.add(model);
+  // Up is slow, and it can come down from any step at once.
+  const fall = new CatmullRomCurve3([new Vector3(2.9, 4.6, 0), new Vector3(1.5, 5.6, 0.2), new Vector3(-2.6, 4.9, 0.3), new Vector3(-3.6, 1.2, 0.2)]);
+  g.add(tube(fall.getPoints(40), 0.026, glow(HUE.held, 1.7)));
+  g.add(put(box(8.2, 0.2, 3.6, 0.09, iron(HUE.night, 0.28)), 0, -0.1, 0));
+  g.position.y = -2.3;
+  return g;
+}
+
+export const things = { attack, idea, inside, gate, reviewers, evidence, trust, agents };
 export type Thing = keyof typeof things;
 /** How the camera stands to each: around, above, how far, and how high it looks. */
 export const POSES: Record<Thing, [around: number, above: number, away: number, look: number]> = {
+  attack: [0.62, 0.42, 16.5, 0],
   idea: [0.25, 0.32, 15, 0],
+  inside: [0.72, 0.42, 18.5, 0.2],
   gate: [-0.5, 0.24, 18, 0.45],
   reviewers: [0.16, 0.52, 17, 0],
   evidence: [-0.55, 0.36, 18, 0.2],
-  inside: [0.72, 0.42, 18.5, 0.2],
+  trust: [0.42, 0.34, 18.5, 0.15],
   agents: [0.3, 0.3, 19, 0.4],
-  status: [0.16, 0.44, 17.5, -0.35],
 };
-export const TONES: Record<Thing, string> = { idea: HUE.ice, gate: HUE.gold, reviewers: HUE.log, evidence: HUE.free, inside: HUE.ice, agents: "#5fd6ea", status: "#ffa05c" };
+export const TONES: Record<Thing, string> = { attack: HUE.held, idea: HUE.ice, inside: HUE.ice, gate: HUE.gold, reviewers: HUE.log, evidence: HUE.free, trust: "#ffa57c", agents: "#5fd6ea" };

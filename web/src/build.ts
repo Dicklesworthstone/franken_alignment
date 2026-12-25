@@ -1,8 +1,9 @@
 /** Builds the site into out/. */
+import type { BunPlugin } from "bun";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { alt, cards } from "./cards";
-import { ideas, recorded } from "./facts";
+import { engine, ideas } from "./facts";
 import { home, homeNav } from "./home";
 import { ideasPage, missing } from "./ideas";
 import { origin, shell, type Shell } from "./layout";
@@ -26,45 +27,64 @@ function asset(file: string) {
 }
 
 /* ---------- Scripts ---------- */
+/** Bundles one script into /assets/ and gives its address. */
+async function bundle(entry: string, plugins: BunPlugin[] = []) {
+  const made = await Bun.build({
+    plugins,
+    entrypoints: [join(root, entry)],
+    target: "browser",
+    format: "esm",
+    splitting: true,
+    minify: true,
+    naming: { entry: "[name]-[hash].[ext]", chunk: "[name]-[hash].[ext]" },
+  });
+  if (!made.success) throw new AggregateError(made.logs, `${entry} did not bundle`);
+  let address = "";
+  for (const file of made.outputs) {
+    const path = `/assets/${file.path.replace(/^\.?\//, "")}`;
+    if (file.kind === "entry-point") address = path;
+    emit(path, new Uint8Array(await file.arrayBuffer()));
+  }
+  return address;
+}
+/** A module that is written here. */
+const written = (name: string, contents: string): BunPlugin => ({
+  name,
+  setup(b) {
+    b.onResolve({ filter: new RegExp(`^virtual:${name}$`) }, () => ({ path: name, namespace: name }));
+    b.onLoad({ filter: /.*/, namespace: name }, () => ({ contents, loader: "js" }));
+  },
+});
+/** A file the engine loads, with its content hash in its name. */
+function part(file: string) {
+  const data = readFileSync(join(root, "engine", file));
+  const path = `/assets/${basename(file, extname(file))}-${hash(data)}${extname(file)}`;
+  emit(path, data);
+  return path;
+}
+const files = { rules: part("dist/rules.wasm"), mind: part("dist/mind.wasm"), agent: part("model/agent.json"), weights: part("model/agent.safetensors") };
+const worker = await bundle("src/client/worker.ts");
 // Each module in src/figures/ runs the figure of the same name and loads when that figure comes near.
 const figureDir = join(root, "src/figures");
-const names = readdirSync(figureDir)
-  .filter((f) => f.endsWith(".ts") && f !== "lib.ts")
-  .map((f) => f.slice(0, -3))
-  .sort();
-const figures = `export const figures = {\n${names.map((n) => `  ${JSON.stringify(n)}: () => import(${JSON.stringify(join(figureDir, `${n}.ts`))}),`).join("\n")}\n};\n`;
-const bundle = await Bun.build({
-  plugins: [
-    {
-      name: "figures",
-      setup(b) {
-        b.onResolve({ filter: /^virtual:figures$/ }, () => ({ path: "virtual:figures", namespace: "figures" }));
-        b.onLoad({ filter: /.*/, namespace: "figures" }, () => ({ contents: figures, loader: "js" }));
-      },
-    },
-  ],
-  entrypoints: [join(root, "src/client/home.ts")],
-  target: "browser",
-  format: "esm",
-  splitting: true,
-  minify: true,
-  naming: { entry: "[name]-[hash].[ext]", chunk: "[name]-[hash].[ext]" },
-});
-if (!bundle.success) throw new AggregateError(bundle.logs, "The figures did not bundle");
-let client = "";
-for (const file of bundle.outputs) {
-  const path = `/assets/${file.path.replace(/^\.?\//, "")}`;
-  if (file.kind === "entry-point") client = path;
-  emit(path, new Uint8Array(await file.arrayBuffer()));
-}
+const loaders = readdirSync(figureDir)
+  .filter((f) => f.endsWith(".ts") && f !== "lib.ts" && f !== "live.ts")
+  .sort()
+  .map((f) => `  ${JSON.stringify(f.slice(0, -3))}: () => import(${JSON.stringify(join(figureDir, f))}),`);
+const client = await bundle("src/client/home.ts", [
+  written("figures", `export const figures = {\n${loaders.join("\n")}\n};\n`),
+  written("engine", `export const worker = ${JSON.stringify(worker)};\nexport const files = ${JSON.stringify(files)};\n`),
+]);
 
 /* ---------- Pages ---------- */
-/** A page's share card, drawn by `bun run share`. */
+/** A page's share cards, drawn by `bun run share`. */
 function share(id: string): Shell["share"] {
-  const path = `/media/share/${id}.jpg`;
-  const file = join(root, path);
-  // The check fails on a card without a hash, and says how to draw it.
-  return { src: existsSync(file) ? `${path}?v=${hash(readFileSync(file))}` : path, alt: alt(cards.find((c) => c.id === id)!) };
+  const src = (name: string) => {
+    const path = `/media/share/${name}.jpg`;
+    const file = join(root, path);
+    // The check fails on a card without a hash, and says how to draw it.
+    return existsSync(file) ? `${path}?v=${hash(readFileSync(file))}` : path;
+  };
+  return { src: src(id), wide: src(`${id}-x`), alt: alt(cards.find((c) => c.id === id)!) };
 }
 /** A picture drawn by `bun run art`. */
 function still(name: string) {
@@ -73,7 +93,7 @@ function still(name: string) {
 }
 // The class is set before the first paint, so that content waits for its entrance only where scripts run.
 const js = `<script>document.documentElement.classList.add("js")</script>`;
-const styles = `<link rel="stylesheet" href="${asset("/home.css")}"><link rel="stylesheet" href="${asset("/figures.css")}">`;
+const styles = ["home", "figures", "live"].map((name) => `<link rel="stylesheet" href="${asset(`/${name}.css`)}">`).join("");
 const scripts = `${js}${styles}<link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`;
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));
 page({ path: "/", share: share("home"), title: "FrankenAlignment · Keep control of an AI smarter than you", body: home(still), nav: homeNav, head: scripts });
@@ -118,4 +138,4 @@ emit(
   Cache-Control: public, max-age=31536000, immutable
 `,
 );
-console.log(`Built the site. Its figures answer from ${recorded.questions} replies of the reference crate at ${recorded.commit.slice(0, 12)}.`);
+console.log(`Built the site. Its figures run the reference crate at ${engine.commit.slice(0, 12)}.`);

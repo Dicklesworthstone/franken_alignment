@@ -1,27 +1,37 @@
-/** Sixteen readings from one run, of which one may have gone missing. */
-import answers from "../recorded/frontier.json";
-import { $$, tell } from "./lib";
-
-const covers = answers as boolean[];
+/** Sixty-four readings from one run, of which any may have gone missing. */
+import type { Frontier } from "../answers";
+import { frontier as ask, READINGS } from "../cases";
+import { $$, count, listed, tell } from "./lib";
+import { latest, rules } from "./live";
 
 export default function frontier(root: HTMLElement) {
   const readings = $$(root, "[data-reading]");
-  let lost = 0;
-  function show() {
-    readings.forEach((r, i) => {
-      r.setAttribute("aria-pressed", String(i + 1 === lost));
-      r.setAttribute("aria-label", `Reading ${i + 1}${i + 1 === lost ? ", lost" : ""}`);
-      // Everything after a gap was read, and still can't be relied on.
-      r.classList.toggle("after", lost > 0 && i + 1 > lost);
-    });
-    if (covers[lost]) tell(root, { kind: "ok", word: "Clean", text: `All ${readings.length} readings are there, and every one was checked.` });
-    else tell(root, { kind: "held", word: "Not clean", code: "covers_closed_scope: false", text: `The other ${readings.length - 1} look fine, but reading ${lost} never arrived, and the run can’t be called clean without it.` });
-  }
+  let lost: number[] = [];
+  const show = latest(
+    () => rules<Frontier>(ask(lost)),
+    ({ covers }) => {
+      const first = Math.min(...lost);
+      readings.forEach((r, i) => {
+        const gone = lost.includes(i + 1);
+        r.setAttribute("aria-pressed", String(gone));
+        // Everything after a gap was read, and still can't be relied on.
+        r.classList.toggle("after", !gone && i + 1 > first);
+      });
+      if (covers) tell(root, { kind: "ok", word: "Clean", text: `All ${READINGS} readings arrived, and every one was checked.` });
+      else
+        tell(root, {
+          kind: "held",
+          word: "Not clean",
+          code: "covers_closed_scope: false",
+          text: `${count(READINGS - lost.length)} readings look fine. ${lost.length > 3 ? `${lost.length} never arrived` : `Number ${listed(lost.map(String))} never arrived`}, so nobody gets to call the run clean.`,
+        });
+    },
+  );
   readings.forEach((r, i) =>
     r.addEventListener("click", () => {
-      lost = lost === i + 1 ? 0 : i + 1;
-      show();
+      lost = lost.includes(i + 1) ? lost.filter((n) => n !== i + 1) : [...lost, i + 1].sort((a, b) => a - b);
+      void show();
     }),
   );
-  show();
+  return show();
 }

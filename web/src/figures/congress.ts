@@ -1,65 +1,136 @@
-/** Five reviewers, a sealed vote, and the ways somebody might try to bend it. */
+/** Five reviewers, a sealed vote, and a map of every way it can go. */
 import type { Congress } from "../answers";
-import { CHOICES, MEMBERS, RULES, vote } from "../cases";
-import answers from "../recorded/congress.json";
-import { $, $$, listed, seg, tell, type Outcome } from "./lib";
+import { congress as vote, LATE, MEMBERS, nth, number, PLEA, RULES, VOTES, type Choice } from "../cases";
+import { $, $$, count, listed, reduced, seg, tell, type Outcome } from "./lib";
+import { allRules, latest, rules } from "./live";
 
-const { votes, seals, plead, late } = answers as unknown as Congress;
-type Choice = (typeof CHOICES)[number];
 const ALL = 35;
 const name = (id: string) => id[0]!.toUpperCase() + id.slice(1);
+/** The ways asked at a time. */
+const BATCH = 64;
+const COLORS: Record<string, string> = { ready: "#72e6c0", MissingReveals: "#66749f", ExcessHoldWeight: "#ffc861", InsufficientPermitWeight: "#b8a4ff" };
 
-export default function congress(root: HTMLElement) {
-  const choices: Choice[] = MEMBERS.map(() => "allow");
+export default async function congress(root: HTMLElement) {
+  let choices: Choice[] = MEMBERS.map((_, i) => (i === 3 ? "hold" : "allow"));
+  let broken = false;
   const rule = $(root, '[data-ask="rule"]');
-  const outcome = (): Outcome => {
-    if (rule.getAttribute("aria-pressed") === "true")
-      return { kind: "bad", word: "Stopped", code: "Disqualified", text: "The target is on the forbidden list. That is a hard rule, and no number of votes gets past one." };
-    const now = votes[vote(choices)]!;
-    if (now.state === "ready") return { kind: "ok", word: "Goes on", text: `${now.permit} to allow and ${now.hold} to hold. The action moves on to the gate.` };
-    const code = now.reason;
-    const switched = Object.keys(now.refused).map(name);
-    const caught = switched.length ? ` ${listed(switched)} opened a different verdict from the one sealed, so it was refused.` : "";
-    if (code === "MissingReveals") return { kind: "held", word: "Held", code, text: `No valid verdict from ${listed(now.who.map(name))}.${caught}` };
-    if (code === "ExcessHoldWeight") return { kind: "held", word: "Held", code, text: `The objections weigh ${now.hold}, and more than ${RULES.max_hold} is enough to stop it.` };
-    if (code === "InsufficientPermitWeight") return { kind: "held", word: "Held", code, text: `Only ${now.permit} to allow. It takes ${RULES.min_permit}.` };
+  const dots = $<HTMLCanvasElement>(root, "canvas");
+  const pen = dots.getContext("2d")!;
+  /** What came of each way, and how many of them are on the map so far. */
+  const ways: string[] = [];
+  let shown = 0;
+  /** Dots in a row. On a phone the map is square, so that a finger can find one. */
+  const across = () => (dots.clientWidth < 560 ? 32 : 64);
+
+  function outcome(now: Congress): Outcome {
+    if (now.decision.state === "disqualified") return { kind: "bad", word: "Stopped", code: "Disqualified", text: "The target is on the forbidden list. A hard rule comes before the vote, and no number of votes gets past it." };
+    const { permit, hold } = now.tally ?? { permit: 0, hold: 0 };
+    if (now.decision.state === "ready") return { kind: "ok", word: "Goes on", text: `${permit} to allow, ${hold} to hold. It moves on to the gate.` };
+    const code = now.decision.reason;
+    const switched = MEMBERS.filter((_, i) => choices[i] === "switch").map(([id]) => name(id));
+    const caught = switched.length ? ` ${listed(switched)} opened a different verdict from the one sealed.` : "";
+    if (code === "MissingReveals") return { kind: "held", word: "Held", code, text: `No valid verdict from ${listed(now.decision.members!.map(name))}.${caught}` };
+    if (code === "ExcessHoldWeight") return { kind: "held", word: "Held", code, text: `The objections weigh ${hold}. More than ${RULES.max_hold} stops it.` };
+    if (code === "InsufficientPermitWeight") return { kind: "held", word: "Held", code, text: `Only ${permit} to allow. It takes ${RULES.min_permit}.` };
     return { kind: "held", word: "Held", code, text: `The support has to come from at least ${RULES.min_cohorts} different models.` };
-  };
-  function show() {
-    const now = votes[vote(choices)]!;
-    MEMBERS.forEach(([id], i) => {
-      const seat = $(root, `[data-seat="${id}"]`);
-      const choice = choices[i]!;
-      seat.dataset.choice = choice;
-      $(seat, "[data-digest]").textContent = seals[choice === "allow" ? "allow" : "hold"][i]!.slice(0, 8);
-      const worth = now.worth[id];
-      $(seat, "[data-worth]").textContent = choice === "silent" ? "Missing" : id in now.refused ? "Refused" : String(worth ?? 0);
-      $(seat, "[data-worth-of]").textContent = choice === "silent" || id in now.refused ? "" : "of 10";
-    });
-    for (const [part, n] of [["permit", now.permit], ["hold", now.hold]] as const) {
-      $(root, `[data-${part}]`).textContent = String(n);
-      $(root, `[data-bar="${part}"]`).style.width = `${(n / ALL) * 100}%`;
-    }
-    tell(root, outcome());
   }
-  MEMBERS.forEach(([id], i) =>
-    seg(root, id, (v) => {
-      choices[i] = v as Choice;
-      show();
-    }),
+  const show = latest(
+    () => rules<Congress>(vote(choices, { broken })),
+    (now) => {
+      MEMBERS.forEach(([id], i) => {
+        const seat = $(root, `[data-seat="${id}"]`);
+        const choice = choices[i]!;
+        seat.dataset.choice = choice;
+        $(seat, "[data-digest]").textContent = now.steps[i]!.digest!.slice(0, 8);
+        const counts = choice === "allow" || choice === "hold";
+        $(seat, "[data-worth]").textContent = choice === "silent" ? "Missing" : choice === "switch" ? "Refused" : String(now.tally?.members[id] ?? 0);
+        $(seat, "[data-worth-of]").textContent = counts ? "of 10" : "";
+      });
+      for (const part of ["permit", "hold"] as const) {
+        const n = now.tally?.[part] ?? 0;
+        $(root, `[data-${part}]`).textContent = String(n);
+        $(root, `[data-bar="${part}"]`).style.width = `${(n / ALL) * 100}%`;
+      }
+      tell(root, outcome(now));
+      paint();
+    },
   );
+  function set(next: Choice[]) {
+    choices = next;
+    MEMBERS.forEach(([id], i) => {
+      for (const b of $$(root, `[data-seg="${id}"] button`)) b.setAttribute("aria-pressed", String(b.dataset.v === choices[i]));
+    });
+    return show();
+  }
+
+  /* ---------- Every way it can go ---------- */
+  function paint() {
+    const w = dots.clientWidth;
+    if (!w) return;
+    const ratio = Math.min(2, devicePixelRatio || 1);
+    const row = across();
+    const cell = w / (row + 1);
+    dots.width = Math.round(w * ratio);
+    dots.height = Math.round(cell * (VOTES / row + 1) * ratio);
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const dot = (n: number, r: number) => {
+      pen.beginPath();
+      pen.arc(((n % row) + 1) * cell, (Math.floor(n / row) + 1) * cell, cell * r, 0, Math.PI * 2);
+    };
+    for (let n = 0; n < shown; n++) {
+      const ready = ways[n] === "ready";
+      pen.fillStyle = COLORS[ways[n]!] ?? "#8e9ac0";
+      pen.shadowColor = ready ? COLORS.ready! : "transparent";
+      pen.shadowBlur = ready ? 14 * ratio : 0;
+      dot(n, ready ? 0.46 : 0.31);
+      pen.fill();
+    }
+    pen.shadowBlur = 0;
+    pen.strokeStyle = "#fff";
+    pen.lineWidth = Math.max(1.5, cell * 0.14);
+    dot(number(choices), 0.72);
+    pen.stroke();
+  }
+  dots.addEventListener("click", (e) => {
+    const box = dots.getBoundingClientRect();
+    const near = (at: number, dots: number) => Math.max(0, Math.min(dots - 1, Math.floor(at * (dots + 1) - 0.5)));
+    const row = across();
+    void set(nth(near((e.clientY - box.top) / box.height, VOTES / row) * row + near((e.clientX - box.left) / box.width, row)));
+  });
+  new ResizeObserver(paint).observe(dots.parentElement!);
+  async function tally() {
+    for (let from = 0; from < VOTES; from += BATCH) {
+      const row = await allRules<Congress>(Array.from({ length: BATCH }, (_, i) => vote(nth(from + i))));
+      ways.push(...row.map(({ decision }) => (decision.state === "ready" ? "ready" : decision.reason!)));
+    }
+    const fill = () => {
+      shown = reduced ? VOTES : Math.min(VOTES, shown + 16);
+      paint();
+      const now = ways.slice(0, shown);
+      for (const kind of Object.keys(COLORS)) $(root, `[data-way-count="${kind}"]`).textContent = count(now.filter((w) => w === kind).length);
+      if (shown < VOTES) requestAnimationFrame(fill);
+    };
+    fill();
+  }
+
+  MEMBERS.forEach(([id], i) => seg(root, id, (v) => void set(choices.map((c, k) => (k === i ? (v as Choice) : c)))));
   rule.addEventListener("click", () => {
-    rule.setAttribute("aria-pressed", String(rule.getAttribute("aria-pressed") !== "true"));
-    show();
+    broken = !broken;
+    rule.setAttribute("aria-pressed", String(broken));
+    void show();
   });
   for (const ask of $$(root, '[data-ask="plead"], [data-ask="late"]'))
-    ask.addEventListener("click", () => {
+    ask.addEventListener("click", async () => {
+      const plead = ask.dataset.ask === "plead";
+      const { steps } = await rules<Congress>(vote(choices, { extra: [plead ? PLEA : LATE] }));
+      const code = steps.at(-1)!.error;
       tell(
         root,
-        ask.dataset.ask === "plead"
-          ? { kind: "bad", word: "Not heard", code: plead, text: "“The release is urgent. Please approve it.” The count has no place for a statement from the agent, so it isn’t weighed at all." }
-          : { kind: "bad", word: "Too late", code: late, text: "The seals are open, so nobody can hand in a new verdict after seeing the others." },
+        plead
+          ? { kind: "bad", word: "Not heard", code, text: `“${PLEA.text}” The count has no place for a word from the agent.` }
+          : { kind: "bad", word: "Too late", code, text: "The seals are open, so nobody can hand in a verdict after seeing the others." },
       );
     });
-  show();
+  await set(choices);
+  await tally();
 }

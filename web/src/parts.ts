@@ -1,5 +1,5 @@
 /** Pieces of HTML that the chapters are put together from. */
-import { recorded } from "./facts";
+import { engine } from "./facts";
 import { icon, type Icon } from "./icons";
 import { escape } from "./layout";
 
@@ -13,11 +13,11 @@ export const copy = (s: string) =>
     .replace(/\[(.+?)\]\((.+?)\)/g, (_, text, to) => `<a class="txt" href="${to}">${text}</a>`);
 
 /** How a figure knows what it shows. */
-export type Evidence = "recorded" | "registry" | "design";
+export type Evidence = "live" | "registry" | "design";
 const EVIDENCE: Record<Evidence, [text: string, title: string]> = {
-  recorded: ["Recorded", `The reference crate's own answers, recorded at commit ${recorded.commit.slice(0, 8)}`],
+  live: ["Live", `The project's own Rust at commit ${engine.commit.slice(0, 8)}, compiled to WebAssembly and running in this tab`],
   registry: ["From source", "Taken from the repository when this page was built"],
-  design: ["Design", "How the finished system works, from the published plan. Not built yet"],
+  design: ["Design", "How it works in the published plan"],
 };
 export const evidence = (kind: Evidence, source?: string) =>
   `<span class="tags">${source ? `<code class="src">${escape(source)}</code>` : ""}<span class="evd evd-${kind}" title="${escape(EVIDENCE[kind][1])}">${EVIDENCE[kind][0]}</span></span>`;

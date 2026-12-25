@@ -40,7 +40,7 @@ window.shoot = ({ thing, w, h, at = [0, 0], closer = 1 }) => {
   scene.environmentIntensity = 0.95;
   const key = new DirectionalLight("#e8efff", 2.6);
   key.position.set(5, 9, 6);
-  const back = new DirectionalLight(TONES[thing], thing === "inside" ? 1.1 : 4.5);
+  const back = new DirectionalLight(TONES[thing], { inside: 1.1, attack: 1.5 }[thing as string] ?? 4.5);
   back.position.set(-7, 4, -7);
   const fill = new PointLight(HUE.gold, 30, 14, 1.8);
   fill.position.set(1.5, 1.2, 3.5);

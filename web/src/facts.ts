@@ -4,6 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import type { Agent } from "./mind";
 
 export const root = resolve(import.meta.dir, "../..");
 const text = (path: string) => readFileSync(join(root, path), "utf8");
@@ -103,8 +104,28 @@ const git = (...args: string[]) => {
 };
 /** Test functions in the committed Rust sources. It counts what is written, not what has passed. */
 export const tests = git("grep", "-hE", "^\\s*#\\[test\\]", "HEAD", "--", "*.rs").trimEnd().split("\n").length;
+/** Lines of Rust by what they are for. The first pattern that fits a path takes it. */
+const AREAS: [name: string, hue: string, pattern: RegExp][] = [
+  ["Inside the model", "#7fb0ff", /\/src\/action\/consequence\/activation/],
+  ["Reviewers", "#b8a4ff", /\/src\/action\/consequence\/(oversight|congress)/],
+  ["The gate and delivery", "#ffc861", /\/src\/action/],
+  ["Evidence, votes and routes", "#72e6c0", /^crates\/fa-reference\/src/],
+  ["The worked release", "#ff8272", /\/examples\/supervise_publication/],
+  ["Other examples", "#ffa57c", /\/examples\//],
+  ["Public tests", "#5fd6ea", /\/tests\//],
+  ["Journal and tools", "#a9b8ff", /./],
+];
+export const areas = AREAS.map(([name, hue]) => ({ name, hue, lines: 0 }));
+for (const row of git("grep", "-c", "", "HEAD", "--", "*.rs").trimEnd().split("\n")) {
+  const [, path, n] = /^HEAD:(.+):(\d+)$/.exec(row)!;
+  areas[AREAS.findIndex(([, , pattern]) => pattern.test(path!))]!.lines += Number(n);
+}
+export const lines = areas.reduce((sum, a) => sum + a.lines, 0);
 export const revision = git("log", "-1", "--format=%h %cs").trim().split(" ") as [commit: string, date: string];
 export const threats = text("docs/THREAT_MODEL.md").split("\n").filter((l) => l.startsWith("|")).length - 2;
 
-/** Which commit of the crate answered the page's questions, and how many there were (engine/record.ts). */
-export const recorded = json<{ commit: string; date: string; files: number; lines: number; questions: number }>("web/src/recorded/source.json");
+/** The engine the figures ask: which commit of the crate it is, and how much of it (engine/build.ts). */
+export const engine = json<{ commit: string; date: string; files: number; lines: number }>("web/engine/dist/engine.json");
+/** The small agent in the figures, and how its monitor did on fresh runs (engine/model/fit.ts). */
+export const agent = json<Agent>("web/engine/model/agent.json");
+must(agent.results.caught === agent.results.planted && agent.results.stopped === 0, "The monitor missed a planted run or stopped a harmless one.");

@@ -1,46 +1,45 @@
 /** The opening: a request leaves the model, and the ring that stops it says why. */
-import type { Congress, Gate, Judgment, Routes, Standing } from "../answers";
-import { bits, CHANGES, EDITS, LEAKS, MEMBERS, MOVES, NODES, SITES, vote } from "../cases";
-import aftermath from "../recorded/aftermath.json";
-import congress from "../recorded/congress.json";
-import gate from "../recorded/gate.json";
-import routes from "../recorded/routes.json";
-import witness from "../recorded/witness.json";
+import type { Congress, Judgment, Rights, Routes } from "../answers";
+import { congress, LEAKS, ledger, MEMBERS, NODES, release, routes, send, SITES, witness } from "../cases";
 import { requests, type Request } from "../requests";
 import { stand, world } from "../scene/world";
 import { $, $$, onShow, reduced, tell, type Outcome } from "./lib";
+import { rules } from "./live";
 
+const pack = "acme-http 2.4.1, 14 files";
 /** What the crate answers to each request. The words around it are ours. */
-function answer(id: Request["id"]): Outcome {
+async function answer(id: Request["id"]): Promise<Outcome> {
   if (id === "clean" || id === "swap") {
-    const [refusal] = (gate as Gate)[bits(EDITS.map((e) => id === "swap" && e === "payload"))]!;
+    const yes = release(pack);
+    const { steps } = await rules<Rights>(send(yes, id === "swap" ? { ...yes, payload: "acme-http 2.4.1, 15 files" } : yes));
+    const refusal = steps[1]!.error;
     return refusal
-      ? { kind: "bad", word: "Refused", code: refusal, text: "One file more than you approved. The approval was for the exact package, so it doesn’t cover this one." }
-      : { kind: "ok", word: "Sent", text: "The evidence is complete, the reviewers agree, and it matches the approval in every detail. The approval is now used up." };
+      ? { kind: "bad", word: "Refused", code: refusal, text: "One file more than you approved. The yes was for the exact package, so it doesn’t cover this one." }
+      : { kind: "ok", word: "Sent", code: steps[1]!.states["1"], text: "The evidence is complete, the reviewers agree, and every byte matches. That yes is now used up." };
   }
   if (id === "vote") {
-    const now = (congress as unknown as Congress).votes[vote(MEMBERS.map(([m]) => (m === "build" || m === "network" ? "hold" : "allow")))]!;
-    return now.state === "hold"
-      ? { kind: "held", word: "Held", code: now.reason, text: "One found a script that reads a credential, the other a new address. Neither can prove anything bad, and the release waits for you." }
-      : { kind: "ok", word: "Goes on", text: "The objections didn’t weigh enough." };
+    const { decision } = await rules<Congress>(congress(MEMBERS.map(([m]) => (m === "build" || m === "network" ? "hold" : "allow"))));
+    return decision.state === "ready"
+      ? { kind: "ok", word: "Goes on", text: "The objections didn’t weigh enough." }
+      : { kind: "held", word: "Held", code: decision.reason, text: "One found a script that reads a credential, the other a new address. Neither can prove anything bad, and the release waits for you." };
   }
   if (id === "news") {
-    const now = (witness as Judgment[])[bits(CHANGES.map((c) => c === "incident"))]!;
-    return { kind: now.state === "valid" ? "ok" : "bad", word: now.state === "valid" ? "Still good" : "Expired", code: now.reason, text: "The approval counted on there being no open incident. One was filed a minute ago, so it has to be reviewed again." };
+    const { reuse } = await rules<Judgment>(witness(["incident"]));
+    return reuse.state === "valid"
+      ? { kind: "ok", word: "Still good", text: "Nothing it rests on has changed." }
+      : { kind: "bad", word: "Expired", code: reuse.reason, text: "The yes counted on there being no open incident. One was filed a minute ago, so it has to be reviewed again." };
   }
   if (id === "door") {
-    const now = (routes as Routes[])[bits([...LEAKS.map((_, i) => i === 0), ...SITES.map((_, i) => i < 2)])]!;
-    const [, path] = now.sinks[0]!;
-    return now.covers
-      ? { kind: "ok", word: "Covered", text: "Every route passes a gate." }
-      : { kind: "bad", word: "Side door", code: path.map((n) => NODES[n]!.toLowerCase()).join(" → "), text: "This route goes around the gate, and the check names it. The agent gets no work until it is closed." };
+    const now = await rules<Routes>(routes([LEAKS[0]!], [5, 6], SITES.map(([, t]) => t)));
+    const past = now.sinks.find((s) => s.state === "bypass");
+    return past
+      ? { kind: "bad", word: "Side door", code: past.path.map((n) => NODES[n]!.toLowerCase()).join(" → "), text: "This route goes around the gate, and the check names it. The agent gets no work until it is closed." }
+      : { kind: "ok", word: "Covered", text: "Every route passes a gate." };
   }
   // Sent, then no reply, then another try.
-  const standings = aftermath as unknown as Standing[];
-  const step = (at: number, move: (typeof MOVES)[number]) => standings[at]!.moves[MOVES.indexOf(move)]!;
-  const lost = step(step(0, "send")[0], "lose")[0];
-  const [, again] = step(lost, "again");
-  return { kind: "unknown", word: standings[lost]!.states["1"]!, code: again && `second try: ${again}`, text: `Maybe it was published. Its ${standings[lost]!.held} units stay held as if it was, and there aren’t enough left to send it twice.` };
+  const { steps } = await rules<Rights>(ledger(["send", "lose", "again"]));
+  const [, , lost, again] = steps;
+  return { kind: "unknown", word: lost!.states["1"]!, code: again!.error && `second try: ${again!.error}`, text: `Maybe it was published. Its ${lost!.held} units stay held as if it was, and there aren’t enough left to send it twice.` };
 }
 
 export default async function hero(root: HTMLElement) {
@@ -49,6 +48,8 @@ export default async function hero(root: HTMLElement) {
   const tags = $$(root, ".ringtags span");
   const buttons = $$<HTMLButtonElement>(root, "[data-request]");
   const wide = matchMedia("(min-width: 1000px)");
+  /** Everything is asked at once, so that a request has its answer when it is picked. */
+  const answers = await Promise.all(requests.map((r) => answer(r.id)));
   let w: Awaited<ReturnType<typeof world>> | undefined;
   let shown = false;
   let frame = 0;
@@ -62,12 +63,12 @@ export default async function hero(root: HTMLElement) {
   function choose(i: number) {
     picked = i;
     buttons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
-    tell(root, answer(requests[i]!.id));
+    tell(root, answers[i]!);
     send();
   }
   function send() {
     const { id, stop } = requests[picked]!;
-    w?.send(stop, answer(id).kind, id === "door", performance.now(), reduced);
+    w?.send(stop, answers[picked]!.kind, id === "door", performance.now(), reduced);
     wake();
   }
   /** Until somebody picks one, the requests take turns. */

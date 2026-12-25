@@ -22,12 +22,12 @@ const tower = `<div class="tower"><ol class="floors" aria-label="Nine layers">${
 )}`;
 
 const kinds: Record<string, [glyph: Icon, text: string]> = {
-  Known: ["check", "Here is the value, and what it rests on."],
-  Pending: ["clock", "It is being worked out. Ask again."],
-  Unknown: ["cloud", "Nobody can say yet, for instance because a reply was lost."],
-  Withheld: ["mute", "It exists, and you are not allowed to see it."],
-  Stale: ["undo", "It was true, and something under it has changed."],
-  Absent: ["ghost", "It was looked for, everywhere it could be, and it isn’t there."],
+  Known: ["check", "Here it is, and what it rests on."],
+  Pending: ["clock", "Being worked out. Ask again."],
+  Unknown: ["cloud", "Nobody can say yet."],
+  Withheld: ["mute", "It exists, and you may not see it."],
+  Stale: ["undo", "It was true. Something changed."],
+  Absent: ["ghost", "Looked for everywhere. Not there."],
 };
 const answers = `<ul class="kinds">${knowledge.map((k) => `<li>${icon(kinds[k]![0])}<h4>${k}</h4><p>${escape(kinds[k]![1])}</p></li>`).join("")}</ul>`;
 const count = (c: string) => verbs.filter((v) => v.class === c).length;
@@ -38,10 +38,10 @@ export const agents: Chapter = {
   label: "For agents",
   hue: "#5fd6ea",
   art: "agents",
-  title: "An agent can *ask why it was held*.",
-  thesis: "Honest agents have work to do here too. The design gives them, and the people watching, one small vocabulary: ask what is going on, ask why something is held and what would clear it, and rehearse a change before proposing it.",
+  title: "It can *ask why it was held*.",
+  thesis: "Honest agents have work to do. One small vocabulary lets them ask what is going on, find out what would clear a hold, and rehearse a change before proposing it.",
   facts: [
-    [String(count("read")), "verbs that only look"],
+    [String(count("read")), "verbs that look"],
     [String(count("rehearsal")), "that rehearse"],
     [String(count("mutation")), "that change something"],
   ],
@@ -50,16 +50,14 @@ export const agents: Chapter = {
       id: "tower",
       eyebrow: "Nine layers",
       title: "One question *on every floor*.",
-      kicker: "When something is wrong, you start at the lowest floor that can’t answer its question.",
+      more: ["The vocabulary", file("registry/vocabulary.json")],
       body: figure({ name: "tower", todo: "Pick a floor", kind: "registry", source: "registry/system_map.json", body: tower }),
     },
     {
       id: "kinds",
       eyebrow: "Six kinds of answer",
-      title: "“No data” is *several different answers*.",
-      kicker: "A tool that returns an empty list leaves the agent to guess what that means. Here every answer says which of six things it is.",
-      more: ["The vocabulary", file("registry/vocabulary.json")],
-      body: `<div class="reveal">${answers}</div>`,
+      title: "“No data” is *six different answers*.",
+      body: figure({ name: "kinds", still: true, todo: "Every answer says which one it is, so an agent never has to guess what an empty list means", kind: "registry", source: "registry/vocabulary.json", body: answers }),
     },
   ],
 };

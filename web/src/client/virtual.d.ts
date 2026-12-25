@@ -2,3 +2,8 @@
 declare module "virtual:figures" {
   export const figures: Record<string, () => Promise<{ default: (root: HTMLElement) => void | Promise<void> }>>;
 }
+declare module "virtual:engine" {
+  /** Where the build put the worker, and the files it loads. */
+  export const worker: string;
+  export const files: import("./worker").Files;
+}

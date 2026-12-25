@@ -76,5 +76,6 @@ export function seg(root: ParentNode, name: string, onPick: (v: string) => void)
     onPick(picked.dataset.v!);
   });
 }
+export const count = (n: number) => n.toLocaleString("en-US");
 /** "a", "a and b", "a, b and c". */
 export const listed = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);

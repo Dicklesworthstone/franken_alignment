@@ -23,14 +23,11 @@ async function mount(el: HTMLElement) {
   const load = figures[el.dataset.fig!];
   if (!load) return;
   try {
-    const part = await load().catch(async (error) => {
-      if (!(await (renewal ??= outdated()))) throw error;
-      location.reload();
-    });
-    if (!part) return;
-    await part.default(el);
+    await (await load()).default(el);
     el.dataset.ready = "";
   } catch (error) {
+    // Its script, or the engine that answers it, may have gone with the version this page came from.
+    if (await (renewal ??= outdated())) return location.reload();
     console.error(`Figure ${el.dataset.fig} did not start`, error);
     const note = document.createElement("p");
     note.className = "failed";
