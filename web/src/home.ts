@@ -8,7 +8,8 @@ import { inside } from "./chapters/inside";
 import { open } from "./chapters/open";
 import { reviewers } from "./chapters/reviewers";
 import { trust } from "./chapters/trust";
-import { agent, ideas, invariants, outside, tests } from "./facts";
+import { everything } from "./counted";
+import { ideas, invariants, outside, tests } from "./facts";
 import { icon, type Icon } from "./icons";
 import { escape, essay, mark, repo } from "./layout";
 import { chapter, evidence, title, verdict, type Chapter } from "./parts";
@@ -17,9 +18,8 @@ import { requests } from "./requests";
 export const chapters: Chapter[] = [attack, idea, inside, gate, reviewers, proof, trust, agents, open];
 export const homeNav = chapters.map((c) => `<a href="#${c.id}" data-spy="${c.id}" style="--tone:${c.hue}"><i aria-hidden="true"></i>${c.nav}</a>`).join("");
 
-const { caught, planted } = agent.results;
 const stats: [glyph: Icon, value: string, label: string, to: string][] = [
-  ["eye", `${caught}/${planted}`, "hijacked test runs stopped before the harm", "#inside"],
+  ["bug", everything.tried.toLocaleString("en-US"), "ways to cheat it, run in this tab. None gets through", "#everything"],
   ["book", String(ideas.length), "founding ideas, each one followed to where it went", "/ideas/"],
   ["shield", String(invariants.length), "rules that may never break, each with a check", "#gate"],
   ["check", tests.toLocaleString("en-US"), "tests written so far", "#open"],

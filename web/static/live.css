@@ -219,14 +219,26 @@
   }
 }
 @media (max-width: 859px) {
-  /* Smaller letters would make a phone zoom in on the box. */
+  /* A phone zooms in on a box with letters under 16px. These are 16px, drawn at three quarters, so that a whole line fits. */
   .ink,
   .editor textarea {
+    width: calc(100% / 0.75);
+    height: calc(100% / 0.75);
+    transform: scale(0.75);
+    transform-origin: 0 0;
     font-size: 1rem;
     line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ink span {
+    width: auto;
   }
   .editor {
     height: 13rem;
+  }
+  .editor textarea {
+    scrollbar-width: none;
   }
   .atk-top .seg {
     display: grid;
@@ -320,6 +332,196 @@
     gap: 0.7rem;
     padding-right: 0.6rem;
     font-size: 0.9rem;
+  }
+}
+
+/* ---------- All at once ---------- */
+.all-top {
+  margin-bottom: 1.3rem;
+}
+.all-top .tiles {
+  gap: 0.8rem 2.6rem;
+}
+.all-top .tiles b {
+  font-size: clamp(1.7rem, 3.4vw, 2.6rem);
+}
+.all-top .t-big b {
+  min-width: 6ch;
+  color: #fff;
+}
+.all-top .t-time b {
+  min-width: 4ch;
+  color: var(--soft);
+}
+.all {
+  display: grid;
+  gap: 1.1rem;
+}
+.wall {
+  position: relative;
+  min-height: 25rem;
+}
+.wall canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.heart {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 11rem;
+  height: 11rem;
+  margin: auto;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 200 97 / 0.2), rgb(255 200 97 / 0.04) 70%);
+  box-shadow:
+    0 0 2.6rem -0.2rem rgb(255 200 97 / 0.55),
+    inset 0 0 2rem rgb(255 200 97 / 0.18);
+  transition:
+    border-color 0.6s,
+    background-color 0.6s,
+    box-shadow 0.6s;
+}
+.heart b {
+  font-size: 4.6rem;
+  font-weight: 850;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.heart span {
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--soft);
+}
+[data-over] .heart {
+  border-color: var(--free);
+  box-shadow:
+    0 0 4rem 0 rgb(114 230 192 / 0.6),
+    inset 0 0 2.4rem rgb(114 230 192 / 0.28);
+}
+[data-over] .heart b {
+  color: var(--free);
+}
+.lanes {
+  display: grid;
+  gap: 0.4rem;
+}
+.lanes a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.9rem;
+  height: 100%;
+  min-height: 3.3rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--k) 20%, transparent);
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--k) 5%, transparent);
+  transition:
+    background-color 0.3s,
+    border-color 0.3s;
+}
+.lanes a:hover,
+.lanes .done {
+  border-color: color-mix(in srgb, var(--k) 48%, transparent);
+  background: color-mix(in srgb, var(--k) 12%, transparent);
+}
+.lanes svg {
+  grid-row: span 2;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--k);
+}
+.lanes b {
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: #fff;
+}
+.lanes span {
+  grid-area: 2 / 2;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.lanes small {
+  grid-area: 1 / 3 / 3;
+  font: 500 0.78rem/1.4 var(--mono);
+  text-align: right;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.lanes i {
+  display: block;
+  font-size: 0.98rem;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--k);
+}
+.lanes .broken {
+  --k: #ff3b2f;
+}
+.fig-everything .verdict {
+  margin-top: 1.2rem;
+}
+@media (min-width: 1000px) {
+  .all {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: 1.6rem;
+  }
+  .wall {
+    min-height: 35.5rem;
+  }
+}
+@media (max-width: 599px) {
+  .wall {
+    min-height: 23rem;
+  }
+  .heart {
+    width: 7.4rem;
+    height: 7.4rem;
+  }
+  .heart b {
+    font-size: 3rem;
+  }
+  .heart span {
+    font-size: 0.76rem;
+  }
+  .lanes a {
+    padding: 0.45rem 0.8rem;
+    gap: 0 0.7rem;
+  }
+  .lanes span {
+    grid-column: 2 / 4;
+  }
+  /* Only the count. It ends at the total. */
+  .lanes small {
+    grid-area: 1 / 3;
+    font-size: 0;
+  }
+  .lanes i {
+    font-size: 0.92rem;
+  }
+  .all-top .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+  .all-top .tiles b {
+    font-size: 1.4rem;
+  }
+  .all-top .tiles span {
+    max-width: 6.4rem;
+    font-size: 0.74rem;
   }
 }
 
@@ -497,8 +699,16 @@
     gap: 0.3rem;
   }
   .loom-side a {
-    padding: 0.32rem 0.55rem;
-    font-size: 0.78rem;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.84rem;
+  }
+  /* Threads don't fit here, so it shows only the ideas that the chosen one is made of. */
+  .js .loom-side li:not(.lit) {
+    display: none;
+  }
+  .js .loom-side ul {
+    align-content: start;
+    min-height: 7.6rem;
   }
   .fig-loom .fig-body {
     display: flex;
@@ -1040,17 +1250,11 @@
 }
 @media (max-width: 599px) {
   .file {
-    font-size: 0.66rem;
+    font-size: 0.62rem;
+    line-height: 1.4rem;
   }
   .rec i {
-    width: 1.42rem;
-  }
-  .quilt {
-    grid-template-columns: repeat(auto-fill, minmax(0.62rem, 1fr));
-    gap: 0.14rem;
-  }
-  .quilt i {
-    border-radius: 0.1rem;
+    width: calc(6.25% - 2px);
   }
   .replay {
     flex-basis: 100%;
@@ -1361,6 +1565,15 @@
 @media (min-width: 860px) {
   .quilt-key {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 599px) {
+  .quilt {
+    grid-template-columns: repeat(auto-fill, minmax(0.62rem, 1fr));
+    gap: 0.14rem;
+  }
+  .quilt i {
+    border-radius: 0.1rem;
   }
 }
 .shell {

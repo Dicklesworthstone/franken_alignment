@@ -106,7 +106,9 @@ export default async function aftermath(root: HTMLElement) {
     trail.innerHTML = steps
       .map((s, i) => {
         const move = moves[i - 1];
-        return `<li><span>${esc(move ? NAMES[move] : "set aside 6 for the release")}</span><code${s.error ? ' class="bad"' : ""}>${esc(s.error ?? (move === "again" ? s.states["2"]! : s.states["1"]!))}</code></li>`;
+        const word = s.error ?? (move === "again" ? s.states["2"]! : s.states["1"]!);
+        const tone = s.error ? "bad" : word === "Unknown" ? "open" : "";
+        return `<li><span>${esc(move ? NAMES[move] : "set aside 6 for the release")}</span><code class="${tone}">${esc(word)}</code></li>`;
       })
       .slice(-7)
       .join("");

@@ -1,0 +1,18 @@
+{
+  "commit": "92638ad873997b33bfe4315508fa38eb322e7618",
+  "date": "2026-12-25",
+  "target": "wasm32-unknown-unknown",
+  "toolchain": "nightly",
+  "files": 199,
+  "lines": 66003,
+  "programs": {
+    "rules": {
+      "bytes": 310634,
+      "sha256": "3ebc44e7ae1b788821ec75676f5921349ee51f0bcb6d9eb266c6b658869bd555"
+    },
+    "mind": {
+      "bytes": 422252,
+      "sha256": "39e6c0539a366eae9980e8cea0841f0c6cf199689a94702562705d7c42558380"
+    }
+  }
+}

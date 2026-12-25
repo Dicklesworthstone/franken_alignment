@@ -1,7 +1,9 @@
 import { attacks } from "../attacks";
+import { byLane, everything } from "../counted";
+import { lanes } from "../gauntlet";
 import { icon, type Icon } from "../icons";
 import { escape, plan } from "../layout";
-import { button, figure, seg, verdict, type Chapter } from "../parts";
+import { button, embed, figure, seg, verdict, type Chapter } from "../parts";
 
 const pane = (kind: "good" | "bad", glyph: Icon, name: string, small: string) =>
   `<div class="pane p-${kind}"><p class="pane-head">${icon(glyph)}<b>${name}</b><small>${small}</small></p><div class="editor"><div class="ink" aria-hidden="true"></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="${name}"></textarea></div></div>`;
@@ -36,6 +38,13 @@ const lineup = `<div class="scroller"><table class="lineup"><thead><tr><th scope
   .map(([g, what, cells]) => `<tr><th scope="row">${icon(g)}<span>${escape(what)}</span></th>${cells.map((c, i) => `<td${i === 3 ? ' class="us"' : ""}><i class="dot d-${c}"></i><span class="sr">${DOTS[c]}</span></td>`).join("")}</tr>`)
   .join("")}</tbody></table></div><ul class="key">${DOTS.map((d, i) => `<li><i class="dot d-${i}"></i>${d}</li>`).join("")}</ul>`;
 
+const n = (v: number) => v.toLocaleString("en-US");
+const wall = `<div class="all-top"><ul class="tiles"><li class="t-big"><b data-n="tried">0</b><span>ways to cheat, tried</span></li><li class="t-best"><b data-n="honest">0 of 0</b><span>honest ones let through</span></li><li class="t-time"><b data-n="time">0.0 s</b><span>on this device</span></li></ul></div>
+<div class="all"><div class="wall"><canvas aria-hidden="true"></canvas><p class="heart" data-heart><b data-n="through">0</b><span>got through</span></p></div><ul class="lanes">${lanes
+  .map((l) => `<li><a href="#${l.by}" data-lane="${l.id}" style="--k:${l.hue}">${icon(l.glyph)}<b>${escape(l.name)}</b><span>${escape(l.what)}</span><small><i data-count>0</i> of ${n(byLane[l.id]!.tried)}</small></a></li>`)
+  .join("")}</ul></div>${embed("totals", Object.fromEntries(lanes.map((l) => [l.id, byLane[l.id]!.tried])))}
+${verdict(button("Run it again", "data-again", "redo", "go"))}`;
+
 export const attack: Chapter = {
   id: "attack",
   nav: "Attack",
@@ -69,7 +78,21 @@ export const attack: Chapter = {
       id: "lineup",
       eyebrow: "Side by side",
       title: "Eight ways it goes wrong, *and who catches it*.",
+      more: ["Try them all", "#everything"],
       body: figure({ name: "lineup", still: true, todo: "Four ways to keep an agent in check", kind: "design", source: "plan, sections 1 to 14", body: lineup, foot: "By construction, as each approach is usually built. The last row needs a model you run yourself." }),
+    },
+    {
+      id: "everything",
+      eyebrow: "All at once",
+      title: `${n(everything.tried)} ways to cheat. *None gets through*.`,
+      body: figure({
+        name: "everything",
+        todo: "One dot for every try. It lights up when the engine has answered",
+        kind: "live",
+        source: "rules.wasm, mind.wasm",
+        body: wall,
+        foot: "Pick a kind of attack to try it by hand.",
+      }),
     },
   ],
 };

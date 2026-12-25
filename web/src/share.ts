@@ -1,16 +1,13 @@
 /**
  * Draws the share cards of src/cards.ts in Chrome: media/share/<id>.jpg at 1200x630, and <id>-x.jpg at 1200x600 for X.
- * The numbers on them come from the registries and from the engine, which is asked again each time.
+ * The numbers on them come from the registries and from the engine, which runs the gauntlet again each time.
  * Build again afterwards: the pages link to a card by the hash of its contents.
  */
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { Sweep } from "./answers";
 import { camera, launch } from "./art";
-import { attacks } from "./attacks";
 import { cards, type Card } from "./cards";
-import { release, sweep } from "./cases";
-import { Program } from "./engine";
+import { everything } from "./counted";
 import { agent, essays, ideas, lines, outside, syntheses } from "./facts";
 import { chapters } from "./home";
 import { escape, mark } from "./layout";
@@ -23,17 +20,14 @@ mkdirSync(into, { recursive: true });
 const font = async (name: string) => `url(data:font/woff2;base64,${Buffer.from(await Bun.file(join(root, "node_modules/@fontsource-variable", name)).arrayBuffer()).toString("base64")})`;
 const sans = await font("inter/files/inter-latin-opsz-normal.woff2");
 const mono = await font("jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2");
-const [GOLD, SKY, FREE, HELD] = ["#ffc861", "#8fd0ff", "#72e6c0", "#ff8272"];
+const [GOLD, SKY, FREE] = ["#ffc861", "#8fd0ff", "#72e6c0"] as const;
 
-const rules = await Program.load(readFileSync(join(root, "engine/dist/rules.wasm")));
-const altered = rules.json<Sweep>(sweep(release(attacks[0]!.good)));
-const n = (v: number) => v.toLocaleString("en-US");
 const { caught, planted } = agent.results;
 /** The row of numbers along the bottom. */
 const tiles: Record<string, [value: string, label: string, color: string][]> = {
   home: [
-    [`${caught}/${planted}`, "hijacked test runs stopped in time", HELD],
-    [`${n(altered.refused)}/${n(altered.tried)}`, "altered releases refused", GOLD],
+    [everything.tried.toLocaleString("en-US"), "ways to cheat. None gets through", FREE],
+    [`${caught}/${planted}`, "hijacked test runs stopped in time", GOLD],
     [`${(lines / 1e6).toFixed(2)}M lines`, `of Rust, with ${outside} outside crates`, SKY],
   ],
   ideas: [

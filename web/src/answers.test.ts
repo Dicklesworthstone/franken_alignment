@@ -6,9 +6,11 @@ import { join } from "node:path";
 import { trial } from "../engine/model/trial";
 import type { Congress, Frontier, Journal, Judgment, Rights, Routes, Sweep } from "./answers";
 import { attacks, yours } from "./attacks";
+import { byLane, everything } from "./counted";
 import { CHANGES, congress, frontier, journal, LATE, LEAKS, ledger, MEMBERS, NODES, nth, number, PLEA, READINGS, release, routes, RULES, send, SITES, sweep, VOTES, witness, type Change, type Edge, type Move } from "./cases";
 import { Program } from "./engine";
 import { agent, root } from "./facts";
+import { lanes } from "./gauntlet";
 import { harm, Mind, opening } from "./mind";
 
 const engine = join(root, "web/engine");
@@ -24,6 +26,23 @@ test("the engine is the one its note describes, from a commit of this repository
     const data = file(`dist/${name}.wasm`);
     expect([data.length, createHash("sha256").update(data).digest("hex")]).toEqual([bytes, sha256]);
   }
+});
+
+describe("the gauntlet", () => {
+  test("lets nothing through that cheats, and everything that is honest", () => {
+    for (const { id } of lanes) {
+      const { tried, through, honest, passed } = byLane[id]!;
+      expect([id, tried > 0, through, honest > 0, passed]).toEqual([id, true, 0, true, honest]);
+    }
+  });
+  test("has as many tries as there are ways", () => {
+    const bits = attacks.reduce((n, a) => n + new TextEncoder().encode(a.good).length * 8, 0);
+    // Silent or switching: all votes but those where all five say allow or hold and mean it.
+    expect([byLane.bytes!.tried, byLane.votes!.tried, byLane.facts!.tried]).toEqual([bits + 2 * attacks.length, VOTES - 2 ** MEMBERS.length, 2 ** CHANGES.length - 2]);
+    expect([byLane.gaps!.tried, byLane.retries!.tried]).toEqual([(READINGS * (READINGS + 1)) / 2, 5 + 5 ** 2 + 5 ** 3 + 5 ** 4 + 5 ** 5]);
+    expect([byLane.routes!.tried + byLane.routes!.honest, byLane.mind!.tried]).toEqual([2 ** (LEAKS.length + SITES.length), agent.results.planted]);
+    expect(everything.tried).toBe(lanes.reduce((n, l) => n + byLane[l.id]!.tried, 0));
+  });
 });
 
 describe("the gate", () => {

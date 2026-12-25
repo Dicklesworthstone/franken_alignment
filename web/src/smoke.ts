@@ -127,6 +127,27 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     await f.says("Refused");
     assert.equal(await n("off"), "1");
   },
+  async everything(visit) {
+    const page = await visit("/");
+    const { root, says, press } = await figure(page, "everything");
+    const total = Object.values(JSON.parse(await root.locator('script[data-embed="totals"]').innerText()) as Record<string, number>).reduce((a, b) => a + b, 0);
+    const over = async () => {
+      await page.waitForSelector('[data-fig="everything"][data-over]', { timeout: 60_000 });
+      await says("Nothing got through");
+      assert.equal(await root.locator('[data-n="tried"]').innerText(), total.toLocaleString("en-US"));
+      assert.equal(await root.locator('[data-n="through"]').innerText(), "0");
+      const [passed, honest] = (await root.locator('[data-n="honest"]').innerText()).split(" of ");
+      assert.ok(Number(honest) > 0 && passed === honest);
+      assert.equal(await root.locator(".lanes .done").count(), await root.locator(".lanes a").count());
+    };
+    // It starts by itself when it is seen, and once more when asked.
+    await root.locator("canvas").scrollIntoViewIfNeeded();
+    await over();
+    await press("[data-again]");
+    await over();
+    // Each kind of attack leads to the figure where it can be tried by hand.
+    for (const link of await root.locator(".lanes a").all()) assert.equal(await page.locator((await link.getAttribute("href"))!).count(), 1);
+  },
   async loom(visit) {
     const page = await visit("/");
     const { root } = await figure(page, "loom");

@@ -92,7 +92,9 @@ function still(name: string) {
   return `${file}?v=${hash(readFileSync(join(root, file)))}`;
 }
 // The class is set before the first paint, so that content waits for its entrance only where scripts run.
-const js = `<script>document.documentElement.classList.add("js")</script>`;
+// Somebody who starts at the top gets the opening first and the chapters after it (client/home.ts). Everybody else
+// lands somewhere in the middle, and needs the real heights of what is above.
+const js = `<script>{const c=document.documentElement.classList;c.add("js");if(!location.hash&&performance.getEntriesByType("navigation")[0]?.type==="navigate")c.add("quick")}</script>`;
 const styles = ["home", "figures", "live"].map((name) => `<link rel="stylesheet" href="${asset(`/${name}.css`)}">`).join("");
 const scripts = `${js}${styles}<link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`;
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));

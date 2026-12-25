@@ -36,6 +36,18 @@ async function mount(el: HTMLElement) {
   }
 }
 
+// The opening is on the screen. The chapters are laid out now, one at a time, or all at once when somebody jumps to one.
+const unlaid = [...document.querySelectorAll(".quick .chapter")];
+const lay = (count: number) => {
+  for (const c of unlaid.splice(0, count)) c.classList.add("laid");
+};
+const next = () => {
+  lay(1);
+  if (unlaid.length) setTimeout(next, 30);
+};
+requestAnimationFrame(() => setTimeout(next, 30));
+addEventListener("click", (e) => (e.target as Element).closest('a[href*="#"]') && lay(unlaid.length), { capture: true });
+
 const near = new IntersectionObserver(
   (entries) => {
     for (const e of entries) {

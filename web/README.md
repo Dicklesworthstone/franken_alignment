@@ -29,6 +29,10 @@ and the approved release goes out once, all 1,024 votes come out as counted, the
 by trying them all, and the monitor's score is counted again. The attacks in `src/attacks.ts` are cut down from
 real incidents, each with its source.
 
+`src/gauntlet.ts` has every way to cheat that "All at once" tries, each kind next to honest cases that must pass.
+The page runs it in the visitor's tab. The build runs it too, to count the tries (`src/counted.ts`), and stops if
+one gets through or an honest case is refused.
+
 ## Building the engine
 
 Do this after a change to `engine/` or to the reference modules it uses. Compilation goes to a remote worker
@@ -70,6 +74,7 @@ afterwards, since the pages link to them by content hash.
 | `src/home.ts`, `src/chapters/` | The words and markup of the home page, one file for each chapter |
 | `src/figures/` | What each figure does. A figure loads when it comes near the screen |
 | `src/engine.ts`, `src/mind.ts` | How to put a question to the two programs, in the browser and in Bun |
+| `src/gauntlet.ts`, `src/counted.ts` | Every try of "All at once", and how many there are |
 | `src/facts.ts` | Reads the registries and counts the source |
 | `src/ideas.ts` | `/ideas/`, from `registry/founding_concordance.json` and `docs/FOUNDING_IDEAS.md` |
 | `src/scene/` | The three.js scene of the opening, and the objects of the chapters |

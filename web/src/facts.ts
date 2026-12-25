@@ -102,8 +102,10 @@ const git = (...args: string[]) => {
   if (p.exitCode !== 0) throw Error(`git ${args[0]} exited ${p.exitCode}`);
   return p.stdout.toString();
 };
+/** The project's Rust, without the little that this website adds. */
+const RUST = [":/*.rs", ":!/web"];
 /** Test functions in the committed Rust sources. It counts what is written, not what has passed. */
-export const tests = git("grep", "-hE", "^\\s*#\\[test\\]", "HEAD", "--", "*.rs").trimEnd().split("\n").length;
+export const tests = git("grep", "-hE", "^\\s*#\\[test\\]", "HEAD", "--", ...RUST).trimEnd().split("\n").length;
 /** Lines of Rust by what they are for. The first pattern that fits a path takes it. */
 const AREAS: [name: string, hue: string, pattern: RegExp][] = [
   ["Inside the model", "#7fb0ff", /\/src\/action\/consequence\/activation/],
@@ -116,7 +118,7 @@ const AREAS: [name: string, hue: string, pattern: RegExp][] = [
   ["Journal and tools", "#a9b8ff", /./],
 ];
 export const areas = AREAS.map(([name, hue]) => ({ name, hue, lines: 0 }));
-for (const row of git("grep", "-c", "", "HEAD", "--", "*.rs").trimEnd().split("\n")) {
+for (const row of git("grep", "-c", "", "HEAD", "--", ...RUST).trimEnd().split("\n")) {
   const [, path, n] = /^HEAD:(.+):(\d+)$/.exec(row)!;
   areas[AREAS.findIndex(([, , pattern]) => pattern.test(path!))]!.lines += Number(n);
 }
@@ -124,6 +126,8 @@ export const lines = areas.reduce((sum, a) => sum + a.lines, 0);
 export const revision = git("log", "-1", "--format=%h %cs").trim().split(" ") as [commit: string, date: string];
 export const threats = text("docs/THREAT_MODEL.md").split("\n").filter((l) => l.startsWith("|")).length - 2;
 
+/** Whether a fresh clone has the engine's programs, which the commands on the page need. */
+export const cloneable = git("ls-tree", "--name-only", "origin/main", "web/engine/dist/rules.wasm").trim() !== "";
 /** The engine the figures ask: which commit of the crate it is, and how much of it (engine/build.ts). */
 export const engine = json<{ commit: string; date: string; files: number; lines: number }>("web/engine/dist/engine.json");
 /** The small agent in the figures, and how its monitor did on fresh runs (engine/model/fit.ts). */
