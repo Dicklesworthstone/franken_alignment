@@ -71,7 +71,9 @@ fn parses_normalized_real_cargo_metadata_without_losing_structure() {
 
 #[test]
 fn parses_the_real_vocabulary_registry_and_its_registered_nouns() {
-    let vocabulary = parse_positive(VOCABULARY_REGISTRY);
+    // The gate reads registries with the default bounds; the small ones here
+    // belong to the hand-written inputs below.
+    let vocabulary = parse(VOCABULARY_REGISTRY, Limits::default()).expect("registry must parse");
     assert_eq!(
         as_string(object_field(&vocabulary, "address_scheme")),
         "fa://<tenant>/<kind>/<id>[@<generation>]"

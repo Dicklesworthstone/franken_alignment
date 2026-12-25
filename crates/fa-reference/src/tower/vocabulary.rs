@@ -31,6 +31,7 @@ pub enum Verb {
     Fence,
     StopFleet,
     Resolve,
+    ReconcileReceipts,
     Verify,
     Handoff,
     ReplayPlan,
@@ -53,7 +54,7 @@ pub enum Verb {
 }
 
 impl Verb {
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 42] = [
         Self::Get,
         Self::Related,
         Self::Capabilities,
@@ -76,6 +77,7 @@ impl Verb {
         Self::Fence,
         Self::StopFleet,
         Self::Resolve,
+        Self::ReconcileReceipts,
         Self::Verify,
         Self::Handoff,
         Self::ReplayPlan,
@@ -121,6 +123,7 @@ impl Verb {
             Self::Fence => "fence",
             Self::StopFleet => "stop-fleet",
             Self::Resolve => "resolve",
+            Self::ReconcileReceipts => "reconcile-receipts",
             Self::Verify => "verify",
             Self::Handoff => "handoff",
             Self::ReplayPlan => "replay-plan",
@@ -179,6 +182,7 @@ impl Verb {
             | Self::Fence
             | Self::StopFleet
             | Self::Resolve
+            | Self::ReconcileReceipts
             | Self::Handoff
             | Self::EvaluatorAssess
             | Self::Promote

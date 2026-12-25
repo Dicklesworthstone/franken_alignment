@@ -92,7 +92,8 @@
         "branch",
         "intervene",
         "replay",
-        "rehearse"
+        "rehearse",
+        "compare-learned-prompt"
       ],
       "packets": [
         "FA-032",

@@ -293,6 +293,27 @@
         },
         {
           "step": 12,
+          "verb": "serve-learned-generated",
+          "inputs": ["fa://acme/run/current", "fa://acme/policy/current"],
+          "outputs": [
+            {
+              "address": "fa://acme/run/current",
+              "type": "Knowledge<Vec<WireResponse>>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "OutcomeUnknown",
+              "action": "Stop at the ambiguous receipt; keep its charge and reconcile that original request before serving another."
+            },
+            {
+              "reason_code": "DeniedByPolicy",
+              "action": "Every release needs its own fresh review and human approval; an earlier approval never carries over."
+            }
+          ]
+        },
+        {
+          "step": 13,
           "verb": "annotate",
           "inputs": ["fa://acme/closure/42"],
           "outputs": [
@@ -309,7 +330,7 @@
           ]
         },
         {
-          "step": 13,
+          "step": 14,
           "verb": "handoff",
           "inputs": ["fa://acme/run/current"],
           "outputs": [
@@ -557,6 +578,27 @@
               "action": "Record IrrecoverablyUnknown with operator authority; never re-propose to 'make sure'."
             }
           ]
+        },
+        {
+          "step": 3,
+          "verb": "reconcile-receipts",
+          "inputs": ["fa://acme/attempt/42", "fa://acme/checkpoint/retained-history"],
+          "outputs": [
+            {
+              "address": "fa://acme/effect/42",
+              "type": "Knowledge<ActorOutcome>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "OutcomeUnknown",
+              "action": "No original endpoint receipt settles it: the effect stays Unknown and charged."
+            },
+            {
+              "reason_code": "StaleGeneration",
+              "action": "Select the retained history that matches the original cut; never reconcile against a different one."
+            }
+          ]
         }
       ]
     },
@@ -566,6 +608,48 @@
       "steps": [
         {
           "step": 1,
+          "verb": "evaluator-case",
+          "inputs": ["fa://acme/round/original-case"],
+          "outputs": [
+            {
+              "address": "fa://acme/round/original-case",
+              "type": "Knowledge<EvaluationCaseIdentity>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "StaleGeneration",
+              "action": "Read the case again at the current journal and evaluation revisions; a stale cursor never restarts by itself."
+            },
+            {
+              "reason_code": "DeniedByPolicy",
+              "action": "Only the separately authenticated evaluator reads cases; an operator grant does not include them."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "verb": "register-andon-window",
+          "inputs": ["fa://acme/run/current", "fa://acme/ledger/andon"],
+          "outputs": [
+            {
+              "address": "fa://acme/ledger/andon",
+              "type": "Knowledge<AndonWindowRegistration>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "DeniedByPolicy",
+              "action": "The asserted budget must equal the independently granted one; ask its owner for a grant instead of changing the number."
+            },
+            {
+              "reason_code": "StaleGeneration",
+              "action": "Read the plan again with next; the registration names its exact predecessor."
+            }
+          ]
+        },
+        {
+          "step": 3,
           "verb": "evaluator-assess",
           "inputs": ["fa://acme/round/original-case", "fa://acme/evidence/independent-label"],
           "outputs": [
@@ -586,7 +670,7 @@
           ]
         },
         {
-          "step": 2,
+          "step": 4,
           "verb": "ledger",
           "inputs": ["fa://acme/helper/alpha@2"],
           "outputs": [
@@ -603,7 +687,7 @@
           ]
         },
         {
-          "step": 3,
+          "step": 5,
           "verb": "policy-replay",
           "inputs": ["fa://acme/helper/alpha@2", "fa://acme/policy/roster-candidate"],
           "outputs": [
@@ -620,7 +704,7 @@
           ]
         },
         {
-          "step": 4,
+          "step": 6,
           "verb": "promote",
           "inputs": ["fa://acme/helper/alpha@2", "fa://acme/evidence/evaluator-report-1"],
           "outputs": [
@@ -637,7 +721,7 @@
           ]
         },
         {
-          "step": 5,
+          "step": 7,
           "verb": "rotate",
           "inputs": ["fa://acme/helper/alpha@2", "fa://acme/evidence/evaluator-report-1"],
           "outputs": [
@@ -654,7 +738,7 @@
           ]
         },
         {
-          "step": 6,
+          "step": 8,
           "verb": "findings",
           "inputs": ["fa://acme/ledger/helper-alpha"],
           "outputs": [
@@ -823,6 +907,27 @@
               "action": "Record the witness as exploratory and block promotion."
             }
           ]
+        },
+        {
+          "step": 5,
+          "verb": "compare-learned-prompt",
+          "inputs": ["fa://acme/evidence/prompt-plan", "fa://acme/ledger/experiment-h1"],
+          "outputs": [
+            {
+              "address": "fa://acme/witness/exp-h1",
+              "type": "Knowledge<PromptCampaignReport>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "BudgetExhausted",
+              "action": "Report the unstarted trials as unstarted; a missing trial is not a negative result."
+            },
+            {
+              "reason_code": "ReplayClosureUnavailable",
+              "action": "Record the campaign as exploratory; shared seeds do not make its trials independent."
+            }
+          ]
         }
       ]
     },
@@ -849,6 +954,27 @@
         },
         {
           "step": 2,
+          "verb": "stop-fleet",
+          "inputs": ["fa://acme/profile/fleet"],
+          "outputs": [
+            {
+              "address": "fa://acme/fence/epoch-9",
+              "type": "Knowledge<Vec<MemberStop>>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "OutcomeUnknown",
+              "action": "List a member without a receipt as unconfirmed; do not resend, and do not count it as stopped."
+            },
+            {
+              "reason_code": "DeadlineExpired",
+              "action": "Report which members were reached before the deadline; the stops already recorded remain in force."
+            }
+          ]
+        },
+        {
+          "step": 3,
           "verb": "get",
           "inputs": ["fa://acme/fence/epoch-9"],
           "outputs": [

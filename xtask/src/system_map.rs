@@ -557,6 +557,7 @@ impl Checker {
         }
         self.report.counts.layers = layers.len();
         let mut ids = BTreeSet::new();
+        let mut mapped_verbs = BTreeSet::new();
         let mut object_layers = BTreeMap::new();
         for (index, layer) in layers.iter().enumerate() {
             let Some(layer) =
@@ -647,6 +648,9 @@ impl Checker {
                             format!("object is listed in both {previous} and {id}"),
                         );
                     }
+                    if field == "verbs" {
+                        mapped_verbs.insert(value.to_owned());
+                    }
                     match field {
                         "plan_sections" if !plan_keys.contains(value) => self.finding(
                             SYSTEM_MAP_FILE,
@@ -691,6 +695,18 @@ impl Checker {
                     Some(required),
                     "missing_field",
                     "required layer is absent",
+                );
+            }
+        }
+        // A command nobody can place in the tower is as misleading as a mapped
+        // command nobody registered, so membership is checked in both directions.
+        if let Some(vocabulary) = vocabulary {
+            for verb in vocabulary.verbs.difference(&mapped_verbs) {
+                self.finding(
+                    SYSTEM_MAP_FILE,
+                    Some(verb),
+                    "unmapped_verb",
+                    "registered verb is not reachable from any layer",
                 );
             }
         }

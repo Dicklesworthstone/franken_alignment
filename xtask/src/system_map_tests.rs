@@ -566,6 +566,32 @@ fn shorter_fence_run_does_not_hide_a_retired_command() {
 }
 
 #[test]
+fn registered_verb_that_no_layer_offers_is_reported_once() {
+    let map = String::from_utf8(SYSTEM_MAP.to_vec()).expect("fixture is UTF-8");
+    let unmapped = map.replacen(
+        r#""verbs":["get","promote","rotate"]"#,
+        r#""verbs":["get","promote"]"#,
+        1,
+    );
+    assert_ne!(unmapped, map);
+    let report = report_with(
+        unmapped.as_bytes(),
+        VOCABULARY,
+        README,
+        GUIDE,
+        SYSTEM_MAP_DOC,
+        ISSUES,
+        PLAN,
+    );
+    assert_only_finding(
+        &report,
+        "registry/system_map.json",
+        Some("rotate"),
+        "unmapped_verb",
+    );
+}
+
+#[test]
 fn invalid_layer_identifier_cannot_substitute_for_a_required_layer() {
     let invalid_layer_map = String::from_utf8(SYSTEM_MAP.to_vec())
         .expect("fixture is UTF-8")

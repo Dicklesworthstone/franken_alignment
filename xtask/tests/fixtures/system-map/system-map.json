@@ -9,7 +9,7 @@
     {"id":"L5","name":"Layer 5","question":"q","plan_sections":["§2"],"boundary_invariants":["FA-INV-001"],"objects":["object5"],"verbs":["get"],"packets":["FA-001"],"conformance_suite":"planned"},
     {"id":"L6","name":"Layer 6","question":"q","plan_sections":["§2"],"boundary_invariants":["FA-INV-001"],"objects":["object6"],"verbs":["get"],"packets":["FA-001"],"conformance_suite":"planned"},
     {"id":"L7","name":"Layer 7","question":"q","plan_sections":["§2"],"boundary_invariants":["FA-INV-001"],"objects":["object7"],"verbs":["get"],"packets":["FA-001"],"conformance_suite":"planned"},
-    {"id":"L8","name":"Layer 8","question":"q","plan_sections":["§2"],"boundary_invariants":["FA-INV-001"],"objects":["object8"],"verbs":["get"],"packets":["FA-001"],"conformance_suite":"planned"}
+    {"id":"L8","name":"Layer 8","question":"q","plan_sections":["§2"],"boundary_invariants":["FA-INV-001"],"objects":["object8"],"verbs":["get","promote","rotate"],"packets":["FA-001"],"conformance_suite":"planned"}
   ],
   "epistemic_type":{"variants":["Known","Pending","Unknown","Withheld","Stale","Absent"]},
   "checker_packet":"FA-132"
