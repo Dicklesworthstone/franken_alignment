@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "engine": "bun engine/build.ts",
-    "build": "bun src/build.ts && bun src/check.ts",
+    "build": "bun src/build.ts && bun src/pack.ts && bun src/check.ts",
     "test": "tsc && bun test src",
     "serve": "bun src/serve.ts",
     "smoke": "bun src/smoke.ts",

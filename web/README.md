@@ -85,4 +85,5 @@ pixel as in the full files. The build stops when a page uses a letter that isn't
 | `src/ideas.ts` | `/ideas/`, from `registry/founding_concordance.json` and `docs/FOUNDING_IDEAS.md` |
 | `src/scene/` | The three.js scene of the opening, and the objects of the chapters |
 | `static/` | Stylesheets and files that are copied as they are |
-| `worker.js` | Sends `www` and `http` to the main address, and keeps errors out of caches |
+| `worker.js` | Sends `www` and `http` to the main address, hands out the packed copies, and keeps errors out of caches |
+| `src/pack.ts` | Packs every text and program once, as small as it gets |

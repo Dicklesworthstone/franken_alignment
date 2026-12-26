@@ -406,6 +406,16 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     const hole = await fetch(`${base}/assets/no-such-file.js`);
     assert.equal(hole.status, 404);
     assert.doesNotMatch(hole.headers.get("cache-control") ?? "", /immutable/);
+    if (live) {
+      // The packed copies go out as they are, and who comes back learns that nothing has changed.
+      const take = { decompress: false, headers: { "accept-encoding": "gzip, br, zstd" } };
+      const home = await fetch(`${base}/`, take);
+      assert.equal(home.headers.get("content-encoding"), "br");
+      assert.equal(home.headers.get("content-type"), "text/html; charset=utf-8");
+      assert.equal((await fetch(`${base}/`, { ...take, headers: { ...take.headers, "if-none-match": home.headers.get("etag")! } })).status, 304);
+      // Whoever can't unpack them gets the plain ones.
+      assert.equal(await (await fetch(`${base}/`, { headers: { "accept-encoding": "identity" } })).text(), await (await fetch(`${base}/`)).text());
+    }
     // Nothing is wider than the screen it is on.
     await Promise.all(
       ["/", "/ideas/"].flatMap((path) =>
