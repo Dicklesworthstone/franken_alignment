@@ -23,6 +23,7 @@ pub struct ReadinessReport {
     pub open_count: usize,
     pub in_progress_count: usize,
     pub closed_count: usize,
+    pub deferred_count: usize,
     pub ready_ids: Vec<String>,
     pub in_progress_ids: Vec<String>,
     pub pending_packet_in_progress: Vec<(String, String)>,
@@ -40,10 +41,11 @@ impl ReadinessReport {
         let mut out = String::new();
         let _ = writeln!(
             out,
-            "TRACKER_READINESS open={} in_progress={} closed={} ready={} pending_packet_skew={}",
+            "TRACKER_READINESS open={} in_progress={} closed={} deferred={} ready={} pending_packet_skew={}",
             self.open_count,
             self.in_progress_count,
             self.closed_count,
+            self.deferred_count,
             self.ready_ids.len(),
             self.pending_packet_in_progress.len()
         );
@@ -186,9 +188,13 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
         if let Some(description) = issue.get("description").and_then(Json::as_str) {
             for desc_line in description.lines() {
                 if let Some(rest) = desc_line.trim().strip_prefix("- Roadmap packet:") {
-                    let packet = rest.trim();
-                    if !packet.is_empty() {
-                        refs.push(packet.to_string());
+                    // One issue may serve several packets, or a part of one:
+                    // "FA-056 (subset), FA-004". Every one of them is checked.
+                    for packet in rest.split(',') {
+                        let packet = packet.split('(').next().unwrap_or(packet).trim();
+                        if !packet.is_empty() {
+                            refs.push(packet.to_string());
+                        }
                     }
                 }
             }
@@ -199,6 +205,7 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
     let mut open_count = 0usize;
     let mut in_progress_count = 0usize;
     let mut closed_count = 0usize;
+    let mut deferred_count = 0usize;
     let mut ready_ids = Vec::new();
     let mut in_progress_ids = Vec::new();
     let mut pending_packet_in_progress = Vec::new();
@@ -225,6 +232,10 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
             }
             "closed" => {
                 closed_count += 1;
+            }
+            // Put off on purpose: not ready, and it still blocks what needs it.
+            "deferred" => {
+                deferred_count += 1;
             }
             other => {
                 findings.push(Finding {
@@ -262,6 +273,7 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
         open_count,
         in_progress_count,
         closed_count,
+        deferred_count,
         ready_ids,
         in_progress_ids,
         pending_packet_in_progress,
@@ -317,6 +329,45 @@ mod tests {
             rendered
                 .contains("Not a claim of compilation, test execution, or bead acceptance proof")
         );
+    }
+
+    #[test]
+    fn deferred_work_is_counted_and_still_blocks_what_needs_it() {
+        let issues = concat!(
+            r#"{"id":"bead-later","status":"deferred"}"#,
+            "\n",
+            r#"{"id":"bead-waiting","status":"open","dependencies":[{"depends_on_id":"bead-later","type":"blocks"}]}"#,
+            "\n"
+        );
+        let report = evaluate(issues, &sample_roadmap());
+        assert!(report.is_clean(), "{:?}", report.findings);
+        assert_eq!((report.deferred_count, report.open_count), (1, 1));
+        assert!(report.ready_ids.is_empty());
+
+        let report = evaluate(r#"{"id":"bead-odd","status":"someday"}"#, &sample_roadmap());
+        assert_eq!(report.findings.len(), 1);
+        assert_eq!(report.findings[0].code, "unknown_issue_status");
+    }
+
+    #[test]
+    fn every_packet_an_issue_names_is_checked() {
+        let one = |packets: &str| {
+            let issue = format!(
+                r#"{{"id":"bead-1","status":"in_progress","description":"- Roadmap packet: {packets}"}}"#
+            );
+            evaluate(&issue, &sample_roadmap())
+        };
+        let report = one("FA-001 (subset), FA-002");
+        assert!(report.is_clean(), "{:?}", report.findings);
+        assert_eq!(
+            report.pending_packet_in_progress,
+            vec![("bead-1".to_string(), "FA-002".to_string())]
+        );
+
+        let report = one("FA-001 (subset), FA-999");
+        assert_eq!(report.findings.len(), 1);
+        assert_eq!(report.findings[0].code, "unknown_roadmap_packet");
+        assert!(report.findings[0].detail.contains("`FA-999`"));
     }
 
     #[test]
