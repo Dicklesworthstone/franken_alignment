@@ -693,12 +693,8 @@ fn governed_historical_ready_stop_and_deadline_never_issue_evaluator_or_governor
             );
             let receipt = client.unwrap().join().unwrap();
             assert!(receipt.acknowledged() && !receipt.drained());
-            let applied = control
-                .recovery_application()
-                .unwrap()
-                .result
-                .as_ref()
-                .unwrap();
+            let application = control.recovery_application().unwrap();
+            let applied = application.result.as_ref().unwrap();
             assert_eq!(applied.appended_events(), 2);
             assert_eq!(applied.snapshot().executions, original.before.executions);
             assert_eq!(

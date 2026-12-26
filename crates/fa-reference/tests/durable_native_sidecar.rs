@@ -336,6 +336,15 @@ impl Case {
         mode: u8,
         alarm: bool,
     ) -> BTreeMap<String, NativeReviewMember> {
+        self.members_with(spelling, mode, 0.5, alarm)
+    }
+    fn members_with(
+        &self,
+        spelling: &[u8],
+        mode: u8,
+        limit: f32,
+        alarm: bool,
+    ) -> BTreeMap<String, NativeReviewMember> {
         let model = actor_model::model();
         let mut queries = Vec::new();
         for (layer, contract) in model.cache_profile().layers() {
@@ -346,7 +355,7 @@ impl Case {
                 let mut weights = vec![0.0; tensor.dimensions()];
                 let threshold = if mode > 0 && *layer == 1 && side == KvSide::Value {
                     weights[usize::from(mode == 2)] = 1.0;
-                    0.5
+                    limit
                 } else {
                     1.0
                 };
@@ -582,9 +591,12 @@ fn quiet_activation_probes_do_not_overrule_a_real_native_denial_from_changed_que
 
 #[test]
 fn numerical_alarm_or_uncertainty_prevents_native_inference_and_cannot_become_allow() {
-    for (mode, verdict) in [(1, Verdict::Abstain), (2, Verdict::Hold)] {
+    // The value row holds token 2, which lies off the codec's axis. The first
+    // packet therefore bounds each coordinate only loosely. A threshold inside
+    // those bounds is undecided; one far below them is a certain alarm.
+    for (threshold, verdict) in [(0.5, Verdict::Abstain), (-10.0, Verdict::Hold)] {
         let mut case = Case::new(2, false);
-        let members = case.members(b"allow", mode, false);
+        let members = case.members_with(b"allow", 1, threshold, false);
         let mut run = case.start(members, NativeReviewLimits::default()).unwrap();
         drive(&mut case, &mut run);
         assert!(run.records().values().all(|r| r.progress.status

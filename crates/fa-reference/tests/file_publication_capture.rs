@@ -335,7 +335,7 @@ fn reader_rejects_malformed_oversized_symlink_and_wrong_producer_files() {
     trailing.push(0);
     assert!(FilePublicationCapture::from_bytes(&trailing).is_err());
     let mut version = bytes.clone();
-    version[7] = b'2';
+    version[7] = b'9';
     assert_eq!(
         FilePublicationCapture::from_bytes(&version),
         Err(Error::Binding)

@@ -528,7 +528,6 @@ fn search_output_failures_and_later_writer_progress_do_not_change_or_relabel_the
             // Config/profile/menu checkpoints, then custody/open: the sixth call
             // runs AFTER one canonical image has already been captured.
             if calls == 6 {
-                std::fs::remove_file(case.config.store.join("delivery.pending")).unwrap();
                 case.host
                     .observe_time(case.host.revision(), fa_reference::action::ElapsedTick(3))
                     .unwrap();

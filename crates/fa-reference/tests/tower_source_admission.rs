@@ -227,9 +227,14 @@ fn complete_tower_and_native_typed_validation_precede_source_clock_and_journal_w
     foreign_mount.address.id = "999".to_owned();
     invalid.push((foreign_mount, ReasonCode::MissingRequiredObservation));
     let mut unsupported = valid.clone();
-    unsupported.verb = Verb::Verify;
+    unsupported.verb = Verb::Doctor;
     unsupported.arguments = ReadArguments::None;
     invalid.push((unsupported, ReasonCode::CapabilityUnsupported));
+    // Verification is connected, for operators. An actor isn't told more.
+    let mut operators_only = valid.clone();
+    operators_only.verb = Verb::Verify;
+    operators_only.arguments = ReadArguments::None;
+    invalid.push((operators_only, ReasonCode::DeniedByPolicy));
     let mut bad_target = valid.clone();
     let ReadArguments::Propose { proposal, .. } = &mut bad_target.arguments else {
         unreachable!()

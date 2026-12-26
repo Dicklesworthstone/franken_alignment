@@ -8,6 +8,7 @@ mod numerical;
 #[path = "support/file_oversight.rs"]
 mod ordinary;
 use fa_reference::Error;
+use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::activation::consistency::{
     BinaryForecast, ErrorBudget, ForecastRegistration,
 };
@@ -37,8 +38,6 @@ use fa_reference::action::consequence::oversight::actor::{
 };
 use fa_reference::action::consequence::oversight::decoder_host::HostedStopPolicy;
 use fa_reference::action::consequence::oversight::decoder_monitoring::DecoderBindingLimits;
-use fa_reference::action::{ActionState, ElapsedTick};
-use fa_reference::round::Verdict;
 use ordinary::Directory;
 
 fn raw_config() -> FileConsistencyConfig {
@@ -489,14 +488,12 @@ fn crossed_owned_evidence_keeps_staged_request_and_seals_without_premature_refun
     let status = h
         .submit_request(h.revision(), 9001, raw.clone(), ordinary::snapshot())
         .unwrap();
-    // Observing this proposal produces the crossing. The original proposal is
-    // retained for review; the consistency hold applies to positive authority.
+    // Observing this proposal produces the crossing. An installed decoder binds
+    // no generated output to a crossed forecast, so the request is refused. The
+    // sample that crossed is kept.
     assert_eq!(
         status.disposition,
-        FileRequestDisposition::Admitted {
-            attempt: 2,
-            stage: ActionState::Reviewing
-        }
+        FileRequestDisposition::NotAdmitted(Error::Incomplete)
     );
     assert_eq!(
         h.action_consistency_snapshot()
@@ -519,33 +516,12 @@ fn crossed_owned_evidence_keeps_staged_request_and_seals_without_premature_refun
         h.action_consistency_snapshot().unwrap().evidence.samples(),
         2
     );
-    let action = h.request_action(9001).unwrap().clone();
-    let inputs = ordinary::inputs(&action, b"complete evidence");
-    h.record_inputs(h.revision(), 2, 0, inputs.clone()).unwrap();
-    h.begin_review(
-        h.revision(),
-        2,
-        102,
-        ordinary::ROOT,
-        ordinary::window(&h),
-        ordinary::snapshot(),
-    )
-    .unwrap();
-    ordinary::votes(&mut h, 102, Verdict::Allow);
-    assert_eq!(
-        h.finish_review(h.revision(), 102, Some(&inputs), ordinary::snapshot()),
-        Ok(Err(Error::Incomplete))
-    );
-    assert_eq!(
-        h.authorize(h.revision(), 2, &inputs, ordinary::snapshot())
-            .err(),
-        Some(JournalError::Contract(Error::Incomplete))
-    );
-    assert_eq!(
-        h.request_human_approval(h.revision(), 1002, 2, &inputs, ElapsedTick(30))
-            .err(),
-        Some(JournalError::Contract(Error::Incomplete))
-    );
+    // There is no second action to review, authorize or approve, and no units
+    // are set aside for one.
+    assert!(h.request_action(9001).is_err());
+    assert!(h.input_revision(2).is_err());
+    assert_eq!(h.inspect().control.ledger.stages.get(&2), None);
+    assert_eq!(h.inspect().control.ledger.reserved, 0);
     assert_eq!(h.inspect().executions, 0);
     assert_eq!(h.inspect().control.ledger.charged, 16);
     let sealed = h

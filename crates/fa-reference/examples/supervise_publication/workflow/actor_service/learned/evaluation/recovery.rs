@@ -11,7 +11,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
 };
 
 impl Selection {
-    pub(super) fn recovery_requirements(
+    pub(in super::super) fn recovery_requirements(
         &self,
         config: &Config,
         loaded: &Loaded,

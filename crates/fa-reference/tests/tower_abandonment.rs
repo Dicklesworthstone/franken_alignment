@@ -331,7 +331,7 @@ fn explicit_abandonment_retains_selected_liability_and_keeps_other_publication_a
     observe(&mut f.supervisor);
     let later = support::proposal(&oversight::spec(
         &f.supervisor.host().unwrap(),
-        b"later-publication",
+        b"later-delivery",
     ));
     f.actor.submit(REQUEST + 2, &later).unwrap();
 }

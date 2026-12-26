@@ -160,7 +160,12 @@ fn newly_constructed_reader_cannot_bypass_the_durable_producer_floor() {
     let source = host.file_source_status().unwrap();
     assert_eq!(source.producer.unwrap().generation, 2);
     assert_eq!(source.capture.closed, None);
-    assert_eq!(host.inspect().control.ledger.reserved, 16);
+    // The refused read came before authorization, so nothing was reserved.
+    assert_eq!(
+        host.inspect().control.ledger.stages[&1],
+        ActionState::Reviewing
+    );
+    assert_eq!(host.inspect().control.ledger.reserved, 0);
     assert_eq!(host.inspect().executions, 0);
     assert_eq!(
         host.human_status(1001).unwrap().disposition,
@@ -245,7 +250,8 @@ fn read_failure_and_failed_withdrawal_are_both_retained_without_candidate_eviden
     let host = file.rig.driver.supervisor().host().unwrap();
     assert!(host.storage_failure().is_some());
     assert!(host.file_source_status().unwrap().interrupted);
-    assert_eq!(host.inspect().control.ledger.reserved, 16);
+    // The failed read came before authorization, so nothing was reserved.
+    assert_eq!(host.inspect().control.ledger.reserved, 0);
     assert_eq!(host.inspect().executions, 0);
 }
 

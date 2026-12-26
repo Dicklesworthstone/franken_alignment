@@ -463,7 +463,7 @@ fn governed_sequence_until(
     assert!(!governor_socket.exists());
     assert!(!operator_socket.exists());
     closed(&profiles, &reviewer);
-    (reader, reviewer, packets)
+    (reader, reviewer, packets.into())
 }
 
 #[test]

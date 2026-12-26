@@ -17,6 +17,43 @@ use fa_reference::action::consequence::oversight::actor_wire::client::{ClientSes
 use fa_reference::action::consequence::oversight::actor_wire::client::drive::ClientDriveBudget;
 use std::os::unix::net::UnixStream;
 
+const LARGE: usize = 9000;
+
+/// The ordinary owner with room for one large effect: a payload is charged at
+/// least one unit a byte, and the policy names the largest it admits.
+fn large_owner(
+    root: &Directory,
+) -> (
+    fa_reference::action::consequence::delivery::persistent::observed::FileOversight,
+    fa_reference::action::consequence::delivery::persistent::observed::FileHumanReviewer,
+) {
+    use fa_reference::action::consequence::gate::containment::session::policy::{
+        Policy, Predicate,
+    };
+    let mut profile = ordinary::profile();
+    profile.delivery.total = LARGE as u64 + 100;
+    profile.delivery.policy = Policy::new(
+        1,
+        vec![
+            Predicate::ExactValue {
+                key: 7,
+                value: b"ok".to_vec(),
+            },
+            Predicate::PayloadAtMost(LARGE),
+            Predicate::All(vec![0, 1]),
+        ],
+    )
+    .unwrap();
+    let (mut host, human) =
+        fa_reference::action::consequence::delivery::persistent::observed::FileOversight::create(
+            root.store(),
+            profile,
+        )
+        .unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+    (host, human)
+}
+
 fn profile(binding: &[u8]) -> FileClientProfile {
     FileClientProfile::new(
         binding.to_vec(),
@@ -65,14 +102,14 @@ fn batched_large_request_keeps_two_key_gate_and_exact_retry_after_lost_reply() {
     for steps in [1, 16, 64] {
         let budget = ClientDriveBudget::new(steps).unwrap();
         let root = Directory::new();
-        let (mut host, human) = ordinary::create(&root);
+        let (mut host, human) = large_owner(&root);
         host.enable_publication_guard(host.revision()).unwrap();
         let p = ActorProposal {
             target: host.inspect().target,
-            payload: vec![b'x'; 9000],
+            payload: vec![b'x'; LARGE],
             expected_policy_epoch: 0,
             deadline: ElapsedTick(100),
-            units: 16,
+            units: LARGE as u64,
         };
         let (port, mut supervisor) = host.into_actor_gateway();
         let revision = supervisor.host().unwrap().revision();
@@ -147,7 +184,7 @@ fn batched_large_request_keeps_two_key_gate_and_exact_retry_after_lost_reply() {
         ));
         assert_eq!(supervisor.host().unwrap().inspect(), before);
         assert_eq!(before.executions, 1);
-        assert_eq!(before.control.ledger.charged, 16);
+        assert_eq!(before.control.ledger.charged, LARGE as u64);
         assert_eq!(supervisor.host().unwrap().retained_requests(), 1);
     }
 }

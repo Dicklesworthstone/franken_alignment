@@ -286,7 +286,7 @@ fn pending_predecessor_cannot_admit_buffered_future_work_until_original_settleme
 }
 
 #[test]
-fn dispatch_unknown_and_abandoned_liabilities_never_count_as_completed() {
+fn unsettled_effects_never_count_as_completed_and_abandonment_frees_only_the_schedule() {
     let mut file = cold(10, StateLimits::default());
     let (mut peer, mount, _) = session(&file, 8, policy());
     let mut socket = attach(&mut peer);
@@ -304,11 +304,7 @@ fn dispatch_unknown_and_abandoned_liabilities_never_count_as_completed() {
     let human = file.human();
     file.dispatch(&human);
     socket.write_all(b"{}\n").unwrap();
-    for stage in [
-        ActionState::Dispatching,
-        ActionState::Unknown,
-        ActionState::IrrecoverablyUnknown,
-    ] {
+    for stage in [ActionState::Dispatching, ActionState::Unknown] {
         let before = file.rig.driver.supervisor().host().unwrap().inspect();
         assert_eq!(before.control.ledger.stages.get(&1), Some(&stage));
         assert_eq!(before.control.ledger.charged, first.units);
@@ -341,10 +337,34 @@ fn dispatch_unknown_and_abandoned_liabilities_never_count_as_completed() {
                 )
                 .unwrap();
             }
-            ActionState::IrrecoverablyUnknown => {}
             _ => unreachable!(),
         }
     }
+
+    // An explicit abandonment lets the schedule go on to request 2. It settles
+    // nothing: request 1 stays charged, unexecuted and unknown to the actor.
+    let abandoned = file.rig.driver.supervisor().host().unwrap().inspect();
+    let bytes = image(&file);
+    assert!(
+        file.rig
+            .driver
+            .drive_tower_sequence_observe(&mut peer, 2, &[1], DriveBudget::default())
+            .is_ok()
+    );
+    assert_eq!(image(&file), bytes);
+    let after = file.rig.driver.supervisor().host().unwrap().inspect();
+    assert_eq!(after, abandoned);
+    assert_eq!(
+        after.control.ledger.stages.get(&1),
+        Some(&ActionState::IrrecoverablyUnknown)
+    );
+    assert_eq!(after.control.ledger.charged, first.units);
+    assert_eq!(after.executions, 0);
+    let ticket = file.rig.port.submit(1, &first).unwrap();
+    assert!(matches!(
+        file.rig.port.poll(&ticket),
+        Knowledge::Unknown { .. }
+    ));
 }
 
 #[test]

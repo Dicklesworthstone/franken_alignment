@@ -134,7 +134,8 @@ fn stale_replacement_preserves_workers_while_committed_replacement_retires_the_o
     );
     let change = file.rig.driver.replace_file_source(valid).unwrap();
     assert_eq!(change.cancelled, vec![1]);
-    assert_eq!(change.refunded_units, 16);
+    // Still under review: units are reserved by an authorization, not before.
+    assert_eq!(change.refunded_units, 0);
     assert_eq!(file.rig.driver.next_review_deadline(), None);
     let event = file
         .rig

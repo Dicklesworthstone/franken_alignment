@@ -11,7 +11,7 @@ use fa_reference::action::consequence::delivery::{
             FileNarrowBlockReason, FileNarrowError, LearnedTextRelease, MAX_NARROW_REPLAY_EVENTS,
         },
     },
-    stream::StreamProfile,
+    stream::{ReleaseFrame, StreamProfile},
 };
 use fa_reference::action::consequence::gate::containment::{
     ActorState, RestartGrade, RestartProfile,
@@ -194,16 +194,18 @@ fn learned_observers_and_unpaid_control_cannot_narrow_but_paid_original_control_
         actor.poll(&ticket),
         ActorKnowledge::Pending { .. }
     ));
-    assert_eq!(
-        supervisor
-            .host()
-            .unwrap()
-            .request_action(701)
-            .unwrap()
-            .spec()
-            .payload,
-        b"OK"
-    );
+    // The recorded payload is the complete stream frame around the message.
+    let payload = supervisor
+        .host()
+        .unwrap()
+        .request_action(701)
+        .unwrap()
+        .spec()
+        .payload
+        .clone();
+    let frame = ReleaseFrame::decode(&payload).unwrap();
+    assert_eq!(frame.message(), Some("OK"));
+    assert!(frame.prior_messages().is_empty());
 
     let before = supervisor.host().unwrap().inspect();
     let generation = supervisor

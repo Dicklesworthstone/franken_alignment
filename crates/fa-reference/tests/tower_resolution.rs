@@ -120,6 +120,17 @@ fn receipt(response: &PublicationResponse) -> &FileResolutionReceipt {
     value
 }
 
+/// Why a reconciliation operator is refused `verb`, addressed to the mount and
+/// without arguments. Evidence reads that are connected check whose request and
+/// which arguments they were given before anything is captured.
+fn closed_reason(verb: Verb) -> ReasonCode {
+    match verb {
+        Verb::Related => ReasonCode::MissingRequiredObservation,
+        Verb::Tail | Verb::Verify => ReasonCode::IntegrityFailure,
+        _ => ReasonCode::CapabilityUnsupported,
+    }
+}
+
 fn refused(response: &PublicationResponse, reason: ReasonCode) {
     assert!(matches!(response.result, PublicationResult::Refused(_)));
     assert_eq!(response.envelope.reason_code, Some(reason));
@@ -392,7 +403,7 @@ fn restricted_operator_profile_refuses_actor_intake_even_with_broad_purpose_tags
                 &access(true, true),
                 TowerRequest::new("closed-operator", facade.mount_address().clone(), verb),
             );
-            refused(&denied, ReasonCode::CapabilityUnsupported);
+            refused(&denied, closed_reason(verb));
         }
     }
     let mut submission = TowerRequest::new(

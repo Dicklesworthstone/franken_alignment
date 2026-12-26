@@ -373,10 +373,15 @@ fn learned_observer_never_acquires_arbitrary_intake_even_with_broad_host_tags() 
             Verb::Situation | Verb::Explain | Verb::WhyHeld | Verb::PolicyReplay
         ) {
             let response = facade.dispatch(&broad, TowerRequest::new("closed", mount(), verb));
-            assert_eq!(
-                response.envelope.reason_code,
-                Some(ReasonCode::CapabilityUnsupported)
-            );
+            // Evidence reads that are connected check whose request and which
+            // arguments they were given before anything is captured.
+            let reason = match verb {
+                Verb::Related => ReasonCode::MissingRequiredObservation,
+                Verb::Tail | Verb::Verify => ReasonCode::IntegrityFailure,
+                _ => ReasonCode::CapabilityUnsupported,
+            };
+            assert_eq!(response.envelope.reason_code, Some(reason), "{verb:?}");
+            assert!(matches!(response.result, PublicationResult::Refused(_)));
         }
     }
     let denied = facade.dispatch(&access(false), request());

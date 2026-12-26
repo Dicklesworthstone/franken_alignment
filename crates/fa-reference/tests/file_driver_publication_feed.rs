@@ -341,7 +341,10 @@ fn a_lost_second_feed_read_keeps_the_same_automatic_permit_for_real_retry() {
     );
     write(&live.feed_path, &batch(2, 0, &[99], 2).to_bytes().unwrap());
     let retry = live.step(2, true);
-    assert_eq!(retry.feeds.len(), 1); // retained permit, no second authorization
+    // Both boundaries read the feed again. The retained permit is not issued a
+    // second time: the same 16 units stay reserved until they are charged.
+    assert_eq!(retry.feeds.len(), 2);
+    assert!(retry.feeds.iter().all(Result::is_ok));
     assert!(matches!(
         retry.publication.evidence.result,
         Ok(FileDriverEvent::Dispatched { .. })

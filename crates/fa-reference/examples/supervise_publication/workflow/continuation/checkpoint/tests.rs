@@ -443,7 +443,9 @@ fn exhausted_checkpoint_budget_refuses_another_publication_without_resetting_wor
     root.install(3, 4);
     let (config, args) = continuation(&root, 2, false);
     assert!(matches!(crate::command(args), Err(error) if error.contains("topology budget")));
-    assert!(!root.path("source2.bin").exists());
+    // Recovery was acknowledged before the refusal, so its paired custody is
+    // kept. It still carries all four spent checks.
+    assert_eq!(root.paired(2).work().checks, 4);
     assert!(!config.socket(3).exists());
     assert_eq!(
         FileOversight::read_publication(&config.store, &config.profile)

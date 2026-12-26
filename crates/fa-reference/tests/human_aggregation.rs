@@ -419,7 +419,7 @@ fn distinct_payloads_stay_separate_and_actor_witness_injection_is_rejected() {
     let changed = f.prepare(
         2,
         ActionSpec {
-            payload: b"other-effect".to_vec(),
+            payload: b"other".to_vec(),
             ..spec()
         },
     );

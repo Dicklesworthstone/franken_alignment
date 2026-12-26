@@ -121,10 +121,9 @@ fn guarded_phases_keep_original_effect_liabilities_and_acknowledged_anchors() {
             assert_eq!(result.progress().drained(), cut != Cut::Expired);
             if cut == Cut::Expired {
                 assert_eq!(result.progress().unresolved, vec![history.attempt.unwrap()]);
-                assert_eq!(
-                    result.progress().irrecoverable,
-                    vec![history.attempt.unwrap()]
-                );
+                // Expiry leaves the effect unknown and charged. Only an explicit
+                // abandonment makes it irrecoverable.
+                assert!(result.progress().irrecoverable.is_empty());
             }
             assert_eq!(
                 drained.history_anchor().revision(),

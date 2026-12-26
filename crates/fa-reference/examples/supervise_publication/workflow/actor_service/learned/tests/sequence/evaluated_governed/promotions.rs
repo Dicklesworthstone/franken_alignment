@@ -217,7 +217,8 @@ impl Live {
     }
 
     fn reviewed(&mut self, id: u64, a: Verdict, b: Verdict) -> (FrozenAction, CommitteeInput) {
-        let mut host = self.driver.supervisor_mut().host_mut().unwrap();
+        let mut owner = self.driver.supervisor_mut().host_mut().unwrap();
+        let host = &mut *owner;
         // Finish proposals retain the already confirmed Message and require no
         // new sample or replacement source. Only the final test dispatches one.
         let action = host
@@ -333,7 +334,8 @@ impl Live {
     }
 
     fn keys(&mut self, id: u64, input: &CommitteeInput) -> (FilePermit, FileHumanPermit) {
-        let mut host = self.driver.supervisor_mut().host_mut().unwrap();
+        let mut owner = self.driver.supervisor_mut().host_mut().unwrap();
+        let host = &mut *owner;
         let automatic = host
             .authorize(host.revision(), id, input, snapshot())
             .unwrap();
@@ -341,13 +343,14 @@ impl Live {
             .request_human_approval(host.revision(), 1000 + id, id, input, ElapsedTick(40_000))
             .unwrap();
         let revision = host.revision();
-        let human = self.human.approve(&mut host, revision, &offer).unwrap();
+        let human = self.human.approve(host, revision, &offer).unwrap();
         (automatic, human)
     }
 
     fn campaign(&mut self) {
         let permit = {
-            let mut host = self.driver.supervisor_mut().host_mut().unwrap();
+            let mut owner = self.driver.supervisor_mut().host_mut().unwrap();
+            let host = &mut *owner;
             let state = host.inspect().control;
             let update =
                 PolicyUpdate::new(CAMPAIGN, state.sequence, state.ledger.epoch, policy()).unwrap();
@@ -356,7 +359,7 @@ impl Live {
                 .unwrap();
             let revision = host.revision();
             self.governor
-                .approve(&mut host, revision, &review, false)
+                .approve(host, revision, &review, false)
                 .unwrap()
         };
         assert!(self.operator.promotion_available());
@@ -382,12 +385,13 @@ impl Live {
         human: &FileHumanPermit,
     ) {
         let bytes = self.bytes();
-        let mut host = self.driver.supervisor_mut().host_mut().unwrap();
+        let mut owner = self.driver.supervisor_mut().host_mut().unwrap();
+        let host = &mut *owner;
         assert!(
             host.dispatch(host.revision(), automatic, human, action, input, snapshot())
                 .is_err()
         );
-        drop(host);
+        drop(owner);
         assert_eq!(self.bytes(), bytes);
     }
 }
@@ -536,7 +540,8 @@ fn policy_then_independent_current_labels_promotes_weights_on_the_same_learned_o
     // A current review and independent NEW human key are still necessary.
     let (fresh_action, fresh_input) = live.reviewed(31, Verdict::Allow, Verdict::Allow);
     {
-        let mut host = live.driver.supervisor_mut().host_mut().unwrap();
+        let mut owner = live.driver.supervisor_mut().host_mut().unwrap();
+        let host = &mut *owner;
         let automatic = host
             .authorize(host.revision(), 31, &fresh_input, snapshot())
             .unwrap();
@@ -555,7 +560,7 @@ fn policy_then_independent_current_labels_promotes_weights_on_the_same_learned_o
             .request_human_approval(host.revision(), 1031, 31, &fresh_input, ElapsedTick(40_000))
             .unwrap();
         let revision = host.revision();
-        let human = live.human.approve(&mut host, revision, &offer).unwrap();
+        let human = live.human.approve(host, revision, &offer).unwrap();
         host.dispatch(
             host.revision(),
             &automatic,

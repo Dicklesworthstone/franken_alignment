@@ -248,8 +248,10 @@ fn a_refused_key_and_its_allocation_survive_recovery_and_improved_observations()
 fn stop_cancels_reserved_requests_but_sent_requests_require_original_endpoint_evidence() {
     let root = Directory::new();
     let (mut host, reviewer) = create(&root);
+    let mut originals = Vec::new();
     for request in [20, 21] {
         let spec = spec(&host, b"payload");
+        originals.push(spec.clone());
         host.submit_request(host.revision(), request, spec, snapshot())
             .unwrap();
         let keys = keys(&mut host, &reviewer, request, request + 100);
@@ -269,9 +271,16 @@ fn stop_cancels_reserved_requests_but_sent_requests_require_original_endpoint_ev
     assert_eq!(stage(&host, 21), ActionState::Cancelled);
     assert_eq!(stage(&host, 20), ActionState::Unknown);
     assert_eq!(host.inspect().control.ledger.charged, 16);
-    let exact = host.request_action(20).unwrap().spec().clone();
     let revision = host.revision();
-    host.submit_request(0, 20, exact, Snapshot::default())
+    // The frozen action also names the witnesses that the policy bound to it.
+    // It is not the request the caller made, and does not count as a retry.
+    let frozen = host.request_action(20).unwrap().spec().clone();
+    assert_ne!(frozen, originals[0]);
+    assert_eq!(
+        host.submit_request(0, 20, frozen, Snapshot::default()),
+        Err(JournalError::Contract(Error::Binding))
+    );
+    host.submit_request(0, 20, originals[0].clone(), Snapshot::default())
         .unwrap();
     assert_eq!(host.revision(), revision);
     assert!(

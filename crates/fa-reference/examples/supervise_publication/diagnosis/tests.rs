@@ -680,7 +680,6 @@ fn concurrent_writer_progress_and_elapsed_unwind_do_not_relabel_or_mutate_the_ca
         &mut || {
             calls += 1;
             if calls == 3 {
-                fs::remove_file(case.config.store.join("delivery.pending")).unwrap();
                 case.host
                     .observe_time(case.host.revision(), ElapsedTick(3))
                     .unwrap();

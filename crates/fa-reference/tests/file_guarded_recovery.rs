@@ -16,6 +16,7 @@ use fa_reference::action::consequence::gate::containment::session::policy::{Poli
 use fa_reference::action::consequence::oversight::identity::IdentityStatus;
 use fa_reference::action::consequence::oversight::policy_governance::CampaignDisposition;
 use fa_reference::action::{ActionState, ElapsedTick};
+use fa_reference::round::Verdict;
 use fixture::{identity, ordinary, *};
 
 fn candidate() -> Policy {
@@ -91,15 +92,50 @@ fn one_reopen_recovers_both_roles_without_recovering_old_approvals() {
     );
     host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
     assert_eq!(host.identity_status().unwrap(), IdentityStatus::Missing);
-    assert!(
-        host.propose(
+    // Without a current identity a new effect may be proposed. A unanimous
+    // review of its exact inputs still ends without an approval or a key.
+    let proposed = host
+        .propose(
             host.revision(),
-            2,
+            9,
             ordinary::spec(&host, b"new"),
-            ordinary::snapshot()
+            ordinary::snapshot(),
         )
-        .is_err()
-    );
+        .unwrap();
+    let unidentified = ordinary::inputs(&proposed, b"complete source view");
+    host.record_inputs(
+        host.revision(),
+        9,
+        host.input_revision(9).unwrap(),
+        unidentified.clone(),
+    )
+    .unwrap();
+    let window = ordinary::window(&host);
+    host.begin_review(
+        host.revision(),
+        9,
+        109,
+        ordinary::ROOT,
+        window,
+        ordinary::snapshot(),
+    )
+    .unwrap();
+    ordinary::votes(&mut host, 109, Verdict::Allow);
+    assert!(matches!(
+        host.finish_review(
+            host.revision(),
+            109,
+            Some(&unidentified),
+            ordinary::snapshot()
+        ),
+        Ok(Err(Error::Incomplete))
+    ));
+    assert!(matches!(
+        host.authorize(host.revision(), 9, &unidentified, ordinary::snapshot()),
+        Err(JournalError::Contract(Error::Incomplete))
+    ));
+    host.cancel(host.revision(), 9).unwrap();
+    assert_eq!(host.inspect().control.ledger.reserved, 0);
     let observer = roles.identity_observer.unwrap();
     let governor = roles.policy_governor.unwrap();
     let check = identity::begin(&mut host, 2);

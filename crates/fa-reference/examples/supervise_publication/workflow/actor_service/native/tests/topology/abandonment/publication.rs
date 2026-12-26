@@ -179,7 +179,8 @@ pub(in super::super) fn retained_unknown(root: &Root, case: Case) -> (Config, In
                             .unwrap()
                             .unwrap()
                             .freshness
-                            .eligible
+                            .eligibility
+                            .is_ok()
                     );
                     publication
                         .prepare_with_clock(host, attempt, || ElapsedTick(1000))

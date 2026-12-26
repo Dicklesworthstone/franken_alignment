@@ -168,7 +168,7 @@ fn current_policy_labels_qualify_original_weight_grant_after_policy_promotion() 
 }
 
 #[test]
-fn helper_weight_change_stales_approved_policy_without_replacing_grants() {
+fn helper_weight_change_withdraws_approved_policy_without_replacing_grants() {
     let (root, mut host, _, evaluator) = ready(0, JointReplayBudget::default());
     let governor = enable_governor(&mut host);
     calibrate(&mut host, &evaluator);
@@ -188,10 +188,12 @@ fn helper_weight_change_stales_approved_policy_without_replacing_grants() {
         policy.promote(offered_policy),
         Err(FilePolicyPromotionError::StalePredecessor)
     );
+    // A new committee weighting withdraws the approval itself, so the campaign
+    // needs a new human decision and not merely a newer plan.
     let stale = policy_plan(policy.next(700, 800));
     assert_eq!(
         stale.block_reason(),
-        Some(FilePolicyPromotionBlockReason::StaleCampaign)
+        Some(FilePolicyPromotionBlockReason::CampaignNotApproved)
     );
     assert!(stale.request().is_none());
     assert_eq!(

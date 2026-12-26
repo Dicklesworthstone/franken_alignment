@@ -9,7 +9,7 @@ use fa_reference::action::consequence::delivery::persistent::governance::PolicyU
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::investigation::*;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::*;
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    FileHumanReviewer, FileOversight,
+    FileHumanReviewer, FileOversight, FileOversightProfile,
 };
 use fa_reference::action::consequence::delivery::persistent::requests::FileRequestDisposition;
 use fa_reference::action::consequence::delivery::persistent::{JournalError, Reconciliation};
@@ -28,6 +28,26 @@ use fa_reference::round::Verdict;
 use ordinary::*;
 use std::rc::Rc;
 
+/// The largest payload the policy admits. It stays below the 16 units each
+/// proposal pays for, so that a larger one is denied by the policy itself.
+const ADMITTED: usize = 12;
+
+fn profile() -> FileOversightProfile {
+    let mut profile = ordinary::profile();
+    profile.delivery.policy = Policy::new(
+        1,
+        vec![
+            Predicate::ExactValue {
+                key: 7,
+                value: b"ok".to_vec(),
+            },
+            Predicate::PayloadAtMost(ADMITTED),
+            Predicate::All(vec![0, 1]),
+        ],
+    )
+    .unwrap();
+    profile
+}
 fn guards() -> FileGuardSet {
     FileGuardSet {
         stream: None,
@@ -71,7 +91,7 @@ fn deny(host: &mut FileOversight, id: u64) {
     host.propose(
         host.revision(),
         id,
-        spec(host, &vec![b'x'; 129]),
+        spec(host, &[b'x'; ADMITTED + 1]),
         snapshot(),
     )
     .unwrap();
@@ -205,7 +225,7 @@ fn later_policy_and_cancellation_do_not_rewrite_the_original_admission() {
 fn actor_request_ids_and_retries_do_not_replace_the_first_admission_or_invent_refused_actions() {
     let root = Directory::new();
     let (mut host, _) = setup(&root);
-    let request = spec(&host, &vec![b'x'; 129]);
+    let request = spec(&host, &[b'x'; ADMITTED + 1]);
     let status = host
         .submit_request(host.revision(), 700, request.clone(), snapshot())
         .unwrap();

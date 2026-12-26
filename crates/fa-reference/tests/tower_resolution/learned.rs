@@ -1,8 +1,8 @@
 //! Actual learned source release through the separately granted operator path.
 //! Numerical weights and synthetic ballots exercise custody, not detection quality.
 use super::{
-    Directory, OPERATION, REQUEST, Supervisor, access, action, document, field, image, native_next,
-    native_resolution, next, next_request, plan, receipt, refused, support,
+    Directory, OPERATION, REQUEST, Supervisor, access, action, closed_reason, document, field,
+    image, native_next, native_resolution, next, next_request, plan, receipt, refused, support,
 };
 use fa_reference::action::consequence::delivery::{
     EndpointOutcome,
@@ -462,10 +462,7 @@ fn learned_reconciliation_operator_never_accepts_payload_intake_or_hold_under_br
                 | Verb::PolicyReplay
         ) {
             let request = TowerRequest::new("closed-learned-operator", mount(), verb);
-            refused(
-                &facade.dispatch(&broad, request),
-                ReasonCode::CapabilityUnsupported,
-            );
+            refused(&facade.dispatch(&broad, request), closed_reason(verb));
         }
     }
     let proposal = ActorProposal {
