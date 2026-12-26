@@ -86,6 +86,18 @@ const near = new IntersectionObserver(
 );
 for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) near.observe(el);
 
+// The small model takes a phone two seconds to fetch. It sets out as soon as somebody reads on past the opening.
+const on = new IntersectionObserver(
+  ([e]) => {
+    if (!e!.isIntersecting) return;
+    on.disconnect();
+    // What fails here is asked for again by the figure that needs it.
+    import("../figures/live").then(({ allRuns }) => allRuns([])).catch(() => {});
+  },
+  { rootMargin: "0px 0px -50% 0px" },
+);
+if (parts[0] && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) on.observe(parts[0]);
+
 const away = new IntersectionObserver((entries) => {
   for (const e of entries) e.target.classList.toggle("away", !e.isIntersecting);
 });
