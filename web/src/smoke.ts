@@ -154,6 +154,28 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
       assert.equal(seen, 0, "A chapter sleeps on the screen.");
     }
   },
+  async first(visit) {
+    // The first frame leaves out the chapter below the opening. Somebody who scrolls before any script is there gets it at once.
+    const page = await (await browser.newContext(PHONE)).newPage();
+    await page.route("**/assets/*.js", () => {});
+    await page.goto(`${base}/`, { waitUntil: "commit" });
+    await page.waitForSelector("footer", { state: "attached" });
+    const title = page.locator('[data-chapter="problem"] h2').first();
+    assert.equal(await title.isVisible(), false);
+    await page.evaluate(() => scrollTo({ top: 500, behavior: "instant" }));
+    await title.waitFor({ timeout: 2000 });
+    // Its height was assumed, and nothing on the screen moves when the real one is known.
+    const usual = await visit("/", PHONE);
+    await usual.waitForFunction(() => !document.documentElement.classList.contains("first"));
+    const moved = await usual.evaluate(
+      () => new Promise<number>((done) => {
+        let sum = 0;
+        new PerformanceObserver((list) => list.getEntries().forEach((e) => (sum += (e as unknown as { value: number }).value))).observe({ type: "layout-shift", buffered: true });
+        setTimeout(() => done(sum), 300);
+      }),
+    );
+    assert.ok(moved < 0.05, `The page shifted by ${moved} while it loaded.`);
+  },
   async rest(visit) {
     // Out of sight, nothing goes on moving that has to be painted anew. What only shifts or fades costs the page nothing.
     const page = await visit("/", DESKTOP);

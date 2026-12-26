@@ -206,6 +206,12 @@ small {
 .quick .chapter:not(.laid) {
   content-visibility: auto;
 }
+.first .chapter:not(.laid, .chapter ~ .chapter) {
+  min-height: 2600px;
+  > * {
+    display: none;
+  }
+}
 .chapter em.g {
   color: var(--tone);
 }

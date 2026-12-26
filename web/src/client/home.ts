@@ -57,6 +57,7 @@ const stir = (ms: number) => {
   rest.disconnect();
   wake(unlaid.length ? unlaid.splice(0) : parts);
   quick.add("quick");
+  quick.remove("first");
   quiet = window.setTimeout(() => {
     for (const c of parts) rest.observe(c);
   }, ms);

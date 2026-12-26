@@ -122,7 +122,10 @@ function still(name: string) {
 // The class is set before the first paint, so that content waits for its entrance only where scripts run.
 // Somebody who starts at the top gets the opening first and the chapters after it (client/home.ts). Everybody else
 // lands somewhere in the middle, and needs the real heights of what is above.
-const js = `<script>{const c=document.documentElement.classList;c.add("js");if(!location.hash&&performance.getEntriesByType("navigation")[0]?.type==="navigate")c.add("quick")}</script>`;
+// The very first frame holds only the opening. Without `first`, a browser draws the chapter below the screen in it as
+// well, and a phone shows nothing for that much longer. client/home.ts then lays out one chapter after the other. The
+// class goes when that is done, as soon as somebody scrolls, and in any case a second after everything has loaded.
+const js = `<script>{const c=document.documentElement.classList;c.add("js");if(!location.hash&&performance.getEntriesByType("navigation")[0]?.type==="navigate"){c.add("quick");if(innerWidth<1000||innerHeight<1000){c.add("first");const f=()=>c.remove("first");addEventListener("scroll",f,{once:true,passive:true});addEventListener("load",()=>setTimeout(f,1000))}}}</script>`;
 const styles = style("site", "home", "figures", "live");
 // The opening is always the first figure to load. It is announced here, behind everything that the first paint needs.
 // Its worker finds its script in the browser's cache, which is where a prefetch puts it.
