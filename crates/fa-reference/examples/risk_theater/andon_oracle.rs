@@ -466,7 +466,7 @@ mod tests {
     use super::*;
     use fa_reference::address_resolver::Noun;
     use fa_reference::governance_assurance::risk_theater_queries::{
-        ExtendedQueryPolicy, QueryEngine,
+        ExtendedQueryPolicy, QueryEngine, QueryError,
     };
 
     const FAMILY: RiskTheaterFamily = RiskTheaterFamily::AndonClosureMode;
@@ -770,17 +770,34 @@ mod tests {
 
     #[test]
     fn late_assessments_charge_original_rounds_and_equal_dispositions_select_one_exact_proof() {
-        let records = sources("x", 0, Some(IncidentClosureMode::Roster));
-        let mut history = history(&records, 10);
+        let mut records = sources("x", 0, Some(IncidentClosureMode::Roster));
         let policy = policy(1);
-        let expected = evaluate(&history, &policy);
-        // The first label is learned at the next boundary, after the original
-        // round's window ended. Its original occurrence still precedes label B.
-        history[4].changes.clear();
-        history[5]
-            .changes
-            .push(HistoryChange::Insert(source(&records, "x-label-a").clone()));
+        let expected = evaluate(&history(&records, 10), &policy);
+        // Every label, and the incident the second one opens, is learned one
+        // boundary later, after the window of the original rounds ended. Each is
+        // a new record at that boundary and still charges its original round.
+        for record in &mut records {
+            if record.address.id.starts_with("x-label-") || record.address.id == "x-incident" {
+                record.occurred_at += 1;
+            }
+        }
+        let mut history = history(&records, 10);
+        assert!(history[4].changes.is_empty());
         assert_eq!(evaluate(&history, &policy), expected);
+        // A late label cannot claim the boundary that has already closed.
+        let mut engine = QueryEngine::new(policy.clone()).unwrap();
+        for frontier in &history[..5] {
+            engine.apply_frontier(frontier).unwrap();
+        }
+        let mut late = source(&records, "x-label-a").clone();
+        late.occurred_at = 5;
+        let mut backdated = history[5].clone();
+        backdated.changes = vec![HistoryChange::Insert(late)];
+        assert_eq!(
+            engine.apply_frontier(&backdated),
+            Err(QueryError::BackdatedRecord)
+        );
+        engine.apply_frontier(&history[5]).unwrap();
         let mut duplicate = source(&records, "x-disposition").clone();
         duplicate.address = address(Noun::Observation, "z-final-disposition");
         history[9]

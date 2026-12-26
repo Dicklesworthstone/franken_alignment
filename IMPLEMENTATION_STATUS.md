@@ -15,23 +15,34 @@ hold the command registry to its exact list passed in the same run.
 Not covered: the other five risk-theater queries, whose records this journal does not
 hold, and any live request. The live `findings` request still reports all six as unknown.
 
-## 2026-12-26 · The official check reaches its tests, and one of 5,739 fails
+## 2026-12-26 · The official check runs every integration test; one test of an example stops it
 
-`xtask -- check` ran on Linux at `a4134c02` with the compiler it requires,
-`nightly-2026-09-08` (cea272fa3). Identity, dependency admission, the 3,163 files of
-the source inventory and all document checks passed, then formatting, `cargo check`
-and Clippy with warnings denied. Its test step stops at the first program that fails.
-5,738 tests passed: those of `fa-journal`, the `fa-reference` library, and 311 of the 475
-`fa-reference` integration files. One failed in the next file, `learned_worker_review`.
-**The complete check has not passed.** Not reached: the other 163 integration files,
-the examples, the `xtask` tests and the documentation tests.
+`xtask -- check` ran on Linux at `a96a12bf` with the compiler it requires,
+`nightly-2026-09-08` (cea272fa3). Identity, dependency admission, the source inventory
+and all document checks passed, then formatting, `cargo check` and Clippy with warnings
+denied. Its test step stops at the first program that fails. 7,391 tests passed: both
+libraries, all 20 integration files of `fa-journal`, all 476 of `fa-reference`, nine
+example programs, and 65 of the 66 tests of `risk_theater`. **The complete check has not
+passed.** Not reached: the other examples, `supervise_publication` above all, the `xtask`
+tests and the documentation tests.
 
-The same test passed in two other Linux runs. It asked once, without waiting, whether a
-socket had been closed, while another test of that program was starting child processes.
-A new child briefly holds copies of all open sockets, so a closed one can still look
-open. The test now waits up to five seconds for the close and still refuses any byte.
-Nine places in the tests of `supervise_publication` asked the same way and are changed
-as well. None of these changes has been compiled or run yet.
+The failing test handed the query engine a label dated at a boundary that had already
+closed. docs/RISK_THEATER_QUERIES.md forbids that, and the engine refused it. The test
+now records the late labels at the boundary where they are learned, and also checks that
+a backdated one is refused. That correction has not run yet.
+
+An earlier run, at `a4134c02`, stopped in `learned_worker_review`. That test asked once,
+without waiting, whether a socket had been closed, while another test was starting child
+processes. A new child briefly holds copies of all open sockets, so a closed one can
+still look open. It now waits up to five seconds for the close and still refuses any
+byte; it passed here. Nine places in the tests of `supervise_publication` asked the same
+way and are changed as well.
+
+The tests of `supervise_publication` are running on Linux for the first time since
+October, at `74bad07f`. 62 of the first 757 failed. 51 of those had three causes in the
+tests, corrected in `02c1cc75` and not rerun: a directory created twice, a file version
+taken for unknown that is documented, and an older wording of an error. The other 11 are
+not explained yet.
 
 Other tests that ran on Linux, all remotely:
 
@@ -46,9 +57,6 @@ The four failing tests expected something other than the documented rules. Two p
 faults came out of these runs and are fixed: a held message that a decoder had generated
 could never get its second review, and neither could a review round reserved under a
 policy that reads a recorded fact.
-
-Not run to the end on Linux: the tests of the remaining examples, `supervise_publication`
-above all, and the current `xtask` tests.
 
 `night_shift` was also run by hand on Linux at `a4134c02`, once by itself and once with a
 mail, and printed what docs/NIGHT_SHIFT.md describes. Of the 24 mails in it, 10 set the

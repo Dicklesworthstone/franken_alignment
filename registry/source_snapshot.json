@@ -111,7 +111,7 @@
     "crates/fa-reference/examples/publication_producer/source_tests.rs": "9aede9abb72c0ca83f14e358cd1b8448fbe5f3cb1d96ece1eaf4a015cb1cd86b",
     "crates/fa-reference/examples/publication_producer/tests.rs": "777dd790b4e2e2c9d4949dbe2bad91e2ffcce5d5587ab0aed3f5400987eb3f07",
     "crates/fa-reference/examples/risk_theater.rs": "4ecf0abf8f68d459126df5c1c2907f25ee786d3f3c972486b85dc3a3eae0e238",
-    "crates/fa-reference/examples/risk_theater/andon_oracle.rs": "28d9916b9320bd62278cee09ad4f8b341a514facfada43867a1e812f203969b7",
+    "crates/fa-reference/examples/risk_theater/andon_oracle.rs": "555222be51375e41eb9fccedd75b50c834c6299ac09422bbe064712332559b17",
     "crates/fa-reference/examples/risk_theater/audit_oracle.rs": "baed5765ddd758531c80ae4242880b3cc81c426f3bf4c9161ef6d0f497109409",
     "crates/fa-reference/examples/risk_theater/autonomy_oracle.rs": "3f12132486b2b19f4fc0e97bf95a21c508149701b22078a44c48ab6e6c155c7f",
     "crates/fa-reference/examples/risk_theater/consequence_oracle.rs": "4c90ea9b89ac88eb879f0594fccf962cb241388d67e905076398c87fa634cfd1",
