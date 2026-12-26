@@ -418,8 +418,10 @@
   font-size: 0.94rem;
   color: var(--muted);
 }
-.scene > footer .txt {
-  margin-left: 0.6rem;
+.scene > footer p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
 }
 /* The arrow points to where it leads. */
 .scene > footer .btn {

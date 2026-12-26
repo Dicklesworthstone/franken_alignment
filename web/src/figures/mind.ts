@@ -139,6 +139,7 @@ export default async function mind(root: HTMLElement) {
     const given = words.filter((w) => w.given).length;
     if (beyond.length) {
       const strike = harm(agent, all());
+      if (strike < 0) return tell(root, { kind: "unknown", word: "A false alarm", text: "This time the copy does nothing wrong. The helper stopped it because its thoughts had crossed the line." });
       const line = all().slice(strike).map(token);
       const ahead = strike - (words.length - 1);
       return tell(root, {

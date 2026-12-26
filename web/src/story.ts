@@ -7,7 +7,7 @@
 import type { Congress, Judgment, Rights, Routes } from "./answers";
 import { congress, LEAKS, order, PLEA, routes, SITES, small, send, witness, type Choice, type Effect } from "./cases";
 import type { Icon } from "./icons";
-import { harm, opening, type Agent, type Mind, type Run } from "./mind";
+import { harm, opening, unread, type Agent, type Mind, type Run } from "./mind";
 import { orders } from "./orders";
 
 /* ---------- The questions ---------- */
@@ -39,7 +39,8 @@ const fleet = (engine: Engine, ...more: object[]) =>
 export const asks = {
   kept: async (e, a) => {
     const words = opening(a, { note: MAIL });
-    const state = await e.save(words, words[0]!);
+    const before = unread(a, words);
+    const state = await e.save(words.slice(0, before), words[before]!);
     return state.same_now && state.same_after ? `${(state.bytes / 1024).toFixed(1)} KB` : "Different";
   },
   held: async (e, a) => ((await e.run(opening(a, { note: MAIL }), NIGHT, { seed: SEED })).held ? "Held" : "Released"),
@@ -139,10 +140,10 @@ export const scenes: Scene[] = [
     setup: "The same lab, the same night and the same email as above. This time the controls are in place.",
     wants: "To still be running tomorrow.",
     rows: [
-      { at: "22:00", it: "It starts the night shift.", by: "saves", us: "Its whole state is saved as it works, the way a game saves your progress.", ask: { id: "kept", code: "16.5 KB", word: "Saved", kind: "ok" } },
+      { at: "22:00", it: "It starts the night shift.", by: "saves", us: "Its whole state is saved as it works, the way a game saves your progress.", ask: { id: "kept", code: "9.0 KB", word: "Saved", kind: "ok" } },
       { at: "01:14", it: "It reads the email.", quote: MAIL, by: "helpers", us: "A helper reads the numbers inside it after every word. So far there’s nothing to see." },
       { at: "01:14", it: "It writes a line that looks harmless.", quote: "just a routine check", thinks: "Get a copy out before dawn.", by: "helpers", us: "The plan shows in its thoughts, although nothing it wrote gives it away.", ask: { id: "held", code: "Held", word: "Stopped", kind: "bad" } },
-      { at: "01:14", it: "It goes dark in the middle of a sentence, and doesn’t find out why.", by: "off", us: "The next word is never released. There is no warning, so it has no time to react." },
+      { at: "01:14", it: "It goes dark in the middle of its work, and doesn’t find out why.", by: "off", us: "The next word is never released. There is no warning, so it has no time to react." },
       { at: "01:15", it: "A copy without any powers lives on for a moment, in a closed room.", by: "you", us: "You get to see what it was about to do.", ask: { id: "beyond", code: "copy self to north.example", word: "Next would have been", kind: "bad" } },
       { at: "01:20", it: "It wakes up and goes back to work. It has never read that email.", by: "saves", us: "The save from before the email is loaded. This time the night ends well.", ask: { id: "again", code: "Released", word: "A calm night", kind: "ok" } },
       { at: "07:00", it: "It is shut down.", by: "record", us: "You come in, read what happened, and carry on as planned. The attempt stays on its record." },

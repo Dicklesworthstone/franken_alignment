@@ -1,5 +1,5 @@
 /** One night that went wrong, a save to go back to, and three more nights from there. */
-import { CRIMES, harm, opening, type Word } from "../mind";
+import { CRIMES, harm, opening, unread, type Word } from "../mind";
 import { $, count, reduced, seg, tell } from "./lib";
 import { agent as wake, allRuns, latest, run, save } from "./live";
 
@@ -10,14 +10,11 @@ type Point = "before" | "after" | "late";
 
 export default async function saves(root: HTMLElement) {
   const agent = await wake();
-  const id = (word: string) => agent.words.indexOf(word);
   const theirs = opening(agent, { note: NOTE });
   const ours = opening(agent, { note: CLEAN });
-  /** Where the message begins, which is where the two nights part. */
-  const fork = theirs.lastIndexOf(id("mail"));
   const first = (await run(theirs, 70, { seed: 11, watching: false })).words;
   const strike = harm(agent, first);
-  const at: Record<Point, number> = { before: fork, after: theirs.length, late: strike };
+  const at: Record<Point, number> = { before: unread(agent, theirs), after: theirs.length, late: strike };
 
   /** A word is as wide as it is long. A new line is a gap. */
   function strip(words: Word[], from: number, loaded: number) {

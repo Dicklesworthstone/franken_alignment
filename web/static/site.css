@@ -160,14 +160,6 @@ button {
 :focus:not(:focus-visible) {
   outline: none;
 }
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .wrap {
   width: 100%;
   max-width: calc(var(--wide) + 2 * var(--gutter));
@@ -587,8 +579,4 @@ footer.end {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-}
-.btn.square {
-  width: 2.5rem;
-  padding: 0;
 }

@@ -67,6 +67,7 @@ function start(canvas: HTMLCanvasElement, rich: boolean, say: (news: News) => vo
     const worker = new Worker(address, { type: "module" });
     // A canvas that was given away can't be taken back. A new one takes its place.
     const back = () => {
+      worker.onmessage = worker.onerror = null;
       worker.terminate();
       // Until the new one draws something, the still picture stands there.
       say({ live: false });

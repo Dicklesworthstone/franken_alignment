@@ -115,7 +115,7 @@ small {
     linear-gradient(rgb(var(--wash) / 0.075) 44rem, rgb(var(--wash) / 0.035) 130rem),
     var(--ink);
 }
-/* A slow phone takes seconds to lay out nine chapters. The first paint leaves out what is off the screen, and later a
+/* A slow phone takes seconds to lay out all the chapters. The first paint leaves out what is off the screen, and later a
    chapter far from the screen sleeps (client/home.ts). It keeps the height it had. */
 .quick .chapter {
   contain-intrinsic-size: auto 2600px;
@@ -342,8 +342,9 @@ small {
     grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr));
     gap: 0.9rem;
   }
-  .figures div {
-    justify-content: flex-end;
+  /* Four would leave the last one alone in its row. */
+  .figures:has(div:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .figures dt {
     font-size: 0.76rem;

@@ -72,7 +72,7 @@ const TALL: Plan = {
   things: [[34, 660], [112, 660], [184, 660], [258, 660]],
   saves: { at: [132, 44], step: 27, count: 8 },
   back: "M186 62V86",
-  labels: [["The AI", 34, 48], ["One-way glass", 316, 278, "end"], ["Helpers", 209, 386, "middle"], ["Gate", 240, 533], ["The world", 34, 630]],
+  labels: [["The AI", 34, 48], ["One-way glass", 322, 239, "end"], ["Helpers", 209, 386, "middle"], ["Gate", 240, 533], ["The world", 34, 630]],
 };
 
 const GEM = "M0-26 13-6 0 27-13-6z";
