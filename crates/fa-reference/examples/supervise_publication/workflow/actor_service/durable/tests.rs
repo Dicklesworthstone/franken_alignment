@@ -447,7 +447,7 @@ fn closed_options_and_documents_refuse_before_storage_or_connection() {
     assert_eq!(super::super::command(&wrong, None), Err(USAGE.into()));
     assert_eq!(crate::command({ let mut v = args(&root, "create", &["/missing-submit"]);
         v.extend(["--credibility-activation".into(), "/missing-capsule".into()]); v }),
-        Err("credibility activation requires submit, submit-checked, proposal-next, serve-open, serve-open-checked or learned recovery".into()));
+        Err("credibility activation requires submit, submit-checked, proposal-next, serve-open, serve-open-checked, native suffix recovery or learned recovery".into()));
     let file = root.0.join("wrong.json");
     fs::write(&file, br#"{"version":1,"op":"poll","request":"9000"}"#).unwrap();
     assert!(

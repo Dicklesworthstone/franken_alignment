@@ -344,7 +344,7 @@ fn closed_versioned_intake_never_guesses_or_falls_back_to_other_custody() {
     let original = f.text(0, BYTES);
     for changed in [
         original.replace("fa.shutdown-fleet/2", "fa.shutdown-fleet/1"),
-        original.replace("fa.shutdown-fleet/2", "fa.shutdown-fleet/3"),
+        original.replace("fa.shutdown-fleet/2", "fa.shutdown-fleet/4"),
         original.replace(
             &format!("\"plan_archive\":\"{}\",", f.archive().display()),
             "",
@@ -356,7 +356,16 @@ fn closed_versioned_intake_never_guesses_or_falls_back_to_other_custody() {
         original.replace("\"members\":[", "\"extra\":true,\"members\":["),
         original.replace("\"id\":\"2\"", "\"id\":\"1\""),
     ] {
+        assert_ne!(changed, original);
         assert!(Spec::decode(changed.as_bytes()).is_err());
+    }
+    // Version 3 only adds optional member fields, so the same archive serves it.
+    for accepted in [
+        original.clone(),
+        original.replace("fa.shutdown-fleet/2", "fa.shutdown-fleet/3"),
+    ] {
+        let spec = Spec::decode(accepted.as_bytes()).unwrap();
+        assert_eq!(spec.plan_archive.as_deref(), Some(f.archive().as_path()));
     }
     let archive = fs::read(f.archive()).unwrap();
     for bytes in [&archive[..archive.len() - 1], b"not a plan".as_slice()] {
