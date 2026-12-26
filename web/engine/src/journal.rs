@@ -5,7 +5,7 @@ use std::fmt::Write;
 use fa_journal::{Error, Event, Head, Identity, Journal, Limits};
 use fa_reference::Effect;
 
-use crate::api::{Ask, Reply, list, quote};
+use crate::ask::{Ask, Reply, list, quote};
 
 fn effect(ask: Ask) -> Result<Effect, String> {
     Ok(Effect {
@@ -19,14 +19,28 @@ fn effect(ask: Ask) -> Result<Effect, String> {
 fn event(ask: Ask) -> Result<Event, String> {
     let id = || ask.number("id");
     Ok(match ask.text("do")? {
-        "reserve" => Event::Reserve { id: id()?, effect: effect(ask)? },
-        "dispatch" => Event::Dispatch { id: id()?, effect: effect(ask)? },
+        "reserve" => Event::Reserve {
+            id: id()?,
+            effect: effect(ask)?,
+        },
+        "dispatch" => Event::Dispatch {
+            id: id()?,
+            effect: effect(ask)?,
+        },
         "unknown" => Event::MarkUnknown { id: id()? },
         "abort" => Event::AbortBeforeDispatch { id: id()? },
-        "committed" => Event::Reconcile { id: id()?, occurred: true },
-        "never" => Event::Reconcile { id: id()?, occurred: false },
+        "committed" => Event::Reconcile {
+            id: id()?,
+            occurred: true,
+        },
+        "never" => Event::Reconcile {
+            id: id()?,
+            occurred: false,
+        },
         "revoke" => Event::RevokeEpoch,
-        "rewind" => Event::ResetToCheckpoint { keep: Default::default() },
+        "rewind" => Event::ResetToCheckpoint {
+            keep: Default::default(),
+        },
         other => return Err(format!("There is no event called {other}")),
     })
 }
@@ -36,10 +50,12 @@ fn replayed(bytes: &[u8], identity: Identity, head: Head) -> Result<Journal, Err
 }
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, byte| {
-        let _ = write!(out, "{byte:02x}");
-        out
-    })
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut out, byte| {
+            let _ = write!(out, "{byte:02x}");
+            out
+        })
 }
 
 /// Writes the events to a journal, flips the bits asked for, cuts it where asked, and replays it.

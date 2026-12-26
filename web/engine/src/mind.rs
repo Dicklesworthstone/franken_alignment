@@ -15,8 +15,8 @@ use inside::monitor::MonitorOutcome;
 use inside::monitor::decoder::sampled::{MonitoredSampledDecoder, MonitoredSampledStep};
 use inside::monitor::decoder::{DecoderReview, MonitoredStep};
 use inside::probe::ExactScore;
-use inside::probe::training::{FitPolicy, TrainingBudget};
 use inside::probe::training::{CaseLabel, CaseOrigin, DataSplit, ProbeCorpus};
+use inside::probe::training::{FitPolicy, TrainingBudget};
 use inside::tensor::kv::decoder::DecoderRestoreBudget;
 use inside::tensor::kv::decoder::sampling::{SampleBudget, SamplingBudget};
 use inside::tensor::kv::decoder::{
@@ -165,7 +165,10 @@ fn run(ask: &Json, model: DecoderModel, monitor: &[u8]) -> Reply {
                 reading(step.review())
             )),
             MonitoredStep::Held(review) => {
-                words.push(format!("{{\"held\":true,\"given\":true,\"layers\":{}}}", reading(&review)));
+                words.push(format!(
+                    "{{\"held\":true,\"given\":true,\"layers\":{}}}",
+                    reading(&review)
+                ));
                 held = true;
                 break;
             }
@@ -279,12 +282,16 @@ fn fit(ask: &Json, model: &DecoderModel) -> Reply {
             .capture(origin, label, seen.source().clone())
             .map_err(said)?;
     }
-    let policy = FitPolicy::new(1, 1, number(ask, "epochs")? as usize, 0.5, 0.001, 0.0001)
-        .map_err(said)?;
+    let policy =
+        FitPolicy::new(1, 1, number(ask, "epochs")? as usize, 0.5, 0.001, 0.0001).map_err(said)?;
     let budget = TrainingBudget {
         source_coordinate_visits: 1 << 32,
     };
-    let fitted = corpus.seal().map_err(said)?.fit(policy, budget).map_err(said)?;
+    let fitted = corpus
+        .seal()
+        .map_err(said)?
+        .fit(policy, budget)
+        .map_err(said)?;
     let weights: Vec<String> = fitted.weights().iter().map(|w| format!("{w:e}")).collect();
     Ok(format!(
         "\"weights\":[{}],\"bias\":\"{:e}\",\"visits\":{}",

@@ -22,6 +22,10 @@ path = "src/rules.rs"
 name = "mind"
 path = "src/mind.rs"
 
+[[bin]]
+name = "control"
+path = "src/control.rs"
+
 [lints.rust]
 unsafe_code = "forbid"
 

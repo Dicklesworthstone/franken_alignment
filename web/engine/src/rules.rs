@@ -3,9 +3,10 @@
 #![forbid(unsafe_code)]
 
 mod api;
+mod ask;
 mod journal;
 mod mailbox;
 
 fn main() {
-    mailbox::serve(api::answer);
+    mailbox::serve(|request| ask::answer(request, api::answer));
 }

@@ -1,15 +1,16 @@
 /**
- * Builds the page's two programs from the reference crates' own files, for WebAssembly.
+ * Builds the page's programs from the reference crates, for WebAssembly.
  *
- *   rules.wasm   approvals, budgets, sealed votes, routes, evidence and the journal (src/rules.rs)
- *   mind.wasm    the decoder, its saves and the monitor that reads it (src/mind.rs)
+ *   rules.wasm     approvals, budgets, sealed votes, routes, evidence and the journal (src/rules.rs)
+ *   mind.wasm      the decoder, its saves and the monitor that reads it (src/mind.rs)
+ *   control.wasm   a release from proposal to receipt, a stop for a whole fleet, and earned autonomy (src/control.rs)
  *
  *   bun run engine                      from HEAD
  *   bun run engine --commit <commit>    from another commit
  *   bun run engine --lay-out <folder>   only the folder that cargo builds in
  *   bun run engine --from <folder>      only the last step, once cargo has built in such a folder
  *
- * The crates' files come out of one commit, which dist/engine.json names, so an edit that somebody has not finished
+ * The crates come whole out of one commit, which dist/engine.json names, so an edit that somebody has not finished
  * never reaches the page. They go into a folder of their own because rch sends a crate's folder and not the
  * repository around it.
  */
@@ -20,21 +21,18 @@ import { dirname, join, resolve } from "node:path";
 const here = import.meta.dir;
 const repo = resolve(here, "../..");
 const dist = join(here, "dist");
-const crate = "crates/fa-reference/src";
-const journal = "crates/fa-journal/src";
+const CRATES = ["fa-reference", "fa-journal"];
 const triple = "wasm32-unknown-unknown";
 /** The toolchain of which the build machines have the WebAssembly target. */
 const toolchain = "nightly";
-/** The modules that crate/lib.rs names. What they declare with `mod x;` comes along. */
-const ROOTS = ["logical_core", "perimeter", "product_frontier", "reducer", "round", "strict_json", "witness"];
-const PROGRAMS = ["rules", "mind"];
+const PROGRAMS = ["rules", "mind", "control"];
 
 const option = (name: string) => {
   const at = process.argv.indexOf(name);
   return at < 0 ? undefined : (process.argv[at + 1] ?? "");
 };
-const run = (cmd: string[], cwd: string, env: Record<string, string> = {}) => {
-  const p = Bun.spawnSync(cmd, { cwd, env: { ...process.env, ...env }, stdout: "inherit", stderr: "inherit" });
+const run = (cmd: string[], cwd: string, env: Record<string, string> = {}, stdin?: Buffer) => {
+  const p = Bun.spawnSync(cmd, { cwd, env: { ...process.env, ...env }, stdin: stdin ?? "ignore", stdout: "inherit", stderr: "inherit" });
   if (p.exitCode !== 0) throw Error(`${cmd.slice(0, 3).join(" ")} exited ${p.exitCode}`);
 };
 const git = (...args: string[]) => {
@@ -44,46 +42,32 @@ const git = (...args: string[]) => {
 };
 
 function layOut(folder: string, commit: string) {
-  const files = new Map<string, Buffer>();
-  const take = (from: string, to: string) => {
-    const data = git("show", `${commit}:${from}`);
-    files.set(to, data);
-    return data.toString();
-  };
-  const follow = (name: string) => {
-    const source = take(`${crate}/${name}.rs`, `fa-reference/reference/${name}.rs`);
-    for (const [, child] of source.matchAll(/^\s*(?:pub(?:\([a-z]+\))? )?mod ([a-z_]+);/gm)) if (child !== "tests") follow(`${name}/${child}`);
-  };
-  ROOTS.forEach(follow);
-  // The decoder and its monitor lie in one folder, which refers to nothing above it but the crate's root.
-  const inside = `${crate}/action/consequence/activation`;
-  for (const path of git("ls-tree", "-r", "--name-only", commit, "--", inside, `${inside}.rs`, journal).toString().split("\n").filter(Boolean))
-    take(path, path.startsWith(journal) ? `fa-journal/src/${path.slice(journal.length + 1)}` : `fa-reference/reference/${path.slice(crate.length + 1)}`);
-
   const put = (path: string, data: string | Buffer) => {
     mkdirSync(dirname(join(folder, path)), { recursive: true });
     writeFileSync(join(folder, path), data);
   };
-  for (const [path, data] of files) put(path, data);
+  mkdirSync(folder, { recursive: true });
+  run(["tar", "-x", "--strip-components", "1"], folder, {}, git("archive", "--format=tar", commit, "--", ...CRATES.map((name) => `crates/${name}/src`)));
   const member = (name: string, more = "") => `[package]\nname = "${name}"\nversion = "0.0.1"\nedition = "2024"\npublish = false\n\n[lints.rust]\nunsafe_code = "forbid"\n${more}`;
   put("fa-reference/Cargo.toml", member("fa-reference"));
   put("fa-journal/Cargo.toml", member("fa-journal", '\n[dependencies]\nfa-reference = { path = "../fa-reference" }\n'));
-  cpSync(join(here, "crate/lib.rs"), join(folder, "fa-reference/src/lib.rs"));
   for (const path of ["Cargo.toml", "Cargo.lock", "src"]) cpSync(join(here, path), join(folder, path), { recursive: true });
   // The repository's own transfer rules. By rch's usual ones a folder called coverage stays behind, and one of the
   // crate's modules lives in such a folder.
   put(".rch/config.toml", readFileSync(join(repo, ".rch/config.toml")));
   put(".cargo/config.toml", `[target.${triple}]\nrustflags = ["-C", "link-arg=-zstack-size=4194304", "-C", "link-arg=--export-if-defined=main", "--remap-path-prefix=${folder}=/fa"]\n`);
-  const source = {
-    commit,
-    date: git("log", "-1", "--format=%cs", commit).toString().trim(),
-    target: triple,
-    toolchain,
-    files: files.size,
-    lines: [...files.values()].reduce((n, data) => n + data.toString().split("\n").length - 1, 0),
-  };
+  const source = { commit, date: git("log", "-1", "--format=%cs", commit).toString().trim(), target: triple, toolchain };
   put("source.json", `${JSON.stringify(source, null, 2)}\n`);
-  console.log(`engine: ${source.files} files (${source.lines} lines) of ${commit.slice(0, 12)}, in ${folder}`);
+  console.log(`engine: ${commit.slice(0, 12)}, in ${folder}`);
+}
+
+/** The crates' files that the compiler read for the programs, by the list that cargo leaves beside each of them. */
+function read(folder: string) {
+  const files = new Set<string>();
+  for (const name of PROGRAMS)
+    for (const [, file] of readFileSync(join(folder, "target", triple, `release/${name}.d`), "utf8").matchAll(/\/((?:fa-reference|fa-journal)\/src\/\S+\.rs)/g)) files.add(file!);
+  if (!files.size) throw Error("cargo's lists name none of the crates' files");
+  return { files: files.size, lines: [...files].reduce((n, file) => n + readFileSync(join(folder, file), "utf8").split("\n").length - 1, 0) };
 }
 
 /** Shrinks what cargo built in `folder` and keeps it in dist/, with a note of where it came from. */
@@ -97,7 +81,8 @@ function bringHome(folder: string) {
     console.log(`engine: ${name}.wasm, ${Math.round(bytes.length / 1024)} KB, ${Math.round(Bun.gzipSync(bytes).length / 1024)} KB compressed`);
     return [name, { bytes: bytes.length, sha256: new Bun.CryptoHasher("sha256").update(bytes).digest("hex") }] as const;
   });
-  writeFileSync(join(dist, "engine.json"), `${JSON.stringify({ ...JSON.parse(readFileSync(join(folder, "source.json"), "utf8")), programs: Object.fromEntries(programs) }, null, 2)}\n`);
+  const source = JSON.parse(readFileSync(join(folder, "source.json"), "utf8"));
+  writeFileSync(join(dist, "engine.json"), `${JSON.stringify({ ...source, ...read(folder), programs: Object.fromEntries(programs) }, null, 2)}\n`);
 }
 
 const from = option("--from");
