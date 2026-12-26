@@ -18,6 +18,7 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  type BufferGeometry,
   type MeshStandardMaterial,
   type ShaderMaterial,
 } from "three";
@@ -27,7 +28,7 @@ import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { arc, crystal, dither, glow, HUE, iron, line, metal, on, pane, pool, rod, slab, studio } from "./kit";
+import { arc, crystal, dither, fused, glow, HUE, iron, line, metal, on, pane, placed, pool, rod, slab, studio } from "./kit";
 
 export interface View {
   /** Where the middle stands, from -1 to 1 across and up the canvas. */
@@ -105,24 +106,28 @@ export async function world(canvas: HTMLCanvasElement, rich: boolean) {
     const body = iron(HUE.steel, 0.34);
     const trim = metal(HUE.gold, 0.3);
     const light = glow(hue, 1.6);
+    const plates: BufferGeometry[] = [];
+    const caps: BufferGeometry[] = [];
+    const lines: BufferGeometry[] = [];
+    const edges: BufferGeometry[] = [];
     // Two long pieces, between the way out and the side door, and two short plates let into them.
     for (const [from, to] of [[WAY + g, DOOR - g + Math.PI * 2], [DOOR + g, WAY - g]] as const) {
       const pieces = Math.max(2, Math.round(((to - from) * r) / 4.2));
       const seam = 0.045 / r;
       for (let p = 0; p < pieces; p++) {
         const [a, b] = [from + ((to - from) * p) / pieces + seam, from + ((to - from) * (p + 1)) / pieces - seam];
-        const plate = new Mesh(slab(arc(r - wide / 2, r + wide / 2, a, b), tall, 0.05, 40), body);
-        const cap = new Mesh(slab(arc(r - wide * 0.27, r + wide * 0.27, a + seam * 2.4, b - seam * 2.4), 0.07, 0.02, 40), iron(HUE.night, 0.22));
-        cap.position.y = tall + 0.012;
-        group.add(plate, cap, line(r, a + seam * 5, b - seam * 5, tall + 0.1, 0.022, light));
+        plates.push(slab(arc(r - wide / 2, r + wide / 2, a, b), tall, 0.05, 40));
+        caps.push(slab(arc(r - wide * 0.27, r + wide * 0.27, a + seam * 2.4, b - seam * 2.4), 0.07, 0.02, 40));
+        lines.push(line(r, a + seam * 5, b - seam * 5, tall + 0.1, 0.022, light).geometry);
         for (const c of [a + 0.16 / r, b - 0.16 / r]) {
           const bolt = rod(0.052, 0.09, trim, 6);
           bolt.position.copy(on(r + wide * 0.37, c, tall + 0.03));
-          group.add(bolt);
+          edges.push(placed(bolt));
         }
       }
-      group.add(line(r + wide / 2 + 0.052, from + seam, to - seam, tall * 0.42, 0.02, trim));
+      edges.push(line(r + wide / 2 + 0.052, from + seam, to - seam, tall * 0.42, 0.02, trim).geometry);
     }
+
     // Posts on both sides of each opening, and a pane that shows when something is stopped there.
     const doors = [WAY, DOOR].map((angle) => {
       for (const side of [-1, 1]) {
@@ -130,7 +135,8 @@ export async function world(canvas: HTMLCanvasElement, rich: boolean) {
         post.position.copy(on(r, angle + side * g * 0.94, (tall + 0.85) / 2));
         const tip = new Mesh(new SphereGeometry(0.115, 20, 14), light);
         tip.position.copy(on(r, angle + side * g * 0.94, tall + 0.92));
-        group.add(post, tip);
+        edges.push(placed(post));
+        lines.push(placed(tip));
       }
       const door = new Mesh(new PlaneGeometry(2 * r * Math.sin(g * 0.94) - 0.16, tall + 0.62), pane(hue, 0.35));
       door.position.copy(on(r * Math.cos(g * 0.94), angle, (tall + 0.85) / 2));
@@ -139,6 +145,9 @@ export async function world(canvas: HTMLCanvasElement, rich: boolean) {
       group.add(door);
       return door;
     });
+    const top = fused(caps, iron(HUE.night, 0.22));
+    top.position.y = tall + 0.012;
+    group.add(fused(plates, body), top, fused(lines, light), fused(edges, trim));
     scene.add(group);
     return { group, light, doors, hue: new Color(hue), flash: 0, door: 0, tone: new Color(hue) };
   };

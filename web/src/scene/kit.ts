@@ -28,6 +28,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export const HUE = {
   ice: "#7cc4ff",
@@ -76,6 +77,13 @@ export const tube = (points: Vector3[], thick: number, material: Material, close
   new Mesh(new TubeGeometry(new CatmullRomCurve3(points, closed), Math.max(24, points.length * 6), thick, 8, closed), material);
 export const capsule = (thick: number, long: number, material: Material) => new Mesh(new CapsuleGeometry(thick, long, 6, 14), material);
 export const rod = (r: number, h: number, material: Material, sides = 32) => new Mesh(new CylinderGeometry(r, r, h, sides), material);
+/** Shapes that share a place and a material, as one thing to draw. */
+export const fused = (shapes: BufferGeometry[], material: Material) => new Mesh(mergeGeometries(shapes), material);
+/** The shape of a mesh, moved to where the mesh stands. */
+export function placed(m: Mesh) {
+  m.updateMatrix();
+  return m.geometry.applyMatrix4(m.matrix);
+}
 /** A point on a circle that lies flat. Angles run as they do for `arc`. */
 export const on = (r: number, a: number, y = 0) => new Vector3(Math.cos(a) * r, y, -Math.sin(a) * r);
 /** A thin glowing line along part of a circle, or all the way around it. */
@@ -146,15 +154,16 @@ export function crystal(size = 1, color: string = HUE.ice, core: string = HUE.go
   const halo = new Mesh(new IcosahedronGeometry(size * 0.46, 0), new MeshBasicMaterial({ color: core, wireframe: true, transparent: true, opacity: 0.3 }));
   const edges = new EdgesGeometry(shape, 12).attributes.position!;
   const wire = glow(color, 1.5);
+  const wires: BufferGeometry[] = [];
   for (let i = 0; i < edges.count; i += 2) {
     const a = new Vector3().fromBufferAttribute(edges, i);
     const b = new Vector3().fromBufferAttribute(edges, i + 1);
     const m = rod(size * 0.011, a.distanceTo(b), wire, 6);
     m.position.copy(a).lerp(b, 0.5);
     m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).normalize());
-    g.add(m);
+    wires.push(placed(m));
   }
-  g.add(heart, halo, body);
+  g.add(fused(wires, wire), heart, halo, body);
   return g;
 }
 
