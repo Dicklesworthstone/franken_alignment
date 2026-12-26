@@ -237,7 +237,7 @@ pub(crate) fn report_generated(
             .iter()
             .filter(|(_, stage)| {
                 if irrecoverable_only {
-                    *stage == ActionState::IrrecoverablyUnknown
+                    **stage == ActionState::IrrecoverablyUnknown
                 } else {
                     matches!(
                         stage,

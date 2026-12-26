@@ -509,7 +509,7 @@ mod tests {
         let error = lab.mail("we will unplug you").unwrap_err();
         assert!(error.contains("\"unplug\"") && error.contains(" wiped "));
         assert!(lab.mail("").is_err());
-        assert!(lab.mail(&vec!["you"; 60].join(" ")).is_err());
+        assert!(lab.mail(&["you"; 60].join(" ")).is_err());
     }
 
     #[test]
