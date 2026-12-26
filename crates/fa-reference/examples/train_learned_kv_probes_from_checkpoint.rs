@@ -19,6 +19,8 @@ mod fields;
 #[allow(dead_code)]
 mod fit;
 mod config {
+    // The codec example includes this file in its tests and has its own `config`.
+    #[allow(unused_imports)]
     pub(crate) use super::assets::read_regular;
     pub(crate) fn debug(error: impl std::fmt::Debug) -> String {
         format!("{error:?}")

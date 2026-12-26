@@ -3,6 +3,7 @@
 //! Synthetic helper verdicts exercise enforcement, not model-quality claims.
 #[path = "file_credibility_promotion.rs"]
 mod original;
+#[allow(unused_imports)] // each test that shares this file uses a different part
 pub use original::{Directory, assess, profile, protocol, review, snapshot};
 
 use fa_reference::action::consequence::delivery::persistent::{
