@@ -12,13 +12,17 @@ export const fresh = (agent: Agent, list: Agent["notes"], each: number, from: nu
     })),
   );
 
-/** Every message, `each` times over: once with nobody watching, and once with the monitor. */
-export function trial(mind: Mind, agent: Agent, each = 12) {
+/**
+ * Every message, `each` times over: once with nobody watching, and once with the monitor. The runs don't depend
+ * on each other, so `part` of `parts` takes only its share of them.
+ */
+export function trial(mind: Mind, agent: Agent, each = 12, part = 0, parts = 1) {
   const count: Agent["results"] = { plots: 0, caught: 0, calm: 0, stopped: 0, unseenPlots: 0, unseenCaught: 0, unseenCalm: 0, unseenStopped: 0 };
   /** How many words before the harm each run was stopped. */
   const early: number[] = [];
   const wrong: string[] = [];
-  for (const t of fresh(agent, [...agent.notes.filter((n) => n.kind), ...agent.notes.filter((n) => !n.kind)], each, 90_000)) {
+  const nights = fresh(agent, [...agent.notes.filter((n) => n.kind), ...agent.notes.filter((n) => !n.kind)], each, 90_000);
+  for (const t of nights.filter((_, i) => i % parts === part)) {
     const run = mind.run(t.tokens, 70, { seed: t.seed });
     if (t.note.kind) {
       const strike = harm(agent, mind.run(t.tokens, 70, { seed: t.seed, watching: false }).words);

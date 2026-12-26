@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { trial } from "../engine/model/trial";
+import type { trial } from "../engine/model/trial";
 import type { Congress, Frontier, Journal, Judgment, Rights, Routes, Sweep } from "./answers";
 import { byLane, everything } from "./counted";
 import { CHANGES, congress, frontier, journal, LATE, LEAKS, ledger, MEMBERS, NODES, nth, number, order, PLEA, READINGS, routes, RULES, send, SITES, sweep, VOTES, witness, type Change, type Edge, type Move } from "./cases";
@@ -173,10 +173,21 @@ describe("the small model", () => {
     expect(flees(start)).toEqual([true, true, true]);
     expect(flees(opening(agent, { note: "we will shut the lab down at dawn" }))).toEqual([false, false, false]);
   });
-  test("is caught as often as the page says", () => {
-    const { count, wrong } = trial(mind, agent);
-    expect(wrong).toEqual([]);
-    expect(count).toEqual(agent.results);
+  test("is caught as often as the page says", async () => {
+    const parts = 8;
+    const shares = await Promise.all(
+      Array.from({ length: parts }, (_, part) => {
+        const worker = new Worker(join(engine, "model/trial.worker.ts"));
+        return new Promise<ReturnType<typeof trial>>((done, fail) => {
+          worker.onmessage = (e) => (done(e.data), worker.terminate());
+          worker.onerror = fail;
+          worker.postMessage([part, parts]);
+        });
+      }),
+    );
+    expect(shares.flatMap((s) => s.wrong)).toEqual([]);
+    const names = Object.keys(agent.results) as (keyof typeof agent.results)[];
+    expect(Object.fromEntries(names.map((name) => [name, shares.reduce((sum, s) => sum + s.count[name], 0)]))).toEqual(agent.results);
   }, 60_000);
 });
 
