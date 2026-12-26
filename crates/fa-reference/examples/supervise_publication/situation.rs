@@ -1,6 +1,8 @@
 //! Privileged historical situation read, never recovery or live admission.
 #[path = "situation/changes.rs"]
 mod changes;
+#[path = "situation/drift.rs"]
+pub(crate) mod drift;
 #[path = "situation/fleet.rs"]
 mod fleet;
 #[path = "situation/render.rs"]
@@ -95,6 +97,27 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     let config = read_config(&selected)?;
     let wall = Duration::from_millis(config.timing.runtime_ms);
     let mut checkpoint = || check_elapsed(started.elapsed(), wall);
+    let replay = begin_replay(&selected, &config, &mut checkpoint)?;
+    if selected.changes {
+        return changes::command(replay, selected.page_size, out, &mut checkpoint);
+    }
+    let situation = finish_replay(replay, &mut checkpoint)?;
+    emit(
+        &situation,
+        selected.page_size,
+        out,
+        MAX_OUTPUT_BYTES,
+        &mut checkpoint,
+    )
+}
+
+// Read one image and bind the independently supplied anchor and recipe to it.
+// Every historical answer, whatever it reports, starts from this same admission.
+fn begin_replay(
+    selected: &Arguments<'_>,
+    config: &Config,
+    checkpoint: &mut impl FnMut() -> Result<(), String>,
+) -> Result<FileSituationReplay, String> {
     checkpoint()?;
     let anchor = selected
         .anchor
@@ -108,37 +131,26 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
         })
         .transpose()?;
     checkpoint()?;
-    let replay = match selected.recipe {
+    match selected.recipe {
         None => {
             FileOversight::begin_read_situation(&config.store, &config.profile, anchor.as_ref())
-                .map_err(debug)?
+                .map_err(debug)
         }
         Some(path) => {
             #[cfg(target_os = "linux")]
             {
-                config.begin_learned_situation(path, anchor.as_ref(), &mut checkpoint)?
+                config.begin_learned_situation(path, anchor.as_ref(), checkpoint)
             }
             #[cfg(not(target_os = "linux"))]
             {
                 let _ = path;
-                return Err(
+                Err(
                     "learned situation recipes require the Linux operator profile; no fallback"
                         .into(),
-                );
+                )
             }
         }
-    };
-    if selected.changes {
-        return changes::command(replay, selected.page_size, out, &mut checkpoint);
     }
-    let situation = finish_replay(replay, &mut checkpoint)?;
-    emit(
-        &situation,
-        selected.page_size,
-        out,
-        MAX_OUTPUT_BYTES,
-        &mut checkpoint,
-    )
 }
 
 // All stores passed here are canonical. Check both the selected spelling and
@@ -176,15 +188,23 @@ fn check_elapsed(elapsed: Duration, wall: Duration) -> Result<(), String> {
 // One original event per cooperative turn; a partial history is never printed.
 // The private checkpoint seam permits deterministic boundary tests, not a new
 // executor or a promise to preempt synchronous file/decode/reducer operations.
-fn finish_replay(
-    mut replay: FileSituationReplay,
+fn check_events(
+    replay: &mut FileSituationReplay,
     checkpoint: &mut impl FnMut() -> Result<(), String>,
-) -> Result<FileSituation, String> {
+) -> Result<(), String> {
     checkpoint()?;
     while replay.progress().status == FileSituationReplayStatus::Reading {
         replay.advance(1).map_err(debug)?;
         checkpoint()?;
     }
+    Ok(())
+}
+
+fn finish_replay(
+    mut replay: FileSituationReplay,
+    checkpoint: &mut impl FnMut() -> Result<(), String>,
+) -> Result<FileSituation, String> {
+    check_events(&mut replay, checkpoint)?;
     let situation = replay.finish().map_err(debug)?;
     checkpoint()?;
     Ok(situation)

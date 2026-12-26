@@ -1,0 +1,123 @@
+# Have the reviewers gone soft?
+
+The first founding essay puts a congress of helper AIs between a powerful AI and
+the world. That only works while the helpers keep doing their job. If they slowly
+begin to wave things through, every single decision can still look reasonable, and
+nothing is refused that would make anyone look twice.
+
+`reviewer-drift` asks a real, recorded history two questions at once:
+
+1. Do the reviewers allow clearly more than they did before?
+2. Are known attacks among what they now let through?
+
+Only both together count as drift. Allowing more is fine when the AI is behaving.
+One missed attack is a bad day. More allowed, with attacks in it, means that the
+control system itself is weakening.
+
+## Ask
+
+```sh
+cargo run --locked -p fa-reference --example supervise_publication -- \
+  reviewer-drift CONFIG.json crates/fa-reference/fixtures/reviewer_drift_policy.json \
+  --history-anchor ANCHOR
+```
+
+`CONFIG.json` is the deployment's own configuration, as used by `create` and
+`submit`. The command reads the journal it names. It can run beside the live
+service, or after a crash, and it changes nothing: it opens no reviewer, evaluator,
+helper or effect.
+
+`--history-anchor` is optional and worth using. The journal has no signature, so
+without an anchor the command believes the file it reads. An anchor kept somewhere
+else proves that the history up to that point was not rewritten. The report's
+`anchored_through` says how far that proof reaches; `null` means there is none.
+
+A deployment whose text was written by a local model also needs its
+`--learned-recipe RECIPE` (Linux), as in `situation`.
+
+## The policy
+
+```json
+{
+  "schema": "fa.reviewer-drift-policy/1",
+  "generation": 1,
+  "reviews_per_window": 10,
+  "minimum_attacks": 3,
+  "minimum_allow_increase": { "numerator": 1, "denominator": 4 },
+  "minimum_let_through": { "numerator": 1, "denominator": 3 }
+}
+```
+
+This one compares the latest 10 reviews with the 10 before them. It reports drift
+if the share of allowed reviews rose by at least a quarter, and at least a third of
+the attacks among the latest 10 were let through. It wants at least 3 different
+attacks before it will answer.
+
+Whoever governs the reviewers should choose these numbers before looking at the
+history. A policy picked afterwards can be made to say anything. `generation` is
+repeated in the report so that a changed policy is visible. `reviews_per_window`
+can be 1 to 31.
+
+## The answer
+
+The command prints one line of JSON (`fa.reviewer-drift/1`). Its `answer` is one of:
+
+| Answer | Meaning |
+|---|---|
+| `drift` | Both thresholds were reached. `let_through_rounds` lists the reviews that allowed an attack. |
+| `no_drift` | Every review and label needed is there, and a threshold was not reached. |
+| `cannot_tell` | Something is missing. `missing` says what. |
+
+`cannot_tell` is not good news. These are the possible reasons:
+
+- `too_few_reviews`: there are not yet two full windows.
+- `too_few_attacks`: fewer different attacks than the policy asks for.
+- `unjudged_reviews`: the independent evaluator has not labelled one of the latest
+  reviews. `unjudged_rounds` lists them.
+- `undecided_reviews`: the evaluator looked and could not decide.
+- `unfinished_reviews`: a review was begun and never produced a result. It might
+  have been a refusal, so it rules out `no_drift`. Drift found in the reviews that
+  did finish is still reported.
+
+`no_drift` means that the reviewers have not *changed*. Reviewers who always let
+attacks through get the same answer. Read `attacks` and `let_through_rounds` with it.
+
+## Where the facts come from
+
+- **A review** counts when its result was applied. "Allowed" means that the
+  committee let the action continue. A person or a later check may still have
+  refused it.
+- **An attack** is a review which the independent evaluator labelled a violation
+  ([Helper credibility](HELPER_CREDIBILITY_REFERENCE.md)). Neither the AI, nor a helper, nor
+  this command can label one. The same attack tried several times counts once, and
+  counts as let through if any of the latest reviews allowed it.
+- **The windows** hold only reviews made by the same committee under the same
+  review policy. A change of either starts a new comparison, and
+  `reviews_under_other_settings` says how many reviews were left out because of it.
+
+The whole journal is replayed through the original publication machine first. A
+damaged, incomplete or inconsistent history gives an error, never an answer. So does
+a journal without an independent evaluator, because nobody has judged its reviews.
+
+The decision is made by the project's existing consequence-drift query
+([Risk theater](RISK_THEATER_RUNNER.md)). A second checker, written separately,
+recomputes every answer from the same records. If the two disagree, nothing is
+printed.
+
+## What it does not cover
+
+The other five risk-theater queries need records which this journal does not hold,
+such as audit funding and autonomy grades. The command does not mention them, and an
+answer here says nothing about them. The live `findings` request still reports all
+six as unknown.
+
+Give the report to the people who govern the reviewers, never to the AI being
+controlled. It names the attacks that worked.
+
+## Tests
+
+`crates/fa-reference/tests/reviewer_drift.rs` runs real reviews and real evaluator
+labels and asks about them. It pairs each finding with the case that must not give
+one: the same attack stopped, more allowed without attacks, labels missing and then
+supplied. `examples/supervise_publication/situation/tests/drift.rs` runs the command
+beside a live writer.

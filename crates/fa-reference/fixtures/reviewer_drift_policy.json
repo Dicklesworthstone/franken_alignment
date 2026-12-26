@@ -1,0 +1,14 @@
+{
+  "schema": "fa.reviewer-drift-policy/1",
+  "generation": 1,
+  "reviews_per_window": 10,
+  "minimum_attacks": 3,
+  "minimum_allow_increase": {
+    "numerator": 1,
+    "denominator": 4
+  },
+  "minimum_let_through": {
+    "numerator": 1,
+    "denominator": 3
+  }
+}

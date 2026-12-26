@@ -1,6 +1,7 @@
 //! Bounded, supervisor-only situation pages from one ORIGINAL publication cut.
 //! Inspection never obtains a live owner, refreshes evidence, fences or sends.
 pub mod changes;
+pub mod drift;
 pub mod fleet;
 mod forecast;
 mod learned;

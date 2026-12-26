@@ -753,6 +753,27 @@
               "action": "Investigate roster churn near a confirmed hold flagged by the risk-theater detector."
             }
           ]
+        },
+        {
+          "step": 9,
+          "verb": "reviewer-drift",
+          "inputs": ["fa://acme/run/current", "fa://acme/policy/reviewer-drift"],
+          "outputs": [
+            {
+              "address": "fa://acme/finding/reviewer-drift",
+              "type": "Knowledge<ReviewerDrift>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "MissingRequiredObservation",
+              "action": "Label the reviews it lists, then ask again; cannot_tell is never an all-clear."
+            },
+            {
+              "reason_code": "IntegrityFailure",
+              "action": "Compare the journal with an independently kept anchor before trusting any answer from it."
+            }
+          ]
         }
       ]
     },

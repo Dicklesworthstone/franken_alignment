@@ -49,6 +49,7 @@
         "evaluator-assess",
         "register-andon-window",
         "findings",
+        "reviewer-drift",
         "policy-replay",
         "promote",
         "rotate",

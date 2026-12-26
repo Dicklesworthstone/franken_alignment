@@ -278,3 +278,8 @@ lifetime evidence and recorded Stop incident. A null endpoint means that
 the corresponding complete cut had no configured predictor. Forecast changes
 can occur with zero changed publication attempts. Histories with no predictor
 at either endpoint keep the original comparison schema and bytes.
+
+## Ask about the reviewers instead
+
+The same read-only replay can also say whether the reviewers have begun to let more
+through, attacks included: [Have the reviewers gone soft?](REVIEWER_DRIFT.md)

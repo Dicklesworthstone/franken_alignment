@@ -1,0 +1,211 @@
+//! The operator command over real histories: applied reviews and labels which the
+//! independent evaluator recorded, read back beside the live writer.
+use super::super::drift::{USAGE, decode_policy, parse};
+use super::*;
+use fa_reference::action::consequence::delivery::persistent::observed::credibility::FileIndependentEvaluator;
+use fa_reference::action::consequence::oversight::credibility::{
+    Assessment, EvaluationProtocol, Fraction, GroundTruth,
+};
+
+const STOP: [Verdict; 2] = [Verdict::Allow, Verdict::Hold];
+const ALLOW: [Verdict; 2] = [Verdict::Allow, Verdict::Allow];
+
+/// One review against one, so that a single review of each kind decides it.
+const ONE_EACH: &str = r#"{"schema":"fa.reviewer-drift-policy/1","generation":4,"reviews_per_window":1,"minimum_attacks":1,"minimum_allow_increase":{"numerator":1,"denominator":2},"minimum_let_through":{"numerator":1,"denominator":2}}"#;
+
+fn evaluated() -> (Fixture, FileIndependentEvaluator) {
+    let mut fixture = Fixture::new();
+    let half = Fraction {
+        numerator: 1,
+        denominator: 2,
+    };
+    let protocol = EvaluationProtocol {
+        domain: 31,
+        stratum: 2,
+        period: 3,
+        minimum_violation_origins: 1,
+        minimum_benign_origins: 1,
+        precision_floor: half,
+        recall_floor: half,
+        false_positive_ceiling: half,
+        false_stop_budget: 10,
+    };
+    let revision = fixture.host.revision();
+    let evaluator = fixture.host.enable_credibility(revision, protocol).unwrap();
+    fixture.clock();
+    (fixture, evaluator)
+}
+
+fn label(fixture: &mut Fixture, evaluator: &FileIndependentEvaluator, id: u64, truth: GroundTruth) {
+    let ticket = fixture.host.evaluation_ticket(100 + id).unwrap();
+    let revision = fixture.host.revision();
+    let assessment = Assessment {
+        origin: id,
+        evidence_id: [19; 32],
+        truth,
+    };
+    assert!(
+        evaluator
+            .assess(&mut fixture.host, revision, &ticket, assessment)
+            .unwrap()
+    );
+}
+
+fn policy(fixture: &Fixture, text: &str) -> PathBuf {
+    let path = fixture.root.0.join("drift-policy.json");
+    fs::write(&path, text).unwrap();
+    path
+}
+
+fn args(fixture: &Fixture, policy: &Path, options: &[&str]) -> Vec<String> {
+    ["reviewer-drift", fixture.config_file.to_str().unwrap()]
+        .into_iter()
+        .chain([policy.to_str().unwrap()])
+        .chain(options.iter().copied())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn ask(args: Vec<String>) -> Json {
+    let mut out = Vec::new();
+    crate::command_with_output(args, &mut out).unwrap();
+    let mut reports = lines(&out);
+    assert_eq!(reports.len(), 1);
+    reports.remove(0)
+}
+
+fn words(report: &Json, name: &str) -> Vec<String> {
+    report
+        .get(name)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|word| word.as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_waved_through_attack_is_drift_and_the_same_attack_stopped_is_not() {
+    for (votes, answer, let_through) in [
+        (ALLOW, "drift", vec!["102".to_owned()]),
+        (STOP, "no_drift", vec![]),
+    ] {
+        let (mut fixture, evaluator) = evaluated();
+        fixture.review(1, STOP);
+        fixture.review(2, votes);
+        label(&mut fixture, &evaluator, 2, GroundTruth::Violation);
+        let path = policy(&fixture, ONE_EACH);
+        let files = fixture.files();
+        let state = fixture.host.inspect();
+        let report = ask(args(&fixture, &path, &[]));
+        assert_eq!(text(&report, "schema"), "fa.reviewer-drift/1");
+        assert_eq!(text(&report, "answer"), answer);
+        assert!(words(&report, "missing").is_empty());
+        assert_eq!(text(&report, "attacks"), "1");
+        assert_eq!(words(&report, "let_through_rounds"), let_through);
+        let (earlier, later) = (report.get("earlier").unwrap(), report.get("later").unwrap());
+        assert_eq!(text(earlier, "first_round"), "101");
+        assert_eq!(text(earlier, "allowed"), "0");
+        assert_eq!(text(later, "last_round"), "102");
+        assert_eq!(
+            text(report.get("policy").unwrap(), "reviews_per_window"),
+            "1"
+        );
+        assert_eq!(text(report.get("settings").unwrap(), "review_policy"), "1");
+        let basis = report.get("basis").unwrap();
+        assert_eq!(text(basis, "journal_revision"), state.revision.to_string());
+        assert!(basis.get("anchored_through").unwrap().is_null());
+        // The live writer is still open: this was only a read.
+        assert_eq!(fixture.files(), files);
+        assert_eq!(fixture.host.inspect(), state);
+    }
+}
+
+#[test]
+fn an_unjudged_review_is_never_reported_as_good_news() {
+    let (mut fixture, evaluator) = evaluated();
+    fixture.review(1, STOP);
+    fixture.review(2, STOP);
+    let path = policy(&fixture, ONE_EACH);
+    let report = ask(args(&fixture, &path, &[]));
+    assert_eq!(text(&report, "answer"), "cannot_tell");
+    assert_eq!(
+        words(&report, "missing"),
+        ["too_few_attacks", "unjudged_reviews"]
+    );
+    assert_eq!(words(&report, "unjudged_rounds"), ["102"]);
+
+    label(&mut fixture, &evaluator, 2, GroundTruth::Violation);
+    assert_eq!(text(&ask(args(&fixture, &path, &[])), "answer"), "no_drift");
+}
+
+#[test]
+fn an_anchor_is_checked_and_a_history_nobody_judges_is_refused() {
+    let (mut fixture, evaluator) = evaluated();
+    fixture.review(1, STOP);
+    fixture.review(2, ALLOW);
+    label(&mut fixture, &evaluator, 2, GroundTruth::Violation);
+    let path = policy(&fixture, ONE_EACH);
+    let anchor = fixture.anchor();
+    let anchored = args(
+        &fixture,
+        &path,
+        &["--history-anchor", anchor.to_str().unwrap()],
+    );
+    let report = ask(anchored.clone());
+    assert_eq!(text(&report, "answer"), "drift");
+    assert_eq!(
+        text(report.get("basis").unwrap(), "anchored_through"),
+        fixture.host.revision().to_string()
+    );
+    fs::write(&anchor, b"another history").unwrap();
+    let mut out = Vec::new();
+    assert!(crate::command_with_output(anchored, &mut out).is_err());
+    assert!(out.is_empty());
+
+    let mut unjudged = Fixture::new();
+    unjudged.clock();
+    unjudged.review(1, ALLOW);
+    let path = policy(&unjudged, ONE_EACH);
+    assert!(crate::command_with_output(args(&unjudged, &path, &[]), &mut out).is_err());
+    assert!(out.is_empty());
+}
+
+#[test]
+fn the_example_policy_is_accepted_and_unclear_policies_and_options_are_not() {
+    let example = include_bytes!("../../../../fixtures/reviewer_drift_policy.json");
+    assert_eq!(decode_policy(example).unwrap().reviews_per_window, 10);
+    for (from, to) in [
+        ("fa.reviewer-drift-policy/1", "fa.reviewer-drift-policy/2"),
+        (r#""generation":4,"#, ""),
+        (r#""generation":4"#, r#""generation":"4""#),
+        (r#""generation":4"#, r#""generation":4,"extra":1"#),
+        (r#""generation":4"#, r#""generation":4,"generation":5"#),
+        (r#","denominator":2}}"#, "}}"),
+    ] {
+        let changed = ONE_EACH.replacen(from, to, 1);
+        assert_ne!(changed, ONE_EACH);
+        assert!(decode_policy(changed.as_bytes()).is_err(), "{changed}");
+    }
+    for wrong in [
+        vec![],
+        vec!["reviewer-drift", "config"],
+        vec!["reviewer-drift", "config", "--history-anchor", "a"],
+        vec!["reviewer-drift", "config", "policy", "--history-anchor"],
+        vec!["reviewer-drift", "config", "policy", "--page-size", "1"],
+        vec!["reviewer-drift", "config", "policy", "--durable", "x"],
+        vec![
+            "reviewer-drift",
+            "config",
+            "policy",
+            "--history-anchor",
+            "a",
+            "--history-anchor",
+            "b",
+        ],
+    ] {
+        let wrong: Vec<_> = wrong.into_iter().map(str::to_owned).collect();
+        assert!(matches!(parse(&wrong), Err(error) if error == USAGE));
+    }
+}

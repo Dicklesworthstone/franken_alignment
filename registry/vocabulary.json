@@ -361,6 +361,16 @@
       "note": ""
     },
     {
+      "verb": "reviewer-drift",
+      "layer": "L8",
+      "class": "read",
+      "authority": "evaluator/governance role holding the deployment's configuration and journal; the actor never receives the report",
+      "idempotency": "n/a; the same journal, policy and anchor give the same answer",
+      "cost_class": "one complete bounded journal replay",
+      "response": "ReviewerDrift: drift, no_drift, or cannot_tell with every missing input named",
+      "note": "supervise_publication reads a recorded history; a live Tower does not serve it. It compares the latest applied reviews with those before them under one committee and review policy, and counts which independently labelled attacks were let through. The existing consequence-drift query decides and a separately written checker recomputes it. Nothing is changed and no authority is granted."
+    },
+    {
       "verb": "evaluator-case",
       "layer": "L8",
       "class": "read",

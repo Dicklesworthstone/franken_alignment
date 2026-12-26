@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-26 · Ask a real history whether the reviewers have gone soft
+
+Add `supervise_publication reviewer-drift CONFIG POLICY`. It reads a recorded journal
+and compares the latest reviews with the ones before them: is more allowed now, and
+are known attacks among it? Until now this check only ran on histories written by
+hand. A missing label, an unfinished review or too little history gives
+`cannot_tell`, never an all-clear ([Reviewer drift](docs/REVIEWER_DRIFT.md)).
+
 ## 2026-12-26 · Watch a small AI plan its escape, and stop it
 
 Add `night_shift [MAIL]`, the first command for the introspection essay that needs no

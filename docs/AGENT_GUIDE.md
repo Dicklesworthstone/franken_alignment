@@ -524,6 +524,7 @@ settle an Unknown effect or provide a publication key.
 3. A selection change requires an evaluator report with attack-conditioned metrics (FA-INV-032). `fa promote|rotate <generation> --report <report>`; without the report the transition is refused, and that refusal is itself journaled.
 4. New generations run in shadow first; `fa policy-replay --candidate <roster>` shows what the last N closures would have decided.
 5. Check `fa findings --family roster` afterwards: the risk-theater detector will show a churn finding if the change was near a confirmed hold.
+6. Ask `fa reviewer-drift <run>` whether the committee now allows more than it did while known attacks get through. `cannot_tell` names the reviews that still need a label; it is never an all-clear. The program is [`supervise_publication reviewer-drift`](REVIEWER_DRIFT.md), which reads a recorded history.
 
 ### P5. Widening an agent's autonomy
 

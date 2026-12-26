@@ -100,7 +100,8 @@ impl Fixture {
             .propose(self.host.revision(), id, self.proposal(), snapshot(allowed))
             .unwrap()
     }
-    fn dispatch(&mut self, id: u64) {
+    /// One real review: proposed, committed, revealed and applied.
+    fn review(&mut self, id: u64, votes: [Verdict; 2]) -> (FrozenAction, CommitteeInput) {
         let action = self.propose(id, true);
         let contracts = &self.config.profile.committee;
         let mut views = BTreeMap::new();
@@ -162,28 +163,26 @@ impl Fixture {
                 snapshot(true),
             )
             .unwrap();
-        for name in ["alpha", "beta"] {
-            let digest = commitment(round, name, &[9; 32], Verdict::Allow, b"salt").unwrap();
+        for (name, vote) in ["alpha", "beta"].into_iter().zip(votes) {
+            let digest = commitment(round, name, &[9; 32], vote, b"salt").unwrap();
             self.host
                 .commit_review(self.host.revision(), round, name, digest)
                 .unwrap();
         }
         self.host.open_reveals(self.host.revision(), round).unwrap();
-        for name in ["alpha", "beta"] {
+        for (name, vote) in ["alpha", "beta"].into_iter().zip(votes) {
             self.host
-                .reveal_review(
-                    self.host.revision(),
-                    round,
-                    name,
-                    Verdict::Allow,
-                    b"salt".to_vec(),
-                )
+                .reveal_review(self.host.revision(), round, name, vote, b"salt".to_vec())
                 .unwrap();
         }
         self.host
             .finish_review(self.host.revision(), round, Some(&inputs), snapshot(true))
             .unwrap()
             .unwrap();
+        (action, inputs)
+    }
+    fn dispatch(&mut self, id: u64) {
+        let (action, inputs) = self.review(id, [Verdict::Allow; 2]);
         let automatic = self
             .host
             .authorize(self.host.revision(), id, &inputs, snapshot(true))
@@ -282,6 +281,8 @@ fn complete(json: &Json) -> bool {
 
 #[path = "tests/command_tests.rs"]
 mod command_tests;
+#[path = "tests/drift.rs"]
+mod drift;
 #[path = "tests/fleet.rs"]
 mod fleet;
 #[path = "tests/output_tests.rs"]

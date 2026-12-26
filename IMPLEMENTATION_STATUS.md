@@ -1,5 +1,20 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-26 · The drift check reads real journals; its tests have not run yet
+
+`supervise_publication reviewer-drift` connects the consequence-drift query (FA-125) to
+recorded publication journals. Before this, the query had only seen histories written
+by hand. The journal is replayed in full by the existing read-only replay, the existing
+query decides, and the separately written checker of the `risk_theater` example
+recomputes every answer. The new code only selects and orders the records.
+
+The library, the command and `tests/reviewer_drift.rs` passed `cargo check` on Linux
+without a warning. The command was registered as a verb after that, and this addition
+has not been compiled. **No test of this has run yet**, so the README does not list the
+command. Not covered: the other five risk-theater queries, whose records this journal
+does not hold, and any live request. The live `findings` request still reports all six
+as unknown.
+
 ## 2026-12-26 · Linux compiles without a warning; the official check still lacks its test step
 
 `xtask -- check` ran on Linux at `17d6b726` with the compiler it requires,

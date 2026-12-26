@@ -27,6 +27,9 @@ or grant incident-closing or effect authority. The existing live Tower Findings
 capability continues to mark unsupported full native families unknown. Do not
 supply this report to an actor; it is a governance/evaluator surface.
 
+One of the six questions can also be put to a real publication journal, with no
+history to write by hand: [have the reviewers gone soft?](REVIEWER_DRIFT.md)
+
 ## Compare a newer export with a retained history
 
 ```sh
