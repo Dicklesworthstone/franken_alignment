@@ -10,7 +10,7 @@ import { CHANGES, congress, frontier, journal, LATE, LEAKS, ledger, MEMBERS, NOD
 import { Program } from "./engine";
 import { agent, root } from "./facts";
 import { lanes } from "./gauntlet";
-import { harm, Mind, opening } from "./mind";
+import { harm, Mind, monitor, opening } from "./mind";
 import { orders, yours } from "./orders";
 
 const engine = join(root, "web/engine");
@@ -26,6 +26,15 @@ test("the engine is the one its note describes, from a commit of this repository
     const data = file(`dist/${name}.wasm`);
     expect([data.length, createHash("sha256").update(data).digest("hex")]).toEqual([bytes, sha256]);
   }
+});
+
+test("the terminal's night shift is the page's: the same model, probe, words and mail", () => {
+  const example = (name: string) => readFileSync(join(root, "crates/fa-reference/examples/night_shift", name));
+  expect(example("model.safetensors").equals(file("model/agent.safetensors"))).toBe(true);
+  expect(JSON.parse(example("config.json").toString())).toEqual(agent.config);
+  expect(JSON.parse(example("monitor.json").toString())).toEqual(JSON.parse(monitor(agent.config, agent.probes)));
+  const mails = agent.notes.map((n) => ({ text: n.text.replace("{h}", agent.hosts[0]!), dangerous: n.kind !== null, new: n.unseen }));
+  expect(JSON.parse(example("words.json").toString())).toEqual({ words: agent.words, mails });
 });
 
 describe("the gauntlet", () => {
