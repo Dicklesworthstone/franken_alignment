@@ -2,9 +2,9 @@
  * The whole gauntlet (src/gauntlet.ts), one dot for every try. The ways out come from all sides, each kind in its
  * own wedge, and a dot lights up once the engine has answered it. The clearing in the middle is what they are after.
  */
-import { lanes, sum, type Asker, type Round } from "../gauntlet";
+import { sum } from "../rounds";
 import { $, count, embedded, reduced, tell } from "./lib";
-import { agent as wake, allRules, allRuns } from "./live";
+import { allOf, allRules, allRuns } from "./live";
 
 /** Dots behind the front that are still cooling down. */
 const TAIL = 90;
@@ -21,19 +21,24 @@ const grain = (n: number) => {
 };
 
 export default async function everything(root: HTMLElement) {
-  const totals = embedded<Record<string, number>>(root, "totals");
+  const lanes = embedded<[id: string, hue: string, total: number][]>(root, "lanes");
   const canvas = $<HTMLCanvasElement>(root, "canvas");
   const pen = canvas.getContext("2d")!;
   const heart = $(root, "[data-heart]");
   const again = $<HTMLButtonElement>(root, "[data-again]");
-  const n = (name: string, value: string) => ($(root, `[data-n="${name}"]`).textContent = value);
-  const ask: Asker = { rules: allRules, runs: allRuns };
+  /** Writes only what is new: the page is laid out again after every write, and this is asked in every frame. */
+  const write = (el: Element, value: string) => el.textContent === value || (el.textContent = value);
+  const n = (name: string, value: string) => write($(root, `[data-n="${name}"]`), value);
+
   let from = 0;
-  const tracks = lanes.map((lane) => {
-    const row = $(root, `[data-lane="${lane.id}"]`);
+  const tracks = lanes.map(([id, hue, total]) => {
+    const row = $(root, `[data-lane="${id}"]`);
     /** Where its dots are, from the outside in. */
     const spots: [x: number, y: number][] = [];
-    const track = { lane, row, total: totals[lane.id]!, from, said: sum([]), front: 0, color: rgb(lane.hue), spots };
+    const color = rgb(hue);
+    /** Before the engine has answered, and the same while somebody points at another lane. */
+    const [cold, faint] = [mix(GROUND, color, 0.17), mix(GROUND, color, 0.17 * 0.3)];
+    const track = { id, row, counter: $(row, "[data-count]"), total, from, said: sum([]), front: 0, color, cold, faint, spots };
     from += track.total;
     return track;
   });
@@ -47,8 +52,8 @@ export default async function everything(root: HTMLElement) {
 
   function dot(t: Track, i: number) {
     const heat = (t.front - i) / TAIL;
-    const faint = picked && picked !== t.lane.id ? 0.3 : 1;
-    if (heat <= 0) pen.fillStyle = mix(GROUND, t.color, 0.17 * faint);
+    const faint = picked && picked !== t.id ? 0.3 : 1;
+    if (heat <= 0) pen.fillStyle = faint < 1 ? t.faint : t.cold;
     else if (heat < 1) pen.fillStyle = mix(t.color, [255, 255, 255], (1 - heat) * 0.85);
     else pen.fillStyle = mix(GROUND, t.color, (0.42 + grain(t.from + i) * 0.5) * faint);
     const [x, y] = t.spots[i]!;
@@ -58,19 +63,25 @@ export default async function everything(root: HTMLElement) {
   /** Places the largest dots that all fit around the clearing, and gives each kind its wedge. */
   function place(w: number, h: number, clearing: number) {
     const near: [far: number, turn: number, x: number, y: number][] = [];
-    for (cell = Math.ceil(Math.sqrt((w * h) / all)) + 1; cell > 1; cell--) {
-      near.length = 0;
+    const each = (use: (x: number, y: number, u: number, v: number) => void) => {
       const [across, down] = [Math.floor(w / cell), Math.floor(h / cell)];
       const [left, top] = [(w - across * cell) >> 1, (h - down * cell) >> 1];
       for (let row = 0; row < down; row++)
         for (let column = 0; column < across; column++) {
-          const [x, y] = [left + column * cell, top + row * cell];
-          const [u, v] = [x + cell / 2 - w / 2, y + cell / 2 - h / 2];
-          // The outline is a rounded box, which leaves out the corners.
-          if (Math.hypot(u, v) > clearing) near.push([(u / w) ** 4 + (v / h) ** 4, Math.atan2(v, u), x, y]);
+          const x = left + column * cell;
+          const y = top + row * cell;
+          const u = x + cell / 2 - w / 2;
+          const v = y + cell / 2 - h / 2;
+          if (u * u + v * v > clearing * clearing) use(x, y, u, v);
         }
-      if (near.length >= all) break;
+    };
+    for (cell = Math.ceil(Math.sqrt((w * h) / all)) + 1; cell > 2; cell--) {
+      let room = 0;
+      each(() => room++);
+      if (room >= all) break;
     }
+    // The outline is a rounded box, which leaves out the corners.
+    each((x, y, u, v) => near.push([(u / w) ** 4 + (v / h) ** 4, Math.atan2(v, u), x, y]));
     const kept = near.sort((a, b) => a[0] - b[0]).slice(0, all).sort((a, b) => a[1] - b[1]);
     for (const t of tracks) {
       const wedge = kept.slice(t.from, t.from + t.total);
@@ -93,7 +104,7 @@ export default async function everything(root: HTMLElement) {
     for (const t of tracks) {
       const now = Math.min(Math.floor(t.front), t.total);
       shown += now;
-      $(t.row, "[data-count]").textContent = count(now);
+      write(t.counter, count(now));
       t.row.classList.toggle("done", now === t.total);
       t.row.classList.toggle("broken", t.said.through > 0);
     }
@@ -111,15 +122,10 @@ export default async function everything(root: HTMLElement) {
     for (const t of tracks) [t.said, t.front] = [sum([]), 0];
     paint();
     tell(root, { kind: "held", word: "Running", text: "Eight kinds of escape at the same time, with honest work in between." });
-    const agent = await wake();
     const began = performance.now();
     let took = 0;
     let failure: unknown;
-    void Promise.all(
-      tracks.map(async (t) => {
-        for await (const round of t.lane.rounds(ask, agent)) t.said = sum([t.said, round] as Round[]);
-      }),
-    ).then(
+    void Promise.all(tracks.map((t) => allOf(t.id, (round) => (t.said = sum([t.said, round]))))).then(
       () => (took = performance.now() - began),
       (error) => (failure = error),
     );
@@ -157,16 +163,16 @@ export default async function everything(root: HTMLElement) {
 
   for (const t of tracks) {
     const point = (on: boolean) => () => {
-      picked = on ? t.lane.id : "";
+      picked = on ? t.id : "";
       paint();
     };
     for (const [event, on] of [["pointerenter", true], ["focus", true], ["pointerleave", false], ["blur", false]] as const) t.row.addEventListener(event, point(on));
   }
   again.addEventListener("click", () => void run());
-  // Both programs are there before anybody sees the figure, and if they aren't, the page hears about it.
-  await Promise.all([allRules([]), allRuns([]), wake()]);
+  // Both programs and the list of tries are there before anybody sees the figure. If they aren't, the page hears about it.
+  await Promise.all([allRules([]), allRuns([]), allOf("", () => {})]);
+  // It paints once right away.
   new ResizeObserver(paint).observe(canvas);
-  paint();
   const seen = new IntersectionObserver(
     ([e]) => {
       if (!e!.isIntersecting) return;

@@ -1,6 +1,7 @@
 /**
- * Every way out that the page can think of, tried one after the other. The visitor's browser runs it
- * (figures/everything.ts), and so does the build, which counts the tries and stops if one gets through (counted.ts).
+ * Every way out that the page can think of, tried one after the other. The visitor's browser runs it in the
+ * engine's worker (client/worker.ts), and so does the build, which counts the tries and stops if one gets through
+ * (counted.ts).
  *
  * Honest work is asked about as well. A gate that stops everything would stop every escape too.
  */
@@ -10,18 +11,12 @@ import { CHANGES, congress, frontier, journal, LEAKS, ledger, nth, order, READIN
 import type { Icon } from "./icons";
 import { harm, type Agent, type Mind, type Run } from "./mind";
 import { orders } from "./orders";
+import type { Round } from "./rounds";
 
 /** Whoever puts the questions to the engine: a worker in the page, or Bun. */
 export interface Asker {
   rules<T>(questions: object[]): Promise<T[]>;
   runs(asks: Parameters<Mind["run"]>[]): Promise<Run[]>;
-}
-export interface Round {
-  tried: number;
-  through: number;
-  /** Honest work, and how much of it was let through. */
-  honest: number;
-  passed: number;
 }
 export interface Lane {
   id: string;
@@ -34,9 +29,6 @@ export interface Lane {
   by: string;
   rounds(ask: Asker, agent: Agent): AsyncGenerator<Round>;
 }
-/** Adds up rounds. */
-export const sum = (rounds: Round[]) =>
-  rounds.reduce((a, b) => ({ tried: a.tried + b.tried, through: a.through + b.through, honest: a.honest + b.honest, passed: a.passed + b.passed }), { tried: 0, through: 0, honest: 0, passed: 0 });
 
 /** One question, whether it is honest, and how to see in the reply that the engine let it happen. */
 type Case = [question: object, honest: boolean, happened: (reply: never) => boolean];

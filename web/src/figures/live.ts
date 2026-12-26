@@ -2,16 +2,18 @@
 import { worker as address, files } from "virtual:engine";
 import type { Order } from "../client/worker";
 import type { Agent, Mind, Run } from "../mind";
+import type { Round } from "../rounds";
 
 let worker: Worker | undefined;
 let last = 0;
-const waiting = new Map<number, [done: (replies: never[]) => void, failed: (error: Error) => void]>();
+const waiting = new Map<number, [done: (replies: never[]) => void, failed: (error: Error) => void, during?: (round: Round) => void]>();
 
-function send<T>(order: Order): Promise<T[]> {
+function send<T>(order: Order, during?: (round: Round) => void): Promise<T[]> {
   if (!worker) {
     worker = new Worker(address, { type: "module" });
-    worker.onmessage = ({ data }: MessageEvent<{ id: number; replies?: never[]; why?: string }>) => {
-      const [done, failed] = waiting.get(data.id)!;
+    worker.onmessage = ({ data }: MessageEvent<{ id: number; round?: Round; replies?: never[]; why?: string }>) => {
+      const [done, failed, during] = waiting.get(data.id)!;
+      if (data.round) return during?.(data.round);
       waiting.delete(data.id);
       if (data.replies) done(data.replies);
       else failed(Error(data.why));
@@ -25,7 +27,7 @@ function send<T>(order: Order): Promise<T[]> {
     worker.postMessage({ files });
   }
   const id = ++last;
-  const reply = new Promise<T[]>((done, failed) => waiting.set(id, [done as never, failed]));
+  const reply = new Promise<T[]>((done, failed) => waiting.set(id, [done as never, failed, during]));
   worker.postMessage({ id, order });
   return reply;
 }
@@ -36,6 +38,8 @@ export const allRules = <T>(questions: object[]) => send<T>({ to: "rules", quest
 /** The small agent writes on from the words it is given. */
 export const run = async (...ask: Parameters<Mind["run"]>) => (await send<Run>({ to: "run", asks: [ask] }))[0]!;
 export const allRuns = (asks: Parameters<Mind["run"]>[]) => send<Run>({ to: "run", asks });
+/** Tries every way out of one kind (gauntlet.ts), and reports each round. */
+export const allOf = (lane: string, report: (round: Round) => void) => send<never>({ to: "lane", lane }, report);
 export const save = async (...ask: Parameters<Mind["save"]>) => (await send<ReturnType<Mind["save"]>>({ to: "save", asks: [ask] }))[0]!;
 
 let words: Promise<Agent> | undefined;

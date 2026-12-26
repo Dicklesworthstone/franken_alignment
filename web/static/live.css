@@ -30,9 +30,10 @@
     opacity: 0;
   }
 }
-/* Lines that flow are painted anew in every frame. Where nobody sees them, they stand still (client/home.ts). */
+/* Lines that flow are painted anew in every frame. Where nobody sees them, they stand still (client/home.ts),
+   whatever the figure's own rules say. */
 .away :is(.flow, .way, .threads path) {
-  animation-play-state: paused;
+  animation-play-state: paused !important;
 }
 .tiles {
   display: flex;

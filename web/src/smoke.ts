@@ -157,7 +157,10 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
   async rest(visit) {
     // Out of sight, nothing goes on moving that has to be painted anew. What only shifts or fades costs the page nothing.
     const page = await visit("/", DESKTOP);
-    for (const name of ["routes", "loom", "room"]) await figure(page, name);
+    for (const [name, line] of Object.entries({ routes: "flow", loom: "weave", room: "along" })) {
+      await figure(page, name);
+      await page.waitForFunction((line) => document.getAnimations().some((a) => (a as CSSAnimation).animationName === line && a.playState === "running"), line);
+    }
     await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     await until(async () => {
       const busy = await page.evaluate(() =>
@@ -227,7 +230,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
   async everything(visit) {
     const page = await visit("/");
     const { root, says, press } = await figure(page, "everything");
-    const total = Object.values(JSON.parse(await root.locator('script[data-embed="totals"]').innerText()) as Record<string, number>).reduce((a, b) => a + b, 0);
+    const total = (JSON.parse(await root.locator('script[data-embed="lanes"]').innerText()) as [string, string, number][]).reduce((sum, [, , tries]) => sum + tries, 0);
     const over = async () => {
       await page.waitForSelector('[data-fig="everything"][data-over]', { timeout: 60_000 });
       await says("Nothing got through");

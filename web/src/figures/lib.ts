@@ -76,6 +76,7 @@ export function seg(root: ParentNode, name: string, onPick: (v: string) => void)
     onPick(picked.dataset.v!);
   });
 }
-export const count = (n: number) => n.toLocaleString("en-US");
+/** A whole number with its commas. The browser's own way sets up a language for it, which takes a phone 40 ms. */
+export const count = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
 /** "a", "a and b", "a, b and c". */
 export const listed = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);

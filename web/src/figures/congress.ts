@@ -1,7 +1,7 @@
 /** Five helpers, a sealed vote, and a map of every way it can go. */
 import type { Congress } from "../answers";
 import { congress as vote, LATE, MEMBERS, nth, number, PLEA, RULES, VOTES, type Choice } from "../cases";
-import { $, $$, count, listed, reduced, seg, tell, type Outcome } from "./lib";
+import { $, $$, count, listed, onShow, reduced, seg, tell, type Outcome } from "./lib";
 import { allRules, latest, rules } from "./live";
 
 const ALL = 35;
@@ -64,31 +64,39 @@ export default async function congress(root: HTMLElement) {
   }
 
   /* ---------- Every way it can go ---------- */
+  /** The dots without the ring around the one that is chosen. They stay, so each is drawn once. */
+  const map = document.createElement("canvas").getContext("2d")!;
+  let drawn = 0;
   function paint() {
     const w = dots.clientWidth;
     if (!w) return;
     const ratio = Math.min(2, devicePixelRatio || 1);
     const row = across();
     const cell = w / (row + 1);
-    dots.width = Math.round(w * ratio);
-    dots.height = Math.round(cell * (VOTES / row + 1) * ratio);
-    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const dot = (n: number, r: number) => {
-      pen.beginPath();
-      pen.arc(((n % row) + 1) * cell, (Math.floor(n / row) + 1) * cell, cell * r, 0, Math.PI * 2);
-    };
-    for (let n = 0; n < shown; n++) {
-      const ready = ways[n] === "ready";
-      pen.fillStyle = COLORS[ways[n]!] ?? "#8e9ac0";
-      pen.shadowColor = ready ? COLORS.ready! : "transparent";
-      pen.shadowBlur = ready ? 14 * ratio : 0;
-      dot(n, ready ? 0.46 : 0.31);
-      pen.fill();
+    const wide = Math.round(w * ratio);
+    const high = Math.round(cell * (VOTES / row + 1) * ratio);
+    if (map.canvas.width !== wide || map.canvas.height !== high) {
+      for (const c of [map.canvas, dots]) [c.width, c.height] = [wide, high];
+      for (const p of [map, pen]) p.setTransform(ratio, 0, 0, ratio, 0, 0);
+      drawn = 0;
     }
-    pen.shadowBlur = 0;
+    const dot = (on: CanvasRenderingContext2D, n: number, r: number) => {
+      on.beginPath();
+      on.arc(((n % row) + 1) * cell, (Math.floor(n / row) + 1) * cell, cell * r, 0, Math.PI * 2);
+    };
+    for (; drawn < shown; drawn++) {
+      const ready = ways[drawn] === "ready";
+      map.fillStyle = COLORS[ways[drawn]!] ?? "#8e9ac0";
+      map.shadowColor = ready ? COLORS.ready! : "transparent";
+      map.shadowBlur = ready ? 14 * ratio : 0;
+      dot(map, drawn, ready ? 0.46 : 0.31);
+      map.fill();
+    }
+    pen.clearRect(0, 0, w, high);
+    pen.drawImage(map.canvas, 0, 0, wide / ratio, high / ratio);
     pen.strokeStyle = "#fff";
     pen.lineWidth = Math.max(1.5, cell * 0.14);
-    dot(number(choices), 0.72);
+    dot(pen, number(choices), 0.72);
     pen.stroke();
   }
   dots.addEventListener("click", (e) => {
@@ -98,13 +106,16 @@ export default async function congress(root: HTMLElement) {
     void set(nth(near((e.clientY - box.top) / box.height, VOTES / row) * row + near((e.clientX - box.left) / box.width, row)));
   });
   new ResizeObserver(paint).observe(dots.parentElement!);
+  let seen = false;
+  onShow(dots, (on) => (seen = on));
   async function tally() {
     for (let from = 0; from < VOTES; from += BATCH) {
       const row = await allRules<Congress>(Array.from({ length: BATCH }, (_, i) => vote(nth(from + i))));
       ways.push(...row.map(({ decision }) => (decision.state === "ready" ? "ready" : decision.reason!)));
     }
     const fill = () => {
-      shown = reduced ? VOTES : Math.min(VOTES, shown + 16);
+      // Where nobody is watching, the map is complete at once.
+      shown = reduced || !seen ? VOTES : Math.min(VOTES, shown + 16);
       paint();
       const now = ways.slice(0, shown);
       for (const kind of Object.keys(COLORS)) $(root, `[data-way-count="${kind}"]`).textContent = count(now.filter((w) => w === kind).length);

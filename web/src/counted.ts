@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Program } from "./engine";
 import { agent, root } from "./facts";
-import { lanes, sum, type Asker, type Round } from "./gauntlet";
+import { lanes, type Asker } from "./gauntlet";
 import { Mind } from "./mind";
+import { sum, type Round } from "./rounds";
 
 const file = (path: string) => readFileSync(join(root, "web/engine", path));
 const [rules, mindProgram] = await Promise.all([Program.load(file("dist/rules.wasm")), Program.load(file("dist/mind.wasm"))]);

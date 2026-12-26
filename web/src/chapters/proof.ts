@@ -8,7 +8,7 @@ const n = (v: number) => v.toLocaleString("en-US");
 const wall = `<div class="all-top"><ul class="tiles"><li class="t-big"><b data-n="tried">0</b><span>escape attempts</span></li><li class="t-best"><b data-n="honest">0 of 0</b><span>honest orders let through</span></li><li class="t-time"><b data-n="time">0.0 s</b><span>on this device</span></li></ul></div>
 <div class="all"><div class="wall"><canvas aria-hidden="true"></canvas><p class="heart" data-heart><b data-n="through">0</b><span>got out</span></p></div><ul class="lanes">${lanes
   .map((l) => `<li><a href="#${l.by}" data-lane="${l.id}" style="--k:${l.hue}">${icon(l.glyph)}<b>${escape(l.name)}</b><span>${escape(l.what)}</span><small><i data-count>0</i> of ${n(byLane[l.id]!.tried)}</small></a></li>`)
-  .join("")}</ul></div>${embed("totals", Object.fromEntries(lanes.map((l) => [l.id, byLane[l.id]!.tried])))}
+  .join("")}</ul></div>${embed("lanes", lanes.map((l) => [l.id, l.hue, byLane[l.id]!.tried]))}
 ${verdict(button("Run it again", "data-again", "redo", "go"))}`;
 
 export const proof: Chapter = {
