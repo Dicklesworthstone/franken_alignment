@@ -22,6 +22,8 @@ export default async function exact(root: HTMLElement) {
   /** How far the sweep has come, from 0 to 1, or -1 when none is shown. */
   let swept = -1;
   let frame = 0;
+  /** Goes up whenever one of the two orders changes. */
+  let turn = 0;
 
   /** The lines, with those the other side doesn't have marked. */
   const ink = (mine: string, other: string, mark: string) => {
@@ -75,19 +77,20 @@ export default async function exact(root: HTMLElement) {
     },
     ({ steps }, a, b) => {
       const [first, again] = steps.slice(-2);
-      n("spent").textContent = `${steps.at(-1)!.spent} of 10`;
+      n("out").textContent = first!.error ? "0" : "1";
       if (first!.error) tell(root, { kind: "bad", word: "Refused", code: first!.error, text: "This isn’t the order you approved. Nothing moves, and your yes still stands for the real one." });
       else tell(root, { kind: "ok", word: "Done", code: "Dispatched", text: `Every byte matches your yes. It is used up now: the same order again is refused as ${again!.error}.` });
       back.disabled = a === b;
     },
   );
   function show() {
+    turn++;
     swept = -1;
     cancelAnimationFrame(frame);
     flip.disabled = !good.value;
     goodInk.innerHTML = ink(good.value, bad.value, "gone");
     badInk.innerHTML = ink(bad.value, good.value, "new");
-    n("tried").textContent = n("refused").textContent = "0";
+    n("tried").textContent = n("refused").textContent = n("out").textContent = "0";
     paint();
     return judge(good.value, bad.value);
   }
@@ -103,11 +106,14 @@ export default async function exact(root: HTMLElement) {
     return show();
   }
   async function tryAll() {
-    flip.disabled = true;
-    const { tried, refused, untouched, original } = await rules<Sweep>(sweep(order(good.value, id)));
     bad.value = good.value;
-    await show();
+    const shown = show();
+    const mine = turn;
     flip.disabled = true;
+    const [{ tried, refused, untouched, original }] = await Promise.all([rules<Sweep>(sweep(order(good.value, id))), shown]);
+    // Somebody has turned to another order in the meantime.
+    if (mine !== turn) return;
+    n("out").textContent = "0";
     const began = performance.now();
     const step = (time: number) => {
       swept = reduced ? 1 : Math.min(1, Math.max(0, time - began) / SWEEP);
@@ -116,6 +122,7 @@ export default async function exact(root: HTMLElement) {
       n("refused").textContent = count(Math.round(refused * swept));
       if (swept < 1) return void (frame = requestAnimationFrame(step));
       flip.disabled = false;
+      n("out").textContent = original ? "0" : "1";
       tell(root, {
         kind: refused === tried && untouched ? "ok" : "bad",
         word: refused === tried ? "All refused" : `${count(tried - refused)} got through`,

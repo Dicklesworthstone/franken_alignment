@@ -1,6 +1,6 @@
 {
-  // The static build in out/, served at franken-alignment.org. worker.js runs first: it sends http and
-  // www. to the https apex, corrects one content type and keeps the absence of a file from being cached.
+  // The static build in out/, served at franken-alignment.org. worker.js runs first: it sends http and www. to
+  // the https apex, hands out the packed copies with their types, and keeps the absence of a file from being cached.
   "name": "franken-alignment",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",

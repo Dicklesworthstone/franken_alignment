@@ -159,7 +159,7 @@ export const lanes: Lane[] = [
     glyph: "redo",
     hue: "#ffa57c",
     name: "Move twice in the dark",
-    what: "every order of five moves after a blackout",
+    what: "every order of up to five moves",
     by: "after",
     rounds: (ask) =>
       asked(ask, [

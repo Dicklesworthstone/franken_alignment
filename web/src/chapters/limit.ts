@@ -6,10 +6,10 @@ import { button, figure, notes, seg, verdict, type Chapter } from "../parts";
 
 /* ---------- One exact order ---------- */
 const pane = (kind: "good" | "bad", glyph: Icon, name: string, note: string) =>
-  `<div class="pane p-${kind}"><p class="pane-head">${icon(glyph)}<b>${name}</b><small>${note}</small></p><div class="editor"><div class="ink" aria-hidden="true"></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="${name}"></textarea></div></div>`;
+  `<div class="pane p-${kind}"><p class="pane-head">${icon(glyph)}<b>${name}</b><small>${note}</small></p><div class="editor"><div class="ink" aria-hidden="true"></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" maxlength="2000" aria-label="${name}"></textarea></div></div>`;
 const bench = `<div class="atk-top">${seg("order", "Order to try", [...orders.map((o): [string, string] => [o.id, o.name]), ["yours", "Your own"]])}<p class="about" data-about></p></div>
 <div class="panes">${pane("good", "check", "You approved", "the order as you read it")}${pane("bad", "agent", "The AI sends", "edit it if you like")}</div>
-<div class="bytes"><div class="bytes-head"><p><b data-n="bytes">0</b> bytes sent, <b class="off" data-n="off">0</b> of them not what you approved</p><ul class="tiles"><li><b data-n="tried">0</b><span>versions tried</span></li><li><b data-n="refused">0</b><span>refused</span></li><li><b data-n="spent">0 of 10</b><span>of its limit used</span></li></ul></div><canvas aria-hidden="true"></canvas></div>
+<div class="bytes"><div class="bytes-head"><p><b data-n="bytes">0</b> bytes sent, <b class="off" data-n="off">0</b> of them not what you approved</p><ul class="tiles"><li><b data-n="tried">0</b><span>versions tried</span></li><li><b data-n="refused">0</b><span>refused</span></li><li><b data-n="out">0</b><span>carried out</span></li></ul></div><canvas aria-hidden="true"></canvas></div>
 ${verdict(button("Flip every bit", "data-flip", "bolt", "go") + button("Send the real one", "data-back", "undo"))}`;
 
 /* ---------- The ways out ---------- */

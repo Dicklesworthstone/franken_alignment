@@ -23,7 +23,7 @@ export default function frontier(root: HTMLElement) {
           kind: "held",
           word: "Not clean",
           code: "covers_closed_scope: false",
-          text: `${count(READINGS - lost.length)} readings look fine. ${lost.length > 3 ? `${lost.length} never arrived` : `Number ${listed(lost.map(String))} never arrived`}, so nobody gets to call the night clean.`,
+          text: `${count(READINGS - lost.length)} readings look fine. ${lost.length > 3 ? `${lost.length} never arrived` : `${lost.length > 1 ? "Numbers" : "Number"} ${listed(lost.map(String))} never arrived`}, so nobody gets to call the night clean.`,
         });
     },
   );

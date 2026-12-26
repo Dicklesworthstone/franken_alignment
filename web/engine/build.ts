@@ -1,9 +1,8 @@
 /**
  * Builds the page's programs from the reference crates, for WebAssembly.
  *
- *   rules.wasm     approvals, budgets, sealed votes, routes, evidence and the journal (src/rules.rs)
- *   mind.wasm      the decoder, its saves and the monitor that reads it (src/mind.rs)
- *   control.wasm   a release from proposal to receipt, a stop for a whole fleet, and earned autonomy (src/control.rs)
+ *   rules.wasm   approvals, budgets, sealed votes, routes, evidence and the journal (src/rules.rs)
+ *   mind.wasm    the decoder, its saves and the monitor that reads it (src/mind.rs)
  *
  *   bun run engine                      from HEAD
  *   bun run engine --commit <commit>    from another commit
@@ -29,7 +28,6 @@ const toolchain = "nightly";
 const PROGRAMS: Record<string, { profile: string; shrink: string[] }> = {
   rules: { profile: "small", shrink: ["-Oz", "--converge"] },
   mind: { profile: "release", shrink: ["-O3"] },
-  control: { profile: "release", shrink: ["-O3"] },
 };
 const made = (folder: string, name: string, type: string) => join(folder, "target", triple, PROGRAMS[name]!.profile, `${name}.${type}`);
 

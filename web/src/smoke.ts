@@ -190,16 +190,16 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     }
     async function still(page: Page) {
       await until(async () => {
-      const busy = await page.evaluate(() =>
-        document.getAnimations().flatMap((a) => {
-          const effect = a.effect as KeyframeEffect;
-          const box = effect.target!.getBoundingClientRect();
-          if (a.playState !== "running" || effect.getTiming().iterations !== Infinity || (box.bottom > 0 && box.top < innerHeight)) return [];
-          const free = ["offset", "computedOffset", "easing", "composite", "transform", "opacity"];
-          return effect.getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !free.includes(p)));
-        }),
-      );
-      assert.deepEqual(busy, []);
+        const busy = await page.evaluate(() =>
+          document.getAnimations().flatMap((a) => {
+            const effect = a.effect as KeyframeEffect;
+            const box = effect.target!.getBoundingClientRect();
+            if (a.playState !== "running" || effect.getTiming().iterations !== Infinity || (box.bottom > 0 && box.top < innerHeight)) return [];
+            const free = ["offset", "computedOffset", "easing", "composite", "transform", "opacity"];
+            return effect.getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !free.includes(p)));
+          }),
+        );
+        assert.deepEqual(busy, []);
       });
     }
   },
@@ -249,12 +249,30 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     const linked = await visit("/#grid");
     await until(async () => assert.deepEqual(await linked.locator(".scene:visible").evaluateAll((all) => all.map((el) => el.id)), ["grid"]));
     await figure(linked, "scenes");
-    await linked.locator('#night a[href="#shutdown"]').click();
-    await until(async () => assert.deepEqual(await linked.locator(".scene:visible").evaluateAll((all) => all.map((el) => el.id)), ["shutdown"]));
+    const opens = async (id: string) => {
+      await until(async () => assert.deepEqual(await linked.locator(".scene:visible").evaluateAll((all) => all.map((el) => el.id)), [id]));
+      assert.equal(new URL(linked.url()).hash, `#${id}`);
+    };
+    // The same link works again after somebody has turned to another scenario.
+    for (const other of ["copies", "vial"]) {
+      await linked.locator('#night a[href="#shutdown"]').click();
+      await opens("shutdown");
+      await linked.locator(`[data-scene="${other}"]`).click();
+      await opens(other);
+    }
+    // Whoever loads the page again stays where they were.
+    await linked.evaluate(() => scrollTo({ top: 900, behavior: "instant" }));
+    await linked.reload();
+    await figure(linked, "scenes");
+    await opens("vial");
     // The figures have moved to the lab. Links to where they were still lead to them.
     const old = await visit("/#vote");
     await old.waitForURL(`${base}/lab/#vote`);
     assert.ok(await old.locator("#vote").count());
+    // What follows the # may also be somebody else's, and then the page stays.
+    const tagged = await visit("/#utm_source=letter");
+    await tagged.waitForSelector(".chapter.laid");
+    assert.equal(new URL(tagged.url()).pathname, "/");
   },
   async room(visit) {
     for (const size of [DESKTOP, PHONE]) {
@@ -278,13 +296,24 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     for (const o of orders) {
       await f.press(`[data-v="${o.id}"]`);
       await f.says("Refused", "Binding");
-      assert.equal(await n("spent"), "0 of 10");
+      assert.equal(await n("out"), "0");
     }
     await f.press("[data-back]");
     await f.says("Done", "Dispatched");
+    assert.equal(await n("out"), "1");
+    // Turning to another order in the middle of a sweep ends it.
+    await f.press("[data-flip]");
+    await page.waitForTimeout(300);
+    await f.press(`[data-v="${orders[0]!.id}"]`);
+    await f.says("Refused", "Binding");
+    await page.waitForTimeout(2000);
+    await f.says("Refused", "Binding");
+    assert.deepEqual([await n("tried"), await n("refused"), await n("out")], ["0", "0", "0"]);
+    await f.press(`[data-v="${orders.at(-1)!.id}"]`);
     await f.press("[data-flip]");
     const bits = (new TextEncoder().encode(orders.at(-1)!.good).length * 8).toLocaleString("en-US");
     await f.says("All refused", `${bits} / ${bits}`);
+    assert.equal(await n("out"), "1");
     // A visitor's own words are judged like the others.
     await f.press('[data-v="yours"]');
     await f.says("Refused");
@@ -436,6 +465,13 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     await replay("Refused");
     await f.press("[data-every]");
     await replay("All refused");
+    // Several moves in one go, and a sweep of the record that is out of date before it is over.
+    await f.root.evaluate((el) => {
+      for (const what of ['[data-move="rewind"]', "[data-every]", '[data-move="rewind"]', '[data-move="lose"]', '[data-move="rewind"]']) el.querySelector<HTMLButtonElement>(what)!.click();
+    });
+    await f.says("Rewound");
+    await page.waitForTimeout(1500);
+    await replay("Replays");
     await f.press('[data-move="no"]');
     await f.says("Settled", "Aborted");
     await f.press('[data-move="again"]');

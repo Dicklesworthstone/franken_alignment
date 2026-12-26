@@ -44,12 +44,12 @@ export const idea: Chapter = {
       title: "Watch, judge, limit, stop, *rewind*.",
       body:
         figure({
-        name: "room",
-        todo: "Pick a part to see where it stands and what it does",
-        kind: "design",
-        source: "both essays",
-        body: room,
-      }) +
+          name: "room",
+          todo: "Pick a part to see where it stands and what it does",
+          kind: "design",
+          source: "both essays",
+          body: room,
+        }) +
         point("How can weak guards hold a strong mind?", "They never have to win against it. They read its thoughts, where it can’t choose its words. It has no way to talk to them. And the gate isn’t clever at all: it compares two orders, letter by letter."),
     },
     {

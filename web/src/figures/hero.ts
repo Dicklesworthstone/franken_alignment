@@ -68,6 +68,8 @@ function start(canvas: HTMLCanvasElement, rich: boolean, say: (news: News) => vo
     // A canvas that was given away can't be taken back. A new one takes its place.
     const back = () => {
       worker.terminate();
+      // Until the new one draws something, the still picture stands there.
+      say({ live: false });
       const next = canvas.cloneNode() as HTMLCanvasElement;
       canvas.replaceWith(next);
       here(next).catch(() => {});

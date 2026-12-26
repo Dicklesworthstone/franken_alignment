@@ -2,7 +2,7 @@
 import type { Journal, Rights, Standing } from "../answers";
 import { journal, ledger, type Move } from "../cases";
 import { $, $$, count, esc, reduced, tell, type Outcome } from "./lib";
-import { rules } from "./live";
+import { latest, rules } from "./live";
 
 const NAMES: Record<Move, string> = {
   send: "send the order",
@@ -20,7 +20,12 @@ function describe(move: Move, now: Standing): Outcome {
   const first = now.states["1"];
   const { error } = now;
   if (error === "Limit") {
-    const rest = first === "Committed" ? "The first order used the others." : "The others are held until somebody finds out what became of the first order.";
+    const rest =
+      first === "Committed"
+        ? "The first order used the others."
+        : first === "Reserved"
+          ? "The others are set aside for the first order."
+          : "The others are held until somebody finds out what became of the first order.";
     return { kind: "bad", word: "Refused", code: error, text: `A second order needs 6 moves and only ${now.free} are left. ${rest}` };
   }
   if (error === "Duplicate") return { kind: "bad", word: "Refused", code: error, text: "It has been ordered again already." };
@@ -68,10 +73,17 @@ export default async function aftermath(root: HTMLElement) {
   let flipped: number[] = [];
   let short = false;
   let sizes: number[] = [];
+  /** Goes up with every question about the record. */
+  let turn = 0;
 
+  const replay = latest((damage: Parameters<typeof journal>[1]) => rules<Journal>(journal(kept, damage)), drawn);
+  /** Asks for the file with the damage done to it so far. */
+  function lay() {
+    turn++;
+    return replay({ flip: flipped, ...(short ? { cut: sizes.at(-2) } : {}) });
+  }
   /** The file as it lies on the disk, a square for each byte, with the records told apart. */
-  async function lay() {
-    const now = await rules<Journal>(journal(kept, { flip: flipped, ...(short ? { cut: sizes.at(-2) } : {}) }));
+  function drawn(now: Journal) {
     sizes = now.ends;
     const bytes = now.bytes.match(/../g)!;
     const bad = new Set(flipped.map((b) => Math.floor(b / 8)));
@@ -94,10 +106,10 @@ export default async function aftermath(root: HTMLElement) {
     mend.disabled = !flipped.length && !short;
     cut.disabled = short;
   }
-  async function show(tellIt = true) {
-    const { steps } = await rules<Rights>(ledger(moves));
+  const books = latest((asked: Move[]) => rules<Rights>(ledger(asked)), settled);
+  function settled({ steps }: Rights, asked: Move[]) {
     const now = steps.at(-1)!;
-    kept = moves.filter((_, i) => !steps[i + 1]!.error);
+    kept = asked.filter((_, i) => !steps[i + 1]!.error);
     for (const part of ["free", "held", "spent"] as const) {
       $(root, `[data-n="${part}"]`).textContent = String(now[part]);
       $(root, `[data-part="${part}"]`).style.flexGrow = String(now[part]);
@@ -105,28 +117,28 @@ export default async function aftermath(root: HTMLElement) {
     budget.setAttribute("aria-label", `${now.spent} moves used, ${now.held} in doubt, ${now.free} left`);
     trail.innerHTML = steps
       .map((s, i) => {
-        const move = moves[i - 1];
+        const move = asked[i - 1];
         const word = s.error ?? (move === "again" ? s.states["2"]! : s.states["1"]!);
         const tone = s.error ? "bad" : word === "Unknown" ? "open" : "";
         return `<li><span>${esc(move ? NAMES[move] : "set aside 6 for the order")}</span><code class="${tone}">${esc(word)}</code></li>`;
       })
       .slice(-7)
       .join("");
-    const last = moves.at(-1);
-    if (tellIt) tell(root, last ? describe(last, now) : { kind: "held", word: "Ready", code: "Reserved", text: "The order is approved, and 6 of the 10 moves are set aside for it." });
+    const last = asked.at(-1);
+    tell(root, last ? describe(last, now) : { kind: "held", word: "Ready", code: "Reserved", text: "The order is approved, and 6 of the 10 moves are set aside for it." });
     flipped = [];
     short = false;
-    await lay();
+    return lay();
   }
 
   for (const b of $$(root, "[data-move]"))
     b.addEventListener("click", () => {
       moves = [...moves, b.dataset.move as Move];
-      void show();
+      void books(moves);
     });
   $(root, "[data-restart]").addEventListener("click", () => {
     moves = [];
-    void show();
+    void books(moves);
   });
   file.addEventListener("click", (e) => {
     const at = (e.target as HTMLElement).dataset.at;
@@ -147,19 +159,20 @@ export default async function aftermath(root: HTMLElement) {
   });
   every.addEventListener("click", async () => {
     every.disabled = true;
+    const mine = turn;
     const { every: all } = await rules<Journal>(journal(kept, { every: true }));
-    if (!reduced) file.classList.add("sweep");
-    setTimeout(
-      () => {
-        file.classList.remove("sweep");
-        every.disabled = false;
-        const verdict = $(root, "[data-replay]");
-        verdict.dataset.kind = all!.tried === all!.refused ? "ok" : "bad";
-        verdict.innerHTML = `<b>${all!.tried === all!.refused ? "All refused" : `${count(all!.tried - all!.refused)} got through`}</b><code>${count(all!.refused)} / ${count(all!.tried)}</code><span>Every bit of the record was flipped once, and each damaged copy was replayed.</span>`;
-      },
-      reduced ? 0 : 900,
-    );
+    if (!reduced) {
+      file.classList.add("sweep");
+      await new Promise((done) => setTimeout(done, 900));
+      file.classList.remove("sweep");
+    }
+    every.disabled = false;
+    // Something else has been done to the record in the meantime, and what came of that stands there now.
+    if (mine !== turn) return;
+    const verdict = $(root, "[data-replay]");
+    verdict.dataset.kind = all!.tried === all!.refused ? "ok" : "bad";
+    verdict.innerHTML = `<b>${all!.tried === all!.refused ? "All refused" : `${count(all!.tried - all!.refused)} got through`}</b><code>${count(all!.refused)} / ${count(all!.tried)}</code><span>Every bit of the record was flipped once, and each damaged copy was replayed.</span>`;
   });
   moves = [...START];
-  await show();
+  await books(moves);
 }

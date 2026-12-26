@@ -6,7 +6,7 @@ import { alt, cards } from "./cards";
 import { engine, ideas } from "./facts";
 import { home, homeNav } from "./home";
 import { ideasPage, missing } from "./ideas";
-import { lab, labNav } from "./lab";
+import { lab, labNav, rooms } from "./lab";
 import { origin, shell, type Shell } from "./layout";
 import { lean } from "./lean";
 
@@ -100,6 +100,7 @@ const loaders = readdirSync(figureDir)
 const { address: client, part: chunk } = await bundle("src/client/home.ts", [
   lean,
   written("figures", `export const figures = {\n${loaders.join("\n")}\n};\n`),
+  written("lab", `export const places = ${JSON.stringify(rooms.flatMap((c) => [c.id, ...c.sections.map((s) => s.id)]))};\n`),
   written("stage", `export const stage = ${JSON.stringify(stage)};\n`),
   written("engine", `export const worker = ${JSON.stringify(worker)};\nexport const files = ${JSON.stringify(files)};\n`),
 ]);

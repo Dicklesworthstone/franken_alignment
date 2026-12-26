@@ -51,30 +51,9 @@ export const syntheses = concordance.syntheses;
 export const essays = { control: ideas.filter((i) => i.source === "F-ALIGN"), memory: ideas.filter((i) => i.source === "F-INTROSPECT") };
 must(essays.control.length === 18 && essays.memory.length === 20 && syntheses.length === 9, "The founding ideas changed.");
 
-/* ---------- What is claimed, and how far each claim has got ---------- */
-export const invariants = json<{ invariants: { id: string; title: string; statement: string; production_status: string; reference_checks: string[] }[] }>("registry/invariants.json").invariants;
+/* ---------- The rules ---------- */
+export const invariants = json<{ invariants: { id: string; reference_checks: string[] }[] }>("registry/invariants.json").invariants;
 must(invariants.every((i) => i.reference_checks.length), "An invariant lost its reference check.");
-must(invariants.every((i) => i.production_status === "planned"), "An invariant is enforced in production now.");
-
-export const hypotheses = json<{ claims: { id: string; class: string; statement: string; status: string }[] }>("registry/claims.json").claims.filter((c) => c.class === "hypothesis");
-must(hypotheses.every((h) => h.status === "unmeasured"), "A hypothesis has been measured.");
-
-export interface Packet {
-  id: string;
-  title: string;
-  status: string;
-}
-export const packets = json<{ packets: Packet[] }>("registry/roadmap.json").packets;
-const readiness = json<{ production_release_enabled: boolean; accepted_gate_receipts: unknown[] }>("registry/release_readiness.json");
-must(!readiness.production_release_enabled && !readiness.accepted_gate_receipts.length, "A release gate has been accepted.");
-
-/** The last complete run of the quality gate that has a receipt. */
-export const gateRun = (() => {
-  const path = "artifacts/execution/2026-09-08-range-witness-receipt.json";
-  const found = /"?passed"?\D{0,4}(\d{3,})|(\d{3,}) passed/.exec(text(path));
-  if (!found) throw Error(`${path} no longer names its passed tests`);
-  return { date: "8 September 2026", passed: Number(found[1] ?? found[2]) };
-})();
 
 /* ---------- The tower ---------- */
 export interface Layer {
@@ -85,11 +64,8 @@ export interface Layer {
   verbs: string[];
 }
 export const layers = json<{ layers: Layer[] }>("registry/system_map.json").layers;
-const vocabulary = json<{ verbs: { verb: string; class: "read" | "rehearsal" | "mutation" }[]; knowledge_variants: string[] }>("registry/vocabulary.json");
-export const verbs = vocabulary.verbs;
-export const knowledge = vocabulary.knowledge_variants;
+export const { verbs } = json<{ verbs: { verb: string; class: "read" | "rehearsal" | "mutation" }[] }>("registry/vocabulary.json");
 must(layers.length === 9, "The tower changed.");
-must(knowledge.join() === "Known,Pending,Unknown,Withheld,Stale,Absent", "The kinds of knowledge changed.");
 
 /* ---------- The source ---------- */
 /** Packages in Cargo.lock that come from somewhere else. A workspace member has no `source`. */
@@ -123,8 +99,6 @@ for (const row of git("grep", "-c", "", "HEAD", "--", ...RUST).trimEnd().split("
   areas[AREAS.findIndex(([, , pattern]) => pattern.test(path!))]!.lines += Number(n);
 }
 export const lines = areas.reduce((sum, a) => sum + a.lines, 0);
-export const revision = git("log", "-1", "--format=%h %cs").trim().split(" ") as [commit: string, date: string];
-export const threats = text("docs/THREAT_MODEL.md").split("\n").filter((l) => l.startsWith("|")).length - 2;
 
 /** Whether a fresh clone has the engine's programs, which the commands on the page need. */
 export const cloneable = git("ls-tree", "--name-only", "origin/main", "web/engine/dist/rules.wasm").trim() !== "";

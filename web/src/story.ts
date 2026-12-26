@@ -91,7 +91,7 @@ export type Part = keyof typeof parts;
 
 export interface Row {
   at: string;
-  /** What the AI does. `**` marks what matters. */
+  /** What the AI does. */
   it?: string;
   /** Its own words, or somebody's words to it. */
   quote?: string;

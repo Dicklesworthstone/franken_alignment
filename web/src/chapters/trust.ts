@@ -34,12 +34,11 @@ export const trust: Chapter = {
       eyebrow: "Staying paranoid",
       title: "Making sure that the safety *is real*.",
       kicker: "Too many false alarms, and people start to pick guards who wave things through, the way Lehman Brothers went through risk officers until they found ones who played ball. The first essay calls that “risk theater”.",
-      body:
-        notes([
-          ["dice", "Traps in the daily work", "Bait goes into real tasks, with no way out to the world, so you know how much slips past the helpers this week."],
-          ["scale", "A budget for false alarms", "Needless stops are counted and costed. Going over budget opens an inquiry and never loosens a rule."],
-          ["people", "The helpers are graded too", "By what they catch, what they miss, and how early they speak up."],
-        ]),
+      body: notes([
+        ["dice", "Traps in the daily work", "Bait goes into real tasks, with no way out to the world, so you know how much slips past the helpers this week."],
+        ["scale", "A budget for false alarms", "Needless stops are counted and costed. Going over budget opens an inquiry and never loosens a rule."],
+        ["people", "The helpers are graded too", "By what they catch, what they miss, and how early they speak up."],
+      ]),
     },
   ],
 };

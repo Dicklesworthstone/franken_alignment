@@ -18,7 +18,7 @@ const TYPES = {
 async function packed(request, url, env) {
   const takes = request.cf?.clientAcceptEncoding ?? request.headers.get("accept-encoding") ?? "";
   // An address that ends in .html is sent on to the one without it.
-  if (!/\bbr\b/.test(takes) || request.headers.has("range") || url.pathname.endsWith(".html")) return;
+  if (!/\bbr\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(takes) || request.headers.has("range") || url.pathname.endsWith(".html")) return;
   const path = url.pathname.endsWith("/") ? `${url.pathname}index.html` : url.pathname;
   const type = TYPES[path.split(".").at(-1)];
   if (!type) return;

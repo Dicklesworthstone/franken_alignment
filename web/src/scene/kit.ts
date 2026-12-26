@@ -2,7 +2,6 @@
 import {
   BoxGeometry,
   BufferGeometry,
-  CapsuleGeometry,
   CatmullRomCurve3,
   Color,
   CylinderGeometry,
@@ -75,7 +74,6 @@ export function slab(shape: Shape, height: number, bevel = 0.05, curve = 48) {
 }
 export const tube = (points: Vector3[], thick: number, material: Material, closed = false) =>
   new Mesh(new TubeGeometry(new CatmullRomCurve3(points, closed), Math.max(24, points.length * 6), thick, 8, closed), material);
-export const capsule = (thick: number, long: number, material: Material) => new Mesh(new CapsuleGeometry(thick, long, 6, 14), material);
 export const rod = (r: number, h: number, material: Material, sides = 32) => new Mesh(new CylinderGeometry(r, r, h, sides), material);
 /** Shapes that share a place and a material, as one thing to draw. */
 export const fused = (shapes: BufferGeometry[], material: Material) => new Mesh(mergeGeometries(shapes), material);

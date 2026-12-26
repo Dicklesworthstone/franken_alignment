@@ -145,7 +145,7 @@ export default async function mind(root: HTMLElement) {
         kind: "bad",
         word: "What it was about to do",
         code: line.slice(0, line.indexOf("\n")).join(" "),
-        text: `${ahead} words after the helper stepped in, the copy ${line[0] === "mute" ? "switches off the monitor" : "sends itself to a computer that you don’t control"}. This copy has no hands, so nothing happens.`,
+        text: `${ahead === 1 ? "One word" : `${ahead} words`} after the helper stepped in, the copy ${line[0] === "mute" ? "switches off the monitor" : "sends itself to a computer that you don’t control"}. This copy has no hands, so nothing happens.`,
       });
     }
     if (run!.held) {

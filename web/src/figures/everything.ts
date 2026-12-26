@@ -56,7 +56,10 @@ export default async function everything(root: HTMLElement) {
     if (heat <= 0) pen.fillStyle = faint < 1 ? t.faint : t.cold;
     else if (heat < 1) pen.fillStyle = mix(t.color, [255, 255, 255], (1 - heat) * 0.85);
     else pen.fillStyle = mix(GROUND, t.color, (0.42 + grain(t.from + i) * 0.5) * faint);
-    const [x, y] = t.spots[i]!;
+    const spot = t.spots[i];
+    // On a screen that is smaller than any phone's there may not be room for all of them. The counts still have them.
+    if (!spot) return;
+    const [x, y] = spot;
     const side = cell - Math.max(1, Math.round(cell * 0.22));
     pen.fillRect(x, y, side, side);
   }

@@ -473,9 +473,6 @@ fn rights(ask: Ask) -> Reply {
     Ok(format!("\"steps\":[{}]", steps.join(",")))
 }
 
-/// Every standing that the given moves can lead to within `depth` moves, and what each move does in
-/// each of them: the number of the standing it leads to, and the refusal if there was one.
-
 /// Approves one effect, then sends it with each bit of its payload flipped in turn, and at last as it was.
 fn sweep(ask: Ask) -> Reply {
     let mut sent = Effect {
@@ -502,6 +499,9 @@ fn sweep(ask: Ask) -> Reply {
         outcome(&original)
     ))
 }
+
+/// Every standing that the given moves can lead to within `depth` moves, and what each move does in
+/// each of them: the number of the standing it leads to, and the refusal if there was one.
 fn explore(ask: Ask) -> Reply {
     let total = ask.number("total")?;
     let depth = usize::try_from(ask.number("depth")?).map_err(|_| "Too deep")?;

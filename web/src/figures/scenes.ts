@@ -8,21 +8,32 @@ const engine: Engine = { rules, run, save };
 export default async function scenes(root: HTMLElement) {
   const tabs = $$<HTMLButtonElement>(root, "[data-scene]");
   const panels = $$(root, ".scene");
+  const start = $(root, ".tabs");
   function show(id: string) {
     for (const t of tabs) t.setAttribute("aria-pressed", String(t.dataset.scene === id));
     for (const p of panels) p.classList.toggle("on", p.id === id);
   }
-  for (const t of tabs) t.addEventListener("click", () => show(t.dataset.scene!));
+  /** The address names the scenario that is shown, so it can be passed on, and a link to another one always changes it. */
+  function pick(id: string) {
+    show(id);
+    history.replaceState(null, "", `#${id}`);
+  }
+  for (const t of tabs) t.addEventListener("click", () => pick(t.dataset.scene!));
   // The button at the end of a scenario leads to the start of the next one.
   for (const b of $$<HTMLButtonElement>(root, "[data-next]"))
     b.addEventListener("click", () => {
-      show(b.dataset.next!);
+      pick(b.dataset.next!);
       $(root, `[data-scene="${b.dataset.next}"]`).focus({ preventScroll: true });
-      $(root, ".tabs").scrollIntoView({ block: "start" });
+      start.scrollIntoView({ block: "start" });
     });
-  const linked = () => panels.some((p) => `#${p.id}` === location.hash) && (show(location.hash.slice(1)), $(root, ".tabs").scrollIntoView({ block: "start", behavior: "instant" }));
-  addEventListener("hashchange", linked);
-  linked();
+  function linked(jump: boolean) {
+    if (!panels.some((p) => `#${p.id}` === location.hash)) return;
+    show(location.hash.slice(1));
+    if (jump) start.scrollIntoView({ block: "start", behavior: "instant" });
+  }
+  addEventListener("hashchange", () => linked(true));
+  // Somebody who loads the page again, or comes back to it, is put where they were by the browser.
+  linked((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "navigate");
 
   const agent = await wake();
   async function ask(reply: HTMLElement) {

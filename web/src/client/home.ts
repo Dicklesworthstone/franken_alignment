@@ -1,5 +1,6 @@
 /** The behaviour of the home page and the lab: entrances, the chapter marker, and figures that load as they come near. */
 import { figures } from "virtual:figures";
+import { places } from "virtual:lab";
 
 /**
  * Whether a new version of the site has gone out since this page was opened. Its other parts are gone then,
@@ -23,7 +24,7 @@ let renewal: Promise<boolean> | undefined;
 const linked = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
 if (linked && linked.classList.contains("scene")) for (const s of document.querySelectorAll(".scene")) s.classList.toggle("on", s === linked);
 // The figures used to be on the home page. A link to one of them still finds it.
-if (location.pathname === "/" && location.hash.length > 1 && !linked) location.replace(`/lab/${location.hash}`);
+if (location.pathname === "/" && !linked && places.includes(location.hash.slice(1))) location.replace(`/lab/${location.hash}`);
 
 async function mount(el: HTMLElement) {
   const load = figures[el.dataset.fig!];

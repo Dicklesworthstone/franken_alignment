@@ -12,7 +12,10 @@ function send<T>(order: Order, during?: (round: Round) => void): Promise<T[]> {
   if (!worker) {
     worker = new Worker(address, { type: "module" });
     worker.onmessage = ({ data }: MessageEvent<{ id: number; round?: Round; replies?: never[]; why?: string }>) => {
-      const [done, failed, during] = waiting.get(data.id)!;
+      const asked = waiting.get(data.id);
+      // Whoever asked has been told already that the engine stopped.
+      if (!asked) return;
+      const [done, failed, during] = asked;
       if (data.round) return during?.(data.round);
       waiting.delete(data.id);
       if (data.replies) done(data.replies);
@@ -47,11 +50,11 @@ let words: Promise<Agent> | undefined;
 export const agent = () => (words ??= fetch(files.agent).then((r) => (r.ok ? r.json() : Promise.reject(Error(`The agent answered ${r.status}`)))));
 
 /** Asks again whenever the question changes, and shows only the newest answer. */
-export function latest<A extends unknown[], T>(ask: (...a: A) => Promise<T>, show: (reply: T, ...a: A) => void) {
+export function latest<A extends unknown[], T>(ask: (...a: A) => Promise<T>, show: (reply: T, ...a: A) => unknown) {
   let turn = 0;
   return async (...a: A) => {
     const mine = ++turn;
     const reply = await ask(...a);
-    if (mine === turn) show(reply, ...a);
+    if (mine === turn) await show(reply, ...a);
   };
 }

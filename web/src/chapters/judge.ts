@@ -23,7 +23,7 @@ const kinds: [id: string, name: string, color: string][] = [
   ["ExcessHoldWeight", "enough of them say stop", "#ffc861"],
   ["InsufficientPermitWeight", "too few stand behind it", "#b8a4ff"],
 ];
-const galaxy = `<div class="galaxy"><div class="galaxy-head"><h4>Every way this vote can go</h4><p>${VOTES.toLocaleString("en-US")} of them, each one asked just now. Touch a dot to see it above.</p></div><canvas></canvas><ul class="key">${kinds.map(([id, name, color]) => `<li style="--k:${color}"><i class="dot d-k"></i><b data-way-count="${id}">0</b> ${name}</li>`).join("")}</ul></div>`;
+const galaxy = `<div class="galaxy"><div class="galaxy-head"><h4>Every way this vote can go</h4><p>${VOTES.toLocaleString("en-US")} of them, each one asked just now. Touch a dot to see it above.</p></div><canvas aria-hidden="true"></canvas><ul class="key">${kinds.map(([id, name, color]) => `<li style="--k:${color}"><i class="dot d-k"></i><b data-way-count="${id}">0</b> ${name}</li>`).join("")}</ul></div>`;
 
 export const judge: Chapter = {
   id: "judge",

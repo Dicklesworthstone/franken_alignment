@@ -82,13 +82,13 @@ export const problem: Chapter = {
       more: ["The essay that lays this out", essay.control],
       body:
         figure({
-        name: "fails",
-        still: true,
-        todo: "They work on people, and on today’s AI most of the time",
-        kind: "design",
-        source: "essay 1",
-        body: hard,
-      }) +
+          name: "fails",
+          still: true,
+          todo: "They work on people, and on today’s AI most of the time",
+          kind: "design",
+          source: "essay 1",
+          body: hard,
+        }) +
         point("How do you stay in control of something that you can’t outthink, can’t fully trust, and can’t simply ask?", "This question is where the project starts. Any answer has to work without the AI’s cooperation, and it has to work the first time."),
     },
   ],
