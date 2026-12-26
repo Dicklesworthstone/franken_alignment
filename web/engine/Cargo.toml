@@ -36,3 +36,7 @@ codegen-units = 1
 panic = "abort"
 strip = true
 overflow-checks = true
+
+[profile.small]
+inherits = "release"
+opt-level = "s"

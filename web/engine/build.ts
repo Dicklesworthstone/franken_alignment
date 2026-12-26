@@ -25,7 +25,13 @@ const CRATES = ["fa-reference", "fa-journal"];
 const triple = "wasm32-unknown-unknown";
 /** The toolchain of which the build machines have the WebAssembly target. */
 const toolchain = "nightly";
-const PROGRAMS = ["rules", "mind", "control"];
+/** The first answers on the page wait for the rules, so theirs is built for size. The model has to be quick. */
+const PROGRAMS: Record<string, { profile: string; shrink: string[] }> = {
+  rules: { profile: "small", shrink: ["-Oz", "--converge"] },
+  mind: { profile: "release", shrink: ["-O3"] },
+  control: { profile: "release", shrink: ["-O3"] },
+};
+const made = (folder: string, name: string, type: string) => join(folder, "target", triple, PROGRAMS[name]!.profile, `${name}.${type}`);
 
 const option = (name: string) => {
   const at = process.argv.indexOf(name);
@@ -55,7 +61,7 @@ function layOut(folder: string, commit: string) {
   // The repository's own transfer rules. By rch's usual ones a folder called coverage stays behind, and one of the
   // crate's modules lives in such a folder.
   put(".rch/config.toml", readFileSync(join(repo, ".rch/config.toml")));
-  put(".cargo/config.toml", `[target.${triple}]\nrustflags = ["-C", "link-arg=-zstack-size=4194304", "-C", "link-arg=--export-if-defined=main", "--remap-path-prefix=${folder}=/fa"]\n`);
+  put(".cargo/config.toml", `[target.${triple}]\nrustflags = ["-C", "link-arg=-zstack-size=4194304", "-C", "link-arg=--export-if-defined=main", "--remap-path-prefix=${folder}=/fa", "-Zlocation-detail=none"]\n`);
   const source = { commit, date: git("log", "-1", "--format=%cs", commit).toString().trim(), target: triple, toolchain };
   put("source.json", `${JSON.stringify(source, null, 2)}\n`);
   console.log(`engine: ${commit.slice(0, 12)}, in ${folder}`);
@@ -64,8 +70,8 @@ function layOut(folder: string, commit: string) {
 /** The crates' files that the compiler read for the programs, by the list that cargo leaves beside each of them. */
 function read(folder: string) {
   const files = new Set<string>();
-  for (const name of PROGRAMS)
-    for (const [, file] of readFileSync(join(folder, "target", triple, `release/${name}.d`), "utf8").matchAll(/\/((?:fa-reference|fa-journal)\/src\/\S+\.rs)/g)) files.add(file!);
+  for (const name of Object.keys(PROGRAMS))
+    for (const [, file] of readFileSync(made(folder, name, "d"), "utf8").matchAll(/\/((?:fa-reference|fa-journal)\/src\/\S+\.rs)/g)) files.add(file!);
   if (!files.size) throw Error("cargo's lists name none of the crates' files");
   return { files: files.size, lines: [...files].reduce((n, file) => n + readFileSync(join(folder, file), "utf8").split("\n").length - 1, 0) };
 }
@@ -73,9 +79,9 @@ function read(folder: string) {
 /** Shrinks what cargo built in `folder` and keeps it in dist/, with a note of where it came from. */
 function bringHome(folder: string) {
   mkdirSync(dist, { recursive: true });
-  const programs = PROGRAMS.map((name) => {
+  const programs = Object.entries(PROGRAMS).map(([name, { shrink }]) => {
     const to = join(dist, `${name}.wasm`);
-    run(["wasm-opt", "-O3", "--enable-bulk-memory", "--enable-sign-ext", "--enable-nontrapping-float-to-int", "--enable-mutable-globals", "--strip-debug", "--strip-producers", join(folder, "target", triple, `release/${name}.wasm`), "-o", to], folder);
+    run(["wasm-opt", ...shrink, "--enable-bulk-memory", "--enable-sign-ext", "--enable-nontrapping-float-to-int", "--enable-mutable-globals", "--strip-debug", "--strip-producers", made(folder, name, "wasm"), "-o", to], folder);
     const bytes = readFileSync(to);
     if (process.env.HOME && bytes.includes(process.env.HOME)) throw Error(`${name}.wasm names ${process.env.HOME}`);
     console.log(`engine: ${name}.wasm, ${Math.round(bytes.length / 1024)} KB, ${Math.round(Bun.gzipSync(bytes).length / 1024)} KB compressed`);
@@ -95,7 +101,10 @@ else {
   layOut(folder, commit);
   if (only === undefined) {
     // AGENTS.md: all compilation goes to a remote worker, with no local fallback.
-    run(["rch", "exec", "--", "cargo", `+${toolchain}`, "build", "--release", "--target", triple], folder, { RCH_REQUIRE_REMOTE: "1", CARGO_INCREMENTAL: "0" });
+    for (const profile of new Set(Object.values(PROGRAMS).map((p) => p.profile))) {
+      const bins = Object.entries(PROGRAMS).flatMap(([name, p]) => (p.profile === profile ? ["--bin", name] : []));
+      run(["rch", "exec", "--", "cargo", `+${toolchain}`, "build", "--profile", profile, "--target", triple, ...bins], folder, { RCH_REQUIRE_REMOTE: "1", CARGO_INCREMENTAL: "0" });
+    }
     bringHome(folder);
   }
 }
