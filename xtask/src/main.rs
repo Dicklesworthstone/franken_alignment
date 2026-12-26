@@ -111,10 +111,22 @@ fn check_source(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The check builds once and links hundreds of test programs. Debug information and
+/// incremental data for them took over 5 GB and stopped it on a shared worker. Neither
+/// changes what is tested: debug assertions and overflow checks stay on.
+const SMALL_BUILD: [(&str, &str); 2] = [
+    ("CARGO_INCREMENTAL", "0"),
+    ("CARGO_PROFILE_TEST_DEBUG", "0"),
+];
+
 fn run(root: &Path, program: &str, arguments: &[&str]) -> Result<(), String> {
-    println!("EXECUTE {program} {}", arguments.join(" "));
+    println!(
+        "EXECUTE {program} {} with {SMALL_BUILD:?}",
+        arguments.join(" ")
+    );
     let status = Command::new(program)
         .args(arguments)
+        .envs(SMALL_BUILD)
         .current_dir(root)
         .status()
         .map_err(|e| format!("Cannot execute {program}: {e}"))?;

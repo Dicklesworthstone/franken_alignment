@@ -24,6 +24,10 @@ fact. The check before such a round compared the admitted action with one rebuil
 without its recorded facts, so every such round was refused as out of date. A fact
 that has changed since the review still refuses it.
 
+The official check now compiles its own builds without debug information or
+incremental data. Its test programs had outgrown the disk allowance of the shared
+Linux workers. Debug assertions and overflow checks are still on.
+
 Fix the same comparison for a held message that a decoder generated. Its second
 review was always refused as out of date; it can now be convened against the
 original message, stream position and recorded facts.

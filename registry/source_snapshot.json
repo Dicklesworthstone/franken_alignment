@@ -3051,7 +3051,7 @@
     "xtask/src/json.rs": "2784c2c164cd6b4d97d8691bbe451d460f9e60ea25376594a0d0e053c250f752",
     "xtask/src/json_tests.rs": "5a0ff7d374ce28a46c36b467833138c96c932d3259c0b252ed53fdab88de5db8",
     "xtask/src/lib.rs": "be15338990a0c3092e7782c10434813994fc6fb0365a93222a1eebc0282f1246",
-    "xtask/src/main.rs": "960c14e227a25c6f10927a2cec135a4e590c294aaaddfc91acdce8ce431969c3",
+    "xtask/src/main.rs": "17603b8b68c0b8567450448414bd9a67818b3a9ccb2fa5998eb932b811034148",
     "xtask/src/metadata_collection_tests.rs": "13faa3eec0a8a44b3962d6472be694f92c3d83e4ef25f179178dfa4d1f197cd0",
     "xtask/src/metadata_path_tests.rs": "0e119688aba17829830e629619cf711a87111f7ff382cee99e6497971d68af64",
     "xtask/src/prose_consistency.rs": "2b0fc44785adbe85d7038f3bdffba678b9436c2554b9642bf80aea0566678f4e",
