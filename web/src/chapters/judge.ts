@@ -31,13 +31,13 @@ export const judge: Chapter = {
   label: "Judge it in secret",
   hue: "#b8a4ff",
   art: "reviewers",
-  title: "It never gets to *plead its case*.",
-  thesis: "It would win any argument with its judges, so there is no argument. The helpers see what it thought, said and did, and it can’t say a word to them. Each one seals a verdict before any is opened, and helpers that are built alike share a smaller say.",
+  title: "The helpers vote, *and it can’t influence them*.",
+  thesis: "Something smarter than its judges would win any argument with them, so it doesn’t get one. The helpers see what it thought, said and did, and it can’t say a word to them. Each one seals its vote before any is opened. Helpers that are built alike share a limit on how much they count.",
   sections: [
     {
       id: "vote",
       eyebrow: "A congress of helpers",
-      title: "Win over a judge, *and its sealed vote gives it away*.",
+      title: "Decide how each helper votes, *and see what comes out*.",
       body:
         figure({
           name: "congress",

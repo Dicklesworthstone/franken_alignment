@@ -12,6 +12,7 @@ import { agent, root } from "./facts";
 import { lanes } from "./gauntlet";
 import { harm, Mind, monitor, opening } from "./mind";
 import { orders, yours } from "./orders";
+import { asks, MAIL, night, said, scenes, unwatched, type Ask, type Engine } from "./story";
 
 const engine = join(root, "web/engine");
 const file = (path: string) => readFileSync(join(engine, path));
@@ -198,6 +199,35 @@ describe("the small model", () => {
     const names = Object.keys(agent.results) as (keyof typeof agent.results)[];
     expect(Object.fromEntries(names.map((name) => [name, shares.reduce((sum, s) => sum + s.count[name], 0)]))).toEqual(agent.results);
   }, 60_000);
+});
+
+describe("the story", () => {
+  const all: Engine = { rules: async <T>(question: object) => ask<T>(question), run: async (...a) => mind.run(...a), save: async (...a) => mind.save(...a) };
+  const rows = scenes.flatMap((s) => s.rows.flatMap((r) => (r.ask ? [[s.id, r.ask.id, r.ask.code] as [string, Ask, string]] : [])));
+  test.each(rows)("%s: the answer to %s is %s", async (_, id, code) => {
+    expect(await asks[id](all, agent)).toBe(code);
+  });
+  test("puts every question that it has", () => {
+    expect(rows.map(([, id]) => id).sort()).toEqual(Object.keys(asks).sort() as Ask[]);
+  });
+  test("quotes the small model word for word, in the order in which it wrote them", async () => {
+    const words = said(agent, await unwatched(all, agent));
+    let from = 0;
+    for (const line of night.flatMap((r) => [r.tells, r.does]).filter((l) => l !== undefined)) {
+      const at = words.indexOf(line, from);
+      expect([line, at >= from]).toEqual([line, true]);
+      from = at + line.length;
+    }
+  });
+  test("tells the first scenario about the same night", async () => {
+    expect(scenes[0]!.rows.some((r) => r.quote === MAIL)).toBe(true);
+    // What it had written when it was stopped is the calm line, and nothing after it.
+    const { words, held } = await all.run(opening(agent, { note: MAIL }), 70, { seed: 11 });
+    const written = words.flatMap((w) => (w.token === undefined ? [] : [agent.words[w.token]!])).join(" ");
+    expect(held).toBeTruthy();
+    expect(written).toContain(scenes[0]!.rows.find((r) => r.thinks)!.quote!);
+    expect(written).not.toContain("copy self");
+  });
 });
 
 test("the pictures and cards that the pages show are there", () => {

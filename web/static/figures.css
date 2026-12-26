@@ -425,19 +425,6 @@
   stroke: #2a0c09;
   stroke-width: 1.4;
 }
-.fails .ghost .gem {
-  fill: rgb(255 130 114 / 0.2);
-  stroke: var(--held);
-  stroke-width: 1.4;
-}
-.fails .ghost .facet {
-  stroke: rgb(255 130 114 / 0.5);
-}
-.fails .trail {
-  stroke: var(--held);
-  stroke-width: 2.4;
-  stroke-dasharray: 2 8;
-}
 .fails .big {
   fill: rgb(255 130 114 / 0.12);
   stroke: var(--held);
@@ -863,15 +850,6 @@
   letter-spacing: -0.035em;
   color: #fff;
   text-wrap: balance;
-}
-.essay blockquote {
-  margin: 1.2rem 0 1.3rem;
-  padding-left: 1.1rem;
-  border-left: 2px solid var(--k);
-  font-size: 1.08rem;
-  font-weight: 500;
-  line-height: 1.5;
-  color: var(--text);
 }
 .essay li {
   position: relative;

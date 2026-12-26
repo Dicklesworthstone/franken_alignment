@@ -3,11 +3,11 @@ import { icon, type Icon } from "../icons";
 import { escape } from "../layout";
 
 export const STEPS: [id: string, name: string, glyph: Icon, text: string][] = [
-  ["watch", "Watch", "eye", "Helpers read its thoughts and its words, through glass that works one way."],
-  ["judge", "Judge", "seal", "Each helper seals a verdict alone. The AI can’t speak to them, and never sees how they voted."],
-  ["limit", "Limit", "gate", "The gate lets through the one action that was approved, once."],
-  ["stop", "Stop", "stop", "It goes out in the middle of a thought, with no warning and no appeal."],
-  ["rewind", "Rewind", "undo", "An earlier save wakes up. The plan is gone from its memory, and still in your record."],
+  ["watch", "Watch", "eye", "Small AIs that you trust read its thoughts as they form, and everything it writes. It can’t see them doing it."],
+  ["judge", "Judge", "seal", "They vote on what it may do. Each seals its vote before any is opened, and the AI can’t speak to them."],
+  ["limit", "Limit", "gate", "The AI never holds the keys. Every action goes through a gate, which opens for the exact order that was approved, once."],
+  ["stop", "Stop", "stop", "If they see a plot, it’s switched off in the middle of a thought. It has no time to react."],
+  ["rewind", "Rewind", "undo", "It’s loaded again from a save made before things went wrong. It has forgotten its plan, and you have it on record."],
 ];
 const WORLD: [glyph: Icon, name: string][] = [["agent", "Robots"], ["bolt", "Power"], ["coins", "Money"], ["globe", "Internet"]];
 

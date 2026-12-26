@@ -12,7 +12,7 @@ const swarm = `<div class="fleet" role="img" aria-label="A stop spreading throug
 export const fleet: Section = {
   id: "fleet",
   eyebrow: "All of its copies",
-  title: "Stop every copy *it is running*.",
+  title: "One stop *for all of its copies*.",
   body: figure({
     name: "fleet",
     still: true,

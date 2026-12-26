@@ -81,11 +81,7 @@
   color: var(--muted);
 }
 
-/* ---------- The row of numbers ---------- */
-.numbers {
-  border-bottom: 1px solid var(--line);
-  background: var(--ink);
-}
+/* ---------- What the tags mean ---------- */
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -100,89 +96,10 @@
   align-items: center;
   gap: 0.6rem;
 }
-.stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.stats a {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: start;
-  gap: 0.2rem 0.75rem;
-  height: 100%;
-  padding: 1.3rem 0.9rem 1.4rem 0;
-}
-.stats svg {
-  grid-row: span 2;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-top: 0.35rem;
-  color: var(--held);
-}
-.stats li:nth-child(2) svg {
-  color: var(--gold);
-}
-.stats li:nth-child(3) svg {
-  color: var(--free);
-}
-.stats li:nth-child(4) svg {
-  color: var(--sky);
-}
-.stats li:nth-child(5) svg {
-  color: var(--log);
-}
-.stats b {
-  font-size: clamp(1.55rem, 2.3vw, 2.15rem);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.045em;
-  color: #fff;
-}
 small {
   font-size: 0.6em;
   letter-spacing: -0.02em;
   color: var(--muted);
-}
-.stats span {
-  grid-column: 2;
-  font-size: 0.82rem;
-  line-height: 1.4;
-  color: var(--muted);
-  transition: color 0.2s;
-}
-.stats a:hover span {
-  color: #fff;
-}
-@media (max-width: 359px) {
-  .stats a {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .stats span {
-    grid-column: 1;
-  }
-  .stats svg {
-    display: none;
-  }
-}
-@media (min-width: 1000px) {
-  .stats {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .stats li + li {
-    padding-left: 1.4rem;
-    border-left: 1px solid var(--line);
-  }
-  .stats a {
-    padding-block: 1.6rem;
-  }
-}
-@media (max-width: 999px) {
-  .stats li:last-child {
-    grid-column: 1 / -1;
-  }
-  .stats li:nth-child(n + 3) {
-    border-top: 1px solid var(--line);
-  }
 }
 
 /* ---------- Chapters ---------- */

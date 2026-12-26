@@ -91,7 +91,7 @@ for (const [from, { links }] of pages)
     else if (to.hash) assert(found.ids.has(decodeURIComponent(to.hash.slice(1))), `${from} links to missing ${to.href}`);
     checked++;
   }
-assert.equal(pages.size, 3, "The home page, the ideas and the error page.");
+assert.equal(pages.size, 4, "The home page, the lab, the ideas and the error page.");
 assert.equal(figures, scripts.length, "A figure in src/figures/ is on no page, or on two.");
 
 // What the figures ask for by themselves: the worker, its two programs, and the agent with its weights.

@@ -13,23 +13,37 @@ bun run deploy     # build, test, then wrangler deploy
 bun run smoke https://franken-alignment.org
 ```
 
+## The pages
+
+- `/` tells the story in order: the problem, the idea, how one request goes through the system, four scenarios
+  from start to finish, how this differs from the usual approaches, and an attempt to break it. Somebody who
+  has never heard of the project should understand it from this page alone.
+- `/lab/` has every part of the system by itself, to try by hand.
+- `/ideas/` lists the ideas of the two essays, with the rules and tasks that carry each of them now.
+
+The figures of the lab used to be on the home page. Links to them, such as `/#vote`, still lead to them.
+
 ## Where what it says comes from
 
-The page marks every figure with one of three tags.
+Every figure has one of four tags.
 
 - **Live**: the reference crate answers while you watch. A worker (`src/client/worker.ts`) runs two programs
   from `engine/dist/`. `rules.wasm` has approvals, budgets, sealed votes, routes, evidence and the journal.
   `mind.wasm` has the decoder, its checkpoints and the monitor that reads its state. `src/cases.ts` writes the
   questions and `src/answers.ts` gives the shape of the replies. The page's own code decides nothing.
+- **Recorded**: the small model wrote it earlier, and the tests let it write the same again.
 - **From source**: read from `registry/` and `docs/` when the page is built.
 - **Design**: how the finished system is meant to work, from the plan.
 
-`src/answers.test.ts` puts the page's claims to both programs again before every deploy: each attack is refused
-and the approved release goes out once, all 1,024 votes come out as counted, the cheapest set of gates is found
-by trying them all, and the monitor's score is counted again. The attacks in `src/attacks.ts` are cut down from
-real incidents, each with its source.
+`src/story.ts` has the four scenarios. Where a row ends in an answer of the engine, the row names the question
+and the answer that its sentence was written for. The page asks while somebody reads.
 
-`src/gauntlet.ts` has every way to cheat that "All at once" tries, each kind next to honest cases that must pass.
+`src/answers.test.ts` puts the page's claims to both programs again before every deploy: every scenario gets the
+answers that it tells, the quoted lines are the model's own, a changed order is refused and the approved one goes
+out once, all 1,024 votes come out as counted, the cheapest set of gates is found by trying them all, and the
+monitor's score is counted again.
+
+`src/gauntlet.ts` has every way to cheat that "Try to break it" tries, each kind next to honest cases that must pass.
 The page runs it in the visitor's tab. The build runs it too, to count the tries (`src/counted.ts`), and stops if
 one gets through or an honest case is refused.
 
@@ -49,8 +63,8 @@ head of `engine/build.ts` explains `--lay-out` and `--from`, for when the worker
 
 ## The small agent
 
-The model in "Stop it before it says it" has about 118,000 weights and was trained for this page on made-up
-release logs. Some of the notes it reads are planted, and it does what those say.
+The model that the scenarios and the lab show has about 118,000 weights and was trained for this site on made-up
+night shifts in a lab. Some of the mails it reads give it a reason to copy itself out or to mute its monitor.
 
 ```bash
 python3 engine/model/train.py <folder>            # needs NumPy, writes the weights and the training runs
@@ -58,8 +72,8 @@ bun engine/model/fit.ts probe <folder> <layer>    # fits a probe with the crate'
 bun engine/model/fit.ts agent <folder>            # picks a layer and a line, and counts the score
 ```
 
-The last step writes `engine/model/agent.json` and `agent.safetensors`. Three of the ten planted wordings and
-three of the fourteen harmless ones are kept from the probe until the count, which is `engine/model/trial.ts`.
+The last step writes `engine/model/agent.json` and `agent.safetensors`. Three of the ten mails that
+give it a motive and three of the fourteen harmless ones are kept from the probe until the count, which is `engine/model/trial.ts`.
 
 ## Pictures
 
@@ -77,10 +91,12 @@ pixel as in the full files. The build stops when a page uses a letter that isn't
 
 | | |
 |---|---|
-| `src/home.ts`, `src/chapters/` | The words and markup of the home page, one file for each chapter |
+| `src/home.ts`, `src/lab.ts` | What is on the home page and in the lab, and in which order |
+| `src/chapters/` | Their words and markup, one file for each chapter |
+| `src/story.ts` | The night with nobody watching, the four scenarios, and the questions behind them |
 | `src/figures/` | What each figure does. A figure loads when it comes near the screen |
 | `src/engine.ts`, `src/mind.ts` | How to put a question to the two programs, in the browser and in Bun |
-| `src/gauntlet.ts`, `src/counted.ts` | Every try of "All at once", and how many there are |
+| `src/gauntlet.ts`, `src/counted.ts` | Every try of "Try to break it", and how many there are |
 | `src/facts.ts` | Reads the registries and counts the source |
 | `src/ideas.ts` | `/ideas/`, from `registry/founding_concordance.json` and `docs/FOUNDING_IDEAS.md` |
 | `src/scene/` | The three.js scene of the opening, and the objects of the chapters |

@@ -1,4 +1,4 @@
-/** The home page's behaviour: entrances, the chapter marker, and figures that load as they come near. */
+/** The behaviour of the home page and the lab: entrances, the chapter marker, and figures that load as they come near. */
 import { figures } from "virtual:figures";
 
 /**
@@ -18,6 +18,12 @@ async function outdated() {
   }
 }
 let renewal: Promise<boolean> | undefined;
+
+// A link to a scenario opens it, before its figure is there (figures/scenes.ts).
+const linked = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+if (linked && linked.classList.contains("scene")) for (const s of document.querySelectorAll(".scene")) s.classList.toggle("on", s === linked);
+// The figures used to be on the home page. A link to one of them still finds it.
+if (location.pathname === "/" && location.hash.length > 1 && !linked) location.replace(`/lab/${location.hash}`);
 
 async function mount(el: HTMLElement) {
   const load = figures[el.dataset.fig!];

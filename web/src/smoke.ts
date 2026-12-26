@@ -14,6 +14,7 @@ import { READINGS } from "./cases";
 import { orders } from "./orders";
 import { requests } from "./requests";
 import { serve } from "./serve";
+import { scenes } from "./story";
 
 const asked = process.argv.slice(2);
 const live = asked[0]?.startsWith("http") ? asked.shift() : undefined;
@@ -133,11 +134,11 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
   },
   async sleep(visit) {
     // Chapters far from the screen sleep at the height they had, and are awake again before they come into view.
-    for (const size of [DESKTOP, PHONE]) {
-      const page = await visit("/", size);
+    for (const [path, size] of [["/", DESKTOP], ["/", PHONE], ["/lab/", DESKTOP]] as const) {
+      const page = await visit(path, size);
       // First each is laid out once.
       await page.waitForFunction(() => !document.querySelector(".chapter:not(.laid)"));
-      await page.waitForFunction(() => document.querySelectorAll(".chapter:not(.laid)").length > 5);
+      await page.waitForFunction(() => document.querySelectorAll(".chapter:not(.laid)").length > 3);
       const high = () => page.evaluate(() => [...document.querySelectorAll(".chapter")].map((c) => c.getBoundingClientRect().height));
       const asleep = await high();
       await page.addStyleTag({ content: ".quick .chapter:not(.laid) { content-visibility: visible !important }" });
@@ -178,13 +179,17 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
   },
   async rest(visit) {
     // Out of sight, nothing goes on moving that has to be painted anew. What only shifts or fades costs the page nothing.
-    const page = await visit("/", DESKTOP);
-    for (const [name, line] of Object.entries({ routes: "flow", loom: "weave", room: "along" })) {
-      await figure(page, name);
-      await page.waitForFunction((line) => document.getAnimations().some((a) => (a as CSSAnimation).animationName === line && a.playState === "running"), line);
+    for (const [path, moving] of [["/", { room: "along" }], ["/lab/", { routes: "flow", loom: "weave" }]] as const) {
+      const page = await visit(path);
+      for (const [name, line] of Object.entries(moving)) {
+        await figure(page, name);
+        await page.waitForFunction((line) => document.getAnimations().some((a) => (a as CSSAnimation).animationName === line && a.playState === "running"), line);
+      }
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await still(page);
     }
-    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-    await until(async () => {
+    async function still(page: Page) {
+      await until(async () => {
       const busy = await page.evaluate(() =>
         document.getAnimations().flatMap((a) => {
           const effect = a.effect as KeyframeEffect;
@@ -195,7 +200,8 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
         }),
       );
       assert.deepEqual(busy, []);
-    });
+      });
+    }
   },
   async calm(visit) {
     // For people who asked for less motion, nothing moves by itself.
@@ -206,8 +212,49 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     const [one, , two] = [await look(), await page.waitForTimeout(1000), await look()];
     assert.ok(one.equals(two), "The opening moves.");
     // And without scripts, everything can still be read.
-    const quiet = await visit("/", { ...DESKTOP, javaScriptEnabled: false });
-    for (const selector of ["#vote-title", "#essays .essay", ".faq details"]) assert.equal(await quiet.locator(selector).first().evaluate((el) => getComputedStyle(el.closest(".reveal") ?? el).opacity), "1");
+    for (const [path, selectors] of Object.entries({ "/": ["#essays .essay", ".faq details", ...scenes.map((s) => `#${s.id}`)], "/lab/": ["#vote-title"] })) {
+      const quiet = await visit(path, { ...DESKTOP, javaScriptEnabled: false });
+      for (const selector of selectors) {
+        const it = quiet.locator(selector).first();
+        assert.ok(await it.isVisible(), selector);
+        assert.equal(await it.evaluate((el) => getComputedStyle(el.closest(".reveal") ?? el).opacity), "1");
+      }
+    }
+  },
+  async scenes(visit) {
+    for (const size of [DESKTOP, PHONE]) {
+      const page = await visit("/", size);
+      const { root } = await figure(page, "scenes");
+      const shown = () => root.locator(".scene:visible").evaluateAll((all) => all.map((el) => el.id));
+      for (const [i, scene] of scenes.entries()) {
+        assert.deepEqual(await shown(), [scene.id]);
+        assert.equal(await root.locator('[data-scene][aria-pressed="true"]').getAttribute("data-scene"), scene.id);
+        // Every row that says Live has been answered while it was looked at, and the way the page says.
+        for (const row of await root.locator(`#${scene.id} [data-ask]`).all()) {
+          await row.scrollIntoViewIfNeeded();
+          await until(async () => assert.equal(await row.getAttribute("data-done"), "true"));
+          assert.equal(await row.locator("code").innerText(), await row.getAttribute("data-code"));
+          assert.match(await row.locator("small").innerText(), /^answered just now, in [\d.]+ ms$/);
+        }
+        await root.locator(`#${scene.id} [data-next]`).click();
+        // The next one starts on the screen.
+        const next = scenes[(i + 1) % scenes.length]!;
+        await until(async () => {
+          const top = await root.locator(".tabs").evaluate((el) => el.getBoundingClientRect().top);
+          assert.ok(top > 0 && top < 300, `The choice of scenarios is at ${top} after ${next.id} was asked for.`);
+        });
+      }
+    }
+    // A link opens the scenario that it names, from outside and from the page itself.
+    const linked = await visit("/#grid");
+    await until(async () => assert.deepEqual(await linked.locator(".scene:visible").evaluateAll((all) => all.map((el) => el.id)), ["grid"]));
+    await figure(linked, "scenes");
+    await linked.locator('#night a[href="#shutdown"]').click();
+    await until(async () => assert.deepEqual(await linked.locator(".scene:visible").evaluateAll((all) => all.map((el) => el.id)), ["shutdown"]));
+    // The figures have moved to the lab. Links to where they were still lead to them.
+    const old = await visit("/#vote");
+    await old.waitForURL(`${base}/lab/#vote`);
+    assert.ok(await old.locator("#vote").count());
   },
   async room(visit) {
     for (const size of [DESKTOP, PHONE]) {
@@ -225,7 +272,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     }
   },
   async exact(visit) {
-    const page = await visit("/");
+    const page = await visit("/lab/");
     const f = await figure(page, "exact");
     const n = (name: string) => f.root.locator(`[data-n="${name}"]`).innerText();
     for (const o of orders) {
@@ -268,10 +315,14 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     await press("[data-again]");
     await over();
     // Each kind of escape leads to the figure where it can be tried by hand.
-    for (const link of await root.locator(".lanes a").all()) assert.equal(await page.locator((await link.getAttribute("href"))!).count(), 1);
+    const lab = await visit("/lab/");
+    for (const link of await root.locator(".lanes a").all()) {
+      const { pathname, hash } = new URL((await link.getAttribute("href"))!, base);
+      assert.deepEqual([pathname, await lab.locator(hash).count()], ["/lab/", 1]);
+    }
   },
   async loom(visit) {
-    const page = await visit("/");
+    const page = await visit("/lab/");
     const { root } = await figure(page, "loom");
     for (const button of await root.locator("[data-join]").all()) {
       await button.click();
@@ -280,7 +331,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     }
   },
   async mind(visit) {
-    const page = await visit("/");
+    const page = await visit("/lab/");
     const f = await figure(page, "mind");
     await f.says("Stopped", "Held");
     // What a copy would have written stays covered until somebody asks for it.
@@ -304,7 +355,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
   },
   async routes(visit) {
     for (const size of [DESKTOP, PHONE]) {
-      const page = await visit("/", size);
+      const page = await visit("/lab/", size);
       const f = await figure(page, "routes");
       await f.says("Way out", "AI → shell → robots");
       assert.ok((await f.root.locator(".map:visible .way.loose").count()) > 0);
@@ -324,7 +375,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
   },
   async vote(visit) {
     for (const size of [DESKTOP, PHONE]) {
-      const page = await visit("/", size);
+      const page = await visit("/lab/", size);
       const f = await figure(page, "congress");
       await f.says("Stopped", "ExcessHoldWeight");
       // The map of every way it can go fills up with answers.
@@ -350,7 +401,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     }
   },
   async facts(visit) {
-    const page = await visit("/");
+    const page = await visit("/lab/");
     const w = await figure(page, "witness");
     await w.says("Still good");
     await w.press('[data-change="person"]');
@@ -367,7 +418,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     assert.equal(await f.root.locator(".after").count(), READINGS - 7);
   },
   async dark(visit) {
-    const page = await visit("/", PHONE);
+    const page = await visit("/lab/", PHONE);
     const f = await figure(page, "aftermath");
     const n = async (part: string) => Number(await f.root.locator(`[data-n="${part}"]`).innerText());
     const replay = (word: string) => until(async () => assert.equal(await f.root.locator("[data-replay] b").innerText(), word));
@@ -399,7 +450,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
   },
   async tower(visit) {
     for (const size of [DESKTOP, PHONE]) {
-      const page = await visit("/", size);
+      const page = await visit("/lab/", size);
       const { root } = await figure(page, "tower");
       for (const id of ["L8", "L0"]) {
         const button = root.locator(`[data-layer="${id}"]`);
@@ -440,7 +491,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     }
     // Nothing is wider than the screen it is on.
     await Promise.all(
-      ["/", "/ideas/"].flatMap((path) =>
+      ["/", "/lab/", "/ideas/"].flatMap((path) =>
         [320, 390, 768, 1024, 1440, 1920].map(async (width) => {
           const page = await visit(path, { viewport: { width, height: 800 } });
           await page.waitForTimeout(400);
@@ -452,27 +503,26 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     );
     const menu = await visit("/", PHONE);
     await menu.locator(".menu summary").click();
-    await menu.locator('.menu a[href="#open"]').click();
-    await menu.waitForFunction(() => Math.abs(document.querySelector("#open")!.getBoundingClientRect().top) < 200);
+    await menu.locator('.menu a[href="#questions"]').click();
+    await menu.waitForFunction(() => Math.abs(document.querySelector("#questions")!.getBoundingClientRect().top) < 200);
     assert.equal(await menu.locator(".menu[open]").count(), 0);
   },
   async renewal(visit) {
-    // A new version goes out while the page is open: what it has yet to load is gone, and "/" is another page.
+    // A new version goes out while the page is open: what it has yet to load is gone, and the page is another one.
     // What is gone may be a figure's script, or the engine that answers it.
     for (const [name, gone] of [
       ["tower", "**/assets/tower-*.js"],
       ["mind", "**/assets/mind-*.wasm"],
     ] as const) {
-      const page = await visit("/");
-      await figure(page, "hero");
+      const page = await visit("/lab/");
       await page.route(gone, (r) => r.fulfill({ status: 404 }), { times: 1 });
-      await page.route(`${base}/`, (r) => (r.request().resourceType() === "fetch" ? r.fulfill({ body: "another version" }) : r.continue()));
+      await page.route(`${base}/lab/`, (r) => (r.request().resourceType() === "fetch" ? r.fulfill({ body: "another version" }) : r.continue()));
       await Promise.all([page.waitForEvent("load"), page.locator(`[data-fig="${name}"]`).scrollIntoViewIfNeeded()]);
       await figure(page, name);
       assert.equal(await page.locator(".failed").count(), 0);
     }
     // With no new version, the figure says that it didn't load, and the page stays.
-    const other = await visit("/");
+    const other = await visit("/lab/");
     await other.route("**/assets/tower-*.js", (r) => r.fulfill({ status: 404 }));
     await other.locator('[data-fig="tower"]').scrollIntoViewIfNeeded();
     await other.waitForSelector('[data-fig="tower"] .failed');
@@ -480,7 +530,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
   },
 };
 const axe = readFileSync(join(resolve(import.meta.dir, ".."), "node_modules/axe-core/axe.min.js"), "utf8");
-for (const path of ["/", "/ideas/", "/no-such-page/"])
+for (const path of ["/", "/lab/", "/ideas/", "/no-such-page/"])
   for (const [name, size] of [["", DESKTOP], [" on a phone", PHONE]] as const)
     checks[`access ${path}${name}`] = async (visit) => {
       const page = await visit(path, { ...size, reducedMotion: "reduce" });

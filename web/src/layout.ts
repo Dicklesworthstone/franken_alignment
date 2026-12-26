@@ -33,18 +33,17 @@ export interface Shell {
 const site = (path: string) =>
   [
     ["/", "Overview"],
-    ["/#watch", "Watch"],
-    ["/#limit", "Limit"],
-    ["/#stop", "Stop"],
-    ["/#proof", "Break it"],
+    ["/#how", "How it works"],
+    ["/#scenarios", "Scenarios"],
+    ["/#different", "What’s different"],
+    ["/lab/", "The lab"],
     ["/ideas/", "The ideas"],
-    ["/#open", "Open"],
   ]
     .map(([to, label]) => `<a href="${to}"${path === to ? ' aria-current="page"' : ""}>${label}</a>`)
     .join("");
 
 export const DESCRIPTION =
-  "A practical way to control, limit and monitor a superintelligence: small trusted models read its thoughts, a gate limits what it can touch, and it can be stopped and rewound. Try to break out, live in your browser.";
+  "A control system for AI that is smarter than we are. It reads the AI’s thoughts, checks every action before it happens, and can switch it off and rewind it. See it hold in four scenarios, live in your browser.";
 
 export function shell(o: Shell) {
   const description = o.description ?? DESCRIPTION;
@@ -73,5 +72,5 @@ export function shell(o: Shell) {
     .map(([kind, key, value]) => `<meta ${kind}="${key}" content="${escape(value)}">`)
     .join("")}<link rel="canonical" href="${url}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>${o.head}<script type="module" src="${o.version("/site.js")}"></script></head>
 <body${o.solid ? ' class="solid"' : ""}><a class="skip" href="#main">Skip to content</a><header class="top"><div class="bar"><a href="/" class="brand">${mark}<span>Franken<b>Alignment</b></span></a><nav class="chapters" aria-label="${o.nav ? "Chapters" : "Site"}">${nav}</nav><div class="tools"><a class="btn go sm" href="${repo}">GitHub${icon("out")}</a><details class="menu"><summary aria-label="Menu">${icon("menu")}</summary><nav aria-label="Menu">${nav}${o.nav ? '<a href="/ideas/">All 38 ideas</a>' : ""}<a class="btn go" href="${repo}">GitHub${icon("out")}</a></nav></details></div></div><span class="progress" aria-hidden="true"><i></i></span></header>
-<main id="main">${o.body}</main><footer class="end"><div class="wrap"><a href="/" class="brand">${mark}<span>Franken<b>Alignment</b></span></a><a href="/ideas/">The ideas</a><a href="${essay.control}">Essay, 2024</a><a href="${essay.memory}">Essay, 2025</a><a href="${plan}">The plan</a><a href="${file("IMPLEMENTATION_STATUS.md")}">Status</a><a href="${repo}">Source</a><a href="/licenses.txt">Licenses</a></div></footer></body></html>`;
+<main id="main">${o.body}</main><footer class="end"><div class="wrap"><a href="/" class="brand">${mark}<span>Franken<b>Alignment</b></span></a><a href="/lab/">The lab</a><a href="/ideas/">The ideas</a><a href="${essay.control}">Essay, 2024</a><a href="${essay.memory}">Essay, 2025</a><a href="${plan}">The plan</a><a href="${file("IMPLEMENTATION_STATUS.md")}">Status</a><a href="${repo}">Source</a><a href="/licenses.txt">Licenses</a></div></footer></body></html>`;
 }

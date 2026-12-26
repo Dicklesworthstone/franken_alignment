@@ -30,6 +30,11 @@ const tiles: Record<string, [value: string, label: string, color: string][]> = {
     [`${caught}/${plots}`, "plots stopped before it acted", GOLD],
     [`${(lines / 1e6).toFixed(2)}M lines`, `of Rust, with ${outside} outside crates`, SKY],
   ],
+  lab: [
+    ["Read", "its thoughts, as they form", SKY],
+    ["Vote", "on what it may do", GOLD],
+    ["Rewind", "it to an earlier save", FREE],
+  ],
   ideas: [
     [String(essays.control.length), "on control from outside", GOLD],
     [String(syntheses.length), "mechanisms woven from both", FREE],
@@ -101,7 +106,7 @@ try {
   for (const c of cards)
     for (const [suffix, h] of [["", 630], ["-x", 600]] as const) {
       await easel.setViewportSize({ width: 1200, height: h });
-      const art = c.id === "home" ? `<img class="art" src="${await opening({ w: 2400, h: h * 2, view: { at: [0.47, 0.17], away: 25.5 } })}" alt="">` : loom(1200, h);
+      const art = c.id === "ideas" ? loom(1200, h) : `<img class="art" src="${await opening({ w: 2400, h: h * 2, view: c.id === "home" ? { at: [0.47, 0.17], away: 25.5 } : { at: [0.5, 0.16], away: 19 } })}" alt="">`;
       await easel.setContent(html(c, art, h), { waitUntil: "load" });
       await easel.evaluate(async () => {
         await document.fonts.ready;

@@ -6,6 +6,7 @@ import { alt, cards } from "./cards";
 import { engine, ideas } from "./facts";
 import { home, homeNav } from "./home";
 import { ideasPage, missing } from "./ideas";
+import { lab, labNav } from "./lab";
 import { origin, shell, type Shell } from "./layout";
 import { lean } from "./lean";
 
@@ -126,16 +127,26 @@ function still(name: string) {
 // well, and a phone shows nothing for that much longer. client/home.ts then lays out one chapter after the other. The
 // class goes when that is done, as soon as somebody scrolls, and in any case a second after everything has loaded.
 const js = `<script>{const c=document.documentElement.classList;c.add("js");if(!location.hash&&performance.getEntriesByType("navigation")[0]?.type==="navigate"){c.add("quick");if(innerWidth<1000||innerHeight<1000){c.add("first");const f=()=>c.remove("first");addEventListener("scroll",f,{once:true,passive:true});addEventListener("load",()=>setTimeout(f,1000))}}}</script>`;
-const styles = style("site", "home", "figures", "live");
+const styles = style("site", "home", "figures", "live", "story");
 // The opening is always the first figure to load. It is announced here, behind everything that the first paint needs.
 // Its worker finds its script in the browser's cache, which is where a prefetch puts it.
 const opening = `${chunk("hero")
   .filter((path) => path !== client)
   .map((path) => `<link rel="modulepreload" href="${path}" fetchpriority="low">`)
   .join("")}<link rel="prefetch" href="${stage}">`;
-const scripts = `${styles}${js}<link rel="modulepreload" href="${client}">${opening}<script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`;
+const scripts = (first = "") => `${styles}${js}<link rel="modulepreload" href="${client}">${first}<script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`;
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));
-page({ path: "/", share: share("home"), title: "FrankenAlignment · Keep control of an AI smarter than you", body: home(still), nav: homeNav, head: scripts });
+page({ path: "/", share: share("home"), title: "FrankenAlignment · Keep control of an AI smarter than you", body: home(still), nav: homeNav, head: scripts(opening) });
+page({
+  path: "/lab/",
+  share: share("lab"),
+  title: "The lab",
+  description: "Try every part of FrankenAlignment by hand: read a model’s thoughts, vote on what it may do, change an approved order, stop it and load an earlier save. The project’s own code decides, in your browser.",
+  body: lab(still),
+  nav: labNav,
+  head: scripts(),
+  solid: true,
+});
 page({
   path: "/ideas/",
   share: share("ideas"),
@@ -153,7 +164,7 @@ cpSync(join(root, "media"), join(out, "media"), { recursive: true });
 for (const pkg of ["inter", "jetbrains-mono"]) emit(`fonts/${pkg}-license.txt`, readFileSync(join(root, "node_modules/@fontsource-variable", pkg, "LICENSE")));
 emit(
   "sitemap.xml",
-  `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/ideas/"].map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>`,
+  `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/lab/", "/ideas/"].map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>`,
 );
 emit("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
 emit(

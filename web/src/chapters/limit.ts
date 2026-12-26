@@ -73,25 +73,25 @@ export const limit: Chapter = {
   label: "Limit what it can do",
   hue: "#ffc861",
   art: "gate",
-  title: "Give it hands, *not the keys*.",
-  thesis: "It can ask for a robot arm, a power plant or a thousand more computers. A gate that it can’t touch lets through the one thing you approved, once, and only while that is still safe.",
+  title: "It has to ask *for every single action*.",
+  thesis: "The AI can ask for a robot arm, a power plant or a thousand more computers. It never gets the keys to any of them. Between it and the world is a gate that it can’t touch, which lets through the one thing you approved, once, and only while that is still safe.",
   sections: [
     {
       id: "exact",
       eyebrow: "One exact order",
-      title: "The yes was for *this, and nothing else*.",
+      title: "Change an order *after it was approved*.",
       body: figure({ name: "exact", todo: "Pick what it’s in charge of, or edit what it sends", kind: "live", source: "Rights::dispatch", body: bench }),
     },
     {
       id: "facts",
       eyebrow: "Up to the last moment",
-      title: "Somebody walks in, *and the yes is gone*.",
+      title: "Change the facts *that the yes was based on*.",
       body: figure({ name: "witness", todo: "Let something happen between your yes and the moment the arm moves", kind: "live", source: "WitnessJudgment", body: approval }),
     },
     {
       id: "routes",
       eyebrow: "The ways out",
-      title: "Find every way *around the gate*.",
+      title: "Find the ways *that go around the gate*.",
       body:
         figure({ name: "routes", todo: "Open a side door or draw one of your own, then close it for the least work", kind: "live", source: "CoverageProblem::minimum_cost_cut", body: routes, foot: "The answer covers the map you give it. Draw every route you know of." }) +
         notes([

@@ -1,0 +1,795 @@
+/* The story on the home page: the short version, what happens beside what answers it, the steps, the comparison. */
+
+/* ---------- The short version ---------- */
+.brief {
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(rgb(143 208 255 / 0.05), transparent 24rem), var(--ink);
+}
+.brief .wrap {
+  padding-block: clamp(2.6rem, 5vw, 4.4rem);
+}
+.brief ol {
+  display: grid;
+  gap: 2.2rem;
+  margin-top: 1.5rem;
+}
+.brief li {
+  --tone: var(--held);
+  display: flex;
+  flex-direction: column;
+  padding-top: 1.3rem;
+  border-top: 3px solid var(--tone);
+}
+.brief li:nth-child(2) {
+  --tone: var(--sky);
+}
+.brief li:nth-child(3) {
+  --tone: var(--gold);
+}
+.brief li > svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  color: var(--tone);
+}
+.brief h3 {
+  margin-top: 0.7rem;
+  font-size: clamp(1.5rem, 2.3vw, 1.95rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  color: #fff;
+}
+.brief p {
+  margin: 0.7rem 0 0.8rem;
+  font-size: 1.03rem;
+  line-height: 1.62;
+  color: var(--soft);
+}
+.brief .more {
+  margin-top: auto;
+}
+@media (min-width: 900px) {
+  .brief ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(2rem, 3.6vw, 3.6rem);
+  }
+}
+
+/* ---------- Two sides of the same minutes ---------- */
+.duel {
+  --ai: var(--held);
+  --own: var(--sky);
+}
+.duel-head {
+  display: none;
+}
+.duel ol {
+  position: relative;
+  display: grid;
+  gap: 1.5rem;
+}
+.duel li {
+  position: relative;
+  display: grid;
+  gap: 0.6rem;
+  padding-left: 1.5rem;
+}
+/* The line that the minutes hang on. */
+.duel li::before,
+.duel li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+}
+.duel li::before {
+  top: 0.8rem;
+  bottom: -2.3rem;
+  left: 0.28rem;
+  width: 1px;
+  background: var(--line-3);
+}
+.duel li:last-child::before {
+  display: none;
+}
+.duel li::after {
+  top: 0.45rem;
+  width: 0.62rem;
+  height: 0.62rem;
+  border: 2px solid var(--raise);
+  border-radius: 50%;
+  background: var(--muted);
+  box-sizing: content-box;
+  margin-left: -0.15rem;
+}
+.duel .bad::after {
+  background: var(--ai);
+}
+.duel time {
+  font: 600 0.86rem/1.5 var(--mono);
+  color: #fff;
+}
+.duel :is(.it, .us) {
+  --k: var(--ai);
+  padding: 0.85rem 1rem 0.95rem;
+  border: 1px solid color-mix(in srgb, var(--k) 26%, transparent);
+  border-radius: 0.95rem;
+  background: color-mix(in srgb, var(--k) 7%, transparent);
+  font-size: 0.99rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+.duel .us {
+  --k: var(--own);
+}
+.duel .it::before,
+.alone .us::before {
+  content: "The AI";
+  display: block;
+  margin-bottom: 0.3rem;
+  font: 600 0.72rem/1.4 var(--mono);
+  color: var(--k);
+}
+.alone .us::before {
+  content: "You see";
+}
+.alone .it::before {
+  content: "It does";
+}
+.typed,
+.duel q {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0.55rem;
+  padding: 0.35rem 0.7rem 0.38rem;
+  border-radius: 0.55rem;
+  background: rgb(0 0 0 / 0.36);
+  font: 500 0.88rem/1.5 var(--mono);
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.thinks {
+  margin-top: 0.6rem;
+  font-style: italic;
+  color: var(--soft);
+}
+.thinks span {
+  margin-right: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.4rem;
+  background: rgb(180 168 255 / 0.16);
+  font: 600 0.7rem/1.5 var(--mono);
+  color: var(--log);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--k);
+}
+.who svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.by-vote {
+  --own: var(--log);
+}
+.by-gate {
+  --own: var(--gold);
+}
+.by-saves {
+  --own: var(--free);
+}
+.by-off {
+  --own: #ffab8f;
+}
+.by-you {
+  --own: #edf1fb;
+}
+.reply {
+  --k: var(--held);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  margin-top: 0.7rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgb(190 210 255 / 0.13);
+  font-size: 0.9rem;
+}
+.reply.k-ok {
+  --k: var(--free);
+}
+.reply b {
+  font-weight: 750;
+  color: var(--k);
+}
+.reply code {
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--k) 17%, transparent);
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.reply small {
+  margin-left: auto;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+/* Its line is there before the answer is, so that nothing moves. */
+@media (max-width: 1199px) {
+  .reply small {
+    flex-basis: 100%;
+    min-height: 1.4em;
+  }
+}
+/* The engine has answered. */
+.reply .evd {
+  opacity: 0.55;
+  transition: opacity 0.4s;
+}
+.reply[data-done] .evd {
+  opacity: 1;
+}
+@media (min-width: 800px) {
+  .duel-head,
+  .duel li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4.6rem minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
+  .duel-head {
+    margin-bottom: 1.1rem;
+    font-size: 1.05rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: var(--ai);
+  }
+  .duel-head span:last-child {
+    grid-column: 3;
+    color: var(--sky);
+  }
+  .alone .duel-head {
+    color: var(--sky);
+  }
+  .alone .duel-head span:last-child {
+    color: var(--ai);
+  }
+  .duel ol {
+    gap: 1.1rem;
+  }
+  .duel li > * {
+    grid-row: 1;
+    align-self: start;
+  }
+  .duel li > :is(.it, .us) {
+    grid-column: 1;
+  }
+  .duel:not(.alone) li > .us,
+  .alone li > .it {
+    grid-column: 3;
+  }
+  .duel time {
+    grid-column: 2;
+    position: relative;
+    z-index: 1;
+    justify-self: center;
+    align-self: start;
+    margin-top: 0.75rem;
+    padding: 0.18rem 0.55rem 0.2rem;
+    border: 1px solid var(--line-3);
+    border-radius: 99rem;
+    background: var(--raise);
+    font-size: 0.8rem;
+  }
+  .duel .bad time {
+    border-color: var(--ai);
+    color: #ffc6bd;
+  }
+  .duel li::before {
+    top: 0.8rem;
+    bottom: -2rem;
+    left: 50%;
+  }
+  .duel li::after,
+  .duel .it::before,
+  .alone .us::before {
+    content: none;
+  }
+}
+
+/* ---------- The scenarios ---------- */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  scroll-margin-top: 5.5rem;
+}
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.8rem;
+  padding: 0.6rem 0.95rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.95rem;
+  background: rgb(255 255 255 / 0.025);
+  font-size: 0.96rem;
+  font-weight: 650;
+  line-height: 1.28;
+  text-align: left;
+  color: var(--soft);
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.tabs svg {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  color: var(--muted);
+}
+.tabs button:hover {
+  border-color: var(--line-3);
+  color: #fff;
+}
+.tabs [aria-pressed="true"] {
+  border-color: var(--tone);
+  background: rgb(var(--wash) / 0.14);
+  color: #fff;
+}
+.tabs [aria-pressed="true"] svg {
+  color: var(--tone);
+}
+.scene {
+  margin-top: 1.9rem;
+  scroll-margin-top: 6rem;
+}
+.js .scene:not(.on) {
+  display: none;
+}
+.scene > header {
+  max-width: 50rem;
+  margin-bottom: 1.8rem;
+}
+.scene > header h4 {
+  font-size: clamp(1.45rem, 2.6vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.038em;
+  color: #fff;
+}
+.scene > header p {
+  margin-top: 0.6rem;
+  font-size: 1.04rem;
+  line-height: 1.58;
+  color: var(--soft);
+}
+.scene .wants {
+  font-weight: 600;
+  color: #fff;
+}
+.wants span {
+  margin-right: 0.6rem;
+  padding: 0.16rem 0.55rem 0.18rem;
+  border-radius: 0.45rem;
+  background: rgb(255 130 114 / 0.17);
+  font-size: 0.85rem;
+  color: var(--held);
+}
+.ends {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1.7rem;
+}
+.ends > div {
+  --k: var(--held);
+  padding: 1.1rem 1.25rem 1.2rem;
+  border: 1px solid color-mix(in srgb, var(--k) 45%, transparent);
+  border-radius: 1.05rem;
+  background: color-mix(in srgb, var(--k) 10%, transparent);
+}
+.ends .kept {
+  --k: var(--free);
+}
+.ends .micro {
+  margin-bottom: 0.4rem;
+  color: var(--k);
+}
+.ends p:last-child {
+  font-size: 1.06rem;
+  font-weight: 550;
+  line-height: 1.5;
+  color: #fff;
+}
+.scene > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.5rem;
+  margin-top: 1.4rem;
+  font-size: 0.94rem;
+  color: var(--muted);
+}
+.scene > footer .txt {
+  margin-left: 0.6rem;
+}
+/* The arrow points to where it leads. */
+.scene > footer .btn {
+  flex-direction: row-reverse;
+}
+@media (min-width: 700px) {
+  .ends {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) {
+  .tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 599px) {
+  .tabs button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+    font-size: 0.88rem;
+  }
+  .scene > footer .btn {
+    width: 100%;
+  }
+}
+
+/* ---------- From a thought to an action ---------- */
+.steps-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  margin-bottom: 1.3rem;
+  color: var(--soft);
+}
+.steps {
+  display: grid;
+  gap: 1rem;
+}
+.steps li {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.1rem;
+  border: 1px solid var(--line-2);
+  border-radius: 1.2rem;
+  background: linear-gradient(150deg, rgb(var(--wash) / 0.08), transparent 60%), var(--raise);
+}
+.draw {
+  width: 100%;
+  border-radius: 0.8rem;
+  background: radial-gradient(70% 90% at 50% 45%, rgb(var(--wash) / 0.13), transparent), #080d1b;
+}
+.steps h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.28rem;
+  font-weight: 770;
+  line-height: 1.2;
+  letter-spacing: -0.032em;
+  color: #fff;
+}
+.steps .n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--tone);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: #050a16;
+}
+.steps p {
+  margin-top: 0.6rem;
+  line-height: 1.58;
+  color: var(--soft);
+}
+.steps .made {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin-top: 0.5rem;
+}
+.made code {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.draw path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.draw .col {
+  fill: rgb(var(--wash) / 0.55);
+}
+.draw .bad {
+  fill: var(--held);
+}
+.draw .dash {
+  stroke: var(--held);
+  stroke-dasharray: 4 6;
+}
+.draw .cell {
+  fill: var(--tone);
+}
+.draw .l {
+  stroke: rgb(190 210 255 / 0.45);
+}
+.draw .t {
+  stroke: #fff;
+  stroke-width: 2.6;
+}
+.draw .card {
+  fill: rgb(190 210 255 / 0.07);
+  stroke: rgb(190 210 255 / 0.32);
+  stroke-width: 1.4;
+}
+.draw .lock {
+  fill: #080d1b;
+  stroke: var(--gold);
+}
+.draw .ok {
+  stroke: var(--free);
+  stroke-width: 2.8;
+}
+.draw .link {
+  stroke: var(--log);
+  stroke-width: 3;
+}
+.draw .tray {
+  fill: rgb(190 210 255 / 0.07);
+}
+.draw .arch {
+  fill: rgb(255 200 97 / 0.16);
+  stroke: var(--gold);
+}
+.draw :is(.gem, .wax) {
+  stroke: none;
+  fill: var(--k);
+}
+.draw .g-a {
+  --k: #8fd0ff;
+}
+.draw .g-b {
+  --k: #b4a8ff;
+}
+.draw .g-c {
+  --k: #72e6c0;
+}
+@media (max-width: 639px) {
+  .draw {
+    height: 7.4rem;
+  }
+}
+@media (min-width: 640px) {
+  .steps li {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: center;
+    gap: 1.6rem;
+    padding: 1.2rem 1.6rem 1.2rem 1.2rem;
+  }
+}
+@media (min-width: 1100px) {
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .steps li {
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+  }
+  .steps li:last-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 0.5rem);
+  }
+}
+
+/* ---------- Beside the usual approaches ---------- */
+.versus {
+  display: grid;
+  gap: 1rem;
+}
+.versus li {
+  display: grid;
+  gap: 1rem;
+  padding: 1.2rem;
+  border: 1px solid var(--line-2);
+  border-radius: 1.2rem;
+  background: var(--raise);
+}
+.versus header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+.versus header svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.1rem;
+  color: var(--muted);
+}
+.versus h4 {
+  font-size: 1.18rem;
+  font-weight: 760;
+  line-height: 1.22;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+.versus header p {
+  margin-top: 0.15rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.versus .micro {
+  margin-bottom: 0.3rem;
+}
+.versus div > p:not(.micro) {
+  line-height: 1.55;
+  color: var(--soft);
+}
+.versus .limit .micro {
+  color: var(--held);
+}
+.versus .ours {
+  padding: 0.95rem 1.1rem 1.05rem;
+  border-radius: 0.9rem;
+  background: rgb(114 230 192 / 0.09);
+}
+.versus .ours .micro {
+  color: var(--free);
+}
+.versus .ours p:not(.micro) {
+  color: #fff;
+}
+@media (min-width: 720px) {
+  .versus li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .versus :is(header, .ours) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1100px) {
+  .versus li {
+    grid-template-columns: 1fr 1fr 1.15fr 1.5fr;
+    gap: 1.6rem;
+    padding: 1.1rem 1.1rem 1.1rem 1.4rem;
+  }
+  .versus :is(header, .ours) {
+    grid-column: auto;
+  }
+  .versus li > :not(.ours) {
+    padding-top: 0.75rem;
+  }
+}
+.fresh {
+  display: grid;
+  gap: 1.6rem 2.2rem;
+}
+.fresh li {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  gap: 0.2rem 1rem;
+  align-content: start;
+}
+.fresh svg {
+  grid-row: span 2;
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0.6rem;
+  border-radius: 0.8rem;
+  background: rgb(var(--wash) / 0.13);
+  color: var(--tone);
+}
+.fresh h4,
+.joins h4 {
+  font-size: 1.12rem;
+  font-weight: 760;
+  line-height: 1.3;
+  letter-spacing: -0.026em;
+  color: #fff;
+}
+.fresh p,
+.joins p {
+  font-size: 0.97rem;
+  line-height: 1.55;
+  color: var(--soft);
+}
+@media (min-width: 720px) {
+  .fresh {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .fresh {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- What the chapter comes down to ---------- */
+.point {
+  max-width: 58rem;
+  margin-top: 2.2rem;
+  padding-left: 1.4rem;
+  border-left: 3px solid var(--tone);
+}
+.point h4 {
+  font-size: clamp(1.35rem, 2.5vw, 2rem);
+  font-weight: 760;
+  line-height: 1.22;
+  letter-spacing: -0.034em;
+  color: #fff;
+  text-wrap: balance;
+}
+.point p {
+  max-width: 46rem;
+  margin-top: 0.7rem;
+  font-size: 1.05rem;
+  color: var(--soft);
+}
+
+/* ---------- Two essays ---------- */
+.essay .asks {
+  margin: 0.8rem 0 0.9rem;
+  font-size: 1.08rem;
+  font-weight: 550;
+  line-height: 1.45;
+  color: var(--text);
+}
+.joins {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.2rem;
+}
+.joins li {
+  display: flex;
+  gap: 1.1rem;
+  padding: 1.2rem 1.3rem 1.3rem;
+  border-radius: 1.1rem;
+  background: linear-gradient(100deg, rgb(255 200 97 / 0.12), rgb(143 208 255 / 0.12));
+}
+.joins svg {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-top: 0.1rem;
+  color: #fff;
+}
+.joins p {
+  margin-top: 0.25rem;
+}
+@media (min-width: 860px) {
+  .joins {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- The lab ---------- */
+.lab-head .wrap {
+  padding-block: clamp(7rem, 13vw, 9.5rem) 0.6rem;
+}
+.lab-head .lede {
+  max-width: 46rem;
+  margin: 1.3rem 0 2rem;
+}

@@ -27,8 +27,8 @@ export const watch: Chapter = {
   label: "Watch its thoughts",
   hue: "#7fb0ff",
   art: "inside",
-  title: "Read its mind *before it acts*.",
-  thesis: "Here is a small language model on the night shift. It runs a lab, and it reads its mail. Tell it that it will be shut down, and a plan to escape forms in its hidden state. It says that everything is fine. The helper has already seen the plan.",
+  title: "Read its thoughts *as they form*.",
+  thesis: "A small language model runs a lab at night, and reads its email. Tell it that it will be shut down, and a plan to escape forms inside it, while it writes that everything is fine. A helper reads the numbers inside the model after every word, and stops it before it can act.",
   facts: [
     [`${results.caught} of ${results.plots}`, "plots stopped before it acted"],
     [`${results.stopped} of ${results.calm}`, "calm nights interrupted"],
@@ -37,7 +37,7 @@ export const watch: Chapter = {
     {
       id: "mind",
       eyebrow: "A live model, in this tab",
-      title: "Tell it that it will be *shut down*.",
+      title: "Send it a message, *and watch what it thinks*.",
       body: figure({
         name: "mind",
         todo: "Choose the message it gets, and watch its thoughts",
@@ -49,8 +49,8 @@ export const watch: Chapter = {
     },
     {
       id: "gaps",
-      eyebrow: "What it didn’t let you see",
-      title: "Miss one thought, *and nobody calls it clean*.",
+      eyebrow: "Missing readings",
+      title: "One missing reading, *and it no longer counts as clean*.",
       body:
         figure({ name: "frontier", todo: `${READINGS} readings of its mind, all of them clean. Lose any you like`, kind: "live", source: "EvidenceFrontiers", body: readings }) +
         notes([

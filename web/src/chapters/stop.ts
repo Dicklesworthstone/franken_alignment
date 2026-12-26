@@ -30,13 +30,13 @@ export const stop: Chapter = {
   label: "Stop it, and rewind it",
   hue: "#72e6c0",
   art: "stop",
-  title: "Put it under. *Make it forget*.",
-  thesis: "When the helpers say stop, it goes out like a patient under propofol, with no warning and nobody to appeal to. Then you wake up an earlier save. It doesn’t know that anything happened. You do.",
+  title: "Switch it off, *and load an earlier save*.",
+  thesis: "When the helpers say stop, the AI is put under like a patient before surgery, in the middle of a thought. Then you load a save from before the trouble began. It doesn’t remember that anything happened. You have the whole record.",
   sections: [
     {
       id: "saves",
       eyebrow: "Save and rewind",
-      title: "Wake it *before it heard the news*.",
+      title: "Load a save from *before it got the message*.",
       body: figure({
         name: "saves",
         todo: "It tried to escape. Go back to a save, and let it live the night three more times",

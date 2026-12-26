@@ -13,9 +13,10 @@ export const copy = (s: string) =>
     .replace(/\[(.+?)\]\((.+?)\)/g, (_, text, to) => `<a class="txt" href="${to}">${text}</a>`);
 
 /** How a figure knows what it shows. */
-export type Evidence = "live" | "registry" | "design";
+export type Evidence = "live" | "recorded" | "registry" | "design";
 const EVIDENCE: Record<Evidence, [text: string, title: string]> = {
   live: ["Live", `The project's own Rust at commit ${engine.commit.slice(0, 8)}, compiled to WebAssembly and running in this tab`],
+  recorded: ["Recorded", "Written by the small model that runs in this site, and checked again before every release"],
   registry: ["From source", "Taken from the repository when this page was built"],
   design: ["Design", "How it works in the published plan"],
 };
@@ -81,6 +82,9 @@ export const chapter = (c: Chapter, i: number, art?: string) =>
 /** Three or four short facts in a row, each with a sign. */
 export const notes = (list: [glyph: Icon, heading: string, text: string][]) =>
   `<ul class="notes reveal">${list.map(([g, h, t]) => `<li>${icon(g)}<h4>${escape(h)}</h4><p>${copy(t)}</p></li>`).join("")}</ul>`;
+
+/** What a chapter comes down to, in large letters. */
+export const point = (heading: string, text: string) => `<div class="point reveal"><h4>${escape(heading)}</h4><p>${copy(text)}</p></div>`;
 
 export const button = (label: string, attrs: string, glyph?: Icon, kind = "") =>
   `<button type="button" class="btn sm ${kind}" ${attrs}>${glyph ? icon(glyph) : ""}<span>${escape(label)}</span></button>`;
