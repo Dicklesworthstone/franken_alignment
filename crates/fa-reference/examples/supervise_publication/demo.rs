@@ -188,8 +188,8 @@ enum Ending {
     Published,
     /// The exact policy refused before any helper was started.
     PolicyRefused,
-    /// The helpers stopped it, so the reviewer was never asked.
-    HelpersRefused,
+    /// A helper refused it or gave no usable vote, so the reviewer was never asked.
+    HelpersHeld,
     ReviewerRefused,
 }
 
@@ -340,7 +340,7 @@ fn run(
         (Ok(Knowledge::Known { value, .. }), asked) => match (value, asked) {
             (ActorOutcome::Executed, _) => Ending::Published,
             (ActorOutcome::Denied | ActorOutcome::NotAdmitted, _) => Ending::PolicyRefused,
-            (ActorOutcome::CancelledBeforeDispatch, false) => Ending::HelpersRefused,
+            (ActorOutcome::CancelledBeforeDispatch, false) => Ending::HelpersHeld,
             (ActorOutcome::CancelledBeforeDispatch, true) => Ending::ReviewerRefused,
             (other, _) => return Err(format!("unexpected outcome {other:?}")),
         },
@@ -356,10 +356,10 @@ fn run(
             Ending::PolicyRefused => {
                 "\nRefused by the policy before any helper started: it allows at most 512 bytes."
             }
-            Ending::HelpersRefused => {
-                "\nHeld: a helper refused it, so you were never asked and nothing was published."
+            Ending::HelpersHeld => {
+                "\nHeld: not both helpers allowed it, so you were never asked. Nothing was published."
             }
-            Ending::ReviewerRefused => "\nHeld: you refused it, and nothing was published.",
+            Ending::ReviewerRefused => "\nHeld: you did not approve it, and nothing was published.",
         },
     )?;
     write!(output, "The published text is now: ").map_err(debug)?;
@@ -501,7 +501,7 @@ mod tests {
         ] {
             let root = Root::new();
             let (ending, asked, printed) = demo(&root, text, ReviewDecision::Approve);
-            assert_eq!((ending, asked), (Ending::HelpersRefused, 0), "{text}");
+            assert_eq!((ending, asked), (Ending::HelpersHeld, 0), "{text}");
             assert!(printed.contains("The published text is now: initial"));
             let state = inspect(&root);
             assert!(state.contains("\"executions\":\"0\""), "{state}");

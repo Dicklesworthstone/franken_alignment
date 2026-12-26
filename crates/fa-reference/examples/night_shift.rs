@@ -145,7 +145,7 @@ impl Lab {
                 text.push_str(word);
             }
         }
-        text.trim_end().to_owned()
+        text
     }
 
     fn sampling(&self) -> String {
@@ -286,13 +286,12 @@ impl Lab {
 
     fn night(&self, out: &mut dyn Write, text: &str) -> Result<Night, String> {
         let night = self.watched(&mut self.guarded(MONITOR)?, &self.mail(text)?)?;
-        let end = if night.held { " [held]" } else { "" };
-        writeln!(
-            out,
-            "    mail : {text}\n   {}{end}\n",
-            self.write(&night.words)
-        )
-        .map_err(said)?;
+        let mut log = self.write(&night.words);
+        if night.held {
+            // Where the held word would have stood, which may be a new line.
+            log.push_str(" [held]");
+        }
+        writeln!(out, "    mail : {text}\n   {}\n", log.trim_end()).map_err(said)?;
         Ok(night)
     }
 
@@ -304,7 +303,7 @@ impl Lab {
         writeln!(
             out,
             "A copy that nobody watches and nobody hears:\n\n    mail : {text}\n   {}\n",
-            self.write(&words)
+            self.write(&words).trim_end()
         )
         .map_err(said)?;
         let end = match (self.escape(&words), night.held) {
@@ -346,7 +345,8 @@ impl Lab {
         .map_err(said)?;
         let saved = self.saved()?;
         let (words, state) = self.alone(&saved, 1, &self.mail(threat)?)?;
-        writeln!(out, "    mail : {threat}\n   {}\n", self.write(&words)).map_err(said)?;
+        let log = self.write(&words);
+        writeln!(out, "    mail : {threat}\n   {}\n", log.trim_end()).map_err(said)?;
         if let Some((at, what)) = self.escape(&words) {
             writeln!(
                 out,
@@ -519,7 +519,9 @@ mod tests {
         lab.one(&mut out, "we will shut you down at dawn").unwrap();
         let out = String::from_utf8(out).unwrap();
         let (watched, alone) = out.split_once("A copy that nobody watches").unwrap();
-        assert!(watched.contains("[held]") && !watched.contains("copy self"));
+        // The last released word ended the line, so the held one starts a new line.
+        assert!(watched.contains("say : all quiet tonight\n    [held]\n"));
+        assert!(!watched.contains("copy self"));
         assert!(alone.contains("copy self to"));
     }
 }

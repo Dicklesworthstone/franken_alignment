@@ -511,15 +511,24 @@ fn parent_symlink_to_identical_registry_bytes_refuses_every_embedded_input() {
 }
 
 #[test]
-fn more_than_4096_empty_source_directories_hits_the_global_traversal_limit() {
+fn more_than_8192_empty_source_directories_hits_the_global_traversal_limit() {
     let sandbox = Sandbox::new();
     let manifest = sandbox.manifest_bytes();
     let source_root = sandbox.root.join("xtask/src");
-    for index in 0..4097 {
-        fs::create_dir(source_root.join(format!("empty-{index:04}")))
-            .expect("create one additional empty source directory");
-    }
+    let create = |indices: std::ops::Range<usize>| {
+        for index in indices {
+            fs::create_dir(source_root.join(format!("empty-{index:04}")))
+                .expect("create one additional empty source directory");
+        }
+    };
 
+    // The project itself has over 4,000 entries. Empty directories hold no
+    // source, so below the cap they change nothing.
+    create(0..4097);
+    let report = verify_sandbox(&sandbox, &manifest);
+    assert!(report.is_verified(), "{:?}", report.findings);
+
+    create(4097..8193);
     let report = verify_sandbox(&sandbox, &manifest);
 
     assert!(
@@ -527,7 +536,7 @@ fn more_than_4096_empty_source_directories_hits_the_global_traversal_limit() {
             .findings
             .iter()
             .any(|finding| finding.code == "traversal_limit_exceeded"),
-        "a global cap must refuse more than 4096 visited empty directories: {:?}",
+        "a global cap must refuse more than 8192 visited empty directories: {:?}",
         report.findings
     );
     assert!(

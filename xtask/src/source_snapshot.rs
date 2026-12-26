@@ -87,10 +87,13 @@ pub const EMBEDDED_INPUTS: [&str; 7] = [
 
 // Hard ceilings. A caller cannot raise a bound past these, so a mistaken or
 // hostile `Limits` cannot turn traversal or manifest parsing unbounded.
-const MAX_FILES_CEILING: usize = 4096;
+const MAX_FILES_CEILING: usize = 8192;
 const MAX_DEPTH_CEILING: usize = 16;
 const MAX_MANIFEST_BYTES_CEILING: usize = 4 * 1024 * 1024;
-const MAX_VISITED_ENTRIES: usize = 4096;
+const MAX_VISITED_ENTRIES: usize = 8192;
+/// Files given to the hashing tool at once. macOS allows 1 MiB of arguments, and one
+/// command line naming every file would exceed that before the file ceiling.
+const MAX_HASH_BATCH: usize = 2048;
 
 /// Bounds on traversal and manifest size.
 ///
@@ -109,8 +112,8 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Limits {
-            // The reviewed closure now exceeds 2,048 files. Use the existing
-            // finite file ceiling; byte, depth and traversal bounds are unchanged.
+            // The reviewed closure exceeds 3,000 files, in over 4,000 directory
+            // entries. Use the finite file ceiling.
             max_files: MAX_FILES_CEILING,
             max_depth: 16,
             max_manifest_bytes: 2 * 1024 * 1024,
@@ -1169,12 +1172,11 @@ pub fn verify(root: &Path, manifest: &Manifest, limits: Limits) -> Result<Report
             )),
             Some(tool) => {
                 // One manifest is never hashed by two different tools. The
-                // common path uses one additional process for the entire tail.
-                // If that aggregate invocation refuses, rerun the tail one file
-                // at a time with the SAME pinned tool. This costs more only on a
-                // failing run and preserves the old per-file causal diagnostics.
-                let tail = &to_hash[1..];
-                if !tail.is_empty() {
+                // common path uses one additional process for each batch. If
+                // one refuses, rerun that batch one file at a time with the
+                // SAME pinned tool. This costs more only on a failing run and
+                // preserves the old per-file causal diagnostics.
+                for tail in to_hash[1..].chunks(MAX_HASH_BATCH) {
                     match hash_many(tool, &root, tail) {
                         Ok(rows) => {
                             for (relative, digest) in rows {
@@ -1266,7 +1268,7 @@ mod tests {
         assert_eq!(
             Limits::default(),
             Limits {
-                max_files: 4096,
+                max_files: 8192,
                 max_depth: 16,
                 max_manifest_bytes: 2 * 1024 * 1024,
             },
@@ -1368,7 +1370,7 @@ mod tests {
         ] {
             let error = parse_manifest(&excess, limits)
                 .expect_err("neither the default nor an oversized caller bound may exceed the cap");
-            assert_eq!(error, "manifest names 4097 files, over the limit of 4096");
+            assert_eq!(error, "manifest names 8193 files, over the limit of 8192");
         }
     }
 

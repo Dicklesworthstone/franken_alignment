@@ -8,6 +8,8 @@ the source inventory and all document checks passed, then formatting, `cargo che
 and Clippy with warnings denied. It stopped while building the tests, when it had
 written 8.4 GB and reached the worker's disk limit. **The complete check has not
 passed.** `dabbc3e4` makes the test programs smaller; that run is waiting for a worker.
+Since then the check admits 8,192 source files and directory entries instead of 4,096
+(the project has 4,030 entries). That change has not been compiled or run yet.
 
 Tests that ran on Linux, all remotely:
 

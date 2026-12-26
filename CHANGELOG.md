@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-26 · Room for more source files in the official check
+
+Let the official check take up to 8,192 source files and 8,192 directory entries,
+twice as many as before. The project had 4,030 entries of the 4,096 allowed. Nothing
+else about the source inventory changes: every file must still be listed with its
+exact digest, and no other file may be there. The files are now hashed 2,048 at a
+time, because a command line naming all of them could exceed what macOS allows.
+
+Correct what `supervise_publication demo` says about a message that was held. It no
+longer claims that a helper refused when one only failed to vote in time.
+
 ## 2026-12-25 · Type a Tower request, and compile the whole workspace again
 
 Add `supervise_publication fa VERB ADDRESS [--NAME VALUE]...`. The words become an
