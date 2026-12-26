@@ -1,5 +1,32 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-26 · Linux compiles without a warning; the official check still lacks its test step
+
+`xtask -- check` ran on Linux at `17d6b726` with the compiler it requires,
+`nightly-2026-09-08` (cea272fa3). Identity, dependency admission, the 3,163 files of
+the source inventory and all document checks passed, then formatting, `cargo check`
+and Clippy with warnings denied. It stopped while building the tests, when it had
+written 8.4 GB and reached the worker's disk limit. **The complete check has not
+passed.** `dabbc3e4` makes the test programs smaller; that run is waiting for a worker.
+
+Tests that ran on Linux, all remotely:
+
+| What | Commit | Passed | Failed |
+|---|---|---|---|
+| `fa-reference` library | `6b5c0988` | 3,061 | 0 |
+| `night_shift` example | `6b5c0988` | 6 | 0 |
+| 29 `fa-reference` integration files | `f10e543f` | 376 | 4 |
+
+The four failing tests expected something other than the documented rules. They are
+corrected in `dabbc3e4` and have not been rerun. Two product faults came out of these
+runs and are fixed: a held message that a decoder had generated could never get its
+second review, and neither could a review round reserved under a policy that reads a
+recorded fact.
+
+Not run to the end on Linux: the other integration files, the tests of the remaining
+examples (`supervise_publication` above all) and the current `xtask` tests. The two
+example commands have not been run by hand in their present wording.
+
 ## 2026-12-25 · The workspace compiles again; tests are being run
 
 `cargo check --locked --workspace --all-targets` finishes without errors for
