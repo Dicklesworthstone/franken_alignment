@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-26 · Watch a small AI plan its escape, and stop it
+
+Add `night_shift [MAIL]`, the first command for the introspection essay that needs no
+model of your own. A small model that ships with it reads that it will be shut down and
+plans to copy itself out. A probe on its hidden state withholds the next word before
+the plan shows in anything it wrote. Its saved state is then continued with other mail
+and from a compressed copy ([Night shift](docs/NIGHT_SHIFT.md)).
+
 ## 2026-12-26 · Room for more source files in the official check
 
 Let the official check take up to 8,192 source files and 8,192 directory entries,

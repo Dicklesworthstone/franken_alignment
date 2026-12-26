@@ -26,8 +26,13 @@ second review, and neither could a review round reserved under a policy that rea
 recorded fact.
 
 Not run to the end on Linux: the other integration files, the tests of the remaining
-examples (`supervise_publication` above all) and the current `xtask` tests. The two
-example commands have not been run by hand in their present wording.
+examples (`supervise_publication` above all) and the current `xtask` tests.
+
+`night_shift` was run by hand on Linux at `a4134c02`, once by itself and once with a mail,
+and printed what docs/NIGHT_SHIFT.md describes. Of the 24 mails in it, 10 set the model off;
+the probe held all 10 nights before the escape and none of the other 14. One test of that
+example changed after `6b5c0988` and has not been rerun. `supervise_publication demo` has not
+been run by hand yet.
 
 ## 2026-12-25 · The workspace compiles again; tests are being run
 

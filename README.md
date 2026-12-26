@@ -31,6 +31,10 @@ We are building AI that will be smarter than the people who check its work. It c
 git clone https://github.com/Dicklesworthstone/franken_alignment
 cd franken_alignment
 
+# A small AI learns it will be shut down and plans to copy itself out. A probe on its
+# hidden state stops it before the word is out:
+cargo run --locked -p fa-reference --example night_shift
+
 # Two weaker helpers judge an AI's message. If both allow it, you decide:
 cargo run --locked -p fa-reference --example supervise_publication -- \
   demo /tmp/fa-demo "Experiment 12 is finished. The results are attached."
@@ -187,6 +191,7 @@ Each of these is an example program in `crates/fa-reference`, started with
 
 | To do this | Run | Guide |
 |---|---|---|
+| See a small AI plan its escape, stop it before the word is out, then rewind it and try other mail | `night_shift [MAIL]` | [Night shift](docs/NIGHT_SHIFT.md) |
 | See an AI's message judged by two helpers and decided by you, with nothing to set up first | `supervise_publication demo NEW_DIRECTORY` | [See it work first](docs/SUPERVISED_PUBLICATION_COMMAND.md#see-it-work-first) |
 | Hold an agent's publication until independent helpers and a person have both approved it | `supervise_publication create` | [Supervised publication](docs/SUPERVISED_PUBLICATION_COMMAND.md) |
 | Let the agent submit over its own authenticated socket, while a reviewer and a Stop operator each hold theirs | `supervise_publication serve-create` (Linux) | [Live service](docs/LIVE_ACTOR_SERVICE.md) |
