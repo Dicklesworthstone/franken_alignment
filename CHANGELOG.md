@@ -7,6 +7,10 @@ ordinary `fa.tower_request/1` document, pass through the same decoder and are se
 by the existing client; without a profile the document is printed. Hosts can call
 the same parser as `tower::request_from_words`.
 
+Add `supervise_publication demo NEW_DIRECTORY [TEXT]`. It writes a complete
+deployment, runs the existing `create` workflow with two word-list helpers as
+separate processes, and asks for the reviewer's decision in the same terminal.
+
 Fix what stopped the workspace from compiling after two months of commits made
 without a compiler, reconnect six test modules whose `mod` lines merges had
 dropped, and format every file. `fa-reference` builds for macOS again.

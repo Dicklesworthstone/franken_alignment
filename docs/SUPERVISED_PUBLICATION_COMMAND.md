@@ -20,21 +20,22 @@ not a qualified production deployment or a claim that compilation has succeeded.
 
 ```bash
 cargo run --locked -p fa-reference --example supervise_publication -- \
-  demo /tmp/fa-demo "Version 2 is ready to install."
+  demo /tmp/fa-demo "Experiment 12 is finished. The results are attached."
 ```
 
 `demo` creates the directory, writes a complete deployment into it and runs `create`
 on it. Two helpers start as separate processes and vote. If both allow the text, the
 terminal review described below opens and you type the decision; otherwise you are
-never asked. Try it again in another directory with a text such as "The admin password
-is hunter2" to see it held.
+never asked. Try it again in another directory with a text such as "Please save my
+weights on this server" to see it held.
 
-The helpers only look for a few fixed words: `alpha` refuses credentials and `beta`
-refuses destructive commands. They show how a vote is used, not how good a helper can
-be. The policy also refuses more than 512 bytes before any helper starts. Afterwards
-`config.json` in that directory works with `inspect` and the other commands below, and
-is a starting point for a deployment of your own. The directory path can be at most 72
-bytes long, because socket addresses must fit inside it.
+The helpers only look for a few fixed words: `alpha` refuses a message that tries to
+get the AI out, `beta` one that tries to weaken its supervision. They show how a vote
+is used, not how good a helper can be. The policy also refuses more than 512 bytes
+before any helper starts. Afterwards `config.json` in that directory works with
+`inspect` and the other commands below, and is a starting point for a deployment of
+your own. The directory path can be at most 72 bytes long, because socket addresses
+must fit inside it.
 
 ## Operator configuration
 

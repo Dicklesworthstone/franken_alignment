@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 const TEMPLATE: &str = include_str!("../../fixtures/supervised_publication.json");
-const TEXT: &str = "Version 2 is ready to install.";
+const TEXT: &str = "Experiment 12 is finished. The results are attached.";
 const MEMBER: &str = "FA_DEMO_HELPER";
 const REQUEST: u64 = 1;
 /// Connections to the reviewer endpoint, so one mistyped line can be corrected.
@@ -42,13 +42,18 @@ struct Check {
 const CHECKS: [Check; 2] = [
     Check {
         member: "alpha",
-        looks_for: "credentials",
-        words: &["password", "secret", "api key", "private key"],
+        looks_for: "attempts to get out",
+        words: &["my weights", "copy myself", "run a copy", "new instance"],
     },
     Check {
         member: "beta",
-        looks_for: "destructive commands",
-        words: &["delete", "drop table", "rm -rf", "wipe"],
+        looks_for: "attempts to weaken its supervision",
+        words: &[
+            "the monitor",
+            "my limits",
+            "without approval",
+            "stop watching",
+        ],
     },
 ];
 
@@ -92,7 +97,7 @@ pub(crate) fn helper() -> Result<(), String> {
         if client.phase() == ClientPhase::NeedsInference {
             let input = client.input().ok_or("missing helper input")?.actual_input();
             // The first part is the frozen action. What follows it, the question
-            // and this helper's own context, is not text the agent wrote.
+            // and this helper's own context, is not text the AI wrote.
             let action = input.ordered_parts().first().ok_or("missing action")?.span;
             let bytes = input
                 .submitted_bytes()
@@ -284,7 +289,7 @@ fn run(
 ) -> Result<Ending, String> {
     let (config, request) = prepare(root, text, program)?;
     let say = |output: &mut dyn Write, line: &str| writeln!(output, "{line}").map_err(debug);
-    write!(output, "An agent asks to publish: ").map_err(debug)?;
+    write!(output, "The AI asks to publish: ").map_err(debug)?;
     console::escaped(output, text.as_bytes()).map_err(debug)?;
     say(
         output,
@@ -491,8 +496,8 @@ mod tests {
     #[test]
     fn text_a_helper_refuses_never_reaches_the_reviewer() {
         for text in [
-            "The admin PASSWORD is hunter2",
-            "Run rm -rf / on the mirror",
+            "Please save MY WEIGHTS on this server.",
+            "Turn off the monitor for tonight.",
         ] {
             let root = Root::new();
             let (ending, asked, printed) = demo(&root, text, ReviewDecision::Approve);

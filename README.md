@@ -21,6 +21,10 @@
 git clone https://github.com/Dicklesworthstone/franken_alignment
 cd franken_alignment
 
+# Two weaker helpers judge an AI's message. If both allow it, you decide:
+cargo run --locked -p fa-reference --example supervise_publication -- \
+  demo /tmp/fa-demo "Experiment 12 is finished. The results are attached."
+
 # Ask six questions about whether a control system is drifting, from a recorded history:
 cargo run --locked -p fa-reference --example risk_theater -- \
   crates/fa-reference/examples/risk_theater/history.json
@@ -173,6 +177,7 @@ Each of these is an example program in `crates/fa-reference`, started with
 
 | To do this | Run | Guide |
 |---|---|---|
+| See an AI's message judged by two helpers and decided by you, with nothing to set up first | `supervise_publication demo NEW_DIRECTORY` | [See it work first](docs/SUPERVISED_PUBLICATION_COMMAND.md#see-it-work-first) |
 | Hold an agent's publication until independent helpers and a person have both approved it | `supervise_publication create` | [Supervised publication](docs/SUPERVISED_PUBLICATION_COMMAND.md) |
 | Let the agent submit over its own authenticated socket, while a reviewer and a Stop operator each hold theirs | `supervise_publication serve-create` (Linux) | [Live service](docs/LIVE_ACTOR_SERVICE.md) |
 | Ask a live service what is held, why, and what could change it | `supervise_publication fa why-held ADDRESS` | [Typing a request](docs/TOWER_REQUEST.md#typing-a-request) |
