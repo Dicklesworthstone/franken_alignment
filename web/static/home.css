@@ -322,7 +322,7 @@ small {
   .opener .art {
     position: relative;
     width: min(100%, 30rem);
-    margin: 1.4rem auto -2.6rem;
+    margin: 1.4rem auto -1.1rem;
     aspect-ratio: 11 / 8.4;
   }
   .opener.plain .wrap {

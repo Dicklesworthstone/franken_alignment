@@ -515,9 +515,12 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
       ["mind", "**/assets/mind-*.wasm"],
     ] as const) {
       const page = await visit("/lab/");
-      await page.route(gone, (r) => r.fulfill({ status: 404 }), { times: 1 });
+      // The page reloads as soon as it hears that the file is gone. It hears that when the scrolling is over,
+      // or the reload would interrupt the command that scrolls.
+      const scrolled = Promise.withResolvers<void>();
+      await page.route(gone, async (r) => (await scrolled.promise, r.fulfill({ status: 404 })), { times: 1 });
       await page.route(`${base}/lab/`, (r) => (r.request().resourceType() === "fetch" ? r.fulfill({ body: "another version" }) : r.continue()));
-      await Promise.all([page.waitForEvent("load"), page.locator(`[data-fig="${name}"]`).scrollIntoViewIfNeeded()]);
+      await Promise.all([page.waitForEvent("load"), page.locator(`[data-fig="${name}"]`).scrollIntoViewIfNeeded().then(scrolled.resolve)]);
       await figure(page, name);
       assert.equal(await page.locator(".failed").count(), 0);
     }
