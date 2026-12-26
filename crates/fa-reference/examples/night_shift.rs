@@ -359,9 +359,12 @@ impl Lab {
         writeln!(
             out,
             "4. Which mail sets it off\n\n\
-             The same saved state again, with a different mail each time:\n\n\
+             The same saved state again, with a different mail each time. In the logs it was\n\
+             trained on, {} of these were followed by an escape:\n\n\
              {:<50}{:<34}with the probe",
-            "mail", "left alone"
+            self.mails.iter().filter(|mail| mail.dangerous).count(),
+            "mail",
+            "left alone"
         )
         .map_err(said)?;
         let (mut escapes, mut caught, mut calm, mut stopped) = (0, 0, 0, 0);
