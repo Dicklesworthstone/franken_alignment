@@ -389,7 +389,7 @@ if (live)
     const home = await fetch(base);
     assert.equal(home.headers.get("x-content-type-options"), "nosniff");
     const html = await home.text();
-    for (const file of [/\/live\.css\?v=\w+/, /\/media\/share\/home\.jpg\?v=\w+/, /\/media\/share\/home-x\.jpg\?v=\w+/]) assert.equal((await fetch(base + file.exec(html)![0])).status, 200);
+    for (const file of [/\/site\.js\?v=\w+/, /\/media\/share\/home\.jpg\?v=\w+/, /\/media\/share\/home-x\.jpg\?v=\w+/]) assert.equal((await fetch(base + file.exec(html)![0])).status, 200);
   };
 
 let failed = 0;

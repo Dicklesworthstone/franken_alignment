@@ -26,6 +26,20 @@ function asset(file: string) {
   return versions.get(file)!;
 }
 
+/* ---------- Styles ---------- */
+/** A stylesheet without its comments and spare white space. Quoted text stays as it is, and so do the spaces that mean something. */
+const tight = (css: string) =>
+  css
+    .replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*[\s\S]*?\*\/|\s+/g, (_, text) => text ?? " ")
+    .replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\s*([{};,])\s*|(:) /g, (_, text, mark, colon) => text ?? mark ?? colon)
+    .replaceAll(";}", "}")
+    .trim();
+/**
+ * A page's styles, inside the page: the first paint then needs nothing but the page itself. It costs a repeat visit
+ * nothing, because the browser asks for the page every time and is told that it has not changed.
+ */
+const style = (...names: string[]) => `<style>${names.map((name) => tight(readFileSync(join(root, "static", `${name}.css`), "utf8"))).join("")}</style>`;
+
 /* ---------- Scripts ---------- */
 /** Bundles one script into /assets/ and gives its address. */
 async function bundle(entry: string, plugins: BunPlugin[] = []) {
@@ -95,8 +109,8 @@ function still(name: string) {
 // Somebody who starts at the top gets the opening first and the chapters after it (client/home.ts). Everybody else
 // lands somewhere in the middle, and needs the real heights of what is above.
 const js = `<script>{const c=document.documentElement.classList;c.add("js");if(!location.hash&&performance.getEntriesByType("navigation")[0]?.type==="navigate")c.add("quick")}</script>`;
-const styles = ["home", "figures", "live"].map((name) => `<link rel="stylesheet" href="${asset(`/${name}.css`)}">`).join("");
-const scripts = `${js}${styles}<link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`;
+const styles = style("site", "home", "figures", "live");
+const scripts = `${styles}${js}<link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`;
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));
 page({ path: "/", share: share("home"), title: "FrankenAlignment · Keep control of an AI smarter than you", body: home(still), nav: homeNav, head: scripts });
 page({
@@ -111,7 +125,7 @@ page({
 emit("404.html", shell({ path: "/404/", share: share("home"), title: "Page not found", body: missing, head: styles, solid: true, version: asset }));
 
 /* ---------- Files ---------- */
-cpSync(join(root, "static"), out, { recursive: true });
+cpSync(join(root, "static"), out, { recursive: true, filter: (file) => extname(file) !== ".css" });
 cpSync(join(root, "media"), join(out, "media"), { recursive: true });
 for (const [font, pkg, file] of [
   ["inter-latin", "inter", "inter-latin-opsz-normal"],
