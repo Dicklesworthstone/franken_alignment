@@ -57,6 +57,7 @@ function start(canvas: HTMLCanvasElement, rich: boolean, say: (news: News) => vo
   };
   async function here(on: HTMLCanvasElement) {
     post = undefined;
+    if (!document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true })) return;
     const { play } = await import("../scene/play");
     // Without WebGL the still picture stays, and the orders below it work all the same.
     own = play(on, rich, reduced, (news) => "failed" in news || say(news));

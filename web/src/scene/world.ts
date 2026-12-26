@@ -62,7 +62,8 @@ const FATE: Record<"way" | "ok" | "bad" | "held" | "unknown", string> = { way: H
 const breathe = () => new Promise<void>((go) => setTimeout(go));
 
 export async function world(canvas: HTMLCanvasElement | OffscreenCanvas, rich: boolean) {
-  const renderer = new WebGLRenderer({ canvas, antialias: !rich, powerPreference: "high-performance" });
+  // Without a graphics card the scene would take the whole processor and hold up the page. The still picture stays there.
+  const renderer = new WebGLRenderer({ canvas, antialias: !rich, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   renderer.toneMapping = ACESFilmicToneMapping;
   const scene = new Scene();
   scene.background = new Color("#000");
