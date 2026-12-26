@@ -8,7 +8,7 @@ use super::*;
 use crate::workflow::control::socket_path;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::PeerCredentials;
 use fa_reference::action::consequence::oversight::learned_host::HostedLearnedInspection;
-use std::{collections::BTreeMap, io::Read, os::unix::net::UnixStream, path::Path};
+use std::{collections::BTreeMap, os::unix::net::UnixStream, path::Path};
 
 struct Case {
     root: Root,
@@ -245,8 +245,7 @@ fn authenticated_connection_alone_at_every_live_cut_cannot_acknowledge_stop() {
             assert_eq!(files(&case.config.store), original);
             assert_eq!(events(&case), total);
             let mut client = client.unwrap();
-            client.set_nonblocking(true).unwrap();
-            assert_eq!(client.read(&mut [0; 1]).unwrap(), 0);
+            crate::test_sockets::assert_closed(&mut client);
             // The failed original session remains terminal. Retrying this
             // Control cannot renew its budget or start an ordinary live fence.
             let mut retry_calls = 0;
@@ -310,8 +309,7 @@ fn rejected_process_credentials_cannot_cancel_live_replay_or_receive_protocol_by
         )
         .unwrap();
         assert_eq!(calls, total + 2);
-        client.set_nonblocking(true).unwrap();
-        assert_eq!(client.read(&mut [0; 1]).unwrap(), 0);
+        crate::test_sockets::assert_closed(&mut client);
         assert!(!control.pending_peer().unwrap());
         recovered(&case, &host, observer.is_some(), total);
         assert_ne!(
@@ -371,8 +369,7 @@ fn continuation_entry_uses_live_recovery_before_request_checks_or_a_fence() {
             assert_eq!(files(&store), original);
             assert!(!socket.exists());
             if let Some(mut client) = client {
-                client.set_nonblocking(true).unwrap();
-                assert_eq!(client.read(&mut [0; 1]).unwrap(), 0);
+                crate::test_sockets::assert_closed(&mut client);
             }
             // The real command returned before constructing any owner/roles;
             // its aborted cursor and stop socket released their original locks.

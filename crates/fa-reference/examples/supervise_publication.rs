@@ -61,6 +61,9 @@ mod situation;
 #[path = "supervise_publication/test_directory.rs"]
 mod test_directory;
 #[cfg(all(test, unix))]
+#[path = "supervise_publication/test_sockets.rs"]
+mod test_sockets;
+#[cfg(all(test, unix))]
 #[path = "supervise_publication/tests.rs"]
 mod tests;
 #[cfg(unix)]

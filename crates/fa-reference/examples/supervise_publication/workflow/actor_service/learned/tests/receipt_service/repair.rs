@@ -286,7 +286,7 @@ fn receipt_service_repair_retains_the_existing_cut_before_deadline_or_rejected_p
         assert!(error.contains("no effect retry was sent"), "{error}");
         if peer_failure {
             assert!(error.contains("CredentialsRejected"), "{error}");
-            assert_eq!(peer.as_mut().unwrap().read(&mut [0; 1]).unwrap(), 0);
+            crate::test_sockets::assert_closed(peer.as_mut().unwrap());
         } else {
             assert!(error.contains("startup deadline reached"), "{error}");
         }

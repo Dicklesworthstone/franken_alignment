@@ -24,7 +24,7 @@ use fa_reference::action::consequence::delivery::persistent::{
     },
 };
 use std::{
-    io::{Cursor, Write},
+    io::{Cursor, Read, Write},
     path::PathBuf,
     thread::{self, JoinHandle},
 };

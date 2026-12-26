@@ -23,7 +23,6 @@ use fa_reference::{Snapshot, action::ActionState};
 use std::{
     collections::BTreeMap,
     fs,
-    io::Read,
     os::unix::{fs::DirBuilderExt, net::UnixStream},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -510,8 +509,7 @@ fn cache_opt_in_does_not_bypass_server_side_peer_authentication() {
     let before = fixture.files();
     let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
     service.checkpoint(&fixture.driver, ElapsedTick(1_000));
-    socket.set_nonblocking(true).unwrap();
-    assert_eq!(socket.read(&mut [0; 1]).unwrap(), 0);
+    crate::test_sockets::assert_closed(&mut socket);
     assert_eq!(service.frames, 0);
     assert_eq!(service.candidates, 1);
     assert_eq!(

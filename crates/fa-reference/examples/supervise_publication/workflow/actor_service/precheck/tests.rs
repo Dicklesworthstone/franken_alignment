@@ -601,8 +601,7 @@ fn wrong_peer_candidates_spend_only_the_original_connection_cap() {
         for candidate in 1..=2 {
             let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
             service.checkpoint(&fixture.driver, ElapsedTick(1_000));
-            socket.set_nonblocking(true).unwrap();
-            assert_eq!(socket.read(&mut [0_u8; 1]).unwrap(), 0);
+            crate::test_sockets::assert_closed(&mut socket);
             assert_eq!(service.candidates, candidate);
             if candidate == 1 {
                 assert_eq!(

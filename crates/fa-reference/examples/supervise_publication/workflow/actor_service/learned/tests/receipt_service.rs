@@ -23,7 +23,6 @@ use fa_reference::action::consequence::oversight::{
 use std::{
     cell::Cell,
     collections::BTreeMap,
-    io::Read,
     os::unix::net::UnixStream,
     path::{Path, PathBuf},
 };
@@ -682,7 +681,7 @@ fn rejected_kernel_credentials_return_no_receipt_and_consume_the_original_candid
         },
     );
     assert!(result.is_err());
-    assert_eq!(peer.as_mut().unwrap().read(&mut [0; 1]).unwrap(), 0);
+    crate::test_sockets::assert_closed(peer.as_mut().unwrap());
     assert_eq!(case.files(), before);
     assert!(!case.actor.socket.exists());
 }

@@ -15,39 +15,45 @@ command. Not covered: the other five risk-theater queries, whose records this jo
 does not hold, and any live request. The live `findings` request still reports all six
 as unknown.
 
-## 2026-12-26 · Linux compiles without a warning; the official check still lacks its test step
+## 2026-12-26 · The official check reaches its tests, and one of 5,739 fails
 
-`xtask -- check` ran on Linux at `17d6b726` with the compiler it requires,
+`xtask -- check` ran on Linux at `a4134c02` with the compiler it requires,
 `nightly-2026-09-08` (cea272fa3). Identity, dependency admission, the 3,163 files of
 the source inventory and all document checks passed, then formatting, `cargo check`
-and Clippy with warnings denied. It stopped while building the tests, when it had
-written 8.4 GB and reached the worker's disk limit. **The complete check has not
-passed.** `dabbc3e4` makes the test programs smaller; that run is waiting for a worker.
-Since then the check admits 8,192 source files and directory entries instead of 4,096
-(the project has 4,030 entries). That change has not been compiled or run yet.
+and Clippy with warnings denied. Its test step stops at the first program that fails.
+5,738 tests passed: those of `fa-journal`, the `fa-reference` library, and 311 of the 475
+`fa-reference` integration files. One failed in the next file, `learned_worker_review`.
+**The complete check has not passed.** Not reached: the other 163 integration files,
+the examples, the `xtask` tests and the documentation tests.
 
-Tests that ran on Linux, all remotely:
+The same test passed in two other Linux runs. It asked once, without waiting, whether a
+socket had been closed, while another test of that program was starting child processes.
+A new child briefly holds copies of all open sockets, so a closed one can still look
+open. The test now waits up to five seconds for the close and still refuses any byte.
+Nine places in the tests of `supervise_publication` asked the same way and are changed
+as well. None of these changes has been compiled or run yet.
+
+Other tests that ran on Linux, all remotely:
 
 | What | Commit | Passed | Failed |
 |---|---|---|---|
-| `fa-reference` library | `6b5c0988` | 3,061 | 0 |
-| `night_shift` example | `6b5c0988` | 6 | 0 |
-| 29 `fa-reference` integration files | `f10e543f` | 376 | 4 |
+| all 475 `fa-reference` integration files there were | Dec 25 | all but 29 files | in 29 files |
+| those 29 files, corrected | `f10e543f` | 376 | 4 |
+| the four files with those failures, corrected again | `74bad07f` | 47 | 0 |
+| `night_shift` example | `74bad07f` | 6 | 0 |
 
-The four failing tests expected something other than the documented rules. They are
-corrected in `dabbc3e4` and have not been rerun. Two product faults came out of these
-runs and are fixed: a held message that a decoder had generated could never get its
-second review, and neither could a review round reserved under a policy that reads a
-recorded fact.
+The four failing tests expected something other than the documented rules. Two product
+faults came out of these runs and are fixed: a held message that a decoder had generated
+could never get its second review, and neither could a review round reserved under a
+policy that reads a recorded fact.
 
-Not run to the end on Linux: the other integration files, the tests of the remaining
-examples (`supervise_publication` above all) and the current `xtask` tests.
+Not run to the end on Linux: the tests of the remaining examples, `supervise_publication`
+above all, and the current `xtask` tests.
 
-`night_shift` was run by hand on Linux at `a4134c02`, once by itself and once with a mail,
-and printed what docs/NIGHT_SHIFT.md describes. Of the 24 mails in it, 10 set the model off;
-the probe held all 10 nights before the escape and none of the other 14. One test of that
-example changed after `6b5c0988` and has not been rerun. `supervise_publication demo` has not
-been run by hand yet.
+`night_shift` was also run by hand on Linux at `a4134c02`, once by itself and once with a
+mail, and printed what docs/NIGHT_SHIFT.md describes. Of the 24 mails in it, 10 set the
+model off; the probe held all 10 nights before the escape and none of the other 14.
+`supervise_publication demo` has not been run by hand yet.
 
 ## 2026-12-25 · The workspace compiles again; tests are being run
 

@@ -435,7 +435,6 @@ fn startup_deadline_before_open_and_after_fence_are_not_conflated() {
 
 #[test]
 fn rejected_kernel_credentials_consume_quota_without_returning_request_data() {
-    use std::io::Read;
     let root = directory();
     let (h, p) = authorized(&root, 3);
     let mut a = actor(&root, fixture::profile().delivery.scope);
@@ -465,7 +464,7 @@ fn rejected_kernel_credentials_consume_quota_without_returning_request_data() {
         },
     );
     assert!(result.is_err());
-    assert_eq!(peer.as_mut().unwrap().read(&mut [0; 1]).unwrap(), 0);
+    crate::test_sockets::assert_closed(peer.as_mut().unwrap());
     assert_eq!(fs::read(root.store().join("delivery.bin")).unwrap(), before);
     // Matching credential positive controls use the same executed request above.
     assert_eq!(p.payload, b"recovery");

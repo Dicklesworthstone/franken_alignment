@@ -167,8 +167,21 @@ fn source_loss_is_checked_before_first_wire_byte_while_stale_calls_leave_transpo
         driver.review().status(),
         LearnedWorkerStatus::Failed(Error::Stale)
     );
+    // Another test here starts child processes, and a new child holds a copy of
+    // every open socket until it execs. Wait for the close; a byte still fails.
+    let deadline = Instant::now() + Duration::from_secs(5);
     for reader in &mut readers {
-        assert_eq!(reader.read(&mut byte).unwrap(), 0);
+        let read = loop {
+            match reader.read(&mut byte) {
+                Err(error)
+                    if error.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+                {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                result => break result.unwrap(),
+            }
+        };
+        assert_eq!(read, 0);
     }
     assert_eq!(endpoint.execution_count(), 0);
 }
