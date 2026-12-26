@@ -82,7 +82,9 @@ pub(super) enum Transition {
 pub(super) struct Machine {
     // Available only until the FIRST accepted event; never a live reset path.
     bootstrap: Option<FileOversightProfile>,
-    pub(super) broker: OversightBroker,
+    // On the heap: this owner is moved by value through every opener, and the
+    // broker is most of its size.
+    pub(super) broker: Box<OversightBroker>,
     pub(super) containment: ContainmentHistory,
     pub(super) actions: BTreeMap<u64, FrozenAction>,
     pub(super) sessions: BTreeMap<u64, (u64, ObservedSession)>,
@@ -164,7 +166,7 @@ impl Machine {
             requests: RequestBook::default(),
             scope: d.scope,
             clock_domain: d.clock_domain,
-            broker,
+            broker: Box::new(broker),
             endpoint,
             reviewer,
             actions: BTreeMap::new(),

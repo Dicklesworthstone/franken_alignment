@@ -161,6 +161,7 @@ where
 
 /// A separately authenticated governor exists only on a newly guarded owner.
 /// Every guard and the terminal reserve are in the first canonical image.
+#[cfg(test)]
 pub(super) fn serve_tower_governed<F>(
     config: Config,
     actor: &Profile,
@@ -695,6 +696,7 @@ where
 /// complete guarded recovery select the same intake, source, review, publication
 /// and helper-retirement path; the caller retains its exact native custody before
 /// cleanup releases the owner. A recovered historical schedule is observation-only.
+#[cfg(test)]
 pub(super) fn serve_ready_ingress<F, R>(
     config: Config,
     actor: &Profile,
@@ -740,6 +742,7 @@ where
 
 /// Continue the SAME recovered gateway and first request's Stop transport.
 /// Later schedule entries acquire only their originally selected endpoints.
+#[cfg(test)]
 pub(super) fn serve_ready_driver<F, R>(
     config: Config,
     actor: &Profile,

@@ -112,6 +112,7 @@ enum MemberCapture {
     Situation(FileSituation),
     Changes(FileSituationChanges),
 }
+type CapturedMembers = Vec<(u64, Result<MemberCapture, FileSituationReadFailure>)>;
 impl MemberCapture {
     fn summary(&self) -> FileSituationSummary {
         match self {
@@ -314,15 +315,7 @@ impl FileSituationFleetReplay {
         })
     }
 
-    fn finish_members(
-        self,
-    ) -> Result<
-        (
-            Vec<(u64, Result<MemberCapture, FileSituationReadFailure>)>,
-            FileSituationFleetCoverage,
-        ),
-        JournalError,
-    > {
+    fn finish_members(self) -> Result<(CapturedMembers, FileSituationFleetCoverage), JournalError> {
         if self.progress().pending_members != 0 {
             return Err(Error::Incomplete.into());
         }

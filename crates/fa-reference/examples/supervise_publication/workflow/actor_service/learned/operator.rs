@@ -6,6 +6,7 @@ use super::{
     Config, Deadline, FileLearnedTextStreamActorPort, FileSupervisedDriver, Loaded, PeerProfile,
     fields, precheck, topology,
 };
+use crate::workflow::actor_service::operator::OperatorOption;
 use std::path::{Path, PathBuf};
 
 pub(super) type Service = operator::Service;
@@ -22,9 +23,7 @@ const USAGE: &str = "learned operator service requires paired --operator-profile
 
 /// Own the complete live grammar before any other option can erase an
 /// incompatible receipt, audit, Stop, reset or maintenance selection.
-pub(super) fn take_option(
-    args: &[String],
-) -> Result<(Vec<String>, Option<(PathBuf, u64)>), String> {
+pub(super) fn take_option(args: &[String]) -> Result<OperatorOption, String> {
     if !args
         .iter()
         .any(|arg| matches!(arg.as_str(), "--operator-profile" | "--tower-generation"))
@@ -412,15 +411,6 @@ impl Selection {
             self.generation,
             deadline,
         )
-    }
-}
-
-/// Broken or exhausted peers retire only their original sidecar. A separately
-/// granted Fence may stop the original owner; every driving caller must observe
-/// that native transition before another source, numerical or helper operation.
-pub(super) fn checkpoint(service: &mut Option<Service>) {
-    if let Some(service) = service {
-        service.checkpoint();
     }
 }
 

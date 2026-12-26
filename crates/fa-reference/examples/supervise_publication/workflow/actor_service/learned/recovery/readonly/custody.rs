@@ -138,6 +138,7 @@ pub(super) fn check_repair_options(
 
 /// Existing archive primitives own path normalization, outside-store custody,
 /// private create-new admission and rechecks at the actual export boundary.
+#[cfg(test)]
 pub(super) fn admit(
     config: &Config,
     loaded: &Loaded,

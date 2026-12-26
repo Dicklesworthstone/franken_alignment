@@ -235,8 +235,8 @@ pub(crate) fn report_generated(
             .ledger
             .stages
             .iter()
-            .filter_map(|(id, stage)| {
-                (if irrecoverable_only {
+            .filter(|(_, stage)| {
+                if irrecoverable_only {
                     *stage == ActionState::IrrecoverablyUnknown
                 } else {
                     matches!(
@@ -245,9 +245,9 @@ pub(crate) fn report_generated(
                             | ActionState::Unknown
                             | ActionState::IrrecoverablyUnknown
                     )
-                })
-                .then(|| format!("\"{id}\""))
+                }
             })
+            .map(|(id, _)| format!("\"{id}\""))
             .collect::<Vec<_>>()
             .join(",")
     };

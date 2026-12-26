@@ -62,11 +62,12 @@ pub(super) fn take_option(
 
 /// Governed recovery is an independently selected grammar. The creation parser
 /// remains unchanged, and no missing recovery expectation can fall back to it.
+pub(super) type RecoveryOptions = (Vec<String>, Option<PathBuf>, Option<PathBuf>);
 pub(super) fn take_recovery_options(
     args: &[String],
     credibility: Option<&Path>,
     continuing: bool,
-) -> Result<(Vec<String>, Option<PathBuf>, Option<PathBuf>), String> {
+) -> Result<RecoveryOptions, String> {
     if !args.iter().any(|arg| arg == "--recovery-requirements") {
         if continuing && args.iter().any(|arg| arg == "--governor-profile") {
             return Err(

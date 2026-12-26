@@ -25,11 +25,13 @@ pub(super) struct NarrowHistory {
     bytes: usize,
 }
 
+type CompletedNarrow = (CheckpointNarrowReceipt, Rc<[u8]>);
+
 impl Machine {
     pub(in super::super::super::super) fn learned_stream_narrow_retry(
         &self,
         request: &FileLearnedStreamNarrowRequest,
-    ) -> Result<Option<(CheckpointNarrowReceipt, Rc<[u8]>)>, Error> {
+    ) -> Result<Option<CompletedNarrow>, Error> {
         request.validate()?;
         let state = self.learned.as_ref().ok_or(Error::Incomplete)?;
         if state

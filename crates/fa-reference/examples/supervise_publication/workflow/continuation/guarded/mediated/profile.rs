@@ -2,6 +2,7 @@
 //! or lifetime profile is inferred from the authority journal being recovered.
 use super::super::super::checkpoint::{self, Output};
 use super::{Config, FileOversight, debug};
+use crate::config::FileReader;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     driver::topology::{FileDriverTopology, checkpoint::TopologyCheckpoint},
     guarded::{FileRecoveryFloor, anchored::FileHistoryAnchor, mediated::FileTopologyRequirement},
@@ -146,10 +147,7 @@ impl Selection {
     pub(crate) fn read(path: &Path) -> Result<Self, String> {
         Self::read_with_reader(path, &mut crate::config::read_regular)
     }
-    pub(crate) fn read_with_reader(
-        path: &Path,
-        read: &mut dyn FnMut(&Path, usize) -> Result<Vec<u8>, String>,
-    ) -> Result<Self, String> {
+    pub(crate) fn read_with_reader(path: &Path, read: &mut FileReader<'_>) -> Result<Self, String> {
         Self::decode(&read(path, PROFILE_BYTES)?)
     }
     pub(crate) fn decode(bytes: &[u8]) -> Result<Self, String> {
@@ -248,7 +246,7 @@ impl Selection {
         config: &Config,
         store: &Path,
         checkpoint: &mut dyn FnMut() -> Result<(), String>,
-        read: &mut dyn FnMut(&Path, usize) -> Result<Vec<u8>, String>,
+        read: &mut FileReader<'_>,
     ) -> Result<History, String> {
         self.history_selected(config, Some(store), checkpoint, read)
     }
@@ -257,7 +255,7 @@ impl Selection {
         config: &Config,
         store: Option<&Path>,
         checkpoint: &mut dyn FnMut() -> Result<(), String>,
-        read: &mut dyn FnMut(&Path, usize) -> Result<Vec<u8>, String>,
+        read: &mut FileReader<'_>,
     ) -> Result<History, String> {
         let initial = self
             .initial
@@ -421,7 +419,7 @@ impl Pair {
         config: &Config,
         store: Option<&Path>,
         checkpoint: &mut dyn FnMut() -> Result<(), String>,
-        read: &mut dyn FnMut(&Path, usize) -> Result<Vec<u8>, String>,
+        read: &mut FileReader<'_>,
     ) -> Result<Documents, String> {
         checkpoint()?;
         let store = match store {

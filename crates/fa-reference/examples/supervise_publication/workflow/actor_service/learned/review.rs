@@ -243,6 +243,7 @@ where
     )
 }
 
+#[cfg(test)]
 pub(super) fn run_checked<F>(
     driver: FileSupervisedDriver,
     config: &mut Config,
@@ -288,6 +289,7 @@ where
     )
 }
 
+#[cfg(test)]
 pub(super) fn run_serviced_checked<F>(
     driver: FileSupervisedDriver,
     config: &mut Config,
@@ -316,6 +318,7 @@ where
     )
 }
 
+#[cfg(test)]
 pub(super) fn run_serviced_checked_with_credential<F>(
     driver: FileSupervisedDriver,
     config: &mut Config,
@@ -346,6 +349,7 @@ where
     )
 }
 
+#[cfg(test)]
 pub(super) fn run_serviced_checked_with_operator<F>(
     driver: FileSupervisedDriver,
     config: &mut Config,
@@ -496,6 +500,7 @@ where
 
 /// Drive the same original owner from initial startup through every explicitly
 /// selected successor, keeping all native reservations and work in one wrapper.
+#[cfg(test)]
 pub(super) fn run_started<F>(
     run: FileNativeSupervisedDriver,
     config: &mut Config,

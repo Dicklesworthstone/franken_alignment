@@ -97,6 +97,7 @@ impl Settings {
         }
         Ok(())
     }
+    #[allow(dead_code)] // called by only one of the two examples that share this file
     pub(super) fn requirements(
         &self,
         config: &Config,
@@ -176,6 +177,7 @@ impl Settings {
         .map_err(debug)
     }
 
+    #[allow(dead_code)] // called by only one of the two examples that share this file
     pub(super) fn create_checked(
         &self,
         config: &Config,

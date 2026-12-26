@@ -41,6 +41,9 @@ use fa_reference::tower::{MAX_REQUEST_BYTES, TowerAccess, TowerInstallError};
 use fa_reference::typestate_cx::PurposeTag;
 use std::collections::BTreeSet;
 
+/// The remaining arguments, then the operator profile and its Tower generation.
+pub(super) type OperatorOption = (Vec<String>, Option<(std::path::PathBuf, u64)>);
+
 struct Active {
     socket: BoundSocket,
     session: PublicationPeerSession,

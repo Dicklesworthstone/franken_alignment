@@ -671,8 +671,7 @@ fn terminal_reopening_refuses_after_or_alongside_withdrawal_of_the_entire_lifecy
             let at = if same_boundary {
                 11
             } else {
-                incomplete(&accept(&mut engine, changes));
-                changes = Vec::new();
+                incomplete(&accept(&mut engine, std::mem::take(&mut changes)));
                 12
             };
             changes.push(HistoryChange::Insert(open_disposition(
@@ -715,8 +714,7 @@ fn a_withdrawn_closure_cannot_be_reissued_with_a_new_identity_or_mode() {
             let at = if same_boundary {
                 11
             } else {
-                incomplete(&accept(&mut engine, changes));
-                changes = Vec::new();
+                incomplete(&accept(&mut engine, std::mem::take(&mut changes)));
                 12
             };
             changes.extend([
@@ -762,8 +760,7 @@ fn withdrawing_an_incident_never_frees_its_original_budget_window_for_an_alias()
         let at = if same_boundary {
             11
         } else {
-            incomplete(&accept(&mut engine, changes));
-            changes = Vec::new();
+            incomplete(&accept(&mut engine, std::mem::take(&mut changes)));
             12
         };
         changes.push(HistoryChange::Insert(incident(

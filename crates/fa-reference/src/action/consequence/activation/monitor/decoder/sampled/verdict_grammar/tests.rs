@@ -90,7 +90,7 @@ fn grammar_rejects_wrong_case_unicode_bytes_control_prefixes_and_suffixes() {
         let next = grammar.next(u32::from(*byte)).unwrap();
         grammar.commit(next);
     }
-    for byte in [b'\n', b' ', b'a'] {
+    for byte in *b"\n a" {
         assert_eq!(grammar.next(u32::from(byte)), Err(Error::Binding));
     }
     assert!(VerdictGrammar::new(&tokenizer, &[]).is_err());

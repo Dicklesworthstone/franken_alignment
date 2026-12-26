@@ -59,7 +59,7 @@ fn plus(now: ElapsedTick, duration: u64) -> Result<ElapsedTick, String> {
         .map(ElapsedTick)
         .ok_or_else(|| "clock overflow".into())
 }
-struct Deadline {
+pub(crate) struct Deadline {
     logical: ElapsedTick,
     started: Instant,
     wall: Duration,

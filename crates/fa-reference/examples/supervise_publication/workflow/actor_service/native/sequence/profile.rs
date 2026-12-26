@@ -9,7 +9,7 @@ use super::{
     governor,
 };
 use crate::config::read_regular;
-use crate::workflow::actor_service::{andon_settings, evaluator};
+use crate::workflow::actor_service::{andon_settings, evaluator, operator::OperatorOption};
 use fa_reference::action::ElapsedTick;
 use fa_reference::strict_json::{self, Json, Limits};
 use std::collections::{BTreeMap, BTreeSet};
@@ -73,10 +73,7 @@ pub(super) fn options(
 /// Admit the complete selected operator grammar before opening any file. The
 /// remaining original sequence options retain their own value validation;
 /// duplicates and unsupported modes cannot disappear during option removal.
-fn take_operator(
-    args: &[String],
-    credibility: Option<&Path>,
-) -> Result<(Vec<String>, Option<(PathBuf, u64)>), String> {
+fn take_operator(args: &[String], credibility: Option<&Path>) -> Result<OperatorOption, String> {
     if !args
         .iter()
         .any(|value| matches!(value.as_str(), "--operator-profile" | "--tower-generation"))
@@ -383,7 +380,7 @@ where
                 .map(PathBuf::as_path)
                 .collect::<Vec<_>>(),
         )?;
-        history_options.check_files(&[governor.socket.clone()])?;
+        history_options.check_files(std::slice::from_ref(&governor.socket))?;
     }
     if let Some(accounting) = accounting {
         accounting.check_mode(mode)?;
@@ -928,7 +925,7 @@ pub(super) fn load_selected_services(
         }
         governor.check_custody_paths(&paths)?;
         if let Some(options) = &history_options {
-            options.check_files(&[governor.socket.clone()])?;
+            options.check_files(std::slice::from_ref(&governor.socket))?;
         }
     }
     if let Some(options) = &history_options {
@@ -1188,6 +1185,7 @@ pub(super) fn load_selected_services(
 /// Direct callers receive the same complete admission checks as the manifest.
 /// Requests, generation identities and per-entry policies remain independently
 /// selected data, never authority to reuse an earlier publication approval.
+#[cfg(test)]
 pub(super) fn validate(
     config: &Config,
     entries: &[Entry],
@@ -1196,6 +1194,7 @@ pub(super) fn validate(
     validate_selected(config, entries, peers, None)
 }
 
+#[cfg(test)]
 pub(super) fn validate_selected(
     config: &Config,
     entries: &[Entry],
@@ -1205,6 +1204,7 @@ pub(super) fn validate_selected(
     validate_mode(config, entries, peers, Mode::from_after(after))
 }
 
+#[cfg(test)]
 pub(super) fn validate_mode(
     config: &Config,
     entries: &[Entry],

@@ -281,7 +281,7 @@ fn absent_or_censored_label_is_unknown_until_original_sample_is_resolved() {
         "current-first",
         CanaryOutcome::Escaped,
     );
-    let after = apply(&mut engine, 10, &[resolved.clone()]);
+    let after = apply(&mut engine, 10, std::slice::from_ref(&resolved));
     let family = after.family(RiskTheaterFamily::ConsequenceDrift);
     assert!(family.complete);
     assert_eq!(family.findings.len(), 1);
@@ -1272,7 +1272,7 @@ fn active_coverage_chain_rejects_stale_predecessor_that_would_hide_erosion() {
             channels: channels(&["activation", "output"]),
         }),
     );
-    apply(&mut stale_engine, 5, &[current.clone()]);
+    apply(&mut stale_engine, 5, std::slice::from_ref(&current));
     let stale_authority = record(
         Noun::Receipt,
         "third-authority",
@@ -1283,7 +1283,7 @@ fn active_coverage_chain_rejects_stale_predecessor_that_would_hide_erosion() {
             current: current.address.clone(),
         }),
     );
-    apply(&mut stale_engine, 6, &[stale_authority.clone()]);
+    apply(&mut stale_engine, 6, std::slice::from_ref(&stale_authority));
     let stale_change = record(
         Noun::Consequence,
         "third-change",
@@ -1477,7 +1477,7 @@ fn comparative_sources_require_explicit_selection_and_refuse_atomically_when_dis
     // profile. Selection does not invent the missing windows or canary labels.
     let mut selected = engine(ExtendedQueryPolicy::default());
     apply(&mut selected, 1, &[]);
-    let admitted = apply(&mut selected, 2, &[original.clone()]);
+    let admitted = apply(&mut selected, 2, std::slice::from_ref(&original));
     assert_eq!(
         selected.source_history()[1].changes,
         vec![HistoryChange::Insert(original)]

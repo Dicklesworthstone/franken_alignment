@@ -1485,9 +1485,7 @@ impl Settings {
         if self.scope != config.profile.delivery.scope
             || self.socket == reviewer.socket(actor.request)
             || self.socket == super::super::super::control::socket_path(reviewer, actor.request)
-            || additional_sockets
-                .iter()
-                .any(|path| self.socket.as_path() == *path)
+            || additional_sockets.contains(&self.socket.as_path())
         {
             return Err("operator audience or socket conflicts with the original service".into());
         }

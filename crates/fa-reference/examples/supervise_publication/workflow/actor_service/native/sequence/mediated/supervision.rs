@@ -32,7 +32,7 @@ impl Standalone {
         source.check_files(&[endpoint])?;
         let mut inputs = source.custody_inputs(config, None);
         inputs.push(path);
-        check_endpoint_inputs(&[selected.settings.socket.clone()], &inputs)?;
+        check_endpoint_inputs(std::slice::from_ref(&selected.settings.socket), &inputs)?;
         if let Some(control) = &selected.settings.topology_control {
             inputs.push(endpoint);
             source.check_files(&control.input_paths())?;
@@ -47,7 +47,7 @@ impl Standalone {
 
     pub(super) fn check_files(&self, paths: &[&Path]) -> Result<(), String> {
         self.selected.check_topology_paths(paths)?;
-        check_endpoint_inputs(&[self.selected.settings.socket.clone()], paths)
+        check_endpoint_inputs(std::slice::from_ref(&self.selected.settings.socket), paths)
     }
 }
 

@@ -199,7 +199,7 @@ fn known(
 
 fn basis_json(basis: FilePolicyReplayBasis) -> String {
     let scope = basis.scope;
-    let source = object_json(&[
+    object_json(&[
         (
             "scope",
             object_json(&[
@@ -223,8 +223,7 @@ fn basis_json(basis: FilePolicyReplayBasis) -> String {
                 .recorded_at
                 .map_or_else(|| "null".to_owned(), |tick| number(tick.0)),
         ),
-    ]);
-    source
+    ])
 }
 
 fn case_json(

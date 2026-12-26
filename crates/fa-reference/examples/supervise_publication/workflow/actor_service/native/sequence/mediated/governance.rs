@@ -145,7 +145,7 @@ impl Selection {
         )?;
         source
             .history
-            .check_files(&[self.governor.socket.clone()])?;
+            .check_files(std::slice::from_ref(&self.governor.socket))?;
         self.check_files(&source.topology.custody_paths())?;
         let endpoints = [
             actor.socket.clone(),

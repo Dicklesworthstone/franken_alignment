@@ -62,17 +62,6 @@ impl Cursor {
     }
 }
 
-/// The live and terminal paths select identical plain mediated contracts.
-pub(in super::super) fn begin_original(
-    config: &Config,
-    inputs: &Inputs,
-    selected: GeneratedSourceProfile,
-    source: &History,
-    anchor: &fa_reference::action::consequence::delivery::persistent::observed::guarded::anchored::FileHistoryAnchor,
-) -> Result<FileMediatedGeneratedSourceRecovery, String> {
-    begin_original_with_inventory(config, inputs, selected, source, anchor, None)
-}
-
 /// The independent inventory pins the exact effective policy, campaigns and
 /// rollback floors. The original sealed cursor checks every guard; ungoverned
 /// selection continues to require the absence of campaigns.

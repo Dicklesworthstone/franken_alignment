@@ -361,7 +361,7 @@ fn explicit_name_references_consume_the_original_text_and_count_allowances() {
         - MAX_RESIDUAL_NONCLAIMS * MAX_TEXT_BYTES
         - MAX_TEXT_BYTES
         - 3;
-    assert!(family_length + 1 <= MAX_TEXT_BYTES);
+    assert!(family_length < MAX_TEXT_BYTES);
     for extra in [0, 1] {
         let family = "f".repeat(family_length + extra);
         let candidate = format!(

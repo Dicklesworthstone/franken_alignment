@@ -46,7 +46,7 @@ fn interrupted(temp: &Temp, count: usize) -> (FileJournal, BatchAnchor) {
 fn every_surviving_prefix_hands_off_once_without_replay_or_new_preparation() {
     let (expected, wire, ends) = original();
     for quantum in [1, 7, u64::MAX] {
-        for count in 0..ends.len() {
+        for (count, end) in ends.iter().enumerate() {
             let temp = Temp::new();
             let (owner, anchor) = interrupted(&temp, count);
             let old = owner.acknowledged_head();
@@ -72,7 +72,7 @@ fn every_surviving_prefix_hands_off_once_without_replay_or_new_preparation() {
             );
             let work = inspection.progress();
             assert_eq!(work.total.prepared_records, group().len() as u64);
-            assert_eq!(work.total.compare_bytes, ends[count] as u64);
+            assert_eq!(work.total.compare_bytes, *end as u64);
             assert_eq!(temp.bytes(), before);
             let mut writer = inspection.resume().unwrap();
             assert_eq!(temp.bytes(), before); // Handoff neither reads again nor writes.

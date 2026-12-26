@@ -243,6 +243,7 @@ where
     )
 }
 
+#[cfg(test)]
 pub(super) fn run_serviced_checked<F>(
     driver: FileSupervisedDriver,
     config: &mut Config,
@@ -271,6 +272,7 @@ where
     )
 }
 
+#[cfg(test)]
 pub(super) fn run_serviced_checked_with_credential<F>(
     driver: FileSupervisedDriver,
     config: &mut Config,
@@ -301,6 +303,7 @@ where
     )
 }
 
+#[cfg(test)]
 pub(super) fn run_serviced_checked_with_operator<F>(
     driver: FileSupervisedDriver,
     config: &mut Config,
@@ -431,6 +434,7 @@ where
 
 /// Retain the same admitted subprocess sequence through every explicitly
 /// requested fixed successor, without renewing starts, polls or its lifetime.
+#[cfg(test)]
 pub(super) fn run_started<F>(
     run: FileProcessSupervisedDriver,
     config: &mut Config,

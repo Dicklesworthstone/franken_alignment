@@ -18,6 +18,7 @@ mod demo;
 #[path = "supervise_publication/diagnosis.rs"]
 mod diagnosis;
 #[cfg(target_os = "linux")]
+#[allow(dead_code)] // shared with the `shutdown_fleet` example, which has other entry points
 #[path = "shutdown_fleet/operator.rs"]
 mod fleet_shutdown;
 #[cfg(unix)]

@@ -13,7 +13,7 @@ use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 
 #[derive(Clone, Debug)]
-pub(super) struct Profile {
+pub(in super::super) struct Profile {
     pub request: u64,
     pub scope: Scope,
     pub socket: PathBuf,

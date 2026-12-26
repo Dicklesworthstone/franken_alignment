@@ -398,6 +398,8 @@ impl Config {
 #[path = "config/encoding.rs"]
 mod encoding;
 pub use encoding::{debug, hex};
+/// Reads one admitted file of at most the given size.
+pub type FileReader<'a> = dyn FnMut(&Path, usize) -> Result<Vec<u8>, String> + 'a;
 pub fn read_regular(path: &Path, maximum: usize) -> Result<Vec<u8>, String> {
     let before = fs::symlink_metadata(path).map_err(debug)?;
     if !before.is_file() || before.file_type().is_symlink() || before.len() > maximum as u64 {

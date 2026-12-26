@@ -1541,9 +1541,10 @@ fn replay_plan_reports_actual_registration_without_verifying_or_executing_histor
         assert_eq!(field(requirements, "operator").as_bool(), Some(true));
         assert_eq!(text(requirements, "purpose"), "experiment");
         assert_eq!(text(requirements, "idempotency_key"), "exact_request");
-        for (_, property) in field(metadata, "properties")
+        for property in field(metadata, "properties")
             .as_object()
             .expect("per-property uncertainty")
+            .values()
         {
             assert_eq!(text(property, "state"), "Unknown");
             assert!(property.get("value").is_none());

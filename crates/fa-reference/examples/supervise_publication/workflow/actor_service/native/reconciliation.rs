@@ -402,13 +402,13 @@ fn report(
         .ledger
         .stages
         .iter()
-        .filter_map(|(id, stage)| {
+        .filter(|(_, stage)| {
             matches!(
                 stage,
                 ActionState::Dispatching | ActionState::Unknown | ActionState::IrrecoverablyUnknown
             )
-            .then(|| format!("\"{id}\""))
         })
+        .map(|(id, _)| format!("\"{id}\""))
         .collect::<Vec<_>>()
         .join(",");
     let after = selected

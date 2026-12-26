@@ -53,7 +53,7 @@ impl Selection {
         self.peer
             .check_custody_paths(&[governor.socket.as_path()])?;
         governor.check_custody_paths(&[self.peer.socket_path()])?;
-        self.check_sequence_endpoint_inputs(&[governor.socket.clone()], &[])?;
+        self.check_sequence_endpoint_inputs(std::slice::from_ref(&governor.socket), &[])?;
         let requests = actors.iter().map(|actor| actor.request).collect::<Vec<_>>();
         for actor in actors {
             self.peer.check_host(

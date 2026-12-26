@@ -1,6 +1,6 @@
 //! Private create-new custody for the native source-work/history checkpoint.
 //! Export is separate from publication acknowledgment and never retries an effect.
-use crate::config::{Config, debug, read_regular};
+use crate::config::{Config, FileReader, debug, read_regular};
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileOversight,
     driver::topology::{
@@ -176,7 +176,7 @@ pub(super) fn read_with_reader(
     path: &Path,
     store: Option<&Path>,
     checkpoint: &mut dyn FnMut() -> Result<(), String>,
-    read: &mut dyn FnMut(&Path, usize) -> Result<Vec<u8>, String>,
+    read: &mut FileReader<'_>,
 ) -> Result<TopologyCheckpoint, String> {
     checkpoint()?;
     validate_path(path)?;

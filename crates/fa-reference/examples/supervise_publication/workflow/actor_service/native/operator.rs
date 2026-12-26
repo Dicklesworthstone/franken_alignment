@@ -6,6 +6,7 @@ use super::super::operator as shared;
 use super::{
     Config, Deadline, FileGeneratedTextActorPort, FileSupervisedDriver, PeerProfile, Profile,
 };
+use crate::workflow::actor_service::operator::OperatorOption;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
@@ -13,9 +14,7 @@ const USAGE: &str = "native text operator selection requires paired --operator-p
 
 /// Validate the entire selected native grammar before other option parsers can
 /// remove a conflicting mode. Preserve the original grammar when unselected.
-pub(super) fn take_option(
-    args: &[String],
-) -> Result<(Vec<String>, Option<(PathBuf, u64)>), String> {
+pub(super) fn take_option(args: &[String]) -> Result<OperatorOption, String> {
     if !args
         .iter()
         .any(|value| matches!(value.as_str(), "--operator-profile" | "--tower-generation"))

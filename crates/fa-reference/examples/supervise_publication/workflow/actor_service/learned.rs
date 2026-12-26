@@ -859,9 +859,6 @@ fn request_preflight(
         }
     }
     if let Some(after) = finishing {
-        finish::check_fresh(&host, &loaded, after)?;
-    }
-    if let Some(after) = finishing {
         finish::check_fresh(host, loaded, after)?;
     }
     // This read-only command binds request IDs and the numerical predecessor,

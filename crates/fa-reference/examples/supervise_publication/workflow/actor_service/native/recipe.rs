@@ -38,6 +38,7 @@ pub(super) struct Inputs {
 }
 
 /// No output, verdict, cursor, key or callback can be supplied in this document.
+#[cfg(test)]
 pub(super) fn load(path: &Path, tenant: u64, byte_limit: usize) -> Result<Inputs, String> {
     load_with_path_check(path, tenant, byte_limit, |_| Ok(()))
 }

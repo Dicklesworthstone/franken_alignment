@@ -182,7 +182,10 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     super::guarded::emit(result, out)
 }
 
-fn arguments(args: &[String]) -> Result<(&Path, Option<&Path>, bool, Option<&Path>), String> {
+/// History output, reviewer profile, checked mode, topology profile.
+type Arguments<'a> = (&'a Path, Option<&'a Path>, bool, Option<&'a Path>);
+
+fn arguments(args: &[String]) -> Result<Arguments<'_>, String> {
     let checked = match args.first().map(String::as_str) {
         Some("create") => false,
         Some("create-checked") => true,

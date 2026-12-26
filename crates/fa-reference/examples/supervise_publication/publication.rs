@@ -246,6 +246,7 @@ impl PublicationProfile {
         &self.input_paths
     }
 
+    #[cfg(test)]
     pub(crate) fn requires_joint(&self) -> bool {
         self.joint.is_some()
     }

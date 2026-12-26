@@ -5,6 +5,7 @@
 #[path = "supervise_publication/config.rs"]
 mod config;
 #[cfg(unix)]
+#[allow(dead_code)] // shared with `supervise_publication`, which has other entry points
 #[path = "shutdown_fleet/operator.rs"]
 mod operator;
 

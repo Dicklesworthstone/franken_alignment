@@ -125,7 +125,7 @@ impl FileConvenePlan {
         self.block_reason.is_none()
     }
     pub fn convene_request(&self) -> Option<FileConveneRequest> {
-        self.can_convene().then(|| FileConveneRequest {
+        self.can_convene().then_some(FileConveneRequest {
             request: self.basis.request,
             round: self.round,
             expected: self.basis,

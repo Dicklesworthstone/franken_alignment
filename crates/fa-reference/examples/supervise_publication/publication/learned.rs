@@ -54,6 +54,7 @@ impl PreparedPublication<'_> {
     /// The same computed driver owns authorization, dispatch and final sealing.
     /// Every capture resolves the original learned sidecar and policy-only source
     /// alongside fresh witness/producer data; no caller substitutes helper bytes.
+    #[cfg(test)]
     pub(crate) fn step_learned<F>(
         &self,
         driver: &mut FileSupervisedDriver,

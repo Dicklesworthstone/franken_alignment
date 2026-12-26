@@ -740,7 +740,6 @@ impl ReferenceTower {
             }
             return self.refusal(&normalized, ReasonCode::IntegrityFailure, false);
         }
-        let request = request;
         let disclose_accounting =
             access.operator && access.full_domain(self.snapshot.journal.tenant());
         if access.scope.is_authorized_for(&request.address).is_err()

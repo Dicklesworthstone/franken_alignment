@@ -233,10 +233,7 @@ fn selected_source_and_request_mismatches_refuse_before_clock_cleanup_or_fence()
 struct RefusingWriter;
 impl Write for RefusingWriter {
     fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-        Err(io::Error::new(
-            io::ErrorKind::Other,
-            "independent archive destination failed",
-        ))
+        Err(io::Error::other("independent archive destination failed"))
     }
     fn flush(&mut self) -> io::Result<()> {
         Ok(())

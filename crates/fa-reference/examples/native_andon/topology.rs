@@ -128,7 +128,7 @@ impl Selection {
             }
             inputs.push(canonical);
         }
-        inputs.push(identity(&config.source.path())?);
+        inputs.push(identity(config.source.path())?);
         if fs::canonicalize(&profile.initial_topology).map_err(debug)?
             == fs::canonicalize(&profile.initial_inventory).map_err(debug)?
         {

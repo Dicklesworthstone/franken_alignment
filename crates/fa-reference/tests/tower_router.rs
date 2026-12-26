@@ -775,7 +775,8 @@ fn native_generation_key_and_purpose_refusals_do_not_consume_the_original_snapsh
     let adapter = publication(port);
     let mount = adapter.mount_address().clone();
     let mut router =
-        TowerRouter::with_publication(imported(TENANT, &[mount.clone()], 1), adapter).unwrap();
+        TowerRouter::with_publication(imported(TENANT, std::slice::from_ref(&mount), 1), adapter)
+            .unwrap();
     observe(&mut supervisor);
     let before = canonical(&root);
     let valid = submit(&mount, 72, &proposal);

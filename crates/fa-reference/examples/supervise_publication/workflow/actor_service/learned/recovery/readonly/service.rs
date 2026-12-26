@@ -158,6 +158,7 @@ where
     Ok(report)
 }
 
+#[cfg(test)]
 pub(in super::super::super) fn serve<F>(
     config: &Config,
     loaded: &Loaded,

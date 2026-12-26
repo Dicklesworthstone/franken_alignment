@@ -37,13 +37,13 @@ pub(super) fn admit(
     // archive after that listener is retired. Resolve parents before fencing.
     let reviewer = peers.map_or_else(|| config.socket(request), |peer| peer.socket(request));
     let reviewer = destination(&reviewer)?;
-    if outputs.iter().any(|output| *output == reviewer.as_path()) {
+    if outputs.contains(&reviewer.as_path()) {
         return Err("recovery archives and reviewer sockets must be distinct".into());
     }
     #[cfg(target_os = "linux")]
     if let Some(peers) = peers {
         let stop = destination(&crate::workflow::control::socket_path(peers, request))?;
-        if outputs.iter().any(|output| *output == stop.as_path()) {
+        if outputs.contains(&stop.as_path()) {
             return Err("recovery archives and Stop sockets must be distinct".into());
         }
     }
