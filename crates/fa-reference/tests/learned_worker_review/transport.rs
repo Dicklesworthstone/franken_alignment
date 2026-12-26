@@ -201,15 +201,17 @@ fn missing_socket_inventory_refuses_before_round_and_disconnected_peer_is_not_re
     }
     assert_eq!(driver.review().status(), LearnedWorkerStatus::Running);
     // Bob misses the commit deadline. That opens the reveals, and Alice opens
-    // the sealed vote before the reveal deadline. The round still lacks Bob.
+    // the sealed vote in time. Bob can still be waited for until the reveal
+    // deadline, so the round ends there and not before.
     for now in 10..20 {
         answer(clients.get_mut(&(101, "alice".to_owned())).unwrap(), false);
-        if pump(&mut owner, &mut driver, now).unwrap() != LearnedWorkerStatus::Running {
-            break;
-        }
+        assert_eq!(
+            pump(&mut owner, &mut driver, now).unwrap(),
+            LearnedWorkerStatus::Running
+        );
     }
     assert!(matches!(
-        driver.review().status(),
+        pump(&mut owner, &mut driver, 20).unwrap(),
         LearnedWorkerStatus::Stopped(LearnedWorkerStop::Missing)
     ));
     assert!(driver.failures().contains_key(&(101, "bob".to_owned())));

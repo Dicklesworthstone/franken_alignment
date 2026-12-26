@@ -196,9 +196,10 @@ fn helper_weight_change_withdraws_approved_policy_without_replacing_grants() {
         Some(FilePolicyPromotionBlockReason::CampaignNotApproved)
     );
     assert!(stale.request().is_none());
+    // The basis is current, so what is missing is the approval, not a newer basis.
     assert_eq!(
         policy.promote(FilePolicyPromotionRequest::new(800, stale.basis()).unwrap()),
-        Err(FilePolicyPromotionError::StalePredecessor)
+        Err(FilePolicyPromotionError::Unsupported)
     );
     assert_eq!(policy_grant.remaining_operations(), 1);
     assert_eq!(policy_grant.remaining_queries(), 0);

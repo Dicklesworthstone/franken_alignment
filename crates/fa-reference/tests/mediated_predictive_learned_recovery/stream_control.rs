@@ -202,6 +202,9 @@ fn paired_owned_prompt_containment_reaches_native_human_publication_and_a_bypass
             .unwrap();
         assert_eq!(source.work(), completed.work());
         assert!(host.mediation_snapshot().unwrap().accepted.is_none());
+        // Up to the check both graphs are treated alike.
+        let before_check = host.inspect().control.ledger.epoch;
+        assert_eq!(*common_epoch.get_or_insert(before_check), before_check);
         let revision = host.revision();
         let refreshed = source.refresh(&mut host, revision, 3).unwrap();
         assert_eq!(
@@ -209,11 +212,10 @@ fn paired_owned_prompt_containment_reaches_native_human_publication_and_a_bypass
             !bypass
         );
         assert_eq!(source.work().checks, completed.work().checks + 1);
+        // A bypass withdraws the graph, which ends every right given under it.
         let epoch = host.inspect().control.ledger.epoch;
-        if let Some(expected) = common_epoch {
-            assert_eq!(epoch, expected);
-        }
-        common_epoch = Some(epoch);
+        assert_eq!(refreshed.withdrawal.is_some(), bypass);
+        assert_eq!(epoch, before_check + u64::from(bypass));
         let forecast = Mode::Owned
             .forecast(&mut host, roles.consistency_observer.as_ref().unwrap(), 71)
             .unwrap()

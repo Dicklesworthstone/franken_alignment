@@ -111,12 +111,13 @@ fn check_source(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The check builds once and links hundreds of test programs. Debug information and
-/// incremental data for them took over 5 GB and stopped it on a shared worker. Neither
-/// changes what is tested: debug assertions and overflow checks stay on.
-const SMALL_BUILD: [(&str, &str); 2] = [
+/// The check builds once and links hundreds of test programs, which took over 8 GB and
+/// stopped it on two shared workers. Incremental data, debug information and symbols
+/// change nothing that is tested: debug assertions and overflow checks stay on.
+const SMALL_BUILD: [(&str, &str); 3] = [
     ("CARGO_INCREMENTAL", "0"),
     ("CARGO_PROFILE_TEST_DEBUG", "0"),
+    ("CARGO_PROFILE_TEST_STRIP", "symbols"),
 ];
 
 fn run(root: &Path, program: &str, arguments: &[&str]) -> Result<(), String> {

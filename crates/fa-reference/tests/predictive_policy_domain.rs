@@ -490,7 +490,18 @@ fn raw_and_owned_domains_promote_one_original_owner_then_forecast_review_and_pub
             assert_eq!(current_numerical.numerical, numerical.numerical);
             assert_eq!(current_numerical.paused, numerical.paused);
             assert_eq!(current_numerical.pending, numerical.pending);
-            assert_eq!(host.credibility_report().unwrap(), labels);
+            // The label is kept, but it was given under the old policy and says
+            // nothing about how the helpers do under the new one.
+            let current = host.credibility_report().unwrap();
+            assert_eq!((labels.policy_generation, labels.scoped_cases), (1, 1));
+            assert_eq!((current.policy_generation, current.scoped_cases), (2, 0));
+            assert_eq!((labels.benign_origins, current.benign_origins), (1, 0));
+            assert_eq!(current.violation_origins, 0);
+            assert_eq!(current.revision, labels.revision);
+            assert_eq!(current.retained_cases, labels.retained_cases);
+            assert_eq!(current.lifetime_false_stops, labels.lifetime_false_stops);
+            assert_eq!(current.protocol, labels.protocol);
+            assert_eq!(current.contracts, labels.contracts);
             if let Some(learned) = &learned {
                 let after = host.learned_action_consistency_snapshot().unwrap();
                 assert_eq!(after.consistency, current_forecast);
