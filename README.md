@@ -13,9 +13,19 @@
 [![runtime: asupersync](https://img.shields.io/badge/runtime-asupersync-teal.svg)](https://github.com/Dicklesworthstone)
 [![deps: closed universe](https://img.shields.io/badge/deps-closed_universe-black.svg)](./COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENALIGNMENT.md)
 
-**Evidence-carrying control for powerful, potentially untrusted agents. Pure Rust. Structured concurrency. Versioned judgment. Economical introspection.**
+**Keep control of an AI that is smarter than you.**
+
+[franken-alignment.org](https://franken-alignment.org) explains it in plain words, with four scenarios from start to finish and a lab where you can try every part.
 
 </div>
+
+We are building AI that will be smarter than the people who check its work. It can plan one thing and say another, behave while it is tested, and win any argument with its judges. `franken_alignment` is a control system for that day. It stands around the AI, where the AI can't reach it:
+
+1. **Watch.** Small AIs that you trust read its thoughts as they form, as well as everything it writes.
+2. **Judge.** They vote in secret on what it may do. It can't speak to them, and never learns how they voted.
+3. **Limit.** Every action goes through a gate that opens once, for the exact action that was approved, and only while the facts behind that approval still hold.
+4. **Stop.** It is switched off in the middle of a thought, before it can react.
+5. **Rewind.** It is loaded again from an earlier save. It has forgotten its plan, and the record of it stays with you.
 
 ```bash
 git clone https://github.com/Dicklesworthstone/franken_alignment
