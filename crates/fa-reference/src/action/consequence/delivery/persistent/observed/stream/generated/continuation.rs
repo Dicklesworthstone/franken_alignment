@@ -48,7 +48,7 @@ impl FileOversight {
         {
             return Err(Error::Stale.into());
         }
-        let current = if frame.message().is_some() {
+        let mut current = if frame.message().is_some() {
             let source = self.decoder_text_message_request(request)?;
             self.machine.current_decoder_text_message_spec(source)?
         } else {
@@ -84,6 +84,12 @@ impl FileOversight {
                 .broker
                 .stream_finish_spec(action.spec().deadline)?
         };
+        // The stream builder carries no witnesses; the original proposal froze
+        // the policy's complete set into this action. Admission and Begin each
+        // evaluate that set again, so only the message and its cut are derived.
+        current
+            .required_witnesses
+            .clone_from(&action.spec().required_witnesses);
         if &current != action.spec() {
             return Err(Error::Binding.into());
         }

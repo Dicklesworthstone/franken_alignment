@@ -20,6 +20,10 @@ fact. The check before such a round compared the admitted action with one rebuil
 without its recorded facts, so every such round was refused as out of date. A fact
 that has changed since the review still refuses it.
 
+Fix the same comparison for a held message that a decoder generated. Its second
+review was always refused as out of date; it can now be convened against the
+original message, stream position and recorded facts.
+
 Correct the `fa-reference` tests that failed when they first ran. Among them were
 payloads longer than the units they paid for, a key used after a later decision,
 and a refusal expected one step before the contract makes it. Where a test had
