@@ -198,10 +198,13 @@ small {
     linear-gradient(rgb(var(--wash) / 0.075) 44rem, rgb(var(--wash) / 0.035) 130rem),
     var(--ink);
 }
-/* A slow phone takes seconds to lay out nine chapters. The first paint leaves out what is off the screen. */
+/* A slow phone takes seconds to lay out nine chapters. The first paint leaves out what is off the screen, and later a
+   chapter far from the screen sleeps (client/home.ts). It keeps the height it had. */
+.quick .chapter {
+  contain-intrinsic-size: auto 2600px;
+}
 .quick .chapter:not(.laid) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 2600px;
 }
 .chapter em.g {
   color: var(--tone);

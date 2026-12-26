@@ -36,17 +36,43 @@ async function mount(el: HTMLElement) {
   }
 }
 
-// The opening is on the screen. The chapters are laid out now, one at a time, or all at once when somebody jumps to one.
-const unlaid = [...document.querySelectorAll(".quick .chapter")];
-const lay = (count: number) => {
-  for (const c of unlaid.splice(0, count)) c.classList.add("laid");
+// The opening is on the screen. The chapters are laid out now, one at a time. From then on the browser knows how high
+// each one is, and a chapter that is far from the screen sleeps: nothing in it is styled, laid out, painted or moved.
+const quick = document.documentElement.classList;
+const parts = [...document.querySelectorAll(".chapter")];
+const unlaid = quick.contains("quick") ? [...parts] : [];
+const wake = (some = parts) => {
+  for (const c of some) c.classList.add("laid");
+};
+const rest = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) e.target.classList.toggle("laid", e.isIntersecting);
+  },
+  { rootMargin: "1400px 0px" },
+);
+let quiet = 0;
+/** Everything is awake for as long as heights may change or a jump is on its way, and a while longer. */
+const stir = (ms: number) => {
+  clearTimeout(quiet);
+  rest.disconnect();
+  wake(unlaid.length ? unlaid.splice(0) : parts);
+  quick.add("quick");
+  quiet = window.setTimeout(() => {
+    for (const c of parts) rest.observe(c);
+  }, ms);
 };
 const next = () => {
-  lay(1);
+  wake(unlaid.splice(0, 1));
   if (unlaid.length) setTimeout(next, 30);
+  else void document.fonts.ready.then(() => stir(1000));
 };
 requestAnimationFrame(() => setTimeout(next, 30));
-addEventListener("click", (e) => (e.target as Element).closest('a[href*="#"]') && lay(unlaid.length), { capture: true });
+addEventListener("click", (e) => (e.target as Element).closest('a[href*="#"]') && stir(3000), { capture: true });
+let width = innerWidth;
+addEventListener("resize", () => {
+  // On a phone the height changes whenever the address bar comes and goes. That moves no line.
+  if (width !== (width = innerWidth)) stir(1000);
+});
 
 const near = new IntersectionObserver(
   (entries) => {

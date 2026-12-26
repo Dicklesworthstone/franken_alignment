@@ -131,6 +131,27 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     await hero.says("Stopped");
     assert.equal(await page.locator(".hero[data-live]").count(), 0);
   },
+  async sleep(visit) {
+    // Chapters far from the screen sleep at the height they had, and are awake again before they come into view.
+    for (const size of [DESKTOP, PHONE]) {
+      const page = await visit("/", size);
+      await page.waitForFunction(() => document.querySelectorAll(".chapter:not(.laid)").length > 5);
+      const high = () => page.evaluate(() => [...document.querySelectorAll(".chapter")].map((c) => c.getBoundingClientRect().height));
+      const asleep = await high();
+      await page.addStyleTag({ content: ".quick .chapter:not(.laid) { content-visibility: visible !important }" });
+      assert.deepEqual(asleep, await high());
+      const seen = await page.evaluate(async () => {
+        let count = 0;
+        for (let y = 0; y < document.documentElement.scrollHeight; y += 700) {
+          scrollTo({ top: y, behavior: "instant" });
+          await new Promise(requestAnimationFrame);
+          for (const c of document.querySelectorAll(".chapter:not(.laid)")) if (c.getBoundingClientRect().top < innerHeight && c.getBoundingClientRect().bottom > 0) count++;
+        }
+        return count;
+      });
+      assert.equal(seen, 0, "A chapter sleeps on the screen.");
+    }
+  },
   async calm(visit) {
     // For people who asked for less motion, nothing moves by itself.
     const page = await visit("/", { ...DESKTOP, reducedMotion: "reduce" });
