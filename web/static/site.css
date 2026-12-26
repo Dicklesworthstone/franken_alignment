@@ -1,20 +1,18 @@
+/* The font files hold the characters that are named here. After a change, run src/fonts.py. */
 @font-face {
   font-family: Inter;
   src: url(/fonts/inter-latin.woff2) format("woff2");
-  font-weight: 100 900;
+  font-weight: 400 900;
   font-display: swap;
   unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
-    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    U+0020-007E, U+00A0, U+00B6-00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2212;
 }
 @font-face {
   font-family: "JetBrains Mono";
   src: url(/fonts/mono-latin.woff2) format("woff2");
-  font-weight: 100 800;
+  font-weight: 400 800;
   font-display: swap;
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
-    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2212;
 }
 :root {
   color-scheme: dark;

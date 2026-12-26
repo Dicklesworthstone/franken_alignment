@@ -67,6 +67,12 @@ three of the fourteen harmless ones are kept from the probe until the count, whi
 draws the share cards of `src/cards.ts`, each at 1200x630 and at 1200x600 for X. Both need Chrome. Build again
 afterwards, since the pages link to them by content hash.
 
+## Fonts
+
+`static/fonts/` has Inter and JetBrains Mono with only the letters and weights that the site shows, drawn to the
+pixel as in the full files. The build stops when a page uses a letter that isn't there. Then name it in
+`unicode-range` in `static/site.css` and run `uv run --with fonttools --with brotli python src/fonts.py`.
+
 ## Files
 
 | | |

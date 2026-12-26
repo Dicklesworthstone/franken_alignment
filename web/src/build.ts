@@ -147,14 +147,7 @@ emit("404.html", shell({ path: "/404/", share: share("home"), title: "Page not f
 /* ---------- Files ---------- */
 cpSync(join(root, "static"), out, { recursive: true, filter: (file) => extname(file) !== ".css" });
 cpSync(join(root, "media"), join(out, "media"), { recursive: true });
-for (const [font, pkg, file] of [
-  ["inter-latin", "inter", "inter-latin-opsz-normal"],
-  ["mono-latin", "jetbrains-mono", "jetbrains-mono-latin-wght-normal"],
-] as const) {
-  const dir = join(root, "node_modules/@fontsource-variable", pkg);
-  emit(`fonts/${font}.woff2`, readFileSync(join(dir, "files", `${file}.woff2`)));
-  emit(`fonts/${pkg}-license.txt`, readFileSync(join(dir, "LICENSE")));
-}
+for (const pkg of ["inter", "jetbrains-mono"]) emit(`fonts/${pkg}-license.txt`, readFileSync(join(root, "node_modules/@fontsource-variable", pkg, "LICENSE")));
 emit(
   "sitemap.xml",
   `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/ideas/"].map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>`,
