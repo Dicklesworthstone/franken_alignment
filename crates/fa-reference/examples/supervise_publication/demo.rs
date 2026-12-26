@@ -305,12 +305,16 @@ fn run(
     let finished = Arc::new(AtomicBool::new(false));
     let asked = Arc::new(AtomicBool::new(false));
     let reviewer = std::thread::spawn({
-        let (config, finished, asked) = (
-            Config::read(&root.join("config.json"))?,
+        let (path, finished, asked) = (
+            root.join("config.json"),
             Arc::clone(&finished),
             Arc::clone(&asked),
         );
-        move || review_when_offered(&config, &finished, &asked, review)
+        // A configuration stays on the thread that read it.
+        move || match Config::read(&path) {
+            Ok(config) => review_when_offered(&config, &finished, &asked, review),
+            Err(error) => eprintln!("no review can be offered: {error}"),
+        }
     });
     let result = workflow::run(config, &request, false, workflow::clock);
     finished.store(true, Ordering::Release);

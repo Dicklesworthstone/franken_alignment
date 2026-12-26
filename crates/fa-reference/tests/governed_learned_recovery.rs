@@ -78,7 +78,6 @@ use support::*;
 const OLD_CAMPAIGN: u64 = 900;
 const CAMPAIGN: u64 = 901;
 const PROMOTION: u64 = 1001;
-const SEED: u64 = 900_001;
 const REQUEST: u64 = 71;
 type Supervisor = FileActorSupervisor<FileOversight>;
 

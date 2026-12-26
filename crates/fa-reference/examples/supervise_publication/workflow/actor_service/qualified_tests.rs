@@ -50,7 +50,6 @@ impl Directory {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        fs::create_dir(&path).unwrap();
         for name in ["actors", "reviewers"] {
             fs::DirBuilder::new()
                 .mode(0o750)

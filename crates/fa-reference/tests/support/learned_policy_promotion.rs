@@ -3,6 +3,9 @@
 use super::*;
 pub(super) use legacy::{Directory, snapshot};
 
+/// The attempt a denied proposal takes up before any test begins.
+pub(super) const SEED: u64 = 900_001;
+
 pub(super) struct Rig {
     pub root: Directory,
     pub actor: FileLearnedTextStreamActorPort,

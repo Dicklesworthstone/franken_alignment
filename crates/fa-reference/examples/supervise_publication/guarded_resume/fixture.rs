@@ -41,7 +41,6 @@ impl Root {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        fs::create_dir(&path).unwrap();
         Self(path)
     }
 }
