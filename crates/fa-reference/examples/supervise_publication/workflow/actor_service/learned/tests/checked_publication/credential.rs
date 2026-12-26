@@ -239,7 +239,7 @@ fn credentials_compose_with_identity_joint_owned_forecast_topology_and_cannot_ov
             ReviewDecision::Approve,
             &mut |reviewed| {
                 if reviewed && admitted.is_none() {
-                    let state = reader.snapshot();
+                    let state = reader.watched();
                     if state.control.ledger.charged != 0 && state.executions == 0 {
                         // Both arms retain the same independently provisioned
                         // credential, identity, qualifications and original

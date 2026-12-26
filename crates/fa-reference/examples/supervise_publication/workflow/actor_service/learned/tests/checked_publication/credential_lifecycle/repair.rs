@@ -36,7 +36,7 @@ fn lose_exports(case: &Case, args: &[String], fence_only: bool) {
         args,
         None,
         &mut || {
-            if !injected && case.reader.snapshot().revision > before {
+            if !injected && case.reader.watched().revision > before {
                 fs::write(&output, b"raced independent history output").unwrap();
                 fs::write(&source, b"raced independent source output").unwrap();
                 injected = true;
@@ -355,7 +355,7 @@ fn restricted_checkpoint_repair_retains_fence_only_and_post_acknowledgment_failu
             )),
             None,
             &mut || {
-                expired |= case.reader.snapshot().revision > prior.revision;
+                expired |= case.reader.watched().revision > prior.revision;
                 if expired {
                     Duration::from_secs(3600)
                 } else {

@@ -31,7 +31,7 @@ use fa_reference::product_frontier::{
     FrontierStage, ProductFrontiers, ProjectionKey, TrustedClosingMarker,
 };
 use fa_reference::witness::{AdapterDomainInput, DomainClosure, DomainProjection, SnapshotEntry};
-use std::path::PathBuf;
+use std::{cell::RefCell, path::PathBuf};
 
 #[path = "checked_publication/credential.rs"]
 mod credential_tests;
@@ -183,6 +183,7 @@ struct Reader {
     store: PathBuf,
     profile: FileOversightProfile,
     generation: FileLearnedConfig,
+    watched: RefCell<Option<(Vec<u8>, FileDeliverySnapshot)>>,
 }
 impl Reader {
     fn new(config: &Config, loaded: &Loaded) -> Self {
@@ -190,6 +191,22 @@ impl Reader {
             store: config.store.clone(),
             profile: config.profile.clone(),
             generation: loaded.generation.clone(),
+            watched: RefCell::new(None),
+        }
+    }
+    /// `snapshot` for a clock, which is asked at every event of every replay.
+    /// The snapshot depends on the journal's bytes alone, so while they stay the
+    /// same it is not computed again. Assertions replay in full with `snapshot`.
+    fn watched(&self) -> FileDeliverySnapshot {
+        let bytes = fs::read(self.store.join("delivery.bin")).unwrap();
+        let mut watched = self.watched.borrow_mut();
+        match &*watched {
+            Some((seen, snapshot)) if *seen == bytes => snapshot.clone(),
+            _ => {
+                let snapshot = self.snapshot();
+                *watched = Some((bytes, snapshot.clone()));
+                snapshot
+            }
         }
     }
     fn snapshot(&self) -> FileDeliverySnapshot {
@@ -319,7 +336,7 @@ fn checked_learned_publication_rejects_late_phantoms_but_keeps_disjoint_changes_
                 ReviewDecision::Approve,
                 &mut |reviewed| {
                     if reviewed && admitted.is_none() {
-                        let state = reader.snapshot();
+                        let state = reader.watched();
                         if state.control.ledger.charged != 0 && state.executions == 0 {
                             let keys: &[u64] = if phantom {
                                 &[0, 1, 2, 4]
@@ -424,7 +441,7 @@ fn checked_opaque_model_epoch_change_is_not_hidden_by_identical_bytes_or_human_a
             ReviewDecision::Approve,
             &mut |reviewed| {
                 if reviewed && !dispatched {
-                    let state = reader.snapshot();
+                    let state = reader.watched();
                     if state.control.ledger.charged != 0 && state.executions == 0 {
                         // Source bytes, partition, question and tokenizer stay fixed.
                         // Only the semantic model epoch differs in the negative arm.

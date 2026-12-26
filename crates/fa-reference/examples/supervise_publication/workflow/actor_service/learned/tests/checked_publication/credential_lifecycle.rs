@@ -492,7 +492,7 @@ fn an_old_exact_rotation_retry_reports_its_original_receipt_separately_from_curr
         &arguments(&case, &retry, &timed_retry, 501, 1, Some(2)),
         None,
         &mut || {
-            expired |= case.reader.snapshot().revision > before_timeout.revision;
+            expired |= case.reader.watched().revision > before_timeout.revision;
             if expired {
                 Duration::from_secs(3600)
             } else {
@@ -808,7 +808,7 @@ fn lifecycle_deadlines_and_output_failures_preserve_the_latest_acknowledged_cut_
                 expired |= if boundary == 3 {
                     output.exists()
                 } else {
-                    case.reader.snapshot().revision >= before.revision + boundary
+                    case.reader.watched().revision >= before.revision + boundary
                 };
                 if expired {
                     Duration::from_secs(3600)
@@ -939,7 +939,7 @@ fn lifecycle_deadlines_and_output_failures_preserve_the_latest_acknowledged_cut_
         &arguments(&case, &case.anchor, &output, 501, 1, Some(2)),
         None,
         &mut || {
-            if !injected && case.reader.snapshot().revision > before.revision {
+            if !injected && case.reader.watched().revision > before.revision {
                 fs::write(&output, b"independently appeared after output admission").unwrap();
                 injected = true;
             }

@@ -499,7 +499,7 @@ fn topology_maintenance_deadlines_retain_the_acknowledged_fence_or_transition_pa
                 expired |= if boundary == 3 {
                     output.exists()
                 } else {
-                    case.reader.snapshot().revision >= before.revision + boundary
+                    case.reader.watched().revision >= before.revision + boundary
                 };
                 if expired {
                     Duration::from_secs(3600)
@@ -587,7 +587,7 @@ fn topology_maintenance_attempts_both_exports_and_preserves_acknowledgment_on_re
             ),
             None,
             &mut || {
-                if failure < 2 && !injected && case.reader.snapshot().revision > before.revision {
+                if failure < 2 && !injected && case.reader.watched().revision > before.revision {
                     fs::write(
                         if failure == 0 { &output } else { &source },
                         b"independent archive appeared after admission",

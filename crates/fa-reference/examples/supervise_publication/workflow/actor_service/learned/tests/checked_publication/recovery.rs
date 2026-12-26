@@ -274,7 +274,7 @@ fn missing_producer_prevents_review_and_a_quiet_reread_cannot_extend_its_origina
             ReviewDecision::Approve,
             &mut |reviewed| {
                 if reviewed && !dispatched {
-                    let current = reader.snapshot();
+                    let current = reader.watched();
                     dispatched = current.control.ledger.charged != 0 && current.executions == 0;
                 }
                 // The workflow deadline and action deadline are still far away.
