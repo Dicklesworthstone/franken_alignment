@@ -198,6 +198,8 @@ fn disconnection_and_coordinator_loss_never_become_abstention_or_permission() {
     round.advance(ElapsedTick(1)).unwrap();
     drop(ports.remove("alpha").unwrap());
     ports["beta"].reveal(Verdict::Allow, b"salt").unwrap();
+    // Beta's vote counts because it is received before its deadline.
+    round.advance(ElapsedTick(2)).unwrap();
     let review = round.finish(ElapsedTick(10)).unwrap();
     assert_eq!(review.missing(), &["alpha".to_owned()]);
     assert!(review.abstained().is_empty());

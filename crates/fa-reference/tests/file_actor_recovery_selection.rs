@@ -243,6 +243,16 @@ fn selected_cancellation_preserves_executed_liability_and_only_releases_unsent_w
     port.submit(700, &first).unwrap();
     admit(&mut supervisor);
     port.submit(701, &second).unwrap();
+    // Units are reserved by authorization, so the unsent request holds its own.
+    {
+        let mut host = supervisor.host_mut().unwrap();
+        let action = host.request_action(701).unwrap().clone();
+        let inputs = fixture::inputs(&action, b"original complete view");
+        fixture::review_existing(&mut host, 2, 102, &inputs);
+        let revision = host.revision();
+        host.authorize(revision, 2, &inputs, snapshot()).unwrap();
+        assert_eq!(host.inspect().control.ledger.reserved, 16);
+    }
     let keys = approve(&mut supervisor, &human);
     fixture::dispatch(&mut supervisor.host_mut().unwrap(), &keys);
     {

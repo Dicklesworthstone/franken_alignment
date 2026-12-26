@@ -309,7 +309,13 @@ fn first_message(
     .unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     let observer = roles.consistency_observer;
+    // A forecast made before the output needs the whole prompt read first.
+    let start = host.learned_generation_inspection().unwrap().numerical;
+    host.advance_learned_generation(host.revision(), start.actor_revision, start.position)
+        .unwrap()
+        .unwrap();
     let prompt = host.learned_generation_inspection().unwrap().numerical;
+    assert_eq!(prompt.sampled_draws, 0);
     let revision = host.revision();
     if owned {
         let FileOwnedPreOutputStart::Ready(mut cursor) = observer

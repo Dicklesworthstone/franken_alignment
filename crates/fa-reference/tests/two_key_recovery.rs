@@ -719,6 +719,7 @@ fn request_bounds_and_expired_issuance_cannot_extend_a_human_deadline() {
         Error::Stale
     );
     broker.observe_time(ElapsedTick(2)).unwrap();
+    endpoint.observe_time(ElapsedTick(2)).unwrap();
     review(&mut broker, 1, 12, &inputs);
     let request = broker
         .request_human_approval(102, 1, Some(&inputs), ElapsedTick(5))
