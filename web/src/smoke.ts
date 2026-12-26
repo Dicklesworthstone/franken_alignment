@@ -24,8 +24,10 @@ const problems: string[] = [];
 
 const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const DESKTOP: BrowserContextOptions = { viewport: { width: 1440, height: 900 } };
-async function open(path: string, options = DESKTOP, from: Browser = browser) {
+/** Opens a page. `first` is a script that runs before the page's own. */
+async function open(path: string, options = DESKTOP, from: Browser = browser, first?: string) {
   const page = await (await from.newContext(options)).newPage();
+  if (first) await page.addInitScript(first);
   page.setDefaultTimeout(15_000);
   page.on("pageerror", (e) => problems.push(`${path}: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && !/404|WebGL context/.test(m.text()) && problems.push(`${path}: ${m.text()}`));
@@ -70,25 +72,64 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     const verdict = (await page.locator(".console [data-verdict]").boundingBox())!;
     assert.ok(verdict.y + verdict.height <= 900, `The answer ends at ${Math.round(verdict.y + verdict.height)} of 900px.`);
     // Browsers take the graphics card away from a page put aside, and give it back.
-    const card = await page.locator(".stage canvas").evaluateHandle((c: HTMLCanvasElement) => c.getContext("webgl2")!.getExtension("WEBGL_lose_context")!);
+    const thread = page.workers().find((w) => w.url().includes("/stage-"))!;
+    const card = await thread.evaluateHandle(
+      () =>
+        new Promise<WEBGL_lose_context>((done) => {
+          // The next thing that is drawn says what it is drawn with.
+          const its = WebGL2RenderingContext.prototype;
+          const { clear } = its;
+          its.clear = function (mask) {
+            its.clear = clear;
+            done(this.getExtension("WEBGL_lose_context")!);
+            clear.call(this, mask);
+          };
+        }),
+    );
     await card.evaluate((c) => c.loseContext());
     await page.waitForSelector(".hero:not([data-live])");
     await card.evaluate((c) => c.restoreContext());
     await page.waitForSelector(".hero[data-live]");
   },
-  async plain(visit) {
-    // Without WebGL the picture stays, and the orders are answered all the same.
-    const old = await chromium.launch({ ...chrome, args: ["--disable-gpu", "--disable-3d-apis"] });
-    try {
-      const page = await visit("/", DESKTOP, old);
-      const hero = await figure(page, "hero");
-      assert.equal(await page.locator(".hero[data-live]").count(), 0);
-      assert.ok(await page.locator(".stage img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
-      await hero.press('[data-request="vote"]');
-      await hero.says("Stopped");
-    } finally {
-      await old.close();
+  async thread(visit) {
+    // A browser that can't draw beside the page draws on it, also when it finds out late.
+    for (const lacks of [
+      "delete HTMLCanvasElement.prototype.transferControlToOffscreen",
+      "Worker = class extends Worker { constructor(url, how) { super(url.includes('/stage-') ? 'data:text/javascript,postMessage({failed:true})' : url, how); } }",
+    ]) {
+      const page = await visit("/", DESKTOP, browser, lacks);
+      await page.waitForSelector(".hero[data-live]");
+      assert.equal(page.workers().filter((w) => w.url().includes("/stage-")).length, 0);
+      await page.locator('[data-request="vote"]').click();
+      const card = await page.locator(".stage canvas").evaluateHandle((c: HTMLCanvasElement) => c.getContext("webgl2")!.getExtension("WEBGL_lose_context")!);
+      await card.evaluate((c) => c.loseContext());
+      await page.waitForSelector(".hero:not([data-live])");
+      await card.evaluate((c) => c.restoreContext());
+      await page.waitForSelector(".hero[data-live]");
     }
+  },
+  async plain(visit) {
+    // Without WebGL, beside the page and on it, the picture stays, and the orders are answered all the same.
+    const page = await visit(
+      "/",
+      DESKTOP,
+      browser,
+      `const its = HTMLCanvasElement.prototype, { getContext } = its;
+      its.getContext = function (kind, ...a) { return kind.includes("webgl") ? ((window.tried = true), null) : getContext.call(this, kind, ...a); };
+      Worker = class extends Worker {
+        constructor(url, how) {
+          const none = () => URL.createObjectURL(new Blob(['import "' + new URL(url, location.href) + '"; OffscreenCanvas.prototype.getContext = () => null;'], { type: "text/javascript" }));
+          super(url.includes("/stage-") ? none() : url, how);
+        }
+      };`,
+    );
+    const hero = await figure(page, "hero");
+    await page.waitForFunction("window.tried");
+    assert.equal(await page.locator(".hero[data-live]").count(), 0);
+    assert.ok(await page.locator(".stage img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
+    await hero.press('[data-request="vote"]');
+    await hero.says("Stopped");
+    assert.equal(await page.locator(".hero[data-live]").count(), 0);
   },
   async calm(visit) {
     // For people who asked for less motion, nothing moves by itself.

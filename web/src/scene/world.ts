@@ -61,7 +61,7 @@ const FATE: Record<"way" | "ok" | "bad" | "held" | "unknown", string> = { way: H
 /** Lets the page answer a finger before the next piece is built. */
 const breathe = () => new Promise<void>((go) => setTimeout(go));
 
-export async function world(canvas: HTMLCanvasElement, rich: boolean) {
+export async function world(canvas: HTMLCanvasElement | OffscreenCanvas, rich: boolean) {
   const renderer = new WebGLRenderer({ canvas, antialias: !rich, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping;
   const scene = new Scene();

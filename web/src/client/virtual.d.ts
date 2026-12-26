@@ -2,6 +2,10 @@
 declare module "virtual:figures" {
   export const figures: Record<string, () => Promise<{ default: (root: HTMLElement) => void | Promise<void> }>>;
 }
+declare module "virtual:stage" {
+  /** Where the build put the worker that draws the opening. */
+  export const stage: string;
+}
 declare module "virtual:engine" {
   /** Where the build put the worker, and the files it loads. */
   export const worker: string;

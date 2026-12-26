@@ -7,6 +7,7 @@ import { engine, ideas } from "./facts";
 import { home, homeNav } from "./home";
 import { ideasPage, missing } from "./ideas";
 import { origin, shell, type Shell } from "./layout";
+import { lean } from "./lean";
 
 const root = resolve(import.meta.dir, "..");
 // This directory holds nothing but the build.
@@ -41,7 +42,7 @@ const tight = (css: string) =>
 const style = (...names: string[]) => `<style>${names.map((name) => tight(readFileSync(join(root, "static", `${name}.css`), "utf8"))).join("")}</style>`;
 
 /* ---------- Scripts ---------- */
-/** Bundles one script into /assets/ and gives its address. */
+/** Bundles one script into /assets/ and gives its address, and what else loads with each of its parts. */
 async function bundle(entry: string, plugins: BunPlugin[] = []) {
   const made = await Bun.build({
     plugins,
@@ -54,12 +55,22 @@ async function bundle(entry: string, plugins: BunPlugin[] = []) {
   });
   if (!made.success) throw new AggregateError(made.logs, `${entry} did not bundle`);
   let address = "";
+  /** What each part imports before it can run. */
+  const needs = new Map<string, string[]>();
   for (const file of made.outputs) {
     const path = `/assets/${file.path.replace(/^\.?\//, "")}`;
     if (file.kind === "entry-point") address = path;
     emit(path, new Uint8Array(await file.arrayBuffer()));
+    needs.set(path, [...(await file.text()).matchAll(/(?:from|import)"\.\/([\w-]+\.js)"/g)].map((m) => `/assets/${m[1]}`));
   }
-  return address;
+  /** A part by the name of its source file, with everything it can't run without. */
+  const part = (name: string) => {
+    const all = new Set([...needs.keys()].filter((path) => path.startsWith(`/assets/${name}-`)));
+    if (all.size !== 1) throw new Error(`${all.size} parts are called ${name}`);
+    for (const path of all) for (const next of needs.get(path)!) all.add(next);
+    return [...all];
+  };
+  return { address, part };
 }
 /** A module that is written here. */
 const written = (name: string, contents: string): BunPlugin => ({
@@ -77,15 +88,18 @@ function part(file: string) {
   return path;
 }
 const files = { rules: part("dist/rules.wasm"), mind: part("dist/mind.wasm"), agent: part("model/agent.json"), weights: part("model/agent.safetensors") };
-const worker = await bundle("src/client/worker.ts");
+const { address: worker } = await bundle("src/client/worker.ts");
+const { address: stage } = await bundle("src/client/stage.ts", [lean]);
 // Each module in src/figures/ runs the figure of the same name and loads when that figure comes near.
 const figureDir = join(root, "src/figures");
 const loaders = readdirSync(figureDir)
   .filter((f) => f.endsWith(".ts") && f !== "lib.ts" && f !== "live.ts")
   .sort()
   .map((f) => `  ${JSON.stringify(f.slice(0, -3))}: () => import(${JSON.stringify(join(figureDir, f))}),`);
-const client = await bundle("src/client/home.ts", [
+const { address: client, part: chunk } = await bundle("src/client/home.ts", [
+  lean,
   written("figures", `export const figures = {\n${loaders.join("\n")}\n};\n`),
+  written("stage", `export const stage = ${JSON.stringify(stage)};\n`),
   written("engine", `export const worker = ${JSON.stringify(worker)};\nexport const files = ${JSON.stringify(files)};\n`),
 ]);
 
@@ -110,7 +124,13 @@ function still(name: string) {
 // lands somewhere in the middle, and needs the real heights of what is above.
 const js = `<script>{const c=document.documentElement.classList;c.add("js");if(!location.hash&&performance.getEntriesByType("navigation")[0]?.type==="navigate")c.add("quick")}</script>`;
 const styles = style("site", "home", "figures", "live");
-const scripts = `${styles}${js}<link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`;
+// The opening is always the first figure to load. It is announced here, behind everything that the first paint needs.
+// Its worker finds its script in the browser's cache, which is where a prefetch puts it.
+const opening = `${chunk("hero")
+  .filter((path) => path !== client)
+  .map((path) => `<link rel="modulepreload" href="${path}" fetchpriority="low">`)
+  .join("")}<link rel="prefetch" href="${stage}">`;
+const scripts = `${styles}${js}<link rel="modulepreload" href="${client}">${opening}<script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`;
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));
 page({ path: "/", share: share("home"), title: "FrankenAlignment · Keep control of an AI smarter than you", body: home(still), nav: homeNav, head: scripts });
 page({

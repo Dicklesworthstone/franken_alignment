@@ -1,8 +1,10 @@
 /** The opening: an order leaves the model, and the ring that stops it says why. */
 import type { Congress, Judgment, Rights, Routes } from "../answers";
 import { congress, LEAKS, ledger, MEMBERS, order, routes, send, SITES, small, witness } from "../cases";
+import { stage as address } from "virtual:stage";
+import type { Letter } from "../client/stage";
 import { requests, type Request } from "../requests";
-import { stand, world } from "../scene/world";
+import type { News, Play } from "../scene/play";
 import { $, $$, onShow, reduced, tell, type Outcome } from "./lib";
 import { rules } from "./live";
 
@@ -42,20 +44,59 @@ async function answer(id: Request["id"]): Promise<Outcome> {
   return { kind: "unknown", word: lost!.states["1"]!, code: again!.error && `second try: ${again!.error}`, text: `Maybe the arm moved. Its ${lost!.held} moves stay held as if it had, and there aren’t enough left to do it twice.` };
 }
 
+/** Starts the scene on a thread of its own. Without that, or without WebGL there, it runs on the page's own thread. */
+function start(canvas: HTMLCanvasElement, rich: boolean, say: (news: News) => void): Play {
+  /** What it was last told of each kind, for the one that takes over. */
+  const said = new Map<keyof Play, unknown[]>();
+  let post: ((letter: Letter) => void) | undefined;
+  let own: Play | undefined;
+  const tell = (to: keyof Play, ...what: unknown[]) => {
+    said.set(to, what);
+    if (own) (own[to] as (...a: unknown[]) => void)(...what);
+    else post?.({ to, say: what } as Letter);
+  };
+  async function here(on: HTMLCanvasElement) {
+    post = undefined;
+    const { play } = await import("../scene/play");
+    // Without WebGL the still picture stays, and the orders below it work all the same.
+    own = play(on, rich, reduced, (news) => "failed" in news || say(news));
+    for (const [to, what] of said) (own[to] as (...a: unknown[]) => void)(...what);
+  }
+  if ("transferControlToOffscreen" in canvas) {
+    const worker = new Worker(address, { type: "module" });
+    // A canvas that was given away can't be taken back. A new one takes its place.
+    const back = () => {
+      worker.terminate();
+      const next = canvas.cloneNode() as HTMLCanvasElement;
+      canvas.replaceWith(next);
+      here(next).catch(() => {});
+    };
+    worker.onmessage = ({ data }: MessageEvent<News>) => ("failed" in data ? back() : say(data));
+    worker.onerror = back;
+    post = (letter) => worker.postMessage(letter);
+    const off = canvas.transferControlToOffscreen();
+    worker.postMessage({ canvas: off, rich, reduced } satisfies Letter, [off]);
+  } else here(canvas).catch(() => {});
+  return { size: (...a) => tell("size", ...a), send: (...a) => tell("send", ...a), show: (...a) => tell("show", ...a), look: (...a) => tell("look", ...a) };
+}
+
 export default async function hero(root: HTMLElement) {
   const stage = $(root, ".stage");
-  const canvas = $<HTMLCanvasElement>(root, "canvas");
   const tags = $$(root, ".ringtags span");
   const buttons = $$<HTMLButtonElement>(root, "[data-request]");
   const wide = matchMedia("(min-width: 1000px)");
+  const named = matchMedia("(min-width: 600px)");
+  const scene = start($<HTMLCanvasElement>(root, "canvas"), wide.matches, (news) => {
+    if ("live" in news) root.toggleAttribute("data-live", news.live);
+    else if ("names" in news)
+      news.names.forEach(([x, y], i) => {
+        tags[i]!.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+      });
+  });
+  new ResizeObserver(() => scene.size(stage.clientWidth, stage.clientHeight, Math.min(wide.matches ? 1.6 : 2, devicePixelRatio || 1), wide.matches, named.matches)).observe(stage);
   /** Everything is asked at once, so that an order has its answer when it is picked. */
   const answers = await Promise.all(requests.map((r) => answer(r.id)));
-  let w: Awaited<ReturnType<typeof world>> | undefined;
   let shown = false;
-  let frame = 0;
-  let last = 0;
-  /** The scene's own clock. It stops when the scene is off screen, and for people who asked for less motion. */
-  let sway = 0;
   let picked = 0;
   let touched = false;
   let next = 0;
@@ -68,8 +109,7 @@ export default async function hero(root: HTMLElement) {
   }
   function send() {
     const { id, stop } = requests[picked]!;
-    w?.send(stop, answers[picked]!.kind, id === "door", performance.now(), reduced);
-    wake();
+    scene.send(stop, answers[picked]!.kind, id === "door");
   }
   /** Until somebody picks one, the orders take turns. */
   function turn() {
@@ -88,60 +128,15 @@ export default async function hero(root: HTMLElement) {
     }),
   );
 
-  function draw(now: number) {
-    frame = 0;
-    if (!w) return;
-    if (!reduced) sway += Math.min(50, now - last);
-    last = now;
-    const { draw: paint, anchor } = w;
-    const moving = paint(now, sway);
-    tags.forEach((t, i) => {
-      const [x, y] = anchor(i);
-      t.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
-    });
-    if (moving || !reduced) wake();
-  }
-  const wake = () => {
-    if (shown && w) frame ||= requestAnimationFrame(draw);
-  };
-  function resize() {
-    if (!w) return;
-    const { clientWidth: x, clientHeight: y } = stage;
-    w.resize(x, y, Math.min(wide.matches ? 1.6 : 2, devicePixelRatio || 1), stand(x, y, wide.matches));
-    if (frame) cancelAnimationFrame(frame);
-    draw(performance.now());
-  }
   onShow(stage, (on) => {
     shown = on;
-    last = performance.now();
-    wake();
+    scene.show(on);
     turn();
   });
   shown = true;
   choose(0);
-
-  // The orders answer from here on, while the scene is still being built.
-  try {
-    // The glow is a second pass over the picture, which is more than a phone should be asked for.
-    w = await world(canvas, wide.matches);
-  } catch {
-    // No WebGL. The still picture stays, and the orders below it work all the same.
-  }
-  if (w) {
-    last = performance.now();
-    send();
-    new ResizeObserver(resize).observe(stage);
-    resize();
-    root.dataset.live = "";
-    // Browsers take the graphics card back from pages they put aside. The still picture covers for it.
-    canvas.addEventListener("webglcontextlost", () => delete root.dataset.live);
-    canvas.addEventListener("webglcontextrestored", () => {
-      root.dataset.live = "";
-      resize();
+  if (!reduced)
+    root.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse") scene.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
     });
-    if (!reduced)
-      root.addEventListener("pointermove", (e) => {
-        if (e.pointerType === "mouse") w?.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
-      });
-  }
 }
