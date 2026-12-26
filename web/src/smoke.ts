@@ -154,6 +154,24 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
       assert.equal(seen, 0, "A chapter sleeps on the screen.");
     }
   },
+  async rest(visit) {
+    // Out of sight, nothing goes on moving that has to be painted anew. What only shifts or fades costs the page nothing.
+    const page = await visit("/", DESKTOP);
+    for (const name of ["routes", "loom", "room"]) await figure(page, name);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await until(async () => {
+      const busy = await page.evaluate(() =>
+        document.getAnimations().flatMap((a) => {
+          const effect = a.effect as KeyframeEffect;
+          const box = effect.target!.getBoundingClientRect();
+          if (a.playState !== "running" || effect.getTiming().iterations !== Infinity || (box.bottom > 0 && box.top < innerHeight)) return [];
+          const free = ["offset", "computedOffset", "easing", "composite", "transform", "opacity"];
+          return effect.getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !free.includes(p)));
+        }),
+      );
+      assert.deepEqual(busy, []);
+    });
+  },
   async calm(visit) {
     // For people who asked for less motion, nothing moves by itself.
     const page = await visit("/", { ...DESKTOP, reducedMotion: "reduce" });

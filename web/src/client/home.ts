@@ -86,6 +86,11 @@ const near = new IntersectionObserver(
 );
 for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) near.observe(el);
 
+const away = new IntersectionObserver((entries) => {
+  for (const e of entries) e.target.classList.toggle("away", !e.isIntersecting);
+});
+for (const el of document.querySelectorAll(".fig")) away.observe(el);
+
 const shown = new IntersectionObserver(
   (entries) => {
     for (const e of entries) {

@@ -5,18 +5,34 @@
   --e: #72e6c0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .evd-live::before {
+  /* The dot's glow, 0.45rem wide at the end. A shadow that grows is painted anew in every frame, a disc that grows isn't.
+     It lies on the dot and takes up no room: its width and the gap after it are taken back. */
+  .evd-live::after {
+    content: "";
+    order: -1;
+    margin-right: -0.82rem;
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: currentcolor;
+    opacity: 0;
     animation: beat 2.2s ease-out infinite;
   }
 }
 @keyframes beat {
   0% {
-    box-shadow: 0 0 0 0 rgb(114 230 192 / 0.6);
+    transform: scale(1);
+    opacity: 0.6;
   }
   70%,
   100% {
-    box-shadow: 0 0 0 0.45rem rgb(114 230 192 / 0);
+    transform: scale(3.142857);
+    opacity: 0;
   }
+}
+/* Lines that flow are painted anew in every frame. Where nobody sees them, they stand still (client/home.ts). */
+.away :is(.flow, .way, .threads path) {
+  animation-play-state: paused;
 }
 .tiles {
   display: flex;
