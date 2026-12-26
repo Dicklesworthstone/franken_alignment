@@ -268,8 +268,8 @@ impl OversightBroker {
         {
             return Err(Error::Binding);
         }
-        // Witnesses deliberately remain caller-declared normal prerequisites;
-        // the existing policy and Snapshot validator still bind their full set.
+        // Witnesses are not compared here. The controller refuses a proposal that
+        // names any, and binds the full set that the current policy itself read.
         Ok(())
     }
 

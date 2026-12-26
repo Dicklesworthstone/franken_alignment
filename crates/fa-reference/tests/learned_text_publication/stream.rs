@@ -3,11 +3,18 @@
 use super::*;
 use fa_reference::action::consequence::delivery::{DispatchEnvelope, stream::StreamProfile};
 
-fn stream_owner(
+type Stream = (OversightBroker, PublicationEndpoint, Option<HumanReviewer>);
+
+fn stream_owner(human: bool, message_cap: usize, stream_cap: usize) -> Stream {
+    let policy = Policy::new(1, vec![Predicate::PayloadAtMost(1024)]).unwrap();
+    stream_owner_under(policy, human, message_cap, stream_cap)
+}
+fn stream_owner_under(
+    policy: Policy,
     human: bool,
     message_cap: usize,
     stream_cap: usize,
-) -> (OversightBroker, PublicationEndpoint, Option<HumanReviewer>) {
+) -> Stream {
     let contract = CommitteeContract::new(BTreeMap::from([(
         "reviewer".to_owned(),
         HelperContract::new(
@@ -38,7 +45,7 @@ fn stream_owner(
             max_attempts: 8,
             actor: actor(&[]),
             suspend_at_incident: 3,
-            policy: Policy::new(1, vec![Predicate::PayloadAtMost(1024)]).unwrap(),
+            policy,
             congress: CongressPolicy {
                 generation: 1,
                 members: BTreeMap::from([(
@@ -85,11 +92,10 @@ fn stream_owner(
         .unwrap();
     (owner, endpoint, human)
 }
-fn configured_stream(
-    human: bool,
-    required_sidecar: bool,
-) -> (OversightBroker, PublicationEndpoint, Option<HumanReviewer>) {
-    let (mut owner, endpoint, human) = stream_owner(human, 128, 512);
+fn configured_stream(human: bool, required_sidecar: bool) -> Stream {
+    configure(stream_owner(human, 128, 512), required_sidecar)
+}
+fn configure((mut owner, endpoint, human): Stream, required_sidecar: bool) -> Stream {
     let model = model(&[b'O' as u32, b'K' as u32, END]);
     owner
         .own_learned_text_stream(
@@ -647,13 +653,32 @@ fn multibyte_output_is_one_complete_utf8_message_and_not_individual_token_releas
 
 #[test]
 fn finish_requires_new_witness_validation_and_an_unexpired_action() {
-    let (mut owner, mut endpoint, _) = configured_stream(false, false);
+    let policy = Policy::new(
+        1,
+        vec![
+            Predicate::PayloadAtMost(1024),
+            Predicate::EmptyRange { start: 10, end: 20 },
+            Predicate::All(vec![0, 1]),
+        ],
+    )
+    .unwrap();
+    let (mut owner, mut endpoint, _) =
+        configure(stream_owner_under(policy, false, 128, 512), false);
     confirmed_message(&mut owner, &mut endpoint);
     let witness = fa_reference::ReadWitness::EmptyRange { start: 10, end: 20 };
-    let close = owner
-        .propose_learned_text_stream_finish(2, ElapsedTick(100), vec![witness.clone()], &snapshot())
-        .unwrap()
-        .action;
+    // The policy says what an action must have read. Whoever asks for it may not.
+    assert_eq!(
+        owner
+            .propose_learned_text_stream_finish(
+                2,
+                ElapsedTick(100),
+                vec![witness.clone()],
+                &snapshot()
+            )
+            .err(),
+        Some(Error::InvalidInput)
+    );
+    let close = finish(&mut owner, 2);
     assert_eq!(close.spec().required_witnesses, vec![witness]);
     let input = record_input(&mut owner, 2, &close);
     approve(&mut owner, 2, &input);

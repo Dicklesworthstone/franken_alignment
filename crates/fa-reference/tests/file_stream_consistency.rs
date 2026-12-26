@@ -287,6 +287,8 @@ fn message_crossing_seals_a_prior_dispatch_but_raw_header_mode_remains_unchanged
         // A second well-framed proposed message is observable even though the
         // original stream gate refuses admission while the first is outstanding.
         let mut next = keys.action.spec().clone();
+        // The witnesses in the admitted action came from the policy. A request names none.
+        next.required_witnesses.clear();
         next.payload = StreamView::empty(stream())
             .encode_message("risk: second")
             .unwrap();

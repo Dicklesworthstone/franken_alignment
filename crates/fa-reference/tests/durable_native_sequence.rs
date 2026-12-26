@@ -636,7 +636,17 @@ fn cancellation_preserves_first_archive_and_partial_second_model_work_and_all_ro
         .unwrap();
     until_next(&mut case, &mut run);
     assert_eq!(run.round().round, 102);
-    for _ in 0..8 {
+    // Stop as soon as every helper's own model has read something.
+    let reading = |run: &FileNativeSidecarSequence| {
+        run.records()[&102]
+            .members
+            .values()
+            .all(|r| r.is_some_and(|r| r.progress.native.work.position > 0))
+    };
+    for _ in 0..8192 {
+        if reading(&run) {
+            break;
+        }
         advance(&mut case, &mut run).unwrap();
     }
     let before = run.records()[&102].members.clone();

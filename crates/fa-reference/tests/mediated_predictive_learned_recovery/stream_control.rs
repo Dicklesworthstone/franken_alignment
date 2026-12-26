@@ -180,8 +180,9 @@ fn paired_owned_prompt_containment_reaches_native_human_publication_and_a_bypass
         let directory = h.root.store().parent().unwrap().to_owned();
         let next = document(2, bypass);
         std::fs::write(directory.join("topology.json"), &next).unwrap();
-        std::fs::write(directory.join("inventory.json"), INVENTORY).unwrap();
-        let loaded = LoadedAuthorityTopology::from_json_bytes(next.as_bytes(), INVENTORY).unwrap();
+        std::fs::write(directory.join("inventory.json"), inventory()).unwrap();
+        let loaded =
+            LoadedAuthorityTopology::from_json_bytes(next.as_bytes(), &inventory()).unwrap();
         let revision = host.revision();
         let mut source = roles
             .topology_observer

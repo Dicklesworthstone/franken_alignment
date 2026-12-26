@@ -1,8 +1,15 @@
 //! Real owned stream, original source custodian and independently retained pair.
 use super::*;
 
-pub(super) const INVENTORY: &[u8] =
-    include_bytes!("../../fixtures/authority_topology_inventory.json");
+/// The shared inventory, with the same nonclaim that `graph` declares.
+pub(super) fn inventory() -> Vec<u8> {
+    include_str!("../../fixtures/authority_topology_inventory.json")
+        .replace(
+            "Declared topology is not authenticated deployment coverage",
+            "Declared graph only; no operating-system isolation claim",
+        )
+        .into_bytes()
+}
 
 pub(super) fn document(generation: u64, bypass: bool) -> String {
     let extra = if bypass {
@@ -130,10 +137,10 @@ impl History {
         let directory = root.store().parent().unwrap().to_owned();
         let document = document(1, false);
         let loaded =
-            LoadedAuthorityTopology::from_json_bytes(document.as_bytes(), INVENTORY).unwrap();
+            LoadedAuthorityTopology::from_json_bytes(document.as_bytes(), &inventory()).unwrap();
         assert_eq!(loaded.graph(), &graph(1, false));
         std::fs::write(directory.join("topology.json"), &document).unwrap();
-        std::fs::write(directory.join("inventory.json"), INVENTORY).unwrap();
+        std::fs::write(directory.join("inventory.json"), inventory()).unwrap();
         let mut bound = roles
             .topology_observer
             .bind_topology_source(
@@ -152,7 +159,7 @@ impl History {
         assert!(step(&mut host).sample().is_none());
         let source = FileDriverTopology::new(bound);
         let saved = source
-            .checkpoint(&host, document.as_bytes(), INVENTORY)
+            .checkpoint(&host, document.as_bytes(), &inventory())
             .unwrap();
         let numerical = host.learned_generation_inspection().unwrap().numerical;
         let control = host.inspect().control;
