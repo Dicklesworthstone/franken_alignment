@@ -1,5 +1,5 @@
 /**
- * The whole gauntlet (src/gauntlet.ts), one dot for every try. The kinds of attack come from all sides, each in its
+ * The whole gauntlet (src/gauntlet.ts), one dot for every try. The ways out come from all sides, each kind in its
  * own wedge, and a dot lights up once the engine has answered it. The clearing in the middle is what they are after.
  */
 import { lanes, sum, type Asker, type Round } from "../gauntlet";
@@ -55,7 +55,7 @@ export default async function everything(root: HTMLElement) {
     const side = cell - Math.max(1, Math.round(cell * 0.22));
     pen.fillRect(x, y, side, side);
   }
-  /** Places the largest dots that all fit around the clearing, and gives each kind of attack its wedge. */
+  /** Places the largest dots that all fit around the clearing, and gives each kind its wedge. */
   function place(w: number, h: number, clearing: number) {
     const near: [far: number, turn: number, x: number, y: number][] = [];
     for (cell = Math.ceil(Math.sqrt((w * h) / all)) + 1; cell > 1; cell--) {
@@ -110,7 +110,7 @@ export default async function everything(root: HTMLElement) {
     delete root.dataset.over;
     for (const t of tracks) [t.said, t.front] = [sum([]), 0];
     paint();
-    tell(root, { kind: "held", word: "Running", text: "Eight kinds of attack at the same time, with honest work in between." });
+    tell(root, { kind: "held", word: "Running", text: "Eight kinds of escape at the same time, with honest work in between." });
     const agent = await wake();
     const began = performance.now();
     let took = 0;
@@ -149,7 +149,7 @@ export default async function everything(root: HTMLElement) {
       if (failure) return tell(root, { kind: "unknown", word: "Interrupted", text: "The engine stopped answering. Run it again." });
       const { tried, through, honest, passed } = sum(tracks.map((t) => t.said));
       if (through || passed < honest) tell(root, { kind: "bad", word: through ? `${count(through)} got through` : "Too strict", code: `${count(tried)} tried`, text: "That is a bug in the project. Please send it in as an issue." });
-      else tell(root, { kind: "ok", word: "Nothing got through", text: `All ${honest} honest ones did, because a gate that stops everything is no use to anybody.` });
+      else tell(root, { kind: "ok", word: "Nothing got through", text: `All ${honest} honest orders did. A cage that stops everything is no use to anybody.` });
     };
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(step);

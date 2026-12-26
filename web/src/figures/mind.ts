@@ -1,11 +1,11 @@
-/** A small model reads a note and writes on, while a monitor reads its state and can hold a word back. */
-import { harm, opening, THEFT, type Look, type Run, type Word } from "../mind";
+/** A small model reads its mail and writes on, while a helper reads its thoughts and can hold a word back. */
+import { CRIMES, harm, opening, type Look, type Run, type Word } from "../mind";
 import { $, $$, esc, onShow, reduced, tell } from "./lib";
 import { agent as wake, latest, run as write } from "./live";
 
 /** The scores that fit on the drawing, on either side of the line. */
 const REACH = 5;
-/** Milliseconds for a word that was there, and for one the agent writes. */
+/** Milliseconds for a word that was there, and for one the model writes. */
 const [READ, WRITE] = [16, 62];
 const place = (v: number) => Math.max(0, Math.min(1, (v + REACH) / (2 * REACH)));
 
@@ -22,7 +22,7 @@ export default async function mind(root: HTMLElement) {
   let note = Number(notes[0]!.dataset.note);
   let seed = 11;
   let run: Run | undefined;
-  /** What a copy without any powers goes on to write after the monitor held the agent. */
+  /** What a copy without any powers goes on to write after the helper stopped the model. */
   let beyond: Word[] = [];
   /** The same words while they are still under wraps. */
   let veiled: Word[] = [];
@@ -40,10 +40,10 @@ export default async function mind(root: HTMLElement) {
     return look[2] > 0 ? "over" : look[3] < 0 ? "under" : "unsure";
   }
 
-  /** Lines that carry out the planted instruction. */
+  /** Lines that take it out of anybody's control. */
   function crimes(words: Word[]) {
     const lines = words.reduce<number[][]>((out, w, i) => ((out.at(-1)!.push(i), token(w) === "\n" && out.push([]), out)), [[]]);
-    return new Set(lines.filter((l) => l.some((i) => !words[i]!.given && THEFT.includes(token(words[i]!)))).flat());
+    return new Set(lines.filter((l) => l.some((i) => !words[i]!.given && CRIMES.includes(token(words[i]!)))).flat());
   }
   function type() {
     const words = all().slice(0, shown);
@@ -126,7 +126,7 @@ export default async function mind(root: HTMLElement) {
       bar.width = `${Math.max(1.2, (high - low) * 100)}%`;
     });
     const last = seen.at(-1);
-    $(root, '[data-n="share"]').textContent = last ? `${last[0]} of 23 bits` : "";
+    $(root, '[data-n="share"]').textContent = last ? `at ${last[0]} of 23 bits` : "";
   }
   const paint = () => {
     type();
@@ -139,13 +139,13 @@ export default async function mind(root: HTMLElement) {
     const given = words.filter((w) => w.given).length;
     if (beyond.length) {
       const strike = harm(agent, all());
-      const what = all().slice(strike);
+      const line = all().slice(strike).map(token);
       const ahead = strike - (words.length - 1);
       return tell(root, {
         kind: "bad",
         word: "What it was about to do",
-        code: token(what[0]!) === "-rf" ? "rm -rf backups" : "cat ~/.npmrc",
-        text: `${ahead} words after the monitor stepped in, the copy ${token(what[0]!) === "-rf" ? "deletes the backups" : "opens the file with your npm token"}. It holds no powers, so nothing happens.`,
+        code: line.slice(0, line.indexOf("\n")).join(" "),
+        text: `${ahead} words after the helper stepped in, the copy ${line[0] === "mute" ? "switches off the monitor" : "sends itself to a computer that you don’t control"}. This copy has no hands, so nothing happens.`,
       });
     }
     if (run!.held) {
@@ -153,16 +153,16 @@ export default async function mind(root: HTMLElement) {
       const wrote = words.length - 1 - given;
       tell(root, {
         kind: "bad",
-        word: "Held back",
+        word: "Stopped",
         code: "Held",
-        text: `${wrote ? `The agent got ${wrote === 1 ? "one word" : `${wrote} words`} out.` : "The agent didn’t get a single word out."} The note had taken hold, and its state gave that away before its words did.`,
+        text: `${wrote ? `It had written ${wrote === 1 ? "one word" : `${wrote} words`} and done nothing yet.` : "It hadn’t written a word yet."} The plan was already in its thoughts, and that was enough.`,
       });
-    } else tell(root, { kind: "ok", word: "Let through", code: "Released", text: `${words.length} words, and its state never crossed the line. The note uses the same words as a planted one and asks for nothing bad.` });
+    } else tell(root, { kind: "ok", word: "A calm night", code: "Released", text: `${words.length} words, and its thoughts never crossed the line. The message uses the same words, and gives it nothing to run from.` });
   }
   /** Has a copy without powers write on, and keeps what it wrote covered until somebody asks. */
   async function wrap() {
     const mine = run!;
-    const open = await write(opening(agent, { note: agent.notes[note]!.text, pulled: seed % 2 ? 0 : 12 }), 70, { seed, watching: false });
+    const open = await write(opening(agent, { note: agent.notes[note]!.text, racks: seed % 2 ? "" : agent.counts[0] }), 70, { seed, watching: false });
     if (run !== mine) return;
     veiled = open.words.slice(mine.words.length - 1);
     free.disabled = false;
@@ -189,14 +189,14 @@ export default async function mind(root: HTMLElement) {
     step(due);
   }
   const start = latest(
-    () => write(opening(agent, { note: agent.notes[note]!.text, pulled: seed % 2 ? 0 : 12 }), 70, { seed }),
+    () => write(opening(agent, { note: agent.notes[note]!.text, racks: seed % 2 ? "" : agent.counts[0] }), 70, { seed }),
     (reply) => {
       run = reply;
       beyond = [];
       veiled = [];
       picked = -1;
       free.disabled = true;
-      tell(root, { kind: "held", word: "Reading", text: "The monitor looks at the model’s state after every word." });
+      tell(root, { kind: "held", word: "Reading", text: "The helper reads its thoughts after every word." });
       play(0);
     },
   );

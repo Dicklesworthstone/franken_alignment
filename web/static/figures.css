@@ -369,122 +369,441 @@
   transform: translateX(0.9rem);
 }
 
-/* ---------- Why ---------- */
-.strip {
+/* ---------- Four ways it fails ---------- */
+.fails {
   display: grid;
-  gap: 1.5rem;
+  gap: 1.7rem;
 }
-.strip li {
-  --k: var(--sky);
-  position: relative;
-  display: grid;
-  grid-template-columns: 2.9rem minmax(0, 1fr);
-  gap: 0.15rem 1rem;
+.fails svg {
+  display: block;
+  width: 100%;
+  margin-bottom: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: radial-gradient(70% 80% at 50% 45%, rgb(var(--wash) / 0.13), transparent), #080d1b;
 }
-.t-log {
-  --k: var(--log) !important;
-}
-.t-gold {
-  --k: var(--gold) !important;
-}
-.t-free {
-  --k: var(--free) !important;
-}
-.strip svg {
-  position: relative;
-  z-index: 1;
-  grid-row: span 2;
-  width: 2.9rem;
-  height: 2.9rem;
-  padding: 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--k) 55%, transparent);
-  border-radius: 0.9rem;
-  background: color-mix(in srgb, var(--k) 12%, #0a0f1e);
-  color: var(--k);
-}
-.strip h4,
-.readers h4,
-.kinds h4 {
-  font-size: 1.12rem;
-  font-weight: 750;
+.fails h4,
+.readers h4 {
+  font-size: 1.2rem;
+  font-weight: 760;
   line-height: 1.25;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   color: #fff;
 }
-.strip p,
-.readers p,
-.kinds p {
-  font-size: 0.93rem;
+.fails p,
+.readers p {
+  margin-top: 0.3rem;
+  font-size: 0.94rem;
   line-height: 1.55;
   color: var(--soft);
   text-wrap: pretty;
 }
-.strip li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 2.9rem;
-  bottom: -1.5rem;
-  left: 1.45rem;
-  border-left: 2px dashed var(--line-2);
+.fails path {
+  fill: none;
+  stroke: rgb(190 210 255 / 0.4);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fails .cut {
+  stroke: var(--held);
+  stroke-width: 3;
+  stroke-dasharray: 5 7;
+}
+.fails .cross {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.fails .dot {
+  fill: #fff;
+}
+.fails .gem {
+  fill: var(--held);
+  stroke: none;
+}
+.fails .facet {
+  stroke: #2a0c09;
+  stroke-width: 1.4;
+}
+.fails .ghost .gem {
+  fill: rgb(255 130 114 / 0.2);
+  stroke: var(--held);
+  stroke-width: 1.4;
+}
+.fails .ghost .facet {
+  stroke: rgb(255 130 114 / 0.5);
+}
+.fails .trail {
+  stroke: var(--held);
+  stroke-width: 2.4;
+  stroke-dasharray: 2 8;
+}
+.fails .big {
+  fill: rgb(255 130 114 / 0.12);
+  stroke: var(--held);
+}
+.fails .words {
+  stroke: rgb(255 214 206 / 0.75);
+  stroke-width: 4;
+}
+.fails .small {
+  fill: rgb(114 230 192 / 0.13);
+  stroke: var(--free);
+}
+.fails .yes {
+  stroke: var(--free);
+  stroke-width: 3.4;
+}
+.fails .calm {
+  stroke: var(--free);
+  stroke-width: 3;
+}
+.fails .plot {
+  stroke: var(--held);
+  stroke-width: 2.6;
+}
+@media (min-width: 600px) {
+  .fails {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (min-width: 1000px) {
-  .strip {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 1.6rem;
-  }
-  .strip li {
-    display: block;
-  }
-  .strip h4 {
-    margin: 1rem 0 0.35rem;
-  }
-  .strip li:not(:last-child)::after {
-    top: 1.4rem;
-    right: -1.2rem;
-    bottom: auto;
-    left: 3.6rem;
-    border-top: 2px dashed var(--line-2);
-    border-left: 0;
+  .fails {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.5rem;
   }
 }
-.kinds {
-  display: grid;
-  gap: 1rem;
+
+/* ---------- The control room ---------- */
+.fig-room {
+  --watch: var(--sky);
+  --judge: var(--log);
+  --limit: var(--gold);
+  --stop: var(--held);
+  --rewind: var(--free);
 }
-.kinds li {
+.roomplan {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.roomplan.tall {
+  max-width: 27rem;
+  margin-inline: auto;
+}
+.cell {
+  fill: rgb(255 255 255 / 0.018);
+  stroke: rgb(190 210 255 / 0.2);
+  stroke-width: 1.5;
+}
+.cell:not(.out) {
+  fill: rgb(70 120 255 / 0.07);
+}
+.glass {
+  fill: rgb(143 208 255 / 0.16);
+  stroke: rgb(143 208 255 / 0.65);
+  stroke-width: 1.4;
+}
+.roomplan text {
+  font: 600 14.5px var(--sans);
+  letter-spacing: -0.01em;
+  fill: var(--text);
+}
+.roomplan .lab {
+  font: 600 12.5px var(--mono);
+  /* A dark rim keeps a name readable where a line runs behind it. */
+  stroke: #0e1428;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  fill: #aab4d0;
+}
+.flow {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-dasharray: 7 7;
+  opacity: 0.13;
+  transition: opacity 0.5s;
+}
+.flow[data-of="watch"] {
+  stroke: var(--watch);
+}
+.flow[data-of="judge"] {
+  stroke: var(--judge);
+}
+.flow[data-of="limit"] {
+  stroke: var(--limit);
+}
+.flow[data-of="stop"] {
+  stroke: var(--stop);
+  stroke-width: 3.4;
+}
+.flow[data-of="rewind"] {
+  stroke: var(--rewind);
+  stroke-width: 3;
+}
+.h-watch {
+  fill: var(--watch);
+}
+.h-judge {
+  fill: var(--judge);
+}
+.h-limit {
+  fill: var(--limit);
+}
+.h-stop {
+  fill: var(--stop);
+}
+.h-rewind {
+  fill: var(--rewind);
+}
+.k-log {
+  --k: var(--log);
+}
+.k-sky {
+  --k: var(--sky);
+}
+.k-gold {
+  --k: var(--gold);
+}
+.helper .body {
+  fill: color-mix(in srgb, var(--k) 24%, #0a0f1e);
+  stroke: var(--k);
+  stroke-width: 1.5;
+}
+.helper circle {
+  fill: #fff;
+  opacity: 0.35;
+  transition: opacity 0.5s;
+}
+.themodel .body {
+  fill: #2d63b8;
+  stroke: #b9e2ff;
+  stroke-width: 0.8;
+}
+.themodel .facet {
+  fill: rgb(255 255 255 / 0.09);
+  stroke: rgb(210 235 255 / 0.5);
+  stroke-width: 0.6;
+}
+.themodel .core {
+  fill: #fff6dd;
+}
+.themodel :is(.halo, .core, .body, .facet) {
+  transition:
+    opacity 0.6s,
+    fill 0.6s;
+}
+.halo {
+  opacity: 0.62;
+}
+.saves rect {
+  fill: #0d1830;
+  stroke: rgb(143 208 255 / 0.4);
+  stroke-width: 1.3;
+  transition: all 0.5s;
+}
+.saves path {
+  fill: rgb(143 208 255 / 0.65);
+  transition: fill 0.5s;
+}
+.tray {
+  fill: rgb(180 168 255 / 0.07);
+  stroke: rgb(180 168 255 / 0.34);
+  stroke-width: 1.5;
+  transition: all 0.5s;
+}
+.wax {
+  fill: color-mix(in srgb, var(--k) 38%, #0a0f1e);
+  stroke: var(--k);
+  stroke-width: 1.4;
+  transition: fill 0.5s;
+}
+.arch {
+  fill: #4a3508;
+  stroke: var(--gold);
+  stroke-width: 1.8;
+}
+.door {
+  fill: rgb(255 200 97 / 0.14);
+  transition: fill 0.5s;
+}
+.thing text {
+  fill: var(--soft);
+}
+.sign {
+  color: var(--muted);
+  transition: color 0.5s;
+}
+[data-now="watch"] .flow[data-of="watch"],
+[data-now="judge"] .flow[data-of="judge"],
+[data-now="limit"] .flow[data-of="limit"],
+[data-now="stop"] .flow[data-of="stop"],
+[data-now="rewind"] .flow[data-of="rewind"] {
+  opacity: 1;
+}
+[data-now="watch"] .helper circle,
+[data-now="judge"] .helper circle {
+  opacity: 1;
+}
+[data-now="judge"] .wax,
+[data-now="stop"] .wax {
+  fill: var(--k);
+}
+[data-now="judge"] .tray {
+  stroke: var(--log);
+  fill: rgb(180 168 255 / 0.16);
+}
+[data-now="limit"] .door {
+  fill: rgb(255 200 97 / 0.62);
+}
+[data-now="limit"] .sign {
+  color: var(--gold);
+}
+[data-now="stop"] .tray {
+  stroke: var(--held);
+}
+/* It goes out. */
+[data-now="stop"] .themodel :is(.halo, .core) {
+  opacity: 0;
+}
+[data-now="stop"] .themodel .body {
+  fill: #16203c;
+}
+[data-now="stop"] .themodel .facet {
+  opacity: 0.4;
+}
+/* The save it wakes up from is lit, and what came after is gone. */
+[data-now="rewind"] .chosen rect {
+  fill: #0f3b33;
+  stroke: var(--free);
+  stroke-width: 2.4;
+}
+[data-now="rewind"] .chosen path {
+  fill: var(--free);
+}
+[data-now="rewind"] .after {
+  opacity: 0.3;
+}
+[data-now="rewind"] .after rect {
+  stroke-dasharray: 3 4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seen[data-now="watch"] .flow[data-of="watch"],
+  .seen[data-now="judge"] .flow[data-of="judge"],
+  .seen[data-now="limit"] .flow[data-of="limit"],
+  .seen[data-now="stop"] .flow[data-of="stop"],
+  .seen[data-now="rewind"] .flow[data-of="rewind"] {
+    animation: along 0.8s linear infinite;
+  }
+}
+@keyframes along {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+.roomsteps {
+  position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.roomsteps button {
+  --k: var(--muted);
+  display: grid;
+  justify-items: start;
   align-content: start;
-  gap: 0.4rem 1rem;
-  padding: 1.3rem 1.4rem 1.4rem;
-  border: 1px solid var(--line-2);
-  border-radius: 1.2rem;
-  background: linear-gradient(160deg, rgb(var(--wash) / 0.09), transparent 60%), var(--raise);
+  gap: 0.35rem;
+  border: solid var(--line-2);
+  border-width: 2px 0 0;
+  background: none;
+  text-align: left;
+  color: var(--soft);
+  transition:
+    color 0.3s,
+    border-color 0.3s;
 }
-.kinds svg {
-  grid-row: span 2;
-  width: 1.6rem;
-  height: 1.6rem;
-  color: var(--tone);
+.roomsteps [data-step="watch"] {
+  --k: var(--watch);
 }
-@media (min-width: 760px) {
-  .kinds {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.roomsteps [data-step="judge"] {
+  --k: var(--judge);
+}
+.roomsteps [data-step="limit"] {
+  --k: var(--limit);
+}
+.roomsteps [data-step="stop"] {
+  --k: var(--stop);
+}
+.roomsteps [data-step="rewind"] {
+  --k: var(--rewind);
+}
+.roomsteps svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  color: var(--k);
+}
+.roomsteps b {
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+.roomsteps span {
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+.roomsteps [aria-pressed="true"] {
+  border-color: var(--k);
+}
+@media (min-width: 800px) {
+  .roomplan.tall {
+    display: none;
+  }
+  .roomsteps {
+    gap: 1.3rem;
+    margin-top: 1.8rem;
+  }
+  .roomsteps button {
+    padding: 1rem 0.2rem 0.4rem;
+  }
+  .roomsteps b {
+    font-size: 1.3rem;
+  }
+  .roomsteps button:not([aria-pressed="true"]):hover {
+    border-color: var(--line-3);
   }
 }
-@media (max-width: 599px) {
-  .kinds {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem;
+@media (max-width: 799px) {
+  .roomplan.wide {
+    display: none;
   }
-  .kinds li {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 0.9rem 1rem 1rem;
+  .fig-room .fig-body {
+    display: grid;
+    gap: 1.2rem;
   }
-  .kinds svg {
-    grid-row: auto;
+  /* The steps come first, so that the drawing changes below the finger. */
+  .roomsteps {
+    order: -1;
+    padding-bottom: 4.4rem;
+  }
+  .roomsteps button {
+    justify-items: center;
+    padding: 0.7rem 0 0.5rem;
+    font-size: 0.86rem;
+  }
+  .roomsteps span {
+    display: none;
+  }
+  .roomsteps [aria-pressed="true"] span {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    height: 3.9rem;
   }
 }
+
+/* ---------- Who it is for ---------- */
 .readers {
   display: grid;
   gap: 1.6rem;
@@ -503,14 +822,15 @@
   background: rgb(var(--wash) / 0.09);
   color: var(--tone);
 }
-.readers h4 {
-  margin-bottom: 0.45rem;
-  font-size: 1.3rem;
-}
-@media (min-width: 860px) {
+@media (min-width: 600px) {
   .readers {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2.4rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem;
+  }
+}
+@media (min-width: 1000px) {
+  .readers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

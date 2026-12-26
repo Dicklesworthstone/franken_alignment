@@ -2,6 +2,7 @@ import { essays, ideas, syntheses } from "../facts";
 import { icon } from "../icons";
 import { escape, essay, file } from "../layout";
 import { copy, embed, figure, type Chapter } from "../parts";
+import { room } from "./room";
 
 const card = (o: { kind: string; date: string; name: string; quote: string; points: string[]; to: string; count: number }) =>
   `<article class="essay ${o.kind}"><p class="micro">${o.date}</p><h4>${escape(o.name)}</h4><blockquote><p>${escape(o.quote)}</p></blockquote><ul>${o.points.map((p) => `<li>${copy(p)}</li>`).join("")}</ul><footer><a class="more" href="${o.to}">Read the essay${icon("out")}</a><span><b>${o.count}</b> ideas used here</span></footer></article>`;
@@ -9,8 +10,8 @@ const pair = `<div class="essays reveal">${card({
   kind: "control",
   date: "June 20, 2024",
   name: "Some Thoughts on AI Alignment: Using AI to Control AI",
-  quote: "Fundamentally external to the AI and not controlled by it.",
-  points: ["Trained-in guardrails can be trained back out.", "Many small watchers read the big model, down to its activations.", "They vote alone, and it can’t plead."],
+  quote: "Peering into its brain before these activations are finally turned into coherent ‘thoughts’.",
+  points: ["No model is safe because of what is inside it.", "Small, narrow helpers watch the smart one from outside, thoughts included.", "They vote alone, it can’t plead, and they can put it under."],
   to: essay.control,
   count: essays.control.length,
 })}${card({
@@ -18,7 +19,7 @@ const pair = `<div class="essays reveal">${card({
   date: "April 1, 2025",
   name: "Real-Time Introspective Compression for Transformers",
   quote: "Think of a transformer as a single-player game engine.",
-  points: ["A model’s inner state is mostly redundant.", "Made small, it can be saved at every step.", "Saves can be loaded, compared and branched."],
+  points: ["A model’s thoughts vanish as fast as it has them.", "Pressed small, they can be kept at every step.", "Then you can read them, rewind them and run them again."],
   to: essay.memory,
   count: essays.memory.length,
 })}</div>`;
@@ -66,14 +67,14 @@ const NAMES: Record<string, string> = {
 };
 /** Each synthesis of the same file: what it is called here, and what it says. */
 const JOINED: Record<string, [name: string, says: string]> = {
-  "FS-01": ["Look closer on demand", "Reviewers read a compact copy of the model’s state first, and pay for detail only when the copy can’t settle it."],
-  "FS-02": ["Rewind, and remember", "The reviewers can order a rewind to an earlier save. The count of incidents is kept outside, so the model forgets and the operator doesn’t."],
+  "FS-01": ["Look closer on demand", "Helpers read a small copy of its thoughts first, and pay for detail only when the copy can’t settle it. That makes watching every thought affordable."],
+  "FS-02": ["Make it forget", "The helpers can order a rewind to an earlier save. The count of incidents is kept outside, where the model can’t see it."],
   "FS-03": ["One-way control", "The tools that study and steer a model’s thinking stay out of that model’s hands."],
   "FS-04": ["Rehearse the crime", "Bad behavior is provoked in branches that hold no powers. Every case teaches the watchers what to look for."],
   "FS-05": ["Spot the mask", "When what a model does keeps surprising the state it came from, the surprise adds up until somebody looks."],
   "FS-06": ["Keep what decides", "A summary of the state may lose anything except what would change a safety decision."],
   "FS-07": ["Know who it is", "Known concepts leave a fingerprint in the activations, so swapped weights give themselves away."],
-  "FS-08": ["Test the watchers", "Traps go into live work, and the share that slips through grades the agent, the helpers and the controls every week."],
+  "FS-08": ["Test the watchers", "Traps go into live work, and the share that slips through grades the model, the helpers and the controls every week."],
   "FS-09": ["Check its story", "What a model says about itself is compared with what its state shows."],
 };
 for (const { id } of [...ideas, ...syntheses]) if (!NAMES[id] && !JOINED[id]) throw Error(`${id} has no short name`);
@@ -86,21 +87,34 @@ const loom = `<div class="loom"><svg class="threads" aria-hidden="true"></svg>${
 export const idea: Chapter = {
   id: "idea",
   nav: "The idea",
-  label: "Where it comes from",
+  label: "The idea",
   hue: "#a9b8ff",
   art: "idea",
-  title: "Two essays that *finish each other*.",
-  thesis: "Jeffrey Emanuel wrote one about controlling a powerful model from outside, and one about saving its state like a game. Each has gaps the other one fills. FrankenAlignment is what you get when you build both.",
+  title: "Control it *from outside*.",
+  thesis: "Nobody outwits every criminal, and societies cope: with witnesses, courts and locked doors. Jeffrey Emanuel’s two essays do the same for an AI that is smarter than all of its guards. FrankenAlignment builds both of them as one system.",
   facts: [
     [String(ideas.length), "founding ideas"],
     [String(syntheses.length), "mechanisms woven from them"],
   ],
   sections: [
-    { id: "essays", eyebrow: "The two essays", title: "Control from outside, and *a way to look in*.", body: pair },
+    {
+      id: "room",
+      eyebrow: "How it works",
+      title: "Everything that guards it *stands outside it*.",
+      body: figure({
+        name: "room",
+        todo: "Pick a part to see what it does",
+        kind: "design",
+        source: "both essays",
+        body: room,
+        foot: "The helpers don’t have to be as smart as the model. A lock doesn’t have to outwit anybody, and a sealed vote can’t be talked round.",
+      }),
+    },
+    { id: "essays", eyebrow: "The two essays", title: "A cage with *a window in it*.", body: pair },
     {
       id: "loom",
       eyebrow: "How they fit",
-      title: "Pull a thread, *see what it holds up*.",
+      title: "How the two essays *became nine mechanisms*.",
       more: [`All ${ideas.length} ideas`, "/ideas/"],
       body: figure({
         name: "loom",

@@ -78,9 +78,12 @@ export const capsule = (thick: number, long: number, material: Material) => new 
 export const rod = (r: number, h: number, material: Material, sides = 32) => new Mesh(new CylinderGeometry(r, r, h, sides), material);
 /** A point on a circle that lies flat. Angles run as they do for `arc`. */
 export const on = (r: number, a: number, y = 0) => new Vector3(Math.cos(a) * r, y, -Math.sin(a) * r);
-/** A thin glowing line along part of a circle. */
-export const line = (r: number, from: number, to: number, y: number, thick: number, material: Material) =>
-  tube(Array.from({ length: 20 }, (_, i) => on(r, from + ((to - from) * i) / 19, y)), thick, material);
+/** A thin glowing line along part of a circle, or all the way around it. */
+export function line(r: number, from: number, to: number, y: number, thick: number, material: Material) {
+  const whole = to - from > Math.PI * 2 - 1e-3;
+  const n = whole ? 40 : 19;
+  return tube(Array.from({ length: whole ? n : n + 1 }, (_, i) => on(r, from + ((to - from) * i) / n, y)), thick, material, whole);
+}
 
 /** Eight corners around and two points: a cut stone with a waist above its middle. */
 export function gem(r: number, up: number, down: number, sides = 6) {

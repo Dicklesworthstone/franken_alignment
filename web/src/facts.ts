@@ -108,11 +108,11 @@ const RUST = [":/*.rs", ":!/web"];
 export const tests = git("grep", "-hE", "^\\s*#\\[test\\]", "HEAD", "--", ...RUST).trimEnd().split("\n").length;
 /** Lines of Rust by what they are for. The first pattern that fits a path takes it. */
 const AREAS: [name: string, hue: string, pattern: RegExp][] = [
-  ["Inside the model", "#7fb0ff", /\/src\/action\/consequence\/activation/],
-  ["Reviewers", "#b8a4ff", /\/src\/action\/consequence\/(oversight|congress)/],
-  ["The gate and delivery", "#ffc861", /\/src\/action/],
+  ["Reading its thoughts", "#7fb0ff", /\/src\/action\/consequence\/activation/],
+  ["The helpers", "#b8a4ff", /\/src\/action\/consequence\/(oversight|congress)/],
+  ["The gate", "#ffc861", /\/src\/action/],
   ["Evidence, votes and routes", "#72e6c0", /^crates\/fa-reference\/src/],
-  ["The worked release", "#ff8272", /\/examples\/supervise_publication/],
+  ["The worked example", "#ff8272", /\/examples\/supervise_publication/],
   ["Other examples", "#ffa57c", /\/examples\//],
   ["Public tests", "#5fd6ea", /\/tests\//],
   ["Journal and tools", "#a9b8ff", /./],
@@ -130,6 +130,6 @@ export const threats = text("docs/THREAT_MODEL.md").split("\n").filter((l) => l.
 export const cloneable = git("ls-tree", "--name-only", "origin/main", "web/engine/dist/rules.wasm").trim() !== "";
 /** The engine the figures ask: which commit of the crate it is, and how much of it (engine/build.ts). */
 export const engine = json<{ commit: string; date: string; files: number; lines: number }>("web/engine/dist/engine.json");
-/** The small agent in the figures, and how its monitor did on fresh runs (engine/model/fit.ts). */
+/** The small model in the figures, and how its monitor did on fresh nights (engine/model/fit.ts). */
 export const agent = json<Agent>("web/engine/model/agent.json");
-must(agent.results.caught === agent.results.planted && agent.results.stopped === 0, "The monitor missed a planted run or stopped a harmless one.");
+must(agent.results.plots > 0 && agent.results.caught === agent.results.plots && agent.results.stopped === 0, "The monitor missed a plot or stopped a calm night.");

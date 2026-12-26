@@ -96,27 +96,82 @@ function reviewers() {
   return g;
 }
 
-/** A yes that stands on four plates. One of them has moved. */
-function evidence() {
+/** A cage that something got out of: the bars it bent, and the thing itself, in the open. */
+function problem() {
   const g = new Group();
-  const widths = [3.7, 3.2, 2.7, 2.2];
-  widths.forEach((w, i) => {
-    const moved = i === 2;
-    const plate = new Group();
-    plate.add(new Mesh(slab(roundedRect(w, w * 0.78, 0.26), 0.3), iron(HUE.steel)));
-    const hue = moved ? HUE.held : HUE.free;
-    const edge = roundedRect(w - 0.34, w * 0.78 - 0.34, 0.18).getSpacedPoints(80).slice(0, -1).map((p) => new Vector3(p.x, 0.32, -p.y));
-    plate.add(tube(edge, 0.022, glow(hue, 2.4), true));
-    for (const x of [-1, 1]) for (const z of [-1, 1]) plate.add(put(rod(0.06, 0.62, metal(), 12), x * (w / 2 - 0.42), 0.55, z * (w * 0.39 - 0.42)));
-    plate.position.set(moved ? 0.62 : 0, i * 0.86, moved ? 0.18 : 0);
-    plate.rotation.set(0, moved ? 0.34 : 0, moved ? -0.045 : 0);
-    g.add(plate);
-  });
-  const yes = crystal(0.62, HUE.free, HUE.gold);
-  yes.position.set(0.1, 4.75, 0);
-  yes.rotation.z = -0.14;
-  g.add(yes);
-  g.position.y = -2.3;
+  g.add(base(3.3, HUE.held));
+  const [bar, trim] = [iron("#3a4568", 0.3), metal("#aeb9d6", 0.3)];
+  const [r, tall, n] = [1.75, 4.3, 16];
+  for (const y of [0.16, tall]) {
+    const ring = new Mesh(slab(arc(r - 0.12, r + 0.12, 0, Math.PI * 2 - 1e-4), 0.16), trim);
+    ring.position.y = y - 0.08;
+    g.add(ring);
+  }
+  /** Which bars gave way, and how far each one leans out. */
+  const front = Math.PI * 1.5;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + 0.06;
+    const off = Math.atan2(Math.sin(a - front), Math.cos(a - front));
+    const out = Math.max(0, 1 - Math.abs(off) / 0.95);
+    if (out <= 0) {
+      g.add(put(rod(0.055, tall, bar, 14), Math.cos(a) * r, tall / 2, -Math.sin(a) * r));
+      continue;
+    }
+    // Bent outward and to the side, and torn in the middle.
+    const side = Math.sign(off || 1) * out;
+    const at = (y: number, push: number) => on(r + push * out, a + side * push * 0.28, y);
+    g.add(tube([at(0.16, 0), at(0.8, 0.12), at(1.35, 0.62), at(1.62, 1.15)], 0.058, bar));
+    g.add(tube([at(tall, 0), at(3.75, 0.1), at(3.3, 0.5), at(3.02, 0.95)], 0.058, bar));
+    for (const [y, push] of [[1.62, 1.15], [3.02, 0.95]] as const) {
+      const tip = new Mesh(new SphereGeometry(0.075, 16, 12), glow(HUE.held, 3.4));
+      tip.position.copy(at(y, push));
+      g.add(tip);
+    }
+  }
+  const loose = crystal(0.86, HUE.held, "#ffd9b0");
+  loose.position.set(0.1, 2.35, 2.25);
+  loose.rotation.set(0.22, 0.3, -0.16);
+  g.add(loose, tube([new Vector3(0, 2.2, -0.2), new Vector3(0, 2.25, 0.8), new Vector3(0.08, 2.3, 1.7)], 0.02, glow("#ffb0a2", 2.2)));
+  g.add(put(pool("#a8362a", 5.4, 0.42) as Mesh, 0.1, 0.03, 2.2));
+  g.children.at(-1)!.rotation.set(-Math.PI / 2, 0, 0);
+  g.position.y = -2.2;
+  return g;
+}
+
+/** The model put under: dark, on its side, below a dome. The saves that it can wake up from stand in front. */
+function stop() {
+  const g = new Group();
+  g.add(base(3.5, HUE.free));
+  const r = 2.45;
+  const dome = new Mesh(new SphereGeometry(r, 64, 40, 0, Math.PI * 2, 0, Math.PI / 2), stone("#4fae97", "#000000", 0.62));
+  dome.renderOrder = 5;
+  g.add(put(new Mesh(slab(arc(r - 0.02, r + 0.16, 0, Math.PI * 2 - 1e-4), 0.14), metal("#b7c7dd", 0.3)), 0, 0, 0), dome);
+  g.add(put(rod(0.2, 0.16, metal("#b7c7dd", 0.3), 28), 0, r + 0.04, 0), line(1.62, 0, Math.PI * 2, 0.03, 0.02, glow(HUE.free, 2)));
+  // Its light is out, down to a last ember.
+  const asleep = crystal(0.74, "#5f7fae", "#2f4c78");
+  asleep.rotation.set(0.12, 0.35, Math.PI / 2 - 0.12);
+  asleep.position.set(0.05, 0.74, 0);
+  g.add(asleep);
+  for (const x of [-0.82, 0.88]) g.add(put(box(0.16, 0.42, 1.05, 0.05, iron(HUE.steel)), x, 0.2, 0));
+  const saves = 7;
+  for (let i = 0; i < saves; i++) {
+    const a = Math.PI * (1.18 + (i / (saves - 1)) * 0.64);
+    const chosen = i === 2;
+    const save = new Group();
+    save.add(box(0.46, 0.6, 0.09, 0.05, chosen ? iron("#17604f", 0.3) : iron("#22305a", 0.34)));
+    const mark = new Mesh(gem(0.1, 0.19, 0.2), glow(chosen ? HUE.free : "#5c86c9", chosen ? 3.6 : i < 2 ? 1 : 0.35));
+    mark.position.z = 0.07;
+    save.add(mark);
+    if (chosen) {
+      const rim = roundedRect(0.5, 0.64, 0.07).getSpacedPoints(50).slice(0, -1).map((p) => new Vector3(p.x, p.y, 0.05));
+      save.add(tube(rim, 0.016, glow(HUE.free, 3), true));
+    }
+    save.position.copy(on(3.02, a, chosen ? 0.62 : 0.36));
+    save.rotation.y = a + Math.PI / 2;
+    save.rotation.x = -0.12;
+    g.add(save);
+  }
+  g.position.y = -1.15;
   return g;
 }
 
@@ -145,28 +200,7 @@ function inside() {
   return g;
 }
 
-/** Nine floors, one of them lit. */
-function agents() {
-  const g = new Group();
-  for (let i = 0; i < 9; i++) {
-    const r = 2.35 - i * 0.155;
-    const lit = i === 4;
-    const floor = new Mesh(slab(arc(0.001, r, 0, Math.PI * 2 - 1e-4), 0.3, 0.05, 6), iron(lit ? "#1d5a68" : HUE.steel));
-    const edge = Array.from({ length: 7 }, (_, k) => on(r * 0.94, (k / 6) * Math.PI * 2, 0.33));
-    floor.position.y = i * 0.53;
-    floor.rotation.y = 0.1 * i;
-    for (let k = 0; k < 6; k++) floor.add(tube([edge[k]!, edge[k]!.clone().lerp(edge[k + 1]!, 0.5), edge[k + 1]!], lit ? 0.038 : 0.018, glow(lit ? HUE.gold : "#5fd6ea", lit ? 3.4 : 1.5)));
-    g.add(floor);
-  }
-  const top = crystal(0.5, "#5fd6ea", HUE.gold);
-  top.position.y = 5.75;
-  g.add(rod(0.34, 4.9, glow("#5fd6ea", 0.5), 24), top);
-  g.children.at(-2)!.position.y = 2.4;
-  g.position.y = -2.6;
-  return g;
-}
-
-/** A release as a block of bytes. One of them isn't what was approved. */
+/** An order as a block of bytes. One of them isn't what was approved. */
 function attack() {
   const g = new Group();
   const [n, step] = [5, 0.86];
@@ -223,17 +257,17 @@ function trust() {
   return g;
 }
 
-export const things = { attack, idea, inside, gate, reviewers, evidence, trust, agents };
+export const things = { problem, idea, inside, gate, reviewers, stop, trust, attack };
 export type Thing = keyof typeof things;
 /** How the camera stands to each: around, above, how far, and how high it looks. */
 export const POSES: Record<Thing, [around: number, above: number, away: number, look: number]> = {
   attack: [0.62, 0.42, 16.5, 0],
+  problem: [0.42, 0.24, 17.5, 0.2],
+  stop: [0.12, 0.4, 16, 0],
   idea: [0.25, 0.32, 15, 0],
   inside: [0.72, 0.42, 18.5, 0.2],
   gate: [-0.5, 0.24, 18, 0.45],
   reviewers: [0.16, 0.52, 17, 0],
-  evidence: [-0.55, 0.36, 18, 0.2],
   trust: [0.42, 0.34, 18.5, 0.15],
-  agents: [0.3, 0.3, 19, 0.4],
 };
-export const TONES: Record<Thing, string> = { attack: HUE.held, idea: HUE.ice, inside: HUE.ice, gate: HUE.gold, reviewers: HUE.log, evidence: HUE.free, trust: "#ffa57c", agents: "#5fd6ea" };
+export const TONES: Record<Thing, string> = { attack: HUE.held, idea: HUE.ice, inside: HUE.ice, gate: HUE.gold, reviewers: HUE.log, trust: "#ffa57c", problem: HUE.held, stop: HUE.free };

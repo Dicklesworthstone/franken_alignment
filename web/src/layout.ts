@@ -32,9 +32,10 @@ export interface Shell {
 const site = (path: string) =>
   [
     ["/", "Overview"],
-    ["/#attack", "Attack it"],
-    ["/#inside", "Inside"],
-    ["/#gate", "The gate"],
+    ["/#watch", "Watch"],
+    ["/#limit", "Limit"],
+    ["/#stop", "Stop"],
+    ["/#proof", "Break it"],
     ["/ideas/", "The ideas"],
     ["/#open", "Open"],
   ]
@@ -42,7 +43,7 @@ const site = (path: string) =>
     .join("");
 
 export const DESCRIPTION =
-  "External control for AI agents. Run a real supply-chain attack against the real Rust engine in your browser, and watch a planted note get a model stopped before it says a word.";
+  "A practical way to control, limit and monitor a superintelligence: small trusted models read its thoughts, a gate limits what it can touch, and it can be stopped and rewound. Try to break out, live in your browser.";
 
 export function shell(o: Shell) {
   const description = o.description ?? DESCRIPTION;

@@ -22,12 +22,12 @@ const sans = await font("inter/files/inter-latin-opsz-normal.woff2");
 const mono = await font("jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2");
 const [GOLD, SKY, FREE] = ["#ffc861", "#8fd0ff", "#72e6c0"] as const;
 
-const { caught, planted } = agent.results;
+const { caught, plots } = agent.results;
 /** The row of numbers along the bottom. */
 const tiles: Record<string, [value: string, label: string, color: string][]> = {
   home: [
-    [everything.tried.toLocaleString("en-US"), "ways to cheat. None gets through", FREE],
-    [`${caught}/${planted}`, "hijacked test runs stopped in time", GOLD],
+    [everything.tried.toLocaleString("en-US"), "escape attempts. None gets through", FREE],
+    [`${caught}/${plots}`, "plots stopped before it acted", GOLD],
     [`${(lines / 1e6).toFixed(2)}M lines`, `of Rust, with ${outside} outside crates`, SKY],
   ],
   ideas: [
@@ -85,7 +85,7 @@ img.art{object-fit:cover;mix-blend-mode:screen}
 .live i{width:11px;height:11px;border-radius:50%;background:${FREE};box-shadow:0 0 14px ${FREE}}
 .main{position:absolute;left:56px;top:${h === 600 ? 112 : 120}px;width:640px}
 .eyebrow{margin-bottom:15px;font:500 18px/1.2 Mono;letter-spacing:.09em;text-transform:uppercase;color:#c5cde2}
-h1{font-size:${h === 600 ? 92 : 97}px;font-weight:860;line-height:.92;letter-spacing:-.058em;text-wrap:balance}
+h1{font-size:${h === 600 ? 84 : 88}px;font-weight:860;line-height:.92;letter-spacing:-.058em;text-wrap:balance}
 h1 em{font-style:normal;color:transparent;background:linear-gradient(96deg,#e6f6ff,#a5dbff 36%,#7fb8ff 70%,#a99cff);background-clip:text;padding:0 .06em .12em 0;margin:0 -.06em -.12em 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .tiles{position:absolute;left:48px;right:48px;bottom:42px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .tiles div{padding:15px 22px 17px;border:1.5px solid color-mix(in srgb,var(--k) 42%,transparent);border-radius:20px;background:linear-gradient(140deg,color-mix(in srgb,var(--k) 20%,transparent),transparent 70%),rgb(9 14 30/.74);backdrop-filter:blur(16px)}

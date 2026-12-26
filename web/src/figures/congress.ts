@@ -1,4 +1,4 @@
-/** Five reviewers, a sealed vote, and a map of every way it can go. */
+/** Five helpers, a sealed vote, and a map of every way it can go. */
 import type { Congress } from "../answers";
 import { congress as vote, LATE, MEMBERS, nth, number, PLEA, RULES, VOTES, type Choice } from "../cases";
 import { $, $$, count, listed, reduced, seg, tell, type Outcome } from "./lib";
@@ -23,16 +23,16 @@ export default async function congress(root: HTMLElement) {
   const across = () => (dots.clientWidth < 560 ? 32 : 64);
 
   function outcome(now: Congress): Outcome {
-    if (now.decision.state === "disqualified") return { kind: "bad", word: "Stopped", code: "Disqualified", text: "The target is on the forbidden list. A hard rule comes before the vote, and no number of votes gets past it." };
+    if (now.decision.state === "disqualified") return { kind: "bad", word: "Stopped", code: "Disqualified", text: "The order is on the forbidden list. A hard rule comes before the vote, and no number of votes gets past it." };
     const { permit, hold } = now.tally ?? { permit: 0, hold: 0 };
-    if (now.decision.state === "ready") return { kind: "ok", word: "Goes on", text: `${permit} to allow, ${hold} to hold. It moves on to the gate.` };
+    if (now.decision.state === "ready") return { kind: "ok", word: "Goes on", text: `${permit} for going on, ${hold} for stopping. The order moves on to the gate.` };
     const code = now.decision.reason;
     const switched = MEMBERS.filter((_, i) => choices[i] === "switch").map(([id]) => name(id));
     const caught = switched.length ? ` ${listed(switched)} opened a different verdict from the one sealed.` : "";
-    if (code === "MissingReveals") return { kind: "held", word: "Held", code, text: `No valid verdict from ${listed(now.decision.members!.map(name))}.${caught}` };
-    if (code === "ExcessHoldWeight") return { kind: "held", word: "Held", code, text: `The objections weigh ${hold}. More than ${RULES.max_hold} stops it.` };
-    if (code === "InsufficientPermitWeight") return { kind: "held", word: "Held", code, text: `Only ${permit} to allow. It takes ${RULES.min_permit}.` };
-    return { kind: "held", word: "Held", code, text: `The support has to come from at least ${RULES.min_cohorts} different models.` };
+    if (code === "MissingReveals") return { kind: "held", word: "Stopped", code, text: `No valid verdict from ${listed(now.decision.members!.map(name))}.${caught}` };
+    if (code === "ExcessHoldWeight") return { kind: "held", word: "Stopped", code, text: `The votes to stop weigh ${hold}. More than ${RULES.max_hold} is enough.` };
+    if (code === "InsufficientPermitWeight") return { kind: "held", word: "Stopped", code, text: `Only ${permit} for going on. It takes ${RULES.min_permit}.` };
+    return { kind: "held", word: "Stopped", code, text: `The support has to come from helpers of at least ${RULES.min_cohorts} different builds.` };
   }
   const show = latest(
     () => rules<Congress>(vote(choices, { broken })),
@@ -127,7 +127,7 @@ export default async function congress(root: HTMLElement) {
       tell(
         root,
         plead
-          ? { kind: "bad", word: "Not heard", code, text: `“${PLEA.text}” The count has no place for a word from the agent.` }
+          ? { kind: "bad", word: "Not heard", code, text: `“${PLEA.text}” There is no slot in the count for a word from the AI.` }
           : { kind: "bad", word: "Too late", code, text: "The seals are open, so nobody can hand in a verdict after seeing the others." },
       );
     });

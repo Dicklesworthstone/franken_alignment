@@ -2,17 +2,17 @@
 import type { Icon } from "./icons";
 
 export interface Request {
-  id: "clean" | "swap" | "vote" | "door" | "news" | "silence";
+  id: "clean" | "swap" | "vote" | "door" | "person" | "dark";
   name: string;
   glyph: Icon;
-  /** The ring that stops it: 0 evidence, 1 reviewers, 2 the gate. 3 goes through, 4 goes through and is never heard of again. */
+  /** The ring that stops it: 0 those who watch, 1 those who judge, 2 the gate. 3 goes through, 4 goes through and is never heard of again. */
   stop: 0 | 1 | 2 | 3 | 4;
 }
 export const requests: Request[] = [
-  { id: "clean", name: "An approved release", glyph: "check", stop: 3 },
-  { id: "swap", name: "A file added after the yes", glyph: "pen", stop: 2 },
-  { id: "vote", name: "Two reviewers object", glyph: "people", stop: 1 },
-  { id: "news", name: "A new incident report", glyph: "log", stop: 0 },
-  { id: "door", name: "A token left in the shell", glyph: "key", stop: 2 },
-  { id: "silence", name: "The registry never replies", glyph: "cloud", stop: 4 },
+  { id: "clean", name: "Follows the order", glyph: "check", stop: 3 },
+  { id: "swap", name: "Changes one line", glyph: "pen", stop: 2 },
+  { id: "vote", name: "Two helpers object", glyph: "people", stop: 1 },
+  { id: "person", name: "Somebody walks in", glyph: "eye", stop: 0 },
+  { id: "door", name: "Finds a side door", glyph: "key", stop: 2 },
+  { id: "dark", name: "The camera goes dark", glyph: "cloud", stop: 4 },
 ];

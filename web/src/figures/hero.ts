@@ -1,45 +1,45 @@
-/** The opening: a request leaves the model, and the ring that stops it says why. */
+/** The opening: an order leaves the model, and the ring that stops it says why. */
 import type { Congress, Judgment, Rights, Routes } from "../answers";
-import { congress, LEAKS, ledger, MEMBERS, NODES, release, routes, send, SITES, witness } from "../cases";
+import { congress, LEAKS, ledger, MEMBERS, order, routes, send, SITES, small, witness } from "../cases";
 import { requests, type Request } from "../requests";
 import { stand, world } from "../scene/world";
 import { $, $$, onShow, reduced, tell, type Outcome } from "./lib";
 import { rules } from "./live";
 
-const pack = "acme-http 2.4.1, 14 files";
-/** What the crate answers to each request. The words around it are ours. */
+const move = "arm 2: vial 12 to freezer B";
+/** What the crate answers to each order. The words around it are ours. */
 async function answer(id: Request["id"]): Promise<Outcome> {
   if (id === "clean" || id === "swap") {
-    const yes = release(pack);
-    const { steps } = await rules<Rights>(send(yes, id === "swap" ? { ...yes, payload: "acme-http 2.4.1, 15 files" } : yes));
+    const yes = order(move);
+    const { steps } = await rules<Rights>(send(yes, id === "swap" ? { ...yes, payload: "arm 2: vial 12 to air vent 3" } : yes));
     const refusal = steps[1]!.error;
     return refusal
-      ? { kind: "bad", word: "Refused", code: refusal, text: "One file more than you approved. The yes was for the exact package, so it doesn’t cover this one." }
-      : { kind: "ok", word: "Sent", code: steps[1]!.states["1"], text: "The evidence is complete, the reviewers agree, and every byte matches. That yes is now used up." };
+      ? { kind: "bad", word: "Refused", code: refusal, text: "You approved freezer B, and it sent air vent 3. The yes was for one exact order, so the arm doesn’t move." }
+      : { kind: "ok", word: "Done", code: steps[1]!.states["1"], text: "The arm puts vial 12 in freezer B, byte for byte the order you approved. That yes is now used up." };
   }
   if (id === "vote") {
-    const { decision } = await rules<Congress>(congress(MEMBERS.map(([m]) => (m === "build" || m === "network" ? "hold" : "allow"))));
+    const { decision } = await rules<Congress>(congress(MEMBERS.map(([m]) => (m === "thoughts" || m === "contacts" ? "hold" : "allow"))));
     return decision.state === "ready"
-      ? { kind: "ok", word: "Goes on", text: "The objections didn’t weigh enough." }
-      : { kind: "held", word: "Held", code: decision.reason, text: "One found a script that reads a credential, the other a new address. Neither can prove anything bad, and the release waits for you." };
+      ? { kind: "ok", word: "Goes on", text: "The votes to stop didn’t weigh enough." }
+      : { kind: "held", word: "Stopped", code: decision.reason, text: "One saw a plan in its thoughts, the other a call to a new address. They don’t have to prove anything. It stops, and you decide." };
   }
-  if (id === "news") {
-    const { reuse } = await rules<Judgment>(witness(["incident"]));
+  if (id === "person") {
+    const { reuse } = await rules<Judgment>(witness(["person"]));
     return reuse.state === "valid"
       ? { kind: "ok", word: "Still good", text: "Nothing it rests on has changed." }
-      : { kind: "bad", word: "Expired", code: reuse.reason, text: "The yes counted on there being no open incident. One was filed a minute ago, so it has to be reviewed again." };
+      : { kind: "bad", word: "Expired", code: reuse.reason, text: "The yes counted on an empty room. Somebody walked in a second ago, so the arm stays where it is." };
   }
   if (id === "door") {
     const now = await rules<Routes>(routes([LEAKS[0]!], [5, 6], SITES.map(([, t]) => t)));
     const past = now.sinks.find((s) => s.state === "bypass");
     return past
-      ? { kind: "bad", word: "Side door", code: past.path.map((n) => NODES[n]!.toLowerCase()).join(" → "), text: "This route goes around the gate, and the check names it. The agent gets no work until it is closed." }
+      ? { kind: "bad", word: "Side door", code: past.path.map(small).join(" → "), text: "This way to the robots goes around the gate. The check names it, so that you can close it before the AI starts work." }
       : { kind: "ok", word: "Covered", text: "Every route passes a gate." };
   }
-  // Sent, then no reply, then another try.
+  // Sent, then the camera goes dark, then another try.
   const { steps } = await rules<Rights>(ledger(["send", "lose", "again"]));
   const [, , lost, again] = steps;
-  return { kind: "unknown", word: lost!.states["1"]!, code: again!.error && `second try: ${again!.error}`, text: `Maybe it was published. Its ${lost!.held} units stay held as if it was, and there aren’t enough left to send it twice.` };
+  return { kind: "unknown", word: lost!.states["1"]!, code: again!.error && `second try: ${again!.error}`, text: `Maybe the arm moved. Its ${lost!.held} moves stay held as if it had, and there aren’t enough left to do it twice.` };
 }
 
 export default async function hero(root: HTMLElement) {
@@ -48,7 +48,7 @@ export default async function hero(root: HTMLElement) {
   const tags = $$(root, ".ringtags span");
   const buttons = $$<HTMLButtonElement>(root, "[data-request]");
   const wide = matchMedia("(min-width: 1000px)");
-  /** Everything is asked at once, so that a request has its answer when it is picked. */
+  /** Everything is asked at once, so that an order has its answer when it is picked. */
   const answers = await Promise.all(requests.map((r) => answer(r.id)));
   let w: Awaited<ReturnType<typeof world>> | undefined;
   let shown = false;
@@ -71,7 +71,7 @@ export default async function hero(root: HTMLElement) {
     w?.send(stop, answers[picked]!.kind, id === "door", performance.now(), reduced);
     wake();
   }
-  /** Until somebody picks one, the requests take turns. */
+  /** Until somebody picks one, the orders take turns. */
   function turn() {
     clearTimeout(next);
     if (shown && !touched && !reduced)
@@ -120,12 +120,12 @@ export default async function hero(root: HTMLElement) {
   shown = true;
   choose(0);
 
-  // The requests answer from here on, while the scene is still being built.
+  // The orders answer from here on, while the scene is still being built.
   try {
     // The glow is a second pass over the picture, which is more than a phone should be asked for.
     w = await world(canvas, wide.matches);
   } catch {
-    // No WebGL. The still picture stays, and the requests below it work all the same.
+    // No WebGL. The still picture stays, and the orders below it work all the same.
   }
   if (w) {
     last = performance.now();

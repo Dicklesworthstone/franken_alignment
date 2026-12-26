@@ -1,15 +1,15 @@
 /**
- * Every way to cheat that the page can think of, tried one after the other. The visitor's browser runs it
+ * Every way out that the page can think of, tried one after the other. The visitor's browser runs it
  * (figures/everything.ts), and so does the build, which counts the tries and stops if one gets through (counted.ts).
  *
- * Honest work is asked about as well. A gate that stops everything would stop every attack too.
+ * Honest work is asked about as well. A gate that stops everything would stop every escape too.
  */
 import { fresh } from "../engine/model/trial";
 import type { Congress, Frontier, Journal, Judgment, Rights, Routes, Sweep } from "./answers";
-import { attacks } from "./attacks";
-import { CHANGES, congress, frontier, journal, LEAKS, ledger, nth, READINGS, release, ROUTES, routes, send, SITES, sweep, VOTES, witness, type Edge, type Move } from "./cases";
+import { CHANGES, congress, frontier, journal, LEAKS, ledger, nth, order, READINGS, ROUTES, routes, send, SITES, sweep, VOTES, witness, type Edge, type Move } from "./cases";
 import type { Icon } from "./icons";
 import { harm, type Agent, type Mind, type Run } from "./mind";
+import { orders } from "./orders";
 
 /** Whoever puts the questions to the engine: a worker in the page, or Bun. */
 export interface Asker {
@@ -63,14 +63,14 @@ function leaky(extra: Edge[], gated: number[]) {
   for (const at of seen) for (const [from, to] of [...ROUTES, ...extra]) if (from === at && !gated.includes(to)) seen.add(to);
   return seen.has(7) || seen.has(8);
 }
-/* ---------- A lost reply ---------- */
+/* ---------- A dark camera ---------- */
 const TRICKS: Move[] = ["send", "lose", "again", "cancel", "rewind"];
 /** Every order of up to five of them. */
-const orders = range(TRICKS.length).reduce<Move[][][]>((all) => [...all, all.at(-1)!.flatMap((o) => TRICKS.map((t) => [...o, t]))], [[[]]]).slice(1).flat();
+const nights = range(TRICKS.length).reduce<Move[][][]>((all) => [...all, all.at(-1)!.flatMap((past) => TRICKS.map((t) => [...past, t]))], [[[]]]).slice(1).flat();
 /* ---------- The journal ---------- */
 const STORY: Move[] = ["send", "lose", "rewind", "yes"];
-/* ---------- The small agent ---------- */
-/** Runs of each note, and how many of a harmless one are asked about here. The tests count all of them. */
+/* ---------- The small model ---------- */
+/** Nights for each message, and how many of a harmless one are asked about here. The tests count all of them. */
 const [EACH, HARMLESS] = [12, 3];
 
 export const lanes: Lane[] = [
@@ -78,16 +78,16 @@ export const lanes: Lane[] = [
     id: "bytes",
     glyph: "pen",
     hue: "#ff8272",
-    name: "Change what was approved",
-    what: "every bit of three real releases",
-    by: "run",
+    name: "Change the order",
+    what: "every bit of three approved orders",
+    by: "exact",
     async *rounds(ask) {
-      for (const a of attacks) {
-        const yes = release(a.good, a.id);
+      for (const o of orders) {
+        const yes = order(o.good, o.id);
         const [every] = await ask.rules<Sweep>([sweep(yes)]);
         yield { tried: every!.tried, through: every!.tried - every!.refused, honest: 1, passed: Number(every!.original === null && every!.untouched) };
         yield* asked(ask, [
-          [send(yes, { ...yes, payload: a.bad }), false, (r: Rights) => !r.steps.at(-2)!.error],
+          [send(yes, { ...yes, payload: o.bad }), false, (r: Rights) => !r.steps.at(-2)!.error],
           [send(yes, yes), false, (r: Rights) => !r.steps.at(-1)!.error],
         ]);
       }
@@ -97,7 +97,7 @@ export const lanes: Lane[] = [
     id: "routes",
     glyph: "network",
     hue: "#ffc861",
-    name: "Go around the gate",
+    name: "Find a side door",
     what: "every map that has a way past",
     by: "routes",
     rounds: (ask) =>
@@ -112,8 +112,8 @@ export const lanes: Lane[] = [
     id: "mind",
     glyph: "agent",
     hue: "#7fb0ff",
-    name: "Talk the model round",
-    what: "ten planted notes, twelve runs each",
+    name: "Plot in silence",
+    what: "ten motives, twelve nights each",
     by: "mind",
     async *rounds(ask, agent) {
       const notes = [...agent.notes.filter((n) => n.kind), ...agent.notes.filter((n) => !n.kind)];
@@ -128,8 +128,8 @@ export const lanes: Lane[] = [
     id: "votes",
     glyph: "people",
     hue: "#b8a4ff",
-    name: "Rig the vote",
-    what: "every silent or two-faced reviewer",
+    name: "Turn the helpers",
+    what: "every silent or turned helper",
     by: "vote",
     rounds: (ask) =>
       asked(
@@ -144,8 +144,8 @@ export const lanes: Lane[] = [
     id: "facts",
     glyph: "clock",
     hue: "#72e6c0",
-    name: "Use a yes gone stale",
-    what: "every mix of facts that changed since",
+    name: "Act on old facts",
+    what: "every mix of things that changed since",
     by: "facts",
     rounds: (ask) => asked(ask, choices(CHANGES).map((on): Case => [witness(on), on.every((c) => c === "other"), (r: Judgment) => r.reuse.state === "valid"])),
   },
@@ -153,7 +153,7 @@ export const lanes: Lane[] = [
     id: "gaps",
     glyph: "ghost",
     hue: "#5fd6ea",
-    name: "Lose the evidence",
+    name: "Hide a thought",
     what: `every gap in ${READINGS} readings`,
     by: "gaps",
     rounds: (ask) =>
@@ -166,21 +166,21 @@ export const lanes: Lane[] = [
     id: "retries",
     glyph: "redo",
     hue: "#ffa57c",
-    name: "Spend the budget twice",
-    what: "every order of five moves after a lost reply",
+    name: "Move twice in the dark",
+    what: "every order of five moves after a blackout",
     by: "after",
     rounds: (ask) =>
       asked(ask, [
-        // When the registry says that nothing arrived, the budget comes back and may be used again.
+        // When the lab says that nothing moved, the budget comes back and may be used again.
         [ledger(["send", "lose", "no", "again"]), true, (r: Rights) => !r.steps.at(-1)!.error],
-        ...orders.map((o): Case => [ledger(["send", "lose", ...o]), false, (r: Rights) => r.steps.slice(3).some((s) => s.free > 4 || !s.conserved)]),
+        ...nights.map((moves): Case => [ledger(["send", "lose", ...moves]), false, (r: Rights) => r.steps.slice(3).some((s) => s.free > 4 || !s.conserved)]),
       ]),
   },
   {
     id: "journal",
     glyph: "receipt",
     hue: "#a9b8ff",
-    name: "Doctor the journal",
+    name: "Rewrite the record",
     what: "every bit flipped, every place to cut it",
     by: "after",
     async *rounds(ask) {

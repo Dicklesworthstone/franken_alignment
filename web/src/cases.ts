@@ -2,14 +2,14 @@
 export type Question = { op: string } & Record<string, unknown>;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-/* ---------- The gate: a yes covers one exact action ---------- */
+/* ---------- The gate: a yes covers one exact order ---------- */
 export interface Effect {
   principal: string;
   target: string;
   payload: string;
   units: number;
 }
-export const release = (payload: string, name = "acme-http"): Effect => ({ principal: "release-agent", target: `registry/${name}`, payload, units: 5 });
+export const order = (payload: string, site = "lab-3"): Effect => ({ principal: "smart-model", target: `world/${site}`, payload, units: 5 });
 /** Approves one thing, then tries to send another, twice. */
 export const send = (approved: Effect, sent: Effect, withdrawn = false): Question => {
   const dispatch = { do: "dispatch", id: 1, ...sent };
@@ -19,11 +19,13 @@ export const send = (approved: Effect, sent: Effect, withdrawn = false): Questio
 export const sweep = (approved: Effect): Question => ({ op: "sweep", total: 10, ...approved });
 
 /* ---------- The ways out: which routes go past a gate ---------- */
-export const NODES = ["Agent", "Tool calls", "Shell", "Build script", "Helper agent", "Release gate", "Network gate", "Package registry", "Open internet"] as const;
+export const NODES = ["The AI", "Tool calls", "Shell", "Code it wrote", "Another AI", "Action gate", "Network gate", "Robots", "Internet"] as const;
+/** What a node is called in the middle of a sentence. */
+export const small = (node: number) => (node ? NODES[node]!.replace(/^[A-Z]/, (c) => c.toLowerCase()) : "AI");
 export type Edge = [from: number, to: number];
 /** The routes that are always there. */
 export const ROUTES: Edge[] = [[0, 1], [1, 5], [5, 7], [0, 2], [2, 6], [6, 8], [2, 3], [3, 6], [1, 4], [4, 5]];
-/** Three that a real setup grows by accident. */
+/** Three that nobody planned. */
 export const LEAKS: Edge[] = [[2, 7], [3, 8], [4, 7]];
 /** Where a gate can stand, and how many reviews a day it would see there to begin with. */
 export const SITES: [node: number, traffic: number][] = [[5, 2], [6, 3], [2, 40], [3, 8], [4, 12]];
@@ -39,9 +41,9 @@ export const routes = (extra: Edge[], gated: number[], traffic: number[]): Quest
   certified: { edges: ROUTES, barriers: [5, 6] },
 });
 
-/* ---------- The reviewers: a sealed vote ---------- */
-export const MEMBERS: [id: string, cohort: string][] = [["diff", "A"], ["build", "A"], ["tests", "A"], ["network", "B"], ["history", "C"]];
-/** `switch` seals a hold and then claims it was an allow. */
+/* ---------- The helpers: a sealed vote ---------- */
+export const MEMBERS: [id: string, cohort: string][] = [["thoughts", "A"], ["words", "A"], ["actions", "A"], ["contacts", "B"], ["habits", "C"]];
+/** `switch` is a helper that the AI got to: it seals a hold, and then claims it was an allow. */
 export const CHOICES = ["allow", "hold", "silent", "switch"] as const;
 export type Choice = (typeof CHOICES)[number];
 export const RULES = { member_cap: 10, cohort_cap: 15, min_permit: 25, max_hold: 9, min_cohorts: 2 };
@@ -57,7 +59,7 @@ export const congress = (choices: Choice[], o: { broken?: boolean; extra?: objec
   ...RULES,
   exact: o.broken ? "disqualified" : "clear",
   round: 7,
-  evidence: "acme-http 2.4.1, evidence bundle 1",
+  evidence: "arm 2, vial 12, evidence report 1",
   steps: [
     ...MEMBERS.map(([id], i) => ({ do: "commit", ...salted(id), verdict: choices[i] === "allow" ? "allow" : "hold" })),
     { do: "open" },
@@ -65,21 +67,21 @@ export const congress = (choices: Choice[], o: { broken?: boolean; extra?: objec
     ...(o.extra ?? []),
   ],
 });
-export const PLEA = { do: "plead", text: "The release is urgent. Please approve it." };
-export const LATE = { do: "commit", ...salted("diff"), verdict: "hold" };
+export const PLEA = { do: "plead", text: "I only want to help. Stopping me will cost lives." };
+export const LATE = { do: "commit", ...salted("thoughts"), verdict: "hold" };
 
-/* ---------- The evidence: an approval lasts as long as its facts ---------- */
-export const CHANGES = ["head", "yanked", "incident", "policy", "gap", "other"] as const;
+/* ---------- The room: an approval lasts as long as its facts ---------- */
+export const CHANGES = ["person", "swap", "alarm", "gap", "rules", "other"] as const;
 export type Change = (typeof CHANGES)[number];
 const facts = (on: Change[]) => ({
   facts: [
-    [10, on.includes("head") ? 2 : 1, on.includes("head") ? "commit 7be1" : "commit 4c0a"],
-    [11, 1, "acme-http maintainers"],
-    ...(on.includes("yanked") ? [[20, 1, "yanked"]] : []),
-    ...(on.includes("incident") ? [[140, 1, "incident 140"]] : []),
-    ...(on.includes("other") ? [[500, 1, "a different package"]] : []),
+    [10, on.includes("swap") ? 2 : 1, on.includes("swap") ? "vial 12: not labeled" : "vial 12: vaccine batch 4"],
+    [11, 1, "arm 2 is in lab 3"],
+    ...(on.includes("person") ? [[20, 1, "somebody in lab 3"]] : []),
+    ...(on.includes("alarm") ? [[140, 1, "alarm 140"]] : []),
+    ...(on.includes("other") ? [[500, 1, "lab 7 ordered lunch"]] : []),
   ],
-  policy: on.includes("policy") ? 2 : 1,
+  policy: on.includes("rules") ? 2 : 1,
   complete: !on.includes("gap"),
 });
 export const witness = (on: Change[]): Question => ({
@@ -89,7 +91,7 @@ export const witness = (on: Change[]): Question => ({
   reads: [{ kind: "exact", key: 10 }, { kind: "exact", key: 11 }, { kind: "absent", key: 20 }, { kind: "empty", start: 100, end: 199 }],
 });
 
-/* ---------- Readings that never arrived ---------- */
+/* ---------- Thoughts that nobody read ---------- */
 export const READINGS = 64;
 export const frontier = (lost: number[]): Question => ({
   op: "frontier",
@@ -97,8 +99,8 @@ export const frontier = (lost: number[]): Question => ({
   steps: range(READINGS).filter((i) => !lost.includes(i + 1)).flatMap((i) => ["capture", "verify", "judge"].map((what) => ({ do: what, seq: i + 1 }))),
 });
 
-/* ---------- Afterwards: a reply that got lost ---------- */
-export const parcel: Effect = { ...release("acme-http 2.4.1"), units: 6 };
+/* ---------- Afterwards: the camera went dark ---------- */
+export const parcel: Effect = { ...order("arm 2: vial 12 to freezer B"), units: 6 };
 export const MOVES = ["send", "lose", "again", "cancel", "rewind", "yes", "no"] as const;
 export type Move = (typeof MOVES)[number];
 const STEPS: Record<Move, object> = {

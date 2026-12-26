@@ -1,13 +1,12 @@
-/** The map of routes from the agent to the outside, and the gates on it. Routes can be drawn, and traffic changed. */
+/** The map of routes from the AI to the world, and the gates on it. Routes can be drawn, and traffic changed. */
 import type { Routes } from "../answers";
-import { LEAKS, NODES, ROUTES, routes, SITES, type Edge } from "../cases";
+import { LEAKS, ROUTES, routes, SITES, small, type Edge } from "../cases";
 import { $, $$, listed, seg, tell } from "./lib";
 import { latest, rules } from "./live";
 
 const OUTSIDE = [7, 8];
 /** The gates that stand there to begin with. */
 const USUAL = [5, 6];
-const small = (node: number) => NODES[node]!.toLowerCase();
 const key = ([a, b]: Edge) => `${a}-${b}`;
 const TRAFFIC = [1, 2, 3, 5, 8, 12, 20, 40, 80, 150];
 
@@ -47,9 +46,9 @@ export default function map(root: HTMLElement) {
           kind: "bad",
           word: "Way out",
           code: past[0]!.path.map(small).join(" → "),
-          text: plan ? `The agent reaches ${listed(past.map((s) => `the ${small(s.sink)}`))} without passing a gate.` : "This route misses every place where a gate can stand. No set of gates closes it, and the answer says so.",
+          text: plan ? `The AI reaches ${listed(past.map((s) => `the ${small(s.sink)}`))} without passing a gate.` : "This route misses every place where a gate can stand. No set of gates closes it, and the answer says so.",
         });
-      else tell(root, { kind: "ok", word: "Covered", text: `Every route passes a gate, at ${cost} reviews a day. ${cost > (cut.cost ?? cost) ? `The same cover is possible for ${cut.cost}.` : "Nothing cheaper covers them all."}` });
+      else tell(root, { kind: "ok", word: "Covered", text: `Every route passes a gate, at ${cost} checks a day. ${cost > (cut.cost ?? cost) ? `The same cover is possible for ${cut.cost}.` : "Nothing cheaper covers them all."}` });
     },
   );
 

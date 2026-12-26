@@ -85,7 +85,7 @@
   background: var(--k);
 }
 
-/* ---------- A hijacked release ---------- */
+/* ---------- One exact order ---------- */
 .atk-top {
   display: grid;
   justify-items: start;
@@ -97,10 +97,6 @@
   font-size: 0.96rem;
   line-height: 1.55;
   color: var(--soft);
-}
-.about b {
-  margin-right: 0.35rem;
-  color: #fff;
 }
 .panes {
   display: grid;
@@ -141,7 +137,7 @@
 }
 .editor {
   position: relative;
-  height: 15.4rem;
+  height: 8.6rem;
 }
 .ink,
 .editor textarea {
@@ -235,7 +231,7 @@
     width: auto;
   }
   .editor {
-    height: 13rem;
+    height: 6.6rem;
   }
   .editor textarea {
     scrollbar-width: none;
@@ -736,7 +732,7 @@
   padding: 0;
   border: 0;
 }
-.noteset .n-harmless {
+.noteset .n-calm {
   --k: var(--free);
 }
 .noteset legend {
@@ -1363,10 +1359,6 @@
   line-height: 1.5;
   color: var(--soft);
 }
-.duo {
-  display: grid;
-  gap: 1.8rem;
-}
 .cycle {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1434,8 +1426,8 @@
 }
 .fleet {
   display: grid;
-  grid-template-columns: repeat(20, minmax(0, 1fr));
-  gap: clamp(0.2rem, 0.5vw, 0.42rem);
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: clamp(0.12rem, 0.6vw, 0.5rem);
 }
 .fleet + .tiles {
   margin-top: 1.3rem;
@@ -1493,29 +1485,50 @@
   }
 }
 @media (min-width: 1000px) {
-  .duo {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2.2rem;
+  /* All four in a row, and the last one leads back to the first. */
+  .cycle {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.6rem;
+    padding-bottom: 2rem;
   }
-  .duo .fig {
-    display: flex;
-    flex-direction: column;
+  .cycle li:nth-child(n) {
+    grid-area: auto;
   }
-  .duo .fig-body {
-    flex: 1;
-    display: grid;
-    align-content: space-between;
+  .cycle li:nth-child(-n + 3)::after {
+    top: calc(50% - 0.45rem);
+    right: -1.05rem;
+    bottom: auto;
+    left: auto;
+    rotate: 45deg;
   }
-  .duo .fig-cycle .fig-body {
-    align-content: stretch;
+  .cycle li:nth-child(4)::after {
+    display: none;
   }
-  .cycle li {
-    display: grid;
-    align-content: end;
+  .cycle {
+    position: relative;
   }
-  .cycle svg {
-    width: 2.1rem;
-    height: 2.1rem;
+  .cycle::after {
+    content: "";
+    position: absolute;
+    right: 12.5%;
+    bottom: 0.4rem;
+    left: 12.5%;
+    height: 1.6rem;
+    border: 2.5px dashed rgb(var(--wash) / 0.6);
+    border-top: 0;
+    border-radius: 0 0 1rem 1rem;
+  }
+  .cycle::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    bottom: 1.5rem;
+    left: calc(12.5% - 0.4rem);
+    width: 0.85rem;
+    height: 0.85rem;
+    border: solid var(--tone);
+    border-width: 2.5px 2.5px 0 0;
+    rotate: -45deg;
   }
 }
 

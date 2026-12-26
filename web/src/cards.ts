@@ -10,9 +10,9 @@ export interface Card {
 export const cards: Card[] = [
   {
     id: "home",
-    eyebrow: "External control for AI agents",
+    eyebrow: "A practical way to control superintelligence",
     title: "Keep control of an AI *smarter than you*.",
-    shows: "A blue crystal with a golden core stands inside three glowing rings of dark metal: evidence, reviewers and the gate.",
+    shows: "A blue crystal with a golden core stands inside three glowing rings of dark metal that watch it, judge it and limit it.",
   },
   {
     id: "ideas",

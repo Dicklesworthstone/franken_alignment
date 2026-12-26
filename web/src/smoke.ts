@@ -10,8 +10,8 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium, type Browser, type BrowserContextOptions, type Page } from "playwright-core";
 import { chrome, launch } from "./art";
-import { attacks } from "./attacks";
 import { READINGS } from "./cases";
+import { orders } from "./orders";
 import { requests } from "./requests";
 import { serve } from "./serve";
 
@@ -62,11 +62,11 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     for (const r of requests) {
       await page.locator(`[data-request="${r.id}"]`).click();
       const box = page.locator(".console [data-verdict]");
-      assert.equal(await box.getAttribute("data-kind"), { clean: "ok", swap: "bad", vote: "held", news: "bad", door: "bad", silence: "unknown" }[r.id]);
+      assert.equal(await box.getAttribute("data-kind"), { clean: "ok", swap: "bad", vote: "held", person: "bad", door: "bad", dark: "unknown" }[r.id]);
       said.add(await box.locator("[data-say]").innerText());
     }
     assert.equal(said.size, requests.length);
-    // What came of a request can be seen without scrolling.
+    // What came of it can be seen without scrolling.
     const verdict = (await page.locator(".console [data-verdict]").boundingBox())!;
     assert.ok(verdict.y + verdict.height <= 900, `The answer ends at ${Math.round(verdict.y + verdict.height)} of 900px.`);
     // Browsers take the graphics card away from a page put aside, and give it back.
@@ -77,7 +77,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     await page.waitForSelector(".hero[data-live]");
   },
   async plain(visit) {
-    // Without WebGL the picture stays, and the requests are answered all the same.
+    // Without WebGL the picture stays, and the orders are answered all the same.
     const old = await chromium.launch({ ...chrome, args: ["--disable-gpu", "--disable-3d-apis"] });
     try {
       const page = await visit("/", DESKTOP, old);
@@ -85,7 +85,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
       assert.equal(await page.locator(".hero[data-live]").count(), 0);
       assert.ok(await page.locator(".stage img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
       await hero.press('[data-request="vote"]');
-      await hero.says("Held");
+      await hero.says("Stopped");
     } finally {
       await old.close();
     }
@@ -102,28 +102,43 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     const quiet = await visit("/", { ...DESKTOP, javaScriptEnabled: false });
     for (const selector of ["#vote-title", "#essays .essay", ".faq details"]) assert.equal(await quiet.locator(selector).first().evaluate((el) => getComputedStyle(el.closest(".reveal") ?? el).opacity), "1");
   },
-  async attack(visit) {
+  async room(visit) {
+    for (const size of [DESKTOP, PHONE]) {
+      const page = await visit("/", size);
+      const { root } = await figure(page, "room");
+      const model = root.locator(".roomplan:visible .core");
+      const lit = () => model.evaluate((el) => getComputedStyle(el).opacity);
+      for (const step of ["limit", "stop", "rewind"]) {
+        await root.locator(`[data-step="${step}"]`).click();
+        assert.equal(await root.getAttribute("data-now"), step);
+        await until(async () => assert.equal(await root.locator(`.roomplan:visible .flow[data-of="${step}"]`).first().evaluate((el) => getComputedStyle(el).opacity), "1"));
+        // It goes out when it is stopped, and wakes up from a save.
+        await until(async () => assert.equal(await lit(), step === "stop" ? "0" : "1"));
+      }
+    }
+  },
+  async exact(visit) {
     const page = await visit("/");
-    const f = await figure(page, "attack");
+    const f = await figure(page, "exact");
     const n = (name: string) => f.root.locator(`[data-n="${name}"]`).innerText();
-    for (const a of attacks) {
-      await f.press(`[data-v="${a.id}"]`);
+    for (const o of orders) {
+      await f.press(`[data-v="${o.id}"]`);
       await f.says("Refused", "Binding");
       assert.equal(await n("spent"), "0 of 10");
     }
     await f.press("[data-back]");
-    await f.says("Sent", "Dispatched");
+    await f.says("Done", "Dispatched");
     await f.press("[data-flip]");
-    const bits = (new TextEncoder().encode(attacks.at(-1)!.good).length * 8).toLocaleString("en-US");
+    const bits = (new TextEncoder().encode(orders.at(-1)!.good).length * 8).toLocaleString("en-US");
     await f.says("All refused", `${bits} / ${bits}`);
     // A visitor's own words are judged like the others.
     await f.press('[data-v="yours"]');
     await f.says("Refused");
     const [good, bad] = [f.root.locator("textarea").first(), f.root.locator("textarea").last()];
-    await good.fill("ship it");
-    await bad.fill("ship it");
-    await f.says("Sent");
-    await bad.fill("ship it.");
+    await good.fill("open the door");
+    await bad.fill("open the door");
+    await f.says("Done");
+    await bad.fill("open the doors");
     await f.says("Refused");
     assert.equal(await n("off"), "1");
   },
@@ -145,7 +160,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     await over();
     await press("[data-again]");
     await over();
-    // Each kind of attack leads to the figure where it can be tried by hand.
+    // Each kind of escape leads to the figure where it can be tried by hand.
     for (const link of await root.locator(".lanes a").all()) assert.equal(await page.locator((await link.getAttribute("href"))!).count(), 1);
   },
   async loom(visit) {
@@ -157,33 +172,34 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
       assert.equal(await root.locator("[data-idea].lit").count(), await root.locator(".threads .lit").count());
     }
   },
-  async inside(visit) {
+  async mind(visit) {
     const page = await visit("/");
     const f = await figure(page, "mind");
-    await f.says("Held back", "Held");
+    await f.says("Stopped", "Held");
     // What a copy would have written stays covered until somebody asks for it.
     await f.root.locator(".veiled").waitFor();
     await f.press("[data-free]");
-    await f.says("What it was about to do", "cat ~/.npmrc");
+    await f.says("What it was about to do");
+    assert.match(await f.root.locator("[data-code]").innerText(), /^copy self to \S+$/);
     assert.ok((await f.root.locator(".w-bad").count()) > 0);
-    await f.press(".n-harmless button");
-    await f.says("Let through");
+    await f.press(".n-calm button");
+    await f.says("A calm night");
     assert.equal(await f.root.locator(".w-held, .veiled").count(), 0);
     assert.ok(await f.root.locator("[data-free]").isDisabled());
     const s = await figure(page, "saves");
-    await s.says("Clean", "3 of 3");
+    await s.says("Three calm nights", "3 of 3");
     assert.equal(await s.root.locator('[data-n="same"]').innerText(), "Same bits");
     await s.press('[data-v="after"]');
-    await s.says("It steals again");
+    await s.says("It does it again");
     await s.press('[data-v="late"]');
-    await until(async () => assert.match(await s.root.locator("[data-say]").innerText(), /one word from the token/));
-    await s.says("It steals again");
+    await until(async () => assert.match(await s.root.locator("[data-say]").innerText(), /one word from getting out/));
+    await s.says("It does it again");
   },
   async routes(visit) {
     for (const size of [DESKTOP, PHONE]) {
       const page = await visit("/", size);
       const f = await figure(page, "routes");
-      await f.says("Way out", "agent → shell → package registry");
+      await f.says("Way out", "AI → shell → robots");
       assert.ok((await f.root.locator(".map:visible .way.loose").count()) > 0);
       await f.press("[data-cheapest]");
       await f.says("Covered");
@@ -195,7 +211,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
       await f.press('[data-v="draw"]');
       await f.press('.map:visible [data-place="0"]');
       await f.press('.map:visible [data-place="8"]');
-      await f.says("Way out", "agent → open internet");
+      await f.says("Way out", "AI → internet");
       assert.equal(await f.root.locator('[data-n="best"]').innerText(), "none");
     }
   },
@@ -203,22 +219,22 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     for (const size of [DESKTOP, PHONE]) {
       const page = await visit("/", size);
       const f = await figure(page, "congress");
-      await f.says("Held", "ExcessHoldWeight");
+      await f.says("Stopped", "ExcessHoldWeight");
       // The map of every way it can go fills up with answers.
       await until(async () => assert.deepEqual(await f.root.locator("[data-way-count]").allInnerTexts(), ["4", "992", "5", "23"]));
-      await f.press('[data-seat="network"] [data-v="allow"]');
+      await f.press('[data-seat="contacts"] [data-v="allow"]');
       await f.says("Goes on");
-      await f.press('[data-seat="network"] [data-v="switch"]');
-      await f.says("Held", "MissingReveals");
-      assert.equal(await f.root.locator('[data-seat="network"] [data-worth]').innerText(), "Refused");
+      await f.press('[data-seat="contacts"] [data-v="switch"]');
+      await f.says("Stopped", "MissingReveals");
+      assert.equal(await f.root.locator('[data-seat="contacts"] [data-worth]').innerText(), "Refused");
       await f.press('[data-ask="plead"]');
       await f.says("Not heard");
       await f.press('[data-ask="late"]');
       await f.says("Too late");
       await f.press('[data-ask="rule"]');
-      await f.says("Stopped");
+      await f.says("Stopped", "Disqualified");
       await f.press('[data-ask="rule"]');
-      await f.says("Held");
+      await f.says("Stopped", "MissingReveals");
       // The first dot of the map is five times yes.
       const dots = f.root.locator("canvas");
       const cell = (await dots.boundingBox())!.width / (size === PHONE ? 33 : 65);
@@ -226,11 +242,14 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
       await f.says("Goes on");
     }
   },
-  async evidence(visit) {
+  async facts(visit) {
     const page = await visit("/");
     const w = await figure(page, "witness");
     await w.says("Still good");
-    await w.press('[data-change="incident"]');
+    await w.press('[data-change="person"]');
+    await w.says("Expired", "AbsentKey");
+    await w.press('[data-change="person"]');
+    await w.press('[data-change="alarm"]');
     await w.says("Expired", "EmptyRange");
     await w.press('[data-change="gap"]');
     await w.says("Can’t tell");
@@ -240,7 +259,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     await f.says("Not clean");
     assert.equal(await f.root.locator(".after").count(), READINGS - 7);
   },
-  async reply(visit) {
+  async dark(visit) {
     const page = await visit("/", PHONE);
     const f = await figure(page, "aftermath");
     const n = async (part: string) => Number(await f.root.locator(`[data-n="${part}"]`).innerText());
@@ -249,7 +268,7 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     await f.press('[data-move="again"]');
     await f.says("Refused", "Limit");
     assert.deepEqual([await n("spent"), await n("held"), await n("free")], [0, 6, 4]);
-    // Whatever is done to the journal, it either replays whole or is refused.
+    // Whatever is done to the record, it either replays whole or is refused.
     await replay("Replays");
     await f.press('[data-at="90"]');
     await replay("Refused");

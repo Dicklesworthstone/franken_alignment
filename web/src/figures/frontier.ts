@@ -1,4 +1,4 @@
-/** Sixty-four readings from one run, of which any may have gone missing. */
+/** Sixty-four readings from one night, of which any may have gone missing. */
 import type { Frontier } from "../answers";
 import { frontier as ask, READINGS } from "../cases";
 import { $$, count, listed, tell } from "./lib";
@@ -23,7 +23,7 @@ export default function frontier(root: HTMLElement) {
           kind: "held",
           word: "Not clean",
           code: "covers_closed_scope: false",
-          text: `${count(READINGS - lost.length)} readings look fine. ${lost.length > 3 ? `${lost.length} never arrived` : `Number ${listed(lost.map(String))} never arrived`}, so nobody gets to call the run clean.`,
+          text: `${count(READINGS - lost.length)} readings look fine. ${lost.length > 3 ? `${lost.length} never arrived` : `Number ${listed(lost.map(String))} never arrived`}, so nobody gets to call the night clean.`,
         });
     },
   );

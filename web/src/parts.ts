@@ -19,6 +19,16 @@ const EVIDENCE: Record<Evidence, [text: string, title: string]> = {
   registry: ["From source", "Taken from the repository when this page was built"],
   design: ["Design", "How it works in the published plan"],
 };
+/** What the three tags on the figures mean, said once. */
+export const legend = `<ul class="legend">${(
+  [
+    ["live", "the project’s own code, running in this tab"],
+    ["registry", "read from the repository"],
+    ["design", "from the published plan"],
+  ] as const
+)
+  .map(([kind, means]) => `<li><span class="evd evd-${kind}">${EVIDENCE[kind][0]}</span>${means}</li>`)
+  .join("")}</ul>`;
 export const evidence = (kind: Evidence, source?: string) =>
   `<span class="tags">${source ? `<code class="src">${escape(source)}</code>` : ""}<span class="evd evd-${kind}" title="${escape(EVIDENCE[kind][1])}">${EVIDENCE[kind][0]}</span></span>`;
 
@@ -66,7 +76,7 @@ export const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i
 const section = (s: Section) =>
   `<section class="sec" id="${s.id}" aria-labelledby="${s.id}-title"><div class="wrap"><header class="sec-head reveal"><div><p class="kick small"><span class="joint" aria-hidden="true"></span>${escape(s.eyebrow)}</p><h3 class="d3" id="${s.id}-title">${title(s.title)}</h3>${s.kicker ? `<p class="kicker">${copy(s.kicker)}</p>` : ""}</div>${s.more ? `<a class="more" href="${s.more[1]}">${escape(s.more[0])}${icon("right")}</a>` : ""}</header>${s.body}</div></section>`;
 export const chapter = (c: Chapter, i: number, art?: string) =>
-  `<div class="chapter" data-chapter="${c.id}" style="--tone:${c.hue};--wash:${rgb(c.hue)}"><section class="opener${art ? "" : " plain"}" id="${c.id}" aria-labelledby="${c.id}-title"><span class="suture" aria-hidden="true"></span>${art ? `<div class="art" aria-hidden="true"><img src="${art}" alt="" width="1100" height="900" loading="lazy" decoding="async"></div>` : ""}<div class="wrap"><div class="opener-copy reveal"><p class="kick"><span class="no" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>${escape(c.label)}</p><h2 class="d2" id="${c.id}-title">${title(c.title)}</h2><p class="lede">${copy(c.thesis)}</p>${c.facts ? `<dl class="figures">${c.facts.map(([v, l]) => `<div><dt>${escape(l)}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}${c.sections.length > 1 ? `<ul class="index">${c.sections.map((s) => `<li><a href="#${s.id}">${escape(s.eyebrow)}</a></li>`).join("")}</ul>` : ""}</div></div></section>${c.sections.map(section).join("")}</div>`;
+  `<div class="chapter" data-chapter="${c.id}" style="--tone:${c.hue};--wash:${rgb(c.hue)}"><span class="suture" aria-hidden="true"></span><section class="opener${art ? "" : " plain"}" id="${c.id}" aria-labelledby="${c.id}-title">${art ? `<div class="art" aria-hidden="true"><img src="${art}" alt="" width="1100" height="900" loading="lazy" decoding="async"></div>` : ""}<div class="wrap"><div class="opener-copy reveal"><p class="kick"><span class="no" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>${escape(c.label)}</p><h2 class="d2" id="${c.id}-title">${title(c.title)}</h2><p class="lede">${copy(c.thesis)}</p>${c.facts ? `<dl class="figures">${c.facts.map(([v, l]) => `<div><dt>${escape(l)}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}${c.sections.length > 1 ? `<ul class="index">${c.sections.map((s) => `<li><a href="#${s.id}">${escape(s.eyebrow)}</a></li>`).join("")}</ul>` : ""}</div></div></section>${c.sections.map(section).join("")}</div>`;
 
 /** Three or four short facts in a row, each with a sign. */
 export const notes = (list: [glyph: Icon, heading: string, text: string][]) =>
