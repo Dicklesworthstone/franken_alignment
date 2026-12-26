@@ -148,7 +148,7 @@ impl Machine {
                 self.finish_decoder_stop(stopped)?;
                 admission.and_then(|()| {
                     GenerationCursor::new(
-                        &self.broker,
+                        &*self.broker,
                         command.position(),
                         command.request().clone(),
                     )

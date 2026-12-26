@@ -1613,7 +1613,7 @@
     "crates/fa-reference/src/action/consequence/delivery/persistent/observed/machine/decoder/checkpoint.rs": "2a9b5e3b9de430af30e21c427a2e6071879bba91828848a56bf02402e8d3eea9",
     "crates/fa-reference/src/action/consequence/delivery/persistent/observed/machine/decoder/checkpoint/stream.rs": "b6a70c834c3615b25f85daee9241e8b4d587b778d536ba302bcb7c842d7f69e5",
     "crates/fa-reference/src/action/consequence/delivery/persistent/observed/machine/decoder/generation.rs": "008122042100129e0b650787fcd606694819401a164594646357222aa0df52c4",
-    "crates/fa-reference/src/action/consequence/delivery/persistent/observed/machine/decoder/generation/progress.rs": "0b545b67acd618451888364b2f05d9645dda016291c8fbc1f3def2ea3a0851fd",
+    "crates/fa-reference/src/action/consequence/delivery/persistent/observed/machine/decoder/generation/progress.rs": "d1886b156dfac50edf33daa89808126c2948f7ca46d27ad13c4a1578e075a729",
     "crates/fa-reference/src/action/consequence/delivery/persistent/observed/machine/decoder/generation/progress/cancellation.rs": "de647d6cfff225003c84a415a30f9a0578a6f062904633816da2f12362dae858",
     "crates/fa-reference/src/action/consequence/delivery/persistent/observed/machine/decoder/qualification_tests.rs": "ebafd6b17215c1ba672c9ccd0f6cb4f6a3f8deca5404ff0d837605c16d674503",
     "crates/fa-reference/src/action/consequence/delivery/persistent/observed/machine/decoder/stopping.rs": "05d163fe82ae6cd044cb228ed64c6f88bff36a32b891cdfb6c959e0908c3cf61",
