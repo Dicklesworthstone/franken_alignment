@@ -135,6 +135,8 @@ const checks: Record<string, (visit: typeof open) => Promise<void>> = {
     // Chapters far from the screen sleep at the height they had, and are awake again before they come into view.
     for (const size of [DESKTOP, PHONE]) {
       const page = await visit("/", size);
+      // First each is laid out once.
+      await page.waitForFunction(() => !document.querySelector(".chapter:not(.laid)"));
       await page.waitForFunction(() => document.querySelectorAll(".chapter:not(.laid)").length > 5);
       const high = () => page.evaluate(() => [...document.querySelectorAll(".chapter")].map((c) => c.getBoundingClientRect().height));
       const asleep = await high();
