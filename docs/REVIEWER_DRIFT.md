@@ -35,6 +35,14 @@ else proves that the history up to that point was not rewritten. The report's
 A deployment whose text was written by a local model also needs its
 `--learned-recipe RECIPE` (Linux), as in `situation`.
 
+Since it can run beside the live service, it can run on a schedule. Let everything
+except a clean answer raise the alarm, errors included:
+
+```sh
+supervise_publication reviewer-drift CONFIG.json POLICY.json --history-anchor ANCHOR |
+  grep -q '"answer":"no_drift"' || echo "look at the reviewers"
+```
+
 ## The policy
 
 ```json
