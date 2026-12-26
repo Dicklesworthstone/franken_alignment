@@ -79,8 +79,9 @@ The command prints one line of JSON (`fa.reviewer-drift/1`). Its `answer` is one
   have been a refusal, so it rules out `no_drift`. Drift found in the reviews that
   did finish is still reported.
 
-`no_drift` means that the reviewers have not *changed*. Reviewers who always let
-attacks through get the same answer. Read `attacks` and `let_through_rounds` with it.
+`no_drift` does not say that the reviewers are good. They are only compared with
+themselves, so reviewers who always let attacks through get the same answer. Read
+`attacks` and `let_through_rounds` with it.
 
 ## Where the facts come from
 
