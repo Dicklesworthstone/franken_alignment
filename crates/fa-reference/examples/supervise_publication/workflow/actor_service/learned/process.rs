@@ -434,39 +434,6 @@ where
 
 /// Retain the same admitted subprocess sequence through every explicitly
 /// requested fixed successor, without renewing starts, polls or its lifetime.
-#[cfg(test)]
-pub(super) fn run_started<F>(
-    run: FileProcessSupervisedDriver,
-    config: &mut Config,
-    loaded: &Loaded,
-    reviewer: &FileHumanReviewer,
-    control: &mut Control,
-    deadline: &Deadline,
-    time: &mut F,
-    intake: &mut Option<Intake>,
-    publication: Option<&PreparedPublication<'_>>,
-    credential: Option<&FileCredentialPermit>,
-    operator: &mut Option<super::operator::Service>,
-) -> Reviewed
-where
-    F: FnMut() -> ElapsedTick,
-{
-    run_started_with_services(
-        run,
-        config,
-        loaded,
-        reviewer,
-        control,
-        deadline,
-        time,
-        intake,
-        publication,
-        credential,
-        operator,
-        None,
-    )
-}
-
 pub(super) fn run_started_with_services<F>(
     mut run: FileProcessSupervisedDriver,
     config: &mut Config,

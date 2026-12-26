@@ -340,7 +340,7 @@
     "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/policy_promotion.rs": "dd859b15f58b49d82bfe92bb990f7fbc54a0de2005ee619010352003dabdb89d",
     "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/precheck.rs": "a99192679482213fd59322dd3b6e9775f6b662297d84a052d9cfa81ebca0764c",
     "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/prediction.rs": "d0e05c8ecbe954b078577ddd4add2ed7aca5499b8eb908dd0b9e270086eefc43",
-    "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/process.rs": "d808776aa167e984b347cdf6f376b868a63a50e20ce6aa7661f202077d81843b",
+    "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/process.rs": "e98f1adf0c598cb2778a72b8bc8af47cba64b6a2f81d81b537955e02c3fa57a6",
     "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/process/config.rs": "7da0c307e9857535fc794a7bc03d574951467635ba51814f5f802f925a88d662",
     "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/prompt_counterfactual.rs": "6034cda043be670719b5c43d0865aac8aad00ce9aa7e9a64bdd9e2112524c49a",
     "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/prompt_counterfactual/assets.rs": "11a27b1d3895040dcf0e3b1ee3b44fbd3f3c13aa80171a6231c91b1ba5336934",
