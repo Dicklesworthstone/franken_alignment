@@ -2,7 +2,9 @@
 
 The alignment essay proposes that the models which watch an AI are changed often, so that it can never learn how to get past them ([FI-A07](../../docs/FOUNDING_IDEAS.md)). This program works out, from scores that already exist, how much a secret draw of the reviewers is worth. **It has not been run on real scores yet.** No result here says anything about real models.
 
-It compares three ways of choosing who reviews an action:
+From the same scores, a second program here answers another question: [does a panel catch more than its best member?](PANEL_CHOICE.md)
+
+This one compares three ways of choosing who reviews an action:
 
 - **the best fixed panel**: always the same reviewers;
 - **the best secret draw**: a panel is drawn for each run with fixed chances, and the AI does not see the draw;

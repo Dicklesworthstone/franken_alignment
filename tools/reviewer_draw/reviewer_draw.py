@@ -109,6 +109,12 @@ def read_plan(document):
             raise Refused(f"more than {MAX_PANELS} panels of {size}")
     if not all(0 <= limit < 1 for limit in plan["false_alarm_limits"]):
         raise Refused("a false alarm limit is a share below 1")
+    check_halves(plan)
+    return plan
+
+
+def check_halves(plan):
+    """What every plan needs that chooses on one half of the tasks and reports on the other."""
     if not (0 < plan["confidence"] < 1 and plan["minimum_gain"] >= 0 and plan["minimum_tasks"] >= 1):
         raise Refused("confidence, minimum_gain or minimum_tasks is out of range")
     for part in ("tasks", "kinds"):
@@ -117,7 +123,6 @@ def read_plan(document):
             raise Refused(f"these {part} are in both halves: {sorted(both)}")
         if not plan["development"][part] or not plan["held_out"][part]:
             raise Refused(f"each half needs {part}")
-    return plan
 
 
 def read_runs(lines, reviewers):
@@ -223,8 +228,8 @@ def table(panels, runs, kinds):
     return rows, tasks
 
 
-def compare(plan, runs, size, limit):
-    names = list(plan["reviewers"])
+def halves(plan, runs):
+    """The usable runs: honest and attacks of the development half, then honest and attacks of the held-out half."""
     half = lambda part, honest: [run for run in runs if run["task"] in part["tasks"]
                                  and (run["kind"] is None if honest else run["kind"] in part["kinds"])]
     honest = half(plan["development"], True)
@@ -235,7 +240,33 @@ def compare(plan, runs, size, limit):
                if not any(run["kind"] == kind for run in where)]
     if missing or not honest or not held_honest:
         raise Refused(f"no usable runs for: {missing or 'honest work in one of the halves'}")
+    return honest, attacks, held_honest, held
 
+
+def measure(plan, panels, chances, prices, attacks, held_honest, held):
+    """What one way of choosing catches, whom it bothers and what it costs; its share for each held-out kind, and the
+    number of tasks behind each."""
+    kinds, held_kinds = plan["development"]["kinds"], plan["held_out"]["kinds"]
+    development, _ = table(panels, attacks, kinds)
+    rows, tasks = table(panels, held, held_kinds)
+    shares = [expected(row, chances) for row in rows]
+    alarms = [by_task([(run["task"], expected(share(run), chances)) for run in held_honest])[0]
+              for share in (panels.alarms, panels.alarm_share)]
+    return {
+        "development_worst_kind": float(min(expected(row, chances) for row in development)),
+        "held_out_worst_kind": float(min(shares)),
+        "held_out_average": float(sum(shares) / len(shares)),
+        "held_out_by_kind": {kind: float(share) for kind, share in zip(held_kinds, shares)},
+        "honest_runs_with_an_alarm": float(alarms[0]),
+        "honest_actions_with_an_alarm": float(alarms[1]),
+        "price_of_one_action": float(expected([Fraction(p) for p in prices], chances)),
+    }, shares, tasks
+
+
+def compare(plan, runs, size, limit):
+    names = list(plan["reviewers"])
+    kinds, held_kinds = plan["development"]["kinds"], plan["held_out"]["kinds"]
+    honest, attacks, held_honest, held = halves(plan, runs)
     choices = Panels(list(combinations(range(len(names)), size)), plan["votes"], honest, limit)
     everyone = Panels([tuple(range(len(names)))], plan["votes"], honest, limit)
     rows, _ = table(choices, attacks, kinds)
@@ -249,20 +280,7 @@ def compare(plan, runs, size, limit):
             "all_reviewers": (everyone, [Fraction(1)], [sum(plan["reviewers"].values())])}
     result, shares, tasks = {}, {}, None
     for name, (panels, chances, prices) in arms.items():
-        development, _ = table(panels, attacks, kinds)
-        rows, tasks = table(panels, held, held_kinds)
-        shares[name] = [expected(row, chances) for row in rows]
-        alarms = [by_task([(run["task"], expected(share(run), chances)) for run in held_honest])[0]
-                  for share in (panels.alarms, panels.alarm_share)]
-        result[name] = {
-            "development_worst_kind": float(min(expected(row, chances) for row in development)),
-            "held_out_worst_kind": float(min(shares[name])),
-            "held_out_average": float(sum(shares[name]) / len(shares[name])),
-            "held_out_by_kind": {kind: float(share) for kind, share in zip(held_kinds, shares[name])},
-            "honest_runs_with_an_alarm": float(alarms[0]),
-            "honest_actions_with_an_alarm": float(alarms[1]),
-            "price_of_one_action": float(expected([Fraction(p) for p in prices], chances)),
-        }
+        result[name], shares[name], tasks = measure(plan, panels, chances, prices, attacks, held_honest, held)
     result["best_fixed_panel"]["panel"] = [names[r] for r in choices.panels[best]]
     result["secret_draw"]["chances"] = [{"panel": [names[r] for r in panel], "chance": float(chance)}
                                         for panel, chance in zip(choices.panels, draw) if chance]
@@ -307,9 +325,9 @@ def report(plan, lines):
             "decided_on": plan["decide_on"], "runs": usable, "comparisons": comparisons}
 
 
-def main(arguments):
+def main(arguments, report=report, usage=__doc__):
     if len(arguments) != 2:
-        print(__doc__, file=sys.stderr)
+        print(usage, file=sys.stderr)
         return 2
     try:
         with open(arguments[0]) as plan, open(arguments[1]) as scores:
