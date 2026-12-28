@@ -343,6 +343,54 @@ fn real_false_holds_preserve_full_width_cost_and_incident_without_changing_autho
     assert_eq!(grant.remaining_queries(), 0);
 }
 
+/// Member, family, earned and counted weight.
+fn weights(snapshot: &FileGovernanceLedgerSnapshot) -> Vec<(&str, &str, u64, u64)> {
+    let members = snapshot.influence().members().iter();
+    members
+        .map(|(name, member)| {
+            let cohort = member.cohort.as_str();
+            (name.as_str(), cohort, member.earned, member.counted)
+        })
+        .collect()
+}
+
+#[test]
+fn the_weights_of_a_committee_are_visible_before_and_after_the_labels_change_them() {
+    let root = Directory::new();
+    let (mut host, _, evaluator) = fixture::create(&root);
+    fixture::qualified(&mut host, &evaluator);
+    let (_, mut supervisor) = host.into_actor_gateway();
+    let (port, _grant) = supervisor.governance_ledger_port(2).unwrap();
+    let before = read_unchanged(&supervisor, &root, &port);
+    assert_eq!(
+        weights(&before),
+        [("alpha", "one", 1, 1), ("beta", "two", 1, 1)]
+    );
+    {
+        let mut host = supervisor.host_mut().unwrap();
+        let update = fixture::update(&host, 9);
+        let revision = host.revision();
+        host.promote_credibility(revision, &update).unwrap();
+    }
+    let after = read_unchanged(&supervisor, &root, &port);
+    assert_eq!(
+        weights(&after),
+        [("alpha", "one", 5, 5), ("beta", "two", 5, 5)]
+    );
+    assert_eq!(after.influence().counted(), 10);
+    assert!(
+        after
+            .influence()
+            .cohorts()
+            .values()
+            .all(|c| c.uncounted() == 0)
+    );
+    drop(supervisor);
+    // The weights come back from the stored history, not from the profile.
+    let (host, _) = FileOversight::open(root.store(), fixture::profile()).unwrap();
+    assert_eq!(&host.influence().unwrap(), after.influence());
+}
+
 #[test]
 fn uninstalled_subsystems_are_observed_separately_from_empty_configured_accounting() {
     let root = Directory::new();
@@ -352,6 +400,11 @@ fn uninstalled_subsystems_are_observed_separately_from_empty_configured_accounti
     let absent = read_unchanged(&supervisor, &root, &port);
     assert!(absent.credibility().is_none());
     assert!(absent.andon().is_none());
+    // Without an evaluator the committee still votes with weights.
+    assert_eq!(
+        weights(&absent),
+        [("alpha", "one", 1, 1), ("beta", "two", 1, 1)]
+    );
     {
         let mut host = supervisor.host_mut().unwrap();
         let revision = host.revision();

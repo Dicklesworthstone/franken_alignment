@@ -1,9 +1,10 @@
 //! A complete bounded projection of the original owner's evaluation accounting.
-//! Counters are exact decimal strings; labels, evidence bytes and policy or
-//! committee profiles are deliberately outside this disclosure.
+//! Counters are exact decimal strings. The weights and families of the helpers are part of
+//! it; labels, evidence bytes, questions and policies are deliberately outside it.
 
 use super::{Encoder, TowerEncodingError, object_json, quote};
 use crate::action::Purpose;
+use crate::action::consequence::congress::influence::Influence;
 use crate::action::consequence::delivery::persistent::requests::actor::{
     FileAndonLedgerSnapshot, FileCredibilityLedgerSnapshot, FileGovernanceLedgerBasis,
     FileGovernanceLedgerSnapshot,
@@ -64,7 +65,7 @@ pub(super) fn encode(
         Ok(_) | Err(_) => return Err(TowerEncodingError::InvalidKnowledge),
     };
     encoder.bounded(object_json(&[
-        ("schema", quote("fa.governance-ledger/1")),
+        ("schema", quote("fa.governance-ledger/2")),
         ("operation", quote("ledger")),
         ("registration", quote(&registration.canonical_string())),
         ("query_address", quote(&address.canonical_string())),
@@ -112,7 +113,14 @@ fn known(
         ("basis", basis_json(basis)),
         (
             "value",
-            object_json(&[("credibility", credibility), ("andon", andon)]),
+            object_json(&[
+                ("credibility", credibility),
+                ("andon", andon),
+                (
+                    "influence",
+                    observed_section(influence(snapshot.influence(), encoder)?, basis),
+                ),
+            ]),
         ),
     ]))
 }
@@ -290,6 +298,33 @@ fn andon(
         ("deployment", number(identity.deployment)),
         ("evaluator", number(identity.evaluator)),
         ("windows", format!("[{}]", windows.join(","))),
+    ]))
+}
+
+fn influence(influence: &Influence, encoder: &Encoder) -> Result<String, TowerEncodingError> {
+    let mut members = Vec::with_capacity(influence.members().len());
+    for (name, member) in influence.members() {
+        members.push(encoder.bounded(object_json(&[
+            ("member", quote(name)),
+            ("cohort", quote(&member.cohort)),
+            ("earned", number(member.earned)),
+            ("counted", number(member.counted)),
+        ]))?);
+    }
+    let mut cohorts = Vec::new();
+    for (name, cohort) in influence.cohorts() {
+        cohorts.push(encoder.bounded(object_json(&[
+            ("cohort", quote(name)),
+            ("earned", number(cohort.earned)),
+            ("counted", number(cohort.counted)),
+            ("uncounted", number(cohort.uncounted())),
+        ]))?);
+    }
+    encoder.bounded(object_json(&[
+        ("member_cap", number(influence.caps().per_member)),
+        ("cohort_cap", number(influence.caps().per_cohort)),
+        ("members", format!("[{}]", members.join(","))),
+        ("cohorts", format!("[{}]", cohorts.join(","))),
     ]))
 }
 

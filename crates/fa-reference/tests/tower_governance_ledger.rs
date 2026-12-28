@@ -296,7 +296,7 @@ fn real_reviews_and_independent_labels_drive_exact_helper_and_false_stop_account
     let body = field(&parsed, &["result", "value"]);
     assert_eq!(
         field(body, &["schema"]).as_str(),
-        Some("fa.governance-ledger/1")
+        Some("fa.governance-ledger/2")
     );
     assert_eq!(field(body, &["operation"]).as_str(), Some("ledger"));
     assert_eq!(
@@ -373,6 +373,47 @@ fn real_reviews_and_independent_labels_drive_exact_helper_and_false_stop_account
 }
 
 #[test]
+fn a_family_that_earned_more_than_it_may_say_shows_the_rest_as_uncounted() {
+    let root = Directory::new();
+    let mut profile = fixture::profile();
+    let congress = &mut profile.delivery.congress;
+    congress.caps.per_cohort = 4;
+    congress.minimum_cohorts = 1;
+    for (member, weight) in congress.members.values_mut().zip([9, 3]) {
+        member.cohort = "one".into();
+        member.weight = weight;
+    }
+    let (host, _) = FileOversight::create(root.store(), profile).unwrap();
+    let (actor, mut supervisor) = host.into_actor_gateway();
+    let (mut facade, _grant) = install(actor, &supervisor, 1);
+    support::observe(&mut supervisor);
+    let response = read(&mut facade);
+    known(&response);
+    let parsed = document(&response);
+    let value = field(&parsed, &["result", "value", "knowledge", "value"]);
+    let influence = field(value, &["influence", "value"]);
+    let line = |value: &Json, names: &[&str]| -> Vec<String> {
+        let texts = names.iter().map(|name| field(value, &[*name]).as_str());
+        texts.map(|text| text.unwrap().to_owned()).collect()
+    };
+    assert_eq!(line(influence, &["member_cap", "cohort_cap"]), ["5", "4"]);
+    // 9 is cut to 5. Then 5 and 3 share the 4 of their family, and the fractions are dropped.
+    let members = field(influence, &["members"]).as_array().unwrap().iter();
+    let members: Vec<_> = members
+        .map(|m| line(m, &["member", "cohort", "earned", "counted"]))
+        .collect();
+    assert_eq!(
+        members,
+        [["alpha", "one", "9", "2"], ["beta", "one", "3", "1"]]
+    );
+    let cohorts = field(influence, &["cohorts"]).as_array().unwrap().iter();
+    let cohorts: Vec<_> = cohorts
+        .map(|c| line(c, &["cohort", "earned", "counted", "uncounted"]))
+        .collect();
+    assert_eq!(cohorts, [["one", "12", "3", "9"]]);
+}
+
+#[test]
 fn complete_absence_preserves_the_original_admission_snapshot_and_two_key_effect() {
     let root = Directory::new();
     let (host, reviewer) = ordinary::create(&root);
@@ -398,6 +439,11 @@ fn complete_absence_preserves_the_original_admission_snapshot_and_two_key_effect
             Some(domain)
         );
     }
+    // A committee has weights without either of them.
+    assert_eq!(
+        field(value, &["influence", "state"]).as_str(),
+        Some("known")
+    );
     assert_eq!(supervisor.host().unwrap().inspect(), before);
     assert_eq!(image(&root), bytes);
     let ticket = actor.submit(701, &proposal).unwrap();

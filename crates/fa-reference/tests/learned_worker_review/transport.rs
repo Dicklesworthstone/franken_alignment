@@ -40,6 +40,21 @@ fn pump(
     let revision = driver.review().revision();
     owner.pump_learned_socket_review(driver, revision, ElapsedTick(now), &snapshot())
 }
+/// The other end must have been closed, with nothing sent before that.
+///
+/// Another test here starts child processes, and a new child holds a copy of
+/// every open socket until it execs, so wait for the close. Any other answer,
+/// or a socket that stays open, still fails.
+fn assert_closed(client: &mut HelperClient<UnixStream>) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut answer = client.step();
+    while answer == Ok(ClientProgress::Blocked) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(1));
+        answer = client.step();
+    }
+    assert_eq!(answer, Err(WorkerIoError::Io(io::ErrorKind::UnexpectedEof)));
+    assert!(client.input().is_none());
+}
 fn answer(client: &mut HelperClient<UnixStream>, refine: bool) {
     if client.step().unwrap() == ClientProgress::NeedsInference {
         let payload = client
@@ -257,12 +272,7 @@ fn socket_poll_limit_and_cancellation_close_unstarted_peers_without_more_io() {
         assert_eq!(driver.io_steps(), count);
         assert!(driver.take_review().is_err());
         for name in ["alice", "bob"] {
-            let peer = clients.get_mut(&(102, name.to_owned())).unwrap();
-            assert_eq!(
-                peer.step(),
-                Err(WorkerIoError::Io(io::ErrorKind::UnexpectedEof))
-            );
-            assert!(peer.input().is_none());
+            assert_closed(clients.get_mut(&(102, name.to_owned())).unwrap());
         }
     }
 }
@@ -398,11 +408,7 @@ fn expired_uncontacted_workers_receive_no_evidence_and_remain_missing() {
     assert_eq!(driver.io_steps(), 0);
     assert_eq!(driver.take_review().unwrap().missing().len(), 2);
     for client in clients.values_mut() {
-        assert_eq!(
-            client.step(),
-            Err(WorkerIoError::Io(io::ErrorKind::UnexpectedEof))
-        );
-        assert!(client.input().is_none());
+        assert_closed(client);
     }
     assert_eq!(endpoint.execution_count(), 0);
 }
