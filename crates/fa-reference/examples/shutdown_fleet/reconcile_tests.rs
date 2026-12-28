@@ -158,3 +158,41 @@ fn reconcile_acknowledges_a_proven_pending_completion_once_without_domain_writes
     assert_eq!(coordinated(&root), settled);
     assert_eq!(image(&root, 1), stopped);
 }
+
+#[test]
+fn reconcile_names_a_member_whose_store_an_earlier_version_wrote() {
+    let root = Root::new();
+    for id in 1..=2 {
+        drop(member(&root, id));
+    }
+    manifest(&root, 2);
+    run_ok(&root, "create");
+    let store = root.0.join("domain-2/delivery.bin");
+    let current = image(&root, 2);
+    // The first eight bytes name the format. No version 3 exists.
+    for (version, code) in [(1, "old_format"), (3, "binding")] {
+        let mut other = current.clone();
+        assert_eq!(other[7], 2);
+        other[7] = version;
+        private(&store, &other);
+        let mut out = Vec::new();
+        let error = command(&args(&root, "reconcile"), &mut out).unwrap_err();
+        assert!(error.contains("incomplete"));
+        let report = parse(&out);
+        assert_eq!(
+            report.get("all_observed_drained").unwrap().as_bool(),
+            Some(false)
+        );
+        let rows = report.get("members").unwrap().as_array().unwrap();
+        let shown = |row: usize, field: &str| {
+            let current = rows[row].get("current").unwrap();
+            current.get(field).and_then(Json::as_str).map(str::to_owned)
+        };
+        assert_eq!(shown(0, "result").as_deref(), Some("observed"));
+        assert_eq!(shown(1, "result").as_deref(), Some("evidence_refused"));
+        assert_eq!(shown(1, "error").as_deref(), Some(code));
+        assert_eq!(image(&root, 2), other);
+    }
+    private(&store, &current);
+    command(&args(&root, "reconcile"), &mut Vec::new()).unwrap();
+}

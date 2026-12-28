@@ -286,6 +286,7 @@ fn failure(out: &mut String, error: &JournalError) {
         JournalError::Contract(Error::WrongState) => "wrong_state",
         JournalError::Contract(Error::Stale) => "stale",
         JournalError::Contract(Error::Binding) => "binding",
+        JournalError::Contract(Error::OldFormat) => "old_format",
         JournalError::Busy => "busy",
         JournalError::Unavailable => "unavailable",
         JournalError::InvalidFile => "invalid_file",
