@@ -200,7 +200,7 @@ pub fn finish(state: &mut Prepared, round: u64, verdict: Verdict) -> FileLearned
             member,
             &support::oversight::ROOT,
             verdict,
-            b"original salt",
+            b"original salt-long-enough-salt",
         )
         .unwrap();
         let revision = host.revision();
@@ -210,8 +210,14 @@ pub fn finish(state: &mut Prepared, round: u64, verdict: Verdict) -> FileLearned
     host.open_reveals(revision, round).unwrap();
     for member in support::oversight::MEMBERS {
         let revision = host.revision();
-        host.reveal_review(revision, round, member, verdict, b"original salt".to_vec())
-            .unwrap();
+        host.reveal_review(
+            revision,
+            round,
+            member,
+            verdict,
+            b"original salt-long-enough-salt".to_vec(),
+        )
+        .unwrap();
     }
     let revision = host.revision();
     host.finish_learned_sidecar_review(revision, &mut state.sidecar, round, support::snapshot())

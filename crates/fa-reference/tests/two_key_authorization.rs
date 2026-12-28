@@ -221,12 +221,12 @@ fn review(broker: &mut OversightBroker, id: u64, round: u64, inputs: &CommitteeI
         )
         .unwrap();
     let vote = session
-        .commitment("helper", Verdict::Allow, b"salt")
+        .commitment("helper", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("helper", vote, now).unwrap();
     session.open_reveals(now).unwrap();
     session
-        .reveal("helper", Verdict::Allow, b"salt", now)
+        .reveal("helper", Verdict::Allow, b"a salt for tests", now)
         .unwrap();
     let completed = session.finish(now).unwrap();
     broker

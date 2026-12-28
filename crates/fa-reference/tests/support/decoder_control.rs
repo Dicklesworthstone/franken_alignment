@@ -154,10 +154,14 @@ pub fn ballot(
             &snapshot(),
         )
         .unwrap();
-    let commit = session.commitment("helper", verdict, b"salt").unwrap();
+    let commit = session
+        .commitment("helper", verdict, b"a salt for tests")
+        .unwrap();
     session.commit("helper", commit, now).unwrap();
     session.open_reveals(now).unwrap();
-    session.reveal("helper", verdict, b"salt", now).unwrap();
+    session
+        .reveal("helper", verdict, b"a salt for tests", now)
+        .unwrap();
     session.finish(now).unwrap()
 }
 pub fn approved(f: &mut Fixture, id: u64) -> (FrozenAction, CommitteeInput, Permit) {

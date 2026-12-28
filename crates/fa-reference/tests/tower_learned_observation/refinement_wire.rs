@@ -129,7 +129,7 @@ fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
 fn projection(response: &PublicationResponse) -> Json {
     let native = refined(response);
     let encoded = response.to_json().unwrap();
-    let secret = b"original salt";
+    let secret = b"original salt-long-enough-salt";
     assert!(!encoded.contains(std::str::from_utf8(secret).unwrap()));
     let hex: String = secret.iter().map(|byte| format!("{byte:02x}")).collect();
     assert!(!encoded.contains(&hex));

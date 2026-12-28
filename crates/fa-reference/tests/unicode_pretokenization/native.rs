@@ -40,7 +40,7 @@ fn input_profile() -> InputProfileBinding {
 // Original independently framed WorkerInput; no private verdict/input constructor.
 fn input(prompt: &[u8]) -> WorkerInput {
     let profile = input_profile();
-    let mut bytes = b"FAHW1".to_vec();
+    let mut bytes = b"FAHW2".to_vec();
     bytes.extend_from_slice(&0_u32.to_be_bytes());
     bytes.extend_from_slice(&9_u64.to_be_bytes());
     bytes.extend_from_slice(&[7; 32]);

@@ -294,14 +294,27 @@ pub fn review(
 /// fixture or replacement round supplies its missing member outcomes.
 pub fn finish(host: &mut FileOversight, id: u64, inputs: &CommitteeInput, a: Verdict, b: Verdict) {
     for (name, verdict) in [("a", a), ("b", b)] {
-        let digest = commitment(id + 100, name, &[id as u8; 32], verdict, b"salt").unwrap();
+        let digest = commitment(
+            id + 100,
+            name,
+            &[id as u8; 32],
+            verdict,
+            b"a salt for tests",
+        )
+        .unwrap();
         host.commit_review(host.revision(), id + 100, name, digest)
             .unwrap();
     }
     host.open_reveals(host.revision(), id + 100).unwrap();
     for (name, verdict) in [("a", a), ("b", b)] {
-        host.reveal_review(host.revision(), id + 100, name, verdict, b"salt".to_vec())
-            .unwrap();
+        host.reveal_review(
+            host.revision(),
+            id + 100,
+            name,
+            verdict,
+            b"a salt for tests".to_vec(),
+        )
+        .unwrap();
     }
     host.finish_review(host.revision(), id + 100, Some(inputs), snapshot())
         .unwrap()

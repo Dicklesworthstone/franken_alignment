@@ -382,7 +382,12 @@ impl Rig {
                         client.input().unwrap().actual_input(),
                         self.inputs.as_ref().unwrap().views()[member].actual_input()
                     );
-                    client.respond(Verdict::Allow, member.as_bytes()).unwrap();
+                    client
+                        .respond(
+                            Verdict::Allow,
+                            format!("the test salt of {member}").as_bytes(),
+                        )
+                        .unwrap();
                 }
             }
             match self

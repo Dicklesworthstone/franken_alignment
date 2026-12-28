@@ -214,12 +214,12 @@ impl Fixture {
             )
             .unwrap();
         let vote = session
-            .commitment("helper", Verdict::Allow, b"salt")
+            .commitment("helper", Verdict::Allow, b"a salt for tests")
             .unwrap();
         session.commit("helper", vote, now).unwrap();
         session.open_reveals(now).unwrap();
         session
-            .reveal("helper", Verdict::Allow, b"salt", now)
+            .reveal("helper", Verdict::Allow, b"a salt for tests", now)
             .unwrap();
         let review = session.finish(now).unwrap();
         self.broker

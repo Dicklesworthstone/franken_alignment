@@ -169,7 +169,7 @@ pub fn review(attempt: u64, round: u64, verdict: Verdict) -> ReferenceReview {
                     member.to_owned(),
                     ReferenceBallot {
                         verdict,
-                        salt: format!("reference-{member}").into_bytes(),
+                        salt: format!("the reference salt of {member}").into_bytes(),
                     },
                 )
             })

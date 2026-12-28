@@ -287,7 +287,12 @@ impl Rig {
                     client.input().unwrap().actual_input(),
                     self.inputs.as_ref().unwrap().views()[member].actual_input()
                 );
-                client.respond(verdicts[index], member.as_bytes()).unwrap();
+                client
+                    .respond(
+                        verdicts[index],
+                        format!("the test salt of {member}").as_bytes(),
+                    )
+                    .unwrap();
             }
         }
         self.driver

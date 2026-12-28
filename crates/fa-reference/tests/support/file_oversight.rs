@@ -160,7 +160,7 @@ pub fn window(host: &FileOversight) -> ReviewWindow {
     }
 }
 pub fn salt(member: &str) -> Vec<u8> {
-    format!("original-{member}").into_bytes()
+    format!("the original salt of {member}").into_bytes()
 }
 pub fn commit(host: &mut FileOversight, round: u64, member: &str, verdict: Verdict) {
     let digest = commitment(round, member, &ROOT, verdict, &salt(member)).unwrap();

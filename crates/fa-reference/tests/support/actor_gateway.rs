@@ -207,12 +207,21 @@ pub fn review(supervisor: &mut ActorSupervisor, request: u64, round: u64) -> Com
         )
         .unwrap();
     let commitment = session
-        .commitment("secret-helper", Verdict::Allow, b"secret-salt")
+        .commitment(
+            "secret-helper",
+            Verdict::Allow,
+            b"secret-salt-long-enough-salt",
+        )
         .unwrap();
     session.commit("secret-helper", commitment, now).unwrap();
     session.open_reveals(now).unwrap();
     session
-        .reveal("secret-helper", Verdict::Allow, b"secret-salt", now)
+        .reveal(
+            "secret-helper",
+            Verdict::Allow,
+            b"secret-salt-long-enough-salt",
+            now,
+        )
         .unwrap();
     let completed = session.finish(now).unwrap();
     broker
