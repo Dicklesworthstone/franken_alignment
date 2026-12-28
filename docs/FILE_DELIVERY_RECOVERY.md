@@ -109,6 +109,19 @@ canonical file is validated and synchronized. Missing, truncated, malformed or
 semantically illegal canonical history refuses. No fallback to a staging file,
 empty ledger, fresh total budget or old decision is provided.
 
+## A store that an earlier version wrote
+
+On December 28, 2026 the judges' votes got a longer seal (SHA-256 instead of an eight-byte
+checksum) and their salts a minimum of 16 bytes
+([why](HELPER_IO_REFERENCE.md#exact-input-delivery)). There is no conversion: the old seals
+prove nothing, and nobody can make the new ones afterwards.
+
+- `FileOversight`, which the live service uses, refuses any store from before with
+  `OldFormat` and leaves its files as they are. Finish the open work, or stop the run, with
+  the version that wrote the store. Then start a new store.
+- `FileDelivery` stores no seals. It still opens an older store, unless a ballot in it has a
+  salt below 16 bytes; then it says `OldFormat` too.
+
 ## Representation, bounded work and remaining trust
 
 Version one starts with `FADLGR` plus zero and version byte 1. Integers and lengths
@@ -127,6 +140,31 @@ are bound to the store and cannot be enlarged by reopening. Even idempotent call
 and recovery fences consume history slots in this first profile. Exhaustion may
 make writable recovery unavailable; read-only inspection preserves the actual
 liabilities rather than manufacturing a new allowance.
+
+### What one change may cost
+
+An accepted change takes five steps in this order: create the new file, write it, synchronize
+it, rename it over the old one, synchronize the directory. That is two synchronizations and
+the whole history written once. A refused change and a read take none of them.
+
+| What | Steps | Bytes written |
+|---|---|---|
+| One accepted change | 5, two of them synchronizations | The history so far plus the change |
+| One action, from proposal to receipt | 30, twelve of them synchronizations | The history six times; it grows by 423 bytes plus the payload, with one small observed value and two judges |
+| Reopening after a crash | 7, four of them synchronizations; two more steps if a half-written file is left | The history once, 5 bytes longer |
+
+So the bytes written grow with the square of the number of changes. A history at both limits
+(4,096 changes, 16 MiB) has written at most 64 GiB in its life.
+
+[`file_delivery_costs.rs`](../crates/fa-reference/tests/file_delivery_costs.rs) checks these sizes from
+outside and prints the times on the disk it runs on. It also lets the operating system stop a
+write halfway, with a limit on the file size. The owner then reports `Write` with
+`FileTooLarge` and does nothing more. The last acknowledged history stays readable, and the
+charge of an action that was already sent stays until somebody settles it. A full disk fails
+at the same step, as `StorageFull`; that has not been tried.
+
+`FileOversight`, which the live service uses, keeps its history through the same five steps.
+Its entries are larger and are not measured here. **These tests have not run yet.**
 
 This baseline replays and rewrites the bounded history for EVERY mutation. Its
 cumulative work/write amplification is quadratic in operation count. Snapshot,

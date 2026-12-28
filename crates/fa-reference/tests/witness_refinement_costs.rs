@@ -1,0 +1,293 @@
+//! What it costs to find out which judgments a change has touched, against judging
+//! everything again (FA-060, plan section 18.7).
+//!
+//! 256 values of 1 KiB are judged, then one of them changes. Costs are logical: value
+//! bytes read or compared, runs of a judge, and value bytes that are kept for later
+//! checks. They are not time, resident memory or allocator overhead. Every number is
+//! worked out beforehand, and every judgment that is kept is compared with fresh data.
+
+use fa_reference::product_frontier::{
+    FrontierStage, ProductFrontiers, ProjectionKey, TrustedClosingMarker,
+};
+use fa_reference::witness::refinement::index::{
+    IndexFallback, IndexSelection, IndexedJudgment, WitnessChangeIndex,
+};
+use fa_reference::witness::refinement::{RefinementBudget, RefinementOutcome};
+use fa_reference::witness::{
+    AdapterDomainInput, DomainClosure, DomainProjection, SnapshotEntry, WitnessRequest,
+    WitnessSnapshot,
+};
+
+const VALUES: u64 = 256;
+const KIB: u64 = 1024;
+const CHANGED: u64 = 100;
+const NO_LIMIT: RefinementBudget = RefinementBudget {
+    steps: u64::MAX,
+    value_bytes: u64::MAX,
+};
+
+/// `count` judgments of `width` neighbouring values each, `apart` values from one to the next.
+#[derive(Clone, Copy)]
+struct Judgments {
+    count: u64,
+    width: u64,
+    apart: u64,
+}
+
+impl Judgments {
+    fn ranges(self) -> impl Iterator<Item = (u64, u64)> {
+        (0..self.count).map(move |n| (n * self.apart, n * self.apart + self.width))
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum How {
+    JudgeAgain,
+    /// Compare what each judgment rests on, up to a limit; judge again what stays open.
+    Compare {
+        value_bytes: u64,
+    },
+    /// First find the changed values, then compare only the judgments they touch.
+    Index {
+        planning: u64,
+    },
+    /// The same after a restart. The new index does not know what changed before it.
+    NewIndex,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Cost {
+    read_kib: u64,
+    judge_runs: u64,
+    kept_kib: u64,
+}
+
+fn fixture() -> (ProductFrontiers, AdapterDomainInput) {
+    let key = ProjectionKey {
+        source: 1,
+        branch: 2,
+        projection: 3,
+        source_epoch: 4,
+    };
+    let marker = TrustedClosingMarker {
+        key,
+        final_sequence: 1,
+        marker_generation: 1,
+    };
+    let mut frontiers = ProductFrontiers::new(1, 8).unwrap();
+    frontiers
+        .accept(key, FrontierStage::Authenticated, 1)
+        .unwrap();
+    frontiers.record_close(marker).unwrap();
+    let input = AdapterDomainInput::new(
+        DomainProjection::new(1, 1, key),
+        DomainClosure::Closed(marker),
+    );
+    (frontiers, input)
+}
+
+fn snapshot(input: AdapterDomainInput, revision: u64) -> WitnessSnapshot {
+    let entries = (0..VALUES)
+        .map(|key| {
+            let (version, byte) = if revision > 1 && key == CHANGED {
+                (2, 0xff)
+            } else {
+                (1, key.to_le_bytes()[0])
+            };
+            SnapshotEntry::new(key, version, vec![byte; 1024]).unwrap()
+        })
+        .collect();
+    WitnessSnapshot::new(revision, revision, 7, input, entries).unwrap()
+}
+
+/// What a judge reads, straight from the values and without any witness.
+fn facts(from: &WitnessSnapshot, start: u64, end: u64) -> Vec<(u64, u64, Vec<u8>)> {
+    (start..end)
+        .map(|key| from.entry(key).unwrap())
+        .map(|entry| (entry.key(), entry.version(), entry.value().to_vec()))
+        .collect()
+}
+
+fn cost(judgments: Judgments, how: How) -> Cost {
+    let (frontiers, input) = fixture();
+    let (before, after) = (snapshot(input, 1), snapshot(input, 2));
+    let mut index = WitnessChangeIndex::new(&before, &frontiers, 4).unwrap();
+    let captured: Vec<IndexedJudgment> = judgments
+        .ranges()
+        .map(|(start, end)| {
+            let request = WitnessRequest::RangeMembers { start, end };
+            index.capture(&frontiers, vec![request]).unwrap()
+        })
+        .collect();
+
+    let (mut read, mut judge_runs, mut kept) = (0, 0, 0);
+    if !matches!(how, How::JudgeAgain) {
+        for judgment in &captured {
+            kept += judgment.judgment().range_member_bytes() as u64;
+        }
+    }
+    if matches!(how, How::Index { .. }) {
+        let change = index.observe(&after, &frontiers).unwrap();
+        assert_eq!(change.changed_keys, 1);
+        read += change.value_bytes;
+    }
+    for ((start, end), captured) in judgments.ranges().zip(&captured) {
+        let report = match how {
+            How::JudgeAgain => None,
+            How::Compare { value_bytes } => {
+                let mut check = captured.judgment().begin_refinement(&after, &frontiers);
+                Some(check.advance(RefinementBudget {
+                    value_bytes,
+                    ..NO_LIMIT
+                }))
+            }
+            How::Index { planning } => {
+                let (lookup, mut check) =
+                    index.begin_refinement(captured, &after, &frontiers, planning);
+                // One judgment against one change. This looks at keys and reads no value.
+                assert_eq!(lookup.dependency_checks, planning.min(1));
+                Some(check.advance(NO_LIMIT))
+            }
+            How::NewIndex => {
+                let new = WitnessChangeIndex::new(&after, &frontiers, 4).unwrap();
+                let (lookup, mut check) = new.begin_refinement(captured, &after, &frontiers, 64);
+                assert_eq!(
+                    lookup.selection,
+                    IndexSelection::ExactFallback(IndexFallback::ForeignHistory)
+                );
+                Some(check.advance(NO_LIMIT))
+            }
+        };
+        read += report.map_or(0, |report| report.total.value_bytes);
+        let fresh = facts(&after, start, end);
+        if report.is_some_and(|report| report.outcome == RefinementOutcome::StillValid) {
+            assert_eq!(
+                facts(&before, start, end),
+                fresh,
+                "{how:?} kept a stale judgment"
+            );
+        } else {
+            judge_runs += 1;
+            read += (end - start) * KIB;
+        }
+    }
+    assert_eq!((read % KIB, kept % KIB), (0, 0));
+    Cost {
+        read_kib: read / KIB,
+        judge_runs,
+        kept_kib: kept / KIB,
+    }
+}
+
+#[test]
+fn finding_what_a_change_touched_costs_reading_and_memory_and_saves_judges() {
+    let one = Judgments {
+        count: 1,
+        width: 4,
+        apart: 4,
+    };
+    let separate = Judgments {
+        count: 64,
+        width: 4,
+        apart: 4,
+    };
+    let overlapping = Judgments {
+        count: 64,
+        width: 64,
+        apart: 3,
+    };
+    let compare = How::Compare {
+        value_bytes: u64::MAX,
+    };
+    let half = How::Compare {
+        value_bytes: 32 * KIB,
+    };
+    let index = How::Index { planning: 64 };
+    let no_planning = How::Index { planning: 0 };
+
+    // In the overlapping case 21 judgments touch the changed value. A comparison stops
+    // there, after 1, 4, ... 61 KiB (651 in all); 43 judgments of 64 KiB are untouched.
+    let rows = [
+        ("one", one, How::JudgeAgain, 4, 1, 0),
+        ("one", one, compare, 4, 0, 4),
+        ("one", one, index, 255, 0, 4),
+        ("separate", separate, How::JudgeAgain, 256, 64, 0),
+        ("separate", separate, compare, 63 * 4 + 4, 1, 256),
+        ("separate", separate, index, 255 + 4, 1, 256),
+        ("overlapping", overlapping, How::JudgeAgain, 4096, 64, 0),
+        (
+            "overlapping",
+            overlapping,
+            compare,
+            43 * 64 + 651 + 21 * 64,
+            21,
+            4096,
+        ),
+        (
+            "overlapping",
+            overlapping,
+            index,
+            255 + 651 + 21 * 64,
+            21,
+            4096,
+        ),
+        // After a restart everything is compared once more, as without an index.
+        (
+            "overlapping",
+            overlapping,
+            How::NewIndex,
+            43 * 64 + 651 + 21 * 64,
+            21,
+            4096,
+        ),
+        // A limit of half a judgment: 11 of the 21 are found in time (176 KiB); the other
+        // ten and all 43 untouched ones use up their 32 KiB. Everything is judged again.
+        (
+            "overlapping",
+            overlapping,
+            half,
+            176 + (10 + 43) * 32 + 4096,
+            64,
+            4096,
+        ),
+        // Without planning the index is no help, and finding the change was wasted.
+        (
+            "overlapping",
+            overlapping,
+            no_planning,
+            255 + 43 * 64 + 651 + 21 * 64,
+            21,
+            4096,
+        ),
+    ];
+    for (name, judgments, how, read_kib, judge_runs, kept_kib) in rows {
+        let cost = cost(judgments, how);
+        println!("{name:11} {how:?} {cost:?}");
+        assert_eq!(
+            cost,
+            Cost {
+                read_kib,
+                judge_runs,
+                kept_kib
+            },
+            "{name} {how:?}"
+        );
+    }
+}
+
+#[test]
+fn a_limit_adds_at_most_itself_to_judging_again() {
+    let judgments = Judgments {
+        count: 64,
+        width: 64,
+        apart: 3,
+    };
+    for limit_kib in [0, 1, 7, 32, 63] {
+        let how = How::Compare {
+            value_bytes: limit_kib * KIB,
+        };
+        let cost = cost(judgments, how);
+        assert!(cost.read_kib <= 4096 + 64 * limit_kib, "{how:?} {cost:?}");
+        assert_eq!(cost.judge_runs, 64, "{how:?}");
+    }
+}

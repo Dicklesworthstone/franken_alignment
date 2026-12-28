@@ -12,8 +12,25 @@ Exact positive witnesses do not acquire a spurious negative-closure requirement.
 
 The source includes nine unit tests: mixed witness mutation differentials under three budgets; zero/byte exhaustion; a last-byte change in an 8 KiB value; paused range suffix checks; incomplete/summary closure cost retention; exact maximum-key reads; stale/basis priorities; empty values/ranges; and checked-work overflow. A compile-fail doctest covers mutation while a session remains live.
 
+## What it saves, and what it costs
+
+`tests/witness_refinement_costs.rs` compares it with judging everything again. 256 values of 1 KiB are judged and one of them changes. *Read* counts value bytes, also those of judging again; *kept* is what the judgments retain for the check.
+
+| 64 judgments, each on 64 values, overlapping | Read | Runs of a judge | Kept |
+|---|---:|---:|---:|
+| Judge everything again | 4,096 KiB | 64 | 0 |
+| Compare what each judgment rests on | 4,747 KiB | 21 | 4,096 KiB |
+| Find the changed values first (index), then compare | 2,250 KiB | 21 | 4,096 KiB |
+| The same index right after a restart | 4,747 KiB | 21 | 4,096 KiB |
+| Compare, but at most half of a judgment | 5,968 KiB | 64 | 4,096 KiB |
+
+- **It saves judges, not reading.** Comparing reads about as much as judging again. 64 judgments on four separate values each need 256 KiB either way, but one run of a judge instead of 64.
+- **The index pays off when judgments share values.** It reads the whole snapshot once for every change. For a single judgment on 4 KiB that is 255 KiB.
+- **A limit below the size of a judgment is wasted.** An untouched judgment can never finish within it, so it is judged again after the limit is spent. That is the price of never taking an unfinished check for a valid one.
+- **Memory grows with the judgments, not with the data.** Each keeps its own copy of what it rests on: here 16 times the snapshot.
+
+These are logical bytes. Time, resident memory and allocator overhead are not measured, and a run of a judge is counted as one, whatever the model behind it costs.
+
 ## Verification and remaining boundary
 
-Rust compilation, rustfmt, Clippy, unit tests and the doctest were NOT executed in the editing environment: Rust and RCH were unavailable. The original witness file was reconstructed and checked against its Git blob identity before the two-line module declaration was added. This source addition does not close FA-060, change Beads status, activate a production feature, or update any qualified test-count claim.
-
-Still required: the repository's frozen-source RCH gate, independent review, cost/allocation measurements, the wider coarse-to-fine witness ladder, complete-tail invalidation indexing, and an explicitly qualified production reuse/publication integration. Caller-provided adapter-domain assertions remain assumptions; this module adds no authentication claim.
+The nine unit tests and the doctest have passed on Linux since; the cost test above has not run yet. FA-060 stays open until the official check has passed in full at one revision. A production reuse or publication integration is not part of it, and caller-provided adapter-domain assertions remain assumptions; this module adds no authentication claim.

@@ -19,6 +19,8 @@ pub(super) struct Store {
     unacknowledged: Cell<bool>,
     #[cfg(test)]
     failure: Cell<Option<JournalIo>>,
+    #[cfg(test)]
+    steps: RefCell<Vec<JournalIo>>,
 }
 impl Drop for Store {
     fn drop(&mut self) {
@@ -161,6 +163,8 @@ impl Store {
                     unacknowledged: Cell::new(false),
                     #[cfg(test)]
                     failure: Cell::new(None),
+                    #[cfg(test)]
+                    steps: RefCell::default(),
                 };
                 store.check_custody(false)?;
                 Ok(store)
@@ -269,14 +273,25 @@ impl Store {
             self.failure.set(None);
             return Err(failed(stage, io::ErrorKind::Other.into(), visible));
         }
+        self.steps.borrow_mut().push(stage);
         Ok(())
+    }
+
+    /// The steps of replacements and cleanups since the last call, in their order.
+    #[cfg(test)]
+    pub(super) fn take_steps(&self) -> Vec<JournalIo> {
+        self.steps.take()
     }
 
     pub(super) fn confirm_and_cleanup(&self) -> Result<(), JournalError> {
         self.check_custody(false)?;
         let canonical = self.canonical.borrow();
         let file = canonical.as_ref().ok_or(JournalError::InvalidFile)?;
+        #[cfg(test)]
+        self.steps.borrow_mut().push(JournalIo::FileSync);
         io_result(file.sync_all(), JournalIo::FileSync, false)?;
+        #[cfg(test)]
+        self.steps.borrow_mut().push(JournalIo::DirectorySync);
         io_result(self.directory.sync_all(), JournalIo::DirectorySync, false)?;
         self.check_custody(false)?;
         let pending = self.root.join(PENDING);
@@ -285,7 +300,11 @@ impl Store {
                 if !metadata.is_file() || metadata.file_type().is_symlink() {
                     return Err(JournalError::InvalidFile);
                 }
+                #[cfg(test)]
+                self.steps.borrow_mut().push(JournalIo::Cleanup);
                 io_result(fs::remove_file(pending), JournalIo::Cleanup, false)?;
+                #[cfg(test)]
+                self.steps.borrow_mut().push(JournalIo::DirectorySync);
                 io_result(self.directory.sync_all(), JournalIo::DirectorySync, false)?;
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}

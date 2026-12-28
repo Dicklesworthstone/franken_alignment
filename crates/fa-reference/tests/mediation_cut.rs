@@ -197,6 +197,48 @@ fn equal_generation_does_not_substitute_different_content_provenance_or_scope() 
 }
 
 #[test]
+fn a_cut_does_not_carry_over_when_parallel_edges_merge_or_an_edge_turns_round() {
+    let mut full = spec(1);
+    full.edges.push(Edge {
+        channel: Channel::Ipc,
+        ..edge(8, 2, 3)
+    });
+    let original = AuthorityGraph::new(full.clone()).unwrap();
+    let proposal = original.propose_cut(&[3]).unwrap();
+    assert!(matches!(
+        original.verify_cut(&proposal, MAX_CHECK_EDGE_VISITS),
+        Ok(CutCheck::Verified(_))
+    ));
+
+    // Without the second channel the same nodes are reachable, and still it is another graph.
+    let mut merged = full.clone();
+    merged.edges.retain(|edge| edge.id != 8);
+    let merged = AuthorityGraph::new(merged).unwrap();
+    assert_eq!(
+        merged.propose_cut(&[3]).unwrap().reachable,
+        proposal.reachable
+    );
+    assert_eq!(
+        merged.verify_cut(&proposal, MAX_CHECK_EDGE_VISITS),
+        Err(Error::Binding)
+    );
+
+    // The last edge leads out of the sink now, so nothing arrives there.
+    let mut turned = full;
+    let last = turned.edges.iter_mut().find(|edge| edge.id == 4).unwrap();
+    std::mem::swap(&mut last.from, &mut last.to);
+    let turned = AuthorityGraph::new(turned).unwrap();
+    assert_eq!(
+        turned.verify_cut(&proposal, MAX_CHECK_EDGE_VISITS),
+        Err(Error::Binding)
+    );
+    assert_eq!(
+        verify(&turned, &[3]),
+        Ok(CutCheck::Unreachable { sinks: vec![5] })
+    );
+}
+
+#[test]
 fn projection_and_exact_checker_work_bounds_are_enforced() {
     let mut source = spec(1);
     for id in 6..=MAX_NODES as u64 {

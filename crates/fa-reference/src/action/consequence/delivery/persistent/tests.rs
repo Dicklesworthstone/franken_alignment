@@ -215,7 +215,7 @@ fn dispatch(host: &mut FileDelivery, id: u64, payload: &[u8]) {
                 "reviewer".to_owned(),
                 ReferenceBallot {
                     verdict: Verdict::Allow,
-                    salt: b"reference-salt".to_vec(),
+                    salt: b"reference-salt-long-enough-salt".to_vec(),
                 },
             )]),
         },
@@ -232,6 +232,37 @@ const BARRIERS: [JournalIo; 5] = [
     JournalIo::Rename,
     JournalIo::DirectorySync,
 ];
+
+#[test]
+fn an_accepted_change_costs_five_steps_and_a_refused_one_none() {
+    use JournalIo::{Cleanup, DirectorySync, FileSync};
+    let root = Directory::new();
+    let mut host = create(&root);
+    host.store.take_steps();
+    dispatch(&mut host, 1, b"counted");
+    // Proposal, review, permission and dispatch.
+    assert_eq!(host.store.take_steps(), BARRIERS.repeat(4));
+    host.publish(host.revision(), 1).unwrap();
+    assert_eq!(host.store.take_steps(), BARRIERS);
+
+    assert!(host.publish(host.revision() + 1, 1).is_err());
+    assert!(host.authorize(host.revision(), 9, snapshot()).is_err());
+    assert!(host.store.take_steps().is_empty());
+    drop(host);
+
+    // Reopening makes the history it found durable, then records that old permissions end.
+    let reopened = FileDelivery::open(root.store(), profile()).unwrap();
+    let mut expected = vec![FileSync, DirectorySync];
+    expected.extend(BARRIERS);
+    assert_eq!(reopened.store.take_steps(), expected);
+    drop(reopened);
+
+    std::fs::write(root.store().join("delivery.pending"), b"half").unwrap();
+    let cleaned = FileDelivery::open(root.store(), profile()).unwrap();
+    let mut expected = vec![FileSync, DirectorySync, Cleanup, DirectorySync];
+    expected.extend(BARRIERS);
+    assert_eq!(cleaned.store.take_steps(), expected);
+}
 
 #[test]
 fn publication_faults_never_return_a_receipt_or_hide_a_successful_rename() {
@@ -385,6 +416,43 @@ fn framed_but_illegal_history_cannot_fabricate_a_publication_or_a_sweep_result()
         100
     );
     assert_eq!(replayed.snapshot(parsed.len()).executions, 0);
+}
+
+#[test]
+fn a_ballot_with_a_salt_that_could_be_guessed_is_neither_written_nor_read() {
+    let (p, path) = (
+        profile(),
+        Path::new("/operator-owned/reference-publication"),
+    );
+    let review = |salt: &[u8]| {
+        Event::Review(ReferenceReview {
+            attempt: 1,
+            round: 101,
+            evidence_root: [9; 32],
+            snapshot: snapshot(),
+            ballots: BTreeMap::from([(
+                "reviewer".to_owned(),
+                ReferenceBallot {
+                    verdict: Verdict::Allow,
+                    salt: salt.to_vec(),
+                },
+            )]),
+        })
+    };
+    assert!(matches!(
+        codec::encode(&p, path, &[review(b"fifteen bytes a")]),
+        Err(Error::InvalidInput)
+    ));
+    let mut bytes = codec::encode(&p, path, &[review(b"sixteen bytes ab")]).unwrap();
+    assert_eq!(codec::decode(&p, path, &bytes).unwrap().len(), 1);
+    // The salt is the last field. An earlier version also wrote shorter ones.
+    let length = bytes.len() - 16 - 1;
+    assert_eq!(bytes[length], 16);
+    bytes[length] = 15;
+    assert!(matches!(
+        codec::decode(&p, path, &bytes),
+        Err(Error::OldFormat)
+    ));
 }
 
 #[path = "requests/storage_tests.rs"]

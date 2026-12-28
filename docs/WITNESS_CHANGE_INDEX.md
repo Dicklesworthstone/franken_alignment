@@ -28,6 +28,14 @@ Import the index from `fa_reference::witness::refinement::index` and `Refinement
 
 The 11 unit tests include eager differentials for 50 mutations under three planning budgets, payload skipping with a positive cost control, missing and evicted history, partial planning exhaustion, ABA restoration, unknown/summary closure refusal, equal-numbered substitution, foreign index identities, changed closing markers, semantic/domain/cut changes, and capacity/overflow/zero-work boundaries.
 
+## What it costs
+
+Looking up one judgment against one change reads no value; it only searches the changed keys.
+Finding the changed keys reads every value once per change. An index that is built anew after a
+restart reads nothing, but it does not know what changed before. Every older judgment is then
+compared in full, once. [The table](WITNESS_REFINEMENT.md) has the numbers next to the two
+alternatives, and `tests/witness_refinement_costs.rs` checks them.
+
 ## Verification boundary
 
 Compilation, rustfmt, Clippy, Rust tests and doctests were not executed: the editing environment lacks Rust and RCH. The existing refinement file was reconstructed with its exact Git blob identity before the small integration patch. No Beads were closed or edited; no qualified test count, shared integration-owned status, dependency admission, or production gate was changed. This does not complete the full FA-061 packet. Frozen-source RCH verification, independent review, mutation testing and cold/churn/allocation measurements remain required.
