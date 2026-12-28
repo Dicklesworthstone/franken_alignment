@@ -1447,30 +1447,37 @@ pub fn discover_similar(
 
 /// `RefineWitness`: accepts only a caller-declared registered deterministic
 /// law.  It has no path from an opaque explanation to a narrower witness.
-pub fn refine_witness(
-    parent: WitnessSet,
+///
+/// The parent is a transfer, not only its witnesses: a refinement keeps the
+/// parent's restrictions, authority, frontiers and obligations, and it is
+/// known only if the parent is.
+pub fn refine_witness<T>(
+    parent: &Transfer<T>,
     refined: WitnessSet,
     law: LawDeclaration,
     context: OperatorContext,
 ) -> Result<Transfer<RefinedWitness>, Error> {
     require_class(&context, RequirementClass::Refine)?;
     require_refinable(&context)?;
-    if law.profile_id != context.requirement.basis.profile_id()
+    ensure_context_matches(parent, &context)?;
+    if !matches!(
+        parent.uncertainty,
+        UncertaintyClass::Exact | UncertaintyClass::Conservative
+    ) || law.profile_id != context.requirement.basis.profile_id()
         || law.input_generation != context.requirement.basis.semantic_generation()
         || law.output_generation != context.requirement.basis.semantic_generation()
     {
         return Err(Error::Binding);
     }
-    let witnesses = parent.union(&refined, context.resources)?;
-    completed(
-        Knowledge::known(
-            RefinedWitness {
-                parent,
-                refined,
-                law,
-            },
-            context.requirement.basis,
-        ),
+    let witnesses = parent.witnesses.union(&refined, context.resources)?;
+    let value = map_knowledge(&parent.value, |_| RefinedWitness {
+        parent: parent.witnesses.clone(),
+        refined,
+        law,
+    });
+    derived(
+        parent,
+        value,
         witnesses,
         Vec::new(),
         context,

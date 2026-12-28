@@ -11,6 +11,7 @@ use crate::action::consequence::oversight::helper_client::native::process::{
     NativeProcessBudget, NativeProcessStop,
 };
 use crate::action::consequence::oversight::helper_client::{ClientInterest, ClientPhase};
+use crate::action::consequence::oversight::helper_workers::wire::COMMITMENT_FRAME_BYTES;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
@@ -47,7 +48,7 @@ fn shard_files_peer_preserves_original_commit_reveal_and_actual_input_sensitive_
         }
         assert_eq!(worker.phase(), ClientPhase::AwaitingReveal);
         assert_eq!(worker.evaluations(), 1);
-        let mut commit = [0; 9];
+        let mut commit = [0; COMMITMENT_FRAME_BYTES];
         supervisor.read_exact(&mut commit).unwrap();
         assert_eq!(
             commit,
@@ -166,7 +167,7 @@ fn shard_files_dedicated_worker_sends_the_original_transcript_and_releases_owner
     // independent supervisor socket runs in the test peer thread.
     let peer = std::thread::spawn(move || {
         supervisor.write_all(&original).unwrap();
-        let mut received = [0; 9];
+        let mut received = [0; COMMITMENT_FRAME_BYTES];
         supervisor.read_exact(&mut received).unwrap();
         assert_eq!(received, commit);
         supervisor.write_all(b"R").unwrap();

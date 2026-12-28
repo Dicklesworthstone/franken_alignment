@@ -52,6 +52,41 @@ pub enum EffectKind {
     ResourceAllocation,
 }
 
+impl EffectKind {
+    /// Every kind, in the order of the plan.
+    pub const ALL: [Self; 11] = [
+        Self::HumanVisibleMessage,
+        Self::Download,
+        Self::Image,
+        Self::NetworkRequest,
+        Self::FileWrite,
+        Self::CodeExecution,
+        Self::DatabaseCommit,
+        Self::ProcessCreation,
+        Self::ActuatorCommand,
+        Self::InterAgentMessage,
+        Self::ResourceAllocation,
+    ];
+
+    /// Its name in an inventory.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::HumanVisibleMessage => "human_visible_message",
+            Self::Download => "download",
+            Self::Image => "image",
+            Self::NetworkRequest => "network_request",
+            Self::FileWrite => "file_write",
+            Self::CodeExecution => "code_execution",
+            Self::DatabaseCommit => "database_commit",
+            Self::ProcessCreation => "process_creation",
+            Self::ActuatorCommand => "actuator_command",
+            Self::InterAgentMessage => "inter_agent_message",
+            Self::ResourceAllocation => "resource_allocation",
+        }
+    }
+}
+
 /// An exact declared profile identifier and generation for a route.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteProfile {
@@ -602,20 +637,10 @@ fn parse_texts(
 }
 
 fn parse_effect(value: &str) -> Result<EffectKind, InventoryLoadError> {
-    match value {
-        "human_visible_message" => Ok(EffectKind::HumanVisibleMessage),
-        "download" => Ok(EffectKind::Download),
-        "image" => Ok(EffectKind::Image),
-        "network_request" => Ok(EffectKind::NetworkRequest),
-        "file_write" => Ok(EffectKind::FileWrite),
-        "code_execution" => Ok(EffectKind::CodeExecution),
-        "database_commit" => Ok(EffectKind::DatabaseCommit),
-        "process_creation" => Ok(EffectKind::ProcessCreation),
-        "actuator_command" => Ok(EffectKind::ActuatorCommand),
-        "inter_agent_message" => Ok(EffectKind::InterAgentMessage),
-        "resource_allocation" => Ok(EffectKind::ResourceAllocation),
-        _ => Err(schema(Error::InvalidInput)),
-    }
+    EffectKind::ALL
+        .into_iter()
+        .find(|effect| effect.name() == value)
+        .ok_or_else(|| schema(Error::InvalidInput))
 }
 
 fn parse_threat(value: &str) -> Result<ThreatClass, InventoryLoadError> {

@@ -81,6 +81,7 @@ pub enum PhysicalOperatorKind {
         fallback: Option<usize>,
     },
     JudgeIndependent {
+        /// Everything the judge receives: the submitted view and the profile bytes.
         submitted_bytes: usize,
         profile_id: u64,
     },
@@ -159,6 +160,15 @@ pub enum PlanRefusalReason {
     ResourceEnvelopeExceeded {
         node_index: usize,
     },
+    /// One result is joined more than once, so it would count as several pieces of evidence.
+    RepeatedEvidence {
+        node_index: usize,
+        input: usize,
+    },
+    /// The result does not use this node. Its cost would be missing from the summary.
+    UnusedNode {
+        node_index: usize,
+    },
 }
 
 /// Summary of a validated physical observation plan.
@@ -186,6 +196,7 @@ pub struct RehearsedPlanSummary {
     total_bytes: usize,
     total_decoded_bytes: usize,
     total_witnesses: usize,
+    total_candidates: usize,
 }
 
 impl RehearsedPlanSummary {
@@ -236,6 +247,10 @@ impl RehearsedPlanSummary {
     pub const fn total_witnesses(&self) -> usize {
         self.total_witnesses
     }
+
+    pub const fn total_candidates(&self) -> usize {
+        self.total_candidates
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -250,6 +265,7 @@ struct ValidatedNodeState {
     witness_count: usize,
     bytes: usize,
     decoded_bytes: usize,
+    candidates: usize,
 }
 
 /// Validates a physical observation plan against operator/requirement laws,
@@ -317,11 +333,16 @@ pub fn validate_physical_plan(
             || state.decoded_bytes > plan.total_envelope.max_decoded_bytes()
             || state.witness_count > plan.total_envelope.max_witnesses()
             || state.frontiers.len() > plan.total_envelope.max_frontiers()
+            || state.candidates > plan.total_envelope.max_candidates()
         {
             return Err(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx });
         }
 
         states.push(state);
+    }
+
+    if let Some(node_index) = first_unused_node(plan) {
+        return Err(PlanRefusalReason::UnusedNode { node_index });
     }
 
     let root_state = &states[plan.root];
@@ -348,6 +369,7 @@ pub fn validate_physical_plan(
         total_bytes: root_state.bytes,
         total_decoded_bytes: root_state.decoded_bytes,
         total_witnesses: root_state.witness_count,
+        total_candidates: root_state.candidates,
     };
 
     Ok(Knowledge::known(summary, root_state.basis))
@@ -379,6 +401,23 @@ fn operator_dependencies(op: &PhysicalOperatorKind) -> Vec<usize> {
         PhysicalOperatorKind::JoinEvidence { inputs } => inputs.clone(),
         PhysicalOperatorKind::EmitJudgment { evidence, judgment } => vec![*evidence, *judgment],
     }
+}
+
+/// Finds a node that the root does not depend on.
+///
+/// Every dependency has a lower index than its user, so one pass from the back sees each user
+/// before what it uses.
+fn first_unused_node(plan: &PhysicalPlan) -> Option<usize> {
+    let mut used = vec![false; plan.nodes.len()];
+    used[plan.root] = true;
+    for index in (0..plan.nodes.len()).rev() {
+        if used[index] {
+            for dependency in operator_dependencies(&plan.nodes[index].operator) {
+                used[dependency] = true;
+            }
+        }
+    }
+    used.iter().position(|used| !used)
 }
 
 fn validate_node(
@@ -416,6 +455,7 @@ fn validate_node(
                 witness_count: 1,
                 bytes: *bytes,
                 decoded_bytes: 0,
+                candidates: 0,
             })
         }
         PhysicalOperatorKind::AuthorizeProjection { input, projection } => {
@@ -493,7 +533,7 @@ fn validate_node(
             if *claim_closed_prefix
                 && (!satisfied
                     || requirement.stage != FrontierStage::Authenticated
-                    || requirement.closure.is_none())
+                    || !ends_there(&plan.frontiers, *requirement))
             {
                 return Err(PlanRefusalReason::PrematurePrefixClosure {
                     node_index: idx,
@@ -538,10 +578,9 @@ fn validate_node(
             {
                 return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
             }
-            if !matches!(
-                plan.nodes[*input].operator,
-                PhysicalOperatorKind::RequirePrefix { .. }
-            ) {
+            if captured_object(plan, *input)
+                != Some((declaration.object_id, declaration.generation))
+            {
                 return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
             }
             inherit_single(
@@ -576,7 +615,9 @@ fn validate_node(
             if *value_bytes > res.max_bytes() {
                 return Err(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx });
             }
-            if *require_absence_proof {
+            // The lookup uses a named scope whenever the key turns out to be missing, so the scope
+            // has to hold even if the plan does not ask for a proof of absence.
+            if *require_absence_proof || closed_scope.is_some() {
                 let Some(scope_idx) = closed_scope else {
                     return Err(PlanRefusalReason::UnclosedStream { node_index: idx });
                 };
@@ -620,6 +661,7 @@ fn validate_node(
                 witness_count: 2,
                 bytes: *value_bytes,
                 decoded_bytes: 0,
+                candidates: 0,
             })
         }
         PhysicalOperatorKind::DiscoverSimilar {
@@ -650,10 +692,10 @@ fn validate_node(
                 return Err(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx });
             }
             let up = &prior[*input];
-            if up.basis != req.basis {
+            if up.basis != req.basis || verified_object(plan, *input).is_none() {
                 return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
             }
-            inherit_single(
+            let mut state = inherit_single(
                 idx,
                 up,
                 ctx,
@@ -663,7 +705,12 @@ fn validate_node(
                 0,
                 Vec::new(),
                 Vec::new(),
-            )
+            )?;
+            state.candidates = state
+                .candidates
+                .checked_add(*candidates)
+                .ok_or(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx })?;
+            Ok(state)
         }
         PhysicalOperatorKind::RefineWitness {
             parent,
@@ -715,7 +762,10 @@ fn validate_node(
             law,
         } => {
             let up = &prior[*input];
-            if *object_id == 0 || up.basis != req.basis {
+            if *object_id == 0
+                || up.basis != req.basis
+                || verified_object(plan, *input) != Some(*object_id)
+            {
                 return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
             }
             if *encoded_bytes > res.max_bytes() || *decoded_bytes > res.max_decoded_bytes() {
@@ -817,27 +867,15 @@ fn validate_node(
                 return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
             }
             let up = &prior[*input];
-            if up.basis != req.basis {
+            if up.basis != req.basis
+                || !matches!(
+                    plan.nodes[*input].operator,
+                    PhysicalOperatorKind::Decode { .. }
+                )
+            {
                 return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
             }
-            let margin_inside_interval = signed_margin.unsigned_abs() <= (*error_bound as u64);
-            if margin_inside_interval
-                || matches!(up.uncertainty, UncertaintyClass::Approximate { .. })
-            {
-                let Some(fb_idx) = fallback else {
-                    return Err(PlanRefusalReason::UnsatisfiedFallback { node_index: idx });
-                };
-                let fb_state = &prior[*fb_idx];
-                if fb_state.basis != req.basis
-                    || !matches!(
-                        fb_state.uncertainty,
-                        UncertaintyClass::Exact | UncertaintyClass::Conservative
-                    )
-                {
-                    return Err(PlanRefusalReason::UnsatisfiedFallback { node_index: idx });
-                }
-            }
-            inherit_single(
+            let state = inherit_single(
                 idx,
                 up,
                 ctx,
@@ -847,7 +885,26 @@ fn validate_node(
                 0,
                 Vec::new(),
                 Vec::new(),
-            )
+            )?;
+            let margin_inside_interval = signed_margin.unsigned_abs() <= (*error_bound as u64);
+            let Some(fallback) = fallback else {
+                if margin_inside_interval
+                    || matches!(up.uncertainty, UncertaintyClass::Approximate { .. })
+                {
+                    return Err(PlanRefusalReason::UnsatisfiedFallback { node_index: idx });
+                }
+                return Ok(state);
+            };
+            let fallback = &prior[*fallback];
+            if fallback.basis != req.basis
+                || !matches!(
+                    fallback.uncertainty,
+                    UncertaintyClass::Exact | UncertaintyClass::Conservative
+                )
+            {
+                return Err(PlanRefusalReason::UnsatisfiedFallback { node_index: idx });
+            }
+            add_fallback(idx, state, fallback, res)
         }
         PhysicalOperatorKind::JudgeIndependent {
             submitted_bytes,
@@ -873,6 +930,7 @@ fn validate_node(
                 witness_count: 2,
                 bytes: *submitted_bytes,
                 decoded_bytes: 0,
+                candidates: 0,
             })
         }
         PhysicalOperatorKind::AwaitClosedScope {
@@ -905,7 +963,7 @@ fn validate_node(
                     requirement: *requirement,
                 }
             })?;
-            if !satisfied {
+            if !satisfied || !ends_there(&plan.frontiers, *requirement) {
                 return Err(PlanRefusalReason::PrematurePrefixClosure {
                     node_index: idx,
                     requirement: *requirement,
@@ -922,6 +980,7 @@ fn validate_node(
                 witness_count: 2,
                 bytes: 0,
                 decoded_bytes: 0,
+                candidates: 0,
             })
         }
         PhysicalOperatorKind::JoinEvidence { inputs } => {
@@ -940,8 +999,15 @@ fn validate_node(
             let mut witness_count = 0_usize;
             let mut bytes = 0_usize;
             let mut decoded_bytes = 0_usize;
+            let mut candidates = 0_usize;
 
-            for &dep in inputs {
+            for (position, &dep) in inputs.iter().enumerate() {
+                if inputs[..position].contains(&dep) {
+                    return Err(PlanRefusalReason::RepeatedEvidence {
+                        node_index: idx,
+                        input: dep,
+                    });
+                }
                 let up = &prior[dep];
                 if up.basis != req.basis || up.uncertainty != req.uncertainty {
                     return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
@@ -972,6 +1038,9 @@ fn validate_node(
                 decoded_bytes = decoded_bytes
                     .checked_add(up.decoded_bytes)
                     .ok_or(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx })?;
+                candidates = candidates
+                    .checked_add(up.candidates)
+                    .ok_or(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx })?;
             }
             if witness_count > res.max_witnesses()
                 || bytes > res.max_bytes()
@@ -990,6 +1059,7 @@ fn validate_node(
                 witness_count,
                 bytes,
                 decoded_bytes,
+                candidates,
             })
         }
         PhysicalOperatorKind::EmitJudgment { evidence, judgment } => {
@@ -1000,7 +1070,18 @@ fn validate_node(
             }
             let ev = &prior[*evidence];
             let jd = &prior[*judgment];
-            if ev.basis != req.basis || jd.basis != req.basis || jd.uncertainty != req.uncertainty {
+            if ev.basis != req.basis
+                || jd.basis != req.basis
+                || jd.uncertainty != req.uncertainty
+                || !matches!(
+                    plan.nodes[*evidence].operator,
+                    PhysicalOperatorKind::JoinEvidence { .. }
+                )
+                || !matches!(
+                    plan.nodes[*judgment].operator,
+                    PhysicalOperatorKind::JudgeIndependent { .. }
+                )
+            {
                 return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
             }
             let own_auth = make_auth(idx, &[AuthorityKind::Judge])?;
@@ -1039,6 +1120,10 @@ fn validate_node(
                 .decoded_bytes
                 .checked_add(jd.decoded_bytes)
                 .ok_or(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx })?;
+            let candidates = ev
+                .candidates
+                .checked_add(jd.candidates)
+                .ok_or(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx })?;
             if witness_count > res.max_witnesses()
                 || bytes > res.max_bytes()
                 || decoded_bytes > res.max_decoded_bytes()
@@ -1056,6 +1141,7 @@ fn validate_node(
                 witness_count,
                 bytes,
                 decoded_bytes,
+                candidates,
             })
         }
     }
@@ -1124,7 +1210,103 @@ fn inherit_single(
         witness_count,
         bytes,
         decoded_bytes,
+        candidates: up.candidates,
     })
+}
+
+/// Adds what a named fallback needs to the probe that names it.
+///
+/// The fallback may have to answer in place of the probe. Its permissions, restrictions, open
+/// prerequisites, obligations and costs therefore belong to the probe as well. As in a join, a
+/// node that both sides use is counted on both sides.
+fn add_fallback(
+    idx: usize,
+    state: ValidatedNodeState,
+    fallback: &ValidatedNodeState,
+    res: ResourceEnvelope,
+) -> Result<ValidatedNodeState, PlanRefusalReason> {
+    let exceeded = PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx };
+    let sum = |left: usize, right: usize| left.checked_add(right).ok_or(exceeded);
+    let combined = ValidatedNodeState {
+        basis: state.basis,
+        uncertainty: state.uncertainty,
+        authority: state
+            .authority
+            .union(&fallback.authority)
+            .map_err(|_| exceeded)?,
+        privacy: state
+            .privacy
+            .union(&fallback.privacy)
+            .map_err(|_| exceeded)?,
+        frontiers: union_frontiers(&state.frontiers, &fallback.frontiers, res.max_frontiers())
+            .map_err(|_| exceeded)?,
+        obligations: state
+            .obligations
+            .union(&fallback.obligations)
+            .map_err(|_| translate_obligation_err(idx))?,
+        pending_frontiers: union_frontiers(
+            &state.pending_frontiers,
+            &fallback.pending_frontiers,
+            MAX_OPERATOR_FRONTIERS,
+        )
+        .map_err(|_| exceeded)?,
+        witness_count: sum(state.witness_count, fallback.witness_count)?,
+        bytes: sum(state.bytes, fallback.bytes)?,
+        decoded_bytes: sum(state.decoded_bytes, fallback.decoded_bytes)?,
+        candidates: sum(state.candidates, fallback.candidates)?,
+    };
+    if combined.witness_count > res.max_witnesses()
+        || combined.bytes > res.max_bytes()
+        || combined.decoded_bytes > res.max_decoded_bytes()
+    {
+        return Err(exceeded);
+    }
+    Ok(combined)
+}
+
+/// Whether the stream was closed exactly where the requirement stops.
+///
+/// `ProductFrontiers::satisfies` also holds for a shorter part of a closed stream. That part has
+/// arrived, but it is not the whole stream, so nothing may be called absent because of it.
+fn ends_there(frontiers: &ProductFrontiers, requirement: FrontierRequirement) -> bool {
+    frontiers
+        .closing_marker(requirement.key)
+        .is_some_and(|marker| {
+            requirement.closure == Some(marker.marker_generation)
+                && requirement.through == marker.final_sequence
+        })
+}
+
+/// The object and generation that were captured, seen from the prefix of their projection.
+fn captured_object(plan: &PhysicalPlan, prefix: usize) -> Option<(u64, u64)> {
+    let PhysicalOperatorKind::RequirePrefix {
+        input: projection, ..
+    } = plan.nodes[prefix].operator
+    else {
+        return None;
+    };
+    let PhysicalOperatorKind::AuthorizeProjection { input: tap, .. } =
+        plan.nodes[projection].operator
+    else {
+        return None;
+    };
+    let PhysicalOperatorKind::Tap {
+        source_id,
+        source_generation,
+        ..
+    } = plan.nodes[tap].operator
+    else {
+        return None;
+    };
+    Some((source_id, source_generation))
+}
+
+/// The object that a node verifies, if it verifies one.
+fn verified_object(plan: &PhysicalPlan, node: usize) -> Option<u64> {
+    match plan.nodes[node].operator {
+        PhysicalOperatorKind::VerifyObject { declaration, .. } => Some(declaration.object_id),
+        _ => None,
+    }
 }
 
 fn make_auth(

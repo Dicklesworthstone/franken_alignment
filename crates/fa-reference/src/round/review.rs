@@ -1,7 +1,7 @@
 //! Frozen congress policy and transcript-to-reducer integration.
 //!
 //! A bounded reference profile, not production consensus or authentication.
-//! The enclosing round still uses its non-cryptographic comparison oracle.
+//! The enclosing round seals each vote with SHA-256 until all votes are in.
 //! Membership, cohorts, weights and thresholds freeze before any commitment.
 //! Missing reveals and abstentions cannot become affirmative observations.
 
@@ -570,12 +570,14 @@ pub mod andon {
             review
                 .commit(
                     "helper",
-                    commitment(1, "helper", b"evidence", verdict, b"salt").unwrap(),
+                    commitment(1, "helper", b"evidence", verdict, b"a salt for tests").unwrap(),
                 )
                 .unwrap();
             review.open_reveals().unwrap();
             if reveal {
-                review.reveal("helper", verdict, b"salt").unwrap();
+                review
+                    .reveal("helper", verdict, b"a salt for tests")
+                    .unwrap();
             }
             review
         }

@@ -28,7 +28,7 @@ pub(super) fn expected() -> InputProfileBinding {
 
 /// Independent literal original request frame, not a fabricated WorkerInput.
 pub(super) fn frame(prompt: &[u8], profile: &InputProfileBinding) -> Vec<u8> {
-    let mut out = b"FAHW1".to_vec();
+    let mut out = b"FAHW2".to_vec();
     out.extend_from_slice(&0_u32.to_be_bytes());
     out.extend_from_slice(&9_u64.to_be_bytes());
     out.extend_from_slice(&[7; 32]);

@@ -22,7 +22,7 @@ use std::io::{Read, Write};
 
 /// Length admission only. Entropy, secrecy and independent provisioning remain
 /// host requirements; the numerical sampler is NEVER used to generate this salt.
-pub const MIN_NATIVE_SALT_BYTES: usize = 16;
+pub const MIN_NATIVE_SALT_BYTES: usize = crate::round::MIN_SALT_LEN;
 
 // A fixed scheduling quantum, not a new tokenizer budget or configurable cap.
 // Each advance still spends the original cursor's exact pair/heap allowance.
@@ -70,7 +70,7 @@ pub struct NativeClientDrive {
 /// use fa_reference::action::consequence::oversight::helper_client::native::peer::NativeHelperClient;
 /// use fa_reference::round::Verdict;
 /// fn forge(client: &mut NativeHelperClient<std::io::Cursor<Vec<u8>>>) {
-///     client.respond(Verdict::Allow, b"unearned");
+///     client.respond(Verdict::Allow, b"unearned-long-enough-salt");
 /// }
 /// ```
 pub struct NativeHelperClient<S> {

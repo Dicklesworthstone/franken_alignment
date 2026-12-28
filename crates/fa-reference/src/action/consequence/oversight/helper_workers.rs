@@ -2,8 +2,8 @@
 //!
 //! Each worker sees only its own exact view and has one bounded response slot.
 //! The coordinator cannot accept replacement membership or skip a missing vote.
-//! This profile uses round::commitment's non-cryptographic comparison oracle;
-//! it does not authenticate a model, prove independent inference or mint rights.
+//! The seal of `round::commitment` fixes a vote. It does not authenticate a
+//! model, prove independent inference or mint rights.
 
 pub mod coordinator;
 pub mod io;
@@ -14,7 +14,7 @@ use crate::Error;
 use crate::action::ElapsedTick;
 use crate::evidence_view::EvidenceViewManifest;
 use crate::reducer::MAX_VOTES;
-use crate::round::{Digest, Verdict, commitment};
+use crate::round::{Digest, MIN_SALT_LEN, Verdict, commitment};
 use coordinator::{AdvanceError, Coordinator, Session};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -65,7 +65,7 @@ impl HelperRequest {
         &self.view
     }
 
-    /// Reference protocol only, not a collision-resistant commitment.
+    /// The seal of this member's vote on this request.
     pub fn commitment(&self, verdict: Verdict, salt: &[u8]) -> Result<Digest, Error> {
         commitment(self.round, &self.member, &self.evidence_root, verdict, salt)
     }
@@ -213,7 +213,7 @@ impl HelperRound {
         session: ObservedSession,
         limits: HelperLimits,
     ) -> Result<(Self, BTreeMap<String, HelperPort>), Error> {
-        if limits.members == 0 || limits.input_bytes == 0 || limits.salt_bytes == 0 {
+        if limits.members == 0 || limits.input_bytes == 0 || limits.salt_bytes < MIN_SALT_LEN {
             return Err(Error::InvalidInput);
         }
         if limits.members > MAX_VOTES

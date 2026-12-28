@@ -505,6 +505,7 @@ fn native_error(error: crate::Error) -> &'static str {
         crate::Error::WrongState => "wrong_state",
         crate::Error::Stale => "stale",
         crate::Error::Binding => "binding",
+        crate::Error::OldFormat => "old_format",
     }
 }
 

@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::action::consequence::Consequence;
 use crate::address_resolver::{Address, Noun};
-use crate::event_journal::{DomainEventJournal, ReferenceDigestHasher};
+use crate::event_journal::{DomainEventJournal, RecordHasher};
 use crate::observation_algebra::{ClaimClass, Knowledge};
 use crate::situation_rehearsal::{LayerConformanceStatus, LayerId};
 use crate::typestate_cx::ExperimentCx;
@@ -151,11 +151,12 @@ pub fn fa_doctor_profile(
 ) -> Result<ProfileConformanceReport, ProfileError> {
     profile.validate()?;
     let mut certified_claims = Vec::new();
-    let mut hasher = ReferenceDigestHasher::new();
-    hasher.field(b"fa-profile-conformance-v2");
+    let mut hasher = RecordHasher::new(b"fa-profile-conformance-v3");
     hasher.field(profile.profile_id.as_bytes());
+    hasher.number(u64::from(profile.version));
 
     for &claim in &profile.claims {
+        hasher.field(&[claim as u8]);
         for layer in LayerId::ALL {
             if layer > claim.layer() {
                 break;
@@ -167,7 +168,7 @@ pub fn fa_doctor_profile(
                 return Err(ProfileError::LayerNotVerified { claim, layer });
             }
             hasher.field(status.suite_id.as_bytes());
-            hasher.field(&(status.passed_checks as u64).to_be_bytes());
+            hasher.number(status.passed_checks as u64);
         }
         let Some(test_ids) = required_tests_registry.get(&claim) else {
             return Err(ProfileError::ClaimMissingRequiredTests { claim });
@@ -175,6 +176,7 @@ pub fn fa_doctor_profile(
         if test_ids.is_empty() {
             return Err(ProfileError::ClaimMissingRequiredTests { claim });
         }
+        hasher.number(test_ids.len() as u64);
         for &tid in test_ids {
             match executed_results
                 .get(tid)
@@ -319,9 +321,9 @@ impl WitnessCachedPrecheckEngine {
 
 /// Portable control receipt issued only at admitted dispatch transition (`ahb.1`, `ahb.2`).
 ///
-/// It is not signed. Its checksum has no key, so it finds a receipt that was damaged or
-/// edited by hand, and anyone who can run this code can make a receipt that passes. A
-/// signature needs a key policy and an admitted cryptographic primitive.
+/// It is not signed. Its checksum is SHA-256 without a key: it finds every edit that leaves
+/// the checksum as it was, but anyone who can run this code can make a receipt that passes.
+/// A signature needs a key policy and an admitted signature scheme.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ControlReceiptV1 {
     pub receipt_id: String,
@@ -350,10 +352,9 @@ impl ControlReceiptV1 {
             checksum: _,
             redacted_fields,
         } = self;
-        let mut hasher = ReferenceDigestHasher::new();
-        hasher.field(b"fa-control-receipt-v2");
+        let mut hasher = RecordHasher::new(b"fa-control-receipt-v3");
         hasher.field(receipt_id.as_bytes());
-        hasher.field(&attempt_id.to_be_bytes());
+        hasher.number(*attempt_id);
         hasher.field(closure_digest);
         hasher.field(&[u8::from(*permit_conjuncts_verified), *claim_class as u8]);
         hasher.field(profile_id.as_bytes());

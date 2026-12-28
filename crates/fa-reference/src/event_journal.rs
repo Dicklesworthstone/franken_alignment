@@ -17,58 +17,37 @@ use crate::action::consequence::{Consequence, Rule};
 use crate::address_resolver::{Address, Noun};
 use crate::observation_algebra::UnknownReason;
 use crate::typestate_cx::ExperimentCx;
+use sha2::{Digest as _, Sha256};
 
-/// Pure-Rust deterministic 256-bit digest accumulator for the reference model (zero external deps).
+/// The SHA-256 digest of a record of several fields.
 ///
-/// It finds accidental damage and careless edits. It is not a cryptographic hash: somebody
-/// who wants two different contents with one digest can construct them.
-#[derive(Clone, Copy, Debug)]
-pub struct ReferenceDigestHasher {
-    state: [u64; 4],
-}
+/// Every field goes in after its length, so two different lists of fields never give the
+/// same input. If a list inside a record can vary in length, put its length in as a
+/// [`number`](Self::number) first.
+///
+/// A digest has no key. It shows that two records are equal, never who wrote them.
+#[derive(Clone, Debug)]
+pub struct RecordHasher(Sha256);
 
-impl Default for ReferenceDigestHasher {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl ReferenceDigestHasher {
-    pub const fn new() -> Self {
-        Self {
-            state: [
-                0x6a09_e667_f3bc_c908,
-                0xbb67_ae85_84ca_a73b,
-                0x3c6e_f372_fe94_f82b,
-                0xa54f_f53a_5f1d_36f1,
-            ],
-        }
+impl RecordHasher {
+    /// `domain` names the kind of record, so that no other kind gives the same input.
+    pub fn new(domain: &[u8]) -> Self {
+        let mut hasher = Self(Sha256::new());
+        hasher.field(domain);
+        hasher
     }
 
-    pub fn update(&mut self, bytes: &[u8]) {
-        for (idx, &byte) in bytes.iter().enumerate() {
-            let lane = idx & 3;
-            self.state[lane] = self.state[lane]
-                .wrapping_mul(0x1000_0000_01b3)
-                .wrapping_add(u64::from(byte) ^ ((idx as u64) << 8))
-                .rotate_left(13);
-            let next = (lane + 1) & 3;
-            self.state[next] ^= self.state[lane].wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        }
-    }
-
-    /// One field of several, preceded by its length: no two lists of fields read alike.
     pub fn field(&mut self, bytes: &[u8]) {
-        self.update(&(bytes.len() as u64).to_be_bytes());
-        self.update(bytes);
+        self.0.update((bytes.len() as u64).to_be_bytes());
+        self.0.update(bytes);
+    }
+
+    pub fn number(&mut self, value: u64) {
+        self.field(&value.to_be_bytes());
     }
 
     pub fn finalize(self) -> [u8; 32] {
-        let mut out = [0u8; 32];
-        for (i, word) in self.state.into_iter().enumerate() {
-            out[i * 8..(i + 1) * 8].copy_from_slice(&word.to_be_bytes());
-        }
-        out
+        self.0.finalize().into()
     }
 }
 
@@ -395,11 +374,10 @@ impl JournalEvent {
         )
     }
 
-    /// Deterministic 256-bit digest of the causal content (excludes `wall_clock_annotation_ms`).
+    /// SHA-256 digest of the causal content (excludes `wall_clock_annotation_ms`).
     pub fn causal_digest(&self) -> [u8; 32] {
-        let mut hasher = ReferenceDigestHasher::new();
-        hasher.update(b"fa-event-causal-v1:");
-        hasher.update(self.encode_causal_canonical().as_bytes());
+        let mut hasher = RecordHasher::new(b"fa-event-causal-v2");
+        hasher.field(self.encode_causal_canonical().as_bytes());
         hasher.finalize()
     }
 }
@@ -875,15 +853,13 @@ impl StoredClosureRecord {
         consequence: Consequence,
         rules: &[Rule],
     ) -> [u8; 32] {
-        let mut hasher = ReferenceDigestHasher::new();
-        hasher.update(b"fa-decision-closure-replay-v1:");
-        hasher.update(&round_id.to_be_bytes());
-        hasher.update(&attempt_id.to_be_bytes());
-        hasher.update(&control_seq.to_be_bytes());
-        hasher.update(&[consequence as u8]);
+        let mut hasher = RecordHasher::new(b"fa-decision-closure-replay-v2");
+        hasher.number(round_id);
+        hasher.number(attempt_id);
+        hasher.number(control_seq);
+        hasher.field(&[consequence as u8]);
         for rule in rules {
-            hasher.update(rule_tag(*rule).as_bytes());
-            hasher.update(b";");
+            hasher.field(rule_tag(*rule).as_bytes());
         }
         hasher.finalize()
     }
@@ -985,6 +961,32 @@ pub fn transition_address(tenant: &str, noun: Noun, id: &str) -> Address {
 mod tests {
     use super::*;
     use crate::typestate_cx::RootCx;
+
+    #[test]
+    fn a_record_digest_is_sha256_over_fields_with_their_lengths() {
+        let digest = |domain: &[u8], fields: &[&[u8]]| {
+            let mut hasher = RecordHasher::new(domain);
+            for field in fields {
+                hasher.field(field);
+            }
+            hasher.finalize()
+        };
+        let mut hasher = RecordHasher::new(b"fa-test");
+        hasher.field(b"ab");
+        hasher.field(b"");
+        hasher.number(7);
+        // Computed with Python's hashlib.
+        assert_eq!(
+            hex_bytes(&hasher.finalize()),
+            "492c60fbd3a0ecc05f45505c907f42a878c52bd788028f7306a3176280955fd7"
+        );
+
+        let one = digest(b"fa-test", &[b"ab", b"c"]);
+        assert_ne!(one, digest(b"fa-test", &[b"a", b"bc"]));
+        assert_ne!(one, digest(b"fa-test", &[b"abc"]));
+        assert_ne!(one, digest(b"fa-test", &[b"ab", b"c", b""]));
+        assert_ne!(one, digest(b"fa-tes", &[b"tab", b"c"]));
+    }
 
     #[test]
     fn event_schema_refuses_zero_seq_and_wall_clock_never_affects_causal_digest() {

@@ -347,6 +347,7 @@ fn checkpoint_file_peer_uses_the_original_cooperative_request_commit_and_reveal_
     use super::super::super::super::{ClientInterest, ClientPhase};
     use super::super::super::peer::{NativeClientError, NativeHelperClient};
     use super::super::super::tests::{expected, frame};
+    use crate::action::consequence::oversight::helper_workers::wire::COMMITMENT_FRAME_BYTES;
     use std::io::Write;
     use std::os::unix::net::UnixStream;
     for alarm in [false, true] {
@@ -390,7 +391,7 @@ fn checkpoint_file_peer_uses_the_original_cooperative_request_commit_and_reveal_
             );
         } else {
             assert_eq!(worker.phase(), ClientPhase::AwaitingReveal);
-            let mut commit = [0; 9];
+            let mut commit = [0; COMMITMENT_FRAME_BYTES];
             supervisor.read_exact(&mut commit).unwrap();
             assert_eq!(
                 commit,

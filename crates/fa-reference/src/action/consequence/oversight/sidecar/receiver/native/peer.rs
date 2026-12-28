@@ -9,7 +9,7 @@ use crate::action::consequence::oversight::{
     helper_client::{ClientPhase, ClientProgress, HelperClient},
     helper_workers::{MAX_WORKER_SALT_BYTES, io::WorkerIoError},
 };
-use crate::round::Verdict;
+use crate::round::{MIN_SALT_LEN, Verdict};
 use std::io::{Read, Write};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +51,8 @@ impl<S: Read + Write> SidecarNativePeer<S> {
         {
             return Err(Error::WrongState);
         }
-        if salt.len() > MAX_WORKER_SALT_BYTES {
+        // A salt that no seal accepts would otherwise fail only after the inference.
+        if !(MIN_SALT_LEN..=MAX_WORKER_SALT_BYTES).contains(&salt.len()) {
             return Err(Error::Limit);
         }
         Ok(Self {

@@ -15,7 +15,7 @@ use std::fmt;
 use std::io::{Read, Write};
 
 /// Length admission only; salt entropy/secrecy must be independently provisioned.
-pub const MIN_PROBE_HELPER_SALT_BYTES: usize = 16;
+pub const MIN_PROBE_HELPER_SALT_BYTES: usize = crate::round::MIN_SALT_LEN;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProbeClientError {
@@ -49,7 +49,7 @@ pub struct ProbeClientDrive {
 
 /// One connection, one numerical judgment and one frozen commit/reveal pair.
 /// No socket reconnect, decoder replacement or fallback vote is available.
-/// The original FNV reference commitment is NOT cryptographic authentication.
+/// The SHA-256 seal keeps a vote as it was sealed. It does not show who sealed it.
 ///
 /// ```compile_fail,E0599
 /// use fa_reference::action::consequence::oversight::sidecar::probe_helper::peer::ProbeHelperClient;

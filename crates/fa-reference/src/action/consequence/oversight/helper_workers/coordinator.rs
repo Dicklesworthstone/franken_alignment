@@ -8,7 +8,7 @@ use super::{
 use crate::Error;
 use crate::action::ElapsedTick;
 use crate::action::consequence::oversight::{CommitteeInput, ReviewWindow};
-use crate::round::{Digest, Verdict};
+use crate::round::{Digest, MIN_SALT_LEN, Verdict};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -90,7 +90,7 @@ impl Coordinator {
         elapsed: ElapsedTick,
         limits: HelperLimits,
     ) -> Result<(Self, BTreeMap<String, HelperPort>), Error> {
-        if limits.members == 0 || limits.input_bytes == 0 || limits.salt_bytes == 0 {
+        if limits.members == 0 || limits.input_bytes == 0 || limits.salt_bytes < MIN_SALT_LEN {
             return Err(Error::InvalidInput);
         }
         if limits.members > MAX_VOTES

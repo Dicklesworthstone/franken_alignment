@@ -390,6 +390,7 @@ fn error_code(value: Error) -> &'static str {
         Error::WrongState => "wrong_state",
         Error::Stale => "stale",
         Error::Binding => "binding",
+        Error::OldFormat => "old_format",
     }
 }
 

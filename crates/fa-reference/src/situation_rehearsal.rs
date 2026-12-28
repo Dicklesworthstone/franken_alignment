@@ -47,7 +47,7 @@ use crate::address_resolver::{
 };
 use crate::event_journal::{
     DomainEventJournal, JournalError, JournalEvent, JournalEventKind, JournalFold, JournalGapRange,
-    ReferenceDigestHasher, SourceFrontierEntry,
+    RecordHasher, SourceFrontierEntry,
 };
 use crate::explain_affordances::{
     Affordance, PredicateTree, build_explain_tree_for_closure, generate_affordances_for_tree,
@@ -667,14 +667,27 @@ impl RehearsalOutcome {
     }
 
     pub fn digest(&self) -> [u8; 32] {
-        let mut hasher = ReferenceDigestHasher::new();
-        hasher.update(b"fa-rehearsal-outcome-v1:");
-        hasher.update(self.verb.as_bytes());
-        hasher.update(&self.branch_id.to_be_bytes());
-        hasher.update(self.rehearsal_address.canonical_string().as_bytes());
-        hasher.update(&self.would_decide.replay_digest);
-        hasher.update(&[self.would_consequence as u8]);
-        hasher.update(&self.would_cost.to_be_bytes());
+        // A new field does not compile here until the digest covers it.
+        let Self {
+            verb,
+            branch_id,
+            rehearsal_address,
+            would_decide,
+            would_consequence,
+            simulated_effects,
+            would_cost,
+            _seal: RehearsalSeal,
+        } = self;
+        let mut hasher = RecordHasher::new(b"fa-rehearsal-outcome-v2");
+        hasher.field(verb.as_bytes());
+        hasher.number(*branch_id);
+        hasher.field(rehearsal_address.canonical_string().as_bytes());
+        hasher.field(&would_decide.content_digest());
+        hasher.field(&[*would_consequence as u8]);
+        hasher.number(*would_cost);
+        for effect in simulated_effects {
+            hasher.field(effect.canonical_string().as_bytes());
+        }
         hasher.finalize()
     }
 }
@@ -1414,6 +1427,22 @@ mod tests {
         // 3. Attaching a rehearsal outcome to a real proposal records evidence only (`grants_permit_authority == false`).
         let attached = attach_rehearsal_to_proposal(500, &reh_fence);
         assert!(!attached.grants_permit_authority);
+        //    The digest covers everything that the rehearsal predicted.
+        assert_eq!(attached.rehearsal_digest, reh_fence.digest());
+        let changes: [(&str, fn(&mut RehearsalOutcome)); 7] = [
+            ("verb", |r| r.verb = "reset"),
+            ("branch", |r| r.branch_id += 1),
+            ("address", |r| r.rehearsal_address.id.push('x')),
+            ("reasons", |r| r.would_decide.root.node_id.push('x')),
+            ("consequence", |r| r.would_consequence = Consequence::Deny),
+            ("effects", |r| r.simulated_effects.clear()),
+            ("cost", |r| r.would_cost += 1),
+        ];
+        for (part, change) in changes {
+            let mut changed = reh_fence.clone();
+            change(&mut changed);
+            assert_ne!(changed.digest(), attached.rehearsal_digest, "{part}");
+        }
 
         // 4. Attempting to use a RehearsalOutcome as authority fails closed at runtime as well as compile time.
         assert_eq!(

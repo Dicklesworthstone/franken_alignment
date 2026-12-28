@@ -16,8 +16,7 @@ use std::sync::Arc;
 use crate::action::consequence::{Consequence, DecisionInputs, Rule, decide};
 use crate::address_resolver::{Address, Noun};
 use crate::event_journal::{
-    DomainEventJournal, JournalError, JournalEventKind, ReferenceDigestHasher, SourceFrontierEntry,
-    rule_tag,
+    DomainEventJournal, JournalError, JournalEventKind, RecordHasher, SourceFrontierEntry, rule_tag,
 };
 use crate::observation_algebra::{Basis, Knowledge, UnknownReason};
 use crate::product_frontier::FrontierRequirement;
@@ -182,14 +181,24 @@ impl PredicateTree {
         let mut node_count = 0usize;
         let mut max_depth = 0usize;
         validate_node_bounds(&root, 1, &mut node_count, &mut max_depth)?;
-        let replay_digest = compute_tree_digest(&subject_address, &root);
-        Ok(Self {
+        let mut tree = Self {
             subject_address,
             root,
             node_count,
             max_depth,
-            replay_digest,
-        })
+            replay_digest: [0; 32],
+        };
+        tree.replay_digest = tree.content_digest();
+        Ok(tree)
+    }
+
+    /// The digest of the subject and of every node as they are now. The stored
+    /// `replay_digest` is the one from when the tree was built.
+    pub fn content_digest(&self) -> [u8; 32] {
+        let mut hasher = RecordHasher::new(b"fa-predicate-tree-v2");
+        hasher.field(self.subject_address.canonical_string().as_bytes());
+        hash_node(&mut hasher, &self.root);
+        hasher.finalize()
     }
 }
 
@@ -226,44 +235,45 @@ fn validate_node_bounds(
     Ok(())
 }
 
-fn compute_tree_digest(subject: &Address, root: &PredicateNode) -> [u8; 32] {
-    let mut hasher = ReferenceDigestHasher::new();
-    hasher.update(b"fa-predicate-tree-v1:");
-    hasher.update(subject.canonical_string().as_bytes());
-    hash_node(&mut hasher, root);
-    hasher.finalize()
-}
-
-fn hash_node(hasher: &mut ReferenceDigestHasher, node: &PredicateNode) {
-    hasher.update(node.node_id.as_bytes());
-    hasher.update(b"|");
-    hasher.update(node.kind.kind_tag().as_bytes());
-    hasher.update(b"|");
-    hasher.update(node.claim_class.tag().as_bytes());
-    hasher.update(b"|");
-    hasher.update(status_tag(&node.status).as_bytes());
-    for addr in &node.evidence_addresses {
-        hasher.update(b"@");
-        hasher.update(addr.canonical_string().as_bytes());
+/// A new field of a node does not compile here until the digest covers it.
+fn hash_node(hasher: &mut RecordHasher, node: &PredicateNode) {
+    let PredicateNode {
+        node_id,
+        kind,
+        claim_class,
+        status,
+        evidence_addresses,
+        children,
+    } = node;
+    hasher.field(node_id.as_bytes());
+    hasher.field(kind.kind_tag().as_bytes());
+    match kind {
+        PredicateNodeKind::Conjunct => {}
+        PredicateNodeKind::PolicyPredicate { predicate_id } => {
+            hasher.field(predicate_id.as_bytes());
+        }
+        PredicateNodeKind::HelperVerdict {
+            helper_id,
+            recommendation,
+        } => {
+            hasher.number(*helper_id);
+            hasher.field(&[*recommendation as u8]);
+        }
+        PredicateNodeKind::ReducerRule { rule } => hasher.field(rule_tag(*rule).as_bytes()),
+        PredicateNodeKind::Consequence { consequence } => hasher.field(&[*consequence as u8]),
+        PredicateNodeKind::EvidenceRef { domain_id } => hasher.number(*domain_id),
     }
-    hasher.update(b"(");
-    for child in &node.children {
+    hasher.field(claim_class.tag().as_bytes());
+    // The derived text names every part of the status: its basis, what it waits for and
+    // the domain in which something is absent. It holds only numbers and names of variants.
+    hasher.field(format!("{status:?}").as_bytes());
+    hasher.number(evidence_addresses.len() as u64);
+    for address in evidence_addresses {
+        hasher.field(address.canonical_string().as_bytes());
+    }
+    hasher.number(children.len() as u64);
+    for child in children {
         hash_node(hasher, child);
-    }
-    hasher.update(b")");
-}
-
-fn status_tag(status: &Knowledge<bool>) -> String {
-    match status {
-        Knowledge::Known { value, .. } => format!("known:{value}"),
-        Knowledge::Pending { .. } => "pending".to_owned(),
-        Knowledge::Unknown { reason } => format!("unknown:{reason:?}"),
-        Knowledge::Withheld { authority_required } => format!("withheld:{authority_required:?}"),
-        Knowledge::Stale {
-            basis,
-            current_generation,
-        } => format!("stale:{}<{current_generation}", basis.semantic_generation()),
-        Knowledge::Absent { domain } => format!("absent:{}", domain.domain().domain_id()),
     }
 }
 
@@ -429,6 +439,20 @@ pub fn render_human_report(tree: &PredicateTree) -> String {
     ));
     render_node_lines(&tree.root, 0, &mut lines);
     lines.join("\n")
+}
+
+fn status_tag(status: &Knowledge<bool>) -> String {
+    match status {
+        Knowledge::Known { value, .. } => format!("known:{value}"),
+        Knowledge::Pending { .. } => "pending".to_owned(),
+        Knowledge::Unknown { reason } => format!("unknown:{reason:?}"),
+        Knowledge::Withheld { authority_required } => format!("withheld:{authority_required:?}"),
+        Knowledge::Stale {
+            basis,
+            current_generation,
+        } => format!("stale:{}<{current_generation}", basis.semantic_generation()),
+        Knowledge::Absent { domain } => format!("absent:{}", domain.domain().domain_id()),
+    }
 }
 
 fn render_node_lines(node: &PredicateNode, indent: usize, lines: &mut Vec<String>) {
@@ -880,6 +904,105 @@ mod tests {
     }
 
     #[test]
+    fn the_tree_digest_changes_with_every_part_of_a_node() {
+        let address = |id: &str| Address::new("org", Noun::Evidence, id, Some(1)).expect("address");
+        let node = |id: &str, kind, children| {
+            PredicateNode::new(
+                id,
+                kind,
+                ExplainClaimClass::EmpiricalVerdict,
+                Knowledge::Known {
+                    value: true,
+                    basis: sample_basis(),
+                },
+                vec![address("ev-1")],
+                children,
+            )
+            .expect("node")
+        };
+        let verdict = |helper_id, recommendation| PredicateNodeKind::HelperVerdict {
+            helper_id,
+            recommendation,
+        };
+        let children = vec![
+            node("a", verdict(7, Consequence::Deny), Vec::new()),
+            node(
+                "b",
+                PredicateNodeKind::ReducerRule {
+                    rule: Rule::Contradiction,
+                },
+                Vec::new(),
+            ),
+        ];
+        let root = node("root", PredicateNodeKind::Conjunct, children);
+        let tree = PredicateTree::new(ProposalEngine::closure_address("org", "clos-1"), root)
+            .expect("tree");
+        assert_eq!(tree.content_digest(), tree.replay_digest);
+
+        type Change = fn(&mut PredicateNode);
+        let changes: [(&str, Change); 11] = [
+            ("name", |n| n.node_id.push('x')),
+            ("which judge", |n| {
+                n.children[0].kind = PredicateNodeKind::HelperVerdict {
+                    helper_id: 8,
+                    recommendation: Consequence::Deny,
+                };
+            }),
+            ("what the judge said", |n| {
+                n.children[0].kind = PredicateNodeKind::HelperVerdict {
+                    helper_id: 7,
+                    recommendation: Consequence::Continue,
+                };
+            }),
+            ("which rule", |n| {
+                n.children[1].kind = PredicateNodeKind::ReducerRule {
+                    rule: Rule::MandatoryAbsent,
+                };
+            }),
+            ("claim class", |n| {
+                n.claim_class = ExplainClaimClass::PolicyRule;
+            }),
+            ("truth", |n| {
+                n.status = Knowledge::Known {
+                    value: false,
+                    basis: sample_basis(),
+                };
+            }),
+            ("known or not", |n| {
+                n.status = Knowledge::Unknown {
+                    reason: UnknownReason::Incomplete,
+                };
+            }),
+            ("since which generation", |n| {
+                n.status = Knowledge::Stale {
+                    basis: sample_basis(),
+                    current_generation: 2,
+                };
+            }),
+            ("evidence", |n| {
+                let again = n.evidence_addresses[0].clone();
+                n.evidence_addresses.push(again);
+            }),
+            ("order", |n| n.children.swap(0, 1)),
+            ("place in the tree", |n| {
+                let child = n.children.pop().expect("two children");
+                n.children[0].children.push(child);
+            }),
+        ];
+        let mut digests = vec![tree.replay_digest];
+        for (part, change) in changes {
+            let mut changed = tree.clone();
+            change(&mut changed.root);
+            let digest = changed.content_digest();
+            assert!(!digests.contains(&digest), "{part}");
+            digests.push(digest);
+        }
+        let mut elsewhere = tree.clone();
+        elsewhere.subject_address = ProposalEngine::closure_address("org", "clos-2");
+        assert!(!digests.contains(&elsewhere.content_digest()));
+    }
+
+    #[test]
     fn explain_tree_determinism_replay_tamper_and_renderer_only_lint() {
         let subject = ProposalEngine::closure_address("org", "clos-10");
         let ev_addr = Address::new("org", Noun::Evidence, "ev-10", Some(1)).expect("addr");
@@ -917,7 +1040,7 @@ mod tests {
             value: false,
             basis: sample_basis(),
         };
-        tampered.replay_digest = compute_tree_digest(&tampered.subject_address, &tampered.root);
+        tampered.replay_digest = tampered.content_digest();
         assert!(matches!(
             verify_explain_tree_replay(&tree1, &tampered),
             Err(ExplainError::IntegrityFailure { .. })

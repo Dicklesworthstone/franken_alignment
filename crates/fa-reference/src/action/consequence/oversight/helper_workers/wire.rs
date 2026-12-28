@@ -1,6 +1,7 @@
 //! Exact bounded helper request bytes. Transport framing is never model input.
 //! The original ActualHelperInput bytes, profile, parts and omissions round-trip.
-//! This deliberately retains the reference-only FNV commitment profile.
+//! Version 2 carries the 32-byte seal of `round::commitment`. Version 1 carried
+//! an 8-byte checksum, and a request of that version is refused.
 
 use super::{HelperPort, MAX_WORKER_SALT_BYTES};
 use crate::Error;
@@ -9,12 +10,15 @@ use crate::full_input::{
     MAX_SUBMITTED_BYTES, MAX_SUBMITTED_PARTS, Omission, PartKind, SubmittedPart,
 };
 use crate::reducer::MAX_IDENTIFIER_BYTES;
-use crate::round::{Digest, Verdict, commitment};
+use crate::round::{Digest, MIN_SALT_LEN, Verdict, commitment};
 
 pub const REQUEST_HEADER_BYTES: usize = 9;
 pub const MAX_HELPER_FRAME_BYTES: usize = 96 * 1024;
 pub const REVEAL_REQUEST: u8 = b'R';
-const MAGIC: &[u8; 5] = b"FAHW1";
+const MAGIC: &[u8; 5] = b"FAHW2";
+const OLD_MAGIC: &[u8; 5] = b"FAHW1";
+/// `C` and the seal.
+pub const COMMITMENT_FRAME_BYTES: usize = 33;
 
 /// Decoded data for a single helper. It contains no peer views, vote weights,
 /// control-ledger handle, effect permit or operator credential.
@@ -41,14 +45,18 @@ impl WorkerInput {
         self.salt_limit
     }
 
-    pub fn commitment_frame(&self, verdict: Verdict, salt: &[u8]) -> Result<[u8; 9], Error> {
+    pub fn commitment_frame(
+        &self,
+        verdict: Verdict,
+        salt: &[u8],
+    ) -> Result<[u8; COMMITMENT_FRAME_BYTES], Error> {
         if salt.len() > self.salt_limit {
             return Err(Error::Limit);
         }
         let digest = commitment(self.round, &self.member, &self.root, verdict, salt)?;
-        let mut bytes = [0; 9];
+        let mut bytes = [0; COMMITMENT_FRAME_BYTES];
         bytes[0] = b'C';
-        bytes[1..].copy_from_slice(&digest.to_be_bytes());
+        bytes[1..].copy_from_slice(&digest);
         Ok(bytes)
     }
 
@@ -56,6 +64,9 @@ impl WorkerInput {
     pub fn reveal_frame(&self, verdict: Verdict, salt: &[u8]) -> Result<Vec<u8>, Error> {
         if salt.len() > self.salt_limit {
             return Err(Error::Limit);
+        }
+        if salt.len() < MIN_SALT_LEN {
+            return Err(Error::InvalidInput);
         }
         let mut bytes = vec![b'R', verdict_tag(verdict)];
         bytes.extend_from_slice(&(salt.len() as u16).to_be_bytes());
@@ -66,6 +77,9 @@ impl WorkerInput {
 
 /// Inspect the fixed header before allocating a body buffer.
 pub fn request_frame_len(header: &[u8]) -> Result<usize, Error> {
+    if header.len() == REQUEST_HEADER_BYTES && &header[..5] == OLD_MAGIC {
+        return Err(Error::OldFormat);
+    }
     if header.len() != REQUEST_HEADER_BYTES || &header[..5] != MAGIC {
         return Err(Error::InvalidInput);
     }
@@ -184,7 +198,7 @@ pub fn decode_request(bytes: &[u8]) -> Result<WorkerInput, Error> {
         .map_err(|_| Error::InvalidInput)?
         .to_owned();
     let salt_limit = input.u16()? as usize;
-    if salt_limit == 0 || salt_limit > MAX_WORKER_SALT_BYTES {
+    if !(MIN_SALT_LEN..=MAX_WORKER_SALT_BYTES).contains(&salt_limit) {
         return Err(Error::Limit);
     }
     let profile_id = input.u64()?;
@@ -257,12 +271,10 @@ pub fn decode_request(bytes: &[u8]) -> Result<WorkerInput, Error> {
 }
 
 pub(super) fn decode_commitment(bytes: &[u8]) -> Result<Digest, Error> {
-    if bytes.len() != 9 || bytes[0] != b'C' {
-        return Err(Error::InvalidInput);
+    match bytes {
+        [b'C', digest @ ..] => digest.try_into().map_err(|_| Error::InvalidInput),
+        _ => Err(Error::InvalidInput),
     }
-    Ok(u64::from_be_bytes(
-        bytes[1..].try_into().map_err(|_| Error::InvalidInput)?,
-    ))
 }
 
 pub(super) fn reveal_frame_len(header: &[u8], salt_limit: usize) -> Result<usize, Error> {
@@ -273,6 +285,9 @@ pub(super) fn reveal_frame_len(header: &[u8], salt_limit: usize) -> Result<usize
     let salt = u16::from_be_bytes([header[2], header[3]]) as usize;
     if salt > salt_limit || salt > MAX_WORKER_SALT_BYTES {
         return Err(Error::Limit);
+    }
+    if salt < MIN_SALT_LEN {
+        return Err(Error::InvalidInput);
     }
     Ok(4 + salt)
 }

@@ -1,15 +1,16 @@
 //! What the seal of a handoff covers: all of it (`1ci1.3`).
 //!
 //! The next agent acts on the whole package, so a changed situation, note or rehearsal
-//! must break the seal as surely as a changed address. The digest is the reference one.
-//! It finds an accident or a careless edit, not a forger, who can compute it too.
+//! must break the seal as surely as a changed address. The seal is a SHA-256 digest
+//! without a key: nobody can build a second package that fits it, but whoever can replace
+//! the package and its seal together can compute a new one. It is not a signature.
 
 use super::{
     Annotation, AnnotationClaimClass, AnnotationError, HandoffPackage, SituationItem,
     SituationReport,
 };
 use crate::address_resolver::Address;
-use crate::event_journal::{ReferenceDigestHasher, SourceFrontierEntry};
+use crate::event_journal::{RecordHasher, SourceFrontierEntry};
 use crate::explain_affordances::Affordance;
 use crate::knowledge_surface::{SafetyRelevant, encode_knowledge_json, quote_json};
 
@@ -39,17 +40,15 @@ impl SafetyRelevant for SituationItem {
     }
 }
 
-/// Every text and every list comes after its length, so two different packages never
-/// give the same bytes.
-struct Sealed(Vec<u8>);
+/// Every list comes after its length, so two different packages never give the same input.
+struct Sealed(RecordHasher);
 
 impl Sealed {
     fn number(&mut self, value: u64) {
-        self.0.extend_from_slice(&value.to_be_bytes());
+        self.0.number(value);
     }
     fn bytes(&mut self, value: &[u8]) {
-        self.number(value.len() as u64);
-        self.0.extend_from_slice(value);
+        self.0.field(value);
     }
     fn address(&mut self, address: &Address) {
         self.bytes(address.canonical_string().as_bytes());
@@ -150,8 +149,7 @@ impl HandoffPackage {
             exact_at_control_seq,
             seal_digest: _,
         } = self;
-        let mut sealed = Sealed(Vec::new());
-        sealed.bytes(b"fa-handoff-seal-v2");
+        let mut sealed = Sealed(RecordHasher::new(b"fa-handoff-seal-v3"));
         sealed.address(handoff_address);
         sealed.number(*exact_at_control_seq);
         sealed.situation(situation)?;
@@ -164,9 +162,7 @@ impl HandoffPackage {
             sealed.annotation(annotation);
         }
         sealed.addresses(rehearsal_addresses);
-        let mut hasher = ReferenceDigestHasher::new();
-        hasher.update(&sealed.0);
-        Ok(hasher.finalize())
+        Ok(sealed.0.finalize())
     }
 
     /// Whether the package is still the one that was sealed. For the agent that takes

@@ -3,6 +3,7 @@ use super::super::{NativeEvaluationError, NativeEvaluationStatus};
 use super::*;
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::GenerationFinish;
 use crate::action::consequence::oversight::helper_workers::io::WorkerIoError;
+use crate::action::consequence::oversight::helper_workers::wire::COMMITMENT_FRAME_BYTES;
 use crate::round::Verdict;
 use std::io::{Read, Write};
 
@@ -204,7 +205,7 @@ fn original_reveal_gate_still_waits_for_the_supervisor() {
     let worker = std::thread::spawn(move || {
         run_native_worker(child, evaluator(b"allow", 0), salt(), budget(4096)).unwrap()
     });
-    let mut commitment = [0; 9];
+    let mut commitment = [0; COMMITMENT_FRAME_BYTES];
     parent.read_exact(&mut commitment).unwrap();
     assert_eq!(
         commitment,

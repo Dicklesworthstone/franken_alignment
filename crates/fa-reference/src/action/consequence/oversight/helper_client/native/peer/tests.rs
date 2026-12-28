@@ -1,5 +1,6 @@
 use super::super::tests::{evaluator, expected, frame};
 use super::*;
+use crate::action::consequence::oversight::helper_workers::wire::COMMITMENT_FRAME_BYTES;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::io;
@@ -216,7 +217,9 @@ fn held_and_invalid_native_output_never_write_even_a_commitment() {
 fn salt_limits_are_checked_before_inference_and_secrets_are_not_model_input() {
     let mut bytes = frame(b"?", &expected());
     let salt_offset = 9 + 8 + 32 + 2 + 6;
-    bytes[salt_offset..salt_offset + 2].copy_from_slice(&8_u16.to_be_bytes());
+    // One byte less than the worker's salt.
+    let limit = u16::try_from(salt().len() - 1).unwrap();
+    bytes[salt_offset..salt_offset + 2].copy_from_slice(&limit.to_be_bytes());
     let (mut worker, shared) = make_with(bytes, evaluator(b"allow", 0));
     until(&mut worker, ClientPhase::NeedsInference);
     assert_eq!(
@@ -387,7 +390,7 @@ fn unix_peer_answers_the_original_worker_frames_and_withholds_reveal_until_reque
         }
     }
     assert_eq!(worker.phase(), ClientPhase::AwaitingReveal);
-    let mut commit = [0; 9];
+    let mut commit = [0; COMMITMENT_FRAME_BYTES];
     supervisor.read_exact(&mut commit).unwrap();
     assert_eq!(
         commit,

@@ -201,13 +201,15 @@ fn reviewed(host: &mut OversightBroker, id: u64) -> (FrozenAction, CommitteeInpu
         )
         .unwrap();
     for name in ["a", "b"] {
-        let digest = session.commitment(name, Verdict::Allow, b"salt").unwrap();
+        let digest = session
+            .commitment(name, Verdict::Allow, b"a salt for tests")
+            .unwrap();
         session.commit(name, digest, ElapsedTick(1)).unwrap();
     }
     session.open_reveals(ElapsedTick(1)).unwrap();
     for name in ["a", "b"] {
         session
-            .reveal(name, Verdict::Allow, b"salt", ElapsedTick(1))
+            .reveal(name, Verdict::Allow, b"a salt for tests", ElapsedTick(1))
             .unwrap();
     }
     host.apply_review(

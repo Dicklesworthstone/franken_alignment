@@ -8,7 +8,8 @@ mod pool;
 pub use pool::{HelperPool, HelperPump};
 
 use super::wire::{
-    REVEAL_REQUEST, decode_commitment, decode_reveal, encode_request, reveal_frame_len,
+    COMMITMENT_FRAME_BYTES, REVEAL_REQUEST, decode_commitment, decode_reveal, encode_request,
+    reveal_frame_len,
 };
 use super::{HelperFailure, HelperPhase, HelperPort};
 use crate::Error;
@@ -192,7 +193,7 @@ impl<S: Read + Write> HelperConnection<S> {
 
     fn expected(&self) -> Result<usize, WorkerIoError> {
         if self.stage == Stage::ReadCommit {
-            Ok(9)
+            Ok(COMMITMENT_FRAME_BYTES)
         } else if self.input.len() < 4 {
             Ok(4)
         } else {

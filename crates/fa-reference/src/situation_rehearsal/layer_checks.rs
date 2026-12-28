@@ -164,8 +164,10 @@ pub(super) const L3_JUDGMENT: &[LayerCheck] = &[
     check("a committed vote can't be changed", || {
         let mut round = committed()?;
         round.open_reveals().ok()?;
-        let changed = round.reveal("alice", Verdict::Allow, b"salt");
-        round.reveal("alice", Verdict::Hold, b"salt").ok()?;
+        let changed = round.reveal("alice", Verdict::Allow, b"a salt for tests");
+        round
+            .reveal("alice", Verdict::Hold, b"a salt for tests")
+            .ok()?;
         Some(
             changed == Err(Error::Binding)
                 && round.outcome("alice") == Ok(MemberOutcome::Revealed(Verdict::Hold)),
@@ -173,11 +175,13 @@ pub(super) const L3_JUDGMENT: &[LayerCheck] = &[
     }),
     check("no vote is shown while others can still vote", || {
         let mut round = committed()?;
-        let early = round.reveal("alice", Verdict::Hold, b"salt");
+        let early = round.reveal("alice", Verdict::Hold, b"a salt for tests");
         round.open_reveals().ok()?;
         Some(
             early == Err(Error::WrongState)
-                && round.reveal("alice", Verdict::Hold, b"salt").is_ok(),
+                && round
+                    .reveal("alice", Verdict::Hold, b"a salt for tests")
+                    .is_ok(),
         )
     }),
     check("one helper can't outweigh its cap", || {
@@ -342,7 +346,7 @@ fn fact() -> ReadWitness {
 fn committed() -> Option<Round> {
     let mut round = Round::new(7, b"evidence").ok()?;
     round.add_member("alice").ok()?;
-    let digest = commitment(7, "alice", b"evidence", Verdict::Hold, b"salt").ok()?;
+    let digest = commitment(7, "alice", b"evidence", Verdict::Hold, b"a salt for tests").ok()?;
     round.commit("alice", digest).ok()?;
     Some(round)
 }

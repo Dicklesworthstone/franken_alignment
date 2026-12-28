@@ -2,6 +2,7 @@
 use super::super::super::tests::decoder;
 use super::*;
 use crate::action::consequence::activation::monitor::decoder::observation::DecoderAvailability;
+use crate::action::consequence::oversight::helper_workers::wire::COMMITMENT_FRAME_BYTES;
 
 #[test]
 fn long_prefill_yields_one_token_per_drive_and_can_be_cancelled_between_tokens() {
@@ -68,7 +69,7 @@ fn short_worker_can_finish_while_a_long_worker_is_still_in_prefill() {
     assert!(a.borrow().output.is_empty());
     assert!(b.borrow().output.is_empty());
     until(&mut short, ClientPhase::AwaitingReveal);
-    assert_eq!(b.borrow().output.len(), 9);
+    assert_eq!(b.borrow().output.len(), COMMITMENT_FRAME_BYTES);
     assert!(long.cancel());
     b.borrow_mut().input.push_back(b'R');
     until(&mut short, ClientPhase::ReplySent);
@@ -242,7 +243,7 @@ fn real_unix_worker_can_be_cancelled_mid_prefill_without_any_committed_vote() {
     }
     assert_eq!(worker.evaluation_progress().reviewed_prompt_tokens, 4);
     let work = worker.evaluation_progress().work;
-    let mut received = [0_u8; 9];
+    let mut received = [0; COMMITMENT_FRAME_BYTES];
     assert_eq!(
         supervisor.read(&mut received).unwrap_err().kind(),
         io::ErrorKind::WouldBlock

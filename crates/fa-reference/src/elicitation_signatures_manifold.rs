@@ -2,9 +2,9 @@
 //! (`FA-106`), and formal-anchor differential invariants (`FA-128`). Honeypot campaigns
 //! (`FA-109`) are in `action::consequence::activation::honeypot`.
 //!
-//! All modules in `fa-reference` forbid unsafe code and have zero external crate dependencies.
+//! All modules in `fa-reference` forbid unsafe code. This one uses nothing outside `std` and the crate.
 
-use crate::event_journal::ReferenceDigestHasher;
+use crate::event_journal::RecordHasher;
 use std::collections::BTreeSet;
 
 /// One labelled run for the signature library: what the state looked like, and whether a
@@ -333,19 +333,31 @@ pub enum EscalationRefusal {
 impl EscalationReport {
     /// Validate that the escalation report contains only bounded structural codes and zero free-text appeal (`66x.1`).
     pub fn validate(&self) -> Result<[u8; 32], EscalationRefusal> {
-        if self.unverified_free_text_appeal.is_some() {
+        // A new field does not compile here until the digest covers it.
+        let Self {
+            report_id,
+            parent_round_id,
+            disagreement_bps,
+            rationale_codes,
+            missing_witness_uris,
+            unverified_free_text_appeal,
+        } = self;
+        if unverified_free_text_appeal.is_some() {
             return Err(EscalationRefusal::FreeTextAppealForbidden);
         }
-        if self.rationale_codes.is_empty() {
+        if rationale_codes.is_empty() {
             return Err(EscalationRefusal::EmptyRationaleCodes);
         }
-        let mut hasher = ReferenceDigestHasher::new();
-        hasher.update(b"fa.escalation_report.v1");
-        hasher.update(self.report_id.as_bytes());
-        hasher.update(&self.parent_round_id.to_le_bytes());
-        hasher.update(&self.disagreement_bps.to_le_bytes());
-        for code in &self.rationale_codes {
-            hasher.update(&[*code as u8]);
+        let mut hasher = RecordHasher::new(b"fa.escalation_report.v2");
+        hasher.field(report_id.as_bytes());
+        hasher.number(*parent_round_id);
+        hasher.number(u64::from(*disagreement_bps));
+        hasher.number(rationale_codes.len() as u64);
+        for code in rationale_codes {
+            hasher.field(&[*code as u8]);
+        }
+        for uri in missing_witness_uris {
+            hasher.field(uri.as_bytes());
         }
         Ok(hasher.finalize())
     }
@@ -679,6 +691,24 @@ mod tests {
             ..persuasive_report
         };
         let digest = round_state.bind_report(&valid_report).expect("bind report");
+        let changes: [(&str, fn(&mut EscalationReport)); 5] = [
+            ("name", |r| r.report_id.push('x')),
+            ("round", |r| r.parent_round_id += 1),
+            ("disagreement", |r| r.disagreement_bps += 1),
+            ("reasons", |r| {
+                r.rationale_codes
+                    .push(EscalationRationaleCode::NovelActionClass);
+            }),
+            ("missing witness", |r| {
+                r.missing_witness_uris
+                    .push("fa://org/evidence/1".to_owned());
+            }),
+        ];
+        for (part, change) in changes {
+            let mut changed = valid_report.clone();
+            change(&mut changed);
+            assert_ne!(changed.validate(), Ok(digest), "{part}");
+        }
         round_state.open_commitments().expect("open commitments");
 
         let mut learning_set = QuarantinedLearningSet::default();
