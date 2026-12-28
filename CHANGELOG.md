@@ -1,5 +1,84 @@
 # Changelog
 
+## 2026-12-28 · A judge can no longer change its vote after it has seen the others
+
+The first essay asks every judge to commit to its vote with SHA-256 before the votes are
+opened. Until now the seal was a short checksum. A judge could seal "hold", compute in under
+three seconds a second salt that opened the same seal as "allow", and pick its vote once it
+knew the others'. The seal is now SHA-256, and those two salts are kept in a test that shows
+they no longer work.
+
+There are only four possible votes, so a seal hides one only if nobody can guess its salt. A
+salt now needs at least 16 bytes. The code cannot tell whether they were random.
+
+**Before you update:** supervisor and judges have to be updated together, because each side
+refuses the other's older messages. A store of the live service that an earlier version wrote
+is refused too, by name and without a change to its files. Finish or stop its run with that
+version first
+([what to do](docs/FILE_DELIVERY_RECOVERY.md#a-store-that-an-earlier-version-wrote)).
+
+The same change reaches the digests of handoffs, receipts, replays, explanations, rehearsals
+and escalation reports. They were a homemade checksum as well, and three of them left
+something out. An explanation, for example, kept its digest when it named a different judge.
+
+## 2026-12-28 · A plan of observations is checked against what its steps can really do
+
+Before a monitor looks at anything, its plan can be checked. That check now agrees with the
+operators that carry the steps out. It used to accept a stream that was called closed too
+early, an object that nobody had verified, and one result counted as two. It also left out
+what a fallback costs. Refining a result no longer drops its privacy labels, its obligations
+or the fact that a message is still missing. `refine_witness` therefore takes the whole input
+now, not only its witnesses.
+
+## 2026-12-28 · The first package from outside
+
+SHA-256 comes from [`sha2`](https://crates.io/crates/sha2), which the owner approved together
+with the eight small packages it needs. Until now the project used none. Each has its
+version, checksum, features and allowed targets on record, and the official check compares
+the real build with that record. Anything else from outside is still refused. One of the
+nine, `libc`, is allowed on Macs only, so the Linux build of the live service stays without
+it ([the packages, and what nobody has read in them](docs/DEPENDENCY_CONSTITUTION.md#the-first-packages-from-outside)).
+
+## 2026-12-28 · A calculator for whether a panel beats its best member
+
+Several reviewers cost more than one, and a cap on every vote also holds back a reviewer who
+is right. [`panel_choice.py`](tools/reviewer_draw/PANEL_CHOICE.md) works out from stored
+scores whether a congress with the gate's own weights and caps still catches more than its
+best member at the same price, and whether it helps to seat reviewers that look at different
+things. If the best member could not spend as much, a win of the congress does not count. It
+has not been run on real scores yet.
+
+## 2026-12-28 · A stranger is cut off at once
+
+The gate checks who is at the other end of a connection before it reads a word. It then only
+let go of a stranger's connection. If the gate was starting another program at that moment,
+the connection stayed open a little longer, although nothing from it was ever read. Now the
+gate ends it at once. A test in the official check had failed because of this, in one of
+four runs.
+
+## 2026-12-28 · The gate's own code cannot gain a way out unnoticed
+
+The official check now refuses any code in this project that uses the internet, tests included.
+It also knows every file that starts a program, opens a local socket or changes files, and
+refuses one that is not on its list
+([what the code can reach](docs/DEPENDENCY_CONSTITUTION.md#reviewed-local-closure-and-policy-binding)).
+The library itself starts programs in one place, a judge's own process, and opens no socket.
+Until now the policy said that the library works in memory only, which was wrong, and nothing
+compared it with the code.
+
+A Rust file that nothing compiles is refused as well. Merges had once dropped the
+registration of six test files, and a test that never runs looks like one that passes.
+
+## 2026-12-28 · "Closed" no longer hides what nobody looked at
+
+`supervise_publication perimeter` tells you whether the AI's account could change the gate.
+It cannot see what that account can do without the gate, such as opening a connection. Its
+report now names all eleven kinds of such effects under `not_covered`, even when every check
+is `closed`. The command also refuses `--groups` if the machine itself gives the account a
+group that you left out
+([guide](docs/PERIMETER_CHECK.md#what-it-cannot-see)). The report's schema is now
+`fa.perimeter-report/2`.
+
 ## 2026-12-27 · An AI that is refused again soon goes back further
 
 A model that is put back by one command may already have been on its way to the refused one.

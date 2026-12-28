@@ -1,5 +1,73 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-28 · The judges' votes are sealed with SHA-256
+
+**Not yet compiled or tested.** The round, the judges' protocol, the stored journal and the
+decision archive use a 32-byte SHA-256 seal instead of an eight-byte checksum, and a salt
+needs at least 16 bytes (`franken_alignment-fa-019-full-qfvl.1`). Requests, journals and
+archives of the version before are refused as `OldFormat`
+([the protocol](docs/HELPER_IO_REFERENCE.md#exact-input-delivery),
+[older stores](docs/FILE_DELIVERY_RECOVERY.md#a-store-that-an-earlier-version-wrote)).
+
+A seal shows that a vote was not changed. It does not show who cast it, or whether the salt
+was random.
+
+The digests of handoffs, control receipts, profile reports, replays, explanations, rehearsals
+and escalation reports are SHA-256 too, with the length in front of every field
+(`franken_alignment-fa-019-full-qfvl.2`). Three of them had left something out: which judge or
+rule an explanation names, what a rehearsal would have changed, and which evidence an
+escalation report misses. These digests have no key and are not signatures. The records of
+`fa-journal` are chained by CRC-32, which finds accidents and does not stop a forger.
+
+`sha2` and the eight packages it needs are the first from outside
+(`franken_alignment-fa-053-full-l7wn.2`). The official check compares their versions,
+checksums, features, targets and build scripts with the approved list
+([details](docs/DEPENDENCY_CONSTITUTION.md#the-first-packages-from-outside)).
+
+## 2026-12-28 · The plan validator refuses what the operators could not run
+
+**Not yet compiled or tested.** The validator reads a plan of observations before it runs
+(`franken_alignment-fa-069-full-2h9j`). A new test runs the same plans step by step with the
+real operators and compares. Reading the two side by side showed that the validator accepted
+plans that no operator would run, and that it left costs out. It now refuses
+
+- a stream that is called closed before the message where it really ends, which would have let
+  a plan prove something absent too early,
+- decoding, searching or measuring from an object that was never verified, or from another one,
+- the same result joined twice, as if it were two pieces of evidence, and
+- a step that the result does not use.
+
+A probe that may be too close to call now carries the costs, permissions and open
+prerequisites of its fallback, and the candidates of all similarity searches count together.
+
+One operator changed as well. `refine_witness` took only the bare witnesses, so a refinement
+lost the privacy labels and obligations of its input and could turn a missing message into
+knowledge. It now takes the whole input (`franken_alignment-fa-068-full-dof9` had been closed
+with this gap).
+
+The validator still only reads. The library has no executor for plans and no planner, and no
+native ATP transfer: the test's object branch starts from what a receiver has authenticated.
+
+## 2026-12-28 · The perimeter report names what it does not cover
+
+**Not yet compiled or tested.** Plan section 4.4 asks that every unsupported route is a named
+uncovered effect. The report of `supervise_publication perimeter` had one general sentence
+instead. Now its inventory has a second family, `own-account`, with one uncovered route for
+each of the plan's eleven kinds of effect (`franken_alignment-fa-002-full-ac6j`). None of them
+can be looked up as guarded. The command also refuses a statement about the actor's groups
+that `/etc/passwd` or `/etc/group` contradicts.
+
+This names the ways past the gate. It neither closes nor tests one.
+
+## 2026-12-28 · The official check knows what the code can reach
+
+**Not yet compiled or tested.** The dependency policy said that both libraries work in memory
+only, and the check insisted on that wrong sentence. The policy now lists every file that
+starts a program, opens a local socket or changes files, and the check compares the lists with
+the code. It refuses the internet everywhere, and any Rust file that nothing compiles
+(`franken_alignment-fa-053-full-l7wn.1`,
+[what it reads and what it misses](docs/DEPENDENCY_CONSTITUTION.md#reviewed-local-closure-and-policy-binding)).
+
 ## 2026-12-27 · The gate can carry out commands; no real model has used it yet
 
 Until now the only thing the gate could carry out was publishing a file. `work`, `ask` and
@@ -38,7 +106,7 @@ that compares a new rule with the past now also adds up, for every target, the w
 have stopped, how that work ended and how an independent evaluator judged it
 ([guide](docs/POLICY_REPLAY_OPERATOR.md#what-the-new-rule-would-have-cost-and-what-it-would-have-prevented)).
 The bead stays open: it also asks for a signed report, and the project has no admitted
-signature or cryptographic hash.
+signature.
 
 ## 2026-12-27 · One allowance for the judges' extra evidence
 
@@ -15858,7 +15926,7 @@ The round uses a deliberately non-cryptographic FNV comparison and proves no cry
 | Agent-facing surface (tower, Knowledge wrapper, addresses, vocabulary, journal, situation, explain, affordances, rehearsal, annotations, handoffs, precheck) | Plan §6.7, §6.8, §17.2, §17.3, §17.8, §17.11, §17.12; `docs/SYSTEM_MAP.md`, `docs/AGENT_GUIDE.md`; packets FA-132 through FA-143; beads | No command exists; the only executable is the local gate driver |
 | Founding essays | Both read in full again for revision 0.3; head commits recorded in `registry/sources.json` | Complete premise; no missing post |
 | Ten donor/build project deep dives | Targeted code/manifest/plan review at fixed refs (revision 0.2) | Exact files/scopes recorded; not full repository audits or builds |
-| Pure-Rust reference workspace | Source present, zero external packages, formatted with `cargo fmt --all` on 2026-09-06 | Selected logical semantics only; not a broker |
+| Pure-Rust reference workspace | Source present, zero external packages at this checkpoint (nine since 2026-12-28), formatted with `cargo fmt --all` on 2026-09-06 | Selected logical semantics only; not a broker |
 | Rust test functions | **105 unit + 156 integration reference tests, 242 xtask tests and 8 doctests passed remotely on 2026-09-08 UTC**; earlier runs remain dated below | Exact frozen batch above; not production evidence or credit for other work in progress |
 | Rust local gate driver | **Complete reference gate PASS remotely on 2026-09-08 UTC** under rolling `nightly`, frozen identically as `nightly-2026-09-08`; earlier local 2026-09-06 gate retained below | Initial inventory, registry-core and full concordance checks execute; external admission remains incomplete; new source requires a new run |
 | Production release gate | Explicitly refuses release | No qualified broker/toolchain/target/signing closure |
@@ -15894,7 +15962,7 @@ What these facts do and do not establish:
 | Founding idea family | Mechanism in plan | Reference-model check | Production status |
 |---|---|---|---|
 | Effect gate, one-shot permits, conserved rights (FI-A01, FI-A02) | §8 | `effect_binding_and_one_shot_dispatch`, `rights_unknown_cannot_be_refunded_by_cancel`, `revocation_fences_reserved_not_history`, `reserve_budget_and_duplicate_fail_closed` and `resolved_non_effect_returns_rights_once`; executed 2026-09-06 | planned |
-| Congress: independent votes, commit–reveal, consequences, credibility, escalation reports (FI-A06 through FI-A09, FI-A13 through FI-A16) | §9.2 through §9.10 | Nine bounded commit–reveal unit tests plus public-API framing/replay tests executed 2026-09-07; non-cryptographic comparison only. Twelve capped empirical reducer tests also passed in epoch3. Consequence lattice and credibility remain unimplemented | planned |
+| Congress: independent votes, commit–reveal, consequences, credibility, escalation reports (FI-A06 through FI-A09, FI-A13 through FI-A16) | §9.2 through §9.10 | Nine bounded commit–reveal unit tests plus public-API framing/replay tests executed 2026-09-07; the seals have been SHA-256 since 2026-12-28. Twelve capped empirical reducer tests also passed in epoch3. Consequence lattice and credibility remain unimplemented | planned |
 | Activation channel, sidecar-to-congress, certified margins (FI-A05, FI-I04, FI-I06) | §10 | `integer_probe_requests_refinement_at_margin`, `integer_probe_bound_matches_exhaustive_small_errors`; executed 2026-09-06 | planned |
 | Elicitation, signatures, honeypots, surprise (FI-A10 through FI-A12) | §12.6, §12.7 | a [honeypot campaign](docs/HONEYPOT_CAMPAIGN.md) for the small demonstration model, with its own judge, a test for recognisable rooms and a fitted monitor; signatures and surprise: none; packets FA-109 through FA-111 | in progress |
 | Rewind as containment (FI-A09, FI-A16, FI-I03) | §11.10 | Six bounded reset tests executed 2026-09-07: rights, spent units, epochs, dispatched/unknown effects, counter monotonicity and overflow. No host restore or persistent escalation | planned |
