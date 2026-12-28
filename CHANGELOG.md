@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-28 · An attacker hunts for the helper that counts most
+
+The first essay caps the vote of a good helper, because a helper with outsized influence is worth
+attacking. `helper_hunting` plays that attack: an attacker with 100 tries looks for the helper that counts
+most in 500 committees, and then aims at it. The weights, the caps and the vote are the real ones; the
+helpers and the attacker's tricks are made up. It compares caps, equal weights and an exchange of
+helpers, and tightens the caps step by step until the attacker does no better than luck.
+[The guide](docs/HELPER_HUNTING.md) says what is real in it, and the
+[operating rules](docs/OPERATIONS_AND_PRIVACY.md#when-an-attacker-can-tell-which-helper-counts-most) say
+what to do with the answer.
+
 ## 2026-12-28 · One command shows the record of every helper
 
 `supervise_publication helpers CONFIG` reads a recorded history and prints what each helper got right

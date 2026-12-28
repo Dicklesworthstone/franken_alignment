@@ -1,8 +1,9 @@
 //! Cap tightening after a helper-hunting alert (`FA-114`), governance state across a
 //! rewind (`FA-115`), multi-party congress (`FA-122`) and live canaries (`FA-124`).
 //!
-//! No attacker and no model runs here. The helper-hunting campaign and the H17 rewind
-//! comparison are experiments that have not been run (`registry/experiments.json`).
+//! No attacker and no model runs here. An attacker hunts for the helper that counts most
+//! in `examples/helper_hunting.rs`. The experiments H17 and H18 have not been run
+//! (`registry/experiments.json`).
 //! The founding ideas run together in `crates/fa-journal/tests/founding_slice.rs`.
 
 use std::collections::BTreeMap;

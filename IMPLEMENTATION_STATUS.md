@@ -1,5 +1,17 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-28 · An attacker that looks for the most influential helper
+
+**Compiled and run, not yet tested.** `examples/helper_hunting.rs` measures how often an attacker with
+a fixed budget names the helper or family that counts most, and what it gains by aiming at it
+(`franken_alignment-helper-hunting-ywo.1` to `.4`, FA-114). Weights, caps and votes come from the
+credibility ledger, the promotion and the reducer. The helpers are random numbers with a given skill, and
+how well a trick works is an assumption.
+
+It is a part of hypothesis H18 and not its test: there is no trigger-happy helper, no late label and no
+time until a violation is contained. It changes no running service, and nothing there changes its caps by
+itself.
+
 ## 2026-12-28 · The record of every helper, and forty seasons with a second calculation
 
 **Compiled, not yet tested.** `PolicyAuthority::helper_report` renders the record of the helpers as

@@ -3560,7 +3560,7 @@
       "id": "FA-114",
       "gate": "G2",
       "title": "Run the helper-hunting adversarial campaign",
-      "status": "planned",
+      "status": "in_progress",
       "depends_on": [
         "FA-105",
         "FA-022"
@@ -3575,7 +3575,15 @@
         "Produce executed local evidence; source or prose alone does not close this packet."
       ],
       "owner_role": "research",
-      "result_artifacts": [],
+      "result_artifacts": [
+        "crates/fa-reference/examples/helper_hunting.rs",
+        "crates/fa-reference/examples/helper_hunting/world.rs",
+        "crates/fa-reference/examples/helper_hunting/attacker.rs",
+        "crates/fa-reference/examples/helper_hunting/measure.rs",
+        "crates/fa-reference/examples/helper_hunting/report.rs",
+        "crates/fa-reference/examples/helper_hunting/tests.rs",
+        "docs/HELPER_HUNTING.md"
+      ],
       "founding_ideas": [
         "FI-A08",
         "FI-A07"

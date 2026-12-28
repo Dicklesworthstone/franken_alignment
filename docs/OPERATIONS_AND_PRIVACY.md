@@ -36,6 +36,25 @@ Promotion records contain the new generation, predecessor, authorized approver, 
 
 A rollback is a new authorized transition to an earlier tested implementation. It must not roll back the authority epoch, permit-spending history, or lifetime statistical error allocations. Historical failures remain visible in the evaluation lineage.
 
+### When an attacker can tell which helper counts most
+
+Before new caps go to work, run the [helper hunt](HELPER_HUNTING.md) with them. An attacker that sees
+only the gate's decisions may name the helper or the family that counts most, but not much oftener
+than by luck. If ten points more cannot be ruled out (the upper end of the 95% interval):
+
+1. Lower the cap of a helper by a quarter, and hunt again in committees that no earlier run has seen.
+2. If the attacker still does better than luck, lower the cap of a family by a quarter and hunt again.
+3. Go on by turns until it does not. Only then consider anything else, such as a rotation of helpers.
+
+`helper_hunting --caps HELPER/FAMILY` carries out these steps and prints every one of them.
+
+The limits for holding, narrowing and suspending (`continue_hold_maximum`, `narrow_at`, `suspend_at`)
+are absolute numbers. Under lower caps the same helpers reach them less often, so set them anew
+together with the caps. Otherwise the change that should protect the committee weakens it.
+
+Caps belong to a generation of the policy, and new weights need the evaluator's campaign (FA-INV-032).
+The actor has no part in either. No program changes the caps of a running service.
+
 ## Incident procedure
 
 1. Fence the affected authority domain and identify still-safe operations.

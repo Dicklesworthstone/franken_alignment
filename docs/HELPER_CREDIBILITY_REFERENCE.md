@@ -127,6 +127,8 @@ blocks the promotion for the whole committee.
 An earned weight does not count in full if a cap is in the way. First every weight is cut to the
 limit for one helper. If a family together still has more than the limit for one family, each of its
 helpers keeps the same share of that limit. Fractions are dropped, so the sum never exceeds it.
+[Helper hunting](HELPER_HUNTING.md) measures what such limits do against an attacker that looks for the
+helper that counts most.
 
 What is cut off goes to nobody. It is reported per family as `uncounted`:
 
