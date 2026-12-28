@@ -13,6 +13,7 @@ use crate::action::consequence::oversight::{
     sidecar::{MAX_SIDECAR_REFINEMENT_ROUNDS, SidecarRefinementOutcome},
 };
 use crate::reducer::MAX_VOTES;
+use crate::round::MIN_SALT_LEN;
 use crate::{Error, Snapshot};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -371,7 +372,7 @@ impl OversightBroker {
 }
 
 fn check_helpers(limits: HelperLimits, input: &CommitteeInput) -> Result<(), Error> {
-    if limits.members == 0 || limits.input_bytes == 0 || limits.salt_bytes == 0 {
+    if limits.members == 0 || limits.input_bytes == 0 || limits.salt_bytes < MIN_SALT_LEN {
         return Err(Error::InvalidInput);
     }
     if limits.members > MAX_VOTES

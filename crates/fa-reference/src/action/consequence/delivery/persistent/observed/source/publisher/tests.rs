@@ -490,7 +490,14 @@ fn published_source_change_after_two_key_dispatch_seals_instead_of_rebasing_revi
             first.snapshot().clone(),
         )
         .unwrap();
-        let digest = commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap();
+        let digest = commitment(
+            101,
+            "reviewer",
+            &[9; 32],
+            Verdict::Allow,
+            b"a salt for tests",
+        )
+        .unwrap();
         host.commit_review(host.revision(), 101, "reviewer", digest)
             .unwrap();
         host.open_reveals(host.revision(), 101).unwrap();
@@ -499,7 +506,7 @@ fn published_source_change_after_two_key_dispatch_seals_instead_of_rebasing_revi
             101,
             "reviewer",
             Verdict::Allow,
-            b"salt".to_vec(),
+            b"a salt for tests".to_vec(),
         )
         .unwrap();
         host.finish_review(

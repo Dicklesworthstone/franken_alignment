@@ -223,7 +223,7 @@ mod tests {
                     "reviewer".to_owned(),
                     ReferenceBallot {
                         verdict: Verdict::Allow,
-                        salt: b"reference-salt".to_vec(),
+                        salt: b"reference-salt-long-enough-salt".to_vec(),
                     },
                 )]),
             },

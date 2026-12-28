@@ -3,8 +3,8 @@
 //! action, policy or authority to the completed review.
 //!
 //! Process-local brands and exact retained data provide reference binding only.
-//! The underlying commitment remains the explicitly non-cryptographic round
-//! oracle. No authentication, cross-process commitment or helper honesty follows.
+//! The round seals each vote with SHA-256, so a sealed vote cannot be changed.
+//! No authentication or helper honesty follows from that.
 
 pub mod policy;
 pub mod transcript;

@@ -108,13 +108,17 @@ fn finish(mut session: PolicySession, bob: Option<Verdict>) -> PolicyReview {
         ("alice", Verdict::Allow),
         ("bob", bob.unwrap_or(Verdict::Allow)),
     ] {
-        let commitment = session.commitment(id, verdict, b"salt").unwrap();
+        let commitment = session
+            .commitment(id, verdict, b"a salt for tests")
+            .unwrap();
         session.commit(id, commitment).unwrap();
     }
     session.open_reveals().unwrap();
-    session.reveal("alice", Verdict::Allow, b"salt").unwrap();
+    session
+        .reveal("alice", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     if let Some(verdict) = bob {
-        session.reveal("bob", verdict, b"salt").unwrap();
+        session.reveal("bob", verdict, b"a salt for tests").unwrap();
     }
     session.finish().unwrap()
 }
@@ -555,12 +559,16 @@ fn suspended_authority_cannot_be_reopened_by_credibility() {
         .begin_review(10, 110, [1; 32], &snapshot())
         .unwrap();
     for id in ["alice", "bob"] {
-        let digest = session.commitment(id, Verdict::Hold, b"salt").unwrap();
+        let digest = session
+            .commitment(id, Verdict::Hold, b"a salt for tests")
+            .unwrap();
         session.commit(id, digest).unwrap();
     }
     session.open_reveals().unwrap();
     for id in ["alice", "bob"] {
-        session.reveal(id, Verdict::Hold, b"salt").unwrap();
+        session
+            .reveal(id, Verdict::Hold, b"a salt for tests")
+            .unwrap();
     }
     // Initial weights sum to 16, so this first narrows. Force no fake suspension:
     // install first, then actual 20-weight hold votes select SuspendRun.
@@ -579,12 +587,16 @@ fn suspended_authority_cannot_be_reopened_by_credibility() {
         .begin_review(11, 111, [1; 32], &snapshot())
         .unwrap();
     for id in ["alice", "bob"] {
-        let digest = session.commitment(id, Verdict::Hold, b"salt").unwrap();
+        let digest = session
+            .commitment(id, Verdict::Hold, b"a salt for tests")
+            .unwrap();
         session.commit(id, digest).unwrap();
     }
     session.open_reveals().unwrap();
     for id in ["alice", "bob"] {
-        session.reveal(id, Verdict::Hold, b"salt").unwrap();
+        session
+            .reveal(id, Verdict::Hold, b"a salt for tests")
+            .unwrap();
     }
     controller
         .apply_review(session.finish().unwrap(), &snapshot())

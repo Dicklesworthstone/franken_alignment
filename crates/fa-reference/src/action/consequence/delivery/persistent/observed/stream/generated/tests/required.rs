@@ -332,7 +332,7 @@ fn generated_message_required_bootstrap_has_independent_tag_and_keeps_legacy_byt
     let decoded = journal::decode(&profile(), host.store.identity(), &encoded).unwrap();
     assert!(matches!(decoded.first(), Some(Event::GeneratedStreamBootstrap(p)) if *p == stream()));
     let mut r = Reader::new(&encoded);
-    assert_eq!(r.take(8).unwrap(), b"FAOVR\0\0\x01");
+    assert_eq!(r.take(8).unwrap(), b"FAOVR\0\0\x02");
     r.bootstrap(&profile().delivery, host.store.identity())
         .unwrap();
     r.blob(2 * 1024 * 1024).unwrap();

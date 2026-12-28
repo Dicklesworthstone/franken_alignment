@@ -1,7 +1,7 @@
 //! Portable data for replaying the accepted events of a reference congress.
 //!
-//! This verifies the existing non-cryptographic commitment oracle and protocol
-//! ordering, not signatures, helper independence, honesty or salt entropy. A
+//! This verifies the seals and the order of the protocol, not signatures,
+//! helper independence, honesty or whether a salt was random. A
 //! caller must separately pin the expected session context. Invalid attempts
 //! are not accepted transcript events. Missing commits/reveals stay missing.
 
@@ -9,7 +9,8 @@ use crate::Error;
 use crate::reducer::{MAX_IDENTIFIER_BYTES, MAX_VOTES};
 use crate::round::{Digest, MAX_FIELD_LEN, Round, Verdict};
 
-pub const TRANSCRIPT_VERSION: u32 = 1;
+/// Version 1 held the 8-byte checksum that preceded the SHA-256 seal.
+pub const TRANSCRIPT_VERSION: u32 = 2;
 pub const MAX_TRANSCRIPT_BYTES: usize = 1_048_576;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,12 +108,13 @@ mod tests {
             members: vec!["alice".into(), "bob".into()],
             commits: vec![CommitRecord {
                 member: "alice".into(),
-                digest: commitment(17, "alice", &[3; 32], Verdict::Allow, b"salt").unwrap(),
+                digest: commitment(17, "alice", &[3; 32], Verdict::Allow, b"a salt for tests")
+                    .unwrap(),
             }],
             reveals: vec![RevealRecord {
                 member: "alice".into(),
                 verdict: Verdict::Allow,
-                salt: b"salt".to_vec(),
+                salt: b"a salt for tests".to_vec(),
             }],
         }
     }

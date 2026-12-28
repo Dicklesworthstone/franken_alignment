@@ -27,7 +27,8 @@ use crate::round::Round;
 use crate::{Error, Judgment, ReadWitness, Snapshot};
 use std::collections::BTreeMap;
 
-pub const DECISION_ARCHIVE_VERSION: u32 = 1;
+/// Version 1 held sealed votes as 8-byte checksums.
+pub const DECISION_ARCHIVE_VERSION: u32 = 2;
 
 /// Retain this before voting and independently of a later received archive.
 /// This contains only bounded reference data, no issuer brand or live rights.

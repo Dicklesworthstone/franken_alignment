@@ -322,7 +322,7 @@ pub(super) fn prepare_existing(
         snapshot(),
     )
     .unwrap();
-    let digest = commitment(round, "r", &[9; 32], Verdict::Allow, b"salt").unwrap();
+    let digest = commitment(round, "r", &[9; 32], Verdict::Allow, b"a salt for tests").unwrap();
     host.commit_review(host.revision(), round, "r", digest)
         .unwrap();
     host.open_reveals(host.revision(), round).unwrap();
@@ -331,7 +331,7 @@ pub(super) fn prepare_existing(
         round,
         "r",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), round, Some(&inputs), snapshot())

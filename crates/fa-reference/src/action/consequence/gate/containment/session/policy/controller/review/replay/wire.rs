@@ -1,4 +1,4 @@
-//! FA decision-reference wire profile v1. Big-endian fixed integers, explicit
+//! FA decision-reference wire profile v2. Big-endian fixed integers, explicit
 //! enum tags and length-framed UTF-8/bytes; no normalization or unknown fields.
 //! Decoding is bounded, exact-length and canonical. A decoded capsule is still
 //! unauthenticated data; verify it against the independently retained anchor.
@@ -58,6 +58,9 @@ impl DecisionArchive {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let mut input = Reader::new(bytes, ARCHIVE_MAGIC)?;
         let version = u32::try_from(input.number()?).map_err(|_| Error::InvalidInput)?;
+        if version == 1 {
+            return Err(Error::OldFormat);
+        }
         if version != DECISION_ARCHIVE_VERSION {
             return Err(Error::InvalidInput);
         }
@@ -333,7 +336,7 @@ impl Writer {
         self.length(transcript.commits.len());
         for entry in &transcript.commits {
             self.text(&entry.member);
-            self.number(entry.digest);
+            self.0.extend_from_slice(&entry.digest);
         }
         self.length(transcript.reveals.len());
         for entry in &transcript.reveals {
@@ -627,7 +630,7 @@ impl<'a> Reader<'a> {
             .map(|_| {
                 Ok(CommitRecord {
                     member: self.text()?,
-                    digest: self.number()?,
+                    digest: self.take(32)?.try_into().map_err(|_| Error::Incomplete)?,
                 })
             })
             .collect::<Result<_, Error>>()?;

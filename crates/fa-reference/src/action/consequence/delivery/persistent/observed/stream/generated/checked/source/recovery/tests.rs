@@ -568,7 +568,14 @@ fn unknown_message(root: &Directory) -> FileOversight {
         snapshot.clone(),
     )
     .unwrap();
-    let digest = commitment(100, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap();
+    let digest = commitment(
+        100,
+        "reviewer",
+        &[9; 32],
+        Verdict::Allow,
+        b"a salt for tests",
+    )
+    .unwrap();
     host.commit_review(host.revision(), 100, "reviewer", digest)
         .unwrap();
     host.open_reveals(host.revision(), 100).unwrap();
@@ -577,7 +584,7 @@ fn unknown_message(root: &Directory) -> FileOversight {
         100,
         "reviewer",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), 100, Some(&inputs), snapshot.clone())

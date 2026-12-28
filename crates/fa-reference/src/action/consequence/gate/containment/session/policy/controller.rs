@@ -677,11 +677,13 @@ mod tests {
 
     fn finish(mut session: PolicySession) -> PolicyReview {
         let commitment = session
-            .commitment("helper", Verdict::Allow, b"salt")
+            .commitment("helper", Verdict::Allow, b"a salt for tests")
             .unwrap();
         session.commit("helper", commitment).unwrap();
         session.open_reveals().unwrap();
-        session.reveal("helper", Verdict::Allow, b"salt").unwrap();
+        session
+            .reveal("helper", Verdict::Allow, b"a salt for tests")
+            .unwrap();
         session.finish().unwrap()
     }
 

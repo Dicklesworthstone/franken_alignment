@@ -240,12 +240,12 @@ fn review(owner: &mut OversightBroker, action: &FrozenAction, id: u64) -> Commit
         )
         .unwrap();
     let digest = session
-        .commitment("helper", Verdict::Allow, b"salt")
+        .commitment("helper", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("helper", digest, now).unwrap();
     session.open_reveals(now).unwrap();
     session
-        .reveal("helper", Verdict::Allow, b"salt", now)
+        .reveal("helper", Verdict::Allow, b"a salt for tests", now)
         .unwrap();
     owner
         .apply_review(session.finish(now).unwrap(), Some(&input), &snapshot())

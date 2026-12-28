@@ -339,12 +339,15 @@ mod tests {
         let mut review = CongressReview::new(policy, case, &root).unwrap();
         for (name, verdict) in ["a", "b"].into_iter().zip(verdicts) {
             review
-                .commit(name, commitment(case, name, &root, verdict, b"s").unwrap())
+                .commit(
+                    name,
+                    commitment(case, name, &root, verdict, b"a salt for tests").unwrap(),
+                )
                 .unwrap();
         }
         review.open_reveals().unwrap();
         for (name, verdict) in ["a", "b"].into_iter().zip(verdicts) {
-            review.reveal(name, verdict, b"s").unwrap();
+            review.reveal(name, verdict, b"a salt for tests").unwrap();
         }
         review
     }
