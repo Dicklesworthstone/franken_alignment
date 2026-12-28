@@ -51,7 +51,7 @@ export const RULES = { member_cap: 10, cohort_cap: 15, min_permit: 25, max_hold:
 export const VOTES = CHOICES.length ** MEMBERS.length;
 export const nth = (n: number): Choice[] => MEMBERS.map((_, i) => CHOICES[Math.floor(n / CHOICES.length ** i) % CHOICES.length]!);
 export const number = (choices: Choice[]) => choices.reduce((n, c, i) => n + CHOICES.indexOf(c) * CHOICES.length ** i, 0);
-const salted = (id: string) => ({ member: id, salt: `salt-${id}` });
+const salted = (id: string) => ({ member: id, salt: `the salt of ${id}` });
 /** `extra` is what somebody tries after the votes are open. */
 export const congress = (choices: Choice[], o: { broken?: boolean; extra?: object[] } = {}): Question => ({
   op: "congress",

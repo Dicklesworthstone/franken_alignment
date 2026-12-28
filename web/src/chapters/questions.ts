@@ -38,7 +38,7 @@ export const questions: Chapter = {
     [`${(lines / 1e6).toFixed(2)}M`, "lines of Rust"],
     [n(tests), "tests written"],
     [String(invariants.length), "rules, each with a check"],
-    [String(outside), "outside packages"],
+    [String(outside), "outside packages, all for SHA-256"],
   ],
   sections: [
     { id: "faq", eyebrow: "Answers", title: "The ones that *come up first*.", body: answered },

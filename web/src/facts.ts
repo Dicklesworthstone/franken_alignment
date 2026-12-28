@@ -70,7 +70,7 @@ must(layers.length === 9, "The tower changed.");
 /* ---------- The source ---------- */
 /** Packages in Cargo.lock that come from somewhere else. A workspace member has no `source`. */
 export const outside = [...text("Cargo.lock").matchAll(/^source = /gm)].length;
-must(outside === 0, "Cargo.lock names a third-party crate.");
+must(outside === 9, "The page says that nine packages come from outside, all for SHA-256.");
 must(/unsafe_code = "forbid"/.test(text("Cargo.toml")), "The workspace no longer forbids unsafe.");
 const git = (...args: string[]) => {
   const p = Bun.spawnSync(["git", ...args], { cwd: root, stderr: "inherit" });

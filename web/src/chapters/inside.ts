@@ -86,11 +86,11 @@ export const inside: Chapter = {
   label: "How it’s put together",
   hue: "#8fd0ff",
   title: "What the project *is made of*.",
-  thesis: `Two essays with ${ideas.length} ideas, a design in ${layers.length} layers, and the code. It’s written in Rust from the ground up and uses no package from outside, so you can read every line that decides something.`,
+  thesis: `Two essays with ${ideas.length} ideas, a design in ${layers.length} layers, and the code. It’s written in Rust from the ground up, so you can read every line that decides something. The only packages from outside are there for one thing: SHA-256, which seals the helpers’ votes.`,
   facts: [
     [short(lines), "lines of Rust"],
     [n(tests), "tests written"],
-    [String(outside), "outside packages"],
+    [String(outside), "outside packages, all for SHA-256"],
   ],
   sections: [
     tower,
