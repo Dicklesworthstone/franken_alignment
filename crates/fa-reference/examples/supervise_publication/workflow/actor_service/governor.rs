@@ -206,7 +206,7 @@ impl Service {
                 return;
             }
             // SO_PEERCRED is observed on THIS connection before any byte read.
-            if self.settings.governor.verify(&socket).is_err() {
+            if self.settings.governor.verify_or_end(&socket).is_err() {
                 return;
             }
             if !self.call(&mut calls) || socket.set_nonblocking(true).is_err() {

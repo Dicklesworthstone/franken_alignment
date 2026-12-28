@@ -105,7 +105,7 @@ impl FilePrecheckPeerSession {
         if self.connections == self.connection_limit {
             return Err(PeerRefusal::Capacity);
         }
-        let credentials = self.policy.verify(&socket).map_err(|error| {
+        let credentials = self.policy.verify_or_end(&socket).map_err(|error| {
             if error.kind() == io::ErrorKind::PermissionDenied {
                 PeerRefusal::CredentialsRejected
             } else {

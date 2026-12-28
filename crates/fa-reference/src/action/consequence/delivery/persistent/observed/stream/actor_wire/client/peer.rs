@@ -119,14 +119,14 @@ impl FilePeerClient {
         &self.profile
     }
 
-    /// Reuse PeerPolicy::verify on THIS socket before mode changes, protocol work
+    /// Reuse PeerPolicy::verify_or_end on THIS socket before mode changes, protocol work
     /// or moving the original client. An error drops only the candidate socket
     /// and returns the still-locked client. No auto-retry, DNS or path lookup.
     ///
     /// UID/GID-only policies admit every process with those credentials. Optional
     /// PID matches connection-time PID, not executable identity or an FD recipient.
     pub fn connect(self, socket: UnixStream) -> Result<FilePeerConnection, FilePeerConnectFailure> {
-        let credentials = match self.profile.policy.verify(&socket) {
+        let credentials = match self.profile.policy.verify_or_end(&socket) {
             Ok(credentials) => credentials,
             Err(error) => {
                 let refusal = if error.kind() == io::ErrorKind::PermissionDenied {

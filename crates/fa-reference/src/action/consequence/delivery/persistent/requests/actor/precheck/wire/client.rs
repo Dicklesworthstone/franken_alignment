@@ -200,7 +200,7 @@ impl<R> PrecheckPeerClient<R> {
         policy: PeerPolicy,
         build: impl FnOnce() -> Result<Exchange<R>, PrecheckClientError>,
     ) -> Result<Self, PrecheckClientError> {
-        let credentials = policy.verify(&socket).map_err(|error| {
+        let credentials = policy.verify_or_end(&socket).map_err(|error| {
             PrecheckClientError::Peer(if error.kind() == io::ErrorKind::PermissionDenied {
                 PeerRefusal::CredentialsRejected
             } else {

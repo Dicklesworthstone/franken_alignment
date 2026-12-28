@@ -19,6 +19,7 @@ use super::actor_wire::{
 use crate::Error;
 use std::fmt;
 use std::io;
+use std::net::Shutdown;
 use std::os::fd::{AsFd, BorrowedFd};
 use std::os::unix::net::UnixStream;
 
@@ -106,6 +107,16 @@ impl PeerPolicy {
             return Err(io::Error::from(io::ErrorKind::PermissionDenied));
         }
         Ok(observed)
+    }
+
+    /// For an owner that drops a refused socket: `verify`, and a refusal ends the
+    /// connection at once. Dropping it alone does not always do that. A child process
+    /// that is being started holds a copy of every socket until its program begins.
+    pub fn verify_or_end(self, socket: &UnixStream) -> io::Result<PeerCredentials> {
+        self.verify(socket).inspect_err(|_| {
+            // This fails if the other side has already ended it. The refusal stands.
+            let _ = socket.shutdown(Shutdown::Both);
+        })
     }
 }
 
@@ -247,7 +258,7 @@ impl<P: ActorRequestPort> PeerSession<P> {
         if self.connections == self.connection_limit {
             return Err(PeerRefusal::Capacity);
         }
-        let credentials = self.policy.verify(&socket).map_err(|error| {
+        let credentials = self.policy.verify_or_end(&socket).map_err(|error| {
             if error.kind() == io::ErrorKind::PermissionDenied {
                 PeerRefusal::CredentialsRejected
             } else {

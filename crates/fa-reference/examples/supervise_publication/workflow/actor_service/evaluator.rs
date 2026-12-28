@@ -208,7 +208,7 @@ impl Service {
                 .settings
                 .evaluator
                 .policy()
-                .and_then(|policy| policy.verify(&socket).map_err(debug))
+                .and_then(|policy| policy.verify_or_end(&socket).map_err(debug))
                 .is_err()
             {
                 return;

@@ -232,6 +232,8 @@ fn invalid_server_credentials_do_not_turn_a_framed_offer_into_a_decision() {
         }
     }
     let wrong = PeerPolicy::new(credentials.uid() ^ 1, credentials.gid(), None).unwrap();
+    // What a child process holds for a moment while it is being started.
+    let _copy = client.try_clone().unwrap();
     assert_eq!(
         VerifiedReviewerSocket::verify(client, wrong).unwrap_err(),
         ReviewerPeerError::Credentials(io::ErrorKind::PermissionDenied)

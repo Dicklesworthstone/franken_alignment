@@ -51,11 +51,11 @@ impl fmt::Debug for VerifiedReviewerSocket {
 }
 impl VerifiedReviewerSocket {
     /// Checks SO_PEERCRED on this socket before parsing input, allocating an
-    /// evidence offer or writing anything. Rejection drops only this socket.
+    /// evidence offer or writing anything. Rejection ends only this connection.
     /// Root has no exception; UID AND effective GID and any specified PID match.
     pub fn verify(stream: UnixStream, policy: PeerPolicy) -> Result<Self, ReviewerPeerError> {
         let peer = policy
-            .verify(&stream)
+            .verify_or_end(&stream)
             .map_err(|error| ReviewerPeerError::Credentials(error.kind()))?;
         stream
             .set_nonblocking(true)

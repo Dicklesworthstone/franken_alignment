@@ -162,7 +162,7 @@ pub(super) fn serve_selected(
                     return Err("evaluator candidate quota exhausted".into());
                 }
                 attempted += 1;
-                match policy.verify(&stream) {
+                match policy.verify_or_end(&stream) {
                     Ok(credentials) => {
                         eprintln!(
                             "Verified native evaluator peer: uid={}, gid={}, pid={}",

@@ -293,6 +293,22 @@ fn exhausted_connection_quota_is_not_a_fresh_session() {
 }
 
 #[test]
+fn a_refused_actor_is_cut_off_at_once_although_a_copy_of_its_socket_is_open() {
+    let (port, _supervisor, _) = fixture::fixture(IntakeLimits::default());
+    let c = credentials();
+    let wrong = PeerPolicy::new(c.uid() ^ 1, c.gid(), None).unwrap();
+    let mut session = session(ActorWire::new(port), wrong, 1);
+    let (server, client) = UnixStream::pair().unwrap();
+    let _copy = server.try_clone().unwrap();
+    assert_eq!(
+        session.attach(server),
+        Err(PeerRefusal::CredentialsRejected)
+    );
+    client.set_nonblocking(true).unwrap();
+    assert_eq!(std::io::Read::read(&mut &client, &mut [0]).unwrap(), 0);
+}
+
+#[test]
 fn client_can_check_its_server_without_trusting_a_claimed_id() {
     let (server, client) = UnixStream::pair().unwrap();
     assert_eq!(policy().verify(&client).unwrap(), credentials());
