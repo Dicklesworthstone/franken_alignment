@@ -382,7 +382,7 @@ impl Accounts {
         let mut found = BTreeMap::new();
         for line in self.users.lines() {
             let fields: Vec<&str> = line.split(':').collect();
-            let [name, _, user, group, ..] = fields[..] else {
+            let &[name, _, user, group, ..] = fields.as_slice() else {
                 continue;
             };
             if user.parse::<u32>() == Ok(uid) {
@@ -394,7 +394,7 @@ impl Accounts {
         }
         for line in self.groups.lines() {
             let fields: Vec<&str> = line.split(':').collect();
-            let [name, _, group, members] = fields[..] else {
+            let &[name, _, group, members] = fields.as_slice() else {
                 continue;
             };
             if let Ok(group) = group.parse::<u32>()
@@ -415,7 +415,7 @@ impl Accounts {
         let found = self.groups_of(uid);
         match found
             .iter()
-            .find(|(group, _)| **group != gid && !said.contains(group))
+            .find(|(group, _)| **group != gid && !said.contains(*group))
         {
             None => Ok(()),
             Some((group, name)) => Err(format!(

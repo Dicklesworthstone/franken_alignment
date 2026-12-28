@@ -504,7 +504,7 @@ fn early_finish_preserves_session_and_success_needs_both_reveals() {
         .reveal(
             "alice",
             Verdict::Allow,
-            b"alice-long-enough-salt",
+            b"the test salt of alice",
             ElapsedTick(3),
         )
         .unwrap();
@@ -516,7 +516,7 @@ fn early_finish_preserves_session_and_success_needs_both_reveals() {
         session.reveal(
             "bob",
             Verdict::Allow,
-            b"bob-long-enough-salt",
+            b"the test salt of bob",
             ElapsedTick(2)
         ),
         Err(Error::Stale)
@@ -525,7 +525,7 @@ fn early_finish_preserves_session_and_success_needs_both_reveals() {
         .reveal(
             "bob",
             Verdict::Allow,
-            b"bob-long-enough-salt",
+            b"the test salt of bob",
             ElapsedTick(4),
         )
         .unwrap();
