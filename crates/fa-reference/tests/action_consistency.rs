@@ -269,10 +269,14 @@ fn completed(
             &snapshot(),
         )
         .unwrap();
-    let vote = session.commitment("helper", verdict, b"salt").unwrap();
+    let vote = session
+        .commitment("helper", verdict, b"a salt for tests")
+        .unwrap();
     session.commit("helper", vote, now).unwrap();
     session.open_reveals(now).unwrap();
-    session.reveal("helper", verdict, b"salt", now).unwrap();
+    session
+        .reveal("helper", verdict, b"a salt for tests", now)
+        .unwrap();
     session.finish(now).unwrap()
 }
 fn approve(broker: &mut OversightBroker, id: u64, round: u64, input: &CommitteeInput) {

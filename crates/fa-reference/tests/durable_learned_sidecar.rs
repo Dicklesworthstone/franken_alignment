@@ -278,12 +278,18 @@ fn ballot(h: &mut Host, id: u64, round: u64, verdict: Verdict) {
         h.revision(),
         round,
         "reviewer",
-        commitment(round, "reviewer", &[9; 32], verdict, b"salt").unwrap(),
+        commitment(round, "reviewer", &[9; 32], verdict, b"a salt for tests").unwrap(),
     )
     .unwrap();
     h.open_reveals(h.revision(), round).unwrap();
-    h.reveal_review(h.revision(), round, "reviewer", verdict, b"salt".to_vec())
-        .unwrap();
+    h.reveal_review(
+        h.revision(),
+        round,
+        "reviewer",
+        verdict,
+        b"a salt for tests".to_vec(),
+    )
+    .unwrap();
 }
 fn keys(
     h: &mut Host,

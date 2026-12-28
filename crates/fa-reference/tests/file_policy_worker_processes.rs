@@ -55,7 +55,12 @@ fn policy_update_worker_entry() {
                 announced = true;
             }
             if release.try_exists().unwrap() {
-                worker.respond(Verdict::Allow, member.as_bytes()).unwrap();
+                worker
+                    .respond(
+                        Verdict::Allow,
+                        format!("the test salt of {member}").as_bytes(),
+                    )
+                    .unwrap();
             }
         }
         if worker.phase() == ClientPhase::ReplySent {

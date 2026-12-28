@@ -674,7 +674,7 @@ fn cancellation_preserves_first_archive_and_partial_second_model_work_and_all_ro
     for round in [101, 102, 103] {
         assert_eq!(
             case.host
-                .commit_review(case.host.revision(), round, "alpha", 0)
+                .commit_review(case.host.revision(), round, "alpha", [0; 32])
                 .err(),
             Some(JournalError::Contract(Error::WrongState))
         );

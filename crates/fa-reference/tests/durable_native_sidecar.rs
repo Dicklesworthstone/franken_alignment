@@ -494,7 +494,7 @@ fn actual_native_roster_yields_between_tokens_and_needs_both_original_publicatio
     );
     assert_eq!(
         case.host
-            .commit_review(case.host.revision(), 101, "alpha", 0)
+            .commit_review(case.host.revision(), 101, "alpha", [0; 32])
             .err(),
         Some(JournalError::Contract(Error::WrongState))
     );
@@ -741,7 +741,7 @@ fn cancellation_and_source_change_preserve_partial_model_work_and_stop_the_owned
         assert_eq!(case.host.revision(), revision);
         assert_eq!(
             case.host
-                .commit_review(case.host.revision(), 101, "alpha", 0)
+                .commit_review(case.host.revision(), 101, "alpha", [0; 32])
                 .err(),
             Some(JournalError::Contract(Error::WrongState))
         );

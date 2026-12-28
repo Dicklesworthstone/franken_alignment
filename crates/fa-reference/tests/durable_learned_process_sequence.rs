@@ -866,7 +866,7 @@ fn post_launch_clock_panic_returns_real_children_and_preserves_consumed_round() 
                         "reviewer",
                         &[9; 32],
                         Verdict::Allow,
-                        b"manual"
+                        b"manual-long-enough-salt"
                     )
                     .unwrap()
                 )

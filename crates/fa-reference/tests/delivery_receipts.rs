@@ -127,11 +127,13 @@ fn dispatch(broker: &mut DeliveryBroker, id: u64, target: ResolvedTarget) -> Dis
         .unwrap();
     let mut session = broker.begin_review(id, id, [1; 32], &snapshot()).unwrap();
     let commitment = session
-        .commitment("helper", Verdict::Allow, b"salt")
+        .commitment("helper", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("helper", commitment).unwrap();
     session.open_reveals().unwrap();
-    session.reveal("helper", Verdict::Allow, b"salt").unwrap();
+    session
+        .reveal("helper", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     broker
         .apply_review(session.finish().unwrap(), &snapshot())
         .unwrap();

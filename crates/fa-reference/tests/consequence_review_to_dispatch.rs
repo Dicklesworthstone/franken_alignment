@@ -78,13 +78,17 @@ fn round(id: u64, reveal_bob: bool) -> Round {
     round.add_member("alice").unwrap();
     round.add_member("bob").unwrap();
     for member in ["alice", "bob"] {
-        let digest = commitment(id, member, &[7; 32], Verdict::Allow, b"salt").unwrap();
+        let digest = commitment(id, member, &[7; 32], Verdict::Allow, b"a salt for tests").unwrap();
         round.commit(member, digest).unwrap();
     }
     round.open_reveals().unwrap();
-    round.reveal("alice", Verdict::Allow, b"salt").unwrap();
+    round
+        .reveal("alice", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     if reveal_bob {
-        round.reveal("bob", Verdict::Allow, b"salt").unwrap();
+        round
+            .reveal("bob", Verdict::Allow, b"a salt for tests")
+            .unwrap();
     }
     round
 }
@@ -140,7 +144,9 @@ fn late_reveal_requires_new_round_instead_of_rewriting_an_applied_hold() {
         gate.authorize(1, &judgment, &snapshot).unwrap_err(),
         Error::WrongState
     );
-    frozen.reveal("bob", Verdict::Allow, b"salt").unwrap();
+    frozen
+        .reveal("bob", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     let evaluation = evaluate_round(&frozen, &policy(), false, false).unwrap();
     let request = evaluation.into_request(1, 1, action.clone(), None);
     assert_eq!(gate.apply_review(request), Err(Error::Duplicate));

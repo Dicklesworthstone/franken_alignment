@@ -36,7 +36,7 @@ fn review(requirements: Requirements) -> CongressReview {
 
 fn commit_votes(review: &mut CongressReview, alice: Verdict, bob: Verdict) {
     for (id, verdict) in [("alice", alice), ("bob", bob)] {
-        let digest = commitment(7, id, b"frozen-view", verdict, b"salt").unwrap();
+        let digest = commitment(7, id, b"frozen-view", verdict, b"a salt for tests").unwrap();
         review.commit(id, digest).unwrap();
     }
     review.open_reveals().unwrap();
@@ -45,8 +45,8 @@ fn commit_votes(review: &mut CongressReview, alice: Verdict, bob: Verdict) {
 fn complete(requirements: Requirements, alice: Verdict, bob: Verdict) -> CongressReview {
     let mut review = review(requirements);
     commit_votes(&mut review, alice, bob);
-    review.reveal("alice", alice, b"salt").unwrap();
-    review.reveal("bob", bob, b"salt").unwrap();
+    review.reveal("alice", alice, b"a salt for tests").unwrap();
+    review.reveal("bob", bob, b"a salt for tests").unwrap();
     review
 }
 
@@ -71,14 +71,18 @@ fn missing_reveals_and_explicit_abstentions_are_not_affirmative_votes() {
         Ok(ReviewDecision::Hold(HoldReason::IndependentPhaseOpen))
     );
     commit_votes(&mut review, Verdict::Allow, Verdict::Allow);
-    review.reveal("alice", Verdict::Allow, b"salt").unwrap();
+    review
+        .reveal("alice", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     assert_eq!(
         review.evaluate(ExactStatus::Clear),
         Ok(ReviewDecision::Hold(HoldReason::MissingReveals(vec![
             "bob".to_owned()
         ])))
     );
-    review.reveal("bob", Verdict::Allow, b"salt").unwrap();
+    review
+        .reveal("bob", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     assert!(matches!(
         review.evaluate(ExactStatus::Clear),
         Ok(ReviewDecision::Ready(_))
@@ -149,11 +153,11 @@ fn invalid_or_unregistered_reveals_cannot_change_a_completed_decision() {
     let mut review = complete(requirements(), Verdict::Allow, Verdict::Allow);
     let before = review.clone();
     assert_eq!(
-        review.reveal("alice", Verdict::Deny, b"salt"),
+        review.reveal("alice", Verdict::Deny, b"a salt for tests"),
         Err(Error::Binding)
     );
     assert_eq!(
-        review.reveal("mallory", Verdict::Allow, b"salt"),
+        review.reveal("mallory", Verdict::Allow, b"a salt for tests"),
         Err(Error::Missing)
     );
     assert_eq!(review, before);

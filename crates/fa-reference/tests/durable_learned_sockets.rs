@@ -383,8 +383,14 @@ fn external_original_client_drives_durable_sidecar_two_keys_and_publication() {
             h.revision(),
             101,
             "reviewer",
-            fa_reference::round::commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"other")
-                .unwrap()
+            fa_reference::round::commitment(
+                101,
+                "reviewer",
+                &[9; 32],
+                Verdict::Allow,
+                b"other-long-enough-salt"
+            )
+            .unwrap()
         )
         .is_err()
     );

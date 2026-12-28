@@ -117,13 +117,23 @@ fn setup() -> (ConsequenceAuthority, FrozenAction) {
 fn complete(mut session: ReviewSession, verdict: Verdict) -> BoundReview {
     for member in ["alice", "bob"] {
         let commitment = session
-            .commitment(member, verdict, member.as_bytes())
+            .commitment(
+                member,
+                verdict,
+                format!("the test salt of {member}").as_bytes(),
+            )
             .unwrap();
         session.commit(member, commitment).unwrap();
     }
     session.open_reveals().unwrap();
     for member in ["alice", "bob"] {
-        session.reveal(member, verdict, member.as_bytes()).unwrap();
+        session
+            .reveal(
+                member,
+                verdict,
+                format!("the test salt of {member}").as_bytes(),
+            )
+            .unwrap();
     }
     session.finish().unwrap()
 }
@@ -178,7 +188,7 @@ fn commitments_cannot_cross_actions_policies_evidence_or_restriction_contexts() 
     for change in 0..5 {
         let original = ReviewSession::begin(&gate, spec(1, 10)).unwrap();
         let commitment = original
-            .commitment("alice", Verdict::Allow, b"salt")
+            .commitment("alice", Verdict::Allow, b"a salt for tests")
             .unwrap();
         let mut changed = spec(1, 10);
         match change {
@@ -190,10 +200,14 @@ fn commitments_cannot_cross_actions_policies_evidence_or_restriction_contexts() 
         }
         let mut other = ReviewSession::begin(&gate, changed).unwrap();
         assert_eq!(other.commit("alice", commitment), Err(Error::Binding));
-        let valid = other.commitment("alice", Verdict::Allow, b"salt").unwrap();
+        let valid = other
+            .commitment("alice", Verdict::Allow, b"a salt for tests")
+            .unwrap();
         other.commit("alice", valid).unwrap();
         other.open_reveals().unwrap();
-        other.reveal("alice", Verdict::Allow, b"salt").unwrap();
+        other
+            .reveal("alice", Verdict::Allow, b"a salt for tests")
+            .unwrap();
         let result = other.finish().unwrap();
         assert_eq!(result.missing(), &["bob".to_owned()]);
         assert_ne!(result.decision().consequence, Consequence::Continue);
@@ -206,21 +220,31 @@ fn commitments_cannot_cross_actions_policies_evidence_or_restriction_contexts() 
 fn wrong_member_and_bad_reveal_leave_the_valid_commitment_usable() {
     let (mut gate, _) = setup();
     let mut session = ReviewSession::begin(&gate, spec(1, 10)).unwrap();
-    let alice = session.commitment("alice", Verdict::Allow, b"a").unwrap();
+    let alice = session
+        .commitment("alice", Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
     assert_eq!(session.commit("bob", alice), Err(Error::Binding));
-    let alice = session.commitment("alice", Verdict::Allow, b"a").unwrap();
-    let bob = session.commitment("bob", Verdict::Allow, b"b").unwrap();
+    let alice = session
+        .commitment("alice", Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
+    let bob = session
+        .commitment("bob", Verdict::Allow, b"b-long-enough-salt")
+        .unwrap();
     session.commit("alice", alice).unwrap();
     session.commit("bob", bob).unwrap();
     session.open_reveals().unwrap();
     assert_eq!(
-        session.reveal("alice", Verdict::Deny, b"a"),
+        session.reveal("alice", Verdict::Deny, b"a-long-enough-salt"),
         Err(Error::Binding)
     );
-    session.reveal("alice", Verdict::Allow, b"a").unwrap();
-    session.reveal("bob", Verdict::Allow, b"b").unwrap();
+    session
+        .reveal("alice", Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
+    session
+        .reveal("bob", Verdict::Allow, b"b-long-enough-salt")
+        .unwrap();
     assert_eq!(
-        session.reveal("alice", Verdict::Allow, b"a"),
+        session.reveal("alice", Verdict::Allow, b"a-long-enough-salt"),
         Err(Error::Duplicate)
     );
     session.finish().unwrap().apply(&mut gate).unwrap();
@@ -231,10 +255,14 @@ fn wrong_member_and_bad_reveal_leave_the_valid_commitment_usable() {
 fn missing_reveal_holds_and_only_a_new_complete_round_releases() {
     let (mut gate, action) = setup();
     let mut session = ReviewSession::begin(&gate, spec(1, 10)).unwrap();
-    let alice = session.commitment("alice", Verdict::Allow, b"a").unwrap();
+    let alice = session
+        .commitment("alice", Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
     session.commit("alice", alice).unwrap();
     session.open_reveals().unwrap();
-    session.reveal("alice", Verdict::Allow, b"a").unwrap();
+    session
+        .reveal("alice", Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
     let review = session.finish().unwrap();
     assert_eq!(review.missing(), &["bob".to_owned()]);
     assert!(review.abstained().is_empty());

@@ -327,7 +327,14 @@ fn original_policy_application_refusal_is_not_erased_or_promoted_during_recovery
         h.revision(),
         101,
         "reviewer",
-        commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap(),
+        commitment(
+            101,
+            "reviewer",
+            &[9; 32],
+            Verdict::Allow,
+            b"a salt for tests",
+        )
+        .unwrap(),
     )
     .unwrap();
     h.open_reveals(h.revision(), 101).unwrap();
@@ -336,7 +343,7 @@ fn original_policy_application_refusal_is_not_erased_or_promoted_during_recovery
         101,
         "reviewer",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     let changed = Snapshot {

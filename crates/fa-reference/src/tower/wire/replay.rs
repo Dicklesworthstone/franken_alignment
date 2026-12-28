@@ -13,7 +13,7 @@ use crate::action::consequence::experiment::{
 use crate::action::consequence::gate::containment::session::policy::controller::ReplayedDecision;
 use crate::action::consequence::gate::containment::session::policy::{Evaluation, Truth};
 use crate::action::{Purpose, ResolvedTarget, Scope};
-use crate::event_journal::{ReferenceDigestHasher, rule_tag};
+use crate::event_journal::{RecordHasher, rule_tag};
 use crate::observation_algebra::Knowledge;
 use crate::reducer::{Outcome, Reduction};
 use crate::tower::replay::{
@@ -23,8 +23,7 @@ use crate::tower::{TowerRehearsalOutcome, TowerReplayPlan};
 use crate::typestate_cx::PurposeTag;
 
 const REPLAY_SUMMARY_MAX_BYTES: usize = 1_048_576;
-const REPLAY_SUMMARY_DOMAIN: &[u8] =
-    b"fa.tower.replay.observed-policy-experiment.reference-checksum.v1\0";
+const REPLAY_SUMMARY_DOMAIN: &[u8] = b"fa.tower.replay.observed-policy-experiment.summary.v2";
 
 struct SourceControlSequence;
 impl KnowledgeKind for SourceControlSequence {
@@ -41,9 +40,9 @@ impl KnowledgeKind for ReplayPlanPayload {
     const NAME: &'static str = "ReplayPlanMetadata";
 }
 
-/// Deterministic reference checksum of the complete structured report, before
-/// the request's smaller response limit is applied. This is not a cryptographic
-/// authentication primitive or an independent-verification receipt.
+/// SHA-256 digest of the complete structured report, before the request's smaller
+/// response limit is applied. It has no key, so it authenticates nobody, and it is not
+/// an independent-verification receipt.
 pub(crate) fn replay_summary_digest(
     outcome: &TowerRehearsalOutcome,
 ) -> Result<[u8; 32], TowerEncodingError> {
@@ -51,10 +50,8 @@ pub(crate) fn replay_summary_digest(
         max_bytes: REPLAY_SUMMARY_MAX_BYTES,
     };
     let body = encoder.replay_outcome(outcome)?;
-    let mut hasher = ReferenceDigestHasher::new();
-    hasher.update(REPLAY_SUMMARY_DOMAIN);
-    hasher.update(&(body.len() as u64).to_be_bytes());
-    hasher.update(body.as_bytes());
+    let mut hasher = RecordHasher::new(REPLAY_SUMMARY_DOMAIN);
+    hasher.field(body.as_bytes());
     Ok(hasher.finalize())
 }
 

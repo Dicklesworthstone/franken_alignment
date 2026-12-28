@@ -246,13 +246,15 @@ fn session(broker: &mut OversightBroker, id: u64, round: u64) -> ObservedSession
         .unwrap()
 }
 fn finish(mut session: ObservedSession, verdict: Verdict) -> ObservedReview {
-    let commitment = session.commitment("helper", verdict, b"salt").unwrap();
+    let commitment = session
+        .commitment("helper", verdict, b"a salt for tests")
+        .unwrap();
     session
         .commit("helper", commitment, ElapsedTick(1))
         .unwrap();
     session.open_reveals(ElapsedTick(1)).unwrap();
     session
-        .reveal("helper", verdict, b"salt", ElapsedTick(1))
+        .reveal("helper", verdict, b"a salt for tests", ElapsedTick(1))
         .unwrap();
     session.finish(ElapsedTick(1)).unwrap()
 }

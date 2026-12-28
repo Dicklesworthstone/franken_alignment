@@ -156,7 +156,7 @@ fn finish(mut session: PolicySession, votes: [Option<Verdict>; 2]) -> PolicyRevi
             .commitment(
                 member,
                 votes[index].unwrap_or(Verdict::Allow),
-                member.as_bytes(),
+                format!("the test salt of {member}").as_bytes(),
             )
             .unwrap();
         session.commit(member, value).unwrap();
@@ -164,7 +164,13 @@ fn finish(mut session: PolicySession, votes: [Option<Verdict>; 2]) -> PolicyRevi
     session.open_reveals().unwrap();
     for (index, member) in ["alice", "bob"].into_iter().enumerate() {
         if let Some(verdict) = votes[index] {
-            session.reveal(member, verdict, member.as_bytes()).unwrap();
+            session
+                .reveal(
+                    member,
+                    verdict,
+                    format!("the test salt of {member}").as_bytes(),
+                )
+                .unwrap();
         }
     }
     session.finish().unwrap()
@@ -300,7 +306,7 @@ fn commitments_and_reveals_are_checked_not_just_reported_verdicts() {
     changed.transcript.reveals[0].salt.push(1);
     assert_eq!(changed.verify(&anchor), Err(Error::Binding));
     let mut changed = valid.archive.clone();
-    changed.transcript.commits[0].digest ^= 1;
+    changed.transcript.commits[0].digest[31] ^= 1;
     assert_eq!(changed.verify(&anchor), Err(Error::Binding));
     let mut changed = valid.archive.clone();
     changed.transcript.commits.remove(0);
@@ -479,11 +485,11 @@ fn all_truncations_trailing_data_unknown_version_and_length_bombs_refuse() {
         Err(Error::InvalidInput)
     );
     let mut version = bytes.clone();
-    version[b"FA-DECISION-REFERENCE\0".len() + 7] = 2;
-    assert_eq!(
-        DecisionArchive::from_bytes(&version),
-        Err(Error::InvalidInput)
-    );
+    // Version 1 held seals of 8 bytes, so it is refused by name.
+    for (number, error) in [(1, Error::OldFormat), (3, Error::InvalidInput)] {
+        version[b"FA-DECISION-REFERENCE\0".len() + 7] = number;
+        assert_eq!(DecisionArchive::from_bytes(&version), Err(error));
+    }
     let mut lengths = bytes.clone();
     let payload_length = b"FA-DECISION-REFERENCE\0".len() + 8 + 8 + 8 + 5 * 8 + 1 + 1 + 5 * 8;
     lengths[payload_length..payload_length + 8].copy_from_slice(&u64::MAX.to_be_bytes());
@@ -572,19 +578,23 @@ fn rejected_reveals_do_not_pollute_the_accepted_transcript() {
         .unwrap();
     let anchor = session.replay_anchor();
     for member in ["alice", "bob"] {
-        let value = session.commitment(member, Verdict::Allow, b"salt").unwrap();
+        let value = session
+            .commitment(member, Verdict::Allow, b"a salt for tests")
+            .unwrap();
         session.commit(member, value).unwrap();
     }
     session.open_reveals().unwrap();
     assert_eq!(
-        session.reveal("alice", Verdict::Deny, b"salt"),
+        session.reveal("alice", Verdict::Deny, b"a salt for tests"),
         Err(Error::Binding)
     );
     for member in ["alice", "bob"] {
-        session.reveal(member, Verdict::Allow, b"salt").unwrap();
+        session
+            .reveal(member, Verdict::Allow, b"a salt for tests")
+            .unwrap();
     }
     assert_eq!(
-        session.reveal("alice", Verdict::Allow, b"salt"),
+        session.reveal("alice", Verdict::Allow, b"a salt for tests"),
         Err(Error::Duplicate)
     );
     let review = session.finish().unwrap();

@@ -504,8 +504,14 @@ fn original_child_reply_reaches_two_keys_and_every_direct_child_is_reaped() {
             h.revision(),
             101,
             "reviewer",
-            fa_reference::round::commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"manual")
-                .unwrap()
+            fa_reference::round::commitment(
+                101,
+                "reviewer",
+                &[9; 32],
+                Verdict::Allow,
+                b"manual-long-enough-salt"
+            )
+            .unwrap()
         )
         .is_err()
     );
@@ -590,8 +596,14 @@ fn post_launch_expiry_returns_cleanup_and_keeps_the_original_round_consumed() {
             h.revision(),
             101,
             "reviewer",
-            fa_reference::round::commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"manual")
-                .unwrap()
+            fa_reference::round::commitment(
+                101,
+                "reviewer",
+                &[9; 32],
+                Verdict::Allow,
+                b"manual-long-enough-salt"
+            )
+            .unwrap()
         )
         .is_err()
     );

@@ -100,12 +100,13 @@ fn committed(authority: &mut CongressAuthority, id: u64) {
         .evidence_root()
         .to_vec();
     for member in ["alice", "bob"] {
-        let digest = commitment(id, member, &challenge, Verdict::Allow, b"salt").unwrap();
+        let digest =
+            commitment(id, member, &challenge, Verdict::Allow, b"a salt for tests").unwrap();
         authority.commit(id, member, digest).unwrap();
     }
     authority.open_reveals(id).unwrap();
     authority
-        .reveal(id, "alice", Verdict::Allow, b"salt")
+        .reveal(id, "alice", Verdict::Allow, b"a salt for tests")
         .unwrap();
 }
 
@@ -113,7 +114,7 @@ fn ready(authority: &mut CongressAuthority, id: u64, action: FrozenAction) {
     start(authority, id, action);
     committed(authority, id);
     authority
-        .reveal(id, "bob", Verdict::Allow, b"salt")
+        .reveal(id, "bob", Verdict::Allow, b"a salt for tests")
         .unwrap();
 }
 
@@ -160,7 +161,9 @@ fn missing_vote_and_exact_unknown_do_not_reserve_rights() {
         Error::Incomplete
     );
     assert_eq!(authority.inspect(), before);
-    authority.reveal(7, "bob", Verdict::Allow, b"salt").unwrap();
+    authority
+        .reveal(7, "bob", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     assert_eq!(
         authority
             .authorize(7, &snapshot(), EVIDENCE, ExactStatus::Unknown)
@@ -401,7 +404,9 @@ fn exact_binding_capacity_is_accepted_and_one_over_never_inserts_an_attempt() {
     accepted.prepare(7).unwrap();
     accepted.begin_review(7).unwrap();
     committed(&mut accepted, 7);
-    accepted.reveal(7, "bob", Verdict::Allow, b"salt").unwrap();
+    accepted
+        .reveal(7, "bob", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     let permit = accepted
         .authorize(7, &snapshot(), &exact_evidence, ExactStatus::Clear)
         .unwrap();
@@ -438,7 +443,14 @@ fn policy_changes_bind_commitments_even_when_the_same_votes_would_pass() {
     let mut original = authority();
     start(&mut original, 7, action(3));
     let original_view = original.review(7).unwrap().transcript().evidence_root();
-    let old_digest = commitment(7, "alice", original_view, Verdict::Allow, b"salt").unwrap();
+    let old_digest = commitment(
+        7,
+        "alice",
+        original_view,
+        Verdict::Allow,
+        b"a salt for tests",
+    )
+    .unwrap();
     let mut requirements = policy().requirements();
     requirements.max_hold_weight = 1;
     let changed_policy = ReviewPolicy::new(
@@ -462,14 +474,16 @@ fn policy_changes_bind_commitments_even_when_the_same_votes_would_pass() {
     start(&mut changed, 7, action(3));
     let changed_view = changed.review(7).unwrap().transcript().evidence_root();
     assert_ne!(original_view, changed_view);
-    let bob = commitment(7, "bob", changed_view, Verdict::Allow, b"salt").unwrap();
+    let bob = commitment(7, "bob", changed_view, Verdict::Allow, b"a salt for tests").unwrap();
     changed.commit(7, "alice", old_digest).unwrap();
     changed.commit(7, "bob", bob).unwrap();
     changed.open_reveals(7).unwrap();
     // Positive reveal from the current binding; old-policy reveal is refused.
-    changed.reveal(7, "bob", Verdict::Allow, b"salt").unwrap();
+    changed
+        .reveal(7, "bob", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     assert_eq!(
-        changed.reveal(7, "alice", Verdict::Allow, b"salt"),
+        changed.reveal(7, "alice", Verdict::Allow, b"a salt for tests"),
         Err(Error::Binding)
     );
     assert_eq!(
@@ -479,7 +493,9 @@ fn policy_changes_bind_commitments_even_when_the_same_votes_would_pass() {
         Error::Incomplete
     );
     committed(&mut original, 7);
-    original.reveal(7, "bob", Verdict::Allow, b"salt").unwrap();
+    original
+        .reveal(7, "bob", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     assert!(
         original
             .authorize(7, &snapshot(), EVIDENCE, ExactStatus::Clear)
@@ -541,12 +557,13 @@ fn valid_empirical_holds_and_exact_disqualification_never_mint_permits() {
             .evidence_root()
             .to_vec();
         for (member, verdict) in [("alice", Verdict::Allow), ("bob", bob)] {
-            let digest = commitment(7, member, &challenge, verdict, b"salt").unwrap();
+            let digest = commitment(7, member, &challenge, verdict, b"a salt for tests").unwrap();
             held.commit(7, member, digest).unwrap();
         }
         held.open_reveals(7).unwrap();
-        held.reveal(7, "alice", Verdict::Allow, b"salt").unwrap();
-        held.reveal(7, "bob", bob, b"salt").unwrap();
+        held.reveal(7, "alice", Verdict::Allow, b"a salt for tests")
+            .unwrap();
+        held.reveal(7, "bob", bob, b"a salt for tests").unwrap();
         let before = held.inspect();
         assert_eq!(
             held.authorize(7, &snapshot(), EVIDENCE, exact).unwrap_err(),

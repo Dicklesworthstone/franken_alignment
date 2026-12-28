@@ -278,7 +278,7 @@ fn worker_round_cannot_mix_manual_votes_or_reissue_ports_after_drop() {
     let revision = host.revision();
     for after_drop in [false, true] {
         assert_eq!(
-            host.commit_review(host.revision(), 101, "alpha", 0)
+            host.commit_review(host.revision(), 101, "alpha", [0; 32])
                 .unwrap_err(),
             JournalError::Contract(Error::WrongState)
         );
@@ -304,7 +304,7 @@ fn worker_round_cannot_mix_manual_votes_or_reissue_ports_after_drop() {
     drop(pool);
     drop(clients);
     assert_eq!(
-        host.commit_review(host.revision(), 101, "alpha", 0)
+        host.commit_review(host.revision(), 101, "alpha", [0; 32])
             .unwrap_err(),
         JournalError::Contract(Error::WrongState)
     );
@@ -471,7 +471,7 @@ fn foreign_owner_cannot_drive_a_pool_and_reopening_never_recovers_a_live_worker_
         .unwrap();
     assert!(
         restored
-            .commit_review(restored.revision(), 101, "alpha", 0)
+            .commit_review(restored.revision(), 101, "alpha", [0; 32])
             .is_err()
     );
     let (_, new_input) = prepare(&mut restored, 2, b"fresh");

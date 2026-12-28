@@ -271,7 +271,7 @@ fn partial_spawn_returns_the_started_child_owner_and_does_not_enable_manual_vote
     assert!(children.statuses()["alpha"].stop_requested);
     reap_children(children);
     assert_eq!(
-        host.commit_review(host.revision(), 101, "alpha", 0)
+        host.commit_review(host.revision(), 101, "alpha", [0; 32])
             .unwrap_err(),
         JournalError::Contract(Error::WrongState)
     );
@@ -350,7 +350,7 @@ fn post_spawn_storage_failure_keeps_cleanup_ownership_and_recovers_no_review_per
         .unwrap();
     assert!(
         recovered
-            .commit_review(recovered.revision(), 101, "alpha", 0)
+            .commit_review(recovered.revision(), 101, "alpha", [0; 32])
             .is_err()
     );
     assert_eq!(recovered.inspect().executions, 0);

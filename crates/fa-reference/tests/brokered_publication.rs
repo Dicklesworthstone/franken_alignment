@@ -299,12 +299,12 @@ impl Fixture {
             )
             .unwrap();
         let commitment = review
-            .commitment("helper", Verdict::Allow, b"salt")
+            .commitment("helper", Verdict::Allow, b"a salt for tests")
             .unwrap();
         review.commit("helper", commitment, now).unwrap();
         review.open_reveals(now).unwrap();
         review
-            .reveal("helper", Verdict::Allow, b"salt", now)
+            .reveal("helper", Verdict::Allow, b"a salt for tests", now)
             .unwrap();
         self.broker
             .apply_review(review.finish(now).unwrap(), Some(&inputs), &snapshot())

@@ -117,13 +117,17 @@ fn finish(mut session: PolicySession, bob: Option<Verdict>) -> PolicyReview {
         ("alice", Verdict::Allow),
         ("bob", bob.unwrap_or(Verdict::Allow)),
     ] {
-        let commitment = session.commitment(id, verdict, b"salt").unwrap();
+        let commitment = session
+            .commitment(id, verdict, b"a salt for tests")
+            .unwrap();
         session.commit(id, commitment).unwrap();
     }
     session.open_reveals().unwrap();
-    session.reveal("alice", Verdict::Allow, b"salt").unwrap();
+    session
+        .reveal("alice", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     if let Some(verdict) = bob {
-        session.reveal("bob", verdict, b"salt").unwrap();
+        session.reveal("bob", verdict, b"a salt for tests").unwrap();
     }
     session.finish().unwrap()
 }
