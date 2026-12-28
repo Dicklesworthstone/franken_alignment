@@ -70,6 +70,7 @@ fn package_names(document: &json::Json) -> BTreeSet<String> {
 fn real_cargo_metadata_reports_the_complete_workspace_without_implying_admission() {
     let root = workspace_root();
 
+    super::fetch_packages(&root).expect("the approved packages are in Cargo's local store");
     let bytes = collect_metadata(&root, COLLECTION_TARGET)
         .expect("real Cargo metadata must collect the current locked offline workspace");
     let document = json::parse(&bytes, json::Limits::default())
@@ -79,18 +80,26 @@ fn real_cargo_metadata_reports_the_complete_workspace_without_implying_admission
         .and_then(json::Json::as_array)
         .expect("cargo metadata must provide a packages array");
 
-    assert_eq!(
-        packages.len(),
-        3,
-        "collection must expose every actual package, including unadmitted local source"
-    );
+    assert_eq!(packages.len(), 12, "each package appears once");
     assert_eq!(
         package_names(&document),
-        BTreeSet::from([
-            "fa-journal".to_owned(),
-            "fa-reference".to_owned(),
-            "xtask".to_owned(),
-        ]),
+        BTreeSet::from(
+            [
+                "block-buffer",
+                "cfg-if",
+                "cpufeatures",
+                "crypto-common",
+                "digest",
+                "fa-journal",
+                "fa-reference",
+                "hybrid-array",
+                "libc",
+                "sha2",
+                "typenum",
+                "xtask",
+            ]
+            .map(str::to_owned)
+        ),
         "a collector must not hide the journal to make the admission inventory appear closed"
     );
 
@@ -119,7 +128,7 @@ fn real_cargo_metadata_reports_the_complete_workspace_without_implying_admission
     );
 
     // Collection is observation, not permission. An independently frozen
-    // two-package profile must still refuse this actual three-package graph.
+    // two-package profile must still refuse this actual graph.
     let closed = super::admission::parse_policy(include_bytes!(
         "../tests/fixtures/admission/policy-closed-inventory.json"
     ))

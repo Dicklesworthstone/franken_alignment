@@ -200,6 +200,10 @@ impl Manifest {
     pub fn digest(&self, relative: &str) -> Option<&str> {
         self.entries.get(relative).map(String::as_str)
     }
+
+    pub(crate) fn files(&self) -> impl Iterator<Item = &str> {
+        self.entries.keys().map(String::as_str)
+    }
 }
 
 /// One operator hashing tool. Private: callers never choose or inspect it.

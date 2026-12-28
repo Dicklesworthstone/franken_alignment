@@ -1,19 +1,20 @@
-//! Strict contract for the closed two-package FA-053 admission inventory.
+//! Strict contract for the closed FA-053 admission inventory.
 //!
-//! This is deliberately not an external-admission path. It binds the two
-//! reviewed local rows to the policy's source-snapshot descriptor and refuses
-//! any permissive external-admission state.
+//! It binds the reviewed local rows to the policy's source-snapshot descriptor,
+//! and the rows of approved packages from outside to the approved lockfile.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::external_rows;
 use crate::json::Json;
+use crate::os_reach::Reach;
 
 const SNAPSHOT_ID: &str = "initial-reviewed-workspace";
 const SNAPSHOT_SCHEMA: &str = "fa.source_snapshot/1";
 const SNAPSHOT_PATH: &str = "registry/source_snapshot.json";
 const SOURCE_URL: &str = "https://github.com/Dicklesworthstone/franken_alignment.git";
 const IDENTITY_SCOPE: &str = "reviewed_snapshot_bytes";
-const CONSTITUTION: &str = "docs/DEPENDENCY_CONSTITUTION.md";
+pub(crate) const CONSTITUTION: &str = "docs/DEPENDENCY_CONSTITUTION.md";
 const TARGETS: [&str; 2] = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"];
 
 const LOCAL_ROWS: [(&str, &str); 3] = [
@@ -56,12 +57,12 @@ pub struct SnapshotBinding {
 /// Validate the fixed initial local-admission contract.
 ///
 /// The returned binding identifies an operator-reviewed manifest. It does not
-/// authenticate the snapshot file or approve any external package; the caller
-/// must separately verify the manifest bytes against the workspace.
+/// authenticate the snapshot file; the caller must separately verify the
+/// manifest bytes against the workspace.
 pub fn check(document: &Json) -> Result<SnapshotBinding, String> {
     let root = object(document, "$")?;
     exact_text(root, "schema_version", "fa.dependencies/0.3", "$")?;
-    exact_empty_array(root, "external_exceptions", "$")?;
+    external_rows::check_exceptions(root)?;
     exact_empty_array(root, "foundation_admissions", "$")?;
     exact_text(root, "transitive_feature_audits", "pending", "$")?;
     let admission = object(field(root, "admission", "$")?, "$.admission")?;
@@ -133,7 +134,7 @@ fn snapshot_binding(admission: &BTreeMap<String, Json>) -> Result<SnapshotBindin
         field(descriptor, "sha256", path)?,
         &format!("{path}.sha256"),
     )?;
-    if !lower_sha256(sha256) {
+    if !lower_hex(sha256, 64) {
         return Err(format!(
             "{path}.sha256 must be exactly 64 lowercase hexadecimal digits"
         ));
@@ -147,26 +148,11 @@ fn snapshot_binding(admission: &BTreeMap<String, Json>) -> Result<SnapshotBindin
 fn check_external(admission: &BTreeMap<String, Json>) -> Result<(), String> {
     let path = "$.admission.external_admission";
     let external = object(field(admission, "external_admission", "$.admission")?, path)?;
-    exact_bool(external, "supported", false, path)?;
-    exact_bool(external, "approved", false, path)?;
-    exact_bool(external, "external_rows_must_remain_empty", true, path)?;
+    let rows = external_rows::parse_rows(field(admission, "external_rows", "$.admission")?)?;
+    external_rows::check_against_lock(&rows, crate::APPROVED_LOCK)?;
 
-    let rows = array(
-        field(admission, "external_rows", "$.admission")?,
-        "$.admission.external_rows",
-    )?;
-    if !rows.is_empty() {
-        return Err(format!(
-            "$.admission.external_rows has {} row(s); external admission remains impossible",
-            rows.len()
-        ));
-    }
-
-    let required_path = format!("{path}.required_fields_when_implemented");
-    let required = object(
-        field(external, "required_fields_when_implemented", path)?,
-        &required_path,
-    )?;
+    let required_path = format!("{path}.required_fields");
+    let required = object(field(external, "required_fields", path)?, &required_path)?;
     exact_string_set(required, "identity", &IDENTITY_FIELDS, &required_path)?;
     exact_string_set(required, "scope", &SCOPE_FIELDS, &required_path)?;
     exact_string_set(required, "closure", &CLOSURE_FIELDS, &required_path)?;
@@ -275,8 +261,13 @@ fn check_local_row(
     for name in BUILD_FIELDS {
         let field_path = format!("{build_path}.{name}");
         let values = array(field(build, name, &build_path)?, &field_path)?;
-        if pkg_name == "fa-journal" && name == "dependencies" {
-            exact_string_set(build, "dependencies", &["fa-reference"], &build_path)?;
+        let dependency = match pkg_name {
+            "fa-journal" => Some("fa-reference"),
+            "fa-reference" => Some("sha2"),
+            _ => None,
+        };
+        if let ("dependencies", Some(dependency)) = (name, dependency) {
+            exact_string_set(build, "dependencies", &[dependency], &build_path)?;
         } else if !values.is_empty() {
             return Err(format!(
                 "{field_path} must be an empty array in the closed inventory"
@@ -303,8 +294,9 @@ fn check_runtime(
             "dynamic_loading",
             "downloaded_artifacts",
             "operator_tools",
-            "filesystem",
-            "test_filesystem",
+            "changes_files",
+            "opens_sockets",
+            "starts_programs",
             "trust_boundary",
         ],
     )?;
@@ -313,12 +305,11 @@ fn check_runtime(
     exact_bool(runtime, "dynamic_loading", false, path)?;
     exact_string_set(runtime, "downloaded_artifacts", &[], path)?;
 
-    match package {
+    let folder = match package {
         "fa-journal" | "fa-reference" => {
             exact_string_set(runtime, "operator_tools", &[], path)?;
-            exact_text(runtime, "filesystem", "in_memory_only", path)?;
-            exact_text(runtime, "test_filesystem", "in_memory_only", path)?;
             exact_string_set(runtime, "trust_boundary", &["std", "os", "toolchain"], path)?;
+            format!("crates/{package}/")
         }
         "xtask" => {
             exact_string_set(
@@ -327,31 +318,29 @@ fn check_runtime(
                 &["cargo", "rustc", "sha256sum", "shasum"],
                 path,
             )?;
-            exact_text(
-                runtime,
-                "filesystem",
-                "read_workspace_and_run_operator_tools",
-                path,
-            )?;
-            exact_text(
-                runtime,
-                "test_filesystem",
-                "owned_temporary_sandboxes",
-                path,
-            )?;
             exact_string_set(
                 runtime,
                 "trust_boundary",
                 &["std", "os", "toolchain", "operator_tools"],
                 path,
             )?;
+            "xtask/".to_owned()
         }
         _ => return Err(format!("{path} belongs to unsupported package `{package}`")),
+    };
+    // `os_reach` compares these lists with the code.
+    for reach in Reach::ALL {
+        let list = format!("{path}.{}", reach.field());
+        for file in string_set(runtime, reach.field(), &list)? {
+            if !file.starts_with(&folder) {
+                return Err(format!("{list} names `{file}`, which is not in {folder}"));
+            }
+        }
     }
     Ok(())
 }
 
-fn field<'a>(
+pub(crate) fn field<'a>(
     object: &'a BTreeMap<String, Json>,
     name: &str,
     path: &str,
@@ -361,25 +350,28 @@ fn field<'a>(
         .ok_or_else(|| format!("{path}.{name} is required"))
 }
 
-fn object<'a>(value: &'a Json, path: &str) -> Result<&'a BTreeMap<String, Json>, String> {
+pub(crate) fn object<'a>(
+    value: &'a Json,
+    path: &str,
+) -> Result<&'a BTreeMap<String, Json>, String> {
     value
         .as_object()
         .ok_or_else(|| format!("{path} must be an object, found {}", value.kind()))
 }
 
-fn array<'a>(value: &'a Json, path: &str) -> Result<&'a [Json], String> {
+pub(crate) fn array<'a>(value: &'a Json, path: &str) -> Result<&'a [Json], String> {
     value
         .as_array()
         .ok_or_else(|| format!("{path} must be an array, found {}", value.kind()))
 }
 
-fn text<'a>(value: &'a Json, path: &str) -> Result<&'a str, String> {
+pub(crate) fn text<'a>(value: &'a Json, path: &str) -> Result<&'a str, String> {
     value
         .as_str()
         .ok_or_else(|| format!("{path} must be a string, found {}", value.kind()))
 }
 
-fn nonblank<'a>(value: &'a Json, path: &str) -> Result<&'a str, String> {
+pub(crate) fn nonblank<'a>(value: &'a Json, path: &str) -> Result<&'a str, String> {
     let value = text(value, path)?;
     if value.trim().is_empty() {
         return Err(format!("{path} must not be blank"));
@@ -387,7 +379,7 @@ fn nonblank<'a>(value: &'a Json, path: &str) -> Result<&'a str, String> {
     Ok(value)
 }
 
-fn exact_text(
+pub(crate) fn exact_text(
     object: &BTreeMap<String, Json>,
     name: &str,
     expected: &str,
@@ -419,7 +411,7 @@ fn exact_bool(
     }
 }
 
-fn exact_keys(
+pub(crate) fn exact_keys(
     object: &BTreeMap<String, Json>,
     path: &str,
     expected: &[&str],
@@ -452,7 +444,7 @@ fn exact_empty_array(
     Ok(())
 }
 
-fn string_set(
+pub(crate) fn string_set(
     object: &BTreeMap<String, Json>,
     name: &str,
     path: &str,
@@ -485,8 +477,8 @@ fn exact_string_set(
     Ok(())
 }
 
-fn lower_sha256(value: &str) -> bool {
-    value.len() == 64
+pub(crate) fn lower_hex(value: &str, digits: usize) -> bool {
+    value.len() == digits
         && value
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
@@ -674,25 +666,35 @@ mod tests {
     }
 
     #[test]
-    fn permissive_external_flags_and_nonempty_rows_refuse() {
-        for flag in ["supported", "approved"] {
-            let mut permissive = policy();
-            let external = admission_mut(&mut permissive)
-                .get_mut("external_admission")
-                .expect("external policy exists");
-            object_mut(external).insert(flag.to_string(), Json::Bool(true));
-            assert_refusal(&permissive, flag);
-        }
-
-        let mut no_empty_rule = policy();
-        let external = admission_mut(&mut no_empty_rule)
-            .get_mut("external_admission")
-            .expect("external policy exists");
-        object_mut(external).insert(
-            "external_rows_must_remain_empty".to_string(),
-            Json::Bool(false),
+    fn outside_rows_that_differ_from_the_lockfile_refuse() {
+        let edited = |change: fn(&mut Vec<Json>)| {
+            let mut edited = policy();
+            match admission_mut(&mut edited)
+                .get_mut("external_rows")
+                .expect("external rows exist")
+            {
+                Json::Array(rows) => change(rows),
+                _ => panic!("external rows must be an array"),
+            }
+            edited
+        };
+        assert_refusal(
+            &edited(|rows| {
+                rows.retain(|row| row.get("name").and_then(Json::as_str) != Some("sha2"))
+            }),
+            // Without `sha2` nothing needs the other rows, so the first of them is named.
+            "neither approved by the owner nor needed",
         );
-        assert_refusal(&no_empty_rule, "external_rows_must_remain_empty");
+        assert_refusal(
+            &edited(|rows| {
+                let sha2 = rows
+                    .iter_mut()
+                    .find(|row| row.get("name").and_then(Json::as_str) == Some("sha2"))
+                    .expect("the approved package");
+                object_mut(sha2).insert("checksum".to_string(), Json::String("0".repeat(64)));
+            }),
+            "differ on `sha2`",
+        );
 
         let mut row = policy();
         match admission_mut(&mut row)
@@ -712,7 +714,7 @@ mod tests {
             .get_mut("external_admission")
             .expect("external policy exists");
         let required = object_mut(external)
-            .get_mut("required_fields_when_implemented")
+            .get_mut("required_fields")
             .expect("future requirements exist");
         match object_mut(required)
             .get_mut("closure")
@@ -747,7 +749,7 @@ mod tests {
             .get_mut("external_admission")
             .expect("external policy exists");
         let required = object_mut(external)
-            .get_mut("required_fields_when_implemented")
+            .get_mut("required_fields")
             .expect("future requirements exist");
         match object_mut(required)
             .get_mut("identity")
@@ -763,7 +765,7 @@ mod tests {
             .get_mut("external_admission")
             .expect("external policy exists");
         let required = object_mut(external)
-            .get_mut("required_fields_when_implemented")
+            .get_mut("required_fields")
             .expect("future requirements exist");
         object_mut(required).insert("scope".to_string(), Json::Bool(false));
         assert_refusal(&malformed, "scope");

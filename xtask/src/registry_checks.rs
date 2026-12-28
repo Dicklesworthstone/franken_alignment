@@ -881,9 +881,11 @@ fn declares_test(source: &str, name: &str) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum RustToken<'a> {
+pub(crate) enum RustToken<'a> {
     Word(&'a str),
     Punctuation(char),
+    /// What is between the quotes of a plain string.
+    Text(&'a str),
 }
 
 #[derive(Clone, Copy)]
@@ -1192,6 +1194,12 @@ fn rust_identifier(value: &str) -> bool {
 }
 
 fn rust_tokens(source: &str) -> Vec<RustToken<'_>> {
+    let mut tokens = rust_tokens_with_text(source);
+    tokens.retain(|token| !matches!(token, RustToken::Text(_)));
+    tokens
+}
+
+pub(crate) fn rust_tokens_with_text(source: &str) -> Vec<RustToken<'_>> {
     let bytes = source.as_bytes();
     let mut tokens = Vec::new();
     let mut index = 0;
@@ -1208,7 +1216,10 @@ fn rust_tokens(source: &str) -> Vec<RustToken<'_>> {
         } else if let Some(next) = raw_string_end(bytes, index) {
             index = next;
         } else if bytes[index] == b'"' {
-            index = skip_quoted(bytes, index, b'"');
+            let end = skip_quoted(bytes, index, b'"');
+            let text = source.get(index + 1..end - 1).unwrap_or_default();
+            tokens.push(RustToken::Text(text));
+            index = end;
         } else if bytes[index] == b'\'' {
             if let Some(next) = char_literal_end(source, index) {
                 index = next;

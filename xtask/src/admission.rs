@@ -12,14 +12,12 @@
 //!   `registry/dependency_policy.json`, and decides admission for the **closed
 //!   initial inventory**: exactly the local path packages the policy names, for
 //!   exactly one declared target profile, with exactly the feature set that
-//!   profile freezes.
-//! * **No external package is admissible by this checker at all.** Cargo
-//!   metadata cannot establish a checksum, a build-script effect, or what bytes
-//!   a loader would fetch at run time, so there is no boolean, policy row, or
-//!   attestation field here that can turn an external package into an admitted
-//!   one. Admitting a foundation requires the full source/feature/runtime
-//!   inspection that FA-053 defers; until that exists the honest answer is
-//!   refusal, not a disabled acceptance path.
+//!   profile freezes, and the packages from outside that a complete row of
+//!   `external_rows` approves for that target.
+//! * Cargo metadata cannot establish a checksum, a build-script effect, or what
+//!   bytes a loader would fetch at run time. Those facts are in the row, written
+//!   by the person who reviewed the package, and the checksum is compared with
+//!   the lockfile (`external_rows.rs`). A package without such a row refuses.
 //! * Absence is never evidence. A missing array, a missing field, a malformed
 //!   entry, an unresolvable id, or a graph that is not an exact bijection is a
 //!   refusal, never an empty set that passes.
@@ -30,6 +28,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Component, Path};
 
+use crate::external_rows::{self, ExternalRow};
 use crate::json::{Json, Limits, parse};
 
 /// The phase a finding was produced in.
@@ -190,10 +189,43 @@ pub struct Policy {
     pub schema: String,
     /// Admitted local path packages.
     pub local: Vec<LocalRow>,
+    /// Approved packages from outside the workspace.
+    pub external: Vec<ExternalRow>,
     /// Frozen per-target profiles.
     pub profiles: Vec<TargetProfile>,
     /// Structural rules.
     pub rules: Rules,
+}
+
+impl Policy {
+    /// The packages `name` may depend on for `target`, by name. The evaluator compares full
+    /// identities; this serves the more specific diagnostics.
+    fn dependencies(&self, name: &str, target: &str) -> Option<&BTreeSet<String>> {
+        match self.local.iter().find(|row| row.name == name) {
+            Some(row) => Some(&row.dependencies),
+            None => self
+                .external
+                .iter()
+                .find(|row| row.name == name)
+                .and_then(|row| row.scopes.get(target))
+                .map(|scope| &scope.dependencies),
+        }
+    }
+
+    /// The row that approves exactly this package from outside for `target`.
+    fn external_row(
+        &self,
+        name: &str,
+        version: &str,
+        source: &str,
+        target: &str,
+    ) -> Option<&ExternalRow> {
+        self.external.iter().find(|row| {
+            (row.name.as_str(), row.version.as_str(), row.source.as_str())
+                == (name, version, source)
+                && row.scopes.contains_key(target)
+        })
+    }
 }
 
 /// The result of one admission run.
@@ -254,11 +286,16 @@ impl Report {
         if self.findings.is_empty() {
             let _ = writeln!(
                 out,
-                "PASS admission_closed_inventory[{}]: exact local package set, exact resolve \
-                 bijection, no external source, build script, proc macro, native link, build or \
-                 target-scoped dependency, and the frozen feature set. Not a runtime or \
+                "PASS admission_closed_inventory[{}]: exactly the {} local and {} approved outside \
+                 packages, exact resolve bijection, features and edges, no unapproved build \
+                 script, and no proc macro, native link or build dependency. Not a runtime or \
                  downloaded-artifact closure claim.",
-                self.target
+                self.target,
+                self.inventory.iter().filter(|facts| facts.is_local).count(),
+                self.inventory
+                    .iter()
+                    .filter(|facts| !facts.is_local)
+                    .count()
             );
         } else {
             for finding in &self.findings {
@@ -466,25 +503,12 @@ pub fn parse_policy(bytes: &[u8]) -> Result<Policy, String> {
         ));
     }
 
-    // An external row cannot be honored by this checker at all, so a policy
-    // that carries one is refused rather than silently ignored.
-    match admission.get("external_rows") {
-        None => return Err("$.admission.external_rows must be present and empty".to_string()),
-        Some(value) => {
-            let rows = value
-                .as_array()
-                .ok_or_else(|| "$.admission.external_rows is not an array".to_string())?;
-            if !rows.is_empty() {
-                return Err(format!(
-                    "$.admission.external_rows has {} row(s); this checker admits no external \
-                     package under any row, because Cargo metadata cannot establish a checksum, \
-                     a build-script effect, or a downloaded-artifact closure. Remove the rows or \
-                     implement the full source/feature/runtime inspection first.",
-                    rows.len()
-                ));
-            }
-        }
-    }
+    // An incomplete or undecided row refuses the whole policy. It is never skipped.
+    let external = external_rows::parse_rows(
+        admission
+            .get("external_rows")
+            .ok_or("$.admission.external_rows must be present")?,
+    )?;
 
     let rules_value = admission.get("rules").ok_or_else(|| {
         "$.admission.rules is absent; structural rules must be explicit".to_string()
@@ -760,6 +784,25 @@ pub fn parse_policy(bytes: &[u8]) -> Result<Policy, String> {
         });
     }
 
+    for row in &external {
+        for target in row.scopes.keys().filter(|t| !seen_targets.contains(*t)) {
+            findings.push(Finding::new(
+                Phase::Policy,
+                "external_row_without_target_profile",
+                format!("$.admission.external_rows `{}`", row.name),
+                format!("the row approves `{target}`, for which there is no target profile"),
+            ));
+        }
+        if local.iter().any(|own| own.name == row.name) {
+            findings.push(Finding::new(
+                Phase::Policy,
+                "external_row_has_a_local_name",
+                format!("$.admission.external_rows `{}`", row.name),
+                "a package from outside may not have the name of a local one",
+            ));
+        }
+    }
+
     if !findings.is_empty() {
         let rendered: Vec<String> = findings
             .iter()
@@ -782,6 +825,7 @@ pub fn parse_policy(bytes: &[u8]) -> Result<Policy, String> {
     Ok(Policy {
         schema: schema.to_string(),
         local,
+        external,
         profiles,
         rules: Rules { metadata_version },
     })
@@ -843,9 +887,9 @@ fn relative_manifest(manifest_path: &str, workspace_root: &str) -> Result<String
 //
 // This is a general, pure decision procedure over reviewed rows and observed
 // packages. It has no knowledge that this repository's inventory happens to be
-// closed, and no knowledge that external packages are currently forbidden:
+// closed, and no knowledge of which external packages a person approved:
 // those are properties of the policy wrapper (`parse_policy`), which sits
-// outside and admits no external row. Keeping the two apart is what lets the
+// outside. Keeping the two apart is what lets the
 // algorithm be exercised on both sides of a decision without anything being
 // admitted here.
 // ---------------------------------------------------------------------------
@@ -1514,33 +1558,66 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
         });
     };
 
-    // Project the reviewed rows into the evaluator's general form. Only local
-    // rows exist, because `parse_policy` refuses every external row; the
-    // evaluator itself imposes no such restriction.
+    // Project the reviewed rows into the evaluator's general form, local rows
+    // and approved packages from outside alike.
     //
     // Per-target feature sets stay with the frozen profile rather than being
     // duplicated into the scope, so there remains one source of truth for them.
-    let mut reviewed_rows = Vec::with_capacity(policy.local.len());
-    for row in &policy.local {
-        let mut admitted_edges = BTreeSet::new();
-        for dep_name in &row.dependencies {
-            let Some(dest_row) = policy.local.iter().find(|r| &r.name == dep_name) else {
-                return Err(format!(
-                    "dependency policy admits edge from `{}` to `{dep_name}`, which has no local row",
-                    row.name
-                ));
-            };
-            admitted_edges.insert(EdgeId {
-                to: PackageId {
-                    source: SourceId::WorkspacePath {
-                        manifest_path: dest_row.manifest_path.clone(),
+    let external_id = |row: &ExternalRow| PackageId {
+        source: SourceId::Exact(row.source.clone()),
+        name: row.name.clone(),
+        version: row.version.clone(),
+    };
+    let edges_to = |from: &str, names: &BTreeSet<String>| -> Result<BTreeSet<EdgeId>, String> {
+        names
+            .iter()
+            .map(|name| {
+                let to = match policy.local.iter().find(|row| &row.name == name) {
+                    Some(row) => PackageId {
+                        source: SourceId::WorkspacePath {
+                            manifest_path: row.manifest_path.clone(),
+                        },
+                        name: row.name.clone(),
+                        version: row.version.clone(),
                     },
-                    name: dest_row.name.clone(),
-                    version: dest_row.version.clone(),
+                    None => policy
+                        .external
+                        .iter()
+                        .find(|row| &row.name == name)
+                        .map(external_id)
+                        .ok_or_else(|| {
+                            format!(
+                                "dependency policy admits edge from `{from}` to `{name}`, which \
+                                 has no row"
+                            )
+                        })?,
+                };
+                Ok(EdgeId {
+                    to,
+                    kind: DepKind::Normal,
+                })
+            })
+            .collect()
+    };
+    let mut reviewed_rows = Vec::with_capacity(policy.local.len() + policy.external.len());
+    for row in &policy.external {
+        let mut scopes = BTreeMap::new();
+        for (triple, scope) in &row.scopes {
+            scopes.insert(
+                triple.clone(),
+                TargetScope {
+                    features: scope.features.clone(),
+                    edges: edges_to(&row.name, &scope.dependencies)?,
                 },
-                kind: DepKind::Normal,
-            });
+            );
         }
+        reviewed_rows.push(ReviewedRow {
+            id: external_id(row),
+            scopes,
+        });
+    }
+    for row in &policy.local {
+        let admitted_edges = edges_to(&row.name, &row.dependencies)?;
         // Real per-target scope. The frozen profile must actually declare a
         // feature set for this package on this triple: `parse_policy` enforces
         // that for a loaded policy, but a `Policy` built by hand must not be
@@ -1712,12 +1789,14 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
                                             )
                                         });
 
-                                let admitted_deps_for_node = id
-                                    .and_then(|node_id| pkg_id_to_name.get(node_id))
-                                    .and_then(|pkg_name| {
-                                        policy.local.iter().find(|r| r.name == *pkg_name)
-                                    })
-                                    .map(|r| &r.dependencies);
+                                let node_name = id.and_then(|node_id| pkg_id_to_name.get(node_id));
+                                let admitted_deps_for_node =
+                                    node_name.and_then(|name| policy.dependencies(name, target));
+                                // A package from outside may name a dependency for some targets
+                                // only. Cargo resolved the edge for this one.
+                                let may_name_a_target = node_name.is_some_and(|name| {
+                                    policy.external.iter().any(|row| row.name == *name)
+                                });
 
                                 if let Some(dependencies) = dependencies
                                     && !dependencies.is_empty()
@@ -1771,9 +1850,12 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
                                                                     e.get("kind")
                                                                         .is_some_and(Json::is_null)
                                                                         && e.get("target")
-                                                                            .is_some_and(
-                                                                                Json::is_null,
-                                                                            )
+                                                                            .is_some_and(|t| {
+                                                                                t.is_null()
+                                                                                    || may_name_a_target
+                                                                                        && t.as_str()
+                                                                                            .is_some()
+                                                                            })
                                                                 })
                                                             })
                                                     });
@@ -1836,6 +1918,7 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
     };
 
     let mut package_ids: BTreeSet<String> = BTreeSet::new();
+    let mut approved_ids: BTreeSet<String> = BTreeSet::new();
     let mut matched_rows: BTreeSet<String> = BTreeSet::new();
 
     for (index, package) in packages.iter().enumerate() {
@@ -1861,11 +1944,17 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
         let source = req_null_or_string(package, "source", Phase::Source, &path, &mut findings);
         let links = req_null_or_string(package, "links", Phase::Build, &path, &mut findings);
 
-        let admitted_deps_for_pkg = name
-            .and_then(|pkg_name| policy.local.iter().find(|r| r.name == pkg_name))
-            .map(|r| &r.dependencies);
+        let admitted_deps_for_pkg = name.and_then(|pkg_name| policy.dependencies(pkg_name, target));
+        let approved = match (name, version, &source) {
+            (Some(name), Some(version), Some(Some(source))) => {
+                policy.external_row(name, version, source, target)
+            }
+            _ => None,
+        };
 
-        // Package-level declared dependencies must be present and match admitted local dependencies.
+        // Declared dependencies must be present and match the admitted ones. A package from outside
+        // also declares optional ones and those of its own tests, which Cargo leaves out of the
+        // graph. The evaluator compares the edges that are in it.
         if let Some(value) = req_field(package, "dependencies", Phase::Build, &path, &mut findings)
             && let Some(items) = req_array(
                 value,
@@ -1874,15 +1963,20 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
                 &mut findings,
             )
         {
-            for (dep_index, dep) in items.iter().enumerate() {
+            for (dep_index, dep) in items.iter().enumerate().filter(|_| approved.is_none()) {
                 let dep_path = format!("{path}.dependencies[{dep_index}]");
                 let is_admitted_manifest_dep = admitted_deps_for_pkg.is_some_and(|admitted_deps| {
                     dep.get("name")
                         .and_then(Json::as_str)
-                        .is_some_and(|dep_name| admitted_deps.contains(dep_name))
+                        .is_some_and(|dep_name| {
+                            admitted_deps.contains(dep_name)
+                                && match policy.external.iter().find(|row| row.name == dep_name) {
+                                    None => dep.get("source").is_some_and(Json::is_null),
+                                    Some(row) => asks_for_exactly(dep, row),
+                                }
+                        })
                         && dep.get("kind").is_some_and(Json::is_null)
                         && dep.get("target").is_some_and(Json::is_null)
-                        && dep.get("source").is_some_and(Json::is_null)
                 });
                 if !is_admitted_manifest_dep {
                     report_manifest_dependency(dep, &dep_path, &mut findings);
@@ -1890,8 +1984,12 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
             }
         }
 
-        let target_kinds =
-            collect_target_kinds(package, &path, workspace_root.as_deref(), &mut findings);
+        // The sources of a package from outside belong in the folder of its own manifest.
+        let sources_in = match approved {
+            Some(_) => manifest_path.and_then(|manifest| manifest.strip_suffix("/Cargo.toml")),
+            None => workspace_root.as_deref(),
+        };
+        let target_kinds = collect_target_kinds(package, &path, sources_in, &mut findings);
 
         let (Some(name), Some(version), Some(id), Some(manifest_path), Some(source), Some(links)) =
             (name, version, id, manifest_path, source, links)
@@ -1910,10 +2008,17 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
             ));
         }
 
-        let relative = match workspace_root
-            .as_deref()
-            .map(|root| relative_manifest(manifest_path, root))
-        {
+        let relative = match approved {
+            Some(row) => Some(external_rows::registry_manifest(
+                manifest_path,
+                &row.name,
+                &row.version,
+            )),
+            None => workspace_root
+                .as_deref()
+                .map(|root| relative_manifest(manifest_path, root)),
+        };
+        let relative = match relative {
             Some(Ok(relative)) => relative,
             Some(Err(reason)) => {
                 findings.push(Finding::new(
@@ -1927,9 +2032,12 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
             None => manifest_path.to_string(),
         };
 
-        // -- Build prohibitions. These are unconditional: no policy flag can
-        //    reach them, because a policy may not relax a prohibition.
-        if target_kinds.iter().any(|kind| kind == "custom-build") {
+        // -- Build prohibitions. No policy flag can reach them, because a policy
+        //    may not relax a prohibition. The one build script a person approved
+        //    is named in `external_rows.rs`, with its version and its target.
+        if target_kinds.iter().any(|kind| kind == "custom-build")
+            && !approved.is_some_and(|row| row.build_script)
+        {
             findings.push(Finding::new(
                 Phase::Build,
                 "build_script_present",
@@ -1957,18 +2065,19 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
             ));
         }
 
-        // -- Source. External is refused unconditionally.
+        // -- Source. A package from outside needs a row for this target.
         let is_local = source.is_none();
-        if let Some(source) = source.as_deref() {
+        if let Some(row) = approved {
+            approved_ids.insert(id.to_string());
+            matched_rows.insert(format!("{} {}", row.name, row.version));
+        } else if let Some(source) = source.as_deref() {
             findings.push(Finding::new(
                 Phase::Source,
                 "unsupported_external_admission",
                 path.clone(),
                 format!(
-                    "package `{name} {version}` resolves from external source `{source}`. This \
-                     checker admits no external package under any policy row: Cargo metadata \
-                     cannot establish a checksum, a build-script effect, or a downloaded-artifact \
-                     closure, so approving one here would be admission on absent evidence"
+                    "package `{name} {version}` resolves from external source `{source}`, and no \
+                     row of `external_rows` approves it for `{target}`"
                 ),
             ));
         } else {
@@ -2035,7 +2144,7 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
 
         // The frozen profile must be explicit about every package it covers.
         // Feature comparison itself is the evaluator's, below.
-        if !profile.expected_features.contains_key(name) {
+        if approved.is_none() && !profile.expected_features.contains_key(name) {
             findings.push(Finding::new(
                 Phase::Target,
                 "package_absent_from_profile",
@@ -2201,14 +2310,17 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
                         format!("workspace member `{extra}` has no entry in $.packages"),
                     ));
                 }
-                for extra in package_ids.difference(&members) {
+                for extra in package_ids
+                    .difference(&members)
+                    .filter(|id| !approved_ids.contains(*id))
+                {
                     findings.push(Finding::new(
                         Phase::Graph,
                         "package_outside_workspace",
                         "$.packages",
                         format!(
-                            "package `{extra}` is not a workspace member; in the closed inventory \
-                             every resolved package is a local workspace member"
+                            "package `{extra}` is neither a workspace member nor approved for this \
+                             target"
                         ),
                     ));
                 }
@@ -2217,29 +2329,38 @@ pub fn check(metadata_bytes: &[u8], policy: &Policy, target: &str) -> Result<Rep
     }
 
     // -- Phase Inventory: every admitted row must actually be present ---------
-    for row in &policy.local {
-        let key = format!("{} {}", row.name, row.version);
+    let local_rows = policy
+        .local
+        .iter()
+        .map(|row| ("local_packages", &row.name, &row.version, &row.owner));
+    let outside_rows = policy
+        .external
+        .iter()
+        .filter(|row| row.scopes.contains_key(target))
+        .map(|row| ("external_rows", &row.name, &row.version, &row.owner));
+    let mut admitted = 0;
+    for (list, name, version, owner) in local_rows.chain(outside_rows) {
+        admitted += 1;
+        let key = format!("{name} {version}");
         if !matched_rows.contains(&key) {
             findings.push(Finding::new(
                 Phase::Inventory,
                 "admitted_row_absent",
-                format!("$.admission.local_packages `{key}`"),
+                format!("$.admission.{list} `{key}`"),
                 format!(
-                    "policy admits this package (owner `{}`) but metadata does not resolve it",
-                    row.owner
+                    "policy admits this package (owner `{owner}`) but metadata does not resolve it"
                 ),
             ));
         }
     }
 
-    if inventory.len() != policy.local.len() {
+    if inventory.len() != admitted {
         findings.push(Finding::new(
             Phase::Inventory,
             "inventory_size_mismatch",
             "$.packages",
             format!(
-                "policy admits {} package(s), metadata resolved {}",
-                policy.local.len(),
+                "policy admits {admitted} package(s), metadata resolved {}",
                 inventory.len()
             ),
         ));
@@ -2376,6 +2497,22 @@ fn report_dep_edge(dep: &Json, path: &str, findings: &mut Vec<Finding>) {
             render(&anomalies, "none")
         ),
     ));
+}
+
+/// Whether a manifest asks for an approved package as it was approved: that exact version, from that
+/// source, without default or other features, under its own name and always.
+fn asks_for_exactly(dep: &Json, row: &ExternalRow) -> bool {
+    let word = |key: &str| dep.get(key).and_then(Json::as_str);
+    let flag = |key: &str| dep.get(key).and_then(Json::as_bool);
+    word("source") == Some(row.source.as_str())
+        && word("req") == Some(format!("={}", row.version).as_str())
+        && flag("uses_default_features") == Some(false)
+        && flag("optional") == Some(false)
+        && dep.get("rename").is_some_and(Json::is_null)
+        && dep
+            .get("features")
+            .and_then(Json::as_array)
+            .is_some_and(<[Json]>::is_empty)
 }
 
 /// Record a manifest-declared dependency, naming its kind and target.
