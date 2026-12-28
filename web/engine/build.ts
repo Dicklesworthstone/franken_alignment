@@ -6,8 +6,8 @@
  *
  *   bun run engine                      from HEAD
  *   bun run engine --commit <commit>    from another commit
- *   bun run engine --lay-out <folder>   only the folder that cargo builds in
- *   bun run engine --from <folder>      only the last step, once cargo has built in such a folder
+ *   bun run engine --lay-out <folder>   only the folder that a build machine gets, with the build.sh that it runs
+ *   bun run engine --from <folder>      only the last step, once build.sh has filled result/ in such a folder
  *
  * The crates come whole out of one commit, which dist/engine.json names, so an edit that somebody has not finished
  * never reaches the page. They go into a folder of their own because rch sends a crate's folder and not the
@@ -29,7 +29,20 @@ const PROGRAMS: Record<string, { profile: string; shrink: string[] }> = {
   rules: { profile: "small", shrink: ["-Oz", "--converge"] },
   mind: { profile: "release", shrink: ["-O3"] },
 };
-const made = (folder: string, name: string, type: string) => join(folder, "target", triple, PROGRAMS[name]!.profile, `${name}.${type}`);
+const made = (folder: string, name: string, type: "wasm" | "files") => join(folder, "result", `${name}.${type}`);
+
+/**
+ * What a build machine runs. Of cargo's own output rch brings back only the programs, and not the lists of the files
+ * that went into them. A folder that it is told about comes back whole.
+ */
+const script = Object.entries(PROGRAMS).flatMap(([name, { profile }]) => {
+  const built = `"\${CARGO_TARGET_DIR:-target}/${triple}/${profile}/${name}`;
+  return [
+    `cargo +${toolchain} build -j 4 --profile ${profile} --target ${triple} --bin ${name}`,
+    `cp ${built}.wasm" result/${name}.wasm`,
+    `cp ${built}.d" result/${name}.files`,
+  ];
+});
 
 const option = (name: string) => {
   const at = process.argv.indexOf(name);
@@ -63,15 +76,16 @@ function layOut(folder: string, commit: string) {
   put(".rch/config.toml", readFileSync(join(repo, ".rch/config.toml")));
   put(".cargo/config.toml", `[target.${triple}]\nrustflags = ["-C", "link-arg=-zstack-size=4194304", "-C", "link-arg=--export-if-defined=main", "--remap-path-prefix=${folder}=/fa", "-Zlocation-detail=none"]\n`);
   const source = { commit, date: git("log", "-1", "--format=%cs", commit).toString().trim(), target: triple, toolchain };
+  put("build.sh", `${["set -eu", "mkdir -p result", ...script].join("\n")}\n`);
   put("source.json", `${JSON.stringify(source, null, 2)}\n`);
   console.log(`engine: ${commit.slice(0, 12)}, in ${folder}`);
 }
 
-/** The crates' files that the compiler read for the programs, by the list that cargo leaves beside each of them. */
+/** The crates' files that the compiler read for the programs, by the list that cargo makes for each of them. */
 function read(folder: string) {
   const files = new Set<string>();
   for (const name of Object.keys(PROGRAMS))
-    for (const [, file] of readFileSync(made(folder, name, "d"), "utf8").matchAll(/\/((?:fa-reference|fa-journal)\/src\/\S+\.rs)/g)) files.add(file!);
+    for (const [, file] of readFileSync(made(folder, name, "files"), "utf8").matchAll(/\/((?:fa-reference|fa-journal)\/src\/\S+\.rs)/g)) files.add(file!);
   if (!files.size) throw Error("cargo's lists name none of the crates' files");
   return { files: files.size, lines: [...files].reduce((n, file) => n + readFileSync(join(folder, file), "utf8").split("\n").length - 1, 0) };
 }
@@ -101,10 +115,7 @@ else {
   layOut(folder, commit);
   if (only === undefined) {
     // AGENTS.md: all compilation goes to a remote worker, with no local fallback.
-    for (const profile of new Set(Object.values(PROGRAMS).map((p) => p.profile))) {
-      const bins = Object.entries(PROGRAMS).flatMap(([name, p]) => (p.profile === profile ? ["--bin", name] : []));
-      run(["rch", "exec", "--", "cargo", `+${toolchain}`, "build", "--profile", profile, "--target", triple, ...bins], folder, { RCH_REQUIRE_REMOTE: "1", CARGO_INCREMENTAL: "0" });
-    }
+    run(["rch", "exec", "--job", "--require-remote", "--result-dir", "result", "--", "sh", "build.sh"], folder, { RCH_BUILD_SLOTS: "4" });
     bringHome(folder);
   }
 }
