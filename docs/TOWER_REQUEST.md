@@ -88,6 +88,9 @@ happens and are read by the same decoder, so the command accepts exactly what th
 wire accepts. An error names the word that is wrong and what to write instead.
 A profile selects a server and a role; the server decides what the caller may do.
 
+`fa doctor` alone is no request. It
+[checks the program itself](AGENT_GUIDE.md#what-fa-doctor-runs) and connects to nothing.
+
 An integrating host can call the same parser, `tower::request_from_words`.
 
 The six relation strings are `closure_strong_ref`, `closure_weak_ref`,

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-28 · `fa doctor`, the first step in the guide, now exists
+
+The guide for operators starts with `fa doctor`, but no program had it.
+`supervise_publication fa doctor` now runs the 25 checks of the five lower layers inside the
+installed program, prints one line for each layer and ends with an error that names a broken
+rule. The four upper layers have no checks yet, and the report says so. A check that panics
+counts as failed ([guide](docs/AGENT_GUIDE.md#what-fa-doctor-runs)).
+
 ## 2026-12-28 · A judge can no longer change its vote after it has seen the others
 
 The first essay asks every judge to commit to its vote with SHA-256 before the votes are

@@ -1,5 +1,14 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-28 · An operator can ask the program whether its own rules still hold
+
+**Not yet compiled or tested.** `supervise_publication fa doctor` runs the 25 checks of L0 to
+L4 in the installed program and reports every layer
+(`franken_alignment-layer-conformance-fg7x.2`,
+[what it runs](docs/AGENT_GUIDE.md#what-fa-doctor-runs)). L5 to L8 have no checks and are
+reported as unknown. It looks at no running service and no deployment. The inventory checks of
+`xtask` need the repository, so they stay in the official check and are not part of it.
+
 ## 2026-12-28 · The judges' votes are sealed with SHA-256
 
 **Not yet compiled or tested.** The round, the judges' protocol, the stored journal and the

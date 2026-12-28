@@ -4,6 +4,8 @@
 //! same words can fill a file for `tower-exchange`. With a profile it sends that
 //! one request through the existing client and prints the reply unchanged. A
 //! profile names an endpoint; what the caller may do is decided by the server.
+//!
+//! `fa doctor` is the one exception: it checks this program itself and asks no server.
 use fa_reference::tower::{ARGV_USAGE, encode_request, request_from_words};
 use std::io::Write;
 use std::path::Path;
@@ -47,6 +49,11 @@ fn connection(words: &[String]) -> Result<(Option<Connection<'_>>, Vec<String>),
 }
 
 pub(crate) fn command(words: &[String], output: &mut impl Write) -> Result<(), String> {
+    if let [verb, rest @ ..] = words
+        && verb == "doctor"
+    {
+        return crate::doctor::command(rest, output);
+    }
     let (connection, words) = connection(words)?;
     // The whole request is read and checked before any profile is opened.
     let request = request_from_words(&words).map_err(|error| error.to_string())?;

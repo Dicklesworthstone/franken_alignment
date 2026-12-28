@@ -233,11 +233,28 @@ it prints the request document instead. See
 
 | Step | Command | What you learn | If it fails |
 |---|---|---|---|
-| 1 | `fa doctor` | Which layers' conformance suites executed and passed, bottom-up. Anything above a failed or unexecuted layer is `Unknown{LowerLayerUnverified}`. | Stop trusting anything above the failing layer; that is the deployment's real assurance level, whatever the profile claims. |
+| 1 | `fa doctor` | Whether the rules in this program still hold, layer by layer from the bottom ([what it runs](#what-fa-doctor-runs)). Anything above a failed or unchecked layer is `Unknown{LowerLayerUnverified}`. | It ends with an error and names the broken rule. Rely on nothing that this program decides at that layer or above it, whatever the profile claims. |
 | 2 | `fa capabilities` | The assurance profile: per effect family, mediation level, capture coverage, replay grade, roster class, autonomy floor, policy disclosure. | A family missing from the profile is silent, not covered. |
 | 3 | `fa situation --scope fleet` | Grades, fences, held and unknown effects, evidence debt, helper health, andon budget, incident counters, open risk-theater findings, ordered by decision relevance. | Items marked `Pending` name the frontier they wait on; `Withheld` items need scope, never inference. |
 | 4 | `fa tail --since <seq-from-situation> --follow` | The ordered journal from the point the situation report was exact. | If the journal has a gap, the situation report says so; do not fill it from memory. |
 | 5 | `fa related fa://<tenant>/handoff/latest` | The last agent's handoff: their situation, open affordances, annotations and rehearsals. | No handoff means you are first; write one when you stop. |
+
+### What `fa doctor` runs
+
+```sh
+supervise_publication fa doctor
+```
+
+It plays made-up cases through the rules that the installed program enforces. Each check
+has one case that must be allowed and a near-identical one that must be refused. Examples:
+a sealed vote cannot be changed, a permit opens once and for exactly one action, missing
+evidence holds. It prints one line for each layer and ends with an error if a check fails.
+
+- Only L0 to L4 have checks so far. L5 therefore reads `no_checks_exist`, and L6 to L8 read
+  `lower_layer_unverified`. A run without an error means that nothing checked was broken. It
+  does not mean that all nine layers were checked.
+- It asks no running service and reads no file. A wrong profile, a dead judge or an actor
+  that can get round the gate does not show here.
 
 If you can log in to the machine of a live service, also run
 [`supervise_publication perimeter`](PERIMETER_CHECK.md). It says whether the account of

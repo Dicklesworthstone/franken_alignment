@@ -1000,6 +1000,20 @@ impl LayerId {
         Self::L7Experiment,
         Self::L8Governance,
     ];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::L0Identity => "identity",
+            Self::L1Observation => "observation",
+            Self::L2Evidence => "evidence",
+            Self::L3Judgment => "judgment",
+            Self::L4Authority => "authority",
+            Self::L5Effect => "effect",
+            Self::L6Closure => "closure",
+            Self::L7Experiment => "experiment",
+            Self::L8Governance => "governance",
+        }
+    }
 }
 
 /// Execution summary of a layer's conformance suite (`fg7x.1`).
@@ -1026,11 +1040,12 @@ pub struct ReferenceLayerSuite {
 }
 
 impl ReferenceLayerSuite {
-    /// Run every check and name those that fail.
+    /// Run every check and name those that fail. A check that panics has failed, and
+    /// the others still run.
     pub fn failures(&self) -> Vec<&'static str> {
         self.checks
             .iter()
-            .filter(|check| (check.run)() != Some(true))
+            .filter(|check| std::panic::catch_unwind(check.run).ok().flatten() != Some(true))
             .map(|check| check.name)
             .collect()
     }
