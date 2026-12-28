@@ -61,8 +61,8 @@ external verdict. The request is fully decoded and profile-checked by the origin
 wire parser before inference. A successful evaluation feeds `HelperClient::respond`
 exactly once, freezing both original commitment/reveal frames before any write.
 The salt is never part of the model prompt. The native profile requires at least
-16 salt bytes, checks the supervisor's salt limit before inference, and does not
-claim to generate entropy or upgrade the reference FNV comparison to cryptography.
+16 salt bytes and checks the supervisor's salt limit before inference. It does not
+generate the salt, so it cannot promise that nobody can guess it.
 
 `step` performs one original bounded I/O operation OR at most one native monitored
 token, after admitting the complete request once. `drive` caps state-machine calls

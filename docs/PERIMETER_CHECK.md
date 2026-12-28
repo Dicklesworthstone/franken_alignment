@@ -42,7 +42,12 @@ Each check is `closed`, `open` with the reason, or `unknown`. The actor's profil
 one user and one group. If a file is open to some other group, the answer depends on
 whether the actor is a member, so say which further groups it has: `--groups none`, or
 `--groups 1002,1003`. Without that, such a file is `unknown`, and `unknown` fails like
-`open`.
+`open`. If `/etc/passwd` or `/etc/group` gives the actor a group that you left out, the
+command refuses to answer. Accounts from a directory service are not in those files, so
+there it has to rely on you.
+
+If Docker runs on the machine, add `--protect /run/docker.sock`. Whoever may write there
+can become the administrator.
 
 The report also holds the [perimeter inventory](PERIMETER_COVERAGE.md) of this
 deployment, filled from what was found. A route is called `brokered_effects` only if
@@ -54,9 +59,16 @@ round them, for example because both run as the same user.
 
 ## What it cannot see
 
+- **What the actor does without asking the gate.** An actor that may open connections can
+  send data out while every check here is `closed`. The report lists each kind of effect
+  that it did not look at under `not_covered`: messages to people, downloads, pictures,
+  network requests, other files, code, databases, programs, devices, other agents, and
+  machines or money. The inventory names them as uncovered routes, so nothing that reads it
+  can take one for guarded. Close them yourself: an account of its own, no network, no
+  passwords.
+- Containers and further accounts that the actor can use. Give it none.
 - Access lists, capabilities, network file servers and files that are already open can
   allow more than the bits show.
-- The actor's own network, its containers and any other account it can use. Give it none.
 - What a judge or a command opens by itself. If a judge is a script that loads other
   files, name them with `--protect`.
 - A change made after the look.

@@ -101,15 +101,12 @@ populations. The private mismatch test exercises a deliberately unsound reductio
 
 Examples asserted by the tests are 120 schedules sharing one representative,
 all 40,320 schedules at the eight-occurrence limit, and a mixed policy case with
-six unreduced schedules and two representatives. These are authored expectations,
-not measured results from this session. The timing fixture would print its
-complete denominator, actual logical work and a single first-call duration;
-it establishes no operating-system cold-cache or production latency claim.
+six unreduced schedules and two representatives. In the mixed case the stored
+order traces take 80 bytes instead of 240, and the comparison replays 24 steps.
+The timing fixture prints a single first-call duration; it establishes no
+operating-system cold-cache or production latency claim.
 
-Compilation and execution remain unverified. The prescribed remote-only RCH
-gate could not start compilation because there were no configured workers and
-the daemon was unavailable. The workspace executor subsequently disconnected.
-No syntax, formatting, Rust test, benchmark or complete workspace pass is
-claimed; the FA-093 bead and roadmap packet remain in progress. Even successful
-bounded execution would not prove the independence of arbitrary production
-callbacks or concurrent schedules.
+All fourteen public tests passed on Linux on December 26, 2026, at the source that
+is in the repository since October 19. The official check has not yet passed in full
+at one revision, so FA-093 stays in progress. Even then, bounded execution does not
+prove the independence of arbitrary production callbacks or concurrent schedules.

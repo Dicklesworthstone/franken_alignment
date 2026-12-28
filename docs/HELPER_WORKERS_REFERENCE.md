@@ -10,9 +10,9 @@ Each worker queues one reference commitment, waits for the coordinator's reveal 
 
 The coordinator opens reveals only when every frozen member committed or the commit deadline closed. Disconnected, expired or invalid-reveal workers remain missing in the original congress denominator, never converted to abstentions or replaced with fabricated votes. `finish` returns the original `ObservedReview`; the existing broker must still validate its issuer, predecessor, current policy, actual input revision, and all configured dispatch prerequisites. A completed permitting review is evidence, not a permit. Actor interfaces receive no worker handle or private worker-health report.
 
-## Reference commitment boundary
+## What the seal shows
 
-The worker bridge imports a raw digest into the existing session/member brand, then subjects its reveal and final transcript to the existing checks. It deliberately uses the current `round::commitment` FNV comparison oracle. This is NOT authenticated, collision-resistant or production cryptography. A real production worker profile still requires admitted audited cryptography, peer/model authentication, provider execution/capture evidence, OS isolation, resource scheduling and qualified runtime integration. No test in this increment establishes those facts.
+The worker bridge imports a raw digest into the existing session/member brand, then subjects its reveal and final transcript to the existing checks. The digest is the SHA-256 seal of `round::commitment` ([what it does and does not show](HELPER_IO_REFERENCE.md#exact-input-delivery)). It does not authenticate the worker. A real production worker profile still requires peer/model authentication, provider execution/capture evidence, OS isolation, resource scheduling and qualified runtime integration. No test in this increment establishes those facts.
 
 ## Verification source
 

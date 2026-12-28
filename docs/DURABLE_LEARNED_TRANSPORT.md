@@ -24,7 +24,7 @@ entry points, including after cancellation or driver loss. Each round has fresh
 preassigned connections. A peer cannot reconnect, be substituted, select another
 member or receive a preceding round's input. Callers retain responsibility for
 identity authentication, process isolation, salt entropy and child reaping; Unix
-sockets and the reference FNV comparison commitment provide no such guarantee.
+sockets and the SHA-256 seals provide no such guarantee.
 No claim is made that a remote helper actually computed a particular model.
 
 `advance(host, expected_revision, now, snapshot)` takes at most one original

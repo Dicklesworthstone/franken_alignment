@@ -18,7 +18,7 @@ Each step performs at most one read, or one write plus at most one flush. Reads 
 
 Generic Read/Write streams require the host's own bounded I/O contract. `from_unix` sets an explicitly supplied UnixStream nonblocking, and AsFd plus ClientInterest support an external native scheduler. There is no listener, worker process launcher, task runtime, accept loop, authentication service or infinite retry loop. The host bounds worker count, schedules steps and inference fairly, advances the ORIGINAL collector clock, retains the original authority, and authenticates each paired connection. A new connection is not a deadline extension or a license to reroll an outstanding job.
 
-The existing FNV-1a-64 commitment is still explicitly non-cryptographic. This client adds no signatures, collision resistance, durable job/session identity, cross-process recovery or model-isolation guarantee. Publication remains gated by the original policy, whole-input congress, permits, optional human key and endpoint fences. A helper client contains none of those authorities.
+The commitment is the SHA-256 seal of `round::commitment`, and a salt below 16 bytes is refused before anything is sent. This client adds no signatures, durable job/session identity, cross-process recovery or model-isolation guarantee. Publication remains gated by the original policy, whole-input congress, permits, optional human key and endpoint fences. A helper client contains none of those authorities.
 
 ## End-to-end socket composition
 

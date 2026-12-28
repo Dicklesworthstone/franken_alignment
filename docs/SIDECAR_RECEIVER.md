@@ -10,7 +10,7 @@ The original sidecar encoder verifies the complete base and selected residual
 bytes. The original worker encoder and decoder retain the expected request.
 `receive` compares the complete parsed request, including root, round, member,
 salt limit, input profile, every submitted byte, parts and omissions. It does
-not compare an FNV digest instead of these fields.
+not compare a digest instead of these fields.
 
 The binding must be provisioned by the trusted supervisor in the same process.
 This is not standalone deserialization of a source certificate, authentication

@@ -27,9 +27,8 @@ bounds and arithmetic overflow. Tests are authored in
 editing environment: Rust, Cargo and RCH are unavailable. Existing historical
 qualification receipts do not validate this addition. No bead is closed.
 
-The enclosing round still uses its documented non-cryptographic FNV comparison
-oracle. This code establishes neither real commitment security nor helper
-independence, calibration, provider authentication, durable authority, external
+The enclosing round seals each vote with SHA-256, so a member cannot change its
+vote once the others are open. This code does not establish helper independence, calibration, provider authentication, durable authority, external
 effects or production readiness. The exact-status input remains a trusted
 reference assumption, not evidence that an external verifier ran.
 
@@ -46,7 +45,7 @@ Before accepting commitments, `propose` binds the attempt, every frozen action
 field (including scope, resolved target, payload, witnesses, policy epoch,
 deadline and units), snapshot semantic epoch, complete registered voting
 policy and exact declared helper input. Fields are length-framed and retained
-as bytes, not summarized by FNV. The whole challenge must fit the enclosing
+as bytes, not summarized by a hash. The whole challenge must fit the enclosing
 round's **4096-byte** bound, including framing. This is narrower than the raw
 action payload bound. Overflow refuses before inserting an attempt; it never
 truncates dependencies. The challenge is a reference preimage, not a new wire

@@ -115,8 +115,8 @@ never rewritten to fit the branch's object-import rule; it is carried separately
 The original source policy epoch still must match its retained native action.
 
 After a successful experiment, one actual `BranchOutcome` event is appended to
-the isolated branch. Its domain-separated reference checksum covers the complete
-structured result. This checksum is not a cryptographic authentication claim.
+the isolated branch. Its SHA-256 digest covers the complete structured
+result. The digest has no key, so it does not show who made the result.
 Only then does the branch basis advance to that event's sequence. Subsequent
 `tail` and `situation` reads observe the branch's new cut; imported object and
 historical source bases remain unchanged.
