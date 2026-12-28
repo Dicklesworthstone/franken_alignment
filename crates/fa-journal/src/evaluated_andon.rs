@@ -351,11 +351,20 @@ mod tests {
         review
             .commit(
                 "helper",
-                commitment(round, "helper", &[9; 32], Verdict::Hold, b"s").unwrap(),
+                commitment(
+                    round,
+                    "helper",
+                    &[9; 32],
+                    Verdict::Hold,
+                    b"a salt for tests",
+                )
+                .unwrap(),
             )
             .unwrap();
         review.open_reveals().unwrap();
-        review.reveal("helper", Verdict::Hold, b"s").unwrap();
+        review
+            .reveal("helper", Verdict::Hold, b"a salt for tests")
+            .unwrap();
         EvaluatedFalseHold::from_review(
             &binding,
             &evidence.seal(100).unwrap(),

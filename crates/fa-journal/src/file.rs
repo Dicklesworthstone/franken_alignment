@@ -1074,11 +1074,14 @@ pub mod andon {
             review
                 .commit(
                     "helper",
-                    commitment(1, "helper", b"evidence", Verdict::Hold, b"salt").unwrap(),
+                    commitment(1, "helper", b"evidence", Verdict::Hold, b"a salt for tests")
+                        .unwrap(),
                 )
                 .unwrap();
             review.open_reveals().unwrap();
-            review.reveal("helper", Verdict::Hold, b"salt").unwrap();
+            review
+                .reveal("helper", Verdict::Hold, b"a salt for tests")
+                .unwrap();
             let before = std::fs::read(&path).unwrap();
             assert!(
                 owner
