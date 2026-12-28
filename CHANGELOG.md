@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-28 · A fleet stop has to survive crashes and old leaders
+
+A new test campaign interrupts the stop of a fleet at every write, repeats commands, brings back an old
+leader and lets the domains work on in the meantime. No leader may ever call a domain stopped if that
+domain's own journal does not say so. No effect may be executed or charged twice, and an effect whose
+outcome is lost stays charged. [The operator's page](docs/FLEET_SHUTDOWN_OPERATOR.md#crashes-and-old-leaders)
+says what an old leader can and cannot do.
+
 ## 2026-12-28 · An attacker hunts for the helper that counts most
 
 The first essay caps the vote of a good helper, because a helper with outsized influence is worth

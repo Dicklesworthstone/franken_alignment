@@ -151,14 +151,13 @@ with bounded manifest admission in
 The existing `stop-peer` command and this fleet command use the same
 `PeerProfile::connect_stop_client` authentication path.
 
-Regression source exercises real file-backed live drivers, authenticated named
+The ten tests exercise real file-backed live drivers, authenticated named
 sockets and the original reserved stop/drain path, alongside protocol faults,
 lost receipts, partial drain, full-roster admission, deadline/step limits and
-output failure. Static source review is not runtime evidence. The workspace
-executor was unavailable during this change and the required remote-only RCH
-gate has no available worker; no test execution or production qualification is
-claimed. The full FA-120 distributed fence, leases and durable frontier
-acceptance conditions remain open.
+output failure. All ten passed on Linux at revision `e994c346` on 2026-12-28, in a
+run of all examples in which one test elsewhere failed. They run on one machine,
+and nothing here has been qualified for production. The full FA-120 distributed
+fence, leases and durable frontier acceptance conditions remain open.
 
 ## Members performing learned recovery · 2026-10-28
 

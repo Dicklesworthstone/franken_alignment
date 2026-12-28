@@ -194,3 +194,21 @@ and an entered intent whose evidence refused are distinct. Prior successful
 bookkeeping never implies a fresh observation. The command returns a nonzero
 status with the report when any member lacks a confirmed drain, including a
 valid admission-only Stop. Use explicit recovery only when new work is intended.
+
+## Crashes and old leaders
+
+A leader can die at any point of a stop, and the domain may have stopped without anybody being told. Start
+the leader again and repeat the command. Its report begins with no domain observed, and a visit that was
+interrupted stays `Entered` until the domain's own journal has been read. Repeating the command stops
+nothing twice and charges nothing twice.
+
+Keep the coordinator's last revision somewhere else and set it as `minimum_revision` before the leader
+starts again. An old copy of its journal is then refused as `Stale`. Without that number the old copy
+starts. It can only give the same command again, and its report still begins with nothing observed.
+
+Two leaders with different operation numbers cannot both stop a domain. The first stop that reaches the
+domain's journal counts, and the other leader is told `Binding`. The domain has stopped, but the second
+leader's report will never say that its own command did it.
+
+`recovery/fleet/crash_campaign.rs` tests this with four domains, two leaders and fixed seeds. Its crashes
+are failed writes and dropped owners in one process. It does not test power failures or networks.

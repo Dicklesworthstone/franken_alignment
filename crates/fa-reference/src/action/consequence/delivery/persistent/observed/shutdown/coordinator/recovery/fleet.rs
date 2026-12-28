@@ -382,3 +382,6 @@ mod tests;
 
 #[cfg(test)]
 mod resume_tests;
+
+#[cfg(test)]
+mod crash_campaign;

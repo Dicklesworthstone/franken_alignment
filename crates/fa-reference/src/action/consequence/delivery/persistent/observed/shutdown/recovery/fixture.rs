@@ -297,15 +297,16 @@ impl Ready {
         }
     }
     pub(super) fn dispatch(&mut self) {
-        self.host
-            .dispatch(
-                self.host.revision(),
-                &self.automatic,
-                &self.human,
-                &self.action,
-                &self.inputs,
-                snapshot(),
-            )
-            .unwrap();
+        self.try_dispatch().unwrap();
+    }
+    pub(super) fn try_dispatch(&mut self) -> Result<(), JournalError> {
+        self.host.dispatch(
+            self.host.revision(),
+            &self.automatic,
+            &self.human,
+            &self.action,
+            &self.inputs,
+            snapshot(),
+        )
     }
 }

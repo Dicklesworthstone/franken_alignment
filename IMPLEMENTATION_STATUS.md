@@ -1,5 +1,17 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-28 · Crashes and old leaders while a fleet is being stopped
+
+**Not yet compiled or tested.** `recovery/fleet/crash_campaign.rs` stops fleets of four domains from 24
+fixed seeds, with 30 random steps each (`franken_alignment-fleet-fence-ug3.4`, FA-120). A leader dies
+at every write of a visit in turn. An older leader gives another command, an old copy of a leader's
+journal is put back, and owners go on working until their stop arrives. After every step, what the
+leaders say is compared with the journals of the domains, read again from disk.
+
+All of it runs in one process on one machine. A crash is a failed write or an owner that is dropped, not
+a power failure, and no message crosses a network. The fence in `delivery/fleet.rs` keeps nothing on
+disk, so the campaign does not cover it.
+
 ## 2026-12-28 · An attacker that looks for the most influential helper
 
 **Compiled and run, not yet tested.** `examples/helper_hunting.rs` measures how often an attacker with

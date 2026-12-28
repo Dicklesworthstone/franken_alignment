@@ -130,13 +130,14 @@ No new command slot is needed to acknowledge an already issued command or
 reconcile an existing endpoint obligation. Counts are logical bounds, not
 measured memory or throughput. External copies of evidence confer no authority.
 
-The eight delivery tests cover late admissions, scoped stops, idempotency,
+The nine delivery tests cover late admissions, scoped stops, idempotency,
 foreign commands/acknowledgments, stronger floors, stale telemetry, missing
 acknowledgments, lease expiry, failed-dispatch atomicity and nonexecution sealing.
 The seven oversight tests add positive two-key publication, rejected post-stop
 keys, pending cumulative disclosure, lease expiry under both keys, reset/policy
 replacement, activation outage, exhausted command capacity and loss of the
-coordinator. All fifteen remain unexecuted Rust source.
+coordinator. All sixteen passed on Linux at revision `253a909f` on 2026-12-27. The complete official
+check of that revision did not pass, because of a test elsewhere.
 
 The implementation assumes trusted deployment enrollment and supplied capture/
 clock facts. It does not prove complete fleet inventory, provide authenticated
