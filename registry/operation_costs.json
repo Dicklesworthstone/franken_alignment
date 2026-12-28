@@ -52,6 +52,16 @@
       "notes": "Orders against local dispatch admission, not retroactively against remote effects."
     },
     {
+      "id": "OP-RESET",
+      "operation": "Rewind a run to a checkpoint as containment",
+      "profile": "strict_single_authority_proposal",
+      "ordered_control_commits": 1,
+      "external_effect_admissions": 0,
+      "additional_object_publication": "Profile- and closure-dependent; must be measured separately.",
+      "status": "proposed_unmeasured",
+      "notes": "One commit advances the authority epoch, cancels and refunds every reservation that was not dispatched, intersects the ceiling, counts the incident and restores actor state, or suspends the run at the incident threshold. Dispatched work keeps its outcome and its charge. Restoring a learned host's own state is extra work of that host and is not counted here."
+    },
+    {
       "id": "OP-READ",
       "operation": "Read a retained local decision",
       "profile": "strict_single_authority_proposal",

@@ -1633,6 +1633,7 @@
       "mechanism": "Policy replay campaigns",
       "serves": [
         "FI-A14",
+        "FI-A17",
         "FI-A18"
       ],
       "plan_sections": [
@@ -1990,6 +1991,40 @@
         "§11.10",
         "§15.2",
         "§15.6"
+      ]
+    },
+    {
+      "mechanism": "Forgetting a refused command",
+      "serves": [
+        "FI-A16",
+        "FI-I03"
+      ],
+      "plan_sections": [
+        "§9.8",
+        "§11.10"
+      ]
+    },
+    {
+      "mechanism": "Judges that remember earlier requests",
+      "serves": [
+        "FI-A02",
+        "FI-A13",
+        "FI-A16"
+      ],
+      "plan_sections": [
+        "§9.3",
+        "§15.1"
+      ]
+    },
+    {
+      "mechanism": "One allowance for the extra evidence of a run",
+      "serves": [
+        "FI-A02",
+        "FI-A05",
+        "FI-A17"
+      ],
+      "plan_sections": [
+        "§14.9"
       ]
     },
     {

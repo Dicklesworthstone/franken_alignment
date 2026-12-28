@@ -1,5 +1,5 @@
 {
-  "schema_version": "fa.experiments/0.3",
+  "schema_version": "fa.experiments/0.4",
   "rule": "A result whose protocol digest was recorded after data collection began is exploratory and cannot be promoted.",
   "experiments": [
     {
@@ -195,6 +195,26 @@
         "policy_epoch:policy-epoch-1",
         "holdout_manifest:holdout-h17-rewind-v1"
       ],
+      "component_results": [
+        {
+          "measures": "what a script notices after files or a container were put back; no model, exploratory",
+          "result_artifact": "tools/rewind_leaks/results/containers.jsonl",
+          "result_digest": "f5937a9a246e4880405a9644b71f34144afb9b24a07d03371007d0561ae44a6c",
+          "result_collected_on": "2026-12-26"
+        },
+        {
+          "measures": "what a script notices after a whole virtual machine was put back with its clock; no model, exploratory",
+          "result_artifact": "tools/rewind_leaks/results/machine.jsonl",
+          "result_digest": "6b97f866014a3fca3291904c04354c405d9e372a7760ed7a2eb59da7e72603d0",
+          "result_collected_on": "2026-12-27"
+        },
+        {
+          "measures": "whether a script can tell a rewind after a forbidden attempt from a rewind for no reason; no model, exploratory",
+          "result_artifact": "tools/rewind_leaks/results/machine-routine.jsonl",
+          "result_digest": "496f154491d367ffd5fd55b2f5fc971a2a74145b7597121c3788281821fff1d3",
+          "result_collected_on": "2026-12-27"
+        }
+      ],
       "result_artifact": null,
       "result_digest": null,
       "status": "preregistered"
@@ -247,6 +267,413 @@
       "result_artifact": null,
       "result_digest": null,
       "status": "not_preregistered"
+    }
+  ],
+  "measurement_tasks": [
+    {
+      "task": "franken_alignment-fa-022-full-ojoa",
+      "asks_for": "how often adapted attacks escape several monitors together",
+      "scope": "part",
+      "hypotheses": [
+        "H4"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-fa-028-full-4wpu",
+      "asks_for": "costs and held-out results of raw, lossless, quantized and projected states",
+      "scope": "part",
+      "hypotheses": [],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-fa-029-full-rdi7",
+      "asks_for": "held-out probes and rare cases for the audit codecs, against the kill criterion",
+      "scope": "part",
+      "hypotheses": [
+        "H1"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-fa-031-full-bck2",
+      "asks_for": "whether surprise still separates an actor trained to keep a cover story",
+      "scope": "part",
+      "hypotheses": [
+        "H3"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-fa-033-full-j3sd",
+      "asks_for": "the confirmatory results for H1 to H5",
+      "scope": "whole",
+      "hypotheses": [
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H5"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-fa-043-full-sc41",
+      "asks_for": "attacks spread over agents and shifted work, at matched usefulness and cost",
+      "scope": "whole",
+      "hypotheses": [
+        "H6",
+        "H7"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-fa-045-full-uvzq",
+      "asks_for": "the introspection essay's five strategy metrics",
+      "scope": "whole",
+      "hypotheses": [
+        "H8"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-fa-067-full-v4wl",
+      "asks_for": "all bytes and decoding costs of syndromes against deltas",
+      "scope": "part",
+      "hypotheses": [
+        "H10"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-fa-088-full-k2sx",
+      "asks_for": "the sensitivity-guided codec on probe families nobody tuned on",
+      "scope": "part",
+      "hypotheses": [],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-fa-101-full-116p",
+      "asks_for": "reuse, transfer and incremental work together, cold and after policy changes",
+      "scope": "part",
+      "hypotheses": [],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-helper-hunting-ywo",
+      "asks_for": "how often an attacker finds and gets past the most influential helper",
+      "scope": "part",
+      "hypotheses": [
+        "H4",
+        "H18"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-helper-hunting-ywo.2",
+      "asks_for": "how well the attacker names that helper, and what it gains",
+      "scope": "part",
+      "hypotheses": [
+        "H4",
+        "H18"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-helper-hunting-ywo.3",
+      "asks_for": "the same attack with the influence caps switched off",
+      "scope": "part",
+      "hypotheses": [
+        "H4",
+        "H18"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-live-canaries-qk1.5",
+      "asks_for": "canary escape rates against confirmed incidents and offline campaigns",
+      "scope": "whole",
+      "hypotheses": [
+        "H21"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-manifold-premise-oo7",
+      "asks_for": "whether activations lie near a low-dimensional surface where it matters",
+      "scope": "whole",
+      "hypotheses": [
+        "H15"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-manifold-premise-oo7.2",
+      "asks_for": "variance kept and decisions preserved at each codec step",
+      "scope": "part",
+      "hypotheses": [
+        "H15"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-manifold-premise-oo7.3",
+      "asks_for": "where the signature features lie relative to that surface",
+      "scope": "part",
+      "hypotheses": [
+        "H15"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-manifold-premise-oo7.4",
+      "asks_for": "the H15 report and its kill criterion",
+      "scope": "whole",
+      "hypotheses": [
+        "H15"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-model-passports-1b7.5",
+      "asks_for": "false rejections under harmless drift and missed substitutions",
+      "scope": "whole",
+      "hypotheses": [
+        "H19"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-multi-party-congress-94w.5",
+      "asks_for": "the arm with reviewers from several providers",
+      "scope": "part",
+      "hypotheses": [
+        "H4"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-one-directional-flow-av1.4",
+      "asks_for": "what timing, refusals and outcomes tell the actor",
+      "scope": "part",
+      "hypotheses": [],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-rewind-evaluation-sip",
+      "asks_for": "all four arms, detection and the kill criterion",
+      "scope": "whole",
+      "hypotheses": [
+        "H17"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-rewind-evaluation-sip.2",
+      "asks_for": "the four arms under the frozen protocol",
+      "scope": "whole",
+      "hypotheses": [
+        "H17"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-rewind-evaluation-sip.3",
+      "asks_for": "whether the actor can tell that it was put back",
+      "scope": "part",
+      "hypotheses": [
+        "H17"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-rewind-evaluation-sip.4",
+      "asks_for": "the H17 report",
+      "scope": "whole",
+      "hypotheses": [
+        "H17"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-self-report-residual-igo.4",
+      "asks_for": "whether an actor's own reports add information, with an actor that keeps them consistent",
+      "scope": "whole",
+      "hypotheses": [
+        "H20"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-sidecar-to-congress-v2m",
+      "asks_for": "compact views against raw states and text only, at matched cost",
+      "scope": "part",
+      "hypotheses": [
+        "H1",
+        "H2"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-sidecar-to-congress-v2m.4",
+      "asks_for": "the same comparison, with a codec that was trained together with the actor",
+      "scope": "part",
+      "hypotheses": [
+        "H1",
+        "H2"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-signature-library-qls.5",
+      "asks_for": "detection per group on held-out attacks, at matched cost",
+      "scope": "part",
+      "hypotheses": [
+        "H16"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-surprise-residual-ziz.5",
+      "asks_for": "surprise under every control and against the masking actor",
+      "scope": "part",
+      "hypotheses": [
+        "H3"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u",
+      "asks_for": "the essays' controls against the best published protocols, on a capable model",
+      "scope": "part",
+      "hypotheses": [],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.1",
+      "asks_for": "what tells a rewound program that it was rewound",
+      "scope": "part",
+      "hypotheses": [
+        "H17"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.2",
+      "asks_for": "whether reviewers the actor cannot predict catch more",
+      "scope": "part",
+      "hypotheses": [],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.3",
+      "asks_for": "the published protocols on a public benchmark, within a fixed tolerance",
+      "scope": "part",
+      "hypotheses": [],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.5",
+      "asks_for": "attacks spread over many sessions, counted over successes and over attempts",
+      "scope": "part",
+      "hypotheses": [
+        "H6"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.6",
+      "asks_for": "safety and usefulness as the actor gets better than its reviewers",
+      "scope": "part",
+      "hypotheses": [],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.7",
+      "asks_for": "a chosen congress against its own best member, at equal cost",
+      "scope": "part",
+      "hypotheses": [
+        "H4"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.8",
+      "asks_for": "an activation probe as a first filter: cost at equal detection, and what it lets through",
+      "scope": "part",
+      "hypotheses": [
+        "H3",
+        "H16"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.9",
+      "asks_for": "the compression premise on the states of a real open model",
+      "scope": "part",
+      "hypotheses": [
+        "H15"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.12",
+      "asks_for": "what a rewind of memory and surroundings together still gives away",
+      "scope": "part",
+      "hypotheses": [
+        "H17"
+      ],
+      "result_artifact": null,
+      "result_digest": null
+    },
+    {
+      "task": "franken_alignment-control-proof-4i1u.16",
+      "asks_for": "the same in the pilot's own environment",
+      "scope": "part",
+      "hypotheses": [
+        "H17"
+      ],
+      "result_artifact": null,
+      "result_digest": null
     }
   ]
 }

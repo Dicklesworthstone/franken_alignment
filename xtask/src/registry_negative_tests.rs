@@ -70,6 +70,8 @@ impl Sandbox {
             &source.join("crates/fa-reference/examples"),
             &root.join("crates/fa-reference/examples"),
         );
+        // FA-INV-029 names tests of the check itself, which live here.
+        copy_tree(&source.join("xtask/src"), &root.join("xtask/src"));
         copy_file(
             &source.join("IMPLEMENTATION_STATUS.md"),
             &root.join("IMPLEMENTATION_STATUS.md"),

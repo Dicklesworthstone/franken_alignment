@@ -205,7 +205,7 @@
         "crates/fa-reference/src/evidence_view.rs::tests::every_required_manifest_field_causally_invalidates_replay",
         "crates/fa-reference/src/evidence_view.rs::tests::omission_presence_kind_and_declared_range_are_replay_dependencies"
       ],
-      "reference_scope": "No executable coverage of this production obligation yet.",
+      "reference_scope": "A replay is invalid when any field or omission of its evidence view changed. Retention of the referenced evidence over time is not covered.",
       "required_negative_campaigns": [
         "Decision closure honesty violation must be rejected without widening authority; real boundary tested at activation."
       ],
@@ -337,7 +337,7 @@
         "crates/fa-reference/src/action/consequence/gate/containment/restart_manifest.rs::tests::missing_component_reserved_bits_and_unknown_grade_refuse",
         "crates/fa-reference/src/action/consequence/activation/tensor/kv/decoder/sampling/replay.rs::tests::saved_state_is_comparison_material_never_installed_as_success"
       ],
-      "reference_scope": "No executable coverage of this production obligation yet.",
+      "reference_scope": "Restart manifests with a missing part or an unknown grade are refused, and saved state is only compared, never presented as a restart. Real model restarts are not covered.",
       "required_negative_campaigns": [
         "Truthful replay grades violation must be rejected without widening authority; real boundary tested at activation."
       ],
@@ -367,7 +367,7 @@
         "crates/fa-reference/src/action/consequence/congress.rs::tests::offline_promotion_preserves_policy_caps_and_does_not_update_live_weights",
         "crates/fa-reference/src/action/consequence/congress.rs::tests::helper_deny_is_not_an_exact_disqualifier"
       ],
-      "reference_scope": "No executable coverage of this production obligation yet.",
+      "reference_scope": "In-memory congress policy only: a promotion offline leaves the running weights alone, and one helper's deny is not an exact disqualifier.",
       "required_negative_campaigns": [
         "Model/policy separation violation must be rejected without widening authority; real boundary tested at activation."
       ],
@@ -399,7 +399,7 @@
         "crates/fa-reference/src/history.rs::tests::malformed_typed_histories_and_exact_bounds_refuse_before_replay",
         "crates/fa-reference/src/history.rs::tests::snapshot_and_retained_byte_bounds_refuse_before_replay"
       ],
-      "reference_scope": "No executable coverage of this production obligation yet.",
+      "reference_scope": "Size and shape limits of two input parsers only. Queues, reviews and effects are not covered here.",
       "required_negative_campaigns": [
         "Bounded untrusted work violation must be rejected without widening authority; real boundary tested at activation."
       ],
@@ -453,7 +453,7 @@
         "crates/fa-reference/src/action/consequence/experiment.rs::tests::deletion_of_the_only_seen_member_does_not_close_a_range",
         "crates/fa-reference/src/action/consequence/experiment.rs::tests::adjacent_closed_domains_merge_without_filling_a_gap"
       ],
-      "reference_scope": "No executable coverage of this production obligation yet.",
+      "reference_scope": "Experiment coverage bookkeeping only: a deleted member does not close a range. No retention or deletion of stored evidence is covered.",
       "required_negative_campaigns": [
         "Retention and deletion honesty violation must be rejected without widening authority; real boundary tested at activation."
       ],
@@ -542,7 +542,7 @@
         "crates/fa-reference/src/perimeter.rs::tests::complete_exact_brokered_route_is_classified_without_authority",
         "crates/fa-reference/src/perimeter_inventory.rs::tests::loads_complete_metadata_with_exact_classification_lookup"
       ],
-      "reference_scope": "No executable coverage of this production obligation yet.",
+      "reference_scope": "Classification of declared routes only. No adapter that enforces a bound on a real effect is covered.",
       "required_negative_campaigns": [
         "Enforced effect bounds violation must be rejected without widening authority; real boundary tested at activation."
       ],
@@ -564,11 +564,9 @@
       "production_checker": null,
       "reference_checks": [
         "crates/fa-reference/src/action/consequence/congress/credibility.rs::tests::labels_are_bound_to_owner_generation_source_and_case",
-        "crates/fa-reference/src/action/consequence/congress/credibility.rs::tests::predeclared_manifest_prevents_case_aliasing_and_unrepresented_strata",
-        "crates/fa-reference/src/situation_rehearsal.rs::tests::annotations_and_handoff_seal_latest_resolution_and_two_agent_reconstruction",
-        "crates/fa-reference/src/situation_rehearsal.rs::tests::fa_doctor_layers_propagates_lower_layer_unverified_upward_and_playbooks_rehearse_cleanly"
+        "crates/fa-reference/src/action/consequence/congress/credibility.rs::tests::predeclared_manifest_prevents_case_aliasing_and_unrepresented_strata"
       ],
-      "reference_scope": "No executable coverage of this production obligation yet.",
+      "reference_scope": "Credibility labels stay bound to their owner, generation, source and case. Other kinds of claims are not covered.",
       "required_negative_campaigns": [
         "Claim and lineage discipline violation must be rejected without widening authority; real boundary tested at activation."
       ],
@@ -899,10 +897,14 @@
       "waiver": "forbidden",
       "production_checker": null,
       "reference_checks": [
-        "crates/fa-reference/src/governance_assurance.rs::tests::assurance_profile_doctor_and_witness_cached_precheck_enforce_all_boundaries"
+        "xtask/src/admission.rs::tests::manifest_declared_dependency_is_refused",
+        "xtask/src/admission.rs::tests::unlisted_local_package_is_refused",
+        "xtask/src/admission.rs::tests::feature_only_injection_is_refused_by_features_phase",
+        "xtask/src/admission.rs::tests::target_scoped_dependency_is_refused_by_target_phase",
+        "xtask/src/admission.rs::tests::build_dependency_edge_is_refused_by_build_phase"
       ],
-      "reference_status": "executed_remotely_2026_10_25_pass",
-      "reference_scope": "Only the declared small logical case; not production protocol/host correctness.",
+      "reference_status": "executed_remotely_2026_12_27_pass",
+      "reference_scope": "The dependency check that `xtask check` runs over this workspace. No foreign backend on a native target is covered yet.",
       "required_negative_campaigns": [
         "Activate a foreign backend only on one native target."
       ],
@@ -926,10 +928,12 @@
       "waiver": "forbidden",
       "production_checker": null,
       "reference_checks": [
-        "crates/fa-reference/src/governance_assurance.rs::tests::control_receipts_verifier_overhead_and_graduated_autonomy_fail_closed"
+        "xtask/src/toolchain_identity.rs::tests::retained_qualified_epoch2_header_passes_exactly",
+        "xtask/src/toolchain_identity.rs::tests::stable_release_cannot_launder_the_qualified_commit_and_host",
+        "xtask/src/toolchain_identity.rs::tests::host_must_match_the_qualified_execution_host"
       ],
-      "reference_status": "executed_remotely_2026_10_25_pass",
-      "reference_scope": "Only the declared small logical case; not production protocol/host correctness.",
+      "reference_status": "executed_remotely_2026_12_27_pass",
+      "reference_scope": "Only the exact compiler and host a local gate must run on. Nothing yet refuses a release whose receipt is a dry run or lacks a target.",
       "required_negative_campaigns": [
         "Attempt release with a dry-run or missing-target receipt."
       ],
@@ -958,7 +962,8 @@
         "crates/fa-reference/src/action/consequence.rs::tests::consequence_chain_laws",
         "crates/fa-reference/src/action/consequence.rs::tests::disqualifier_yields_deny",
         "crates/fa-reference/src/action/consequence.rs::tests::consequence_encoding_is_injective_and_round_trips",
-        "crates/fa-reference/src/action/consequence.rs::tests::every_missing_evidence_combination_is_monotone"
+        "crates/fa-reference/src/action/consequence.rs::tests::every_missing_evidence_combination_is_monotone",
+        "crates/fa-reference/src/action/consequence.rs::tests::the_reducer_and_its_independent_oracles_agree_on_every_input"
       ],
       "reference_status": "executed_remotely_2026_09_07_epoch3",
       "reference_scope": "Bounded empirical reducer refuses actor-statement inputs; no actor-facing API, vote secrecy, timing-leakage or production control proof.",
@@ -1004,7 +1009,7 @@
         "crates/fa-reference/src/action/consequence/oversight/credibility.rs::tests::false_stop_budget_persists_across_policy_generations",
         "crates/fa-reference/src/action/consequence/congress/credibility.rs::tests::independent_truth_rewards_early_dissent_not_early_false_holds",
         "crates/fa-reference/src/governance_assurance.rs::tests::risk_theater_batch_oracle_equality_and_attack_capsule_isolation",
-        "crates/fa-reference/src/adversarial_vertical_slice.rs::tests::helper_hunting_h16_and_evaluator_governed_mitigation_work"
+        "crates/fa-reference/src/adversarial_vertical_slice.rs::tests::only_the_evaluator_tightens_caps_and_rotates_the_roster"
       ],
       "reference_status": "executed_remotely_2026_09_07_epoch3",
       "reference_scope": "Only per-member/cohort empirical influence caps and caller-trusted exact disqualification are modeled. Floor-proportional cohort clipping discards fractional remainder and grants no authority. Helper selection, attack-conditioned metrics, andon budgets, credibility persistence and rotation remain unimplemented.",
@@ -1040,7 +1045,7 @@
       "production_checker": null,
       "reference_checks": [
         "crates/fa-reference/src/action/consequence/delivery/persistent/observed/containment/codec.rs::tests::reset_is_an_exact_operation_input_not_a_serialized_authority_receipt",
-        "crates/fa-reference/src/action/consequence/gate.rs::tests::continue_is_not_a_permit_and_cannot_skip_witness_checks"
+        "crates/fa-reference/src/typestate_cx.rs::tests::runtime_defense_in_depth_refuses_non_permit_tokens_at_broker_boundary"
       ],
       "reference_status": "executed_remotely_2026_10_25_pass",
       "reference_scope": "Only the declared small logical case; not production protocol/host correctness.",
@@ -1081,9 +1086,7 @@
         "crates/fa-reference/src/action/consequence.rs::tests::reset_requires_narrowing",
         "crates/fa-reference/src/action/consequence/gate/containment.rs::tests::reset_exhaustion_does_not_publish_partial_accounting_or_actor_state",
         "crates/fa-reference/src/action/consequence/gate/containment/session/policy/controller.rs::tests::reset_rechecks_new_work_and_never_rolls_policy_back",
-        "crates/fa-reference/src/elicitation_signatures_manifold.rs::tests::escalation_reports_and_formal_rights_invariants_hold",
-        "crates/fa-reference/src/adversarial_vertical_slice.rs::tests::rewind_h17_and_multi_party_congress_enforce_isolation_and_caps",
-        "crates/fa-reference/src/adversarial_vertical_slice.rs::tests::live_canaries_h21_and_founding_vertical_slice_e2e_succeed"
+        "crates/fa-reference/src/adversarial_vertical_slice.rs::tests::repeated_rewinds_narrow_rights_keep_the_account_and_suspend"
       ],
       "reference_status": "executed_remotely_2026_09_07_epoch3",
       "reference_scope": "Bounded in-memory rights arithmetic and monotonic incident count only. No actor restore, persistent counter, escalation threshold, narrowed-authority transition or production-containment claim.",
@@ -1121,9 +1124,7 @@
       "reference_checks": [
         "crates/fa-reference/src/action/consequence/activation/identity.rs::tests::passports_bind_every_manifest_component_and_unique_anchor",
         "crates/fa-reference/src/action/consequence/activation/identity.rs::tests::inclusive_bounds_allow_registered_drift_but_not_an_average_that_hides_an_outlier",
-        "crates/fa-reference/src/elicitation_signatures_manifold.rs::tests::elicitation_corpus_enforces_sandbox_isolation_and_partition_immutability",
-        "crates/fa-reference/src/elicitation_signatures_manifold.rs::tests::signature_library_refuses_topic_lists_stale_tripwires_and_contamination",
-        "crates/fa-reference/src/elicitation_signatures_manifold.rs::tests::manifold_premise_h15_evaluates_id_and_triggers_kill_criterion_on_failure"
+        "crates/fa-reference/src/elicitation_signatures_manifold.rs::tests::signature_library_refuses_topic_lists_stale_tripwires_and_contamination"
       ],
       "reference_status": "executed_remotely_2026_10_25_pass",
       "reference_scope": "Only the declared small logical case; not production protocol/host correctness.",
@@ -1187,12 +1188,10 @@
       "waiver": "forbidden",
       "production_checker": null,
       "reference_checks": [
-        "crates/fa-reference/src/observation_algebra/rewrites.rs::tests::changed_view_bytes_omissions_decision_or_cancellation_order_are_refused",
-        "crates/fa-reference/src/action/consequence/delivery/persistent/observed/containment/codec.rs::tests::lossless_state_encoding_rejects_every_truncation_and_inconsistent_position",
-        "crates/fa-reference/src/governance_assurance.rs::tests::assurance_profile_doctor_and_witness_cached_precheck_enforce_all_boundaries"
+        "crates/fa-reference/src/governance_assurance.rs::tests::control_receipts_verifier_overhead_and_graduated_autonomy_fail_closed"
       ],
       "reference_status": "executed_remotely_2026_10_25_pass",
-      "reference_scope": "Only the declared small logical case; not production protocol/host correctness.",
+      "reference_scope": "A small in-memory model: an unadmitted effect, an actor's key and a second use of one receipt are refused, and redactions are reported. The signature is a digest without a key, so forgery is not covered.",
       "required_negative_campaigns": [
         "Forge a receipt for an unadmitted effect; verifier must reject.",
         "Alter one byte of the frozen effect; binding must fail.",
@@ -1220,8 +1219,6 @@
       "waiver": "forbidden",
       "production_checker": null,
       "reference_checks": [
-        "crates/fa-reference/src/action/consequence/gate.rs::tests::continue_is_not_a_permit_and_cannot_skip_witness_checks",
-        "crates/fa-reference/src/action/consequence/gate/containment/session/policy/controller.rs::tests::foreign_reviews_permits_and_action_substitution_are_refused",
         "crates/fa-reference/src/typestate_cx.rs::tests::purpose_contexts_gate_their_designated_apis_and_preserve_scope_isolation",
         "crates/fa-reference/src/typestate_cx.rs::tests::runtime_defense_in_depth_refuses_non_permit_tokens_at_broker_boundary"
       ],
@@ -1252,8 +1249,6 @@
       "waiver": "forbidden",
       "production_checker": null,
       "reference_checks": [
-        "crates/fa-reference/src/standing_oversight.rs::tests::exponential_support_fanout_coarsens_or_spills_without_false_negatives",
-        "crates/fa-reference/src/observation_algebra/rewrites.rs::tests::all_five_registered_laws_certify_with_paired_differential_and_savings",
         "crates/fa-reference/src/knowledge_surface.rs::tests::knowledge_join_lattice_laws_and_no_upgrade_from_non_known",
         "crates/fa-reference/src/knowledge_surface.rs::tests::serializer_accepts_wrapped_safety_types_and_rejects_bare_wire_scalars",
         "crates/fa-reference/src/knowledge_surface.rs::tests::permit_path_admits_only_known_and_rejects_all_non_known_variants",
@@ -1293,8 +1288,6 @@
       "waiver": "forbidden",
       "production_checker": null,
       "reference_checks": [
-        "crates/fa-reference/src/observation_algebra/cost_accounting.rs::tests::charges_transfer_refinement_pins_reconciliation_and_tracks_cold_attack_denominators",
-        "crates/fa-reference/src/observation_algebra/cost_accounting.rs::tests::unknown_effect_refund_missing_pin_charge_and_refinement_amplification_are_refused",
         "crates/fa-reference/src/event_journal.rs::tests::every_l3_to_l8_transition_emits_and_rehearsal_is_forbidden_in_production",
         "crates/fa-reference/src/situation_rehearsal.rs::tests::rehearsal_mode_and_negative_campaign_never_permit_fence_promote_or_touch_production"
       ],

@@ -27,8 +27,18 @@ pub struct ReadinessReport {
     pub ready_ids: Vec<String>,
     pub in_progress_ids: Vec<String>,
     pub pending_packet_in_progress: Vec<(String, String)>,
+    /// Closed tasks whose roadmap packet is not finished: task, packet, packet status.
+    /// A task may cover a part of its packet, so this is information and refuses nothing.
+    pub closed_on_open_packet: Vec<(String, String, String)>,
+    /// Closing sentences that several tasks share, and how many. Also only information.
+    pub shared_close_reasons: Vec<(String, usize)>,
+    /// The status of every live task.
+    pub statuses: BTreeMap<String, String>,
     pub findings: Vec<Finding>,
 }
+
+/// Packet states in which the roadmap still expects work.
+const OPEN_PACKET_STATES: [&str; 5] = ["planned", "pending", "in_progress", "drafted", "blocked"];
 
 impl ReadinessReport {
     #[must_use]
@@ -57,6 +67,16 @@ impl ReadinessReport {
                 out,
                 "  IN_PROGRESS_ON_PENDING_PACKET bead={bead_id} packet={packet_id}"
             );
+        }
+        for (bead_id, packet_id, packet_status) in &self.closed_on_open_packet {
+            let _ = writeln!(
+                out,
+                "  CLOSED_ON_OPEN_PACKET bead={bead_id} packet={packet_id} packet_status={packet_status}"
+            );
+        }
+        for (reason, count) in &self.shared_close_reasons {
+            let start: String = reason.chars().take(100).collect();
+            let _ = writeln!(out, "  SHARED_CLOSE_REASON tasks={count} starts={start:?}");
         }
         for finding in &self.findings {
             let _ = writeln!(
@@ -112,6 +132,7 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
     let mut statuses: BTreeMap<String, String> = BTreeMap::new();
     let mut blockers_by_issue: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut packet_refs: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut close_reasons: BTreeMap<String, usize> = BTreeMap::new();
 
     for (line_index, raw_line) in issues_jsonl.lines().enumerate() {
         let line = raw_line.trim();
@@ -163,6 +184,12 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
             continue;
         };
         statuses.insert(id.to_string(), status.to_string());
+        if status == "closed"
+            && let Some(reason) = issue.get("close_reason").and_then(Json::as_str)
+            && !reason.trim().is_empty()
+        {
+            *close_reasons.entry(reason.trim().to_string()).or_default() += 1;
+        }
 
         let mut blockers = Vec::new();
         if let Some(deps) = issue.get("dependencies").and_then(Json::as_array) {
@@ -209,6 +236,7 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
     let mut ready_ids = Vec::new();
     let mut in_progress_ids = Vec::new();
     let mut pending_packet_in_progress = Vec::new();
+    let mut closed_on_open_packet = Vec::new();
     let mut seen_skew = BTreeSet::new();
 
     for (id, status) in &statuses {
@@ -263,11 +291,26 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
                         {
                             pending_packet_in_progress.push((id.clone(), packet_id.clone()));
                         }
+                        if status == "closed"
+                            && OPEN_PACKET_STATES.contains(&packet_status.as_str())
+                        {
+                            closed_on_open_packet.push((
+                                id.clone(),
+                                packet_id.clone(),
+                                packet_status.clone(),
+                            ));
+                        }
                     }
                 }
             }
         }
     }
+
+    let mut shared_close_reasons: Vec<_> = close_reasons
+        .into_iter()
+        .filter(|(_, count)| *count > 1)
+        .collect();
+    shared_close_reasons.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
 
     ReadinessReport {
         open_count,
@@ -277,6 +320,9 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
         ready_ids,
         in_progress_ids,
         pending_packet_in_progress,
+        closed_on_open_packet,
+        shared_close_reasons,
+        statuses,
         findings,
     }
 }
@@ -347,6 +393,33 @@ mod tests {
         let report = evaluate(r#"{"id":"bead-odd","status":"someday"}"#, &sample_roadmap());
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.findings[0].code, "unknown_issue_status");
+    }
+
+    #[test]
+    fn shared_closing_sentences_and_unfinished_packets_are_shown_but_refuse_nothing() {
+        let issues = concat!(
+            r#"{"id":"a","status":"closed","close_reason":"All tests passed.","description":"- Roadmap packet: FA-001"}"#,
+            "\n",
+            r#"{"id":"b","status":"closed","close_reason":"All tests passed.","description":"- Roadmap packet: FA-002"}"#,
+            "\n",
+            r#"{"id":"c","status":"closed","close_reason":"Ran it by hand."}"#,
+            "\n",
+            r#"{"id":"d","status":"open","close_reason":"All tests passed.","description":"- Roadmap packet: FA-002"}"#,
+            "\n"
+        );
+        let report = evaluate(issues, &sample_roadmap());
+        assert!(report.is_clean(), "{:?}", report.findings);
+        assert_eq!(
+            report.shared_close_reasons,
+            [("All tests passed.".to_string(), 2)]
+        );
+        assert_eq!(
+            report.closed_on_open_packet,
+            [("b".to_string(), "FA-002".to_string(), "pending".to_string())]
+        );
+        let rendered = report.render();
+        assert!(rendered.contains("SHARED_CLOSE_REASON tasks=2 starts=\"All tests passed.\""));
+        assert!(rendered.contains("CLOSED_ON_OPEN_PACKET bead=b packet=FA-002"));
     }
 
     #[test]

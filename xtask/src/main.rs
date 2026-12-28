@@ -14,6 +14,7 @@ mod experiments_ledger;
 mod json;
 #[cfg(test)]
 mod json_tests;
+mod measurement_tasks;
 #[cfg(test)]
 mod metadata_collection_tests;
 #[cfg(test)]
@@ -648,13 +649,43 @@ fn check_experiments(root: &Path) -> Result<(), String> {
                 .into(),
         );
     }
+    let (tasks, findings) = measurement_tasks::read(&experiments, |path| {
+        source_snapshot::operator_file_digest(root, path)
+    });
+    refuse_measurement_tasks(
+        &findings,
+        "The list of tasks that ask for a measurement was refused; see MEASUREMENT_TASK",
+    )?;
+    let statuses = tracker_report(root)?.statuses;
+    refuse_measurement_tasks(
+        &measurement_tasks::closed_without_result(&tasks, &experiments, &statuses),
+        "A task that asks for a measurement is closed without one; see MEASUREMENT_TASK",
+    )?;
     println!(
-        "PASS experiments_ledger: protocol digests, freeze dates and promotion rules; not empirical hypothesis execution"
+        "PASS experiments_ledger: protocol digests, freeze dates, promotion rules and {} tasks that ask for a measurement, none closed without one; not empirical hypothesis execution",
+        tasks.len()
     );
     Ok(())
 }
 
-fn check_readiness_report(root: &Path) -> Result<(), String> {
+fn refuse_measurement_tasks(
+    findings: &[tracker_readiness::Finding],
+    reason: &str,
+) -> Result<(), String> {
+    for finding in findings {
+        println!(
+            "MEASUREMENT_TASK [{}] {}: {}",
+            finding.code, finding.subject, finding.detail
+        );
+    }
+    if findings.is_empty() {
+        Ok(())
+    } else {
+        Err(reason.into())
+    }
+}
+
+fn tracker_report(root: &Path) -> Result<tracker_readiness::ReadinessReport, String> {
     let issues_bytes = read_operator_input(
         root,
         ".beads/issues.jsonl",
@@ -671,10 +702,35 @@ fn check_readiness_report(root: &Path) -> Result<(), String> {
     )?;
     let roadmap = json::parse(&roadmap_bytes, json::Limits::default())
         .map_err(|error| format!("Invalid JSON in registry/roadmap.json: {error}"))?;
-    let report = tracker_readiness::evaluate(&issues, &roadmap);
+    Ok(tracker_readiness::evaluate(&issues, &roadmap))
+}
+
+fn check_readiness_report(root: &Path) -> Result<(), String> {
+    let experiments_bytes = read_operator_input(
+        root,
+        "registry/experiments.json",
+        "TRACKER_READINESS",
+        "Tracker-readiness",
+    )?;
+    let experiments = json::parse(&experiments_bytes, json::Limits::default())
+        .map_err(|error| format!("Invalid JSON in registry/experiments.json: {error}"))?;
+    let mut report = tracker_report(root)?;
+    let (tasks, findings) = measurement_tasks::read(&experiments, |path| {
+        source_snapshot::operator_file_digest(root, path)
+    });
+    report.findings.extend(findings);
+    report
+        .findings
+        .extend(measurement_tasks::closed_without_result(
+            &tasks,
+            &experiments,
+            &report.statuses,
+        ));
     print!("{}", report.render());
     if !report.is_clean() {
-        return Err("Tracker readiness report found structural errors in .beads/issues.jsonl or registry/roadmap.json".into());
+        return Err(
+            "Tracker readiness report refused; every reason is a FINDING line above".into(),
+        );
     }
     Ok(())
 }

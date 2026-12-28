@@ -172,7 +172,9 @@
         "reconcile-receipts",
         "fence",
         "tail",
-        "stop-fleet"
+        "stop-fleet",
+        "carry",
+        "perimeter"
       ],
       "packets": [
         "FA-012",

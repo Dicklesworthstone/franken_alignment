@@ -10,6 +10,10 @@
 //!   `result_collected_on` date satisfying `frozen_on <= result_collected_on`.
 //! - A result whose protocol freeze date postdates data collection (`frozen_on > result_collected_on`)
 //!   is exploratory and cannot be marked `executed` or promoted in `registry/claims.json`.
+//! - A frozen protocol is never edited. A correction is a new file, `docs/experiments/H<n>.v<k>.md`,
+//!   and its row lists every earlier version in `supersedes`, oldest first, each still bound by digest.
+//! - `component_results` binds measurements of a part of an experiment. They never count as the
+//!   hypothesis having been tested.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -19,7 +23,7 @@ use std::path::Path;
 use crate::json::Json;
 use crate::source_snapshot;
 
-pub const EXPERIMENTS_SCHEMA: &str = "fa.experiments/0.3";
+pub const EXPERIMENTS_SCHEMA: &str = "fa.experiments/0.4";
 
 pub const REQUIRED_PROTOCOL_HEADINGS: [&str; 8] = [
     "## Question",
@@ -46,6 +50,7 @@ pub struct LedgerReport {
     pub preregistered: usize,
     pub executed: usize,
     pub exploratory: usize,
+    pub component_results: usize,
     pub findings: Vec<Finding>,
 }
 
@@ -60,12 +65,13 @@ impl LedgerReport {
         let mut out = String::new();
         let _ = write!(
             out,
-            "{{\"total_hypotheses\":{},\"not_preregistered\":{},\"preregistered\":{},\"executed\":{},\"exploratory\":{},\"findings\":[",
+            "{{\"total_hypotheses\":{},\"not_preregistered\":{},\"preregistered\":{},\"executed\":{},\"exploratory\":{},\"component_results\":{},\"findings\":[",
             self.total_hypotheses,
             self.not_preregistered,
             self.preregistered,
             self.executed,
-            self.exploratory
+            self.exploratory,
+            self.component_results
         );
         for (idx, finding) in self.findings.iter().enumerate() {
             if idx > 0 {
@@ -256,6 +262,27 @@ where
             continue;
         };
 
+        check_component_results(
+            hypothesis,
+            obj.get("component_results"),
+            &resolve_file,
+            &mut report,
+        );
+        let supersedes: &[Json] = match obj.get("supersedes") {
+            None | Some(Json::Null) => &[],
+            Some(value) => match value.as_array() {
+                Some(earlier) => earlier,
+                None => {
+                    report.findings.push(Finding {
+                        hypothesis: hypothesis.to_string(),
+                        code: "invalid_supersedes",
+                        detail: "`supersedes` must be an array, oldest version first".to_string(),
+                    });
+                    &[]
+                }
+            },
+        };
+
         match status {
             Some("not_preregistered") => {
                 report.not_preregistered += 1;
@@ -265,11 +292,12 @@ where
                     || !is_json_null(result_artifact)
                     || !is_json_null(result_digest)
                     || !bound_identities.is_empty()
+                    || !supersedes.is_empty()
                 {
                     report.findings.push(Finding {
                         hypothesis: hypothesis.to_string(),
                         code: "inconsistent_not_preregistered",
-                        detail: "not_preregistered row must keep protocol/result fields null and bound_identities empty".to_string(),
+                        detail: "not_preregistered row must keep protocol/result fields null and bound_identities and supersedes empty".to_string(),
                     });
                 }
             }
@@ -282,15 +310,23 @@ where
                     _ => {}
                 }
 
-                let expected_protocol_path = format!("docs/experiments/{hypothesis}.md");
+                let expected_protocol_path =
+                    versioned_protocol_path(hypothesis, supersedes.len() + 1);
                 let actual_protocol_path = protocol_path.and_then(Json::as_str);
                 if actual_protocol_path != Some(expected_protocol_path.as_str()) {
+                    let is_other_version = actual_protocol_path
+                        .and_then(|path| protocol_version(hypothesis, path))
+                        .is_some();
                     report.findings.push(Finding {
                         hypothesis: hypothesis.to_string(),
-                        code: "invalid_protocol_path",
+                        code: if is_other_version {
+                            "protocol_version_gap"
+                        } else {
+                            "invalid_protocol_path"
+                        },
                         detail: format!(
-                            "expected protocol_path `{expected_protocol_path}`, found {:?}",
-                            actual_protocol_path
+                            "`supersedes` lists {} earlier version(s), so protocol_path must be `{expected_protocol_path}`; found {actual_protocol_path:?}",
+                            supersedes.len()
                         ),
                     });
                 }
@@ -314,6 +350,14 @@ where
                         detail: "frozen_on must be a valid YYYY-MM-DD date".to_string(),
                     });
                 }
+
+                check_superseded_versions(
+                    hypothesis,
+                    supersedes,
+                    frozen_str,
+                    &resolve_file,
+                    &mut report.findings,
+                );
 
                 if bound_identities.is_empty()
                     || !bound_identities.iter().all(|item| {
@@ -343,7 +387,12 @@ where
                                 });
                             }
                             if let Some(text) = maybe_text {
-                                check_protocol_sections(hypothesis, &text, &mut report.findings);
+                                check_protocol_sections(
+                                    hypothesis,
+                                    path,
+                                    &text,
+                                    &mut report.findings,
+                                );
                             }
                         }
                         Err(err) => {
@@ -503,7 +552,7 @@ fn is_json_null(value: Option<&Json>) -> bool {
     matches!(value, Some(Json::Null))
 }
 
-fn is_sha256_hex(value: &str) -> bool {
+pub(crate) fn is_sha256_hex(value: &str) -> bool {
     value.len() == 64
         && value
             .bytes()
@@ -526,7 +575,163 @@ fn is_iso_date(value: &str) -> bool {
     (1..=12).contains(&month) && (1..=31).contains(&day)
 }
 
-fn check_protocol_sections(hypothesis: &str, text: &str, findings: &mut Vec<Finding>) {
+/// The first version keeps the plain name, so protocols frozen before versions existed stay where they are.
+fn versioned_protocol_path(hypothesis: &str, version: usize) -> String {
+    if version == 1 {
+        format!("docs/experiments/{hypothesis}.md")
+    } else {
+        format!("docs/experiments/{hypothesis}.v{version}.md")
+    }
+}
+
+fn protocol_version(hypothesis: &str, path: &str) -> Option<usize> {
+    let rest = path
+        .strip_prefix("docs/experiments/")?
+        .strip_prefix(hypothesis)?
+        .strip_suffix(".md")?;
+    let version = if rest.is_empty() {
+        1
+    } else {
+        rest.strip_prefix(".v")?.parse().ok()?
+    };
+    (versioned_protocol_path(hypothesis, version) == path).then_some(version)
+}
+
+/// Every earlier version stays bound: same file, same digest, frozen no later than the version after it.
+fn check_superseded_versions<F>(
+    hypothesis: &str,
+    supersedes: &[Json],
+    current_frozen_on: Option<&str>,
+    resolve_file: &F,
+    findings: &mut Vec<Finding>,
+) where
+    F: Fn(&str) -> Result<(String, Option<String>), String>,
+{
+    let mut add = |code, detail| {
+        findings.push(Finding {
+            hypothesis: hypothesis.to_string(),
+            code,
+            detail,
+        });
+    };
+    let frozen_dates: Vec<Option<&str>> = supersedes
+        .iter()
+        .map(|entry| entry.get("frozen_on").and_then(Json::as_str))
+        .chain([current_frozen_on])
+        .collect();
+    for (index, entry) in supersedes.iter().enumerate() {
+        let version = index + 1;
+        let expected_path = versioned_protocol_path(hypothesis, version);
+        let digest = entry
+            .get("protocol_digest")
+            .and_then(Json::as_str)
+            .filter(|digest| is_sha256_hex(digest));
+        let frozen = frozen_dates[index].filter(|date| is_iso_date(date));
+        let has_reason = entry
+            .get("reason")
+            .and_then(Json::as_str)
+            .is_some_and(|reason| !reason.trim().is_empty());
+        let (Some(digest), Some(frozen), true) = (digest, frozen, has_reason) else {
+            add(
+                "invalid_supersedes",
+                format!(
+                    "version {version} needs `protocol_digest` (SHA-256), `frozen_on` (YYYY-MM-DD) and the `reason` it was replaced"
+                ),
+            );
+            continue;
+        };
+        if entry.get("protocol_path").and_then(Json::as_str) != Some(expected_path.as_str()) {
+            add(
+                "protocol_version_gap",
+                format!("version {version} in `supersedes` must be `{expected_path}`"),
+            );
+            continue;
+        }
+        if frozen_dates[index + 1].is_some_and(|next| is_iso_date(next) && next < frozen) {
+            add(
+                "superseded_freeze_order",
+                format!(
+                    "version {version} was frozen on {frozen}, later than the version that replaces it"
+                ),
+            );
+        }
+        match resolve_file(&expected_path) {
+            Ok((actual, _)) if actual == digest => {}
+            Ok((actual, _)) => add(
+                "superseded_protocol_changed",
+                format!(
+                    "frozen protocol `{expected_path}` hashed to `{actual}`, ledger records `{digest}`"
+                ),
+            ),
+            Err(err) => add(
+                "missing_superseded_protocol",
+                format!("cannot verify frozen protocol `{expected_path}`: {err}"),
+            ),
+        }
+    }
+}
+
+/// A measurement of a part of an experiment is bound to its file. It has no say in the hypothesis' status.
+fn check_component_results<F>(
+    hypothesis: &str,
+    value: Option<&Json>,
+    resolve_file: &F,
+    report: &mut LedgerReport,
+) where
+    F: Fn(&str) -> Result<(String, Option<String>), String>,
+{
+    let mut add = |code, detail| {
+        report.findings.push(Finding {
+            hypothesis: hypothesis.to_string(),
+            code,
+            detail,
+        });
+    };
+    let rows = match value {
+        None | Some(Json::Null) => return,
+        Some(value) => value.as_array(),
+    };
+    let Some(rows) = rows else {
+        add(
+            "invalid_component_result",
+            "`component_results` must be an array".to_string(),
+        );
+        return;
+    };
+    for row in rows {
+        let text = |key| {
+            row.get(key)
+                .and_then(Json::as_str)
+                .filter(|text| !text.trim().is_empty())
+        };
+        let (Some(_), Some(artifact), Some(digest), Some(_)) = (
+            text("measures"),
+            text("result_artifact"),
+            text("result_digest").filter(|digest| is_sha256_hex(digest)),
+            text("result_collected_on").filter(|date| is_iso_date(date)),
+        ) else {
+            add(
+                "invalid_component_result",
+                "a component result needs `measures`, `result_artifact`, `result_digest` (SHA-256) and `result_collected_on` (YYYY-MM-DD)".to_string(),
+            );
+            continue;
+        };
+        match resolve_file(artifact) {
+            Ok((actual, _)) if actual == digest => {}
+            Ok((actual, _)) => add(
+                "component_result_changed",
+                format!("`{artifact}` hashed to `{actual}`, ledger records `{digest}`"),
+            ),
+            Err(err) => add(
+                "missing_component_result",
+                format!("cannot verify `{artifact}`: {err}"),
+            ),
+        }
+    }
+    report.component_results += rows.len();
+}
+
+fn check_protocol_sections(hypothesis: &str, path: &str, text: &str, findings: &mut Vec<Finding>) {
     let mut last_pos = 0usize;
     for heading in REQUIRED_PROTOCOL_HEADINGS {
         let mut found_offset = None;
@@ -543,7 +748,7 @@ fn check_protocol_sections(hypothesis: &str, text: &str, findings: &mut Vec<Find
                 hypothesis: hypothesis.to_string(),
                 code: "missing_protocol_section",
                 detail: format!(
-                    "protocol file `docs/experiments/{hypothesis}.md` is missing required section `{heading}` in canonical order"
+                    "protocol file `{path}` is missing required section `{heading}` in canonical order"
                 ),
             });
             break;
@@ -581,7 +786,7 @@ mod tests {
     }
 
     #[test]
-    fn repository_experiments_ledger_passes_with_four_preregistered_protocols() {
+    fn repository_experiments_ledger_is_clean_and_accounts_for_every_hypothesis() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .expect("workspace root");
@@ -596,10 +801,19 @@ mod tests {
             "expected clean repository experiments ledger, got findings: {:?}",
             report.findings
         );
-        assert_eq!(report.total_hypotheses, 21);
-        assert_eq!(report.preregistered, 4);
-        assert_eq!(report.not_preregistered, 17);
-        assert_eq!(report.executed, 0);
+        let hypotheses = claims
+            .get("claims")
+            .and_then(Json::as_array)
+            .expect("claims array")
+            .iter()
+            .filter(|row| row.get("class").and_then(Json::as_str) == Some("hypothesis"))
+            .count();
+        assert!(hypotheses > 0);
+        assert_eq!(report.total_hypotheses, hypotheses);
+        assert_eq!(
+            report.not_preregistered + report.preregistered + report.executed + report.exploratory,
+            hypotheses
+        );
     }
 
     #[test]
@@ -615,7 +829,7 @@ mod tests {
         .expect("claims");
         let experiments = parse(
             br#"{
-                "schema_version": "fa.experiments/0.3",
+                "schema_version": "fa.experiments/0.4",
                 "rule": "A result whose protocol digest was recorded after data collection began is exploratory and cannot be promoted.",
                 "experiments": [
                     {
@@ -671,7 +885,7 @@ mod tests {
         .expect("claims");
         let experiments = parse(
             br#"{
-                "schema_version": "fa.experiments/0.3",
+                "schema_version": "fa.experiments/0.4",
                 "rule": "No exploratory promotion.",
                 "experiments": [
                     {
@@ -738,7 +952,7 @@ mod tests {
         .expect("claims");
         let experiments = parse(
             br#"{
-                "schema_version": "fa.experiments/0.3",
+                "schema_version": "fa.experiments/0.4",
                 "rule": "No exploratory promotion.",
                 "experiments": [
                     {
@@ -795,7 +1009,7 @@ mod tests {
         .expect("claims");
         let experiments = parse(
             br#"{
-                "schema_version": "fa.experiments/0.3",
+                "schema_version": "fa.experiments/0.4",
                 "rule": "No exploratory promotion.",
                 "experiments": [
                     {
@@ -833,5 +1047,154 @@ mod tests {
             report.findings
         );
         assert_eq!(report.executed, 1);
+    }
+
+    /// H17, whose first protocol is replaced by a second. `edit` changes one thing in the row.
+    fn second_version(edit: (&str, &str), files: &[(&str, &str)], claim: &str) -> LedgerReport {
+        let row = r#"{
+            "schema_version": "fa.experiments/0.4",
+            "rule": "No exploratory promotion.",
+            "experiments": [{
+                "hypothesis": "H17",
+                "protocol_path": "docs/experiments/H17.v2.md",
+                "protocol_digest": "DIGEST2",
+                "frozen_on": "2026-12-28",
+                "supersedes": [{
+                    "protocol_path": "docs/experiments/H17.md",
+                    "protocol_digest": "DIGEST1",
+                    "frozen_on": "2026-10-25",
+                    "reason": "It leaves out the published protocols."
+                }],
+                "component_results": [{
+                    "measures": "what tells a scripted program that it was rewound",
+                    "result_artifact": "tools/rewind_leaks/pilot.json",
+                    "result_digest": "DIGEST3",
+                    "result_collected_on": "2026-12-26"
+                }],
+                "bound_identities": ["model:v1"],
+                "result_artifact": null,
+                "result_digest": null,
+                "status": "preregistered"
+            }]
+        }"#;
+        assert!(row.contains(edit.0), "the edit must apply: {}", edit.0);
+        let fill = |text: &str| {
+            text.replace("DIGEST1", &"1".repeat(64))
+                .replace("DIGEST2", &"2".repeat(64))
+                .replace("DIGEST3", &"3".repeat(64))
+        };
+        let experiments = parse(
+            fill(&row.replacen(edit.0, edit.1, 1)).as_bytes(),
+            Limits::default(),
+        )
+        .expect("experiments");
+        let claims = parse(
+            format!(r#"{{"claims": [{{"id": "H17", "class": "hypothesis", {claim}}}]}}"#)
+                .as_bytes(),
+            Limits::default(),
+        )
+        .expect("claims");
+        check_with_resolver(&experiments, &claims, |path| {
+            files
+                .iter()
+                .find(|(name, _)| *name == path)
+                .map(|(_, digest)| (fill(digest), Some(valid_protocol_markdown("H17"))))
+                .ok_or_else(|| format!("no file {path}"))
+        })
+    }
+
+    const VERSIONS: [(&str, &str); 3] = [
+        ("docs/experiments/H17.md", "DIGEST1"),
+        ("docs/experiments/H17.v2.md", "DIGEST2"),
+        ("tools/rewind_leaks/pilot.json", "DIGEST3"),
+    ];
+    const UNMEASURED: &str = r#""status": "unmeasured", "result_artifacts": []"#;
+    const UNEDITED: (&str, &str) = ("H17", "H17");
+
+    fn codes(report: &LedgerReport) -> Vec<&'static str> {
+        report.findings.iter().map(|finding| finding.code).collect()
+    }
+
+    #[test]
+    fn a_second_protocol_version_passes_while_the_first_stays_frozen() {
+        let report = second_version(UNEDITED, &VERSIONS, UNMEASURED);
+        assert!(report.is_clean(), "{:?}", report.findings);
+        assert_eq!((report.preregistered, report.executed), (1, 0));
+        assert_eq!(report.component_results, 1);
+
+        let same_day = second_version(("2026-12-28", "2026-10-25"), &VERSIONS, UNMEASURED);
+        assert!(same_day.is_clean(), "{:?}", same_day.findings);
+    }
+
+    #[test]
+    fn each_break_in_the_version_history_is_refused_with_its_own_code() {
+        let [first, second, part] = VERSIONS;
+        let third = ("docs/experiments/H17.v3.md", "DIGEST2");
+        let padded = ("docs/experiments/H17.v02.md", "DIGEST2");
+        let cases = [
+            (
+                UNEDITED,
+                vec![(first.0, "DIGEST2"), second, part],
+                "superseded_protocol_changed",
+            ),
+            (UNEDITED, vec![second, part], "missing_superseded_protocol"),
+            (
+                ("2026-12-28", "2026-10-24"),
+                VERSIONS.to_vec(),
+                "superseded_freeze_order",
+            ),
+            (
+                ("H17.v2.md", "H17.v3.md"),
+                vec![first, third, part],
+                "protocol_version_gap",
+            ),
+            (
+                ("H17.v2.md", "H17.v02.md"),
+                vec![first, padded, part],
+                "invalid_protocol_path",
+            ),
+            (
+                (r#""supersedes""#, r#""earlier""#),
+                VERSIONS.to_vec(),
+                "protocol_version_gap",
+            ),
+            (
+                ("It leaves out the published protocols.", " "),
+                VERSIONS.to_vec(),
+                "invalid_supersedes",
+            ),
+        ];
+        for (edit, files, code) in cases {
+            let report = second_version(edit, &files, UNMEASURED);
+            assert_eq!(codes(&report), [code], "{edit:?}: {:?}", report.findings);
+        }
+    }
+
+    #[test]
+    fn a_measured_part_is_bound_to_its_file_and_never_tests_the_hypothesis() {
+        let [first, second, part] = VERSIONS;
+        let cases = [
+            (
+                UNEDITED,
+                vec![first, second, (part.0, "DIGEST1")],
+                "component_result_changed",
+            ),
+            (UNEDITED, vec![first, second], "missing_component_result"),
+            (
+                ("2026-12-26", "yesterday"),
+                VERSIONS.to_vec(),
+                "invalid_component_result",
+            ),
+        ];
+        for (edit, files, code) in cases {
+            let report = second_version(edit, &files, UNMEASURED);
+            assert_eq!(codes(&report), [code], "{edit:?}: {:?}", report.findings);
+        }
+        let promoted = second_version(
+            UNEDITED,
+            &VERSIONS,
+            r#""status": "supported", "result_artifacts": ["tools/rewind_leaks/pilot.json"]"#,
+        );
+        assert_eq!(codes(&promoted), ["unqualified_claim_promotion"]);
     }
 }

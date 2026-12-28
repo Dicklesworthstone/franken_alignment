@@ -241,6 +241,26 @@
       "note": "supervise_publication operator adapter; preserves original per-domain Stop/drain, not a distributed ordered fence or persistent acknowledgement frontier"
     },
     {
+      "verb": "carry",
+      "layer": "L5",
+      "class": "mutation",
+      "authority": "independently configured operator holding the deployment's configuration and the runner's private state; it holds no publication key, and the actor cannot choose the program that runs",
+      "idempotency": "the publication's number in the one history the state is bound to; written down before the start and never started twice",
+      "cost_class": "one bounded program run per publication",
+      "response": "Knowledge<CommandOutcome> per publication, returned to the actor as a file",
+      "note": "supervise_publication reads the original publication and gives its exact bytes to one program the operator chose. A command that was started without a stored result is Unknown and is not started again; one published while no runner watched is not started later. If the record says that the actor was put back, what the commands worked on is brought back before anything else starts, and only then is the actor's side told. It never changes the publication's charge. The work client sends the existing propose request and the ask helper answers in the existing convene round, so neither is a verb of its own."
+    },
+    {
+      "verb": "perimeter",
+      "layer": "L5",
+      "class": "read",
+      "authority": "independently configured operator who may read the deployment's settings; it opens no history and holds no key",
+      "idempotency": "n/a",
+      "cost_class": "cheap, one look at the owner and permission bits of each file the gate depends on",
+      "response": "PerimeterReport with closed, open or unknown per file, and the perimeter inventory filled from it",
+      "note": "supervise_publication asks whether the actor's own account could change the record, evidence, judges, settings or programs, read the policy, or act as the service or the reviewer. A group nobody named leaves the answer unknown, which fails like open. Closed means closed by owners and bits at that moment; the actor's network, containers, access lists and further accounts are not seen."
+    },
+    {
       "verb": "resolve",
       "layer": "L5",
       "class": "mutation",
