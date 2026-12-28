@@ -53,30 +53,10 @@ pub(super) fn parse(args: &[String]) -> Result<(Arguments<'_>, &Path), String> {
         || [config, policy]
             .iter()
             .any(|path| path.is_empty() || path.starts_with("--"))
-        || options.len() % 2 != 0
     {
         return Err(usage());
     }
-    let mut selected = Arguments {
-        config: Path::new(config),
-        anchor: None,
-        changes: false,
-        recipe: None,
-        page_size: 1,
-    };
-    for pair in options.chunks_exact(2) {
-        if pair[1].is_empty() || pair[1].starts_with("--") {
-            return Err(usage());
-        }
-        let slot = match pair[0].as_str() {
-            "--history-anchor" => &mut selected.anchor,
-            "--learned-recipe" => &mut selected.recipe,
-            _ => return Err(usage()),
-        };
-        if slot.replace(Path::new(&pair[1])).is_some() {
-            return Err(usage());
-        }
-    }
+    let selected = Arguments::historical(config, options).ok_or_else(usage)?;
     Ok((selected, Path::new(policy)))
 }
 

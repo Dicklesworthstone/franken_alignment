@@ -368,7 +368,7 @@
       "idempotency": "n/a",
       "cost_class": "cheap",
       "response": "LedgerSummary",
-      "note": ""
+      "note": "supervise_publication helpers answers it for the helpers of a recorded history (fa.helper-report/1): their scores in every campaign, earned and counted weight, open live holds and refused changes. It reads the deployment's configuration and journal and changes nothing."
     },
     {
       "verb": "findings",

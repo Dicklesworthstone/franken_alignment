@@ -5,6 +5,8 @@ mod changes;
 pub(crate) mod drift;
 #[path = "situation/fleet.rs"]
 mod fleet;
+#[path = "situation/helpers.rs"]
+pub(crate) mod helpers;
 #[path = "situation/render.rs"]
 mod render;
 use crate::config::{Config, debug, read_regular};
@@ -34,6 +36,34 @@ struct Arguments<'a> {
     page_size: usize,
 }
 impl<'a> Arguments<'a> {
+    /// The options that every question about one recorded history takes.
+    fn historical(config: &'a str, options: &'a [String]) -> Option<Self> {
+        if options.len() % 2 != 0 {
+            return None;
+        }
+        let mut selected = Self {
+            config: Path::new(config),
+            anchor: None,
+            changes: false,
+            recipe: None,
+            page_size: 1,
+        };
+        for pair in options.chunks_exact(2) {
+            if pair[1].is_empty() || pair[1].starts_with("--") {
+                return None;
+            }
+            let slot = match pair[0].as_str() {
+                "--history-anchor" => &mut selected.anchor,
+                "--learned-recipe" => &mut selected.recipe,
+                _ => return None,
+            };
+            if slot.replace(Path::new(&pair[1])).is_some() {
+                return None;
+            }
+        }
+        Some(selected)
+    }
+
     fn parse(args: &'a [String]) -> Result<Self, String> {
         if !matches!(args.len(), 2 | 4 | 6 | 8)
             || args[0] != "situation"

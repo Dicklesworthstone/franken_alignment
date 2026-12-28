@@ -271,7 +271,13 @@ impl PolicyAuthority {
         if review.decision().consequence == Consequence::Continue {
             self.recheck(review.review.context.spec.attempt, snapshot)?;
         }
-        let hold = credibility::selection::LiveHold::read(&review.review.transcript);
+        let position = self
+            .host
+            .gate
+            .sequence
+            .checked_add(1)
+            .ok_or(Error::Overflow)?;
+        let hold = credibility::selection::LiveHold::read(&review.review.transcript, position);
         // Missing or changed evidence must not obstruct a restrictive review.
         // Its frozen evaluation remains the basis; it is not replaced by the
         // proposal's earlier passing evaluation or the unavailable current one.

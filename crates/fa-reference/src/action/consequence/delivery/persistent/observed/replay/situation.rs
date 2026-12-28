@@ -4,6 +4,7 @@ pub mod changes;
 pub mod drift;
 pub mod fleet;
 mod forecast;
+pub mod helpers;
 mod learned;
 
 pub use forecast::FileSituationForecast;

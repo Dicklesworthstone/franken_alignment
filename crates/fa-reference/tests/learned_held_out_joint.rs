@@ -26,6 +26,7 @@ use fa_reference::action::consequence::delivery::{
     EndpointOutcome,
     persistent::{
         FileDeliveryProfile, FilePermit, JournalError, JournalLimits, RecoveryReserve,
+        credibility::SelectionObjection,
         observed::{
             FileHumanPermit, FileHumanReviewer, FileOversight, FileOversightProfile,
             consistency::{
@@ -1049,8 +1050,16 @@ fn joint_regression_is_causal_and_accepted_learned_output_uses_both_original_key
         let result = host.activate_credibility(host.revision(), request, &p.committee);
         if hold_maximum == 5 && selected {
             assert_eq!(result, Err(Error::Incomplete.into()));
-            assert_eq!(host.inspect(), before);
-            assert_eq!(root.bytes(), bytes);
+            let mut recorded = before;
+            recorded.revision += 1;
+            assert_eq!(host.inspect(), recorded);
+            let refusals = host.selection_refusals().unwrap();
+            assert_eq!(refusals.len(), 1);
+            assert_eq!(
+                refusals[0].objections,
+                vec![SelectionObjection::JointReplay]
+            );
+            assert_ne!(root.bytes(), bytes);
             assert!(host.held_out_joint_report(10).is_err());
             continue;
         }

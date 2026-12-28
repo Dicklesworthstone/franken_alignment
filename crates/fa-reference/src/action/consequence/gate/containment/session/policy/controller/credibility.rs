@@ -6,6 +6,7 @@
 //! the ordinary positive paths cannot fall back to unqualified weights.
 
 pub mod joint;
+mod report;
 pub mod selection;
 
 use super::{ActionState, Error, PolicyAuthority, Scope, undispatched};

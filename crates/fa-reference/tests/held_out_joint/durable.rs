@@ -1,5 +1,6 @@
 //! Actual two-key publication and restart using the original filesystem journal.
 use super::*;
+use fa_reference::action::consequence::delivery::persistent::credibility::SelectionObjection;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileHumanPermit, FileHumanReviewer, FileOversight, FileOversightProfile,
 };
@@ -252,11 +253,27 @@ fn durable_activation_pairs_joint_refusal_with_real_two_key_publication() {
         let request = activation(&host, &p, 10, 2);
         let before = host.inspect();
         let bytes = root.bytes();
-        let outcome = host.activate_credibility(host.revision(), request, &p.committee);
+        let outcome = host.activate_credibility(host.revision(), request.clone(), &p.committee);
         if hold_maximum == 5 {
             assert_eq!(outcome, Err(Error::Incomplete.into()));
-            assert_eq!(host.inspect(), before);
-            assert_eq!(root.bytes(), bytes);
+            let mut recorded = before;
+            recorded.revision += 1;
+            assert_eq!(host.inspect(), recorded);
+            let refusals = host.selection_refusals().unwrap();
+            assert_eq!(refusals.len(), 1);
+            assert_eq!(
+                refusals[0].objections,
+                vec![SelectionObjection::JointReplay]
+            );
+            // Asking again adds nothing.
+            let stored = root.bytes();
+            assert_ne!(stored, bytes);
+            assert_eq!(
+                host.activate_credibility(host.revision(), request, &p.committee),
+                Err(Error::Incomplete.into())
+            );
+            assert_eq!(host.inspect(), recorded);
+            assert_eq!(root.bytes(), stored);
             assert!(host.held_out_joint_report(10).is_err());
         } else {
             outcome.unwrap();

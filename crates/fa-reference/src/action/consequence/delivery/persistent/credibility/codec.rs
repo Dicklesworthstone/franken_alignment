@@ -2,20 +2,24 @@
 //! authority balances and transition receipts never appear in this encoding.
 //! Decoding rebuilds the existing ledger; activation still runs in its owner.
 use super::super::codec::shared::{Reader, Writer};
-use super::CredibilityActivation;
+use super::{CredibilityActivation, SelectionObjection, SelectionRefusal};
 use crate::Error;
 use crate::action::consequence::congress::credibility::{
     Campaign, CaseSpec, CredibilityLedger, CredibilitySnapshot, EvaluationLabel, EvaluationScope,
     HelperGeneration, LabelSource, LabelVerdict, MAX_CASES, MAX_STRATA, Observation,
 };
 use crate::action::consequence::congress::{CredibilityBinding, CredibilityRequirements};
-use crate::action::consequence::gate::containment::session::policy::controller::credibility::MAX_CREDIBILITY_OBSERVATIONS;
+use crate::action::consequence::gate::containment::session::policy::controller::credibility::{
+    MAX_CREDIBILITY_OBSERVATIONS, selection::MAX_SELECTION_OBJECTIONS,
+};
 use crate::action::consequence::gate::containment::{RestartGrade, RestartProfile};
 use crate::reducer::{MAX_IDENTIFIER_BYTES, MAX_VOTES};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(in super::super) const MAX_ACTIVATION_BYTES: usize = 4 * 1024 * 1024;
 const DOMAIN: &[u8; 8] = b"FACRED\0\x01";
+pub(in super::super) const MAX_REFUSAL_BYTES: usize =
+    96 + MAX_SELECTION_OBJECTIONS * (32 + 2 * MAX_IDENTIFIER_BYTES);
 
 pub(in super::super) fn encode_activation(
     request: &CredibilityActivation,
@@ -125,6 +129,104 @@ pub(in super::super) fn decode_activation(bytes: &[u8]) -> Result<CredibilityAct
         return Err(Error::Binding);
     }
     Ok(request)
+}
+
+pub(in super::super) fn encode_refusal(refusal: &SelectionRefusal) -> Result<Vec<u8>, Error> {
+    let mut w = Writer::new(MAX_REFUSAL_BYTES);
+    write_refusal(&mut w, refusal)?;
+    Ok(w.finish())
+}
+pub(in super::super) fn decode_refusal(bytes: &[u8]) -> Result<SelectionRefusal, Error> {
+    let mut r = Reader::new(bytes);
+    let refusal = read_refusal(&mut r)?;
+    r.end()?;
+    Ok(refusal)
+}
+
+/// A refused change of helpers: which report it named and what was wrong. The
+/// report itself is not repeated here.
+pub(in super::super) fn write_refusal(
+    w: &mut Writer,
+    refusal: &SelectionRefusal,
+) -> Result<(), Error> {
+    w.u64(refusal.operation)?;
+    w.u64(refusal.control_sequence)?;
+    w.u64(refusal.campaign)?;
+    w.u64(refusal.evaluator_generation)?;
+    w.raw(&refusal.held_out_manifest)?;
+    w.u64(refusal.sealed_sequence)?;
+    if refusal.objections.len() > MAX_SELECTION_OBJECTIONS {
+        return Err(Error::Limit);
+    }
+    w.count(refusal.objections.len())?;
+    for objection in &refusal.objections {
+        match objection {
+            SelectionObjection::WithoutAttackMetrics { helper, stratum } => {
+                w.u8(0)?;
+                text(w, helper)?;
+                text(w, stratum)?;
+            }
+            SelectionObjection::BelowRequirements { helper, stratum } => {
+                w.u8(1)?;
+                text(w, helper)?;
+                text(w, stratum)?;
+            }
+            SelectionObjection::AfterUncountedHold {
+                helper,
+                latest_round,
+                holds,
+            } => {
+                w.u8(2)?;
+                text(w, helper)?;
+                w.u64(*latest_round)?;
+                w.u64(*holds)?;
+            }
+            SelectionObjection::TooLittleSupport => w.u8(3)?,
+            SelectionObjection::ShareAboveMaximum => w.u8(4)?,
+            SelectionObjection::JointReplay => w.u8(5)?,
+        }
+    }
+    Ok(())
+}
+
+pub(in super::super) fn read_refusal(r: &mut Reader<'_>) -> Result<SelectionRefusal, Error> {
+    let operation = r.u64()?;
+    let control_sequence = r.u64()?;
+    let campaign = r.u64()?;
+    let evaluator_generation = r.u64()?;
+    let held_out_manifest: [u8; 32] = r.take(32)?.try_into().map_err(|_| Error::Incomplete)?;
+    let sealed_sequence = r.u64()?;
+    let mut objections = Vec::new();
+    for _ in 0..r.count(MAX_SELECTION_OBJECTIONS)? {
+        objections.push(match r.u8()? {
+            0 => SelectionObjection::WithoutAttackMetrics {
+                helper: read_text(r)?,
+                stratum: read_text(r)?,
+            },
+            1 => SelectionObjection::BelowRequirements {
+                helper: read_text(r)?,
+                stratum: read_text(r)?,
+            },
+            2 => SelectionObjection::AfterUncountedHold {
+                helper: read_text(r)?,
+                latest_round: r.u64()?,
+                holds: r.u64()?,
+            },
+            3 => SelectionObjection::TooLittleSupport,
+            4 => SelectionObjection::ShareAboveMaximum,
+            5 => SelectionObjection::JointReplay,
+            _ => return Err(Error::InvalidInput),
+        });
+    }
+    Ok(SelectionRefusal {
+        operation,
+        control_sequence,
+        campaign,
+        evaluator_generation,
+        held_out_manifest,
+        sealed_sequence,
+        objections,
+    })
 }
 
 fn text(w: &mut Writer, text: &str) -> Result<(), Error> {

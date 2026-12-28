@@ -8,7 +8,9 @@ use crate::action::consequence::congress::credibility::{
 use crate::action::consequence::congress::{
     CongressPolicy, CredibilityBinding, CredibilityRequirements, MemberPolicy,
 };
-use crate::action::consequence::delivery::persistent::credibility::CredibilityActivation;
+use crate::action::consequence::delivery::persistent::credibility::{
+    CredibilityActivation, SelectionObjection,
+};
 use crate::action::consequence::delivery::persistent::observed::FileHumanPermit;
 use crate::action::consequence::delivery::persistent::observed::publication::witnesses::{
     FilePublicationEvidence, FilePublicationInputs,
@@ -469,8 +471,16 @@ fn joint_and_final_view_guards_both_control_actual_publication() {
         let result = host.activate_credibility(host.revision(), request, &p.committee);
         if hold == 5 {
             assert_eq!(result, Err(Error::Incomplete.into()));
-            assert_eq!(host.inspect(), before);
-            assert_eq!(root.bytes(), bytes);
+            let mut recorded = before;
+            recorded.revision += 1;
+            assert_eq!(host.inspect(), recorded);
+            let refusals = host.selection_refusals().unwrap();
+            assert_eq!(refusals.len(), 1);
+            assert_eq!(
+                refusals[0].objections,
+                vec![SelectionObjection::JointReplay]
+            );
+            assert_ne!(root.bytes(), bytes);
             continue;
         }
         result.unwrap();

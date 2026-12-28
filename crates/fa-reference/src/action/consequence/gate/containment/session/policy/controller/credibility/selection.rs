@@ -101,6 +101,29 @@ impl SelectionRefusal {
     }
 }
 
+impl SelectionObjection {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::WithoutAttackMetrics { .. } => "without_attack_metrics",
+            Self::BelowRequirements { .. } => "below_requirements",
+            Self::AfterUncountedHold { .. } => "after_uncounted_hold",
+            Self::TooLittleSupport => "too_little_support",
+            Self::ShareAboveMaximum => "share_above_maximum",
+            Self::JointReplay => "joint_replay",
+        }
+    }
+
+    /// The helper that the objection is about, if it is about one.
+    pub fn helper(&self) -> Option<&str> {
+        match self {
+            Self::WithoutAttackMetrics { helper, .. }
+            | Self::BelowRequirements { helper, .. }
+            | Self::AfterUncountedHold { helper, .. } => Some(helper),
+            Self::TooLittleSupport | Self::ShareAboveMaximum | Self::JointReplay => None,
+        }
+    }
+}
+
 impl fmt::Display for SelectionObjection {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -158,17 +181,30 @@ pub struct HelperRecord<'a> {
     pub selection: Option<&'a HelperSelection>,
 }
 
+/// A live case that a helper held and that no activated campaign has counted yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpenHold {
+    pub round: u64,
+    /// Where the review stands in the control sequence. A case of the next campaign
+    /// may not be older than `PolicyAuthority::earliest_case`. If this one is, the
+    /// evaluator puts its evidence to the helpers again, at a new position.
+    pub sequence: u64,
+    pub evidence_root: [u8; 32],
+}
+
 /// An applied review in which at least one helper said no, and those helpers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in super::super) struct LiveHold {
     round: u64,
+    sequence: u64,
     evidence_root: [u8; 32],
     helpers: Vec<String>,
 }
 
 impl LiveHold {
     /// The transcript has to be one that was replayed. Only accepted answers are in it.
-    pub(in super::super) fn read(transcript: &RoundTranscript) -> Option<Self> {
+    /// `sequence` is the position that the review takes when it is applied.
+    pub(in super::super) fn read(transcript: &RoundTranscript, sequence: u64) -> Option<Self> {
         let helpers: Vec<_> = transcript
             .reveals
             .iter()
@@ -177,6 +213,7 @@ impl LiveHold {
             .collect();
         (!helpers.is_empty()).then_some(Self {
             round: transcript.round,
+            sequence,
             evidence_root: transcript.evidence_root,
             helpers,
         })
@@ -237,6 +274,38 @@ impl PolicyAuthority {
                 selection: entry.receipt.selections.get(helper),
             })
         })
+    }
+
+    /// The live holds of each helper that no activated campaign has counted, oldest
+    /// first. A campaign that leaves one out cannot take influence from the helper or
+    /// replace it. Helpers without an open hold are not listed.
+    pub fn open_holds(&self) -> BTreeMap<&str, Vec<OpenHold>> {
+        let mut open: BTreeMap<&str, Vec<OpenHold>> = BTreeMap::new();
+        for hold in &self.live_holds {
+            for helper in &hold.helpers {
+                open.entry(helper).or_default().push(OpenHold {
+                    round: hold.round,
+                    sequence: hold.sequence,
+                    evidence_root: hold.evidence_root,
+                });
+            }
+        }
+        open
+    }
+
+    /// The oldest position that a case of the next campaign may have: not before the
+    /// oldest case of the last campaign, and not past the greatest age that was fixed
+    /// with the first one. `None` before the first campaign.
+    pub fn earliest_case(&self) -> Option<u64> {
+        let last = self.credibility_history.last()?;
+        let next = self.host.gate.sequence.saturating_add(1);
+        let maximum_age = last.context.requirements.maximum_evidence_age;
+        Some(
+            last.promoted
+                .snapshot()
+                .oldest_case_sequence()
+                .max(next.saturating_sub(maximum_age)),
+        )
     }
 
     /// The generation that the request would replace under this name.

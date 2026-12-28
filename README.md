@@ -202,6 +202,7 @@ Each of these is an example program in `crates/fa-reference`, started with
 | Publish text a local model writes, with probes reading its activations before each release | `supervise_publication create-learned-generated` | [Learned publication](docs/LEARNED_OPERATOR_PUBLICATION.md) |
 | Replay past decisions under a different policy before adopting it | `supervise_publication policy-replay` | [Policy replay](docs/POLICY_REPLAY_OPERATOR.md) |
 | Score the helpers: warnings that were right, alarms that were false, and what each stop cost | `native_andon assess` | [Andon operator](docs/NATIVE_ANDON_OPERATOR.md) |
+| See what each helper has got right and wrong, how much it counts, and which changes of helpers were refused | `supervise_publication helpers CONFIG` | [Helper record](docs/HELPER_CREDIBILITY_REFERENCE.md#ask-a-recorded-history-about-its-helpers) |
 | Ask a real history whether the reviewers have gone soft: allowing more than before, with known attacks among it | `supervise_publication reviewer-drift CONFIG POLICY` | [Reviewer drift](docs/REVIEWER_DRIFT.md) |
 | Ask whether the control system itself is drifting | `risk_theater HISTORY.json` | [Risk theater](docs/RISK_THEATER_RUNNER.md) |
 | Keep fleet-wide questions answered as evidence arrives and is withdrawn | `standing_oversight REPLAY.json` | [Standing oversight](docs/STANDING_OVERSIGHT_REFERENCE.md) |

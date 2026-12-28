@@ -1016,7 +1016,7 @@
         "crates/fa-reference/src/adversarial_vertical_slice.rs::tests::only_the_evaluator_tightens_caps_and_rotates_the_roster"
       ],
       "reference_status": "executed_remotely_2026_09_07_epoch3",
-      "reference_scope": "Only per-member/cohort empirical influence caps and caller-trusted exact disqualification are modeled. Floor-proportional cohort clipping discards fractional remainder and grants no authority. Helper selection, attack-conditioned metrics, andon budgets, credibility persistence and rotation remain unimplemented.",
+      "reference_scope": "Influence caps per member and cohort, and caller-trusted exact disqualification. Weights come only from independent labels that include attacks. A held-out campaign may lower or replace a helper only if it contains every applied review that the helper held; a refused change is kept in the file stores with its reasons. An exhausted false-stop budget opens an incident, blocks weight updates and changes no requirement. Labels are believed as given, a dropped review leaves no vote, and the model behind a name cannot be exchanged in a running service. The change rule is tested in crates/fa-reference/src/action/consequence/gate/containment/session/policy/controller/credibility/tests/helper_changes.rs.",
       "required_negative_campaigns": [
         "Propose replacing a helper immediately after it correctly held a real violation; the change must be refused or flagged for independent review.",
         "Exhaust the declared false-stop budget; the system must open an incident, not lower a threshold.",

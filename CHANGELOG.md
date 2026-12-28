@@ -1,5 +1,70 @@
 # Changelog
 
+## 2026-12-28 · One command shows the record of every helper
+
+`supervise_publication helpers CONFIG` reads a recorded history and prints what each helper got right
+and wrong in every campaign, how much of its weight counts and what the caps cut off, which changes of
+helpers were refused and why, and which live cases a helper held that no campaign has examined yet. The
+next campaign has to contain those. Until now the history had all this and no command showed it.
+
+## 2026-12-28 · A helper that says no cannot simply be voted down or replaced
+
+New weights from an evaluator's campaign can take influence away from a helper, or give its place to
+a successor. That now needs a campaign that contains every live case the helper held. If a hold was
+right, it counts for the helper. If it was a false alarm, it counts against it, and the change goes
+through. A campaign without attacks changes nobody, as before.
+
+A refused change is kept in the stored history with its reasons, and the operator's command prints
+them. Until now it said `Incomplete` and left no trace. The record of a helper's name goes on when
+another version answers under it.
+
+Both stored formats have a new kind of record for this. An older program refuses a history that
+contains one.
+
+## 2026-12-28 · The operator sees how much each helper has to say, and what the caps cut off
+
+The governance ledger has a third section, `influence`: for each helper the weight it earned and the
+part of it that counts, and for each family of helpers what its cap cut off. What is cut off goes to
+nobody. If a family has a lot of it, one more helper of the same family would add nothing. Until now
+only the held-out rule kept the earned weights, and nothing showed them to an operator.
+
+The schema is now `fa.governance-ledger/2`. The client works out from the earned weights and the
+caps what counts, and refuses any other numbers.
+
+## 2026-12-28 · What an observation costs is charged from its run, not typed in
+
+`ObservationCosts` admits a plan with its forecast, runs it itself and charges what the run
+really took. It has three accounts: one that pays only for promises that earlier attempts left
+open, one only for the audit floor, and one for everything else. New work is refused if the
+first account could then no longer pay for every open promise.
+
+It replaces `ObservationCostLedger`, which had five faults. Its caller typed in the costs. A
+run that went over a limit was recorded only in part. A refund returned none of the bytes. An
+attempt with an unknown outcome could never be settled. The audit floor had its own counter, but
+its reads came out of the same bytes as all other work, so that work could use them up.
+
+## 2026-12-28 · A packet or task that is listed twice is reported
+
+The tracker check in `xtask` kept only the last of two rows with the same roadmap packet, task
+or link, so the first one vanished without a word. It now reports each repetition. The tracker
+has none today.
+
+## 2026-12-28 · A plan of observations can be run, and rewritten without changing its answer
+
+The library could check a plan but not carry it out. `run_physical_plan` now does, on whatever
+its caller supplies, and it ends at the first step without an answer that the result needs.
+
+There are two rewrites. One takes a repeated step once, for example when two probes need the
+same object decoded. The other lets everything that can refuse go first, so that no judge is
+asked about an object that never arrived. `certify_rewrite` runs the old and the new plan and
+compares them, also with every possible refusal. It rejects a plan that reads a source which a
+refusal would have kept closed.
+
+This replaces `certify_planner_rewrite` and its five laws. That function compared numbers that
+its caller had typed in and never ran a plan.
+
+Measuring the same thing on the same object twice no longer counts as two pieces of evidence.
+
 ## 2026-12-28 · `fa doctor`, the first step in the guide, now exists
 
 The guide for operators starts with `fa doctor`, but no program had it.

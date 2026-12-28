@@ -291,5 +291,7 @@ mod command_tests;
 mod drift;
 #[path = "tests/fleet.rs"]
 mod fleet;
+#[path = "tests/helpers.rs"]
+mod helpers;
 #[path = "tests/output_tests.rs"]
 mod output_tests;

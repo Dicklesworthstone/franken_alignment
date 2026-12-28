@@ -2,6 +2,7 @@
 //! Direct qualification exposes unchanged state on refusal; the command-level
 //! baseline and independently authenticated review paths are tested separately.
 use super::*;
+use fa_reference::action::consequence::delivery::persistent::credibility::SelectionObjection;
 use super::super::{continuation as native, identity_tests as identity_fixture};
 use super::super::super::{identity as identity_check, prediction, qualification, topology};
 use crate::workflow::continuation::checkpoint::Output;
@@ -243,17 +244,38 @@ fn prepared_joint_baseline_survives_real_containment_and_reset_then_qualifies_an
     assert_eq!(regression.strata["publication"].candidate.escaped_roots, 2);
     let canonical = case.disk();
     let error = qualify(&case, &mut live, &bad).unwrap_err();
-    assert!(error.contains("Incomplete"), "{error}");
-    assert_eq!(case.disk(), canonical);
-    assert_eq!(source(&live), source_before);
+    assert!(
+        error.contains("would let a case of the report pass that the current ones stop"),
+        "{error}"
+    );
+    // The refusal is all that the journal gained. The source did no work for it.
+    assert_ne!(case.disk(), canonical);
+    let source_after = source(&live);
+    assert_eq!(source_after.work(), source_before.work());
+    assert_eq!(
+        source_after.last_operation(),
+        source_before.last_operation()
+    );
+    assert_eq!(source_after.available(), source_before.available());
+    assert_eq!(source_after.expected(), source_before.expected());
     {
         let host = live.driver.supervisor().host().unwrap();
-        assert_eq!(host.inspect(), publication);
-        assert_eq!(host.learned_generation_inspection().unwrap(), before);
+        let refusals = host.selection_refusals().unwrap();
+        assert_eq!(refusals.len(), 1);
         assert_eq!(
-            host.learned_action_consistency_snapshot().unwrap(),
-            forecast
+            refusals[0].objections,
+            vec![SelectionObjection::JointReplay]
         );
+        let mut recorded = publication.clone();
+        recorded.revision += 1;
+        assert_eq!(host.inspect(), recorded);
+        let mut numerical = host.learned_generation_inspection().unwrap();
+        assert_eq!(numerical.journal_revision, before.journal_revision + 1);
+        numerical.journal_revision = before.journal_revision;
+        assert_eq!(numerical, before);
+        let mut consistency = host.learned_action_consistency_snapshot().unwrap();
+        consistency.consistency.journal_revision = forecast.consistency.journal_revision;
+        assert_eq!(consistency, forecast);
         assert!(host.credibility_change(21).is_err());
         assert!(host.request_status(1).is_err());
         // No activation existed before this attempt: failure has not withdrawn

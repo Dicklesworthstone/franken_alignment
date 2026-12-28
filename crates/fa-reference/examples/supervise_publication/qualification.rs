@@ -1,6 +1,7 @@
 //! Operator-supplied offline evidence for the ORIGINAL continued-submission path.
 //! The capsule is data, not evaluator authentication or permission to dispatch.
 use crate::config::{Config, debug, read_regular};
+use fa_reference::action::consequence::delivery::persistent::JournalError;
 use fa_reference::action::consequence::delivery::persistent::credibility::CredibilityActivation;
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
 use fa_reference::action::consequence::oversight::actor::ActorProposal;
@@ -51,6 +52,32 @@ pub fn read(path: &Path) -> Result<CredibilityActivation, String> {
     CredibilityActivation::decode_reference(&bytes).map_err(debug)
 }
 
+/// Ask for the change of helpers. If its evidence does not carry it, say what is
+/// missing; the stored host has kept the same reasons.
+pub fn request(
+    host: &mut FileOversight,
+    config: &Config,
+    request: CredibilityActivation,
+) -> Result<(), String> {
+    let sequence = host.inspect().control.sequence;
+    let (operation, campaign) = (request.operation, request.snapshot.scope().campaign);
+    match host.activate_credibility(host.revision(), request, &config.profile.committee) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(host
+            .selection_refusals()
+            .into_iter()
+            .flatten()
+            .rev()
+            .find(|refusal| {
+                refusal.operation == operation
+                    && refusal.control_sequence == sequence
+                    && refusal.campaign == campaign
+                    && error == JournalError::from(refusal.error())
+            })
+            .map_or_else(|| debug(&error), ToString::to_string)),
+    }
+}
+
 pub fn activate(
     host: &mut FileOversight,
     config: &Config,
@@ -72,8 +99,7 @@ pub fn activate(
             "original proposal must name the post-activation epoch and current target".into(),
         );
     }
-    host.activate_credibility(host.revision(), request, &config.profile.committee)
-        .map_err(debug)?;
+    self::request(host, config, request)?;
     // A historical operation returns historical evidence, not permission. In
     // particular it cannot clear the original recovery invalidation latch.
     host.check_credibility().map_err(debug)?;

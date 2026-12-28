@@ -14,11 +14,12 @@ use crate::action::consequence::oversight::CommitteeContract;
 use crate::Error;
 use crate::action::consequence::congress::influence::Influence;
 use crate::action::consequence::gate::containment::session::policy::controller::credibility::selection::{
-    HelperRecord, SelectionRefusal,
+    HelperRecord, OpenHold, SelectionRefusal,
 };
 use crate::action::consequence::gate::containment::session::policy::controller::credibility::joint::{
     HeldOutJointPolicy, HeldOutJointReport,
 };
+use std::collections::BTreeMap;
 
 impl OversightBroker {
     /// Select the immutable held-out joint guard before ANY empirical work.
@@ -111,6 +112,21 @@ impl OversightBroker {
         helper: &'a str,
     ) -> impl Iterator<Item = HelperRecord<'a>> + 'a {
         self.delivery.controller().helper_record(helper)
+    }
+
+    /// The live holds of each helper that no activated campaign has counted yet.
+    pub fn open_holds(&self) -> BTreeMap<&str, Vec<OpenHold>> {
+        self.delivery.controller().open_holds()
+    }
+
+    /// The oldest position that a case of the next campaign may have.
+    pub fn earliest_case(&self) -> Option<u64> {
+        self.delivery.controller().earliest_case()
+    }
+
+    /// Everything above as one JSON object.
+    pub fn helper_report(&self) -> Result<String, Error> {
+        self.delivery.controller().helper_report()
     }
 
     pub(crate) fn restore_selection_refusal(

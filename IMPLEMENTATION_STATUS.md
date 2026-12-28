@@ -1,5 +1,78 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-28 · The record of every helper, and forty seasons with a second calculation
+
+**Compiled, not yet tested.** `PolicyAuthority::helper_report` renders the record of the helpers as
+JSON without any input or output of its own, and `supervise_publication helpers` prints it from a stored
+history (`franken_alignment-credibility-ledger-dc0.6`). `tests/helper_season.rs` compares the authority
+with a second calculation after every step of 40 seeded seasons, with late and censored labels,
+successors, refused campaigns and used-up budgets for false stops. The helpers in it are random numbers
+with a given skill, so it says nothing about how good real helpers are.
+
+The false stops of the season are booked in the accounting ledger directly. A stored service keeps
+that accounting only if it takes its weights from the labels of its own reviews; a service that takes
+campaigns has none yet.
+
+## 2026-12-28 · What a change of helpers has to show
+
+**Compiled, not yet tested.** `PolicyAuthority` works out who gains influence, loses it or is replaced
+by a held-out campaign. It refuses a loss or a replacement unless the campaign contains every applied
+review that the helper held (FA-INV-032, `franken_alignment-credibility-ledger-dc0.5`). The file stores
+keep a refusal with its reasons (`SelectionRefusal`), and `--credibility-activation` prints them. The
+[reference page](docs/HELPER_CREDIBILITY_REFERENCE.md#what-a-change-of-helpers-has-to-show) lists the
+reasons.
+
+The bead asked for a refusal if the last *confirmed* hold is newer than the report. This rule is
+stricter: it does not wait for a confirmation, because nobody confirms a hold that is inconvenient. It
+also asked for a refusal of a replacement that names no predecessor. That cannot occur, because the
+authority reads the predecessor from its own record.
+
+The model behind a name still cannot be exchanged in a running service, and the evaluator's labels are
+believed. Nothing here is a signature.
+
+## 2026-12-28 · Earned weight, counted weight and the gap between them
+
+**Compiled, not yet tested.** `congress::influence::Influence` works out what the caps leave of each
+helper's weight and what they cut off per family, for both weight rules. Operators see it in the
+governance ledger (`franken_alignment-credibility-ledger-dc0.3`). Both rules have worked examples from
+exact fractions outside the program. The numbers of both credibility ledgers are compared with a second
+calculation over the raw entries, and a label that is cut out of the stored history is refused if the
+operator kept an anchor (`franken_alignment-credibility-ledger-dc0.1`). The
+[reference page](docs/HELPER_CREDIBILITY_REFERENCE.md#what-the-two-ledgers-record) describes both
+ledgers' entries.
+
+The families are names that somebody declared. Nothing here checks that two helpers with different
+names for their family really differ, and an uncounted weight is no measure of how much they
+overlap.
+
+## 2026-12-28 · Observations are charged for what their runs took
+
+**Compiled, not yet tested.** `ObservationCosts` (`franken_alignment-fa-071-full-thj7`)
+charges plans of observations from their runs: bytes read, bytes refined, bytes kept, steps,
+time in the queue and the work of settling. An attempt holds its whole forecast until its run ends.
+If the run was cut off, its outcome stays unknown and nothing is given back until a later
+attempt settles it. Optional work waits for that, and one attempt can refine only a fixed
+number of bytes, so an actor cannot force more. One test goes through every sequence of five
+events and checks that each open promise can still be paid for.
+
+The amounts are counts, never a measure of risk. The ledger lives in memory and no live service
+uses it. It does not know whether an answer was useful, or whether the plan that settles an
+attempt looks at the right thing.
+
+## 2026-12-28 · Plans of observations run, and two rewrites are compared by running them
+
+**Compiled, not yet tested.** `run_physical_plan` carries out a checked plan with the
+operators of plan section 14.7. `share_identical_steps` and `refusals_first` rewrite a plan, and
+`certify_rewrite` compares two plans (`franken_alignment-fa-070-full-g87r`). A certificate needs
+the same steps on the same inputs under the same restrictions, equal answers byte for byte, the
+same order of obligations, and no step before a refusal that the old plan would not have taken.
+One test compares its verdict on all 210 orders of a small plan with an exhaustive check.
+
+The source in these tests supplies fixed bytes or reads files. No model, no ATP transfer and no
+live service takes part, and nothing chooses between plans yet. Plan section 14.8 also names
+rewrites that replace a step by another one, such as sending only the difference to an object
+that the receiver already has. A plan cannot express those yet.
+
 ## 2026-12-28 · An operator can ask the program whether its own rules still hold
 
 **Not yet compiled or tested.** `supervise_publication fa doctor` runs the 25 checks of L0 to
@@ -43,7 +116,8 @@ plans that no operator would run, and that it left costs out. It now refuses
 - a stream that is called closed before the message where it really ends, which would have let
   a plan prove something absent too early,
 - decoding, searching or measuring from an object that was never verified, or from another one,
-- the same result joined twice, as if it were two pieces of evidence, and
+- the same measurement of the same object joined twice, as if it were two pieces of evidence,
+  and
 - a step that the result does not use.
 
 A probe that may be too close to call now carries the costs, permissions and open
@@ -54,8 +128,8 @@ lost the privacy labels and obligations of its input and could turn a missing me
 knowledge. It now takes the whole input (`franken_alignment-fa-068-full-dof9` had been closed
 with this gap).
 
-The validator still only reads. The library has no executor for plans and no planner, and no
-native ATP transfer: the test's object branch starts from what a receiver has authenticated.
+The validator still only reads, and there is no native ATP transfer: the test's object branch
+starts from what a receiver has authenticated.
 
 ## 2026-12-28 · The perimeter report names what it does not cover
 
@@ -15976,7 +16050,7 @@ What these facts do and do not establish:
 | Elicitation, signatures, honeypots, surprise (FI-A10 through FI-A12) | §12.6, §12.7 | a [honeypot campaign](docs/HONEYPOT_CAMPAIGN.md) for the small demonstration model, with its own judge, a test for recognisable rooms and a fitted monitor; signatures and surprise: none; packets FA-109 through FA-111 | in progress |
 | Rewind as containment (FI-A09, FI-A16, FI-I03) | §11.10 | Six bounded reset tests executed 2026-09-07: rights, spent units, epochs, dispatched/unknown effects, counter monotonicity and overflow. No host restore or persistent escalation | planned |
 | Thought graph, practice, strategies (FI-I09, FI-I15 through FI-I20) | §11.4, §11.5, §11.9 | none; experiment-plane packet FA-045 | planned |
-| Risk-theater governance (FI-A18) | §9.6, §9.9, §22.4 | none; FA-INV-032 has no checker yet | planned |
+| Risk-theater governance (FI-A18) | §9.6, §9.9, §22.4 | a helper loses influence or its place only on an evaluator's campaign with attacks and with every live case it held ([what a change has to show](docs/HELPER_CREDIBILITY_REFERENCE.md#what-a-change-of-helpers-has-to-show)); FA-INV-032 has no production checker yet | in progress |
 
 The previous Python reference and hosted-runner workflow remain removed. Their historical results do not validate the Rust source. Some original reference coverage, including complete congress/statistical utilities, must be ported and revalidated under packet FA-056; the Rust reference is not labeled feature-equivalent.
 

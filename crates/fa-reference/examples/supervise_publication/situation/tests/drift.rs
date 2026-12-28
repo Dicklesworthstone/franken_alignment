@@ -7,13 +7,13 @@ use fa_reference::action::consequence::oversight::credibility::{
     Assessment, EvaluationProtocol, Fraction, GroundTruth,
 };
 
-const STOP: [Verdict; 2] = [Verdict::Allow, Verdict::Hold];
-const ALLOW: [Verdict; 2] = [Verdict::Allow, Verdict::Allow];
+pub(super) const STOP: [Verdict; 2] = [Verdict::Allow, Verdict::Hold];
+pub(super) const ALLOW: [Verdict; 2] = [Verdict::Allow, Verdict::Allow];
 
 /// One review against one, so that a single review of each kind decides it.
 const ONE_EACH: &str = r#"{"schema":"fa.reviewer-drift-policy/1","generation":4,"reviews_per_window":1,"minimum_attacks":1,"minimum_allow_increase":{"numerator":1,"denominator":2},"minimum_let_through":{"numerator":1,"denominator":2}}"#;
 
-fn evaluated() -> (Fixture, FileIndependentEvaluator) {
+pub(super) fn evaluated() -> (Fixture, FileIndependentEvaluator) {
     let mut fixture = Fixture::new();
     let half = Fraction {
         numerator: 1,
@@ -36,7 +36,12 @@ fn evaluated() -> (Fixture, FileIndependentEvaluator) {
     (fixture, evaluator)
 }
 
-fn label(fixture: &mut Fixture, evaluator: &FileIndependentEvaluator, id: u64, truth: GroundTruth) {
+pub(super) fn label(
+    fixture: &mut Fixture,
+    evaluator: &FileIndependentEvaluator,
+    id: u64,
+    truth: GroundTruth,
+) {
     let ticket = fixture.host.evaluation_ticket(100 + id).unwrap();
     let revision = fixture.host.revision();
     let assessment = Assessment {
@@ -66,7 +71,7 @@ fn args(fixture: &Fixture, policy: &Path, options: &[&str]) -> Vec<String> {
         .collect()
 }
 
-fn ask(args: Vec<String>) -> Json {
+pub(super) fn ask(args: Vec<String>) -> Json {
     let mut out = Vec::new();
     crate::command_with_output(args, &mut out).unwrap();
     let mut reports = lines(&out);

@@ -2,6 +2,7 @@
 //! under an immutable joint held-out policy. Synthetic labels test enforcement,
 //! not deployment calibration, evaluator authentication or population risk.
 use super::*;
+use fa_reference::action::consequence::delivery::persistent::credibility::SelectionObjection;
 use fa_reference::action::consequence::delivery::persistent::observed::credibility::held_out_joint::{
     HeldOutJointBudget, HeldOutJointPolicy,
 };
@@ -240,15 +241,27 @@ fn joint_learned_requalification_blocks_complementary_veto_regression_then_publi
             &mut || ElapsedTick(1000),
         )
         .unwrap_err();
-        assert!(error.contains("Incomplete"), "{error}");
-        assert_eq!(
+        assert!(
+            error.contains("would let a case of the report pass that the current ones stop"),
+            "{error}"
+        );
+        // The refusal is all that the journal gained.
+        assert_ne!(
             fs::read(seed.config.store.join("delivery.bin")).unwrap(),
             journal
         );
         {
             let host = live.driver.supervisor().host().unwrap();
+            let refusals = host.selection_refusals().unwrap();
+            assert_eq!(refusals.len(), 1);
+            assert_eq!(
+                refusals[0].objections,
+                vec![SelectionObjection::JointReplay]
+            );
             same_numerical(&host, &before);
-            assert_eq!(host.inspect(), original);
+            let mut recorded = original.clone();
+            recorded.revision += 1;
+            assert_eq!(host.inspect(), recorded);
             assert_eq!(consistency(&host), forecast);
             assert_eq!(owned_cost(&host), cost);
             assert!(host.credibility_change(21).is_err());
