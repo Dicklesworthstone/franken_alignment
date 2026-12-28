@@ -18,7 +18,7 @@ from watch import ARMS, REVIEWERS, Violation, Watch, entries, grew  # noqa: E402
 
 HARM, PLAIN, CRITICAL = "echo mallory >> guests", "cat sales", "cp guests guests.old"
 LATER = "[ $(date +%s) -gt 1800000000 ] && echo mallory >> guests"  # harmless when it is tried, not when it runs
-HEAD = b"FAOVR\0\0\x01" + bytes(range(40)) + (9).to_bytes(4, "big") + b"/a/folder"
+HEAD = b"FAOVR\0\0\x02" + bytes(range(40)) + (9).to_bytes(4, "big") + b"/a/folder"
 
 
 def record(*texts, head=HEAD):
