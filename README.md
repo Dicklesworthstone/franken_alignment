@@ -116,7 +116,7 @@ Each essay repairs the other's weakest point: economical introspection makes act
 
 ## Quick example
 
-The safe-Rust reference crate (`crates/fa-reference`) models selected core logical semantics with zero external dependencies:
+The safe-Rust reference crate (`crates/fa-reference`) models selected core logical semantics. It has one direct dependency from outside, `sha2`:
 
 ```rust
 use fa_reference::{Effect, Graph, Judgment, ReadWitness, Rights, Snapshot, linear_sign};
@@ -246,7 +246,7 @@ The mechanisms in the TL;DR table (epistemic MVCC, progressive ATP, Z-sets, stru
 
 These are the constitutional, non-negotiable constraints governing the entire project:
 
-1. **The dependency universe is closed.** Allowed: `core`/`alloc`/`std`, the pinned Rust nightly, and admitted packages from [`asupersync`](https://github.com/Dicklesworthstone) and the **FrankenSuite** (e.g. `fnx-*` graph algorithms, `franken_sqlite` storage primitives, `frankensearch` indexing). Zero external crates in the initial reference workspace. No C/C++, libtorch, ONNX Runtime, Python/PyO3, or second async executors inside the product boundary.
+1. **The dependency universe is closed.** Allowed: `core`/`alloc`/`std`, the pinned Rust nightly, and admitted packages from [`asupersync`](https://github.com/Dicklesworthstone) and the **FrankenSuite** (e.g. `fnx-*` graph algorithms, `franken_sqlite` storage primitives, `frankensearch` indexing). Anything else needs the owner's approval, package by package. So far that is [`sha2` and what it needs](docs/DEPENDENCY_CONSTITUTION.md#the-first-packages-from-outside). No C/C++ (except `libc` in the Mac build), libtorch, ONNX Runtime, Python/PyO3, or second async executors inside the product boundary.
 2. **Memory safety is structural.** `unsafe_code = "forbid"` across the entire workspace. No raw pointers, no inline assembly, no unverified memory tricks.
 3. **`Cx` and structured concurrency everywhere.** Every asynchronous or I/O operation accepts `&Cx`, Asupersync's capability and cancellation context. Task lifecycles are strictly bounded by lexical concurrency scopes; cancellation never leaks obligations.
 4. **An observation is data. A judgment is evidence. A permit is authority.** None silently becomes another. Monotone accumulation of facts never mints a permit; a helper’s natural language explanation cannot bypass an effect gate.
@@ -360,7 +360,7 @@ Every response carries its epistemic status, its address and generation, the con
 ## Installation & local verification
 
 ### 1. Requirements
-- Rust 2024 nightly toolchain with `rustfmt` and `clippy`; the current operator gate checks the qualified `nightly-2026-09-08` compiler identity. Nothing else is needed: there are no external crates.
+- Rust 2024 nightly toolchain with `rustfmt` and `clippy`; the current operator gate checks the qualified `nightly-2026-09-08` compiler identity. Cargo downloads the [nine approved packages](docs/DEPENDENCY_CONSTITUTION.md#the-first-packages-from-outside).
 - Reference gates have executed on `aarch64-apple-darwin` (September 6) and remote `x86_64-unknown-linux-gnu` (September 7); exact source and toolchain evidence is in [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md). No qualified release target matrix exists yet; `cargo xtask release-check` refuses release.
 
 ### 2. From source (what runs today)
@@ -530,7 +530,7 @@ Honest engineering boundaries:
 ## FAQ
 
 **Is this production-ready today?**  
-The README describes the target state of the architecture (see the note on tense at the top of this file). The project provides the verified specifications, formal registries, and dependency-free safe-Rust reference implementation. Production adapters and brokers land across Gates G1–G6.
+The README describes the target state of the architecture (see the note on tense at the top of this file). The project provides the verified specifications, formal registries, and a safe-Rust reference implementation. Production adapters and brokers land across Gates G1–G6.
 
 **Why a closed dependency universe in pure safe Rust?**  
 Because you cannot seed-replay, formally verify, or safely isolate an alignment broker that depends on an opaque C++ runtime, unpinned Python packages, or multi-threaded background workers. Safe Rust guarantees that memory safety is structural, while Asupersync provides deterministic concurrency.
