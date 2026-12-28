@@ -691,7 +691,8 @@ mod tests {
             ..persuasive_report
         };
         let digest = round_state.bind_report(&valid_report).expect("bind report");
-        let changes: [(&str, fn(&mut EscalationReport)); 5] = [
+        type Change = (&'static str, fn(&mut EscalationReport));
+        let changes: [Change; 5] = [
             ("name", |r| r.report_id.push('x')),
             ("round", |r| r.parent_round_id += 1),
             ("disagreement", |r| r.disagreement_bps += 1),

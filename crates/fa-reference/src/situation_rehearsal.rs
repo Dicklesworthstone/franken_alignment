@@ -1444,7 +1444,8 @@ mod tests {
         assert!(!attached.grants_permit_authority);
         //    The digest covers everything that the rehearsal predicted.
         assert_eq!(attached.rehearsal_digest, reh_fence.digest());
-        let changes: [(&str, fn(&mut RehearsalOutcome)); 7] = [
+        type Change = (&'static str, fn(&mut RehearsalOutcome));
+        let changes: [Change; 7] = [
             ("verb", |r| r.verb = "reset"),
             ("branch", |r| r.branch_id += 1),
             ("address", |r| r.rehearsal_address.id.push('x')),
