@@ -40,7 +40,12 @@ fn native_continuation_helper() {
         client.step().unwrap();
         if client.phase() == ClientPhase::NeedsInference {
             assert_eq!(client.input().unwrap().member(), member);
-            client.respond(Verdict::Allow, member.as_bytes()).unwrap();
+            client
+                .respond(
+                    Verdict::Allow,
+                    format!("the test salt of {member}").as_bytes(),
+                )
+                .unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
             return;

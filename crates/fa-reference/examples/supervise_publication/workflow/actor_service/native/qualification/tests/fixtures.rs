@@ -296,7 +296,7 @@ pub(super) fn seed(
                 host.revision(),
                 round,
                 name,
-                commitment(round, name, &root, Verdict::Allow, b"salt").unwrap(),
+                commitment(round, name, &root, Verdict::Allow, b"a salt for tests").unwrap(),
             )
             .unwrap();
         }
@@ -307,7 +307,7 @@ pub(super) fn seed(
                 round,
                 name,
                 Verdict::Allow,
-                b"salt".to_vec(),
+                b"a salt for tests".to_vec(),
             )
             .unwrap();
         }

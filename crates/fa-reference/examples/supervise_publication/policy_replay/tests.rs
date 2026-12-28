@@ -170,7 +170,14 @@ fn setup(root: &Directory) -> Case {
     )
     .unwrap();
     for member in ["alpha", "beta"] {
-        let digest = commitment(101, member, &ROOT, Verdict::Allow, member.as_bytes()).unwrap();
+        let digest = commitment(
+            101,
+            member,
+            &ROOT,
+            Verdict::Allow,
+            format!("the test salt of {member}").as_bytes(),
+        )
+        .unwrap();
         host.commit_review(host.revision(), 101, member, digest)
             .unwrap();
     }
@@ -181,7 +188,7 @@ fn setup(root: &Directory) -> Case {
             101,
             member,
             Verdict::Allow,
-            member.as_bytes().to_vec(),
+            format!("the test salt of {member}").into_bytes(),
         )
         .unwrap();
     }

@@ -193,7 +193,8 @@ fn seed_release(root: &Root, evaluated: bool, published: bool, finish: bool) -> 
     )
     .unwrap();
     for member in ["alpha", "beta"] {
-        let digest = commitment(100, member, &[9; 32], Verdict::Allow, b"salt").unwrap();
+        let digest =
+            commitment(100, member, &[9; 32], Verdict::Allow, b"a salt for tests").unwrap();
         host.commit_review(host.revision(), 100, member, digest)
             .unwrap();
     }
@@ -204,7 +205,7 @@ fn seed_release(root: &Root, evaluated: bool, published: bool, finish: bool) -> 
             100,
             member,
             Verdict::Allow,
-            b"salt".to_vec(),
+            b"a salt for tests".to_vec(),
         )
         .unwrap();
     }
@@ -313,7 +314,14 @@ fn seed_release(root: &Root, evaluated: bool, published: bool, finish: bool) -> 
                 host.revision(),
                 200,
                 member,
-                commitment(200, member, &[8; 32], Verdict::Allow, b"finish-salt").unwrap(),
+                commitment(
+                    200,
+                    member,
+                    &[8; 32],
+                    Verdict::Allow,
+                    b"finish-salt-long-enough-salt",
+                )
+                .unwrap(),
             )
             .unwrap();
         }
@@ -324,7 +332,7 @@ fn seed_release(root: &Root, evaluated: bool, published: bool, finish: bool) -> 
                 200,
                 member,
                 Verdict::Allow,
-                b"finish-salt".to_vec(),
+                b"finish-salt-long-enough-salt".to_vec(),
             )
             .unwrap();
         }

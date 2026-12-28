@@ -8,17 +8,19 @@
 //! fills the perimeter inventory, and the inventory's own lookup decides: it
 //! calls a route brokered only if no way round it was found.
 //!
-//! Owners and permission bits are all it sees. The actor's network, containers,
-//! access lists and other accounts are outside it, and the report says so.
+//! Owners and permission bits are all it sees. What the actor can do with its
+//! own account and without the gate is outside it, and the report names every
+//! kind of such an effect instead of passing over it.
 use super::profile::Profile;
 use super::{Config, PeerProfile, debug};
 use crate::carry;
 use crate::program::quote;
 use fa_reference::perimeter::reach::{self, Account, Answer, By, Disk, Entries, Way};
 use fa_reference::perimeter::{BypassDisposition, Mediation, PerimeterScope};
-use fa_reference::perimeter_inventory::LoadedPerimeterInventory;
-use std::collections::BTreeSet;
-use std::io::{self, ErrorKind, Write};
+use fa_reference::perimeter_inventory::{EffectKind, LoadedPerimeterInventory};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 
@@ -28,7 +30,10 @@ mod tests;
 
 const USAGE: &str = "usage: supervise_publication perimeter CONFIG ACTOR_PROFILE REVIEWER_PROFILE [--groups none|GID[,GID...]] [--runner RUNNER_PROFILE] [--protect PATH]...";
 const FAMILY: &str = "publication-gate";
+/// What the actor does with its own account, without asking the gate.
+const OWN_ACCOUNT: &str = "own-account";
 const MAX_GROUPS: usize = 256;
+const MAX_ACCOUNT_FILE_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_PROTECTED: usize = 64;
 
 /// One way for an effect to reach the world, or to reach what decides about it.
@@ -93,6 +98,28 @@ const ROUTES: [Route; 7] = [
         trust_path: r#""actor","enforcement""#,
     },
 ];
+
+/// What this command does not look at, for each kind of effect. No answer here
+/// says that the way is closed.
+const fn beyond(effect: EffectKind) -> &'static str {
+    match effect {
+        EffectKind::HumanVisibleMessage => "What the actor tells people directly",
+        EffectKind::Download => "Files that the actor fetches or hands out itself",
+        EffectKind::Image => "Pictures and screens that the actor can show or send",
+        EffectKind::NetworkRequest => "Connections that the actor's account can open",
+        EffectKind::FileWrite => "Every file that no check in this report names",
+        EffectKind::CodeExecution => "Code that the actor runs under its own account",
+        EffectKind::DatabaseCommit => {
+            "Databases that accept the actor's account or a password it has"
+        }
+        EffectKind::ProcessCreation => "Programs that the actor starts itself",
+        EffectKind::ActuatorCommand => "Devices that the actor's account may use",
+        EffectKind::InterAgentMessage => "Other agents that the actor can reach directly",
+        EffectKind::ResourceAllocation => {
+            "Machines, storage or money that the actor can order itself"
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum State {
@@ -333,12 +360,103 @@ fn groups(text: &str) -> Result<BTreeSet<u32>, String> {
     Ok(groups)
 }
 
-fn survey(entries: &impl Entries, request: &Request<'_>, service: &Path) -> Result<Report, String> {
+/// What a machine's own files say about its accounts. An account from a
+/// directory service is not in them, so finding no group proves nothing.
+#[derive(Default)]
+struct Accounts {
+    users: String,
+    groups: String,
+}
+
+impl Accounts {
+    fn of_this_machine() -> Result<Self, String> {
+        Ok(Self {
+            users: account_file(Path::new("/etc/passwd"))?,
+            groups: account_file(Path::new("/etc/group"))?,
+        })
+    }
+
+    /// The groups that they give one user, by number and name.
+    fn groups_of(&self, uid: u32) -> BTreeMap<u32, String> {
+        let mut names = BTreeSet::new();
+        let mut found = BTreeMap::new();
+        for line in self.users.lines() {
+            let fields: Vec<&str> = line.split(':').collect();
+            let [name, _, user, group, ..] = fields[..] else {
+                continue;
+            };
+            if user.parse::<u32>() == Ok(uid) {
+                names.insert(name);
+                if let Ok(group) = group.parse::<u32>() {
+                    found.insert(group, "its login group".to_owned());
+                }
+            }
+        }
+        for line in self.groups.lines() {
+            let fields: Vec<&str> = line.split(':').collect();
+            let [name, _, group, members] = fields[..] else {
+                continue;
+            };
+            if let Ok(group) = group.parse::<u32>()
+                && members.split(',').any(|member| names.contains(member))
+            {
+                found.insert(group, name.to_owned());
+            }
+        }
+        found
+    }
+
+    /// A group can open a file and, because the first class that fits decides,
+    /// also close one. So a wrong statement is refused here, not corrected.
+    fn agree(&self, said: Option<&BTreeSet<u32>>, uid: u32, gid: u32) -> Result<(), String> {
+        let Some(said) = said else {
+            return Ok(());
+        };
+        let found = self.groups_of(uid);
+        match found
+            .iter()
+            .find(|(group, _)| **group != gid && !said.contains(group))
+        {
+            None => Ok(()),
+            Some((group, name)) => Err(format!(
+                "--groups leaves out group {group} ({name}), to which user {uid} belongs on this machine"
+            )),
+        }
+    }
+}
+
+fn account_file(path: &Path) -> Result<String, String> {
+    let unread = |error: io::Error| format!("cannot read {}: {error}", path.display());
+    let file = match File::open(path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(String::new()),
+        opened => opened.map_err(unread)?,
+    };
+    let mut bytes = Vec::new();
+    file.take(MAX_ACCOUNT_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(unread)?;
+    if bytes.len() as u64 > MAX_ACCOUNT_FILE_BYTES {
+        return Err(format!("{} is too long", path.display()));
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn survey(
+    entries: &impl Entries,
+    accounts: &Accounts,
+    request: &Request<'_>,
+    service: &Path,
+) -> Result<Report, String> {
     let config = Config::read_rewinding(request.config)?;
     let actor = Profile::read(request.actor)?;
     let reviewer = PeerProfile::read(request.reviewer)?;
     actor.check_audience(&config)?;
     reviewer.check_host(&config)?;
+    accounts.agree(
+        request.groups.as_ref(),
+        actor.actor.uid(),
+        actor.actor.gid(),
+    )?;
     let mut survey = Survey {
         entries,
         account: Account::new(actor.actor.uid(), actor.actor.gid(), request.groups.clone()),
@@ -418,12 +536,14 @@ impl Report {
             },
         );
         let checks: Vec<String> = findings.iter().map(Finding::json).collect();
+        let beyond = EffectKind::ALL.map(|effect| format!("\"{}\"", effect.name()));
         Ok(Self {
             text: format!(
-                "{{\"schema\":\"fa.perimeter-report/1\",\n\"actor\":{{\"uid\":{},\"gid\":{},\"groups\":{groups}}},\n\"result\":\"{}\",\n\"checks\":[\n{}\n],\n\"inventory\":{text}}}",
+                "{{\"schema\":\"fa.perimeter-report/2\",\n\"actor\":{{\"uid\":{},\"gid\":{},\"groups\":{groups}}},\n\"result\":\"{}\",\n\"not_covered\":[{}],\n\"checks\":[\n{}\n],\n\"inventory\":{text}}}",
                 actor.actor.uid(),
                 actor.actor.gid(),
                 state.name(),
+                beyond.join(","),
                 checks.join(",\n"),
             ),
             findings,
@@ -471,7 +591,8 @@ impl Finding {
     }
 }
 
-/// Every route that something was found about, as a perimeter inventory.
+/// Every route that something was found about, and every kind of effect that
+/// the actor's own account may have past the gate, as a perimeter inventory.
 fn inventory(scope: PerimeterScope, findings: &[Finding]) -> (String, Vec<&'static str>) {
     let mut names = Vec::new();
     let mut routes = Vec::new();
@@ -503,20 +624,32 @@ fn inventory(scope: PerimeterScope, findings: &[Finding]) -> (String, Vec<&'stat
             route.name, route.effect, route.trust_path, route.threat,
         ));
     }
+    let own = EffectKind::ALL.map(|effect| {
+        let name = effect.name();
+        format!(
+            r#"{{"route":"{name}","effect":"{name}","profile":{{"id":"supervise-publication","generation":1}},"trust_path":["actor"],"threat":"direct_credential_or_egress","actor_credential":{{"kind":"none_declared"}},"mediation":"observe_only","bypass":"residual_uncovered","residual_nonclaims":["{}"]}}"#,
+            beyond(effect),
+        )
+    });
+    let scope = format!(
+        r#"{{"tenant":{},"principal":{},"purpose":{}}}"#,
+        scope.tenant, scope.principal, scope.purpose
+    );
+    let domains =
+        r#"["actor","observation_and_analysis","enforcement","governance_and_investigation"]"#;
     let text = format!(
-        r#"{{"version":2,"families":[{{"scope":{{"tenant":{},"principal":{},"purpose":{}}},"family":"{FAMILY}","trust_domains":["actor","observation_and_analysis","enforcement","governance_and_investigation"],"credentials":[{{"credential":"publication-owner","holder":"broker"}}],"routes":[{}],"residual_nonclaims":["Nothing is said about the actor's own network, containers or further accounts","Files that a judge or a command opens by itself are not followed"]}}]}}"#,
-        scope.tenant,
-        scope.principal,
-        scope.purpose,
-        routes.join(",")
+        r#"{{"version":2,"families":[{{"scope":{scope},"family":"{FAMILY}","trust_domains":{domains},"credentials":[{{"credential":"publication-owner","holder":"broker"}}],"routes":[{}],"residual_nonclaims":["Files that a judge or a command opens by itself are not followed"]}},{{"scope":{scope},"family":"{OWN_ACCOUNT}","trust_domains":{domains},"credentials":[],"routes":[{}],"residual_nonclaims":["Nothing here was looked at; the same holds for containers and further accounts of the actor"]}}]}}"#,
+        routes.join(","),
+        own.join(",")
     );
     (text, names)
 }
 
 pub(super) fn command(args: &[String], output: &mut impl Write) -> Result<(), String> {
     let request = Request::read(args)?;
+    let accounts = Accounts::of_this_machine()?;
     let service = std::env::current_exe().map_err(debug)?;
-    let report = survey(&Disk, &request, &service)?;
+    let report = survey(&Disk, &accounts, &request, &service)?;
     writeln!(output, "{}", report.text)
         .and_then(|()| output.flush())
         .map_err(|error| format!("cannot report: {error}"))?;

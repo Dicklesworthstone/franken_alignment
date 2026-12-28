@@ -158,7 +158,12 @@ fn synthetic_helper_process() {
             if let Ok(milliseconds) = std::env::var(THINKING_ENV) {
                 std::thread::sleep(Duration::from_millis(milliseconds.parse().unwrap()));
             }
-            client.respond(Verdict::Allow, member.as_bytes()).unwrap();
+            client
+                .respond(
+                    Verdict::Allow,
+                    format!("the test salt of {member}").as_bytes(),
+                )
+                .unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
             return;

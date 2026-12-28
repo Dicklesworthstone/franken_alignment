@@ -149,7 +149,8 @@ impl Fixture {
             )
             .unwrap();
         for name in ["alpha", "beta"] {
-            let digest = commitment(101, name, &[9; 32], Verdict::Allow, b"salt").unwrap();
+            let digest =
+                commitment(101, name, &[9; 32], Verdict::Allow, b"a salt for tests").unwrap();
             self.host
                 .commit_review(self.host.revision(), 101, name, digest)
                 .unwrap();
@@ -162,7 +163,7 @@ impl Fixture {
                     101,
                     name,
                     Verdict::Allow,
-                    b"salt".to_vec(),
+                    b"a salt for tests".to_vec(),
                 )
                 .unwrap();
         }

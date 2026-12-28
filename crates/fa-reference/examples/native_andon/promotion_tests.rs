@@ -159,14 +159,20 @@ fn observe_case(
             h.revision(),
             round,
             name,
-            commitment(round, name, &root, verdict, b"s").unwrap(),
+            commitment(round, name, &root, verdict, b"a salt for tests").unwrap(),
         )
         .unwrap();
     }
     h.open_reveals(h.revision(), round).unwrap();
     for (name, verdict) in [("alpha", a), ("beta", b)] {
-        h.reveal_review(h.revision(), round, name, verdict, b"s".to_vec())
-            .unwrap();
+        h.reveal_review(
+            h.revision(),
+            round,
+            name,
+            verdict,
+            b"a salt for tests".to_vec(),
+        )
+        .unwrap();
     }
     h.finish_review(
         h.revision(),

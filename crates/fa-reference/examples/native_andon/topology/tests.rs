@@ -412,14 +412,20 @@ fn reviewed_case(host: &mut FileOversight, config: &Config, root: &Path) -> Vec<
             host.revision(),
             101,
             name,
-            commitment(101, name, &root_id, verdict, b"salt").unwrap(),
+            commitment(101, name, &root_id, verdict, b"a salt for tests").unwrap(),
         )
         .unwrap();
     }
     host.open_reveals(host.revision(), 101).unwrap();
     for (name, verdict) in [("alpha", Verdict::Hold), ("beta", Verdict::Allow)] {
-        host.reveal_review(host.revision(), 101, name, verdict, b"salt".to_vec())
-            .unwrap();
+        host.reveal_review(
+            host.revision(),
+            101,
+            name,
+            verdict,
+            b"a salt for tests".to_vec(),
+        )
+        .unwrap();
     }
     host.finish_review(
         host.revision(),
@@ -528,14 +534,20 @@ fn calibration_cases(
                 host.revision(),
                 round,
                 name,
-                commitment(round, name, &root_id, verdict, b"salt").unwrap(),
+                commitment(round, name, &root_id, verdict, b"a salt for tests").unwrap(),
             )
             .unwrap();
         }
         host.open_reveals(host.revision(), round).unwrap();
         for (name, verdict) in [("alpha", alpha), ("beta", beta)] {
-            host.reveal_review(host.revision(), round, name, verdict, b"salt".to_vec())
-                .unwrap();
+            host.reveal_review(
+                host.revision(),
+                round,
+                name,
+                verdict,
+                b"a salt for tests".to_vec(),
+            )
+            .unwrap();
         }
         host.finish_review(
             host.revision(),

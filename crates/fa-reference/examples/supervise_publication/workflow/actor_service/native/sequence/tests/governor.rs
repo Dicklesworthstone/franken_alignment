@@ -301,7 +301,12 @@ fn independent_native_helper_process() {
                 epoch != 0,
                 "helpers require newly acquired source evidence after promotion"
             );
-            client.respond(Verdict::Allow, member.as_bytes()).unwrap();
+            client
+                .respond(
+                    Verdict::Allow,
+                    format!("the test salt of {member}").as_bytes(),
+                )
+                .unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
             return;

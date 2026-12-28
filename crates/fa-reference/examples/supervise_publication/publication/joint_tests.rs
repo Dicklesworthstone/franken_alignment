@@ -211,7 +211,12 @@ fn helper_process() {
                     .windows(expected.len())
                     .any(|bytes| bytes == expected.as_bytes())
             );
-            client.respond(Verdict::Allow, member.as_bytes()).unwrap();
+            client
+                .respond(
+                    Verdict::Allow,
+                    format!("the test salt of {member}").as_bytes(),
+                )
+                .unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
             return;

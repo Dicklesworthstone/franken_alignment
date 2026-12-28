@@ -164,7 +164,7 @@ impl Fixture {
             )
             .unwrap();
         for (name, vote) in ["alpha", "beta"].into_iter().zip(votes) {
-            let digest = commitment(round, name, &[9; 32], vote, b"salt").unwrap();
+            let digest = commitment(round, name, &[9; 32], vote, b"a salt for tests").unwrap();
             self.host
                 .commit_review(self.host.revision(), round, name, digest)
                 .unwrap();
@@ -172,7 +172,13 @@ impl Fixture {
         self.host.open_reveals(self.host.revision(), round).unwrap();
         for (name, vote) in ["alpha", "beta"].into_iter().zip(votes) {
             self.host
-                .reveal_review(self.host.revision(), round, name, vote, b"salt".to_vec())
+                .reveal_review(
+                    self.host.revision(),
+                    round,
+                    name,
+                    vote,
+                    b"a salt for tests".to_vec(),
+                )
                 .unwrap();
         }
         self.host

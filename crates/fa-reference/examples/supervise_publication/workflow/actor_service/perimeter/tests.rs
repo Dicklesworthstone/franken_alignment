@@ -144,8 +144,17 @@ impl Deployment {
 
     /// `/bin/sh` stands for the service's own program, which belongs to the system.
     fn ask(&self, options: &[&str]) -> Result<Report, String> {
+        self.ask_knowing(&Accounts::default(), options)
+    }
+
+    fn ask_knowing(&self, accounts: &Accounts, options: &[&str]) -> Result<Report, String> {
         let args = self.args(options);
-        survey(&Disk, &Request::read(&args)?, Path::new("/bin/sh"))
+        survey(
+            &Disk,
+            accounts,
+            &Request::read(&args)?,
+            Path::new("/bin/sh"),
+        )
     }
 }
 
@@ -221,6 +230,96 @@ fn a_separate_account_is_held_and_every_route_is_called_brokered() {
             report.findings.len()
         );
     }
+}
+
+#[test]
+fn a_closed_report_still_names_every_effect_it_did_not_look_at() {
+    let place = Deployment::new();
+    let report = place.ask(&["--groups", "none"]).unwrap();
+    report.verdict().unwrap();
+    let document = parse(&report.text);
+    let named: Vec<&str> = document.as_object().unwrap()["not_covered"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|effect| effect.as_str().unwrap())
+        .collect();
+    assert_eq!(named, EffectKind::ALL.map(EffectKind::name));
+
+    // Whoever reads the inventory cannot take one of them for a guarded route.
+    let of = Config::read(Path::new(&place.at("service/config.json")))
+        .unwrap()
+        .profile
+        .delivery
+        .scope;
+    let scope = PerimeterScope {
+        tenant: of.tenant,
+        principal: of.principal,
+        purpose: 1,
+    };
+    let (text, _) = inventory(scope, &report.findings);
+    assert!(report.text.contains(&text));
+    let loaded = LoadedPerimeterInventory::from_json_bytes(text.as_bytes()).unwrap();
+    assert_eq!(loaded.family_count(), 2);
+    let credential =
+        |family: &str, route: &str| loaded.broker_credential_for_route(scope, family, route);
+    assert_eq!(credential(FAMILY, PUBLICATION), Ok("publication-owner"));
+    for effect in EffectKind::ALL {
+        let route = loaded.route_for(scope, OWN_ACCOUNT, effect.name()).unwrap();
+        assert_eq!(route.metadata().effect(), effect);
+        assert_eq!(route.record().mediation, Mediation::ObserveOnly);
+        assert_eq!(route.record().bypass, BypassDisposition::ResidualUncovered);
+        assert!(credential(OWN_ACCOUNT, effect.name()).is_err());
+    }
+}
+
+#[test]
+fn a_statement_about_groups_that_this_machine_contradicts_is_refused() {
+    let place = Deployment::new();
+    let (uid, gid) = place.stranger(1);
+    let (other, docker, shared) = (uid + 1, gid + 10, gid + 11);
+    let machine = |login: u32| Accounts {
+        users: format!(
+            "agent:x:{uid}:{login}::/:/bin/sh\nbob:x:{other}:{other}::/:/bin/sh\nbroken\n"
+        ),
+        groups: format!(
+            "agent:x:{gid}:\ndocker:x:{docker}:bob,agent\nshared:x:{shared}:agent\nbobs:x:9:bob\n"
+        ),
+    };
+    let both = format!("{docker},{shared}");
+    for (login, options, missing) in [
+        (gid, &["--groups", "none"][..], Some("(docker)")),
+        (
+            gid,
+            &["--groups", &docker.to_string()][..],
+            Some("(shared)"),
+        ),
+        (gid, &["--groups", &both][..], None),
+        (gid + 12, &["--groups", &both][..], Some("its login group")),
+    ] {
+        let answer = place.ask_knowing(&machine(login), options);
+        match missing {
+            None => answer.unwrap().verdict().unwrap(),
+            Some(cause) => {
+                let refusal = answer.err().unwrap();
+                assert!(refusal.contains(cause), "{refusal}");
+            }
+        }
+    }
+    // Saying nothing contradicts nothing: such a file is `unknown`, not closed.
+    place.ask_knowing(&machine(gid), &[]).unwrap();
+    // Nor does a machine whose files do not list the account.
+    let unlisted = Accounts {
+        users: String::new(),
+        ..machine(gid)
+    };
+    place
+        .ask_knowing(&unlisted, &["--groups", "none"])
+        .unwrap()
+        .verdict()
+        .unwrap();
+    assert_eq!(account_file(&place.root.join("none")).unwrap(), "");
+    assert!(account_file(&place.root).is_err());
 }
 
 #[test]
@@ -330,7 +429,18 @@ fn the_account_of_the_service_or_of_the_reviewer_is_never_held() {
 
     // The same through the program's own entry, with the report on its output.
     let mut output = Vec::new();
-    let mut args = place.args(&["--groups", "none"]);
+    let known: Vec<String> = Accounts::of_this_machine()
+        .unwrap()
+        .groups_of(service.0)
+        .keys()
+        .map(u32::to_string)
+        .collect();
+    let groups = if known.is_empty() {
+        "none".to_owned()
+    } else {
+        known.join(",")
+    };
+    let mut args = place.args(&["--groups", &groups]);
     args.insert(0, "perimeter".into());
     let refusal = crate::command_with_output(args, &mut output).unwrap_err();
     assert!(refusal.contains("does not hold the actor"), "{refusal}");

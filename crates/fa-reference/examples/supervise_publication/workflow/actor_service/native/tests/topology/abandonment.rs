@@ -95,14 +95,20 @@ fn reviewed_message_with_publication(
             host.revision(),
             91,
             name,
-            commitment(91, name, &evidence, vote, b"salt").unwrap(),
+            commitment(91, name, &evidence, vote, b"a salt for tests").unwrap(),
         )
         .unwrap();
     }
     host.open_reveals(host.revision(), 91).unwrap();
     for (name, vote) in votes {
-        host.reveal_review(host.revision(), 91, name, vote, b"salt".to_vec())
-            .unwrap();
+        host.reveal_review(
+            host.revision(),
+            91,
+            name,
+            vote,
+            b"a salt for tests".to_vec(),
+        )
+        .unwrap();
     }
     host.finish_review(host.revision(), 91, Some(&inputs), snapshot.clone())
         .unwrap()

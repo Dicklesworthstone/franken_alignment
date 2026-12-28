@@ -149,7 +149,14 @@ fn dispatch(
             host.revision(),
             request,
             member,
-            commitment(request, member, &evidence, Verdict::Allow, b"salt").unwrap(),
+            commitment(
+                request,
+                member,
+                &evidence,
+                Verdict::Allow,
+                b"a salt for tests",
+            )
+            .unwrap(),
         )
         .unwrap();
     }
@@ -160,7 +167,7 @@ fn dispatch(
             request,
             member,
             Verdict::Allow,
-            b"salt".to_vec(),
+            b"a salt for tests".to_vec(),
         )
         .unwrap();
     }

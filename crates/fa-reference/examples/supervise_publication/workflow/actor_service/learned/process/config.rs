@@ -70,7 +70,7 @@ impl ProcessRecipe {
             || polls > MAX_LEARNED_REVIEW_POLLS
             || helpers.input_bytes == 0
             || helpers.input_bytes > caps.input_bytes
-            || helpers.salt_bytes == 0
+            || helpers.salt_bytes < fa_reference::round::MIN_SALT_LEN
             || helpers.salt_bytes > caps.salt_bytes
             || limits.starts == 0
             || limits.starts > MAX_LEARNED_PROCESS_STARTS

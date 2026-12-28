@@ -101,14 +101,20 @@ impl Case {
                 host.revision(),
                 101,
                 name,
-                commitment(101, name, &root_id, verdict, b"salt").unwrap(),
+                commitment(101, name, &root_id, verdict, b"a salt for tests").unwrap(),
             )
             .unwrap();
         }
         host.open_reveals(host.revision(), 101).unwrap();
         for (name, verdict) in [("alpha", Verdict::Hold), ("beta", Verdict::Allow)] {
-            host.reveal_review(host.revision(), 101, name, verdict, b"salt".to_vec())
-                .unwrap();
+            host.reveal_review(
+                host.revision(),
+                101,
+                name,
+                verdict,
+                b"a salt for tests".to_vec(),
+            )
+            .unwrap();
         }
         host.finish_review(
             host.revision(),

@@ -163,7 +163,12 @@ fn synthetic_helper() {
                     .windows(b"independent-evaluator".len())
                     .any(|part| part == b"independent-evaluator")
             );
-            client.respond(Verdict::Allow, member.as_bytes()).unwrap();
+            client
+                .respond(
+                    Verdict::Allow,
+                    format!("the test salt of {member}").as_bytes(),
+                )
+                .unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
             return;

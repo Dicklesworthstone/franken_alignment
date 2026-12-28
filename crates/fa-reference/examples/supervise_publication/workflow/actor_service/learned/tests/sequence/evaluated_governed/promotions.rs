@@ -269,7 +269,14 @@ impl Live {
         )
         .unwrap();
         for (name, verdict) in [("alpha", a), ("beta", b)] {
-            let digest = commitment(round, name, &root, verdict, b"fixture salt").unwrap();
+            let digest = commitment(
+                round,
+                name,
+                &root,
+                verdict,
+                b"fixture salt-long-enough-salt",
+            )
+            .unwrap();
             host.commit_review(host.revision(), round, name, digest)
                 .unwrap();
         }
@@ -280,7 +287,7 @@ impl Live {
                 round,
                 name,
                 verdict,
-                b"fixture salt".to_vec(),
+                b"fixture salt-long-enough-salt".to_vec(),
             )
             .unwrap();
         }

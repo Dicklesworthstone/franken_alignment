@@ -130,7 +130,7 @@ fn seed_selected(
             host.revision(),
             91,
             name,
-            commitment(91, name, &evidence, verdict, b"salt").unwrap(),
+            commitment(91, name, &evidence, verdict, b"a salt for tests").unwrap(),
         )
         .unwrap();
     }
@@ -141,8 +141,14 @@ fn seed_selected(
         } else {
             Verdict::Allow
         };
-        host.reveal_review(host.revision(), 91, name, verdict, b"salt".to_vec())
-            .unwrap();
+        host.reveal_review(
+            host.revision(),
+            91,
+            name,
+            verdict,
+            b"a salt for tests".to_vec(),
+        )
+        .unwrap();
     }
     host.finish_review(host.revision(), 91, Some(&full_inputs), snapshot.clone())
         .unwrap()
