@@ -266,7 +266,11 @@ fn cancellation_before_inference_or_after_commitment_cannot_replace_the_missing_
         assert_eq!(worker.sampled_draws(), draws);
         assert_eq!(
             shared.borrow().output.len(),
-            if after_commit { 9 } else { 0 }
+            if after_commit {
+                COMMITMENT_FRAME_BYTES
+            } else {
+                0
+            }
         );
     }
 }
@@ -281,7 +285,8 @@ fn fatal_writes_or_flushes_latch_without_recomputing_or_resending_the_result() {
         } else {
             shared.borrow_mut().write_error = Some(io::ErrorKind::BrokenPipe);
         }
-        for _ in 0..16 {
+        // Two bytes go out in one step, and the flush comes after them.
+        for _ in 0..COMMITMENT_FRAME_BYTES {
             if worker.step().is_err() {
                 break;
             }
