@@ -149,14 +149,14 @@ fn archive(
     let anchor = session.replay_anchor();
     for member in ["alice", "bob"] {
         let commitment = session
-            .commitment(member, Verdict::Allow, b"reference-salt")
+            .commitment(member, Verdict::Allow, b"reference-salt-long-enough-salt")
             .unwrap();
         session.commit(member, commitment).unwrap();
     }
     session.open_reveals().unwrap();
     for member in ["alice", "bob"] {
         session
-            .reveal(member, Verdict::Allow, b"reference-salt")
+            .reveal(member, Verdict::Allow, b"reference-salt-long-enough-salt")
             .unwrap();
     }
     let review = session.finish().unwrap();

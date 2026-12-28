@@ -120,7 +120,9 @@ fn clients(rig: &mut Rig, verdicts: [Verdict; 2]) {
                 client.input().unwrap().actual_input(),
                 rig.inputs.as_ref().unwrap().views()[member].actual_input()
             );
-            client.respond(verdicts[i], member.as_bytes()).unwrap();
+            client
+                .respond(verdicts[i], format!("the test salt of {member}").as_bytes())
+                .unwrap();
         }
     }
 }

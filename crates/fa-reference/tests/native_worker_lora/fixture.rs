@@ -142,7 +142,7 @@ pub fn base_identity() -> &'static str {
 }
 pub fn frame(prompt: &[u8]) -> Vec<u8> {
     let profile = expected();
-    let mut out = b"FAHW1".to_vec();
+    let mut out = b"FAHW2".to_vec();
     out.extend_from_slice(&0_u32.to_be_bytes());
     out.extend_from_slice(&9_u64.to_be_bytes());
     out.extend_from_slice(&[7; 32]);

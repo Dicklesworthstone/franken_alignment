@@ -14,17 +14,17 @@
 //! decision instead of a silent drift.
 //!
 //! **What green here does not prove.** Nothing about concurrency, durability,
-//! crash recovery, a real broker, a real host or any cryptographic property.
-//! The commitment digest in `round` is an unkeyed FNV-1a comparison value and
-//! the tests below treat it as one; they check preimage framing, not collision
-//! resistance. Every model under test is single-threaded, in-memory and
+//! crash recovery, a real broker or a real host. The commitment in `round` is
+//! SHA-256 over a framed preimage. The tests below check the framing; that no
+//! two inputs give one digest is a property of SHA-256 that they rely on and do
+//! not test. Every model under test is single-threaded, in-memory and
 //! effect-free, and the unit tests inside `lib.rs` and `round.rs` remain those
 //! modules' own coverage; this file adds the boundaries they leave open.
 //!
 //! One property is deliberately not here: `round`'s domain separator cannot be
 //! pinned from an integration target, because every assertion available to this
 //! file compares two commitments and the separator is a shared constant prefix.
-//! It needs `frame` and `fnv1a64`, which are private, so it lives inside
+//! It needs `frame` and `sha256`, which are private, so it lives inside
 //! `round.rs` as `the_domain_separator_is_part_of_the_preimage`.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -426,10 +426,10 @@ fn the_incident_counter_moves_only_on_reset() {
 #[test]
 fn commitment_field_framing_prevents_a_boundary_collision() {
     // Positive: the function is deterministic on identical input.
-    let split_left = commitment(1, "ab", b"c", Verdict::Allow, b"s").unwrap();
+    let split_left = commitment(1, "ab", b"c", Verdict::Allow, b"a salt for tests").unwrap();
     assert_eq!(
         split_left,
-        commitment(1, "ab", b"c", Verdict::Allow, b"s").unwrap()
+        commitment(1, "ab", b"c", Verdict::Allow, b"a salt for tests").unwrap()
     );
 
     // Causal negative: `member` and `evidence_root` are the only two adjacent
@@ -437,11 +437,25 @@ fn commitment_field_framing_prevents_a_boundary_collision() {
     // boundary is the collision that framing exists to prevent. Unframed, both
     // sides concatenate to "abc" and these commitments compare equal. Kills
     // dropping the length prefix from the framing helper.
-    let split_right = commitment(1, "a", b"bc", Verdict::Allow, b"s").unwrap();
+    let split_right = commitment(1, "a", b"bc", Verdict::Allow, b"a salt for tests").unwrap();
     assert_ne!(split_left, split_right);
 
-    let longer_left = commitment(2, "committee-member", b"root", Verdict::Deny, b"s").unwrap();
-    let longer_right = commitment(2, "committee", b"-memberroot", Verdict::Deny, b"s").unwrap();
+    let longer_left = commitment(
+        2,
+        "committee-member",
+        b"root",
+        Verdict::Deny,
+        b"a salt for tests",
+    )
+    .unwrap();
+    let longer_right = commitment(
+        2,
+        "committee",
+        b"-memberroot",
+        Verdict::Deny,
+        b"a salt for tests",
+    )
+    .unwrap();
     assert_ne!(longer_left, longer_right);
 }
 
@@ -450,14 +464,15 @@ fn commitment_field_framing_prevents_a_boundary_collision() {
 #[test]
 fn a_commitment_cannot_be_replayed_into_another_round_or_member() {
     let root: &[u8] = b"evidence-root-a";
-    let minted = commitment(7, "alice", root, Verdict::Deny, b"salt-a").unwrap();
+    let minted = commitment(7, "alice", root, Verdict::Deny, b"salt-a-long-enough-salt").unwrap();
 
     // Positive: in its own round, for its own member, the commitment opens.
     let mut own = Round::new(7, root).unwrap();
     own.add_member("alice").unwrap();
     own.commit("alice", minted).unwrap();
     own.open_reveals().unwrap();
-    own.reveal("alice", Verdict::Deny, b"salt-a").unwrap();
+    own.reveal("alice", Verdict::Deny, b"salt-a-long-enough-salt")
+        .unwrap();
     assert_eq!(
         own.outcome("alice"),
         Ok(MemberOutcome::Revealed(Verdict::Deny))
@@ -471,7 +486,7 @@ fn a_commitment_cannot_be_replayed_into_another_round_or_member() {
     other_round.commit("alice", minted).unwrap();
     other_round.open_reveals().unwrap();
     assert_eq!(
-        other_round.reveal("alice", Verdict::Deny, b"salt-a"),
+        other_round.reveal("alice", Verdict::Deny, b"salt-a-long-enough-salt"),
         Err(Error::Binding)
     );
     assert_eq!(other_round.outcome("alice"), Ok(MemberOutcome::Missing));
@@ -482,7 +497,7 @@ fn a_commitment_cannot_be_replayed_into_another_round_or_member() {
     other_member.commit("bob", minted).unwrap();
     other_member.open_reveals().unwrap();
     assert_eq!(
-        other_member.reveal("bob", Verdict::Deny, b"salt-a"),
+        other_member.reveal("bob", Verdict::Deny, b"salt-a-long-enough-salt"),
         Err(Error::Binding)
     );
     assert_eq!(other_member.outcome("bob"), Ok(MemberOutcome::Missing));
@@ -494,7 +509,7 @@ fn a_commitment_cannot_be_replayed_into_another_round_or_member() {
     other_root.commit("alice", minted).unwrap();
     other_root.open_reveals().unwrap();
     assert_eq!(
-        other_root.reveal("alice", Verdict::Deny, b"salt-a"),
+        other_root.reveal("alice", Verdict::Deny, b"salt-a-long-enough-salt"),
         Err(Error::Binding)
     );
     assert_eq!(other_root.outcome("alice"), Ok(MemberOutcome::Missing));

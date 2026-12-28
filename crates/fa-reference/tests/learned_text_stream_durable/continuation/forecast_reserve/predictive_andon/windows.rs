@@ -308,7 +308,14 @@ fn confirm(
         host.revision(),
         round,
         "reviewer",
-        commitment(round, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap(),
+        commitment(
+            round,
+            "reviewer",
+            &[9; 32],
+            Verdict::Allow,
+            b"a salt for tests",
+        )
+        .unwrap(),
     )
     .unwrap();
     host.open_reveals(host.revision(), round).unwrap();
@@ -317,7 +324,7 @@ fn confirm(
         round,
         "reviewer",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), round, Some(&input), snapshot())
@@ -570,7 +577,14 @@ fn missing_predictive_occurrence_window_accepts_late_truth_without_repricing_pri
             host.revision(),
             102,
             "reviewer",
-            commitment(102, "reviewer", &[9; 32], Verdict::Hold, b"salt").unwrap(),
+            commitment(
+                102,
+                "reviewer",
+                &[9; 32],
+                Verdict::Hold,
+                b"a salt for tests",
+            )
+            .unwrap(),
         )
         .unwrap();
         host.open_reveals(host.revision(), 102).unwrap();
@@ -579,7 +593,7 @@ fn missing_predictive_occurrence_window_accepts_late_truth_without_repricing_pri
             102,
             "reviewer",
             Verdict::Hold,
-            b"salt".to_vec(),
+            b"a salt for tests".to_vec(),
         )
         .unwrap();
         host.finish_review(host.revision(), 102, Some(&input), snapshot())

@@ -116,7 +116,12 @@ fn review(rig: &mut Rig, source: &mut PolicyFileSource, request: u64, round: u64
                     client.input().unwrap().actual_input(),
                     rig.inputs.as_ref().unwrap().views()[member].actual_input()
                 );
-                client.respond(Verdict::Allow, member.as_bytes()).unwrap();
+                client
+                    .respond(
+                        Verdict::Allow,
+                        format!("the test salt of {member}").as_bytes(),
+                    )
+                    .unwrap();
             }
         }
         match rig

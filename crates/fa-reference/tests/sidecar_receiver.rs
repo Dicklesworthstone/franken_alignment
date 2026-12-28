@@ -135,7 +135,7 @@ fn exact_request_binding_checks_root_round_member_limits_question_and_payload() 
         let mut altered = frame.clone();
         match field {
             0 => altered[16] ^= 1,   // round, same legal framing
-            1 => altered[17] ^= 1,   // root, not compared via the FNV digest
+            1 => altered[17] ^= 1,   // root, compared itself, not through a digest
             2 => altered[51] = b's', // same-length valid UTF-8 member
             3 => altered[59..61].copy_from_slice(&128_u16.to_be_bytes()),
             4 => altered[68] ^= 1, // original input profile ID

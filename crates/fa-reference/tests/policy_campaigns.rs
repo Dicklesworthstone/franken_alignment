@@ -198,12 +198,12 @@ fn a_later_review_uses_its_own_violating_observation_not_the_earlier_passing_one
         )
         .unwrap();
     let vote = session
-        .commitment("helper", Verdict::Allow, b"salt")
+        .commitment("helper", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("helper", vote, now).unwrap();
     session.open_reveals(now).unwrap();
     session
-        .reveal("helper", Verdict::Allow, b"salt", now)
+        .reveal("helper", Verdict::Allow, b"a salt for tests", now)
         .unwrap();
     broker
         .apply_review(session.finish(now).unwrap(), None, &bad)

@@ -219,7 +219,12 @@ fn stop_worker_entry() {
                         .submitted_bytes()
                         .ends_with(b"Check the frozen effect")
                 );
-                client.respond(Verdict::Allow, member.as_bytes()).unwrap();
+                client
+                    .respond(
+                        Verdict::Allow,
+                        format!("the test salt of {member}").as_bytes(),
+                    )
+                    .unwrap();
             }
             ClientProgress::ReplySent => return,
             ClientProgress::Blocked => std::thread::sleep(Duration::from_millis(1)),

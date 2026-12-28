@@ -124,11 +124,13 @@ fn archived() -> (DecisionArchive, ReviewAnchor) {
     let mut session = controller.begin_review(1, 11, [1; 32], &snapshot).unwrap();
     let anchor = session.replay_anchor();
     let commitment = session
-        .commitment("helper", Verdict::Allow, b"salt")
+        .commitment("helper", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("helper", commitment).unwrap();
     session.open_reveals().unwrap();
-    session.reveal("helper", Verdict::Allow, b"salt").unwrap();
+    session
+        .reveal("helper", Verdict::Allow, b"a salt for tests")
+        .unwrap();
     let archive = controller
         .apply_review_archived(session.finish().unwrap(), &snapshot)
         .unwrap()

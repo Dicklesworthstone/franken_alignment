@@ -75,14 +75,19 @@ fn expired_source_cannot_create_or_apply_a_permitting_review_but_a_hold_survives
             )
             .unwrap();
         let commitment = session
-            .commitment("secret-helper", verdict, b"salt")
+            .commitment("secret-helper", verdict, b"a salt for tests")
             .unwrap();
         session
             .commit("secret-helper", commitment, ElapsedTick(1))
             .unwrap();
         session.open_reveals(ElapsedTick(1)).unwrap();
         session
-            .reveal("secret-helper", verdict, b"salt", ElapsedTick(1))
+            .reveal(
+                "secret-helper",
+                verdict,
+                b"a salt for tests",
+                ElapsedTick(1),
+            )
             .unwrap();
         let review = session.finish(ElapsedTick(1)).unwrap();
         ready

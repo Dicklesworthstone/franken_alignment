@@ -106,7 +106,9 @@ fn missing_current_input_refuses_continue_but_does_not_block_a_restrictive_revie
                         client.input().unwrap().actual_input(),
                         rig.inputs.as_ref().unwrap().views()[member].actual_input()
                     );
-                    client.respond(verdict, member.as_bytes()).unwrap();
+                    client
+                        .respond(verdict, format!("the test salt of {member}").as_bytes())
+                        .unwrap();
                 }
             }
             match rig

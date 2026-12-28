@@ -173,7 +173,7 @@ fn caught_transport_unwind_drops_connection_and_cannot_retry_io_or_native_work()
         port.request().view().actual_input().input_profile().clone(),
     )
     .unwrap();
-    let mut peer = SidecarNativePeer::new(client, evaluator, vec![1]).unwrap();
+    let mut peer = SidecarNativePeer::new(client, evaluator, vec![1; 16]).unwrap();
     assert!(catch_unwind(AssertUnwindSafe(|| peer.step())).is_err());
     assert_eq!(reads.get(), 1);
     assert_eq!(drops.get(), 1);
@@ -189,4 +189,26 @@ fn caught_transport_unwind_drops_connection_and_cannot_retry_io_or_native_work()
     assert_eq!(peer.evaluation().native.work.position, 0);
     assert!(!peer.cancel());
     assert_eq!(peer.evaluation().status, SidecarEvaluationStatus::Cancelled);
+}
+
+#[test]
+fn a_salt_that_could_be_guessed_is_refused_before_any_io_or_native_work() {
+    let mut setup = refined();
+    let (_round, ports) = setup.workers(11);
+    let port = &ports["reviewer"];
+    let reads = Rc::new(Cell::new(0));
+    for (length, refusal) in [(15, Some(Error::Limit)), (16, None)] {
+        let client = HelperClient::new(
+            InterruptedIo {
+                reads: Rc::clone(&reads),
+                drops: Rc::new(Cell::new(0)),
+            },
+            port.request().view().actual_input().input_profile().clone(),
+        )
+        .unwrap();
+        let evaluator = evaluator(&setup, port, vec![query(0, 0.5)], budget(), b"allow", false);
+        let peer = SidecarNativePeer::new(client, evaluator, vec![1; length]);
+        assert_eq!(peer.err(), refusal, "{length}");
+    }
+    assert_eq!(reads.get(), 0);
 }

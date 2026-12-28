@@ -166,12 +166,12 @@ fn completed_review(broker: &mut OversightBroker, id: u64, round: u64) -> Observ
         )
         .unwrap();
     let commitment = session
-        .commitment("helper", Verdict::Allow, b"salt")
+        .commitment("helper", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("helper", commitment, now).unwrap();
     session.open_reveals(now).unwrap();
     session
-        .reveal("helper", Verdict::Allow, b"salt", now)
+        .reveal("helper", Verdict::Allow, b"a salt for tests", now)
         .unwrap();
     session.finish(now).unwrap()
 }

@@ -215,12 +215,17 @@ fn window() -> ReviewWindow {
 }
 fn complete(mut session: ObservedSession, tick: u64) -> ObservedReview {
     let value = session
-        .commitment("helper", Verdict::Allow, b"salt")
+        .commitment("helper", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("helper", value, ElapsedTick(tick)).unwrap();
     session.open_reveals(ElapsedTick(tick)).unwrap();
     session
-        .reveal("helper", Verdict::Allow, b"salt", ElapsedTick(tick))
+        .reveal(
+            "helper",
+            Verdict::Allow,
+            b"a salt for tests",
+            ElapsedTick(tick),
+        )
         .unwrap();
     session.finish(ElapsedTick(tick)).unwrap()
 }
@@ -241,12 +246,17 @@ fn late_reveal_is_missing_even_when_its_commitment_was_timely() {
         .begin_review(1, 11, [1; 32], window(), &snapshot())
         .unwrap();
     let value = session
-        .commitment("helper", Verdict::Allow, b"salt")
+        .commitment("helper", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("helper", value, ElapsedTick(1)).unwrap();
     session.open_reveals(ElapsedTick(2)).unwrap();
     assert_eq!(
-        session.reveal("helper", Verdict::Allow, b"salt", ElapsedTick(20)),
+        session.reveal(
+            "helper",
+            Verdict::Allow,
+            b"a salt for tests",
+            ElapsedTick(20)
+        ),
         Err(Error::Stale)
     );
     let review = session.finish(ElapsedTick(20)).unwrap();
@@ -279,12 +289,17 @@ fn invalid_reveal_does_not_count_as_phase_completion() {
         .begin_review(1, 11, [1; 32], window(), &snapshot())
         .unwrap();
     let value = session
-        .commitment("helper", Verdict::Allow, b"salt")
+        .commitment("helper", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("helper", value, ElapsedTick(1)).unwrap();
     session.open_reveals(ElapsedTick(1)).unwrap();
     assert_eq!(
-        session.reveal("helper", Verdict::Allow, b"wrong", ElapsedTick(2)),
+        session.reveal(
+            "helper",
+            Verdict::Allow,
+            b"wrong-long-enough-salt",
+            ElapsedTick(2)
+        ),
         Err(Error::Binding)
     );
     assert_eq!(
@@ -292,7 +307,12 @@ fn invalid_reveal_does_not_count_as_phase_completion() {
         Error::Incomplete
     );
     session
-        .reveal("helper", Verdict::Allow, b"salt", ElapsedTick(3))
+        .reveal(
+            "helper",
+            Verdict::Allow,
+            b"a salt for tests",
+            ElapsedTick(3),
+        )
         .unwrap();
     let review = session.finish(ElapsedTick(3)).unwrap();
     broker.observe_time(ElapsedTick(3)).unwrap();

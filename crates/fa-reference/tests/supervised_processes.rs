@@ -138,7 +138,8 @@ fn managed_worker_entry() {
                 } else {
                     Verdict::Deny
                 };
-                client.respond(vote, name.as_bytes()).unwrap();
+                let salt = format!("the test salt of {name}");
+                client.respond(vote, salt.as_bytes()).unwrap();
             }
             Ok(ClientProgress::ReplySent) => return,
             Ok(ClientProgress::Blocked) => std::thread::sleep(Duration::from_millis(1)),

@@ -254,14 +254,23 @@ fn prepare(
 fn complete(mut session: ObservedSession, verdict: Verdict) -> ObservedReview {
     for member in ["alice", "bob"] {
         let commitment = session
-            .commitment(member, verdict, member.as_bytes())
+            .commitment(
+                member,
+                verdict,
+                format!("the test salt of {member}").as_bytes(),
+            )
             .unwrap();
         session.commit(member, commitment, ElapsedTick(1)).unwrap();
     }
     session.open_reveals(ElapsedTick(1)).unwrap();
     for member in ["alice", "bob"] {
         session
-            .reveal(member, verdict, member.as_bytes(), ElapsedTick(1))
+            .reveal(
+                member,
+                verdict,
+                format!("the test salt of {member}").as_bytes(),
+                ElapsedTick(1),
+            )
             .unwrap();
     }
     session.finish(ElapsedTick(1)).unwrap()
@@ -440,8 +449,12 @@ fn deadlines_record_missing_helpers_instead_of_waiting_or_accepting_late_votes()
     let mut session = broker
         .begin_review(1, 11, [1; 32], window(), &snapshot())
         .unwrap();
-    let alice = session.commitment("alice", Verdict::Allow, b"a").unwrap();
-    let bob = session.commitment("bob", Verdict::Allow, b"b").unwrap();
+    let alice = session
+        .commitment("alice", Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
+    let bob = session
+        .commitment("bob", Verdict::Allow, b"b-long-enough-salt")
+        .unwrap();
     session.commit("alice", alice, ElapsedTick(2)).unwrap();
     assert_eq!(session.open_reveals(ElapsedTick(3)), Err(Error::Incomplete));
     assert_eq!(
@@ -450,7 +463,12 @@ fn deadlines_record_missing_helpers_instead_of_waiting_or_accepting_late_votes()
     );
     session.open_reveals(ElapsedTick(10)).unwrap();
     session
-        .reveal("alice", Verdict::Allow, b"a", ElapsedTick(11))
+        .reveal(
+            "alice",
+            Verdict::Allow,
+            b"a-long-enough-salt",
+            ElapsedTick(11),
+        )
         .unwrap();
     assert_eq!(
         session.finish(ElapsedTick(19)).unwrap_err(),
@@ -473,24 +491,43 @@ fn early_finish_preserves_session_and_success_needs_both_reveals() {
         .unwrap();
     for member in ["alice", "bob"] {
         let commitment = session
-            .commitment(member, Verdict::Allow, member.as_bytes())
+            .commitment(
+                member,
+                Verdict::Allow,
+                format!("the test salt of {member}").as_bytes(),
+            )
             .unwrap();
         session.commit(member, commitment, ElapsedTick(2)).unwrap();
     }
     session.open_reveals(ElapsedTick(2)).unwrap();
     session
-        .reveal("alice", Verdict::Allow, b"alice", ElapsedTick(3))
+        .reveal(
+            "alice",
+            Verdict::Allow,
+            b"alice-long-enough-salt",
+            ElapsedTick(3),
+        )
         .unwrap();
     assert_eq!(
         session.finish(ElapsedTick(3)).unwrap_err(),
         Error::Incomplete
     );
     assert_eq!(
-        session.reveal("bob", Verdict::Allow, b"bob", ElapsedTick(2)),
+        session.reveal(
+            "bob",
+            Verdict::Allow,
+            b"bob-long-enough-salt",
+            ElapsedTick(2)
+        ),
         Err(Error::Stale)
     );
     session
-        .reveal("bob", Verdict::Allow, b"bob", ElapsedTick(4))
+        .reveal(
+            "bob",
+            Verdict::Allow,
+            b"bob-long-enough-salt",
+            ElapsedTick(4),
+        )
         .unwrap();
     let review = session.finish(ElapsedTick(4)).unwrap();
     assert_eq!(review.decision().consequence, Consequence::Continue);

@@ -268,7 +268,12 @@ fn rejected_vote_attempts_do_not_create_fictitious_accepted_timestamps() {
     );
     session.open_reveals(ElapsedTick(3)).unwrap();
     assert_eq!(
-        session.reveal("alpha", Verdict::Allow, b"wrong salt", ElapsedTick(3)),
+        session.reveal(
+            "alpha",
+            Verdict::Allow,
+            b"wrong salt-long-enough-salt",
+            ElapsedTick(3)
+        ),
         Err(Error::Binding)
     );
     for member in fixture::MEMBERS {

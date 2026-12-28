@@ -248,6 +248,108 @@ fn closed_snapshot_for(
 }
 
 #[test]
+fn a_refinement_keeps_what_its_parent_carries_and_is_known_only_if_the_parent_is() {
+    let label = PrivacyLabel {
+        purpose_id: 1,
+        transform_id: 2,
+    };
+    let obligation = Obligation {
+        id: 3,
+        kind: ObligationKind::RetainInput,
+    };
+    let restricted = tap(
+        CapturedInput::new(17, 29, b"source".to_vec()).expect("bounded source input"),
+        OperatorContext::new(
+            ObservationRequirement {
+                class: RequirementClass::Capture,
+                uncertainty: UncertaintyClass::Exact,
+                basis: basis(4),
+            },
+            PrivacyRestrictions::new(vec![label]).expect("one label"),
+            CancellationObligations::new(vec![obligation]).expect("one obligation"),
+            resources(),
+        ),
+    )
+    .expect("restricted capture");
+    let projection = authorize_projection(
+        &restricted,
+        ProjectionSpec {
+            key: key(),
+            projection_id: 31,
+        },
+        context(
+            RequirementClass::Projection,
+            UncertaintyClass::Exact,
+            4,
+            vec![],
+        ),
+    )
+    .expect("matching projection");
+    let requirement = FrontierRequirement {
+        key: key(),
+        stage: FrontierStage::Captured,
+        through: 2,
+        closure: None,
+    };
+    let refine_after = |arrived: u64| {
+        let mut frontiers = ProductFrontiers::new(1, 4).expect("bounded frontiers");
+        for sequence in 1..=arrived {
+            frontiers
+                .accept(key(), FrontierStage::Captured, sequence)
+                .expect("next member");
+        }
+        let prefix = require_prefix(
+            &projection,
+            &frontiers,
+            requirement,
+            context(RequirementClass::Prefix, UncertaintyClass::Exact, 4, vec![]),
+        )
+        .expect("typed prefix");
+        let refined = refine_witness(
+            &prefix,
+            WitnessSet::new(vec![ReadWitness::Epoch(basis(4))], resources()).expect("witness set"),
+            LawDeclaration::new(83, 4, 4, 3).expect("registered law"),
+            context(RequirementClass::Refine, UncertaintyClass::Exact, 4, vec![]),
+        )
+        .expect("typed refinement");
+        assert_eq!(refined.privacy().labels(), &[label]);
+        assert_eq!(refined.cancellation().entries(), &[obligation]);
+        assert_eq!(refined.frontiers(), &[requirement]);
+        assert_eq!(refined.authority(), prefix.authority());
+        refined
+    };
+    assert!(matches!(refine_after(2).value(), Knowledge::Known { .. }));
+    assert!(
+        matches!(
+            refine_after(1).value(),
+            Knowledge::Pending { frontiers, .. } if frontiers == &[requirement]
+        ),
+        "a refinement must not turn a missing member into knowledge"
+    );
+
+    let opinion = judge_independent(
+        &helper_input(5),
+        context(
+            RequirementClass::IndependentJudgment,
+            UncertaintyClass::Opaque { calibration_id: 7 },
+            4,
+            vec![],
+        ),
+    )
+    .expect("a judge's opinion");
+    assert_eq!(
+        refine_witness(
+            &opinion,
+            WitnessSet::new(vec![ReadWitness::Epoch(basis(4))], resources()).expect("witness set"),
+            LawDeclaration::new(83, 4, 4, 3).expect("registered law"),
+            context(RequirementClass::Refine, UncertaintyClass::Exact, 4, vec![]),
+        ),
+        Err(Error::Binding),
+        "an opinion has no narrower witness"
+    );
+}
+
+#[test]
 fn tap_cancellation_retains_exact_captured_bytes_witness() {
     let captured = tap(
         CapturedInput::new(17, 29, b"captured-before-cancellation".to_vec()).expect("fixture"),
@@ -372,12 +474,10 @@ fn every_operator_has_a_declared_legal_bounded_model_law() {
         value => panic!("discovery control must remain known, got {value:?}"),
     }
 
-    let identity_witnesses =
-        WitnessSet::new(vec![ReadWitness::Epoch(basis(4))], resources()).expect("witness set");
     let refinement_law = LawDeclaration::new(83, 4, 4, 3).expect("registered identity law");
     let refined = refine_witness(
-        identity_witnesses.clone(),
-        identity_witnesses,
+        &captured,
+        captured.witnesses().clone(),
         refinement_law,
         context(RequirementClass::Refine, UncertaintyClass::Exact, 4, vec![]),
     )
@@ -692,7 +792,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
         WitnessSet::new(vec![ReadWitness::Epoch(basis(4))], resources()).expect("witnesses");
     assert_eq!(
         refine_witness(
-            witnesses.clone(),
+            &captured(17, b"source"),
             witnesses,
             LawDeclaration::new(149, 4, 5, 3).expect("law declaration"),
             context(RequirementClass::Refine, UncertaintyClass::Exact, 4, vec![]),
@@ -897,18 +997,17 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
         Err(Error::Binding),
         "JoinEvidence requires its context uncertainty to match every input"
     );
-    let refinement_parent =
-        WitnessSet::new(vec![ReadWitness::Epoch(basis(4))], resources()).expect("fixture");
+    let refinement_parent = captured(17, b"source");
     let exact_refinement = refine_witness(
-        refinement_parent.clone(),
-        refinement_parent.clone(),
+        &refinement_parent,
+        refinement_parent.witnesses().clone(),
         LawDeclaration::new(227, 4, 4, 3).expect("law declaration"),
         context(RequirementClass::Refine, UncertaintyClass::Exact, 4, vec![]),
     )
     .expect("exact refinement fixture");
     let conservative_refinement = refine_witness(
-        refinement_parent.clone(),
-        refinement_parent,
+        &refinement_parent,
+        refinement_parent.witnesses().clone(),
         LawDeclaration::new(229, 4, 4, 3).expect("law declaration"),
         context(
             RequirementClass::Refine,

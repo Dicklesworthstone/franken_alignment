@@ -8,6 +8,7 @@ use assets::{Fixture, SALT, expected, frame, input};
 use fa_reference::action::consequence::oversight::helper_processes::{
     HelperChildren, HelperProgram, ProcessExit, launch_helpers,
 };
+use fa_reference::action::consequence::oversight::helper_workers::wire::COMMITMENT_FRAME_BYTES;
 use fa_reference::action::consequence::oversight::{CommitteeContract, HelperContract};
 use fa_reference::round::Verdict;
 use std::collections::BTreeMap;
@@ -99,7 +100,7 @@ fn real_checkpoint_child_answers_input_dependently_and_obeys_reveal_request() {
         let (mut socket, mut children) = launch(&fixture);
         blocking(&socket);
         socket.write_all(&frame(prompt)).unwrap();
-        let mut commitment = [0; 9];
+        let mut commitment = [0; COMMITMENT_FRAME_BYTES];
         socket.read_exact(&mut commitment).unwrap();
         let original = input(prompt);
         assert_eq!(

@@ -328,7 +328,7 @@ fn review(
                 client.input().unwrap().actual_input(),
                 input.views()["reviewer"].actual_input()
             );
-            client.respond(Verdict::Allow, b"salt").unwrap();
+            client.respond(Verdict::Allow, b"a salt for tests").unwrap();
         }
         match driver
             .step(ElapsedTick(1), Some(input), &snapshot(), None)

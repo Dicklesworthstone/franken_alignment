@@ -316,7 +316,7 @@ fn independent_commits_refine_once_then_fresh_workers_and_two_keys_publish() {
         assert_eq!(port.request().member(), name);
         assert_eq!(port.request().view(), &input.views()[name]);
         assert_eq!(
-            port.reveal(Verdict::Allow, b"early"),
+            port.reveal(Verdict::Allow, b"early-long-enough-salt"),
             Err(Error::WrongState)
         );
     }
@@ -350,7 +350,10 @@ fn independent_commits_refine_once_then_fresh_workers_and_two_keys_publish() {
     assert_eq!(run.input_revision(), 2);
     assert_ne!(run.input(), &input);
     assert_eq!(owner.hosted_learned_generation().unwrap(), numerical);
-    assert_eq!(first["alice"].submit_commitment(0), Err(Error::WrongState));
+    assert_eq!(
+        first["alice"].submit_commitment([0; 32]),
+        Err(Error::WrongState)
+    );
     assert_eq!(next["alice"].request().round(), 102);
     assert_eq!(
         next["alice"].request().view(),
@@ -412,7 +415,9 @@ fn disconnected_and_bad_reveals_remain_missing_without_a_retry_round() {
             .reveal(Verdict::Allow, b"independent-reference-salt")
             .unwrap();
         if malformed {
-            ports["bob"].reveal(Verdict::Deny, b"wrong").unwrap();
+            ports["bob"]
+                .reveal(Verdict::Deny, b"wrong-long-enough-salt")
+                .unwrap();
         } else {
             ports["bob"].disconnect();
         }

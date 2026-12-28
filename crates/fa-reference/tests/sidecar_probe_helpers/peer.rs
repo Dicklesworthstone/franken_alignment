@@ -4,6 +4,7 @@ use fa_reference::action::consequence::oversight::helper_client::{
 };
 use fa_reference::action::consequence::oversight::helper_client_drive::MAX_CLIENT_DRIVE_STEPS;
 use fa_reference::action::consequence::oversight::helper_workers::io::WorkerIoError;
+use fa_reference::action::consequence::oversight::helper_workers::wire::COMMITMENT_FRAME_BYTES;
 use fa_reference::action::consequence::oversight::sidecar::probe_helper::peer::{
     ProbeClientError, ProbeClientProgress, ProbeHelperClient,
 };
@@ -218,7 +219,7 @@ fn invalid_reveal_signal_cannot_rewrite_or_resend_the_computed_commitment() {
         ProbeHelperClient::new(stream, evaluator(&sidecar, 0, &port), vec![9; 32]).unwrap();
     to_phase(&mut client, ClientPhase::AwaitingReveal);
     let commit = state.borrow().output.clone();
-    assert_eq!(commit.len(), 9);
+    assert_eq!(commit.len(), COMMITMENT_FRAME_BYTES);
     state.borrow_mut().input.push_back(b'X');
     let expected = ProbeClientError::Protocol(WorkerIoError::Protocol(Error::InvalidInput));
     assert_eq!(client.step(), Err(expected));

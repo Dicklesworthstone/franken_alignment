@@ -418,14 +418,19 @@ fn an_already_completed_restrictive_review_can_still_hold_after_observation_loss
         )
         .unwrap();
     let commitment = round
-        .commitment("secret-helper", Verdict::Hold, b"salt")
+        .commitment("secret-helper", Verdict::Hold, b"a salt for tests")
         .unwrap();
     round
         .commit("secret-helper", commitment, ElapsedTick(1))
         .unwrap();
     round.open_reveals(ElapsedTick(1)).unwrap();
     round
-        .reveal("secret-helper", Verdict::Hold, b"salt", ElapsedTick(1))
+        .reveal(
+            "secret-helper",
+            Verdict::Hold,
+            b"a salt for tests",
+            ElapsedTick(1),
+        )
         .unwrap();
     let completed = round.finish(ElapsedTick(1)).unwrap();
     writer.withdraw();
