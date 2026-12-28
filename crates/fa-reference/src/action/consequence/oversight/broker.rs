@@ -14,6 +14,7 @@ pub mod policy_governance;
 mod publication;
 pub mod refinement;
 mod reliability;
+mod reports;
 mod session;
 mod state_source;
 mod stopping;
@@ -81,6 +82,7 @@ pub struct OversightBroker {
     decoder_host: Option<decoder_host::DecoderHost>,
     learned_host: Option<learned_host::LearnedHost>,
     refinement: refinement::RefinementState,
+    reports: Option<reports::ReportGate>,
 }
 
 impl OversightBroker {
@@ -154,6 +156,7 @@ impl OversightBroker {
             decoder_host: None,
             learned_host: None,
             refinement: Default::default(),
+            reports: None,
         })
     }
     pub fn inspect(&self) -> ControlInspection {
@@ -277,6 +280,7 @@ impl OversightBroker {
             return Err(Error::InvalidInput);
         }
         self.check_decoder(id)?;
+        self.check_report(id, &inputs, &root)?;
         let session = self.delivery.begin_review(id, round, root, snapshot)?;
         let observed = ObservedSession::new(
             session,

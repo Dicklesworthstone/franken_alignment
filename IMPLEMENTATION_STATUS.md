@@ -1,5 +1,18 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-28 · A helper's report, and votes that are bound to it
+
+**Compiled, not yet tested.** A helper can file a report that quotes places in what it was shown and has
+no field for free text (`oversight/escalation.rs`, `franken_alignment-escalation-reports-66x.1`). A review
+that requires a report does not begin without one, and every sealed vote covers the action, all inputs and
+the report (`oversight/broker/reports.rs`, `franken_alignment-escalation-reports-66x.2`, FA-106). The
+[reference page](docs/ESCALATION_REPORTS.md) has the refusal codes. The old model of a report, which checked
+no evidence and which nothing used, is gone.
+
+This works in the host in memory. The durable service, its commands and the helpers' protocol do not use
+reports yet. In reviews without a report, the root under the votes is still a label for the evidence (source,
+generation, tenant and authority) and no digest of it. The host holds the exact inputs beside it.
+
 ## 2026-12-28 · Crashes and old leaders while a fleet is being stopped
 
 **Not yet compiled or tested.** `recovery/fleet/crash_campaign.rs` stops fleets of four domains from 24

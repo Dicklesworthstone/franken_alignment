@@ -304,7 +304,7 @@
         "crates/fa-reference/src/round.rs::tests::every_single_changed_bit_of_a_seal_refuses_the_true_vote",
         "crates/fa-reference/src/round.rs::tests::a_salt_that_could_be_guessed_neither_seals_nor_opens"
       ],
-      "reference_scope": "Bounded in-memory transcript, with each vote sealed by SHA-256 over framed fields and a salt of at least 16 bytes. No claim about authentication, salt entropy, helper independence, reducer, permit or production congress.",
+      "reference_scope": "Bounded in-memory transcript, with each vote sealed by SHA-256 over framed fields and a salt of at least 16 bytes. In a review that requires a report, the sealed root is a SHA-256 over the action, every judge's input and the report (broker/reports/tests.rs); in other reviews it is a label that the caller chose. No claim about authentication, salt entropy, helper independence, reducer, permit or production congress.",
       "required_negative_campaigns": [
         "Frozen congress commitment binding violation must be rejected without widening authority; real boundary tested at activation."
       ],

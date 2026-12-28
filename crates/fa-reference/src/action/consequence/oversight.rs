@@ -12,6 +12,7 @@ pub mod actor_transport;
 pub mod actor_wire;
 mod broker;
 pub mod earlier;
+pub mod escalation;
 pub mod evidence_source;
 pub mod helper_client;
 pub mod helper_client_drive;

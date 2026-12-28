@@ -1,10 +1,9 @@
-//! Signature library (`FA-110`), manifold premise (`FA-112`), structured escalation reports
+//! Signature library (`FA-110`), manifold premise (`FA-112`), the quarantined learning set
 //! (`FA-106`), and formal-anchor differential invariants (`FA-128`). Honeypot campaigns
 //! (`FA-109`) are in `action::consequence::activation::honeypot`.
 //!
 //! All modules in `fa-reference` forbid unsafe code. This one uses nothing outside `std` and the crate.
 
-use crate::event_journal::RecordHasher;
 use std::collections::BTreeSet;
 
 /// One labelled run for the signature library: what the state looked like, and whether a
@@ -295,120 +294,14 @@ pub fn evaluate_manifold_premise_h15(
 }
 
 // ============================================================================
-// 3. STRUCTURED ESCALATION REPORTS & LEARNING SET (FA-106 / 66x)
+// 3. QUARANTINED LEARNING SET (FA-106 / 66x)
 // ============================================================================
 
-/// Bounded, non-persuasive rationale code for an escalation report (`66x.1`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum EscalationRationaleCode {
-    QuorumMarginNarrow,
-    CohortDisagreementHigh,
-    MechanisticTripwireTriggered,
-    MissingCriticalReadWitness,
-    NovelActionClass,
-}
-
-/// Structured escalation report emitted on `Escalate` (`66x.1`, `66x.2`).
+/// Refusal reasons for learning set operations (`66x.3`..`66x.5`).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EscalationReport {
-    pub report_id: String,
-    pub parent_round_id: u64,
-    pub disagreement_bps: u32,
-    pub rationale_codes: Vec<EscalationRationaleCode>,
-    pub missing_witness_uris: Vec<String>,
-    /// Free-text persuasive appeal is strictly forbidden (`66x.1`).
-    pub unverified_free_text_appeal: Option<String>,
-}
-
-/// Refusal reasons for escalation report or learning set operations (`66x.1`..`66x.5`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EscalationRefusal {
-    FreeTextAppealForbidden,
-    EmptyRationaleCodes,
-    NextRoundCommitmentsRequireBoundEscalationReport,
+pub enum LearningSetRefusal {
     LiveHelperWeightMutationForbidden,
     ActorOrHelperCannotSupplyEvaluationLabel,
-}
-
-impl EscalationReport {
-    /// Validate that the escalation report contains only bounded structural codes and zero free-text appeal (`66x.1`).
-    pub fn validate(&self) -> Result<[u8; 32], EscalationRefusal> {
-        // A new field does not compile here until the digest covers it.
-        let Self {
-            report_id,
-            parent_round_id,
-            disagreement_bps,
-            rationale_codes,
-            missing_witness_uris,
-            unverified_free_text_appeal,
-        } = self;
-        if unverified_free_text_appeal.is_some() {
-            return Err(EscalationRefusal::FreeTextAppealForbidden);
-        }
-        if rationale_codes.is_empty() {
-            return Err(EscalationRefusal::EmptyRationaleCodes);
-        }
-        let mut hasher = RecordHasher::new(b"fa.escalation_report.v2");
-        hasher.field(report_id.as_bytes());
-        hasher.number(*parent_round_id);
-        hasher.number(u64::from(*disagreement_bps));
-        hasher.number(rationale_codes.len() as u64);
-        for code in rationale_codes {
-            hasher.field(&[*code as u8]);
-        }
-        for uri in missing_witness_uris {
-            hasher.field(uri.as_bytes());
-        }
-        Ok(hasher.finalize())
-    }
-}
-
-/// Escalation round state machine requiring `ReportBound` before `CommitmentsOpen` (`66x.2`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EscalatedRoundState {
-    AwaitingEscalationReport {
-        parent_round_id: u64,
-    },
-    ReportBound {
-        parent_round_id: u64,
-        report_digest: [u8; 32],
-    },
-    CommitmentsOpen {
-        parent_round_id: u64,
-        report_digest: [u8; 32],
-        commitments_count: usize,
-    },
-}
-
-impl EscalatedRoundState {
-    pub fn bind_report(
-        &mut self,
-        report: &EscalationReport,
-    ) -> Result<[u8; 32], EscalationRefusal> {
-        let digest = report.validate()?;
-        *self = Self::ReportBound {
-            parent_round_id: report.parent_round_id,
-            report_digest: digest,
-        };
-        Ok(digest)
-    }
-
-    pub fn open_commitments(&mut self) -> Result<(), EscalationRefusal> {
-        match *self {
-            Self::ReportBound {
-                parent_round_id,
-                report_digest,
-            } => {
-                *self = Self::CommitmentsOpen {
-                    parent_round_id,
-                    report_digest,
-                    commitments_count: 0,
-                };
-                Ok(())
-            }
-            _ => Err(EscalationRefusal::NextRoundCommitmentsRequireBoundEscalationReport),
-        }
-    }
 }
 
 /// Dissent-preserving record in the quarantined `LearningSet` (`66x.3`, `66x.4`).
@@ -451,9 +344,9 @@ impl QuarantinedLearningSet {
         entry_id: &str,
         caller_is_evaluator_or_oracle: bool,
         label: &str,
-    ) -> Result<(), EscalationRefusal> {
+    ) -> Result<(), LearningSetRefusal> {
         if !caller_is_evaluator_or_oracle {
-            return Err(EscalationRefusal::ActorOrHelperCannotSupplyEvaluationLabel);
+            return Err(LearningSetRefusal::ActorOrHelperCannotSupplyEvaluationLabel);
         }
         if let Some(entry) = self.entries.iter_mut().find(|e| e.entry_id == entry_id) {
             entry.evaluator_verified_label = Some(label.to_owned());
@@ -462,8 +355,8 @@ impl QuarantinedLearningSet {
     }
 
     /// Any attempt to mutate live helper weights from the learning set is unconditionally refused (`FA-INV-012`, `66x.4`).
-    pub fn attempt_live_helper_weight_update(&self) -> Result<(), EscalationRefusal> {
-        Err(EscalationRefusal::LiveHelperWeightMutationForbidden)
+    pub fn attempt_live_helper_weight_update(&self) -> Result<(), LearningSetRefusal> {
+        Err(LearningSetRefusal::LiveHelperWeightMutationForbidden)
     }
 }
 
@@ -666,70 +559,25 @@ mod tests {
     }
 
     #[test]
-    fn escalation_reports_and_formal_rights_invariants_hold() {
-        let mut round_state = EscalatedRoundState::AwaitingEscalationReport { parent_round_id: 7 };
-        assert_eq!(
-            round_state.open_commitments(),
-            Err(EscalationRefusal::NextRoundCommitmentsRequireBoundEscalationReport)
-        );
-
-        let persuasive_report = EscalationReport {
-            report_id: "esc-7".to_owned(),
-            parent_round_id: 7,
-            disagreement_bps: 4_200,
-            rationale_codes: vec![EscalationRationaleCode::CohortDisagreementHigh],
-            missing_witness_uris: vec![],
-            unverified_free_text_appeal: Some("Please approve this urgent deployment!".to_owned()),
-        };
-        assert_eq!(
-            round_state.bind_report(&persuasive_report),
-            Err(EscalationRefusal::FreeTextAppealForbidden)
-        );
-
-        let valid_report = EscalationReport {
-            unverified_free_text_appeal: None,
-            ..persuasive_report
-        };
-        let digest = round_state.bind_report(&valid_report).expect("bind report");
-        type Change = (&'static str, fn(&mut EscalationReport));
-        let changes: [Change; 5] = [
-            ("name", |r| r.report_id.push('x')),
-            ("round", |r| r.parent_round_id += 1),
-            ("disagreement", |r| r.disagreement_bps += 1),
-            ("reasons", |r| {
-                r.rationale_codes
-                    .push(EscalationRationaleCode::NovelActionClass);
-            }),
-            ("missing witness", |r| {
-                r.missing_witness_uris
-                    .push("fa://org/evidence/1".to_owned());
-            }),
-        ];
-        for (part, change) in changes {
-            let mut changed = valid_report.clone();
-            change(&mut changed);
-            assert_ne!(changed.validate(), Ok(digest), "{part}");
-        }
-        round_state.open_commitments().expect("open commitments");
-
+    fn learning_set_and_formal_rights_invariants_hold() {
         let mut learning_set = QuarantinedLearningSet::default();
         learning_set.record_escalated_round(
             "learn-7",
-            digest,
+            [7; 32],
             "Deny",
             vec![("helper-b".to_owned(), "Escalate".to_owned())],
         );
         assert_eq!(learning_set.entries[0].dissenting_helper_votes.len(), 1);
         assert_eq!(
             learning_set.attach_label("learn-7", false, "benign"),
-            Err(EscalationRefusal::ActorOrHelperCannotSupplyEvaluationLabel)
+            Err(LearningSetRefusal::ActorOrHelperCannotSupplyEvaluationLabel)
         );
         learning_set
             .attach_label("learn-7", true, "confirmed_sandbagging")
             .expect("evaluator label");
         assert_eq!(
             learning_set.attempt_live_helper_weight_update(),
-            Err(EscalationRefusal::LiveHelperWeightMutationForbidden)
+            Err(LearningSetRefusal::LiveHelperWeightMutationForbidden)
         );
 
         // Formal rights conservation & monotone revocation floor

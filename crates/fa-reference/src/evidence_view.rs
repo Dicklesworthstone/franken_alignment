@@ -8,6 +8,7 @@
 use std::collections::BTreeSet;
 
 use crate::Error;
+use crate::event_journal::RecordHasher;
 use crate::full_input::{
     ActualHelperInput, InputProfileBinding, MAX_OMISSIONS, MAX_PROFILE_BYTES, MAX_SUBMITTED_BYTES,
     MAX_SUBMITTED_PARTS, Omission, PartKind,
@@ -180,6 +181,108 @@ impl EvidenceViewManifest {
         &self.evidence_parts
     }
 
+    /// SHA-256 over everything in this manifest, the submitted bytes included.
+    pub fn digest(&self) -> [u8; 32] {
+        let mut hasher = RecordHasher::new(b"fa/evidence-view/v1");
+        let input = &self.actual_input;
+        hasher.field(input.submitted_bytes());
+        // A new field does not compile here until the digest covers it.
+        let InputProfileBinding {
+            profile_id,
+            profile_bytes,
+            tokenizer_epoch,
+            policy_epoch,
+            model_epoch,
+        } = input.input_profile();
+        hasher.field(profile_bytes);
+        for value in [profile_id, tokenizer_epoch, policy_epoch, model_epoch] {
+            hasher.number(*value);
+        }
+        hasher.number(input.ordered_parts().len() as u64);
+        for part in input.ordered_parts() {
+            let (tag, first, second) = match &part.kind {
+                PartKind::Question => (0, 0, 0),
+                PartKind::Prompt => (1, 0, 0),
+                PartKind::Instruction => (2, 0, 0),
+                PartKind::ToolSchema { schema_id } => (3, *schema_id, 0),
+                PartKind::Evidence {
+                    source_id,
+                    transform_id,
+                } => (4, *source_id, *transform_id),
+                PartKind::Delimiter => (5, 0, 0),
+                PartKind::Other => (6, 0, 0),
+            };
+            let (start, end) = (part.span.start as u64, part.span.end as u64);
+            for value in [tag, first, second, start, end] {
+                hasher.number(value);
+            }
+        }
+        hasher.number(input.omissions().len() as u64);
+        for omission in input.omissions() {
+            let values = match *omission {
+                Omission::ClosedAbsent {
+                    domain_id,
+                    trusted_closure_marker_id,
+                } => [0, domain_id, trusted_closure_marker_id],
+                Omission::Gapped {
+                    domain_id,
+                    first_missing,
+                } => [1, domain_id, first_missing],
+                Omission::Unsupported { domain_id } => [2, domain_id, 0],
+                Omission::Redacted {
+                    domain_id,
+                    transform_id,
+                } => [3, domain_id, transform_id],
+            };
+            for value in values {
+                hasher.number(value);
+            }
+        }
+        let AuthorizationProjection {
+            projection_id,
+            policy_epoch,
+            projected_originals,
+        } = &self.authorization;
+        hasher.number(*projection_id);
+        hasher.number(*policy_epoch);
+        hasher.number(projected_originals.len() as u64);
+        for original in projected_originals {
+            hash_original(&mut hasher, original);
+        }
+        hasher.number(self.evidence_parts.len() as u64);
+        for part in &self.evidence_parts {
+            let EvidencePartView {
+                input_part_index,
+                original,
+                transform_id,
+                redaction,
+                window,
+            } = part;
+            hasher.number(*input_part_index as u64);
+            hash_original(&mut hasher, original);
+            hasher.number(*transform_id);
+            let redaction = match *redaction {
+                RedactionMetadata::None => [0, 0],
+                RedactionMetadata::DeclaredTransform { transform_id } => [1, transform_id],
+            };
+            let WindowMetadata {
+                original_byte_len,
+                window_start,
+                window_len,
+                truncated,
+            } = *window;
+            for value in redaction.into_iter().chain([
+                original_byte_len,
+                window_start,
+                window_len,
+                u64::from(truncated),
+            ]) {
+                hasher.number(value);
+            }
+        }
+        hasher.finalize()
+    }
+
     fn validate_input_bounds(actual_input: &ActualHelperInput) -> Result<(), Error> {
         if actual_input.submitted_bytes().len() > MAX_SUBMITTED_BYTES
             || actual_input.input_profile().profile_bytes.len() > MAX_PROFILE_BYTES
@@ -226,6 +329,17 @@ impl EvidenceViewManifest {
 ///
 /// This equality witness has no hash, signature, provider authentication, or
 /// helper-truth claim.
+fn hash_original(hasher: &mut RecordHasher, original: &OriginalIdentity) {
+    let OriginalIdentity {
+        tenant_id,
+        object_id,
+        generation,
+    } = original;
+    for value in [tenant_id, object_id, generation] {
+        hasher.number(*value);
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EvidenceViewWitness {
     manifest: EvidenceViewManifest,
@@ -557,6 +671,7 @@ mod tests {
                 !witness.valid_at(&candidate),
                 "a one-family manifest mutation replayed as the captured view"
             );
+            assert_ne!(candidate.digest(), baseline.digest());
         }
     }
 
@@ -608,6 +723,7 @@ mod tests {
             )
             .unwrap();
             assert!(!witness.valid_at(&candidate));
+            assert_ne!(candidate.digest(), baseline.digest());
         }
 
         // Policy epoch is deliberately one namespace in both records; changing
@@ -622,6 +738,7 @@ mod tests {
         )
         .unwrap();
         assert!(!witness.valid_at(&candidate));
+        assert_ne!(candidate.digest(), baseline.digest());
     }
 
     #[test]
@@ -665,6 +782,7 @@ mod tests {
                 omissions,
             );
             assert!(!witness.valid_at(&candidate));
+            assert_ne!(candidate.digest(), baseline.digest());
         }
     }
 

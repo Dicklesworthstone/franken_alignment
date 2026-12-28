@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-28 · A helper that raises the alarm has to show its evidence
+
+The first essay lets a helper call on the congress with a report that supplies "the hard evidence". Such a
+report now exists: it quotes places in what the helper was shown, names known patterns, picks its reasons from
+a list and proposes what should happen. It has no field for free text. A quotation that is not there is
+refused, and a judge learns nothing through a report that it may not see.
+
+A review can require a report. It then does not begin without one, and every sealed vote covers the action,
+what each judge was shown and the report. Whoever changes the report afterwards needs a new round.
+[The reference page](docs/ESCALATION_REPORTS.md) describes both. The durable service does not use it yet.
+
 ## 2026-12-28 · A fleet stop has to survive crashes and old leaders
 
 A new test campaign interrupts the stop of a fleet at every write, repeats commands, brings back an old

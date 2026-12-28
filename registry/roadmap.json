@@ -3158,7 +3158,7 @@
       "id": "FA-106",
       "gate": "G2",
       "title": "Implement escalation reports and quarantined post-round learning",
-      "status": "planned",
+      "status": "in_progress",
       "depends_on": [
         "FA-019",
         "FA-021"
@@ -3175,7 +3175,13 @@
         "Produce executed local evidence; source or prose alone does not close this packet."
       ],
       "owner_role": "systems",
-      "result_artifacts": [],
+      "result_artifacts": [
+        "docs/ESCALATION_REPORTS.md",
+        "crates/fa-reference/src/action/consequence/oversight/escalation.rs",
+        "crates/fa-reference/src/action/consequence/oversight/escalation/tests.rs",
+        "crates/fa-reference/src/action/consequence/oversight/broker/reports.rs",
+        "crates/fa-reference/src/action/consequence/oversight/broker/reports/tests.rs"
+      ],
       "founding_ideas": [
         "FI-A06",
         "FI-A14"
