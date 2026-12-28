@@ -125,7 +125,7 @@ fn authorize(
     let mut session = domain
         .begin_review(id, id + 100, [9; 32], &snapshot())
         .unwrap();
-    let salt = b"reference-salt";
+    let salt = b"reference-salt-long-enough-salt";
     let commitment = session
         .commitment("reviewer", Verdict::Allow, salt)
         .unwrap();

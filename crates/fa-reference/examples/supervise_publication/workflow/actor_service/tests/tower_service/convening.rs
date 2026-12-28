@@ -80,7 +80,9 @@ fn held_helper_process() {
             } else {
                 Verdict::Abstain
             };
-            client.respond(verdict, member.as_bytes()).unwrap();
+            client
+                .respond(verdict, format!("the test salt of {member}").as_bytes())
+                .unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
             return;

@@ -147,7 +147,7 @@ pub(in crate::workflow::actor_service) fn complete(
     )
     .unwrap();
     for member in ["alpha", "beta"] {
-        let salt = format!("original-{member}");
+        let salt = format!("the original salt of {member}");
         let digest = commitment(round, member, &root, Verdict::Allow, salt.as_bytes()).unwrap();
         host.commit_review(host.revision(), round, member, digest)
             .unwrap();
@@ -159,7 +159,7 @@ pub(in crate::workflow::actor_service) fn complete(
             round,
             member,
             Verdict::Allow,
-            format!("original-{member}").into_bytes(),
+            format!("the original salt of {member}").into_bytes(),
         )
         .unwrap();
     }

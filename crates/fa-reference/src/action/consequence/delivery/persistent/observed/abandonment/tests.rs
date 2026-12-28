@@ -81,7 +81,7 @@ fn reviewed_dispatch(
         "reviewer",
         &source.reference_root(),
         Verdict::Allow,
-        b"salt",
+        b"a salt for tests",
     )
     .unwrap();
     host.commit_review(host.revision(), round, "reviewer", digest)
@@ -92,7 +92,7 @@ fn reviewed_dispatch(
         round,
         "reviewer",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), round, Some(&inputs), snapshot())

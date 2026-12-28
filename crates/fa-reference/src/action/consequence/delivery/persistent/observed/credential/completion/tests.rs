@@ -312,7 +312,14 @@ fn ready_request(root: &Directory, p: FileOversightProfile, request: Option<u64>
         host.revision(),
         101,
         "reviewer",
-        commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap(),
+        commitment(
+            101,
+            "reviewer",
+            &[9; 32],
+            Verdict::Allow,
+            b"a salt for tests",
+        )
+        .unwrap(),
     )
     .unwrap();
     host.open_reveals(host.revision(), 101).unwrap();
@@ -321,7 +328,7 @@ fn ready_request(root: &Directory, p: FileOversightProfile, request: Option<u64>
         101,
         "reviewer",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), 101, Some(&inputs), snapshot())

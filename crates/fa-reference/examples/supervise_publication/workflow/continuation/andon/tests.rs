@@ -176,7 +176,9 @@ fn helper_process() {
                 } else {
                     Verdict::Allow
                 };
-            client.respond(verdict, member.as_bytes()).unwrap();
+            client
+                .respond(verdict, format!("the test salt of {member}").as_bytes())
+                .unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
             return;

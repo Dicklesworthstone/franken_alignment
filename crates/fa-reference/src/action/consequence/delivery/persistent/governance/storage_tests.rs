@@ -31,7 +31,7 @@ fn policy_faults_return_no_candidate_refunds_and_recover_the_actual_canonical_ge
                     "reviewer".to_owned(),
                     ReferenceBallot {
                         verdict: Verdict::Allow,
-                        salt: b"salt".to_vec(),
+                        salt: b"a salt for tests".to_vec(),
                     },
                 )]),
             },

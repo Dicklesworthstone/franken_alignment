@@ -40,7 +40,14 @@ pub(super) fn completed(host: &mut FileOversight, round: u64, verdict: Option<Ve
     host.begin_review(host.revision(), 1, round, [9; 32], window, snapshot())
         .unwrap();
     if let Some(verdict) = verdict {
-        let digest = commitment(round, "reviewer", &[9; 32], verdict, b"original salt").unwrap();
+        let digest = commitment(
+            round,
+            "reviewer",
+            &[9; 32],
+            verdict,
+            b"original salt-long-enough-salt",
+        )
+        .unwrap();
         host.commit_review(host.revision(), round, "reviewer", digest)
             .unwrap();
         host.open_reveals(host.revision(), round).unwrap();
@@ -49,7 +56,7 @@ pub(super) fn completed(host: &mut FileOversight, round: u64, verdict: Option<Ve
             round,
             "reviewer",
             verdict,
-            b"original salt".to_vec(),
+            b"original salt-long-enough-salt".to_vec(),
         )
         .unwrap();
     } else {

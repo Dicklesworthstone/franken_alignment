@@ -349,7 +349,7 @@ fn durable_request_projection_keeps_unknown_and_refuses_cancellation_after_aband
                 "reviewer".to_owned(),
                 ReferenceBallot {
                     verdict: Verdict::Allow,
-                    salt: b"reference-salt".to_vec(),
+                    salt: b"reference-salt-long-enough-salt".to_vec(),
                 },
             )]),
         },

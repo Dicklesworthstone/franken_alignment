@@ -4,7 +4,8 @@
 //! every frozen member. Missing reveals and abstentions remain separate facts;
 //! either prevents Continue. A helper's Deny is an empirical hold recommendation,
 //! never an exact disqualifier. Policy, contradiction and disqualifier facts are
-//! trusted inputs. The underlying round remains a non-cryptographic oracle.
+//! trusted inputs. The round seals each vote with SHA-256, so a member cannot
+//! change its vote after sealing it; it does not show who the member is.
 
 pub mod credibility;
 
@@ -556,7 +557,7 @@ mod tests {
                 member,
                 round.evidence_root(),
                 verdict.unwrap_or(Verdict::Allow),
-                b"reference-salt",
+                b"reference-salt-long-enough-salt",
             )
             .unwrap();
             round.commit(member, digest).unwrap();
@@ -564,7 +565,9 @@ mod tests {
         round.open_reveals().unwrap();
         for (member, verdict) in [("alice", alice), ("bob", bob)] {
             if let Some(verdict) = verdict {
-                round.reveal(member, verdict, b"reference-salt").unwrap();
+                round
+                    .reveal(member, verdict, b"reference-salt-long-enough-salt")
+                    .unwrap();
             }
         }
         round

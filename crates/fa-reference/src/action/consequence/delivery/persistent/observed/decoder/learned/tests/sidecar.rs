@@ -49,7 +49,14 @@ fn allow(host: &mut FileOversight, inputs: &CommitteeInput) {
         snapshot(),
     )
     .unwrap();
-    let digest = commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"original salt").unwrap();
+    let digest = commitment(
+        101,
+        "reviewer",
+        &[9; 32],
+        Verdict::Allow,
+        b"original salt-long-enough-salt",
+    )
+    .unwrap();
     host.commit_review(host.revision(), 101, "reviewer", digest)
         .unwrap();
     host.open_reveals(host.revision(), 101).unwrap();
@@ -58,7 +65,7 @@ fn allow(host: &mut FileOversight, inputs: &CommitteeInput) {
         101,
         "reviewer",
         Verdict::Allow,
-        b"original salt".to_vec(),
+        b"original salt-long-enough-salt".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), 101, Some(inputs), snapshot())

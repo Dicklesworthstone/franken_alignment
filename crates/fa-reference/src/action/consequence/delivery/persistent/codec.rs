@@ -7,7 +7,7 @@ use crate::action::consequence::gate::containment::RestartGrade;
 use crate::action::consequence::gate::containment::session::policy::Predicate;
 use crate::action::{MAX_ATTEMPTS, MAX_PAYLOAD_BYTES, Purpose, VERSION};
 use crate::reducer::MAX_IDENTIFIER_BYTES;
-use crate::round::{MAX_FIELD_LEN, MAX_MEMBERS};
+use crate::round::{MAX_FIELD_LEN, MAX_MEMBERS, MIN_SALT_LEN};
 use std::os::unix::ffi::OsStrExt;
 
 const DOMAIN: &[u8; 8] = b"FADLGR\0\x01";
@@ -294,7 +294,7 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
             for (member, ballot) in &input.ballots {
                 if member.is_empty()
                     || member.len() > MAX_IDENTIFIER_BYTES
-                    || ballot.salt.is_empty()
+                    || ballot.salt.len() < MIN_SALT_LEN
                     || ballot.salt.len() > MAX_FIELD_LEN
                 {
                     return Err(Error::InvalidInput);
@@ -443,6 +443,10 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
                     _ => return Err(Error::InvalidInput),
                 };
                 let salt = r.blob(MAX_FIELD_LEN)?;
+                if salt.len() < MIN_SALT_LEN {
+                    // Only an earlier version accepted a salt that could be guessed.
+                    return Err(Error::OldFormat);
+                }
                 total = total
                     .checked_add(name.len())
                     .and_then(|n| n.checked_add(salt.len()))

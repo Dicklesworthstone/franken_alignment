@@ -281,7 +281,7 @@ pub(crate) fn case(host: &mut FileOversight, id: u64, verdict: Verdict) {
         snapshot.clone(),
     )
     .unwrap();
-    let digest = commitment(round, "reviewer", &[9; 32], verdict, b"salt").unwrap();
+    let digest = commitment(round, "reviewer", &[9; 32], verdict, b"a salt for tests").unwrap();
     host.commit_review(host.revision(), round, "reviewer", digest)
         .unwrap();
     host.open_reveals(host.revision(), round).unwrap();
@@ -290,7 +290,7 @@ pub(crate) fn case(host: &mut FileOversight, id: u64, verdict: Verdict) {
         round,
         "reviewer",
         verdict,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), round, Some(&inputs), snapshot)

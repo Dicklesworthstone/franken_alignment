@@ -298,7 +298,7 @@ fn reviewed(
             host.revision(),
             round,
             member,
-            commitment(round, member, &[9; 32], Verdict::Allow, b"salt").unwrap(),
+            commitment(round, member, &[9; 32], Verdict::Allow, b"a salt for tests").unwrap(),
         )
         .unwrap();
     }
@@ -309,7 +309,7 @@ fn reviewed(
             round,
             member,
             Verdict::Allow,
-            b"salt".to_vec(),
+            b"a salt for tests".to_vec(),
         )
         .unwrap();
     }

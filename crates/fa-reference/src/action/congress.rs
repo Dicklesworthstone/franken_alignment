@@ -226,7 +226,7 @@ impl CongressAuthority {
 }
 
 /// Exact reference preimage, not a canonical wire format or digest. No field is
-/// summarized with the transcript's non-cryptographic hash. Large challenges
+/// summarized with the hash that seals the votes. Large challenges
 /// refuse rather than silently narrowing the helper's declared dependencies.
 fn binding(
     id: u64,

@@ -339,7 +339,7 @@ fn a_completed_positive_review_cannot_bypass_a_failed_child_stop() {
         let mut domain = pool.domain(5).unwrap();
         domain.propose(1, action(5, 10), &snapshot()).unwrap();
         let mut session = domain.begin_review(1, 100, [9; 32], &snapshot()).unwrap();
-        let salt = b"reference-salt";
+        let salt = b"reference-salt-long-enough-salt";
         let commitment = session
             .commitment("reviewer", Verdict::Allow, salt)
             .unwrap();

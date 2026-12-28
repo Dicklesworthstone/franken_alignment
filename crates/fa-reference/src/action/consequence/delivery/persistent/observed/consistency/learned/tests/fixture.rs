@@ -386,7 +386,8 @@ pub(super) fn review(host: &mut FileOversight, action: &FrozenAction) -> Committ
     )
     .unwrap();
     let digest =
-        crate::round::commitment(101, "helper", &[1; 32], Verdict::Allow, b"salt").unwrap();
+        crate::round::commitment(101, "helper", &[1; 32], Verdict::Allow, b"a salt for tests")
+            .unwrap();
     host.commit_review(host.revision(), 101, "helper", digest)
         .unwrap();
     host.open_reveals(host.revision(), 101).unwrap();
@@ -395,7 +396,7 @@ pub(super) fn review(host: &mut FileOversight, action: &FrozenAction) -> Committ
         101,
         "helper",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), 101, Some(&input), snapshot())

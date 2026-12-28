@@ -157,7 +157,7 @@ fn reviewed(host: &mut FileDelivery, id: u64) -> FrozenAction {
                         name.to_owned(),
                         ReferenceBallot {
                             verdict: Verdict::Allow,
-                            salt: b"salt".to_vec(),
+                            salt: b"a salt for tests".to_vec(),
                         },
                     )
                 })
