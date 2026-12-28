@@ -214,7 +214,7 @@ fn complete_message_then_separate_sidecar_workers_and_two_keys_close_without_new
             .unwrap();
         let (mut round, ports) = HelperRound::new(session, HelperLimits::default()).unwrap();
         let worker = &ports["reviewer"];
-        let salt = b"stream-reviewer";
+        let salt = b"stream-reviewer-long-enough-salt";
         worker
             .submit_commitment(worker.request().commitment(Verdict::Allow, salt).unwrap())
             .unwrap();

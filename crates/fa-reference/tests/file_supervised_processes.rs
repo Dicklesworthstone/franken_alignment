@@ -391,7 +391,8 @@ fn partial_spawn_failure_keeps_the_original_child_owner_and_leased_round_in_the_
         let mut host = rig.driver.supervisor_mut().host_mut().unwrap();
         let revision = host.revision();
         assert_eq!(
-            host.commit_review(revision, 101, "alpha", 0).unwrap_err(),
+            host.commit_review(revision, 101, "alpha", [0; 32])
+                .unwrap_err(),
             JournalError::Contract(Error::WrongState)
         );
     }

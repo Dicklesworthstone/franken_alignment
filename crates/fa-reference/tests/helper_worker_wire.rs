@@ -6,7 +6,8 @@ use fa_reference::Error;
 use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::oversight::helper_workers::wire::{
-    MAX_HELPER_FRAME_BYTES, REQUEST_HEADER_BYTES, decode_request, encode_request, request_frame_len,
+    COMMITMENT_FRAME_BYTES, MAX_HELPER_FRAME_BYTES, REQUEST_HEADER_BYTES, decode_request,
+    encode_request, request_frame_len,
 };
 use fa_reference::action::consequence::oversight::helper_workers::{
     HelperFailure, HelperLimits, HelperRound,
@@ -21,7 +22,7 @@ fn original_input_bytes_profiles_parts_and_omissions_cross_the_wire_unchanged() 
     let (_round, ports) = HelperRound::new(f.start(11), HelperLimits::default()).unwrap();
     for (name, port) in ports {
         let encoded = encode_request(&port).unwrap();
-        assert_eq!(&encoded[..5], b"FAHW1");
+        assert_eq!(&encoded[..5], b"FAHW2");
         assert_eq!(
             request_frame_len(&encoded[..REQUEST_HEADER_BYTES]).unwrap(),
             encoded.len()
@@ -33,15 +34,22 @@ fn original_input_bytes_profiles_parts_and_omissions_cross_the_wire_unchanged() 
             decoded.actual_input(),
             f.inputs.views()[&name].actual_input()
         );
-        let commit = decoded.commitment_frame(Verdict::Allow, b"salt").unwrap();
+        let commit = decoded
+            .commitment_frame(Verdict::Allow, b"a salt for tests")
+            .unwrap();
         assert_eq!(commit[0], b'C');
+        assert_eq!(commit.len(), COMMITMENT_FRAME_BYTES);
         assert_eq!(
-            u64::from_be_bytes(commit[1..].try_into().unwrap()),
-            port.request().commitment(Verdict::Allow, b"salt").unwrap()
+            commit[1..],
+            port.request()
+                .commitment(Verdict::Allow, b"a salt for tests")
+                .unwrap()
         );
         assert_eq!(
-            decoded.reveal_frame(Verdict::Hold, b"abc").unwrap(),
-            b"R\x02\x00\x03abc"
+            decoded
+                .reveal_frame(Verdict::Hold, b"sixteen bytes ab")
+                .unwrap(),
+            b"R\x02\x00\x10sixteen bytes ab"
         );
         assert!(encoded.len() < MAX_HELPER_FRAME_BYTES);
     }
@@ -52,7 +60,7 @@ fn manual() -> Vec<u8> {
     let mut body = Vec::new();
     body.extend_from_slice(&u64::MAX.to_be_bytes());
     body.extend_from_slice(&[8; 32]);
-    body.extend_from_slice(&[0, 1, b'a', 0, 3]);
+    body.extend_from_slice(&[0, 1, b'a', 0, 16]);
     for value in [1, u64::MAX, 0, u64::MAX] {
         body.extend_from_slice(&value.to_be_bytes());
     }
@@ -76,7 +84,7 @@ fn manual() -> Vec<u8> {
     body.extend_from_slice(&[0, 1]);
     body.extend_from_slice(&99_u64.to_be_bytes());
     body.extend_from_slice(&100_u64.to_be_bytes());
-    let mut frame = b"FAHW1".to_vec();
+    let mut frame = b"FAHW2".to_vec();
     frame.extend_from_slice(&(body.len() as u32).to_be_bytes());
     frame.extend(body);
     frame
@@ -119,12 +127,22 @@ fn manual_wire_fixture_preserves_all_part_kinds_full_width_epochs_and_closed_abs
         }]
     );
     assert_eq!(
-        packet.reveal_frame(Verdict::Allow, b"abc").unwrap(),
-        b"R\x01\x00\x03abc"
+        packet
+            .reveal_frame(Verdict::Allow, b"sixteen bytes ab")
+            .unwrap(),
+        b"R\x01\x00\x10sixteen bytes ab"
     );
     assert_eq!(
-        packet.reveal_frame(Verdict::Allow, b"abcd"),
+        packet.reveal_frame(Verdict::Allow, b"sixteen bytes abc"),
         Err(Error::Limit)
+    );
+    assert_eq!(
+        packet.reveal_frame(Verdict::Allow, b"fifteen bytes a"),
+        Err(Error::InvalidInput)
+    );
+    assert_eq!(
+        packet.commitment_frame(Verdict::Allow, b"fifteen bytes a"),
+        Err(Error::InvalidInput)
     );
 }
 
@@ -136,8 +154,19 @@ fn truncated_unknown_oversized_and_trailing_frames_are_not_partial_requests() {
         assert!(decode_request(&bytes[..end]).is_err(), "prefix {end}");
     }
     let mut unknown = bytes.clone();
-    unknown[4] = b'2';
+    unknown[4] = b'3';
     assert_eq!(decode_request(&unknown), Err(Error::InvalidInput));
+    // Version 1 asked for the 8-byte checksum. Its header alone is enough to refuse it by name.
+    unknown[4] = b'1';
+    assert_eq!(decode_request(&unknown), Err(Error::OldFormat));
+    assert_eq!(
+        request_frame_len(&unknown[..REQUEST_HEADER_BYTES]),
+        Err(Error::OldFormat)
+    );
+    // A supervisor that accepts only salts that could be guessed gets no vote.
+    let mut guessable = bytes.clone();
+    guessable[53] = 15;
+    assert_eq!(decode_request(&guessable), Err(Error::Limit));
     let mut trailing = bytes.clone();
     trailing.push(0);
     assert_eq!(decode_request(&trailing), Err(Error::InvalidInput));
@@ -163,28 +192,30 @@ fn independently_received_foreign_round_and_member_digests_fail_before_deadlines
         let mut f = Fixture::new();
         let (mut round, ports) = HelperRound::new(f.start(11), HelperLimits::default()).unwrap();
         let packet = decode_request(&encode_request(&ports["alpha"]).unwrap()).unwrap();
-        let correct = packet.commitment_frame(Verdict::Allow, b"salt").unwrap();
+        let correct = packet
+            .commitment_frame(Verdict::Allow, b"a salt for tests")
+            .unwrap();
         let wrong = fa_reference::round::commitment(
             if wrong_round { 12 } else { 11 },
             if wrong_round { "alpha" } else { "beta" },
             &[8; 32],
             Verdict::Allow,
-            b"salt",
+            b"a salt for tests",
         )
         .unwrap();
-        assert_ne!(wrong, u64::from_be_bytes(correct[1..].try_into().unwrap()));
+        assert_ne!(wrong, correct[1..]);
         ports["alpha"].submit_commitment(wrong).unwrap();
         ports["beta"]
             .submit_commitment(
                 ports["beta"]
                     .request()
-                    .commitment(Verdict::Allow, b"salt")
+                    .commitment(Verdict::Allow, b"a salt for tests")
                     .unwrap(),
             )
             .unwrap();
         round.advance(ElapsedTick(1)).unwrap();
         for port in ports.values() {
-            port.reveal(Verdict::Allow, b"salt").unwrap();
+            port.reveal(Verdict::Allow, b"a salt for tests").unwrap();
         }
         round.advance(ElapsedTick(2)).unwrap();
         assert_eq!(

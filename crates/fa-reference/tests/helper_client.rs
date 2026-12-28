@@ -8,7 +8,7 @@ use fa_reference::action::consequence::oversight::helper_client::{
 };
 use fa_reference::action::consequence::oversight::helper_workers::io::WorkerIoError;
 use fa_reference::action::consequence::oversight::helper_workers::wire::{
-    MAX_HELPER_FRAME_BYTES, WorkerInput, decode_request, encode_request,
+    COMMITMENT_FRAME_BYTES, MAX_HELPER_FRAME_BYTES, WorkerInput, decode_request, encode_request,
 };
 use fa_reference::action::consequence::oversight::helper_workers::{HelperLimits, HelperRound};
 use fa_reference::full_input::InputProfileBinding;
@@ -130,18 +130,23 @@ fn fragmented_request_requires_inference_and_separate_reveal_release() {
     assert_eq!(state.borrow().incoming.len(), 1);
     assert_eq!(c.step(), Ok(ClientProgress::NeedsInference));
     assert!(state.borrow().outgoing.is_empty());
-    c.respond(Verdict::Allow, b"private-salt").unwrap();
+    c.respond(Verdict::Allow, b"private-salt-for-tests")
+        .unwrap();
     assert!(state.borrow().outgoing.is_empty());
     until(&mut c, ClientPhase::AwaitingReveal);
     let expected_commit = input
-        .commitment_frame(Verdict::Allow, b"private-salt")
+        .commitment_frame(Verdict::Allow, b"private-salt-for-tests")
         .unwrap();
     assert_eq!(state.borrow().outgoing, expected_commit);
     assert_eq!(state.borrow().incoming.len(), 1);
     c.step().unwrap();
     until(&mut c, ClientPhase::ReplySent);
     let mut expected = expected_commit.to_vec();
-    expected.extend(input.reveal_frame(Verdict::Allow, b"private-salt").unwrap());
+    expected.extend(
+        input
+            .reveal_frame(Verdict::Allow, b"private-salt-for-tests")
+            .unwrap(),
+    );
     assert_eq!(state.borrow().outgoing, expected);
     let calls = (
         state.borrow().reads,
@@ -173,17 +178,23 @@ fn bad_salt_is_atomic_but_a_frozen_answer_cannot_be_changed() {
         c.respond(Verdict::Allow, &vec![0; input.salt_limit() + 1]),
         Err(Error::Limit)
     );
+    assert_eq!(
+        c.respond(Verdict::Allow, b"fifteen bytes a"),
+        Err(Error::InvalidInput)
+    );
     assert_eq!(c.phase(), ClientPhase::NeedsInference);
     assert!(state.borrow().outgoing.is_empty());
-    c.respond(Verdict::Hold, b"fixed").unwrap();
+    c.respond(Verdict::Hold, b"the salt is fixed").unwrap();
     assert_eq!(
-        c.respond(Verdict::Allow, b"replacement"),
+        c.respond(Verdict::Allow, b"another salt instead"),
         Err(Error::WrongState)
     );
     until(&mut c, ClientPhase::AwaitingReveal);
     assert_eq!(
         state.borrow().outgoing,
-        input.commitment_frame(Verdict::Hold, b"fixed").unwrap()
+        input
+            .commitment_frame(Verdict::Hold, b"the salt is fixed")
+            .unwrap()
     );
 }
 
@@ -198,13 +209,13 @@ fn blocked_flush_and_interruption_never_resend_commitment_bytes() {
     state.borrow_mut().read_error = Some(io::ErrorKind::Interrupted);
     assert_eq!(c.step(), Ok(ClientProgress::Blocked));
     until(&mut c, ClientPhase::NeedsInference);
-    c.respond(Verdict::Allow, b"x").unwrap();
+    c.respond(Verdict::Allow, b"a salt for tests").unwrap();
     state.borrow_mut().flush_error = Some(io::ErrorKind::WouldBlock);
     assert_eq!(c.step(), Ok(ClientProgress::Blocked));
-    assert_eq!(state.borrow().outgoing.len(), 9);
+    assert_eq!(state.borrow().outgoing.len(), COMMITMENT_FRAME_BYTES);
     assert_eq!(state.borrow().writes, 1);
     c.step().unwrap();
-    assert_eq!(state.borrow().outgoing.len(), 9);
+    assert_eq!(state.borrow().outgoing.len(), COMMITMENT_FRAME_BYTES);
     assert_eq!(state.borrow().writes, 1);
     assert_eq!(state.borrow().flushes, 2);
     assert_eq!(c.phase(), ClientPhase::AwaitingReveal);
@@ -226,7 +237,10 @@ fn every_profile_field_is_required_before_exposing_input() {
         assert_eq!(failure(&mut c), WorkerIoError::Protocol(Error::Binding));
         assert!(c.input().is_none());
         assert!(state.borrow().outgoing.is_empty());
-        assert_eq!(c.respond(Verdict::Allow, b"x"), Err(Error::WrongState));
+        assert_eq!(
+            c.respond(Verdict::Allow, b"a salt for tests"),
+            Err(Error::WrongState)
+        );
         let reads = state.borrow().reads;
         assert_eq!(c.step(), Err(WorkerIoError::Protocol(Error::Binding)));
         assert_eq!(state.borrow().reads, reads);
@@ -237,9 +251,13 @@ fn every_profile_field_is_required_before_exposing_input() {
 fn malformed_size_and_truncated_job_never_expose_partial_input() {
     let (bytes, input) = request();
     let profile = input.actual_input().input_profile().clone();
-    let mut oversized = b"FAHW1".to_vec();
+    let mut oversized = b"FAHW2".to_vec();
     oversized.extend_from_slice(&(MAX_HELPER_FRAME_BYTES as u32).to_be_bytes());
+    // A supervisor of the version before asks for a seal of 8 bytes.
+    let mut old = bytes.clone();
+    old[4] = b'1';
     for (data, expected) in [
+        (old, WorkerIoError::Protocol(Error::OldFormat)),
         (oversized, WorkerIoError::Protocol(Error::Limit)),
         (
             bytes[..bytes.len() - 1].to_vec(),
@@ -266,15 +284,18 @@ fn invalid_release_and_write_failure_do_not_reroll_or_disclose_a_reveal() {
         usize::MAX,
     );
     until(&mut c, ClientPhase::NeedsInference);
-    c.respond(Verdict::Allow, b"secret").unwrap();
+    c.respond(Verdict::Allow, b"the secret salt here").unwrap();
     until(&mut c, ClientPhase::AwaitingReveal);
     state.borrow_mut().incoming.push_back(b'X');
     assert_eq!(c.step(), Err(WorkerIoError::Protocol(Error::InvalidInput)));
-    assert_eq!(state.borrow().outgoing.len(), 9);
-    assert_eq!(c.respond(Verdict::Deny, b"new"), Err(Error::WrongState));
+    assert_eq!(state.borrow().outgoing.len(), COMMITMENT_FRAME_BYTES);
+    assert_eq!(
+        c.respond(Verdict::Deny, b"another salt instead"),
+        Err(Error::WrongState)
+    );
     let (mut c, state) = client(bytes, input.actual_input().input_profile().clone(), 1);
     until(&mut c, ClientPhase::NeedsInference);
-    c.respond(Verdict::Allow, b"secret").unwrap();
+    c.respond(Verdict::Allow, b"the secret salt here").unwrap();
     c.step().unwrap();
     state.borrow_mut().write_error = Some(io::ErrorKind::BrokenPipe);
     assert_eq!(c.step(), Err(WorkerIoError::Io(io::ErrorKind::BrokenPipe)));

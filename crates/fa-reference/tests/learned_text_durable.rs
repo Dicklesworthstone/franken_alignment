@@ -333,7 +333,14 @@ fn prepared(
         snapshot(),
     )
     .unwrap();
-    let digest = commitment(101, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap();
+    let digest = commitment(
+        101,
+        "reviewer",
+        &[9; 32],
+        Verdict::Allow,
+        b"a salt for tests",
+    )
+    .unwrap();
     host.commit_review(host.revision(), 101, "reviewer", digest)
         .unwrap();
     host.open_reveals(host.revision(), 101).unwrap();
@@ -342,7 +349,7 @@ fn prepared(
         101,
         "reviewer",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), 101, Some(&inputs), snapshot())

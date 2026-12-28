@@ -205,7 +205,8 @@ fn partial_process_failure_keeps_capture_identity_and_every_started_child() {
     let mut host = file.rig.driver.supervisor_mut().host_mut().unwrap();
     let revision = host.revision();
     assert_eq!(
-        host.commit_review(revision, 101, "alpha", 0).unwrap_err(),
+        host.commit_review(revision, 101, "alpha", [0; 32])
+            .unwrap_err(),
         JournalError::Contract(Error::WrongState)
     );
     let input = document(1)

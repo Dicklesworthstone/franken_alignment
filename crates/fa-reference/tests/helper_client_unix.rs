@@ -85,8 +85,12 @@ fn native_worker_clients_receive_exact_inputs_and_reach_publication() {
     );
     assert_ne!(a.client.input(), b.client.input());
     assert_eq!(f.broker.inspect().ledger.available, 100);
-    a.client.respond(Verdict::Allow, b"alpha-salt").unwrap();
-    b.client.respond(Verdict::Allow, b"beta-salt").unwrap();
+    a.client
+        .respond(Verdict::Allow, b"alpha-salt-long-enough-salt")
+        .unwrap();
+    b.client
+        .respond(Verdict::Allow, b"beta-salt-long-enough-salt")
+        .unwrap();
     complete(&mut round, &mut a, &mut b, 2);
     let reviewed = round.finish(ElapsedTick(3)).unwrap();
     assert_eq!(reviewed.decision().consequence, Consequence::Continue);
@@ -118,7 +122,9 @@ fn one_fast_helper_cannot_reveal_before_the_other_commits() {
     let mut f = Fixture::new();
     let (mut round, mut a, mut b) = begin(&mut f, 7);
     load(&mut a, &mut b);
-    a.client.respond(Verdict::Allow, b"a").unwrap();
+    a.client
+        .respond(Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
     for _ in 0..100 {
         tick(&mut a);
         tick(&mut b);
@@ -130,11 +136,13 @@ fn one_fast_helper_cannot_reveal_before_the_other_commits() {
     assert_eq!(a.client.phase(), ClientPhase::AwaitingReveal);
     assert_eq!(b.client.phase(), ClientPhase::NeedsInference);
     assert_eq!(
-        a.client.respond(Verdict::Deny, b"reroll"),
+        a.client.respond(Verdict::Deny, b"reroll-long-enough-salt"),
         Err(Error::WrongState)
     );
     assert_eq!(round.finish(ElapsedTick(2)).unwrap_err(), Error::Incomplete);
-    b.client.respond(Verdict::Hold, b"b").unwrap();
+    b.client
+        .respond(Verdict::Hold, b"b-long-enough-salt")
+        .unwrap();
     complete(&mut round, &mut a, &mut b, 3);
     let review = round.finish(ElapsedTick(3)).unwrap();
     assert!(review.missing().is_empty());
@@ -152,8 +160,12 @@ fn fully_sent_reveal_is_not_a_claim_of_timely_collector_acceptance() {
     let mut f = Fixture::new();
     let (mut round, mut a, mut b) = begin(&mut f, 7);
     load(&mut a, &mut b);
-    a.client.respond(Verdict::Allow, b"a").unwrap();
-    b.client.respond(Verdict::Allow, b"b").unwrap();
+    a.client
+        .respond(Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
+    b.client
+        .respond(Verdict::Allow, b"b-long-enough-salt")
+        .unwrap();
     for _ in 0..100 {
         tick(&mut a);
         tick(&mut b);
@@ -192,8 +204,12 @@ fn dropping_worker_after_its_full_reply_does_not_erase_queued_evidence() {
     let mut f = Fixture::new();
     let (mut round, mut a, mut b) = begin(&mut f, 7);
     load(&mut a, &mut b);
-    a.client.respond(Verdict::Allow, b"a").unwrap();
-    b.client.respond(Verdict::Allow, b"b").unwrap();
+    a.client
+        .respond(Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
+    b.client
+        .respond(Verdict::Allow, b"b-long-enough-salt")
+        .unwrap();
     for _ in 0..100 {
         tick(&mut a);
         tick(&mut b);
@@ -261,7 +277,9 @@ fn wrong_declared_model_profile_is_not_used_for_inference_or_voting() {
             break;
         }
     }
-    beta.client.respond(Verdict::Allow, b"b").unwrap();
+    beta.client
+        .respond(Verdict::Allow, b"b-long-enough-salt")
+        .unwrap();
     for _ in 0..100 {
         tick(&mut beta);
         round.advance(ElapsedTick(2)).unwrap();
@@ -312,8 +330,12 @@ fn worker_loss_does_not_obstruct_reconciliation_of_a_dispatched_effect() {
     let mut f = Fixture::new();
     let (mut round, mut a, mut b) = begin(&mut f, 7);
     load(&mut a, &mut b);
-    a.client.respond(Verdict::Allow, b"a").unwrap();
-    b.client.respond(Verdict::Allow, b"b").unwrap();
+    a.client
+        .respond(Verdict::Allow, b"a-long-enough-salt")
+        .unwrap();
+    b.client
+        .respond(Verdict::Allow, b"b-long-enough-salt")
+        .unwrap();
     complete(&mut round, &mut a, &mut b, 2);
     let review = round.finish(ElapsedTick(3)).unwrap();
     f.broker.observe_time(ElapsedTick(3)).unwrap();

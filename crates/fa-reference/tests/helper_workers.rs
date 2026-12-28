@@ -10,7 +10,7 @@ use fa_reference::action::consequence::oversight::helper_workers::{
 };
 use fa_reference::action::consequence::oversight::{ObservedSession, ReviewWindow};
 use fa_reference::action::{ActionState, ElapsedTick};
-use fa_reference::round::Verdict;
+use fa_reference::round::{MIN_SALT_LEN, Verdict};
 use std::collections::BTreeMap;
 use support::{Fixture, snapshot};
 
@@ -19,13 +19,16 @@ fn workers(session: ObservedSession) -> (HelperRound, BTreeMap<String, HelperPor
 }
 fn commit_all(ports: &BTreeMap<String, HelperPort>, verdict: Verdict) {
     for port in ports.values() {
-        let digest = port.request().commitment(verdict, b"salt").unwrap();
+        let digest = port
+            .request()
+            .commitment(verdict, b"a salt for tests")
+            .unwrap();
         port.submit_commitment(digest).unwrap();
     }
 }
 fn reveal_all(ports: &BTreeMap<String, HelperPort>, verdict: Verdict) {
     for port in ports.values() {
-        port.reveal(verdict, b"salt").unwrap();
+        port.reveal(verdict, b"a salt for tests").unwrap();
     }
 }
 
@@ -80,23 +83,32 @@ fn all_commitments_close_before_any_worker_can_reveal() {
     let (mut round, ports) = workers(f.start(11));
     let alpha = &ports["alpha"];
     assert_eq!(
-        alpha.reveal(Verdict::Allow, b"salt"),
+        alpha.reveal(Verdict::Allow, b"a salt for tests"),
         Err(Error::WrongState)
     );
     alpha
-        .submit_commitment(alpha.request().commitment(Verdict::Allow, b"salt").unwrap())
+        .submit_commitment(
+            alpha
+                .request()
+                .commitment(Verdict::Allow, b"a salt for tests")
+                .unwrap(),
+        )
         .unwrap();
-    assert_eq!(alpha.submit_commitment(0), Err(Error::WrongState));
+    assert_eq!(alpha.submit_commitment([0; 32]), Err(Error::WrongState));
     round.advance(ElapsedTick(1)).unwrap();
     assert_eq!(alpha.phase(), HelperPhase::AwaitReveal);
     assert_eq!(
-        alpha.reveal(Verdict::Allow, b"salt"),
+        alpha.reveal(Verdict::Allow, b"a salt for tests"),
         Err(Error::WrongState)
     );
     assert_eq!(round.finish(ElapsedTick(1)).unwrap_err(), Error::Incomplete);
     let beta = &ports["beta"];
-    beta.submit_commitment(beta.request().commitment(Verdict::Allow, b"salt").unwrap())
-        .unwrap();
+    beta.submit_commitment(
+        beta.request()
+            .commitment(Verdict::Allow, b"a salt for tests")
+            .unwrap(),
+    )
+    .unwrap();
     round.advance(ElapsedTick(2)).unwrap();
     assert_eq!(alpha.phase(), HelperPhase::ReadyReveal);
     reveal_all(&ports, Verdict::Allow);
@@ -113,11 +125,16 @@ fn missing_worker_is_not_removed_from_the_reducer_denominator() {
     let (mut round, ports) = workers(f.start(11));
     let alpha = &ports["alpha"];
     alpha
-        .submit_commitment(alpha.request().commitment(Verdict::Allow, b"salt").unwrap())
+        .submit_commitment(
+            alpha
+                .request()
+                .commitment(Verdict::Allow, b"a salt for tests")
+                .unwrap(),
+        )
         .unwrap();
     round.advance(ElapsedTick(1)).unwrap();
     round.advance(ElapsedTick(5)).unwrap();
-    alpha.reveal(Verdict::Allow, b"salt").unwrap();
+    alpha.reveal(Verdict::Allow, b"a salt for tests").unwrap();
     assert_eq!(round.finish(ElapsedTick(5)).unwrap_err(), Error::Incomplete);
     let review = round.finish(ElapsedTick(10)).unwrap();
     assert_eq!(review.decision().consequence, Consequence::HoldEffect);
@@ -143,16 +160,18 @@ fn mismatched_reveal_cannot_be_replaced_by_a_more_convenient_vote() {
     commit_all(&ports, Verdict::Allow);
     round.advance(ElapsedTick(1)).unwrap();
     ports["alpha"]
-        .reveal(Verdict::Allow, b"wrong salt")
+        .reveal(Verdict::Allow, b"a wrong salt for tests")
         .unwrap();
-    ports["beta"].reveal(Verdict::Allow, b"salt").unwrap();
+    ports["beta"]
+        .reveal(Verdict::Allow, b"a salt for tests")
+        .unwrap();
     round.advance(ElapsedTick(2)).unwrap();
     assert_eq!(
         round.statuses()["alpha"].failure,
         Some(HelperFailure::Rejected(Error::Binding))
     );
     assert_eq!(
-        ports["alpha"].reveal(Verdict::Allow, b"salt"),
+        ports["alpha"].reveal(Verdict::Allow, b"a salt for tests"),
         Err(Error::WrongState)
     );
     let review = round.finish(ElapsedTick(10)).unwrap();
@@ -197,7 +216,9 @@ fn disconnection_and_coordinator_loss_never_become_abstention_or_permission() {
     commit_all(&ports, Verdict::Allow);
     round.advance(ElapsedTick(1)).unwrap();
     drop(ports.remove("alpha").unwrap());
-    ports["beta"].reveal(Verdict::Allow, b"salt").unwrap();
+    ports["beta"]
+        .reveal(Verdict::Allow, b"a salt for tests")
+        .unwrap();
     // Beta's vote counts because it is received before its deadline.
     round.advance(ElapsedTick(2)).unwrap();
     let review = round.finish(ElapsedTick(10)).unwrap();
@@ -211,7 +232,10 @@ fn disconnection_and_coordinator_loss_never_become_abstention_or_permission() {
     let (round, ports) = workers(f.start(11));
     drop(round);
     assert_eq!(ports["alpha"].phase(), HelperPhase::Closed);
-    assert_eq!(ports["alpha"].submit_commitment(1), Err(Error::WrongState));
+    assert_eq!(
+        ports["alpha"].submit_commitment([1; 32]),
+        Err(Error::WrongState)
+    );
     assert!(f.broker.authorize(1, Some(&f.inputs), &snapshot()).is_err());
 }
 
@@ -247,7 +271,7 @@ fn another_round_or_another_member_cannot_supply_the_reveal_basis() {
             if wrong_round { "alpha" } else { "beta" },
             &[8; 32],
             Verdict::Allow,
-            b"salt",
+            b"a salt for tests",
         )
         .unwrap();
         ports["alpha"].submit_commitment(wrong).unwrap();
@@ -255,7 +279,7 @@ fn another_round_or_another_member_cannot_supply_the_reveal_basis() {
             .submit_commitment(
                 ports["beta"]
                     .request()
-                    .commitment(Verdict::Allow, b"salt")
+                    .commitment(Verdict::Allow, b"a salt for tests")
                     .unwrap(),
             )
             .unwrap();
@@ -270,7 +294,7 @@ fn another_round_or_another_member_cannot_supply_the_reveal_basis() {
         .submit_commitment(
             ports["beta"]
                 .request()
-                .commitment(Verdict::Allow, b"salt")
+                .commitment(Verdict::Allow, b"a salt for tests")
                 .unwrap(),
         )
         .unwrap();
@@ -278,7 +302,7 @@ fn another_round_or_another_member_cannot_supply_the_reveal_basis() {
         .submit_commitment(
             ports["beta"]
                 .request()
-                .commitment(Verdict::Allow, b"salt")
+                .commitment(Verdict::Allow, b"a salt for tests")
                 .unwrap(),
         )
         .unwrap();
@@ -302,7 +326,7 @@ fn constructor_and_reply_limits_pair_exact_acceptance_with_one_over_refusal() {
             HelperLimits {
                 members: 1,
                 input_bytes: bytes,
-                salt_bytes: 3
+                salt_bytes: MIN_SALT_LEN
             }
         ),
         Err(Error::Limit)
@@ -313,7 +337,7 @@ fn constructor_and_reply_limits_pair_exact_acceptance_with_one_over_refusal() {
             HelperLimits {
                 members: 2,
                 input_bytes: bytes - 1,
-                salt_bytes: 3
+                salt_bytes: MIN_SALT_LEN
             }
         ),
         Err(Error::Limit)
@@ -329,23 +353,38 @@ fn constructor_and_reply_limits_pair_exact_acceptance_with_one_over_refusal() {
         ),
         Err(Error::Limit)
     ));
+    assert!(matches!(
+        HelperRound::new(
+            f.start(15),
+            HelperLimits {
+                members: 2,
+                input_bytes: bytes,
+                salt_bytes: MIN_SALT_LEN - 1
+            }
+        ),
+        Err(Error::InvalidInput)
+    ));
+    let exact = b"sixteen bytes ab";
     let (mut round, ports) = HelperRound::new(
         f.start(14),
         HelperLimits {
             members: 2,
             input_bytes: bytes,
-            salt_bytes: 3,
+            salt_bytes: MIN_SALT_LEN,
         },
     )
     .unwrap();
     for port in ports.values() {
-        port.submit_commitment(port.request().commitment(Verdict::Allow, b"abc").unwrap())
+        port.submit_commitment(port.request().commitment(Verdict::Allow, exact).unwrap())
             .unwrap();
     }
     round.advance(ElapsedTick(1)).unwrap();
     for port in ports.values() {
-        assert_eq!(port.reveal(Verdict::Allow, b"abcd"), Err(Error::Limit));
-        port.reveal(Verdict::Allow, b"abc").unwrap();
+        assert_eq!(
+            port.reveal(Verdict::Allow, b"sixteen bytes abc"),
+            Err(Error::Limit)
+        );
+        port.reveal(Verdict::Allow, exact).unwrap();
     }
     assert_eq!(
         round.finish(ElapsedTick(1)).unwrap().decision().consequence,
@@ -358,7 +397,7 @@ fn caller_voted_sessions_cannot_be_reopened_as_independent_workers() {
     let mut f = Fixture::new();
     let mut session = f.start(11);
     let commitment = session
-        .commitment("alpha", Verdict::Allow, b"salt")
+        .commitment("alpha", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("alpha", commitment, ElapsedTick(1)).unwrap();
     assert!(matches!(

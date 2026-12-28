@@ -154,7 +154,14 @@ fn sidecar_dispatch(
         snapshot(),
     )
     .unwrap();
-    let digest = commitment(round, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap();
+    let digest = commitment(
+        round,
+        "reviewer",
+        &[9; 32],
+        Verdict::Allow,
+        b"a salt for tests",
+    )
+    .unwrap();
     host.commit_review(host.revision(), round, "reviewer", digest)
         .unwrap();
     host.open_reveals(host.revision(), round).unwrap();
@@ -163,7 +170,7 @@ fn sidecar_dispatch(
         round,
         "reviewer",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), round, Some(&input), snapshot())

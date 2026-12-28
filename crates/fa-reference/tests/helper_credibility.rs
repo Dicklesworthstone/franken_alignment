@@ -256,14 +256,23 @@ fn review(b: &mut OversightBroker, id: u64, input: &CommitteeInput, verdicts: [V
         .unwrap();
     for (i, member) in ["alice", "bob"].into_iter().enumerate() {
         let value = s
-            .commitment(member, verdicts[i], member.as_bytes())
+            .commitment(
+                member,
+                verdicts[i],
+                format!("the test salt of {member}").as_bytes(),
+            )
             .unwrap();
         s.commit(member, value, ElapsedTick(1)).unwrap();
     }
     s.open_reveals(ElapsedTick(1)).unwrap();
     for (i, member) in ["alice", "bob"].into_iter().enumerate() {
-        s.reveal(member, verdicts[i], member.as_bytes(), ElapsedTick(1))
-            .unwrap();
+        s.reveal(
+            member,
+            verdicts[i],
+            format!("the test salt of {member}").as_bytes(),
+            ElapsedTick(1),
+        )
+        .unwrap();
     }
     b.apply_review(s.finish(ElapsedTick(1)).unwrap(), Some(input), &snapshot())
         .unwrap();

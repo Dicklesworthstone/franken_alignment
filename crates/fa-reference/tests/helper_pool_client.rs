@@ -56,9 +56,11 @@ fn profile_checked_clients_complete_one_shared_round_without_controller_supplied
                     Verdict::Hold
                 };
                 *invocations.get_mut(member).unwrap() += 1;
-                client.respond(verdict, member.as_bytes()).unwrap();
+                client
+                    .respond(verdict, format!("the test salt of {member}").as_bytes())
+                    .unwrap();
                 assert_eq!(
-                    client.respond(Verdict::Deny, b"replacement"),
+                    client.respond(Verdict::Deny, b"replacement-long-enough-salt"),
                     Err(Error::WrongState)
                 );
             }
@@ -147,7 +149,9 @@ fn a_client_profile_mismatch_remains_missing_while_its_healthy_peer_finishes() {
                     } else {
                         Verdict::Hold
                     };
-                    client.respond(verdict, member.as_bytes()).unwrap();
+                    client
+                        .respond(verdict, format!("the test salt of {member}").as_bytes())
+                        .unwrap();
                 }
                 Ok(_) => {}
             }

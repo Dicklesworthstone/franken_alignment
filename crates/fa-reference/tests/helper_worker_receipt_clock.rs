@@ -39,8 +39,12 @@ fn prepared() -> (HelperPool, Vec<(UnixStream, WorkerInput)>) {
             bytes[..REQUEST_HEADER_BYTES].copy_from_slice(&header);
             peer.read_exact(&mut bytes[REQUEST_HEADER_BYTES..]).unwrap();
             let packet = decode_request(&bytes).unwrap();
-            peer.write_all(&packet.commitment_frame(Verdict::Allow, b"salt").unwrap())
-                .unwrap();
+            peer.write_all(
+                &packet
+                    .commitment_frame(Verdict::Allow, b"a salt for tests")
+                    .unwrap(),
+            )
+            .unwrap();
             (peer, packet)
         })
         .collect();
@@ -82,8 +86,12 @@ fn fresh_post_io_clock_refuses_a_cutoff_crossing_next_to_on_time_success() {
                 let mut signal = [0];
                 peer.read_exact(&mut signal).unwrap();
                 assert_eq!(&signal, b"R");
-                peer.write_all(&packet.reveal_frame(Verdict::Allow, b"salt").unwrap())
-                    .unwrap();
+                peer.write_all(
+                    &packet
+                        .reveal_frame(Verdict::Allow, b"a salt for tests")
+                        .unwrap(),
+                )
+                .unwrap();
             }
             pool.pump(ElapsedTick(6)).unwrap();
             pool.pump(ElapsedTick(6)).unwrap();

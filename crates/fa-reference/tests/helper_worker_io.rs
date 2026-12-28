@@ -9,7 +9,7 @@ use fa_reference::action::consequence::oversight::helper_workers::io::{
     HelperConnection, IoProgress, WorkerIoError,
 };
 use fa_reference::action::consequence::oversight::helper_workers::wire::{
-    decode_request, encode_request,
+    COMMITMENT_FRAME_BYTES, decode_request, encode_request,
 };
 use fa_reference::action::consequence::oversight::helper_workers::{
     HelperFailure, HelperLimits, HelperPhase, HelperRound,
@@ -100,25 +100,35 @@ fn bytewise_io_preserves_exact_request_and_waits_for_the_complete_commit_barrier
     }
     assert_eq!(peer.0.borrow().outgoing, expected);
     assert_eq!(connection.step().unwrap(), IoProgress::Blocked);
-    peer.feed(&packet.commitment_frame(Verdict::Allow, b"salt").unwrap());
-    for _ in 0..9 {
+    peer.feed(
+        &packet
+            .commitment_frame(Verdict::Allow, b"a salt for tests")
+            .unwrap(),
+    );
+    for _ in 0..COMMITMENT_FRAME_BYTES {
         connection.step().unwrap();
     }
     round.advance(ElapsedTick(1)).unwrap();
     assert_eq!(connection.step().unwrap(), IoProgress::AwaitCoordinator);
     assert_eq!(peer.0.borrow().outgoing.len(), expected.len());
     let beta = &ports["beta"];
-    beta.submit_commitment(beta.request().commitment(Verdict::Allow, b"salt").unwrap())
-        .unwrap();
+    beta.submit_commitment(
+        beta.request()
+            .commitment(Verdict::Allow, b"a salt for tests")
+            .unwrap(),
+    )
+    .unwrap();
     round.advance(ElapsedTick(1)).unwrap();
     connection.step().unwrap();
     assert_eq!(&peer.0.borrow().outgoing[expected.len()..], b"R");
-    let reveal = packet.reveal_frame(Verdict::Allow, b"salt").unwrap();
+    let reveal = packet
+        .reveal_frame(Verdict::Allow, b"a salt for tests")
+        .unwrap();
     peer.feed(&reveal);
     for _ in 0..reveal.len() {
         connection.step().unwrap();
     }
-    beta.reveal(Verdict::Allow, b"salt").unwrap();
+    beta.reveal(Verdict::Allow, b"a salt for tests").unwrap();
     let review = round.finish(ElapsedTick(1)).unwrap();
     assert_eq!(review.decision().consequence, Consequence::Continue);
     assert_eq!(connection.step().unwrap(), IoProgress::Complete);
@@ -135,7 +145,11 @@ fn flush_backpressure_cannot_resend_request_bytes_or_accept_a_commit_early() {
     let packet = decode_request(&expected).unwrap();
     let peer = Duplex::new();
     peer.0.borrow_mut().flush_blocks = 2;
-    peer.feed(&packet.commitment_frame(Verdict::Allow, b"salt").unwrap());
+    peer.feed(
+        &packet
+            .commitment_frame(Verdict::Allow, b"a salt for tests")
+            .unwrap(),
+    );
     let mut connection = HelperConnection::new(alpha, peer.clone()).unwrap();
     for _ in 0..expected.len() {
         connection.step().unwrap();
@@ -148,7 +162,7 @@ fn flush_backpressure_cannot_resend_request_bytes_or_accept_a_commit_early() {
     assert!(!round.statuses()["alpha"].committed);
     connection.step().unwrap();
     assert_eq!(peer.0.borrow().write_calls, expected.len());
-    for _ in 0..9 {
+    for _ in 0..COMMITMENT_FRAME_BYTES {
         connection.step().unwrap();
     }
     round.advance(ElapsedTick(1)).unwrap();
@@ -163,12 +177,12 @@ fn malformed_commitment_is_terminal_for_that_worker_without_poisoning_another() 
     let alpha = ports.remove("alpha").unwrap();
     let length = encode_request(&alpha).unwrap().len();
     let peer = Duplex::new();
-    peer.feed(b"P12345678");
+    peer.feed(&[b'P'; COMMITMENT_FRAME_BYTES]);
     let mut connection = HelperConnection::new(alpha, peer).unwrap();
     for _ in 0..length {
         connection.step().unwrap();
     }
-    for _ in 0..8 {
+    for _ in 1..COMMITMENT_FRAME_BYTES {
         connection.step().unwrap();
     }
     assert_eq!(
@@ -181,11 +195,15 @@ fn malformed_commitment_is_terminal_for_that_worker_without_poisoning_another() 
         Some(HelperFailure::Rejected(Error::InvalidInput))
     );
     let beta = &ports["beta"];
-    beta.submit_commitment(beta.request().commitment(Verdict::Allow, b"salt").unwrap())
-        .unwrap();
+    beta.submit_commitment(
+        beta.request()
+            .commitment(Verdict::Allow, b"a salt for tests")
+            .unwrap(),
+    )
+    .unwrap();
     round.advance(ElapsedTick(1)).unwrap();
     round.advance(ElapsedTick(5)).unwrap();
-    beta.reveal(Verdict::Allow, b"salt").unwrap();
+    beta.reveal(Verdict::Allow, b"a salt for tests").unwrap();
     round.advance(ElapsedTick(6)).unwrap();
     let review = round.finish(ElapsedTick(10)).unwrap();
     assert_eq!(review.missing(), &["alpha".to_owned()]);
@@ -193,8 +211,13 @@ fn malformed_commitment_is_terminal_for_that_worker_without_poisoning_another() 
 }
 
 #[test]
-fn truncated_reveal_and_oversized_salt_do_not_emit_partial_verdicts() {
-    for oversized in [false, true] {
+fn truncated_reveal_and_salt_of_a_refused_length_do_not_emit_partial_verdicts() {
+    // Each refused length is refused from the header, so the bytes after it stay unread.
+    for (reply, unread) in [
+        (&b"R\x01\x00\x10sa"[..], None),
+        (&b"R\x01\xff\xffignored"[..], Some(7)),
+        (&b"R\x01\x00\x0ffifteen bytes a"[..], Some(15)),
+    ] {
         let mut f = Fixture::new();
         let (mut round, mut ports) =
             HelperRound::new(f.start(11), HelperLimits::default()).unwrap();
@@ -206,21 +229,25 @@ fn truncated_reveal_and_oversized_salt_do_not_emit_partial_verdicts() {
         for _ in 0..encoded.len() {
             connection.step().unwrap();
         }
-        peer.feed(&packet.commitment_frame(Verdict::Allow, b"salt").unwrap());
-        for _ in 0..9 {
+        peer.feed(
+            &packet
+                .commitment_frame(Verdict::Allow, b"a salt for tests")
+                .unwrap(),
+        );
+        for _ in 0..COMMITMENT_FRAME_BYTES {
             connection.step().unwrap();
         }
         let beta = &ports["beta"];
-        beta.submit_commitment(beta.request().commitment(Verdict::Allow, b"salt").unwrap())
-            .unwrap();
+        beta.submit_commitment(
+            beta.request()
+                .commitment(Verdict::Allow, b"a salt for tests")
+                .unwrap(),
+        )
+        .unwrap();
         round.advance(ElapsedTick(1)).unwrap();
         connection.step().unwrap();
-        if oversized {
-            peer.feed(b"R\x01\xff\xffignored");
-        } else {
-            peer.feed(b"R\x01\x00\x04sa");
-            peer.0.borrow_mut().eof = true;
-        }
+        peer.feed(reply);
+        peer.0.borrow_mut().eof = unread.is_none();
         let mut failed = false;
         for _ in 0..8 {
             if connection.step().is_err() {
@@ -230,10 +257,10 @@ fn truncated_reveal_and_oversized_salt_do_not_emit_partial_verdicts() {
         }
         assert!(failed);
         assert!(!round.statuses()["alpha"].revealed);
-        if oversized {
-            assert_eq!(peer.0.borrow().incoming.len(), 7);
+        if let Some(unread) = unread {
+            assert_eq!(peer.0.borrow().incoming.len(), unread);
         }
-        beta.reveal(Verdict::Allow, b"salt").unwrap();
+        beta.reveal(Verdict::Allow, b"a salt for tests").unwrap();
         round.advance(ElapsedTick(2)).unwrap();
         let review = round.finish(ElapsedTick(10)).unwrap();
         assert_eq!(review.missing(), &["alpha".to_owned()]);

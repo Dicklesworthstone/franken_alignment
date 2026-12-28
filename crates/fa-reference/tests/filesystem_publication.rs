@@ -294,10 +294,14 @@ fn judge(
             &snapshot(),
         )
         .unwrap();
-    let commitment = session.commitment("helper", verdict, b"salt").unwrap();
+    let commitment = session
+        .commitment("helper", verdict, b"a salt for tests")
+        .unwrap();
     session.commit("helper", commitment, now).unwrap();
     session.open_reveals(now).unwrap();
-    session.reveal("helper", verdict, b"salt", now).unwrap();
+    session
+        .reveal("helper", verdict, b"a salt for tests", now)
+        .unwrap();
     broker
         .apply_review(session.finish(now).unwrap(), Some(inputs), &snapshot())
         .unwrap();

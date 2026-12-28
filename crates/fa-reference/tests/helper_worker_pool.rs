@@ -10,7 +10,7 @@ use fa_reference::action::consequence::delivery::{EndpointStatus, PublicationEnd
 use fa_reference::action::consequence::oversight::ObservedSession;
 use fa_reference::action::consequence::oversight::helper_workers::io::{HelperPool, WorkerIoError};
 use fa_reference::action::consequence::oversight::helper_workers::wire::{
-    REQUEST_HEADER_BYTES, decode_request, request_frame_len,
+    COMMITMENT_FRAME_BYTES, REQUEST_HEADER_BYTES, decode_request, request_frame_len,
 };
 use fa_reference::action::consequence::oversight::helper_workers::{
     HelperFailure, HelperLimits, HelperPhase,
@@ -172,9 +172,10 @@ fn helper_process_entry() {
     } else {
         Verdict::Allow
     };
-    let salt = member.as_bytes();
+    let salt = format!("the test salt of {member}");
+    let salt = salt.as_bytes();
     if mode == "malformed" {
-        stream.write_all(b"X12345678").unwrap();
+        stream.write_all(&[b'X'; COMMITMENT_FRAME_BYTES]).unwrap();
         stream.flush().unwrap();
         return;
     }
@@ -189,7 +190,7 @@ fn helper_process_entry() {
         return;
     }
     let revealed_salt = if mode == "bad-reveal" {
-        &b"substituted"[..]
+        &b"a substituted salt"[..]
     } else {
         salt
     };
@@ -380,8 +381,12 @@ fn a_silent_socket_does_not_block_another_worker_or_defeat_deadline_closure() {
     bytes[..REQUEST_HEADER_BYTES].copy_from_slice(&header);
     peer.read_exact(&mut bytes[REQUEST_HEADER_BYTES..]).unwrap();
     let packet = decode_request(&bytes).unwrap();
-    peer.write_all(&packet.commitment_frame(Verdict::Allow, b"salt").unwrap())
-        .unwrap();
+    peer.write_all(
+        &packet
+            .commitment_frame(Verdict::Allow, b"a salt for tests")
+            .unwrap(),
+    )
+    .unwrap();
     pool.pump(ElapsedTick(1)).unwrap();
     assert!(pool.statuses()["beta"].committed);
     assert_eq!(pool.next_deadline(), Some(ElapsedTick(5)));
@@ -389,8 +394,12 @@ fn a_silent_socket_does_not_block_another_worker_or_defeat_deadline_closure() {
     let mut signal = [0];
     peer.read_exact(&mut signal).unwrap();
     assert_eq!(&signal, b"R");
-    peer.write_all(&packet.reveal_frame(Verdict::Allow, b"salt").unwrap())
-        .unwrap();
+    peer.write_all(
+        &packet
+            .reveal_frame(Verdict::Allow, b"a salt for tests")
+            .unwrap(),
+    )
+    .unwrap();
     pool.pump(ElapsedTick(6)).unwrap(); // Read reveal header.
     pool.pump(ElapsedTick(6)).unwrap(); // Read its bounded salt.
     assert!(pool.statuses()["beta"].revealed);

@@ -110,7 +110,14 @@ impl Case {
             )
             .unwrap();
         let anchor = self.host.review_anchor(round).unwrap();
-        let digest = commitment(round, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap();
+        let digest = commitment(
+            round,
+            "reviewer",
+            &[9; 32],
+            Verdict::Allow,
+            b"a salt for tests",
+        )
+        .unwrap();
         self.host
             .commit_review(self.host.revision(), round, "reviewer", digest)
             .unwrap();
@@ -121,7 +128,7 @@ impl Case {
                 round,
                 "reviewer",
                 Verdict::Allow,
-                b"salt".to_vec(),
+                b"a salt for tests".to_vec(),
             )
             .unwrap();
         let application = self

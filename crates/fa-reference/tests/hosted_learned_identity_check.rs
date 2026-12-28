@@ -289,12 +289,17 @@ fn prepared(host: &mut OversightBroker) -> (FrozenAction, CommitteeInput, Permit
         )
         .unwrap();
     let digest = session
-        .commitment("reviewer", Verdict::Allow, b"salt")
+        .commitment("reviewer", Verdict::Allow, b"a salt for tests")
         .unwrap();
     session.commit("reviewer", digest, ElapsedTick(1)).unwrap();
     session.open_reveals(ElapsedTick(1)).unwrap();
     session
-        .reveal("reviewer", Verdict::Allow, b"salt", ElapsedTick(1))
+        .reveal(
+            "reviewer",
+            Verdict::Allow,
+            b"a salt for tests",
+            ElapsedTick(1),
+        )
         .unwrap();
     host.apply_review(
         session.finish(ElapsedTick(1)).unwrap(),

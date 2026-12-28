@@ -128,13 +128,17 @@ fn authorized(host: &mut PolicyAuthority, id: u64) -> (FrozenAction, Permit) {
         session
             .commit(
                 member,
-                session.commitment(member, Verdict::Allow, b"salt").unwrap(),
+                session
+                    .commitment(member, Verdict::Allow, b"a salt for tests")
+                    .unwrap(),
             )
             .unwrap();
     }
     session.open_reveals().unwrap();
     for member in ["a", "b"] {
-        session.reveal(member, Verdict::Allow, b"salt").unwrap();
+        session
+            .reveal(member, Verdict::Allow, b"a salt for tests")
+            .unwrap();
     }
     host.apply_review(session.finish().unwrap(), &state())
         .unwrap();

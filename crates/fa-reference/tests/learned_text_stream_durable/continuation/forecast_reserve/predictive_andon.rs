@@ -210,7 +210,14 @@ fn held_case(host: &mut FileOversight, attempt: u64, round: u64) {
         snapshot(),
     )
     .unwrap();
-    let digest = commitment(round, "reviewer", &[9; 32], Verdict::Hold, b"salt").unwrap();
+    let digest = commitment(
+        round,
+        "reviewer",
+        &[9; 32],
+        Verdict::Hold,
+        b"a salt for tests",
+    )
+    .unwrap();
     host.commit_review(host.revision(), round, "reviewer", digest)
         .unwrap();
     host.open_reveals(host.revision(), round).unwrap();
@@ -219,7 +226,7 @@ fn held_case(host: &mut FileOversight, attempt: u64, round: u64) {
         round,
         "reviewer",
         Verdict::Hold,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), round, Some(&input), snapshot())
