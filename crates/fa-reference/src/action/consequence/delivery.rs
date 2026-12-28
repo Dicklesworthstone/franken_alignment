@@ -347,6 +347,15 @@ impl DeliveryBroker {
         Ok(change)
     }
 
+    /// Put back a refused change of helpers from a stored history. It grants nothing
+    /// and fences nothing.
+    pub(crate) fn restore_selection_refusal(
+        &mut self,
+        refusal: super::gate::containment::session::policy::controller::credibility::selection::SelectionRefusal,
+    ) -> Result<(), Error> {
+        self.controller.restore_selection_refusal(refusal)
+    }
+
     /// Withdraw missing credibility evidence and fence delayed messages without
     /// fabricating an endpoint outcome. Historical retries neither re-fence nor
     /// withdraw a later activation. Fresh loss cannot interfere with a stop sweep.

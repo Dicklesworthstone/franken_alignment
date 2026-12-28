@@ -352,6 +352,7 @@ impl Machine {
             Event::Credibility(
                 super::credibility::CredibilityEvent::Assess(..)
                     | super::credibility::CredibilityEvent::WithdrawHeldOut(_)
+                    | super::credibility::CredibilityEvent::RefuseHeldOut(_)
             ) | Event::Consistency(
                 super::consistency::ConsistencyEvent::Unavailable
                     | super::consistency::ConsistencyEvent::Expire(..)

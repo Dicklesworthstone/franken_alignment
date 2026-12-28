@@ -89,6 +89,9 @@ impl Machine {
             }
             CredibilityEvent::ActivateHeldOut(request) => return self.activate_held_out(request),
             CredibilityEvent::WithdrawHeldOut(request) => return self.withdraw_held_out(request),
+            CredibilityEvent::RefuseHeldOut(refusal) => self
+                .broker
+                .restore_selection_refusal(refusal.as_ref().clone())?,
             CredibilityEvent::EnableHeldOutJoint(policy) => {
                 if !self.actions.is_empty() || self.requests.len() != 0 || !self.sessions.is_empty()
                 {

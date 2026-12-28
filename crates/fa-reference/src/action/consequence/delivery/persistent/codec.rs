@@ -249,6 +249,10 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
             w.u8(16)?;
             w.blob(&credibility::codec::encode_activation(request)?)?;
         }
+        Event::RefuseCredibility(refusal) => {
+            w.u8(19)?;
+            w.blob(&credibility::codec::encode_refusal(refusal)?)?;
+        }
         Event::WithdrawCredibility(request) => {
             w.u8(17)?;
             w.u64(request.operation)?;
@@ -383,6 +387,9 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
         }
         16 => Event::ActivateCredibility(Box::new(credibility::codec::decode_activation(
             r.blob(credibility::codec::MAX_ACTIVATION_BYTES)?,
+        )?)),
+        19 => Event::RefuseCredibility(Box::new(credibility::codec::decode_refusal(
+            r.blob(credibility::codec::MAX_REFUSAL_BYTES)?,
         )?)),
         17 => Event::WithdrawCredibility(credibility::CredibilityWithdrawalRequest {
             operation: r.u64()?,

@@ -202,6 +202,10 @@ fn source(id: u64, text: &[u8]) -> EvidenceSnapshot {
     .unwrap()
 }
 fn reviewed(host: &mut FileOversight, id: u64) -> (FrozenAction, CommitteeInput) {
+    voted(host, id, Verdict::Allow)
+}
+/// Helper "a" allows the action.
+fn voted(host: &mut FileOversight, id: u64, b: Verdict) -> (FrozenAction, CommitteeInput) {
     let source = source(id, b"context");
     let action = host
         .propose(host.revision(), id, spec(host), snapshot())
@@ -223,18 +227,19 @@ fn reviewed(host: &mut FileOversight, id: u64) -> (FrozenAction, CommitteeInput)
         snapshot(),
     )
     .unwrap();
-    for name in ["a", "b"] {
-        let digest = commitment(round, name, &root, Verdict::Allow, b"a salt for tests").unwrap();
+    let verdicts = [("a", Verdict::Allow), ("b", b)];
+    for (name, verdict) in verdicts {
+        let digest = commitment(round, name, &root, verdict, b"a salt for tests").unwrap();
         host.commit_review(host.revision(), round, name, digest)
             .unwrap();
     }
     host.open_reveals(host.revision(), round).unwrap();
-    for name in ["a", "b"] {
+    for (name, verdict) in verdicts {
         host.reveal_review(
             host.revision(),
             round,
             name,
-            Verdict::Allow,
+            verdict,
             b"a salt for tests".to_vec(),
         )
         .unwrap();
@@ -863,3 +868,5 @@ fn held_out_subtags_preserve_exact_inputs_and_full_archive_activation_budget() {
 
 #[path = "tests/availability.rs"]
 mod availability;
+#[path = "tests/helper_changes.rs"]
+mod helper_changes;

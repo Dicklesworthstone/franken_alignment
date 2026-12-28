@@ -427,10 +427,15 @@ fn malformed_silent_and_truncated_peers_never_apply_or_clean_the_original_cursor
             assert_eq!(server.step().unwrap(), StopControlProgress::Progress);
         }
         drop(b);
-        assert_eq!(
-            server.step(),
-            Err(ReviewerError::Io(io::ErrorKind::UnexpectedEof))
-        );
+        // Other tests of this program start child processes, and a new child holds
+        // a copy of every open socket until it execs. Wait for the close.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut ended = server.step();
+        while ended == Ok(StopControlProgress::Blocked) && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            ended = server.step();
+        }
+        assert_eq!(ended, Err(ReviewerError::Io(io::ErrorKind::UnexpectedEof)));
         assert!(server.into_application().is_none());
         assert_eq!(files(&root), unchanged);
     }

@@ -161,6 +161,7 @@ pub enum PlanRefusalReason {
         node_index: usize,
     },
     /// One result is joined more than once, so it would count as several pieces of evidence.
+    /// Taking the same measurement of the same object again does not make another result.
     RepeatedEvidence {
         node_index: usize,
         input: usize,
@@ -375,7 +376,7 @@ pub fn validate_physical_plan(
     Ok(Knowledge::known(summary, root_state.basis))
 }
 
-fn operator_dependencies(op: &PhysicalOperatorKind) -> Vec<usize> {
+pub(super) fn operator_dependencies(op: &PhysicalOperatorKind) -> Vec<usize> {
     match op {
         PhysicalOperatorKind::Tap { .. }
         | PhysicalOperatorKind::JudgeIndependent { .. }
@@ -401,6 +402,87 @@ fn operator_dependencies(op: &PhysicalOperatorKind) -> Vec<usize> {
         PhysicalOperatorKind::JoinEvidence { inputs } => inputs.clone(),
         PhysicalOperatorKind::EmitJudgment { evidence, judgment } => vec![*evidence, *judgment],
     }
+}
+
+/// The same operator with other indexes for its inputs.
+pub(super) fn renumbered(op: &PhysicalOperatorKind, numbers: &[usize]) -> PhysicalOperatorKind {
+    let mut op = op.clone();
+    match &mut op {
+        PhysicalOperatorKind::Tap { .. }
+        | PhysicalOperatorKind::JudgeIndependent { .. }
+        | PhysicalOperatorKind::AwaitClosedScope { .. } => {}
+        PhysicalOperatorKind::AuthorizeProjection { input, .. }
+        | PhysicalOperatorKind::RequirePrefix { input, .. }
+        | PhysicalOperatorKind::VerifyObject { input, .. }
+        | PhysicalOperatorKind::DiscoverSimilar { input, .. }
+        | PhysicalOperatorKind::RefineWitness { parent: input, .. }
+        | PhysicalOperatorKind::Decode { input, .. } => *input = numbers[*input],
+        PhysicalOperatorKind::LookupExact { closed_scope, .. } => {
+            *closed_scope = closed_scope.map(|scope| numbers[scope]);
+        }
+        PhysicalOperatorKind::Probe {
+            input, fallback, ..
+        } => {
+            *input = numbers[*input];
+            *fallback = fallback.map(|fallback| numbers[fallback]);
+        }
+        PhysicalOperatorKind::JoinEvidence { inputs } => {
+            for input in inputs {
+                *input = numbers[*input];
+            }
+        }
+        PhysicalOperatorKind::EmitJudgment { evidence, judgment } => {
+            *evidence = numbers[*evidence];
+            *judgment = numbers[*judgment];
+        }
+    }
+    op
+}
+
+/// Numbers the steps so that two of them have the same number exactly when they do the same thing
+/// to the same inputs in the same context. `known` carries the numbers over to another plan.
+pub(super) fn number_steps(
+    nodes: &[PhysicalPlanNode],
+    known: &mut Vec<(PhysicalOperatorKind, OperatorContext)>,
+) -> Vec<usize> {
+    number_by(nodes, known, |op, context| (op, context.clone()))
+}
+
+/// Numbers the steps by what they find out. Contexts, forecasts and fallbacks are left out: the
+/// same measurement is no new evidence because it has another label or another expected value.
+fn number_evidence(nodes: &[PhysicalPlanNode]) -> Vec<usize> {
+    number_by(nodes, &mut Vec::new(), |mut op, _| {
+        match &mut op {
+            PhysicalOperatorKind::Probe {
+                signed_margin,
+                fallback,
+                ..
+            } => {
+                *signed_margin = 0;
+                *fallback = None;
+            }
+            PhysicalOperatorKind::DiscoverSimilar { candidates, .. } => *candidates = 0,
+            _ => {}
+        }
+        op
+    })
+}
+
+fn number_by<T: PartialEq>(
+    nodes: &[PhysicalPlanNode],
+    known: &mut Vec<T>,
+    identity: impl Fn(PhysicalOperatorKind, &OperatorContext) -> T,
+) -> Vec<usize> {
+    let mut numbers = Vec::with_capacity(nodes.len());
+    for node in nodes {
+        let step = identity(renumbered(&node.operator, &numbers), &node.context);
+        let number = known.iter().position(|earlier| *earlier == step);
+        numbers.push(number.unwrap_or_else(|| {
+            known.push(step);
+            known.len() - 1
+        }));
+    }
+    numbers
 }
 
 /// Finds a node that the root does not depend on.
@@ -1001,8 +1083,12 @@ fn validate_node(
             let mut decoded_bytes = 0_usize;
             let mut candidates = 0_usize;
 
+            let evidence = number_evidence(&plan.nodes[..idx]);
             for (position, &dep) in inputs.iter().enumerate() {
-                if inputs[..position].contains(&dep) {
+                if inputs[..position]
+                    .iter()
+                    .any(|&earlier| evidence[earlier] == evidence[dep])
+                {
                     return Err(PlanRefusalReason::RepeatedEvidence {
                         node_index: idx,
                         input: dep,

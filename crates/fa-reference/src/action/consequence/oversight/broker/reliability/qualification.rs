@@ -12,6 +12,10 @@ use crate::action::consequence::gate::containment::session::policy::controller::
 };
 use crate::action::consequence::oversight::CommitteeContract;
 use crate::Error;
+use crate::action::consequence::congress::influence::Influence;
+use crate::action::consequence::gate::containment::session::policy::controller::credibility::selection::{
+    HelperRecord, SelectionRefusal,
+};
 use crate::action::consequence::gate::containment::session::policy::controller::credibility::joint::{
     HeldOutJointPolicy, HeldOutJointReport,
 };
@@ -87,6 +91,37 @@ impl OversightBroker {
             }
         }
         Ok(change)
+    }
+
+    /// Why this change of helpers would be refused on its evidence, if it would.
+    pub fn selection_refusal(
+        &self,
+        request: &CredibilityActivation,
+    ) -> Result<Option<SelectionRefusal>, Error> {
+        self.delivery.controller().selection_refusal(request)
+    }
+
+    pub fn selection_refusals(&self) -> &[SelectionRefusal] {
+        self.delivery.controller().selection_refusals()
+    }
+
+    /// What every campaign said about whoever answered under this name.
+    pub fn helper_record<'a>(
+        &'a self,
+        helper: &'a str,
+    ) -> impl Iterator<Item = HelperRecord<'a>> + 'a {
+        self.delivery.controller().helper_record(helper)
+    }
+
+    pub(crate) fn restore_selection_refusal(
+        &mut self,
+        refusal: SelectionRefusal,
+    ) -> Result<(), Error> {
+        self.delivery.restore_selection_refusal(refusal)
+    }
+
+    pub fn influence(&self) -> Result<Influence, Error> {
+        self.delivery.controller().influence()
     }
 
     /// Read-only qualification state. Legacy never-configured profiles remain

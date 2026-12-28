@@ -88,6 +88,9 @@ pub struct PolicyAuthority {
     credibility_history: Vec<credibility::ActivationRecord>,
     credibility_invalidated: bool,
     held_out_joint: Option<credibility::joint::HeldOutJointPolicy>,
+    /// Reviews in which a helper said no and that no activated report counts yet.
+    live_holds: Vec<credibility::selection::LiveHold>,
+    selection_refusals: Vec<credibility::selection::SelectionRefusal>,
 }
 
 impl PolicyAuthority {
@@ -110,6 +113,8 @@ impl PolicyAuthority {
             credibility_history: Vec::new(),
             credibility_invalidated: false,
             held_out_joint: None,
+            live_holds: Vec::new(),
+            selection_refusals: Vec::new(),
         })
     }
 
@@ -266,6 +271,7 @@ impl PolicyAuthority {
         if review.decision().consequence == Consequence::Continue {
             self.recheck(review.review.context.spec.attempt, snapshot)?;
         }
+        let hold = credibility::selection::LiveHold::read(&review.review.transcript);
         // Missing or changed evidence must not obstruct a restrictive review.
         // Its frozen evaluation remains the basis; it is not replaced by the
         // proposal's earlier passing evaluation or the unavailable current one.
@@ -277,6 +283,7 @@ impl PolicyAuthority {
         };
         // The underlying gate bounds successful reviews by MAX_DECISIONS.
         self.reviews.push(receipt.clone());
+        self.live_holds.extend(hold);
         Ok(receipt)
     }
 

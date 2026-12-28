@@ -506,10 +506,10 @@ fn expired_qualification_survives_reopen_and_cannot_authorize_or_dispatch() {
 }
 
 #[test]
-fn unqualified_or_misbound_activation_never_changes_the_file_or_owner() {
+fn misbound_activation_never_changes_the_file_or_owner() {
     let (directory, mut host, _) = ready();
     let request = activation(&host, 10, 2);
-    for lane in 0..7 {
+    for lane in 0..6 {
         let mut invalid = request.clone();
         match lane {
             0 => invalid.scope.tenant += 1,
@@ -517,7 +517,6 @@ fn unqualified_or_misbound_activation_never_changes_the_file_or_owner() {
             2 => invalid.expected_epoch += 1,
             3 => invalid.expected_control_sequence += 1,
             4 => invalid.binding.label_owner.push('x'),
-            5 => invalid.requirements.minimum_violation_cases += 1,
             _ => invalid.policy_generation += 1,
         }
         let before = host.inspect();
@@ -527,6 +526,48 @@ fn unqualified_or_misbound_activation_never_changes_the_file_or_owner() {
         assert_eq!(directory.bytes(), bytes);
     }
     host.activate_credibility(host.revision(), request).unwrap();
+    send(&mut host, 10);
+    host.publish(host.revision(), 10).unwrap();
+}
+
+#[test]
+fn an_unqualified_change_is_stored_once_as_a_refusal_and_changes_nothing_else() {
+    let (directory, mut host, profile) = ready();
+    let mut unqualified = activation(&host, 10, 2);
+    unqualified.requirements.minimum_violation_cases += 1;
+    let bytes = directory.bytes();
+    let mut recorded = host.inspect();
+    recorded.revision += 1;
+    assert_eq!(
+        host.activate_credibility(host.revision(), unqualified.clone()),
+        Err(Error::Incomplete.into())
+    );
+    assert_eq!(host.inspect(), recorded);
+    let refusals = host.selection_refusals().unwrap().to_vec();
+    let below = |helper: &str| SelectionObjection::BelowRequirements {
+        helper: helper.into(),
+        stratum: "publication".into(),
+    };
+    assert_eq!(refusals.len(), 1);
+    assert_eq!(refusals[0].objections, vec![below("alice"), below("bob")]);
+    // The report is named, not stored again.
+    let stored = directory.bytes();
+    assert!(stored.len() > bytes.len());
+    assert!(stored.len() - bytes.len() < unqualified.encode_reference().unwrap().len());
+    assert_eq!(
+        host.activate_credibility(host.revision(), unqualified),
+        Err(Error::Incomplete.into())
+    );
+    assert_eq!(directory.bytes(), stored);
+    drop(host);
+
+    let mut host = FileDelivery::open(&directory.0, profile).unwrap();
+    assert_eq!(host.selection_refusals().unwrap(), refusals);
+    host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
+    // The same operation goes through with the requirements that its report meets.
+    let request = activation(&host, 10, 2);
+    host.activate_credibility(host.revision(), request).unwrap();
+    assert_eq!(host.selection_refusals().unwrap(), refusals);
     send(&mut host, 10);
     host.publish(host.revision(), 10).unwrap();
 }

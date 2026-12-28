@@ -275,6 +275,7 @@ enum Event {
     ReserveRecovery(RecoveryReserve),
     ActivateCredibility(Box<credibility::CredibilityActivation>),
     WithdrawCredibility(credibility::CredibilityWithdrawalRequest),
+    RefuseCredibility(Box<credibility::SelectionRefusal>),
     AbandonUnknown(abandonment::FileAbandonRequest),
 }
 enum Transition {
@@ -376,6 +377,10 @@ impl Machine {
             }
             Event::WithdrawCredibility(request) => {
                 return self.apply_credibility_withdrawal(request);
+            }
+            Event::RefuseCredibility(refusal) => {
+                self.broker
+                    .restore_selection_refusal(refusal.as_ref().clone())?;
             }
             Event::ReplacePolicy(update) => return self.apply_policy_update(update),
             Event::SubmitRequest(id, spec, snapshot) => {

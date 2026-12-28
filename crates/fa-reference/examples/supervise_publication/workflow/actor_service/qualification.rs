@@ -18,8 +18,7 @@ pub(super) fn activate(
     // No actor proposal exists yet. The native activation checks all governance
     // predecessors and evidence. The original actor gateway will independently
     // check the later, unchanged proposal against the resulting epoch/target.
-    host.activate_credibility(host.revision(), request, &config.profile.committee)
-        .map_err(debug)?;
+    crate::qualification::request(host, config, request)?;
     host.check_credibility().map_err(debug)?;
     if host.inspect().control.ledger.epoch != epoch {
         return Err("historical activation cannot admit a new live request".into());

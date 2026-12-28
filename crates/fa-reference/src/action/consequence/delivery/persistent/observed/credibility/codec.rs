@@ -26,6 +26,10 @@ pub(in super::super) fn write(w: &mut Writer, event: &CredibilityEvent) -> Resul
             w.u8(3)?;
             w.blob(&held_out::encode_activation(request)?)?;
         }
+        CredibilityEvent::RefuseHeldOut(refusal) => {
+            w.u8(9)?;
+            held_out::write_refusal(w, refusal)?;
+        }
         CredibilityEvent::WithdrawHeldOut(request) => {
             w.u8(4)?;
             w.u64(request.operation)?;
@@ -93,6 +97,7 @@ pub(in super::super) fn read(r: &mut Reader<'_>) -> Result<CredibilityEvent, Err
         3 => CredibilityEvent::ActivateHeldOut(Box::new(held_out::decode_activation(
             r.blob(held_out::MAX_ACTIVATION_BYTES)?,
         )?)),
+        9 => CredibilityEvent::RefuseHeldOut(Box::new(held_out::read_refusal(r)?)),
         4 => CredibilityEvent::WithdrawHeldOut(CredibilityWithdrawalRequest {
             operation: r.u64()?,
             expected_control_sequence: r.u64()?,

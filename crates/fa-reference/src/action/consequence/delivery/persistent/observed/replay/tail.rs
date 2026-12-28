@@ -395,7 +395,8 @@ fn project(revision: u64, event: &Event) -> Result<FileJournalTailEvent, Error> 
             | BaseEvent::Authorize(..)
             | BaseEvent::Dispatch(..)
             | BaseEvent::ActivateCredibility(_)
-            | BaseEvent::WithdrawCredibility(_) => return Err(Error::Binding),
+            | BaseEvent::WithdrawCredibility(_)
+            | BaseEvent::RefuseCredibility(_) => return Err(Error::Binding),
         },
         Event::Inputs(attempt, ..) => {
             row.attempt = Some(*attempt);

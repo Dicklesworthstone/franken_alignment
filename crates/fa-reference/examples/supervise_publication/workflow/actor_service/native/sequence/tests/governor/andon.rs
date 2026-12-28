@@ -46,6 +46,8 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
     let root = Root::new();
     let (mut config, mut entries, reviewer) = selected(&root, true);
     config.programs = helper_programs(&root);
+    // Three reviews share this limit on the real clock, and each one keeps 10 seconds of it.
+    config.timing.runtime_ms = 60_000;
     let reader = Reader::new(&config, &entries[0]);
     // This service runs on the real clock, so its feed must too.
     let publication = checked.then(|| checked::evaluated_publication(&root, &reader, false));

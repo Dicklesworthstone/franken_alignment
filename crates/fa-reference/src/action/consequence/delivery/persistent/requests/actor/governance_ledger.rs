@@ -17,6 +17,7 @@ use super::{
     UnknownReason,
 };
 use crate::Error;
+use crate::action::consequence::congress::influence::Influence;
 use crate::action::consequence::delivery::persistent::observed::FileOversight;
 use crate::action::consequence::oversight::credibility::{
     CredibilityReport, EvaluationProtocol, MAX_EVALUATION_CASES, MemberMetrics,
@@ -156,6 +157,7 @@ impl FileAndonLedgerSnapshot {
 /// fn forge(original: &FileGovernanceLedgerSnapshot) -> FileGovernanceLedgerSnapshot {
 ///     FileGovernanceLedgerSnapshot {
 ///         basis: original.basis(), credibility: None, andon: None,
+///         influence: original.influence().clone(),
 ///     }
 /// }
 /// ```
@@ -171,6 +173,7 @@ pub struct FileGovernanceLedgerSnapshot {
     basis: FileGovernanceLedgerBasis,
     credibility: Option<FileCredibilityLedgerSnapshot>,
     andon: Option<FileAndonLedgerSnapshot>,
+    influence: Influence,
 }
 
 impl FileGovernanceLedgerSnapshot {
@@ -182,6 +185,10 @@ impl FileGovernanceLedgerSnapshot {
     }
     pub fn andon(&self) -> Option<&FileAndonLedgerSnapshot> {
         self.andon.as_ref()
+    }
+    /// Every committee has weights and caps, with or without an evaluator.
+    pub fn influence(&self) -> &Influence {
+        &self.influence
     }
 }
 
@@ -399,11 +406,15 @@ impl FileSupervisorGovernanceLedgerPort {
             }
             Err(_) => return unknown(),
         };
+        let Ok(influence) = host.influence() else {
+            return unknown();
+        };
         Ok(Knowledge::Known {
             value: FileGovernanceLedgerSnapshot {
                 basis,
                 credibility,
                 andon,
+                influence,
             },
             basis,
         })

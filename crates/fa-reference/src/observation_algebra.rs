@@ -1,9 +1,10 @@
 //! Bounded, pure transfer laws for the observation algebra in plan §14.7.
 //!
-//! This module is an executable reference algebra, not a plan executor.  Its
-//! authority entries are requirements, its laws are caller-declared reference
-//! assumptions, and its cancellation entries are obligations for a future
-//! runtime to discharge.  It performs no I/O, authentication, helper inference,
+//! The operators here are an executable reference algebra.  `plan_run` carries
+//! out whole plans with them, on what its caller supplies.  Their
+//! authority entries are requirements, their laws are caller-declared reference
+//! assumptions, and their cancellation entries are obligations for a future
+//! runtime to discharge.  This module performs no I/O, authentication, helper inference,
 //! decoding, scheduling, or permit minting.
 
 use std::collections::BTreeSet;
@@ -19,6 +20,7 @@ use crate::{
 
 pub mod cost_accounting;
 pub mod physical_plan;
+pub mod plan_run;
 pub mod rewrites;
 
 pub const MAX_OPERATOR_INPUTS: usize = 16;
@@ -1950,6 +1952,23 @@ impl<T> Transfer<T> {
             return Err(Error::Limit);
         }
         Ok(self)
+    }
+
+    /// The same transfer without what it found.  A join needs only what stands
+    /// behind a finding.
+    fn without_value(&self) -> Transfer<()> {
+        Transfer {
+            origin_basis: self.origin_basis,
+            uncertainty: self.uncertainty,
+            value: map_knowledge(&self.value, |_| ()),
+            witnesses: self.witnesses.clone(),
+            frontiers: self.frontiers.clone(),
+            privacy: self.privacy.clone(),
+            authority: self.authority.clone(),
+            cancellation: self.cancellation.clone(),
+            resources: self.resources,
+            cancelled: self.cancelled,
+        }
     }
 
     fn value_as_known(&self) -> Option<&T> {

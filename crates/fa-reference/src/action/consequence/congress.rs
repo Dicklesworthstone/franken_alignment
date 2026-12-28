@@ -8,6 +8,7 @@
 //! change its vote after sealing it; it does not show who the member is.
 
 pub mod credibility;
+pub mod influence;
 
 use super::gate::{ReviewBinding, ReviewRequest, TargetCeiling};
 use super::{Decision, DecisionInputs, Restriction, decide};
@@ -17,6 +18,7 @@ use crate::reducer::{
     Caps, MAX_IDENTIFIER_BYTES, MAX_VOTES, Recommendation, Reduction, Vote, reduce,
 };
 use crate::round::{MemberOutcome, Phase, Round, Verdict};
+use influence::Influence;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -219,7 +221,7 @@ pub struct PromotedCongressPolicy {
     policy: CongressPolicy,
     binding: CredibilityBinding,
     snapshot: credibility::CredibilitySnapshot,
-    uncapped_weights: BTreeMap<String, u64>,
+    influence: Influence,
     valid_from: u64,
     valid_through: u64,
 }
@@ -284,6 +286,20 @@ impl CredibilityRequirements {
             .checked_add(self.lead_bonus_weight)
             .ok_or(Error::Overflow)?;
         Ok(())
+    }
+
+    /// The first stratum in which these scores do not meet the requirements.
+    pub(crate) fn unmet<'a>(
+        &self,
+        scores: &'a BTreeMap<String, credibility::CredibilityScore>,
+    ) -> Option<(&'a str, &'a credibility::CredibilityScore)> {
+        scores
+            .iter()
+            .find(|(stratum, score)| {
+                let alone = BTreeMap::from([((*stratum).clone(), (*score).clone())]);
+                self.weight(&alone).is_err()
+            })
+            .map(|(stratum, score)| (stratum.as_str(), score))
     }
 
     fn weight(
@@ -413,45 +429,36 @@ impl CongressPolicy {
         }
         let mut policy = self.clone();
         policy.generation = binding.reducer_generation;
-        let mut votes = Vec::new();
-        let mut uncapped_weights = BTreeMap::new();
-        for (helper, member) in &self.members {
+        for (helper, member) in &mut policy.members {
             let scores = snapshot.scores().get(helper).ok_or(Error::Incomplete)?;
-            let weight = requirements.weight(scores)?;
-            uncapped_weights.insert(helper.clone(), weight);
-            votes.push(Vote::Empirical {
-                member: helper.clone(),
-                cohort: member.cohort.clone(),
-                recommendation: Recommendation::Permit,
-            });
+            member.weight = requirements.weight(scores)?;
         }
-        let capped = reduce(&votes, &uncapped_weights, self.caps, false)?;
-        let total = capped.permit_weight;
-        if total == 0
-            || total < self.continue_minimum
-            || capped.admitted_weights.values().any(|weight| *weight == 0)
-            || capped
-                .admitted_cohort_weights
+        let influence = Influence::new(&policy.members, self.caps)?;
+        let total = influence.counted();
+        let cohorts = influence.cohorts();
+        // Every helper has to count, and so every cohort counts too.
+        if total < u128::from(self.continue_minimum)
+            || influence
+                .members()
                 .values()
-                .filter(|weight| **weight > 0)
-                .count()
-                < self.minimum_cohorts
+                .any(|member| member.counted == 0)
+            || cohorts.len() < self.minimum_cohorts
         {
             return Err(Error::Incomplete);
         }
         // Share caps use ACTUAL admitted influence, not a nominal budget. A
         // singleton or a renamed collection of one cohort cannot appear diverse.
-        if capped.admitted_weights.values().any(|weight| {
-            u128::from(*weight) * u128::from(CREDIBILITY_PPM)
-                > u128::from(total) * u128::from(requirements.maximum_member_share_ppm)
-        }) || capped.admitted_cohort_weights.values().any(|weight| {
-            u128::from(*weight) * u128::from(CREDIBILITY_PPM)
-                > u128::from(total) * u128::from(requirements.maximum_cohort_share_ppm)
+        if influence.members().values().any(|member| {
+            u128::from(member.counted) * u128::from(CREDIBILITY_PPM)
+                > total * u128::from(requirements.maximum_member_share_ppm)
+        }) || cohorts.values().any(|cohort| {
+            cohort.counted * u128::from(CREDIBILITY_PPM)
+                > total * u128::from(requirements.maximum_cohort_share_ppm)
         }) {
             return Err(Error::Limit);
         }
         for (helper, member) in &mut policy.members {
-            member.weight = capped.admitted_weights[helper];
+            member.weight = influence.members()[helper].counted;
         }
         // Store already capped weights so a missing reveal cannot redistribute
         // its cohort allocation to the remaining responders.
@@ -459,7 +466,7 @@ impl CongressPolicy {
             policy,
             binding: binding.clone(),
             snapshot,
-            uncapped_weights,
+            influence,
             valid_from: sequence,
             valid_through,
         })
@@ -471,8 +478,9 @@ impl PromotedCongressPolicy {
         &self.snapshot
     }
 
-    pub fn uncapped_weights(&self) -> &BTreeMap<String, u64> {
-        &self.uncapped_weights
+    /// What each helper earned in the campaign, and how much of it the caps let count.
+    pub fn influence(&self) -> &Influence {
+        &self.influence
     }
 
     pub fn admitted_members(&self) -> &BTreeMap<String, MemberPolicy> {
@@ -837,8 +845,13 @@ mod tests {
             .promote_credibility(snapshot, &requirements(), &binding, 120)
             .unwrap();
         assert_eq!(base, before);
-        assert_eq!(promoted.uncapped_weights()["alice"], 20);
-        assert_eq!(promoted.uncapped_weights()["bob"], 10);
+        let influence = promoted.influence().members();
+        assert_eq!(
+            (influence["alice"].earned, influence["alice"].counted),
+            (20, 5)
+        );
+        assert_eq!((influence["bob"].earned, influence["bob"].counted), (10, 5));
+        assert_eq!(promoted.influence().cohorts()["a"].uncounted(), 15);
         assert_eq!(promoted.admitted_members()["alice"].weight, 5);
         assert_eq!(promoted.admitted_members()["bob"].weight, 5);
         assert_eq!(promoted.policy.continue_minimum, before.continue_minimum);

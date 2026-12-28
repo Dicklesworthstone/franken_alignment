@@ -1,4 +1,7 @@
 use super::*;
+use crate::action::consequence::delivery::persistent::credibility::{
+    SelectionObjection, SelectionRefusal,
+};
 use crate::action::consequence::oversight::joint_credibility::{
     JointPromotionPolicy, JointReplayBudget,
 };
@@ -92,7 +95,7 @@ fn joint_bootstrap_vector_and_every_truncation_reconstruct_the_original_policy()
         assert!(read(&mut Reader::new(&invalid)).is_err(), "word {word}");
     }
     let mut unknown = expected;
-    unknown[0] = 9;
+    unknown[0] = 10;
     assert!(read(&mut Reader::new(&unknown)).is_err());
 }
 
@@ -121,4 +124,60 @@ fn legacy_bootstrap_promotion_and_withdrawal_vectors_are_byte_identical() {
         )),
         words(4, &[11, 12, 13])
     );
+}
+
+#[test]
+fn a_refused_change_of_helpers_keeps_its_bytes_and_every_cut_is_refused() {
+    let (helper, stratum) = (String::from("b"), String::from("publication"));
+    let refusal = SelectionRefusal {
+        operation: 7,
+        control_sequence: 8,
+        campaign: 9,
+        evaluator_generation: 10,
+        held_out_manifest: [11; 32],
+        sealed_sequence: 12,
+        objections: vec![
+            SelectionObjection::WithoutAttackMetrics {
+                helper: helper.clone(),
+                stratum: stratum.clone(),
+            },
+            SelectionObjection::BelowRequirements {
+                helper: helper.clone(),
+                stratum,
+            },
+            SelectionObjection::AfterUncountedHold {
+                helper,
+                latest_round: 13,
+                holds: 14,
+            },
+            SelectionObjection::TooLittleSupport,
+            SelectionObjection::ShareAboveMaximum,
+            SelectionObjection::JointReplay,
+        ],
+    };
+    let bytes = encoded(&CredibilityEvent::RefuseHeldOut(Box::new(refusal.clone())));
+    let mut head = words(9, &[7, 8, 9, 10]);
+    head.extend_from_slice(&[11; 32]);
+    head.extend_from_slice(&12_u64.to_be_bytes());
+    head.extend_from_slice(&6_u32.to_be_bytes());
+    assert_eq!(bytes[..head.len()], head);
+    assert_eq!(bytes[bytes.len() - 3..], [3, 4, 5]);
+    let mut r = Reader::new(&bytes);
+    let CredibilityEvent::RefuseHeldOut(decoded) = read(&mut r).unwrap() else {
+        panic!("lost refusal");
+    };
+    r.end().unwrap();
+    assert_eq!(*decoded, refusal);
+    for end in 0..bytes.len() {
+        assert!(read(&mut Reader::new(&bytes[..end])).is_err(), "cut {end}");
+    }
+    let mut unknown = bytes.clone();
+    unknown[head.len()] = 6;
+    assert_eq!(
+        read(&mut Reader::new(&unknown)).err(),
+        Some(Error::InvalidInput)
+    );
+    let mut endless = bytes;
+    endless[head.len() - 4..head.len()].copy_from_slice(&u32::MAX.to_be_bytes());
+    assert_eq!(read(&mut Reader::new(&endless)).err(), Some(Error::Limit));
 }

@@ -4,13 +4,16 @@
 use super::hold_diagnosis::{decimal, decimal_text, exact};
 use super::{Json, ReadArguments, Scope, TowerRequest, Verb};
 use fa_reference::action::Purpose;
+use fa_reference::action::consequence::congress::MemberPolicy;
+use fa_reference::action::consequence::congress::influence::Influence;
 use fa_reference::action::consequence::oversight::credibility::{Fraction, MAX_EVALUATION_CASES};
 use fa_reference::address_resolver::Noun;
+use fa_reference::reducer::Caps;
 use fa_reference::round::review::andon::{
     AndonBudget, AndonLedger, LedgerIdentity, MAX_FALSE_HOLDS, MAX_WINDOWS,
 };
 use fa_reference::round::{MAX_FIELD_LEN, MAX_MEMBERS};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn matches(value: &Json, request: &TowerRequest, envelope: &Json) -> bool {
     let Some((_, reason)) = validate(value, request) else {
@@ -136,7 +139,7 @@ fn validate(value: &Json, request: &TowerRequest) -> Option<(Option<Scope>, Opti
             "effect_authority",
             field,
         ],
-    ) || value.get("schema")?.as_str()? != "fa.governance-ledger/1"
+    ) || value.get("schema")?.as_str()? != "fa.governance-ledger/2"
         || value.get("operation")?.as_str()? != "ledger"
         || value.get("query_address")?.as_str()? != request.address.canonical_string()
         || value.get("disclosure")?.as_str()? != "recorded_governance_accounting"
@@ -183,7 +186,7 @@ fn validate(value: &Json, request: &TowerRequest) -> Option<(Option<Scope>, Opti
             let basis = knowledge.get("basis")?;
             let scope = read_basis(basis, request)?;
             let report = knowledge.get("value")?;
-            if !exact(report, &["credibility", "andon"])
+            if !exact(report, &["credibility", "andon", "influence"])
                 || !section(
                     report.get("credibility")?,
                     basis,
@@ -196,6 +199,11 @@ fn validate(value: &Json, request: &TowerRequest) -> Option<(Option<Scope>, Opti
                     "original_owner_andon_ledger",
                     |value| andon(value, report.get("credibility")?),
                 )
+                // Every owner has a committee, so this section is never absent.
+                || report.get("influence")?.get("state")?.as_str()? != "known"
+                || !section(report.get("influence")?, basis, "committee", |value| {
+                    influence(value, report.get("credibility")?)
+                })
                 || (report.get("andon")?.get("state")?.as_str()? == "known"
                     && report.get("credibility")?.get("state")?.as_str()? != "known")
             {
@@ -462,6 +470,70 @@ fn credibility(value: &Json) -> Option<()> {
             (None, Json::Null) => {}
             (Some(expected), Json::String(actual)) if expected == actual.as_str() => {}
             _ => return None,
+        }
+    }
+    Some(())
+}
+
+/// Works out from the earned weights and the caps what counts, and accepts no other numbers.
+fn influence(value: &Json, credibility: &Json) -> Option<()> {
+    if !exact(value, &["member_cap", "cohort_cap", "members", "cohorts"]) {
+        return None;
+    }
+    let caps = Caps {
+        per_member: decimal(value.get("member_cap")?)?,
+        per_cohort: decimal(value.get("cohort_cap")?)?,
+    };
+    let claimed = value.get("members")?.as_array()?;
+    if claimed.is_empty() || claimed.len() > MAX_MEMBERS {
+        return None;
+    }
+    let mut earned = BTreeMap::new();
+    for member in claimed {
+        if !exact(member, &["member", "cohort", "earned", "counted"]) {
+            return None;
+        }
+        let policy = MemberPolicy {
+            cohort: member.get("cohort")?.as_str()?.to_owned(),
+            weight: decimal(member.get("earned")?)?,
+        };
+        earned.insert(member.get("member")?.as_str()?.to_owned(), policy);
+    }
+    let expected = Influence::new(&earned, caps).ok()?;
+    let names = |members: &Json| -> Option<Vec<String>> {
+        let members = members.as_array()?.iter();
+        members
+            .map(|member| Some(member.get("member")?.as_str()?.to_owned()))
+            .collect()
+    };
+    // The same helpers, each once and in order, as the section with their cases.
+    let listed = names(value.get("members")?)?;
+    if !listed.iter().eq(expected.members().keys())
+        || credibility
+            .get("value")
+            .and_then(|value| value.get("members"))
+            .is_some_and(|members| names(members).as_ref() != Some(&listed))
+    {
+        return None;
+    }
+    for (member, expected) in claimed.iter().zip(expected.members().values()) {
+        if decimal(member.get("counted")?)? != expected.counted {
+            return None;
+        }
+    }
+    let cohorts = value.get("cohorts")?.as_array()?;
+    let expected = expected.cohorts();
+    if cohorts.len() != expected.len() {
+        return None;
+    }
+    for (cohort, (name, sums)) in cohorts.iter().zip(expected) {
+        if !exact(cohort, &["cohort", "earned", "counted", "uncounted"])
+            || cohort.get("cohort")?.as_str()? != name
+            || cohort.get("earned")?.as_str()? != sums.earned.to_string()
+            || cohort.get("counted")?.as_str()? != sums.counted.to_string()
+            || cohort.get("uncounted")?.as_str()? != sums.uncounted().to_string()
+        {
+            return None;
         }
     }
     Some(())

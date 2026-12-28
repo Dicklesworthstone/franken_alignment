@@ -6,13 +6,17 @@
 //! the ordinary positive paths cannot fall back to unqualified weights.
 
 pub mod joint;
+pub mod selection;
 
 use super::{ActionState, Error, PolicyAuthority, Scope, undispatched};
 use crate::action::consequence::congress::credibility::CredibilitySnapshot;
+use crate::action::consequence::congress::influence::Influence;
 use crate::action::consequence::congress::{
-    CredibilityBinding, CredibilityRequirements, PromotedCongressPolicy,
+    CongressPolicy, CredibilityBinding, CredibilityRequirements, PromotedCongressPolicy,
 };
 use crate::action::consequence::gate::containment::RestartProfile;
+use selection::{HelperSelection, ReportedCases, SelectionObjection, SelectionRefusal};
+use std::collections::BTreeMap;
 
 pub const MAX_CREDIBILITY_ACTIVATIONS: usize = 64;
 /// Aggregate case/helper observations retained by this authority's history.
@@ -79,6 +83,8 @@ pub struct CredibilityChange {
     pub valid_through: u64,
     pub cancelled: Vec<u64>,
     pub refunded_units: u64,
+    /// Who gained influence, lost it or was replaced. Read off the two policies.
+    pub selections: BTreeMap<String, HelperSelection>,
 }
 
 /// Trusted notification that the admitted credibility evidence is unavailable.
@@ -110,6 +116,25 @@ pub(super) struct ActivationRecord {
     joint: Option<joint::HeldOutJointReport>,
 }
 
+/// Everything an activation needs, worked out before anything is changed.
+struct Candidate {
+    context: ActivationContext,
+    promoted: PromotedCongressPolicy,
+    next_congress: CongressPolicy,
+    selections: BTreeMap<String, HelperSelection>,
+    observations: u64,
+    sequence: u64,
+    joint: Option<joint::HeldOutJointReport>,
+}
+
+enum Examined {
+    /// This exact request was activated before.
+    Repeated(CredibilityChange),
+    /// Well formed and current, but its report does not carry the change.
+    Refused(SelectionRefusal),
+    Admitted(Box<Candidate>),
+}
+
 impl PolicyAuthority {
     /// All validation and rights accounting precede mutation. Every pending
     /// attempt is invalidated, including completed reviews and unspent permits.
@@ -119,6 +144,104 @@ impl PolicyAuthority {
         &mut self,
         request: CredibilityActivation,
     ) -> Result<CredibilityChange, Error> {
+        let Candidate {
+            context,
+            promoted,
+            next_congress,
+            selections,
+            observations,
+            sequence,
+            joint,
+        } = match self.examine(&request)? {
+            Examined::Repeated(receipt) => return Ok(receipt),
+            Examined::Refused(refusal) => {
+                let error = refusal.error();
+                self.retain_refusal(refusal)?;
+                return Err(error);
+            }
+            Examined::Admitted(candidate) => *candidate,
+        };
+        let gate = &self.host.gate;
+        let mut rights = gate.authority.rights.clone();
+        if !rights.conserved() {
+            return Err(Error::WrongState);
+        }
+        let available = rights.available();
+        rights.revoke_epoch()?;
+        let cancelled: Vec<_> = gate
+            .authority
+            .attempts
+            .iter()
+            .filter(|(_, attempt)| undispatched(attempt.stage))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in &cancelled {
+            if gate.authority.attempts[id].stage == ActionState::Authorized {
+                rights.abort_before_dispatch(*id)?;
+            }
+        }
+        if !rights.conserved() {
+            return Err(Error::WrongState);
+        }
+        let receipt = CredibilityChange {
+            operation: context.operation,
+            sequence,
+            revocation_floor: rights.epoch(),
+            previous_reducer_generation: self.congress.generation,
+            reducer_generation: next_congress.generation,
+            policy_generation: self.policy.generation(),
+            campaign: context.binding.scope.campaign,
+            valid_through: promoted.valid_through(),
+            cancelled,
+            refunded_units: rights
+                .available()
+                .checked_sub(available)
+                .ok_or(Error::WrongState)?,
+            selections,
+        };
+        let gate = &mut self.host.gate;
+        gate.authority.rights = rights;
+        for id in &receipt.cancelled {
+            gate.authority
+                .attempts
+                .get_mut(id)
+                .expect("validated attempt")
+                .stage = ActionState::Cancelled;
+            gate.decisions.remove(id);
+        }
+        gate.sequence = sequence;
+        Self::settle_holds(
+            &mut self.live_holds,
+            &ReportedCases::new(promoted.snapshot()),
+            &receipt.selections,
+        );
+        self.congress = next_congress;
+        self.credibility_invalidated = false;
+        self.credibility_history.push(ActivationRecord {
+            context,
+            promoted,
+            observations,
+            receipt: receipt.clone(),
+            withdrawal: None,
+            joint,
+        });
+        Ok(receipt)
+    }
+
+    /// Why this change of helpers would be refused on its evidence. `None` means that
+    /// the evidence carries it, or that this exact request was activated before. A
+    /// request that is malformed or out of date is an error, as in the activation.
+    pub fn selection_refusal(
+        &self,
+        request: &CredibilityActivation,
+    ) -> Result<Option<SelectionRefusal>, Error> {
+        Ok(match self.examine(request)? {
+            Examined::Refused(refusal) => Some(refusal),
+            Examined::Repeated(_) | Examined::Admitted(_) => None,
+        })
+    }
+
+    fn examine(&self, request: &CredibilityActivation) -> Result<Examined, Error> {
         if request.operation == 0 {
             return Err(Error::InvalidInput);
         }
@@ -149,7 +272,7 @@ impl PolicyAuthority {
             return if previous.context == context
                 && previous.promoted.snapshot() == &request.snapshot
             {
-                Ok(previous.receipt.clone())
+                Ok(Examined::Repeated(previous.receipt.clone()))
             } else {
                 Err(Error::Binding)
             };
@@ -224,16 +347,33 @@ impl PolicyAuthority {
         let sequence = gate.sequence.checked_add(1).ok_or(Error::Overflow)?;
         // Promotion is checked at its resulting predecessor. It cannot be born
         // already expired after its own activation event advances the journal.
-        let promoted = self.congress.promote_credibility(
-            request.snapshot,
+        let promoted = match self.congress.promote_credibility(
+            request.snapshot.clone(),
             &request.requirements,
             &request.binding,
             sequence,
-        )?;
+        ) {
+            Ok(promoted) => promoted,
+            Err(error @ (Error::Incomplete | Error::Limit)) => {
+                let mut objections = Self::score_objections(request);
+                if objections.is_empty() {
+                    objections.push(if error == Error::Limit {
+                        SelectionObjection::ShareAboveMaximum
+                    } else {
+                        SelectionObjection::TooLittleSupport
+                    });
+                }
+                objections.extend(self.hold_objections(request, None));
+                return Ok(Examined::Refused(self.refusal(request, objections)));
+            }
+            Err(error) => return Err(error),
+        };
         let mut next_congress = self.congress.clone();
         next_congress.generation = request.binding.reducer_generation;
         next_congress.members = promoted.admitted_members().clone();
         next_congress.validate()?;
+        let selections = self.selections(request, &promoted)?;
+        let mut objections = self.hold_objections(request, Some(&selections));
         // The optional bootstrap guard is consumed by THIS original transition,
         // not a second caller-selectable promotion path. No candidate report is
         // imported, and no authority is touched before the comparison succeeds.
@@ -244,67 +384,20 @@ impl PolicyAuthority {
             })
             .transpose()?;
         if joint.as_ref().is_some_and(|report| !report.qualified()) {
-            return Err(Error::Incomplete);
+            objections.push(SelectionObjection::JointReplay);
         }
-
-        let mut rights = gate.authority.rights.clone();
-        if !rights.conserved() {
-            return Err(Error::WrongState);
+        if !objections.is_empty() {
+            return Ok(Examined::Refused(self.refusal(request, objections)));
         }
-        let available = rights.available();
-        rights.revoke_epoch()?;
-        let cancelled: Vec<_> = gate
-            .authority
-            .attempts
-            .iter()
-            .filter(|(_, attempt)| undispatched(attempt.stage))
-            .map(|(id, _)| *id)
-            .collect();
-        for id in &cancelled {
-            if gate.authority.attempts[id].stage == ActionState::Authorized {
-                rights.abort_before_dispatch(*id)?;
-            }
-        }
-        if !rights.conserved() {
-            return Err(Error::WrongState);
-        }
-        let receipt = CredibilityChange {
-            operation: request.operation,
-            sequence,
-            revocation_floor: rights.epoch(),
-            previous_reducer_generation: self.congress.generation,
-            reducer_generation: next_congress.generation,
-            policy_generation: self.policy.generation(),
-            campaign: request.binding.scope.campaign,
-            valid_through: promoted.valid_through(),
-            cancelled,
-            refunded_units: rights
-                .available()
-                .checked_sub(available)
-                .ok_or(Error::WrongState)?,
-        };
-        let gate = &mut self.host.gate;
-        gate.authority.rights = rights;
-        for id in &receipt.cancelled {
-            gate.authority
-                .attempts
-                .get_mut(id)
-                .expect("validated attempt")
-                .stage = ActionState::Cancelled;
-            gate.decisions.remove(id);
-        }
-        gate.sequence = sequence;
-        self.congress = next_congress;
-        self.credibility_invalidated = false;
-        self.credibility_history.push(ActivationRecord {
+        Ok(Examined::Admitted(Box::new(Candidate {
             context,
             promoted,
+            next_congress,
+            selections,
             observations,
-            receipt: receipt.clone(),
-            withdrawal: None,
+            sequence,
             joint,
-        });
-        Ok(receipt)
+        })))
     }
 
     /// Withdraw positive use of the currently admitted evidence. The original
@@ -398,6 +491,15 @@ impl PolicyAuthority {
 
     pub fn credibility_changes(&self) -> impl ExactSizeIterator<Item = &CredibilityChange> {
         self.credibility_history.iter().map(|entry| &entry.receipt)
+    }
+
+    /// What each helper earned, and how much of it the caps let count. An activated campaign
+    /// leaves only capped weights in the policy, so its own record says what was cut off.
+    pub fn influence(&self) -> Result<Influence, Error> {
+        match self.active_credibility() {
+            Some(active) => Ok(active.influence().clone()),
+            None => Influence::new(&self.congress.members, self.congress.caps),
+        }
     }
 
     /// Historical qualification DATA remains inspectable after invalidation.

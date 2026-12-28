@@ -1,5 +1,5 @@
 use super::super::super::super::credibility::{CredibilityEvent, andon::tests as f};
-use super::super::super::super::{BaseEvent, Event, journal};
+use super::super::super::super::{BaseEvent, Event, Machine, journal};
 use super::super::super::{FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements};
 use super::*;
 use crate::Error;
@@ -242,6 +242,54 @@ fn invalid_quantum_stale_predecessor_and_incomplete_finish_do_no_extra_work() {
         Err(JournalError::Contract(Error::Incomplete))
     ));
     assert_eq!(root.bytes(), before);
+}
+
+#[test]
+fn a_label_that_is_cut_out_of_the_stored_history_is_refused() {
+    let root = f::Directory::new();
+    let p = f::profile();
+    let host = seeded(&root, p.clone());
+    let expected = requirements(&host, &p);
+    let anchor = host.history_anchor().unwrap();
+    let original = root.bytes();
+    let is_benign = |event: &Event| {
+        matches!(event, Event::Credibility(CredibilityEvent::Assess(_, label))
+            if label.truth == GroundTruth::Benign)
+    };
+    let mut without = host.events.clone();
+    without.retain(|event| !is_benign(event));
+    // As many events as before, so that no count gives it away.
+    without.push(Event::Core(BaseEvent::Time(ElapsedTick(2))));
+    assert_eq!(without.len(), host.events.len());
+    // What is left replays, and the false stop is gone from the numbers.
+    let false_stops = |events: &[Event]| {
+        let machine = Machine::replay(&p, events).unwrap();
+        let report = machine.broker.credibility_report().unwrap();
+        report.lifetime_false_stops
+    };
+    assert_eq!((false_stops(&host.events), false_stops(&without)), (1, 0));
+    let identity = host.store.identity();
+    assert_eq!(anchor.check(&p, identity, &host.events), Ok(()));
+    assert_eq!(anchor.check(&p, identity, &without), Err(Error::Binding));
+    let forged = journal::encode(&p, identity, &without).unwrap();
+    drop(host);
+    let open = || {
+        FileOversight::open_andon_guarded(
+            root.store(),
+            p.clone(),
+            &expected,
+            &f::protocol(),
+            &anchor,
+        )
+    };
+    std::fs::write(root.store().join(storage::CANONICAL), &forged).unwrap();
+    assert!(matches!(
+        open(),
+        Err(JournalError::Contract(Error::Binding))
+    ));
+    assert_eq!(root.bytes(), forged);
+    std::fs::write(root.store().join(storage::CANONICAL), &original).unwrap();
+    assert!(open().is_ok());
 }
 
 #[test]

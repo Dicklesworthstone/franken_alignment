@@ -24,6 +24,8 @@ enum Fixture {
     Labelled,
     AdjacentWindows,
     Qualified,
+    /// One family that earned more than its cap.
+    Capped,
 }
 
 struct NativeLedger {
@@ -36,8 +38,17 @@ struct NativeLedger {
 impl NativeLedger {
     fn new(queries: usize, fixture: Fixture) -> Self {
         let storage = evaluated::Directory::new();
-        let (mut host, _reviewer) =
-            FileOversight::create(storage.store(), evaluated::profile()).unwrap();
+        let mut profile = evaluated::profile();
+        if matches!(fixture, Fixture::Capped) {
+            let congress = &mut profile.delivery.congress;
+            congress.caps.per_cohort = 4;
+            congress.minimum_cohorts = 1;
+            for (member, weight) in congress.members.values_mut().zip([9, 3]) {
+                member.cohort = "one".into();
+                member.weight = weight;
+            }
+        }
+        let (mut host, _reviewer) = FileOversight::create(storage.store(), profile).unwrap();
         let evaluator = if !matches!(fixture, Fixture::Absent) {
             let mut protocol = evaluated::protocol();
             protocol.false_stop_budget = 2;
@@ -532,7 +543,8 @@ fn canonical_schema_thresholds_and_counts_cannot_be_changed_into_authority_or_be
     let original = native.response(&query, true);
     accepted(&original, &query);
     for (from, to) in [
-        ("fa.governance-ledger/1", "fa.governance-ledger/2"),
+        ("fa.governance-ledger/2", "fa.governance-ledger/1"),
+        ("fa.governance-ledger/2", "fa.governance-ledger/3"),
         ("\"kind\":\"governance-ledger\"", "\"kind\":\"refused\""),
         ("\"operation\":\"ledger\"", "\"operation\":\"verify\""),
         (
@@ -652,6 +664,75 @@ fn canonical_schema_thresholds_and_counts_cannot_be_changed_into_authority_or_be
         );
     }
     assert_eq!(native.remaining(), 0);
+}
+
+#[test]
+fn influence_that_does_not_follow_from_the_weights_and_the_caps_is_refused() {
+    let query = request();
+    let mut native = NativeLedger::new(1, Fixture::Capped);
+    let original = native.response(&query, true);
+    let influence = ["influence", "value"];
+    let parsed = accepted(&original, &query);
+    let gap = field(ledger(&parsed), &influence);
+    let gap = &field(gap, &["cohorts"]).as_array().unwrap()[0];
+    assert_eq!(field(gap, &["uncounted"]).as_str(), Some("9"));
+    let alpha = r#"{"member":"alpha","cohort":"one","earned":"9","counted":"2"}"#;
+    let beta = r#"{"member":"beta","cohort":"one","earned":"3","counted":"1"}"#;
+    let family = r#"{"cohort":"one","earned":"12","counted":"3","uncounted":"9"}"#;
+    let caps = r#""member_cap":"5","cohort_cap":"4""#;
+    for (from, to) in [
+        // More say, or a smaller gap, than the weights and caps give.
+        (alpha, alpha.replace("\"2\"", "\"4\"")),
+        (alpha, alpha.replace("\"9\"", "\"1\"")),
+        (family, family.replace("\"9\"", "\"0\"")),
+        (family, family.replace("\"3\"", "\"12\"")),
+        (family, family.replace("\"12\"", "\"3\"")),
+        (caps, caps.replace("\"4\"", "\"8\"")),
+        (caps, caps.replace("\"5\"", "\"0\"")),
+        // Another family, no family, another helper, or one helper twice.
+        (beta, beta.replace("one", "two")),
+        (beta, beta.replace("one", "")),
+        (beta, beta.replace("beta", "gamma")),
+        (beta, alpha.to_owned()),
+        // Something left out, added or reordered.
+        (family, String::new()),
+        (family, format!("{family},{family}")),
+        (family, family.replace(",\"uncounted\":\"9\"", "")),
+        (family, family.replace("\"9\"", "9")),
+        (family, family.replace("\"9\"", "\"09\"")),
+        (caps, format!("{caps},\"trusted\":true")),
+    ] {
+        let damaged = original.replacen(from, &to, 1);
+        assert_ne!(damaged, original, "mutation missed {from}");
+        let checked = validate_response(damaged.as_bytes(), &query);
+        assert!(checked.is_err(), "accepted {to}");
+    }
+    // The two helpers, both correct, in the other order.
+    let (as_sent, turned) = (format!("{alpha},{beta}"), format!("{beta},{alpha}"));
+    let turned = original.replacen(&as_sent, &turned, 1);
+    assert_ne!(turned, original);
+    assert!(validate_response(turned.as_bytes(), &query).is_err());
+    // A committee always has weights, so nobody can say that there are none to see.
+    let mut hidden = accepted(
+        &NativeLedger::new(1, Fixture::Absent).response(&query, true),
+        &query,
+    );
+    let mut absent = field(ledger(&hidden), &["credibility"]).clone();
+    let place = ["result", "value", "knowledge", "value", "influence"];
+    assert!(validation::matches(
+        body(&hidden),
+        &query,
+        field(&hidden, &["envelope"])
+    ));
+    for domain in ["committee", ""] {
+        set(&mut absent, &["closed_domain"], Json::String(domain.into()));
+        set(&mut hidden, &place, absent.clone());
+        assert!(!validation::matches(
+            body(&hidden),
+            &query,
+            field(&hidden, &["envelope"])
+        ));
+    }
 }
 
 #[test]
@@ -857,7 +938,7 @@ fn invalid_or_foreign_accounting_emits_nothing_and_blocks_the_next_document() {
             let original = native.response(&query, true);
             accepted(&original, &query);
             let forged = match mutation {
-                "schema" => original.replace("fa.governance-ledger/1", "fa.governance-ledger/2"),
+                "schema" => original.replace("fa.governance-ledger/2", "fa.governance-ledger/1"),
                 "principal" => original.replace("\"principal\":\"2\"", "\"principal\":\"22\""),
                 "branch" => original.replace("\"branch\":\"4\"", "\"branch\":\"44\""),
                 "authority" => original.replace("\"authority\":\"5\"", "\"authority\":\"55\""),

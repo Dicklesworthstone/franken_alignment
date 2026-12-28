@@ -10,6 +10,9 @@ use super::{Event, FileDelivery, JournalError, Machine, Transition};
 use crate::Error;
 pub use crate::action::consequence::gate::containment::session::policy::controller::credibility::{
     CredibilityActivation, CredibilityChange, CredibilityWithdrawal, CredibilityWithdrawalRequest,
+    selection::{
+        HelperRecord, HelperSelection, SelectionKind, SelectionObjection, SelectionRefusal,
+    },
 };
 
 impl CredibilityActivation {
@@ -104,6 +107,16 @@ impl FileDelivery {
             }
             return self.credibility_change(request.operation).cloned();
         }
+        // A change that its evidence does not carry is stored as a refusal, without
+        // the report. Any other error is left to the ordinary path below.
+        let controller = self.machine.broker.controller();
+        if let Ok(Some(refusal)) = controller.selection_refusal(&request) {
+            let error = refusal.error();
+            if !controller.selection_refusals().contains(&refusal) {
+                self.transact(revision, Event::RefuseCredibility(Box::new(refusal)))?;
+            }
+            return Err(error.into());
+        }
         match self.transact(revision, Event::ActivateCredibility(Box::new(request)))? {
             Transition::CredibilityActivated(change) => Ok(change),
             _ => unreachable!("credibility activation transition"),
@@ -135,6 +148,14 @@ impl FileDelivery {
             Transition::CredibilityWithdrawn(change) => Ok(change),
             _ => unreachable!("credibility withdrawal transition"),
         }
+    }
+
+    /// Refused changes of helpers, in the order in which they were asked for.
+    pub fn selection_refusals(&self) -> Result<&[SelectionRefusal], JournalError> {
+        if self.fault.is_some() {
+            return Err(JournalError::Unavailable);
+        }
+        Ok(self.machine.broker.controller().selection_refusals())
     }
 
     /// Historical native receipt, not necessarily the currently active policy.

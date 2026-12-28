@@ -6,6 +6,7 @@ use super::super::{Machine, Transition};
 use crate::Error;
 use crate::action::consequence::delivery::persistent::credibility::{
     CredibilityActivation, CredibilityChange, CredibilityWithdrawal, CredibilityWithdrawalRequest,
+    HelperRecord, SelectionRefusal,
 };
 use crate::action::consequence::oversight::CommitteeContract;
 
@@ -90,6 +91,20 @@ impl FileOversight {
             }
             return self.credibility_change(request.operation).cloned();
         }
+        // A change that its evidence does not carry is stored as a refusal, without
+        // the report. Any other error is left to the ordinary path below.
+        if self.machine.publication_guard
+            && let Ok(Some(refusal)) = self.machine.broker.selection_refusal(&request)
+        {
+            let error = refusal.error();
+            if !self.machine.broker.selection_refusals().contains(&refusal) {
+                self.transact(
+                    revision,
+                    Event::Credibility(CredibilityEvent::RefuseHeldOut(Box::new(refusal))),
+                )?;
+            }
+            return Err(error.into());
+        }
         let operation = request.operation;
         self.transact(
             revision,
@@ -158,6 +173,25 @@ impl FileOversight {
             )?;
             host.credibility_withdrawal(operation).cloned()
         })
+    }
+
+    /// Refused changes of helpers, in the order in which they were asked for.
+    pub fn selection_refusals(&self) -> Result<&[SelectionRefusal], JournalError> {
+        if self.fault.is_some() {
+            return Err(JournalError::Unavailable);
+        }
+        Ok(self.machine.broker.selection_refusals())
+    }
+
+    /// What every campaign said about whoever answered under this name, oldest first.
+    pub fn helper_record<'a>(
+        &'a self,
+        helper: &'a str,
+    ) -> Result<impl Iterator<Item = HelperRecord<'a>> + 'a, JournalError> {
+        if self.fault.is_some() {
+            return Err(JournalError::Unavailable);
+        }
+        Ok(self.machine.broker.helper_record(helper))
     }
 
     /// Historical acknowledged native transition, not a current permit.

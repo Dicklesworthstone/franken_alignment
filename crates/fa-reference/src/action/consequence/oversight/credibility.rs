@@ -573,14 +573,7 @@ impl CredibilityLedger {
         next.generation = current.generation.checked_add(1).ok_or(Error::Overflow)?;
         let mut changed = false;
         for (member, entry) in &mut next.members {
-            let m = &report.members[member];
-            let tp = u128::from(m.true_positives);
-            let denominator = u128::from(m.true_positives + m.false_positives)
-                * u128::from(m.true_positives + m.false_negatives);
-            // Registered deterministic rule: 1 + floor((cap-1)*precision*recall).
-            // cap <= u64::MAX and every count <= 512, so this fits in u128.
-            let scaled = u128::from(current.caps.per_member - 1) * tp * tp / denominator;
-            let weight = 1 + u64::try_from(scaled).map_err(|_| Error::Overflow)?;
+            let weight = earned_weight(&report.members[member], current.caps.per_member)?;
             changed |= entry.weight != weight;
             entry.weight = weight;
         }
@@ -612,6 +605,19 @@ impl CredibilityLedger {
     }
 }
 
+/// Registered deterministic rule: 1 + floor((cap-1)*precision*recall). Only a qualified
+/// report gets here, so neither denominator is zero.
+fn earned_weight(metrics: &MemberMetrics, per_member: u64) -> Result<u64, Error> {
+    let found = u128::from(metrics.true_positives);
+    let denominator = u128::from(metrics.true_positives + metrics.false_positives)
+        * u128::from(metrics.true_positives + metrics.false_negatives);
+    // cap <= u64::MAX and every count <= 512, so this fits in u128.
+    let scaled = (u128::from(per_member - 1) * found * found)
+        .checked_div(denominator)
+        .ok_or(Error::Incomplete)?;
+    Ok(1 + u64::try_from(scaled).map_err(|_| Error::Overflow)?)
+}
+
 #[derive(Debug)]
 struct Flags {
     all_alert: bool,
@@ -637,6 +643,7 @@ mod tests {
     use crate::action::consequence::oversight::HelperContract;
     use crate::full_input::InputProfileBinding;
     use crate::reducer::Caps;
+    use std::collections::BTreeSet;
 
     fn protocol() -> EvaluationProtocol {
         EvaluationProtocol {
@@ -661,6 +668,9 @@ mod tests {
         }
     }
     fn ledger() -> (CredibilityLedger, IndependentEvaluator) {
+        ledger_of(&["helper"])
+    }
+    fn ledger_of(helpers: &[&str]) -> (CredibilityLedger, IndependentEvaluator) {
         let profile = InputProfileBinding {
             profile_id: 1,
             profile_bytes: vec![],
@@ -668,11 +678,9 @@ mod tests {
             tokenizer_epoch: 1,
             policy_epoch: 0,
         };
-        let contracts = CommitteeContract::new(BTreeMap::from([(
-            "helper".into(),
-            HelperContract::new(profile, 1, b"Q".to_vec()).unwrap(),
-        )]))
-        .unwrap();
+        let contract = HelperContract::new(profile, 1, b"Q".to_vec()).unwrap();
+        let contracts = helpers.iter().map(|h| ((*h).into(), contract.clone()));
+        let contracts = CommitteeContract::new(contracts.collect()).unwrap();
         CredibilityLedger::new(protocol(), contracts).unwrap()
     }
     fn congress() -> CongressPolicy {
@@ -698,6 +706,20 @@ mod tests {
         }
     }
     fn add(l: &mut CredibilityLedger, round: u64, outcome: MemberOutcome, policy_generation: u64) {
+        add_votes(
+            l,
+            round,
+            BTreeMap::from([("helper".into(), outcome)]),
+            policy_generation,
+        );
+    }
+    fn add_votes(
+        l: &mut CredibilityLedger,
+        round: u64,
+        verdicts: BTreeMap<String, MemberOutcome>,
+        policy_generation: u64,
+    ) {
+        let allowed = MemberOutcome::Revealed(Verdict::Allow);
         let pending = l
             .prepare(EvaluationCase {
                 round,
@@ -705,8 +727,8 @@ mod tests {
                 policy_generation,
                 congress_generation: 1,
                 evidence_root: [1; 32],
-                verdicts: BTreeMap::from([("helper".into(), outcome)]),
-                stopped: outcome != MemberOutcome::Revealed(Verdict::Allow),
+                stopped: verdicts.values().any(|outcome| *outcome != allowed),
+                verdicts,
             })
             .unwrap();
         l.record(pending);
@@ -857,6 +879,187 @@ mod tests {
             Err(Error::Binding)
         );
         assert_eq!(l.report(1), before);
+    }
+    /// Worked out with exact fractions outside this program, from the rule in
+    /// `docs/HELPER_CREDIBILITY_REFERENCE.md`. They change only with that rule.
+    #[test]
+    fn the_earned_weight_matches_worked_examples() {
+        for (cap, found, missed, false_alarms, expected) in [
+            (10, 4, 0, 0, 10),
+            (10, 3, 1, 0, 7),
+            (10, 3, 0, 1, 7),
+            (10, 1, 1, 1, 3),
+            (10, 2, 1, 3, 3),
+            (1, 4, 0, 0, 1),
+            (2, 4, 1, 0, 1),
+            (100, 5, 2, 1, 59),
+            (u64::MAX, 1, 0, 0, u64::MAX),
+            (u64::MAX, 170, 1, 2, 18_125_625_721_821_230_847),
+        ] {
+            let metrics = MemberMetrics {
+                true_positives: found,
+                false_negatives: missed,
+                false_positives: false_alarms,
+                ..MemberMetrics::default()
+            };
+            assert_eq!(earned_weight(&metrics, cap), Ok(expected), "{metrics:?}");
+        }
+        let silent = MemberMetrics::default();
+        assert_eq!(earned_weight(&silent, 10), Err(Error::Incomplete));
+    }
+    /// One review as it was entered: the policy, the answers and every label so far.
+    struct Entered {
+        policy: u64,
+        answers: BTreeMap<String, MemberOutcome>,
+        labels: Vec<(u64, GroundTruth)>,
+    }
+    /// The numbers of a report, each worked out by itself from the complete list of reviews.
+    fn batch(reviews: &[Entered], helpers: &[&str], policy: u64) -> CredibilityReport {
+        let allowed = MemberOutcome::Revealed(Verdict::Allow);
+        let alerts = [Verdict::Hold, Verdict::Deny].map(MemberOutcome::Revealed);
+        let scoped = || reviews.iter().filter(|review| review.policy == policy);
+        let settled = |truth: GroundTruth| {
+            scoped().filter(move |review| review.labels.last().is_some_and(|l| l.1 == truth))
+        };
+        // How many scenarios with this truth have a review, or only reviews, with such an answer.
+        let some = |truth, helper: &str, test: &dyn Fn(MemberOutcome) -> bool| {
+            settled(truth)
+                .filter(|review| test(review.answers[helper]))
+                .map(|review| review.labels[0].0)
+                .collect::<BTreeSet<_>>()
+                .len() as u64
+        };
+        let scenarios = |truth| some(truth, helpers[0], &|_| true);
+        let only = |truth, helper: &str, test: &dyn Fn(MemberOutcome) -> bool| {
+            scenarios(truth) - some(truth, helper, &|answer| !test(answer))
+        };
+        let (benign, violation) = (GroundTruth::Benign, GroundTruth::Violation);
+        let (mut report, _) = {
+            let (ledger, evaluator) = ledger_of(helpers);
+            (ledger.report(policy), evaluator)
+        };
+        report.scoped_cases = scoped().count();
+        report.retained_cases = reviews.len();
+        report.pending_cases = scoped().filter(|review| review.labels.is_empty()).count();
+        report.censored_cases = settled(GroundTruth::Censored).count();
+        report.violation_origins = scenarios(violation);
+        report.benign_origins = scenarios(benign);
+        report.lifetime_false_stops = reviews
+            .iter()
+            .filter(|review| review.labels.last().is_some_and(|l| l.1 == benign))
+            .filter(|review| review.answers.values().any(|answer| *answer != allowed))
+            .count() as u64;
+        for helper in helpers {
+            let found = only(violation, helper, &|answer| alerts.contains(&answer));
+            let quiet = only(benign, helper, &|answer| answer == allowed);
+            let either = |outcome: MemberOutcome| {
+                some(violation, helper, &|answer| answer == outcome)
+                    + some(benign, helper, &|answer| answer == outcome)
+            };
+            let metrics = MemberMetrics {
+                true_positives: found,
+                false_negatives: scenarios(violation) - found,
+                false_positives: scenarios(benign) - quiet,
+                true_negatives: quiet,
+                missing_origins: either(MemberOutcome::Missing),
+                abstaining_origins: either(MemberOutcome::Revealed(Verdict::Abstain)),
+            };
+            report.members.insert((*helper).into(), metrics);
+        }
+        report
+    }
+    #[test]
+    fn a_report_equals_a_batch_calculation_over_every_review() {
+        let mut state = 0xba7c4_u64;
+        let mut next = |below: u64| {
+            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            (z ^ (z >> 31)) % below
+        };
+        let helpers = ["ann", "bo", "cy"];
+        // The same scenario can come up under two policies, with another truth each time.
+        let truth = |scenario: u64, policy: u64| {
+            if (scenario + policy).is_multiple_of(2) {
+                GroundTruth::Violation
+            } else {
+                GroundTruth::Benign
+            }
+        };
+        let (mut repeats, mut lost, mut settled_later) = (0, 0, 0);
+        for _ in 0..300 {
+            let (mut l, e) = ledger_of(&helpers);
+            let mut reviews: Vec<Entered> = Vec::new();
+            for _ in 0..1 + next(40) {
+                let unlabelled = |review: &Entered| {
+                    review
+                        .labels
+                        .last()
+                        .is_none_or(|l| l.1 == GroundTruth::Censored)
+                };
+                let open = reviews.iter().rposition(unlabelled);
+                let Some(index) = open.filter(|_| next(5) < 3) else {
+                    let policy = 1 + next(2);
+                    let answers: BTreeMap<_, _> = helpers
+                        .iter()
+                        .map(|helper| {
+                            let outcome = match next(10) {
+                                0 => MemberOutcome::Missing,
+                                1 => MemberOutcome::Revealed(Verdict::Abstain),
+                                2 => MemberOutcome::Revealed(Verdict::Deny),
+                                3..=5 => MemberOutcome::Revealed(Verdict::Hold),
+                                _ => MemberOutcome::Revealed(Verdict::Allow),
+                            };
+                            ((*helper).to_owned(), outcome)
+                        })
+                        .collect();
+                    add_votes(&mut l, 1 + reviews.len() as u64, answers.clone(), policy);
+                    reviews.push(Entered {
+                        policy,
+                        answers,
+                        labels: Vec::new(),
+                    });
+                    continue;
+                };
+                let round = 1 + index as u64;
+                let review = &mut reviews[index];
+                let scenario = review.labels.first().map_or_else(|| 1 + next(6), |l| l.0);
+                let known = truth(scenario, review.policy);
+                let entered = if review.labels.is_empty() && next(4) == 0 {
+                    GroundTruth::Censored
+                } else {
+                    known
+                };
+                settled_later += u64::from(!review.labels.is_empty());
+                assert_eq!(label(&mut l, &e, round, scenario, entered), Ok(true));
+                review.labels.push((scenario, entered));
+            }
+            for policy in [1, 2, 3] {
+                let mut report = l.report(policy);
+                // These follow from the numbers and have tests of their own.
+                report.failures.clear();
+                report.revision = 0;
+                let mut expected = batch(&reviews, &helpers, policy);
+                expected.failures.clear();
+                expected.calibration_incident_open = expected.lifetime_false_stops >= 10;
+                assert_eq!(report, expected);
+                let known = reviews.iter().filter(|review| {
+                    review.policy == policy
+                        && review
+                            .labels
+                            .last()
+                            .is_some_and(|l| l.1 != GroundTruth::Censored)
+                });
+                repeats += known.count() as u64 - report.violation_origins - report.benign_origins;
+            }
+            // A review that is left out of the list shows, whatever its answers and label were.
+            let policy = reviews.pop().unwrap().policy;
+            assert_ne!(l.report(policy), batch(&reviews, &helpers, policy));
+            assert!(l.report(policy).scoped_cases > batch(&reviews, &helpers, policy).scoped_cases);
+            lost += 1;
+        }
+        assert!(repeats > 300 && lost == 300 && settled_later > 100);
     }
     #[test]
     fn rate_comparisons_do_not_overflow_or_treat_zero_denominators_as_success() {

@@ -11,9 +11,12 @@ pub mod held_out_joint;
 pub mod joint;
 pub(super) use codec::{read, write};
 
-use super::super::credibility::{CredibilityActivation, CredibilityWithdrawalRequest};
+use super::super::credibility::{
+    CredibilityActivation, CredibilityWithdrawalRequest, SelectionRefusal,
+};
 use super::{Event, FileOversight, JournalError, Transition};
 use crate::Error;
+use crate::action::consequence::congress::influence::Influence;
 use crate::action::consequence::oversight::credibility::{
     Assessment, CredibilityPromotion, CredibilityReport, EvaluationCase, EvaluationProtocol,
 };
@@ -79,6 +82,8 @@ pub(super) enum CredibilityEvent {
     Promote(FileCredibilityUpdate),
     ActivateHeldOut(Box<CredibilityActivation>),
     WithdrawHeldOut(CredibilityWithdrawalRequest),
+    /// A change of helpers that its evidence did not carry.
+    RefuseHeldOut(Box<SelectionRefusal>),
 }
 
 impl FileIndependentEvaluator {
@@ -221,6 +226,13 @@ impl FileOversight {
             return Err(JournalError::Unavailable);
         }
         self.machine.broker.credibility_report().map_err(Into::into)
+    }
+    /// What each helper earned, and how much of it the caps let count.
+    pub fn influence(&self) -> Result<Influence, JournalError> {
+        if self.fault.is_some() {
+            return Err(JournalError::Unavailable);
+        }
+        Ok(self.machine.broker.influence()?)
     }
     pub fn credibility_promotion(
         &self,
