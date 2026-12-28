@@ -112,7 +112,16 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
             let status = obj.get("status").and_then(Json::as_str);
             match (id, status) {
                 (Some(id), Some(status)) => {
-                    packet_statuses.insert(id.to_string(), status.to_string());
+                    if packet_statuses
+                        .insert(id.to_string(), status.to_string())
+                        .is_some()
+                    {
+                        findings.push(Finding {
+                            code: "repeated_roadmap_packet",
+                            subject: id.to_string(),
+                            detail: "roadmap.json lists this packet more than once".to_string(),
+                        });
+                    }
                 }
                 _ => findings.push(Finding {
                     code: "malformed_roadmap_packet",
@@ -183,7 +192,16 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
             });
             continue;
         };
-        statuses.insert(id.to_string(), status.to_string());
+        // Two rows for one task may disagree, and then neither status can be trusted.
+        if let Some(earlier) = statuses.insert(id.to_string(), status.to_string()) {
+            findings.push(Finding {
+                code: "repeated_issue_id",
+                subject: id.to_string(),
+                detail: format!(
+                    "{line_label} repeats this task with status `{status}` after `{earlier}`"
+                ),
+            });
+        }
         if status == "closed"
             && let Some(reason) = issue.get("close_reason").and_then(Json::as_str)
             && !reason.trim().is_empty()
@@ -219,9 +237,18 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
                     // "FA-056 (subset), FA-004". Every one of them is checked.
                     for packet in rest.split(',') {
                         let packet = packet.split('(').next().unwrap_or(packet).trim();
-                        if !packet.is_empty() {
-                            refs.push(packet.to_string());
+                        if packet.is_empty() {
+                            continue;
                         }
+                        if refs.iter().any(|earlier| earlier == packet) {
+                            findings.push(Finding {
+                                code: "repeated_packet_link",
+                                subject: id.to_string(),
+                                detail: format!("issue links roadmap packet `{packet}` twice"),
+                            });
+                            continue;
+                        }
+                        refs.push(packet.to_string());
                     }
                 }
             }
@@ -441,6 +468,70 @@ mod tests {
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.findings[0].code, "unknown_roadmap_packet");
         assert!(report.findings[0].detail.contains("`FA-999`"));
+    }
+
+    #[test]
+    fn nothing_that_is_listed_twice_hides_what_came_before() {
+        let found = |report: &ReadinessReport| {
+            report
+                .findings
+                .iter()
+                .map(|finding| (finding.code, finding.subject.clone()))
+                .collect::<Vec<_>>()
+        };
+        let roadmap = parse(
+            br#"{"packets":[
+                {"id":"FA-003","status":"complete"},
+                {"id":"FA-132","status":"complete"}
+            ]}"#,
+            Limits::default(),
+        )
+        .expect("a roadmap");
+        let linked =
+            |links: &str| format!(r#"{{"id":"bead-1","status":"closed","description":"{links}"}}"#);
+        for once in [
+            "- Roadmap packet: FA-003, FA-132",
+            "- Roadmap packet: FA-132",
+        ] {
+            let report = evaluate(&linked(once), &roadmap);
+            assert!(report.is_clean(), "{:?}", report.findings);
+        }
+        for twice in [
+            "- Roadmap packet: FA-132, FA-132",
+            "- Roadmap packet: FA-132 (subset)\\n- Roadmap packet: FA-132",
+        ] {
+            let report = evaluate(&linked(twice), &roadmap);
+            assert_eq!(
+                found(&report),
+                [("repeated_packet_link", "bead-1".to_string())]
+            );
+        }
+
+        // Read alone, the second row would say that the task is done.
+        let rows = concat!(
+            r#"{"id":"bead-1","status":"open"}"#,
+            "\n",
+            r#"{"id":"bead-1","status":"closed"}"#
+        );
+        let report = evaluate(rows, &roadmap);
+        assert_eq!(
+            found(&report),
+            [("repeated_issue_id", "bead-1".to_string())]
+        );
+        assert!(report.findings[0].detail.contains("line 2"));
+
+        let twice = parse(
+            br#"{"packets":[
+                {"id":"FA-132","status":"pending"},
+                {"id":"FA-132","status":"complete"}
+            ]}"#,
+            Limits::default(),
+        )
+        .expect("a roadmap with one packet twice");
+        assert_eq!(
+            found(&evaluate("", &twice)),
+            [("repeated_roadmap_packet", "FA-132".to_string())]
+        );
     }
 
     #[test]
