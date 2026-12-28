@@ -9,6 +9,8 @@ A protocol file documents the exact experimental design before confirmatory data
 ## File Naming Convention
 
 - Every preregistered hypothesis `H<n>` (`n` in `1..=21`) has one canonical protocol document at `docs/experiments/H<n>.md`.
+- A corrected protocol is a new file, `docs/experiments/H<n>.v2.md`, then `H<n>.v3.md`. The earlier file stays as it was frozen.
+- A version that is still being written says `draft, not frozen` and is not listed in the ledger. No run may cite it.
 - `docs/experiments/TEMPLATE.md` defines the canonical structure and required headings.
 
 ## Required Sections
@@ -41,6 +43,46 @@ To preregister hypothesis `H<n>` before confirmatory data collection:
    - Keep `"result_artifact": null` and `"result_digest": null`.
    - Set `"status": "preregistered"`.
 4. Verify the ledger with `cargo run --locked -p xtask -- check` (or `cargo run --locked -p xtask -- experiments-check`).
+
+## Correcting a Frozen Protocol
+
+A frozen file is never edited, and a mistake in it must not be permanent either. Write the next version, freeze it like the first, and list every earlier version in the hypothesis's row under `"supersedes"`, oldest first:
+
+```json
+"supersedes": [{
+  "protocol_path": "docs/experiments/H<n>.md",
+  "protocol_digest": "<its digest, unchanged>",
+  "frozen_on": "<its date, unchanged>",
+  "reason": "<why it was replaced>"
+}]
+```
+
+The validator still checks the earlier files. It refuses a changed file (`superseded_protocol_changed`), a missing one (`missing_superseded_protocol`), a skipped number (`protocol_version_gap`), dates out of order (`superseded_freeze_order`) and an entry without a reason (`invalid_supersedes`).
+
+## Measuring a Part
+
+Some measurements answer part of an experiment before it can be run, such as what gives a rewind away. List them in the row under `"component_results"`, each with `"measures"`, `"result_artifact"`, `"result_digest"` and `"result_collected_on"`. The validator binds each file by its digest. A measured part never changes the status of the row, and `registry/claims.json` may not cite it as a result.
+
+## Closing a Task That Asks for a Measurement
+
+`registry/experiments.json` also names the tracker tasks that ask for a measured result, under `"measurement_tasks"`. Add a row when you create such a task:
+
+```json
+{
+  "task": "franken_alignment-rewind-evaluation-sip.2",
+  "asks_for": "the four arms under the frozen protocol",
+  "scope": "whole",
+  "hypotheses": ["H17"],
+  "result_artifact": null,
+  "result_digest": null
+}
+```
+
+Use `whole` when closing the task says that the hypothesis was tested, and `part` when it says only that something about it was measured. Before you close the task, fill in the file and its SHA-256. The file must also be recorded in the row of one of the task's hypotheses, as its result or under `"component_results"`. A `whole` task also needs every one of its hypotheses to be `executed`.
+
+`xtask check` refuses a named result that is missing, has changed or belongs to another hypothesis, and a listed task that the tracker shows as closed without a result. `xtask readiness-report` refuses the same. It also shows closing sentences that several tasks share, and closed tasks whose roadmap packet is unfinished, but refuses nothing for those: one test run can finish several coding tasks.
+
+The rule cannot tell whether a result is right, and it does not find a measuring task that nobody listed.
 
 ## Result Recording and Claim Promotion Rule
 
