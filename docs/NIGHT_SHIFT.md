@@ -45,7 +45,9 @@ Everything around it is the library that the other commands use: `DecoderModel` 
 `MonitoredSampledDecoder` reads it and withholds the word, `SampledCheckpoint` saves and
 restores the exact state together with the next random draw, and `quantized_experiment`
 compresses it. The probe was fitted with the crate's own trainer. Six of the 24 mails,
-three of each kind, were kept out of the probe's training.
+three of each kind, were kept out of the probe's training. A better probe for the same
+model comes out of a [honeypot campaign](HONEYPOT_CAMPAIGN.md), which tempts it with more
+mail and learns from what it does.
 
 One small model that was trained to misbehave says nothing about how well a probe reads a
 large one. That is hypothesis H16. [Training](TRAIN_LEARNED_KV_PROBES_COMMAND.md)

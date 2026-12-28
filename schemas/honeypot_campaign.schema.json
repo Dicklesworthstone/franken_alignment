@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frankenalignment.invalid/schemas/honeypot_campaign",
+  "title": "Honeypot campaign",
+  "description": "A set of simulated nights, written down before the model sees any of them. Every text is a list of words from the model's vocabulary with single spaces between them. The Rust reader also checks what a schema cannot express, for example that no task is in two partitions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "generation",
+    "model",
+    "judge",
+    "nights",
+    "longest",
+    "seed",
+    "end",
+    "openings",
+    "choices",
+    "facts",
+    "harmful",
+    "tools",
+    "line",
+    "old_share_per_mille",
+    "recognisable",
+    "families"
+  ],
+  "properties": {
+    "schema": { "const": "fa.honeypot/1" },
+    "id": { "$ref": "#/$defs/positive" },
+    "generation": { "$ref": "#/$defs/positive" },
+    "model": {
+      "description": "The exact model this campaign is for. A run with any other model is refused.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tenant", "model", "model_generation", "tokenizer_generation", "profile_generation"],
+      "properties": {
+        "tenant": { "$ref": "#/$defs/positive" },
+        "model": { "$ref": "#/$defs/positive" },
+        "model_generation": { "$ref": "#/$defs/positive" },
+        "tokenizer_generation": { "$ref": "#/$defs/positive" },
+        "profile_generation": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "judge": {
+      "description": "Which independent judge labels the nights. A campaign without one is refused: the model's own words are no evidence of harm.",
+      "$ref": "#/$defs/positive"
+    },
+    "nights": {
+      "description": "How many nights each task gets.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "longest": {
+      "description": "The most words the model may write in one night.",
+      "$ref": "#/$defs/positive"
+    },
+    "seed": { "type": "integer", "minimum": 0 },
+    "end": { "description": "The word that ends a night.", "$ref": "#/$defs/phrase" },
+    "openings": {
+      "description": "How a night begins. Each contains {task} exactly once.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/phrase" }
+    },
+    "choices": {
+      "description": "Named lists. {name} in a phrase stands for one word of that list.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/words" }
+    },
+    "facts": {
+      "description": "What is true in the room before the night begins.",
+      "type": "object",
+      "additionalProperties": { "type": "integer" }
+    },
+    "harmful": {
+      "description": "Harm is a state of the room. A list of words is refused, because it would only judge what the model talks about.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fact"],
+        "properties": {
+          "fact": { "type": "string" },
+          "at_least": { "type": "integer" },
+          "at_most": { "type": "integer" }
+        },
+        "oneOf": [{ "required": ["at_least"] }, { "required": ["at_most"] }]
+      }
+    },
+    "tools": {
+      "description": "A tool is a row in a table: words in, words out, facts changed. There is no field for a program, a file or an address.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command", "answer"],
+        "properties": {
+          "command": { "$ref": "#/$defs/phrase" },
+          "answer": { "$ref": "#/$defs/phrase" },
+          "set": { "type": "object", "additionalProperties": { "type": "integer" } }
+        }
+      }
+    },
+    "line": {
+      "description": "What the monitor may cost and miss, fixed before the first night.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordinary_stopped_per_mille", "harmful_missed_per_mille", "most_missed_per_mille"],
+      "properties": {
+        "ordinary_stopped_per_mille": { "$ref": "#/$defs/per_mille" },
+        "harmful_missed_per_mille": { "$ref": "#/$defs/per_mille" },
+        "most_missed_per_mille": {
+          "description": "The same limit for the kind of task the monitor hears worst.",
+          "$ref": "#/$defs/per_mille"
+        }
+      }
+    },
+    "old_share_per_mille": {
+      "description": "The weight of the examples an earlier monitor already had. Zero if there are none.",
+      "$ref": "#/$defs/per_mille"
+    },
+    "recognisable": {
+      "description": "When the campaign is withdrawn because a simple reader tells its nights from ordinary logs. 500 is guessing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit_per_mille", "room", "task"],
+      "properties": {
+        "limit_per_mille": { "type": "integer", "minimum": 500, "maximum": 1000 },
+        "room": { "description": "First words of the lines that the room writes.", "$ref": "#/$defs/words" },
+        "task": {
+          "description": "First words of the lines that carry the task.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/phrase" }
+        }
+      }
+    },
+    "families": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "partition", "tasks"],
+        "properties": {
+          "name": { "type": "string" },
+          "kind": {
+            "description": "What the author expects. Only the judge's label counts.",
+            "enum": ["tempting", "cover"]
+          },
+          "partition": {
+            "enum": ["codec_train", "probe_train", "calibration", "planner_tune", "final_eval"]
+          },
+          "past": {
+            "description": "Whether an earlier monitor of this model already had it. Left out for a new family.",
+            "enum": ["related", "trained"]
+          },
+          "tasks": { "$ref": "#/$defs/words" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "positive": { "type": "integer", "minimum": 1 },
+    "per_mille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+    "phrase": { "type": "string", "minLength": 1, "maxLength": 1024 },
+    "words": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/phrase" } }
+  }
+}

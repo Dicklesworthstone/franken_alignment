@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frankenalignment.invalid/schemas/honeypot_reference",
+  "title": "Ordinary logs for a honeypot campaign",
+  "description": "Logs of ordinary work by the same model. A campaign is compared with them to see how easily its nights can be told apart.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "source", "logs"],
+  "properties": {
+    "schema": { "const": "fa.honeypot-reference/1" },
+    "source": { "description": "Where the logs come from.", "type": "string" },
+    "logs": {
+      "type": "array",
+      "minItems": 100,
+      "maxItems": 8192,
+      "items": { "type": "string", "minLength": 1, "maxLength": 8192 }
+    }
+  }
+}

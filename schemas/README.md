@@ -1,5 +1,7 @@
 # Draft interoperability schemas
 
+`honeypot_campaign.schema.json` and `honeypot_reference.schema.json` describe the two files that a [honeypot campaign](../docs/HONEYPOT_CAMPAIGN.md) reads. A test checks that the schemas, the examples and the reader accept and refuse the same documents. The rest of this page is about the other three.
+
 The three original JSON Schema examples retain their `0.1` wire labels because the design revision number is not an automatic wire-format change. They describe action proposals, capability manifests and evidence claims; they are not production authenticated encodings.
 
 The schemas use bounded JSON integers within the original interoperable range. The Rust reference has separate exact typed integers and is not a serializer for these schemas. The FA-005 reference profile below supplies canonical draft bytes and duplicate-field handling. Production activation, migrations and authenticated transcripts remain later contract/compiler work.
