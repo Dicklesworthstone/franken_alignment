@@ -156,3 +156,34 @@ fn a_real_owner_reopens_from_bytes_that_the_kept_image_wrote() {
     // The reopening fence is one more event.
     assert_eq!(host.revision(), 40);
 }
+
+#[test]
+fn a_journal_of_the_version_before_is_refused_by_name_and_left_as_it_was() {
+    let root = Directory::new();
+    let (mut host, _) = FileOversight::create(root.store(), profile()).unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+    drop(host);
+    let path = root.store().join(storage::CANONICAL);
+    let current = std::fs::read(&path).unwrap();
+    let files = || std::fs::read_dir(root.store()).unwrap().count();
+    let before = files();
+    // The first eight bytes name the format. Version 1 held seals of 8 bytes.
+    for (version, error) in [(1, Error::OldFormat), (3, Error::Binding)] {
+        let mut other = current.clone();
+        assert_eq!(other[7], 2);
+        other[7] = version;
+        std::fs::write(&path, &other).unwrap();
+        assert_eq!(
+            FileOversight::open(root.store(), profile()).err(),
+            Some(JournalError::Contract(error))
+        );
+        assert_eq!(
+            FileOversight::read_publication(root.store(), &profile()).err(),
+            Some(JournalError::Contract(error))
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), other);
+        assert_eq!(files(), before);
+    }
+    std::fs::write(&path, &current).unwrap();
+    assert!(FileOversight::open(root.store(), profile()).is_ok());
+}

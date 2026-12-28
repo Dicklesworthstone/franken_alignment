@@ -40,7 +40,7 @@ fn ask(host: &mut FileOversight, pool: &mut FileHelperPool, client: &mut HelperC
     panic!("the question did not arrive");
 }
 fn answer(client: &mut HelperClient<UnixStream>) {
-    client.respond(Verdict::Allow, b"salt").unwrap();
+    client.respond(Verdict::Allow, b"a salt for tests").unwrap();
     for _ in 0..32 {
         if client.phase() == ClientPhase::AwaitingReveal {
             return;

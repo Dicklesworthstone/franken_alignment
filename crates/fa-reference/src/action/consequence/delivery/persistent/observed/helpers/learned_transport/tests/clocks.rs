@@ -111,7 +111,7 @@ fn current_time_before_first_request_controls_disclosure_not_the_old_preflight_t
         if tick == 9 {
             let mut bytes = [0; 5];
             assert_eq!(worker.read(&mut bytes).unwrap(), 5);
-            assert_eq!(&bytes, b"FAHW1");
+            assert_eq!(&bytes, b"FAHW2");
         } else {
             empty_read(worker, false);
             assert!(!run.worker_statuses()["alpha"].committed);
@@ -285,7 +285,7 @@ fn clock_unwind_after_actual_io_closes_active_and_future_peers_without_retry() {
     for (key, worker) in &mut workers {
         let bytes = drained(worker);
         if key == &(101, "alpha".to_owned()) {
-            assert!(bytes.starts_with(b"FAHW1"));
+            assert!(bytes.starts_with(b"FAHW2"));
         } else {
             assert!(bytes.is_empty());
         }
@@ -298,7 +298,8 @@ fn clock_unwind_after_actual_io_closes_active_and_future_peers_without_retry() {
     assert_eq!(run.records(), &before);
     assert!(run.history().is_empty());
     assert_eq!(
-        host.commit_review(host.revision(), 101, "alpha", 0).err(),
+        host.commit_review(host.revision(), 101, "alpha", [0; 32])
+            .err(),
         Some(Error::WrongState.into())
     );
     assert_eq!(host.inspect().executions, 0);

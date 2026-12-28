@@ -224,7 +224,7 @@ fn reviewed(host: &mut FileOversight, id: u64) -> (FrozenAction, CommitteeInput)
     )
     .unwrap();
     for name in ["a", "b"] {
-        let digest = commitment(round, name, &root, Verdict::Allow, b"salt").unwrap();
+        let digest = commitment(round, name, &root, Verdict::Allow, b"a salt for tests").unwrap();
         host.commit_review(host.revision(), round, name, digest)
             .unwrap();
     }
@@ -235,7 +235,7 @@ fn reviewed(host: &mut FileOversight, id: u64) -> (FrozenAction, CommitteeInput)
             round,
             name,
             Verdict::Allow,
-            b"salt".to_vec(),
+            b"a salt for tests".to_vec(),
         )
         .unwrap();
     }

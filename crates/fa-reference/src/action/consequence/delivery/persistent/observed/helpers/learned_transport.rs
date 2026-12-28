@@ -51,7 +51,7 @@ struct Active {
 /// Complete peer custody freezes before the first durable Begin. Each round
 /// receives its own exact current input; future peers receive no earlier view.
 /// The supervisor still owns peer authentication, isolation and child reaping.
-/// Original FNV comparison commitments are not cryptographic authentication.
+/// The SHA-256 seals keep the votes as sealed; they do not authenticate a peer.
 ///
 /// Every acknowledged finish is retained, including original application Err.
 /// A failure closes active and future sockets. Dropping a driver never resumes

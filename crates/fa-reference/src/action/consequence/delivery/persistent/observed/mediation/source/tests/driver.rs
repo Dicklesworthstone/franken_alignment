@@ -126,7 +126,7 @@ impl Session {
                     assert!(report.topology.is_empty());
                     client.step().unwrap();
                     if client.phase() == ClientPhase::NeedsInference {
-                        client.respond(Verdict::Allow, b"salt").unwrap();
+                        client.respond(Verdict::Allow, b"a salt for tests").unwrap();
                     }
                 }
                 other => panic!("original socket review: {other:?}"),

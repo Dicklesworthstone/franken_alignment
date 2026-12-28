@@ -174,7 +174,7 @@ fn actual_uncertainty_refines_then_computed_votes_enable_both_durable_keys_and_o
     );
     assert!(
         recovered
-            .commit_review(recovered.revision(), 101, "alpha", 0)
+            .commit_review(recovered.revision(), 101, "alpha", [0; 32])
             .is_err()
     );
 }
@@ -381,7 +381,7 @@ fn every_leased_round_refuses_manual_votes_even_after_driver_cancellation_or_los
         }
         for round in 101..106 {
             assert_eq!(
-                host.commit_review(host.revision(), round, "alpha", 0),
+                host.commit_review(host.revision(), round, "alpha", [0; 32]),
                 Err(Error::WrongState.into())
             );
             assert_eq!(
@@ -401,7 +401,7 @@ fn every_leased_round_refuses_manual_votes_even_after_driver_cancellation_or_los
     }
     drop(run);
     assert_eq!(
-        host.commit_review(host.revision(), 101, "alpha", 0),
+        host.commit_review(host.revision(), 101, "alpha", [0; 32]),
         Err(Error::WrongState.into())
     );
     assert!(
@@ -413,7 +413,7 @@ fn every_leased_round_refuses_manual_votes_even_after_driver_cancellation_or_los
         FileOversight::open_with_learned_generation(root.store(), profile(), &config).unwrap();
     assert!(
         recovered
-            .commit_review(recovered.revision(), 101, "alpha", 0)
+            .commit_review(recovered.revision(), 101, "alpha", [0; 32])
             .is_err()
     );
     assert_eq!(recovered.inspect().executions, 0);
@@ -501,7 +501,7 @@ fn an_unacknowledged_commitment_retains_numerical_work_but_exposes_no_finished_r
         assert_eq!(recovered.inspect().executions, 0);
         assert!(
             recovered
-                .commit_review(recovered.revision(), 101, "alpha", 0)
+                .commit_review(recovered.revision(), 101, "alpha", [0; 32])
                 .is_err()
         );
     }

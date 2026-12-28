@@ -205,14 +205,20 @@ fn case(h: &mut FileOversight, id: u64, a: Verdict, b: Verdict) {
             h.revision(),
             round,
             name,
-            commitment(round, name, &[9; 32], verdict, b"s").unwrap(),
+            commitment(round, name, &[9; 32], verdict, b"a salt for tests").unwrap(),
         )
         .unwrap();
     }
     h.open_reveals(h.revision(), round).unwrap();
     for (name, verdict) in [("a", a), ("b", b)] {
-        h.reveal_review(h.revision(), round, name, verdict, b"s".to_vec())
-            .unwrap();
+        h.reveal_review(
+            h.revision(),
+            round,
+            name,
+            verdict,
+            b"a salt for tests".to_vec(),
+        )
+        .unwrap();
     }
     h.finish_review(h.revision(), round, Some(&inputs), snapshot)
         .unwrap()

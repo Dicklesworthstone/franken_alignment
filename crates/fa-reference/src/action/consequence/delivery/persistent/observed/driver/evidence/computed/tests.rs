@@ -334,7 +334,7 @@ fn computed_loop_cancellation_retains_work_and_never_reads_another_provider() {
     let mut host = h.driver.supervisor_mut().host_mut().unwrap();
     let revision = host.revision();
     assert_eq!(
-        host.commit_review(revision, 101, "alpha", 0),
+        host.commit_review(revision, 101, "alpha", [0; 32]),
         Err(Error::WrongState.into())
     );
 }

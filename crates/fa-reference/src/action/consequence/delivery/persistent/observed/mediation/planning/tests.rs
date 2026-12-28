@@ -341,7 +341,14 @@ fn prepare(host: &mut FileOversight, reviewer: &FileHumanReviewer, attempt: u64)
         host.revision(),
         round,
         "reviewer",
-        commitment(round, "reviewer", &[9; 32], Verdict::Allow, b"salt").unwrap(),
+        commitment(
+            round,
+            "reviewer",
+            &[9; 32],
+            Verdict::Allow,
+            b"a salt for tests",
+        )
+        .unwrap(),
     )
     .unwrap();
     host.open_reveals(host.revision(), round).unwrap();
@@ -350,7 +357,7 @@ fn prepare(host: &mut FileOversight, reviewer: &FileHumanReviewer, attempt: u64)
         round,
         "reviewer",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(host.revision(), round, Some(&inputs), snapshot())

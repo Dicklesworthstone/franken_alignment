@@ -396,7 +396,8 @@ fn stale_foreign_and_cancelled_calls_do_not_mutate_or_release_sockets_early() {
     );
     for round in 101..106 {
         assert_eq!(
-            host.commit_review(host.revision(), round, "alpha", 0).err(),
+            host.commit_review(host.revision(), round, "alpha", [0; 32])
+                .err(),
             Some(Error::WrongState.into())
         );
         assert_eq!(
@@ -630,7 +631,8 @@ fn poll_exhaustion_and_drop_close_future_peers_without_refunding_or_manual_takeo
             }
         }
         assert_eq!(
-            host.commit_review(host.revision(), 105, "alpha", 0).err(),
+            host.commit_review(host.revision(), 105, "alpha", [0; 32])
+                .err(),
             Some(Error::WrongState.into())
         );
         assert_eq!(host.inspect().control.ledger.available, 100);

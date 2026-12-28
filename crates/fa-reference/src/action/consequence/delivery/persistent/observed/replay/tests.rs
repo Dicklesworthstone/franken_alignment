@@ -204,7 +204,7 @@ fn prepared(
     )
     .unwrap();
     let anchor = host.review_anchor(101).unwrap();
-    let digest = commitment(101, "judge", &[9; 32], Verdict::Allow, b"salt").unwrap();
+    let digest = commitment(101, "judge", &[9; 32], Verdict::Allow, b"a salt for tests").unwrap();
     host.commit_review(host.revision(), 101, "judge", digest)
         .unwrap();
     host.open_reveals(host.revision(), 101).unwrap();
@@ -213,7 +213,7 @@ fn prepared(
         101,
         "judge",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     (host, reviewer, inputs, anchor)

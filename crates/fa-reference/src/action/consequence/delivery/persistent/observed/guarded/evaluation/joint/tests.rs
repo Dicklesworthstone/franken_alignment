@@ -278,12 +278,18 @@ fn review(host: &mut FileOversight, id: u64, verdict: Verdict) -> (FrozenAction,
         host.revision(),
         id + 100,
         "a",
-        commitment(id + 100, "a", &[id as u8; 32], verdict, b"salt").unwrap(),
+        commitment(id + 100, "a", &[id as u8; 32], verdict, b"a salt for tests").unwrap(),
     )
     .unwrap();
     host.open_reveals(host.revision(), id + 100).unwrap();
-    host.reveal_review(host.revision(), id + 100, "a", verdict, b"salt".to_vec())
-        .unwrap();
+    host.reveal_review(
+        host.revision(),
+        id + 100,
+        "a",
+        verdict,
+        b"a salt for tests".to_vec(),
+    )
+    .unwrap();
     host.finish_review(host.revision(), id + 100, Some(&inputs), snapshot())
         .unwrap()
         .unwrap();

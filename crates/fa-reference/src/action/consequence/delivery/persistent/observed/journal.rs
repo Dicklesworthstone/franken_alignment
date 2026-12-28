@@ -30,7 +30,9 @@ use crate::{Error, Snapshot};
 use std::cell::RefCell;
 use std::path::Path;
 
-const DOMAIN: &[u8; 8] = b"FAOVR\0\0\x01";
+/// Version 1 stored a judge's sealed vote as an 8-byte checksum.
+const DOMAIN: &[u8; 8] = b"FAOVR\0\0\x02";
+const OLD_DOMAIN: &[u8; 8] = b"FAOVR\0\0\x01";
 const MAX_CONFIG_BYTES: usize = 2 * 1024 * 1024;
 
 #[cfg(test)]
@@ -291,7 +293,11 @@ pub(super) fn decode(
         return Err(Error::Limit);
     }
     let mut r = Reader::new(bytes);
-    if r.take(DOMAIN.len())? != DOMAIN {
+    let domain = r.take(DOMAIN.len())?;
+    if domain == OLD_DOMAIN {
+        return Err(Error::OldFormat);
+    }
+    if domain != DOMAIN {
         return Err(Error::Binding);
     }
     r.bootstrap(&p.delivery, path)?;
@@ -377,7 +383,7 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
             w.u8(4)?;
             w.u64(*round)?;
             views::write_name(w, member)?;
-            w.u64(*digest)?;
+            w.raw(digest)?;
         }
         Event::OpenReveals(round) => {
             w.u8(5)?;
@@ -591,7 +597,11 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
             },
             r.snapshot()?,
         ),
-        4 => Event::Commit(r.u64()?, views::read_name(r)?, r.u64()?),
+        4 => Event::Commit(
+            r.u64()?,
+            views::read_name(r)?,
+            r.take(32)?.try_into().map_err(|_| Error::Incomplete)?,
+        ),
         5 => Event::OpenReveals(r.u64()?),
         6 => {
             let round = r.u64()?;

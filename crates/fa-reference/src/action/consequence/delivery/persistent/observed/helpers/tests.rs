@@ -275,7 +275,7 @@ fn queue_commit(
         pool.pump(host, ElapsedTick(1)).unwrap();
         client.step().unwrap();
         if client.phase() == ClientPhase::NeedsInference {
-            client.respond(Verdict::Allow, b"salt").unwrap();
+            client.respond(Verdict::Allow, b"a salt for tests").unwrap();
         }
         if client.phase() == ClientPhase::SendingCommitment {
             client.step().unwrap();
@@ -348,7 +348,7 @@ fn commitment_storage_failure_never_opens_the_reveal_channel_even_after_visible_
         assert_eq!(recovered.inspect().executions, 0);
         assert!(
             recovered
-                .commit_review(recovered.revision(), 101, "reviewer", 0)
+                .commit_review(recovered.revision(), 101, "reviewer", [0; 32])
                 .is_err()
         );
     }
@@ -451,7 +451,7 @@ fn clock_panics_close_the_durable_pool_at_every_socket_boundary() {
             Some(Error::WrongState.into())
         );
         assert!(
-            host.commit_review(host.revision(), 101, "reviewer", 0)
+            host.commit_review(host.revision(), 101, "reviewer", [0; 32])
                 .is_err()
         );
         assert!(
@@ -505,7 +505,7 @@ fn clock_panic_after_reading_a_commitment_preserves_io_but_never_opens_reveals()
     assert_eq!(recovered.inspect().executions, 0);
     assert!(
         recovered
-            .commit_review(recovered.revision(), 101, "reviewer", 0)
+            .commit_review(recovered.revision(), 101, "reviewer", [0; 32])
             .is_err()
     );
 }

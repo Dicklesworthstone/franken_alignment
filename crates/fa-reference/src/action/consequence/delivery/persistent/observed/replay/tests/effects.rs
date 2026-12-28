@@ -27,7 +27,14 @@ fn begin(host: &mut FileOversight, attempt: u64, round: u64, input: &CommitteeIn
         snapshot(),
     )
     .unwrap();
-    let digest = commitment(round, "judge", &[9; 32], Verdict::Allow, b"salt").unwrap();
+    let digest = commitment(
+        round,
+        "judge",
+        &[9; 32],
+        Verdict::Allow,
+        b"a salt for tests",
+    )
+    .unwrap();
     host.commit_review(host.revision(), round, "judge", digest)
         .unwrap();
     host.open_reveals(host.revision(), round).unwrap();
@@ -36,7 +43,7 @@ fn begin(host: &mut FileOversight, attempt: u64, round: u64, input: &CommitteeIn
         round,
         "judge",
         Verdict::Allow,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     assert_eq!(input.action(), host.machine.actions.get(&attempt).unwrap());

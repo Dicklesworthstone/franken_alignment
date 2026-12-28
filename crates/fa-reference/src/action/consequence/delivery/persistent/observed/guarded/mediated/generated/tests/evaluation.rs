@@ -391,7 +391,14 @@ fn delayed_benign_label_of_actual_native_hold_survives_recovery_without_restorin
         captured.snapshot().clone(),
     )
     .unwrap();
-    let digest = commitment(100, "reviewer", &[9; 32], Verdict::Hold, b"salt").unwrap();
+    let digest = commitment(
+        100,
+        "reviewer",
+        &[9; 32],
+        Verdict::Hold,
+        b"a salt for tests",
+    )
+    .unwrap();
     host.commit_review(host.revision(), 100, "reviewer", digest)
         .unwrap();
     host.open_reveals(host.revision(), 100).unwrap();
@@ -400,7 +407,7 @@ fn delayed_benign_label_of_actual_native_hold_survives_recovery_without_restorin
         100,
         "reviewer",
         Verdict::Hold,
-        b"salt".to_vec(),
+        b"a salt for tests".to_vec(),
     )
     .unwrap();
     host.finish_review(

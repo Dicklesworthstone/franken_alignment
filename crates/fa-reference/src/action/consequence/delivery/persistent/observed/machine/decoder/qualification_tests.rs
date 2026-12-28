@@ -146,7 +146,7 @@ fn seeded(root: &Directory) -> FileOversight {
                 host.revision(),
                 round,
                 member,
-                commitment(round, member, &root, Verdict::Allow, b"salt").unwrap(),
+                commitment(round, member, &root, Verdict::Allow, b"a salt for tests").unwrap(),
             )
             .unwrap();
         }
@@ -157,7 +157,7 @@ fn seeded(root: &Directory) -> FileOversight {
                 round,
                 member,
                 Verdict::Allow,
-                b"salt".to_vec(),
+                b"a salt for tests".to_vec(),
             )
             .unwrap();
         }
