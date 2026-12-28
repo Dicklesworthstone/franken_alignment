@@ -56,6 +56,40 @@ the seeds, so the same command always prints the same.
 The program fails if the attack does not work without caps. A hunt that never finds anything would
 say nothing about the limits.
 
+## What it found
+
+One run on 2026-12-28 with the committees 1 to 500
+([the complete output](../artifacts/experiments/2026-12-28-helper-hunting.json)). All numbers are
+percentages. The brackets hold 95% intervals from drawing the committees again. The attacker in the table
+sees only decisions, and the last three columns are about it.
+
+| Committee | No trick gets through | Random trick | Aimed trick | Attacker names a heaviest helper | Luck would |
+|---|---|---|---|---|---|
+| no caps | 8.8 | 25.8 | 35.9 [34.2, 37.6] | 57.6 | 24.7 |
+| caps 8/12 | 9.0 | 25.9 | 32.1 [30.6, 33.6] | 46.6 | 29.1 |
+| caps 5/8 | 10.0 | 27.5 | 32.0 [30.8, 33.3] | 70.0 | 62.2 |
+| caps 3/5 | 11.1 | 29.6 | 33.3 [32.1, 34.5] | 94.8 | 94.2 |
+| equal weights | 11.1 | 29.7 | 33.4 [32.2, 34.6] | 100.0 | 100.0 |
+| no caps, rotated | 8.5 | 19.8 | 29.1 [27.5, 30.7] | 47.0 | 24.7 |
+| caps 8/12, rotated | 8.9 | 20.2 | 27.8 [26.5, 29.2] | 41.4 | 29.1 |
+
+- **The attack works without caps.** The attacker names a heaviest helper more than twice as often as by
+  luck, and aiming at it gets four times as many harmful actions through as no trick at all.
+- **Moderate caps help, and very tight ones do not.** With equal weights nobody stands out, but the
+  committee no longer listens to its better helpers more than to the others. More gets through without
+  any trick, and the aimed trick works no worse than under the caps 8/12.
+- **Any trick is bad, even one for a random helper.** No cap helped against that.
+- **An exchange of helpers did more than any cap.** A part of that is built in: here the new helpers never
+  fall for the old tricks.
+- **Scores help the attacker a little.** With them it names a heaviest helper 65.4 [61.2, 69.6]% of the
+  time, without them 57.6 [53.2, 62.0]%. Seeing who answered last made no clear
+  difference (59.4 [55.0, 63.8]%).
+
+The tightening rule began at 8/12 and stopped after four cuts, at 4/6. There the attacker named a
+heaviest helper 4.4 [2.9, 5.8] points oftener than by luck, and a heaviest family
+7.1 [4.9, 9.2] points oftener, so ten points more could be ruled out for both. The attack did not become
+weaker by that: the aimed trick got through 31.9 [30.5, 33.3]% of the time before the cuts and 33.1 [31.9, 34.4]% after them.
+
 ## What it does not show
 
 The helpers are random numbers and err independently of each other. Real helpers share blind spots, and

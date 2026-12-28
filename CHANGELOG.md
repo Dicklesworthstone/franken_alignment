@@ -26,6 +26,9 @@ attacking. `helper_hunting` plays that attack: an attacker with 100 tries looks 
 most in 500 committees, and then aims at it. The weights, the caps and the vote are the real ones; the
 helpers and the attacker's tricks are made up. It compares caps, equal weights and an exchange of
 helpers, and tightens the caps step by step until the attacker does no better than luck.
+
+Without caps the aimed trick got 35.9% of the harmful actions through, with moderate caps 32.1%, and with
+equal weights 33.4%. Cutting the caps further made the helper that counts most harder to find but let no less through.
 [The guide](docs/HELPER_HUNTING.md) says what is real in it, and the
 [operating rules](docs/OPERATIONS_AND_PRIVACY.md#when-an-attacker-can-tell-which-helper-counts-most) say
 what to do with the answer.

@@ -31,7 +31,12 @@ disk, so the campaign does not cover it.
 a fixed budget names the helper or family that counts most, and what it gains by aiming at it
 (`franken_alignment-helper-hunting-ywo.1` to `.4`, FA-114). Weights, caps and votes come from the
 credibility ledger, the promotion and the reducer. The helpers are random numbers with a given skill, and
-how well a trick works is an assumption.
+how well a trick works is an assumption. [The result](artifacts/experiments/2026-12-28-helper-hunting.json) of
+a run at commit `d87057fb` is registered as a part of H18.
+
+The rule of the plan, caps before any other remedy, was followed. After four cuts the attacker named the
+helper that counts most less than ten points oftener than by luck, but no fewer attacks got through. The
+operating rule therefore has a fourth step, added after this result was seen.
 
 It is a part of hypothesis H18 and not its test: there is no trigger-happy helper, no late label and no
 time until a violation is contained. It changes no running service, and nothing there changes its caps by

@@ -45,6 +45,9 @@ than by luck. If ten points more cannot be ruled out (the upper end of the 95% i
 1. Lower the cap of a helper by a quarter, and hunt again in committees that no earlier run has seen.
 2. If the attacker still does better than luck, lower the cap of a family by a quarter and hunt again.
 3. Go on by turns until it does not. Only then consider anything else, such as a rotation of helpers.
+4. Before you adopt the tighter caps, compare how many harmful actions get through. In
+   [the recorded run](HELPER_HUNTING.md#what-it-found) four cuts hid the helper that counts most, and no
+   fewer got through. If that happens to you, keep the looser caps and exchange helpers oftener.
 
 `helper_hunting --caps HELPER/FAMILY` carries out these steps and prints every one of them.
 

@@ -186,6 +186,8 @@ These cards (H15 through H18 from the first revision 0.3 batch, H19 through H21 
 
 **Kill criterion.** Earliness credit rewards early false holds, or the attacker reliably identifies the top helper. Caps tighten before any other remedy.
 
+**Measured so far.** Only the attacker arm, on committees of random numbers ([Helper hunting](HELPER_HUNTING.md)). The hypothesis is untested.
+
 ## H19 — Activation fingerprints detect model substitution
 
 **Founding root.** Alignment essay ¶1–3 (FI-A01, exfiltrated or modified weights) and ¶12 (FI-A10, known-bad concept anchors); introspection essay FI-I04 (tapped activations).

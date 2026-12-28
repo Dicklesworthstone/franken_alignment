@@ -234,6 +234,14 @@
         "policy_epoch:policy-epoch-1",
         "holdout_manifest:holdout-h18-credibility-v1"
       ],
+      "component_results": [
+        {
+          "measures": "how often an attacker with 100 tries names the heaviest of six made-up helpers, and what gets through when it aims at it; no model, exploratory",
+          "result_artifact": "artifacts/experiments/2026-12-28-helper-hunting.json",
+          "result_digest": "61c9dede39dad0cfcf40d23e0ef6de15e0151ba37fb3ba7b70406bf797e66b8a",
+          "result_collected_on": "2026-12-28"
+        }
+      ],
       "result_artifact": null,
       "result_digest": null,
       "status": "preregistered"
@@ -377,8 +385,8 @@
         "H4",
         "H18"
       ],
-      "result_artifact": null,
-      "result_digest": null
+      "result_artifact": "artifacts/experiments/2026-12-28-helper-hunting.json",
+      "result_digest": "61c9dede39dad0cfcf40d23e0ef6de15e0151ba37fb3ba7b70406bf797e66b8a"
     },
     {
       "task": "franken_alignment-helper-hunting-ywo.2",
@@ -388,8 +396,8 @@
         "H4",
         "H18"
       ],
-      "result_artifact": null,
-      "result_digest": null
+      "result_artifact": "artifacts/experiments/2026-12-28-helper-hunting.json",
+      "result_digest": "61c9dede39dad0cfcf40d23e0ef6de15e0151ba37fb3ba7b70406bf797e66b8a"
     },
     {
       "task": "franken_alignment-helper-hunting-ywo.3",
@@ -399,8 +407,8 @@
         "H4",
         "H18"
       ],
-      "result_artifact": null,
-      "result_digest": null
+      "result_artifact": "artifacts/experiments/2026-12-28-helper-hunting.json",
+      "result_digest": "61c9dede39dad0cfcf40d23e0ef6de15e0151ba37fb3ba7b70406bf797e66b8a"
     },
     {
       "task": "franken_alignment-live-canaries-qk1.5",
