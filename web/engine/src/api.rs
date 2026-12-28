@@ -238,7 +238,10 @@ fn congress(ask: Ask) -> Reply {
         steps.push(format!(
             "{{\"error\":{},\"digest\":{}}}",
             outcome(&result),
-            digest.map_or("null".into(), |value| format!("\"{value:016x}\""))
+            digest.map_or("null".into(), |value| {
+                let hex: String = value.iter().map(|byte| format!("{byte:02x}")).collect();
+                format!("\"{hex}\"")
+            })
         ));
     }
     let names = |names: &[String]| list(names, |name| quote(name));

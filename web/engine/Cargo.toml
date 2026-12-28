@@ -6,7 +6,8 @@ description = "Runs parts of the fa-reference and fa-journal crates on the websi
 publish = false
 
 # A workspace of its own: it is not a member of the reference workspace, its gates or its release. build.ts lays out
-# the two crates beside it from one commit. They have no other dependencies.
+# the two crates beside it from one commit, with the packages from outside that the commit names. Cargo.lock pins them to
+# the versions in the repository's own lockfile.
 [workspace]
 members = ["fa-reference", "fa-journal"]
 

@@ -53,7 +53,9 @@ function layOut(folder: string, commit: string) {
   mkdirSync(folder, { recursive: true });
   run(["tar", "-x", "--strip-components", "1"], folder, {}, git("archive", "--format=tar", commit, "--", ...CRATES.map((name) => `crates/${name}/src`)));
   const member = (name: string, more = "") => `[package]\nname = "${name}"\nversion = "0.0.1"\nedition = "2024"\npublish = false\n\n[lints.rust]\nunsafe_code = "forbid"\n${more}`;
-  put("fa-reference/Cargo.toml", member("fa-reference"));
+  // What the crate takes from outside, as its own manifest in that commit says it.
+  const outside = /^\[dependencies\]\n(?:(?!\[).*\n)*/m.exec(git("show", `${commit}:crates/fa-reference/Cargo.toml`).toString())?.[0] ?? "";
+  put("fa-reference/Cargo.toml", member("fa-reference", `\n${outside}`));
   put("fa-journal/Cargo.toml", member("fa-journal", '\n[dependencies]\nfa-reference = { path = "../fa-reference" }\n'));
   for (const path of ["Cargo.toml", "Cargo.lock", "src"]) cpSync(join(here, path), join(folder, path), { recursive: true });
   // The repository's own transfer rules. By rch's usual ones a folder called coverage stays behind, and one of the
