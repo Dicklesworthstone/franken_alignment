@@ -56,11 +56,14 @@ It rejects malformed JSON, nested fake tags, missing type tags, duplicate keys
 and unrecognized states. It does not check every variant's semantic obligations
 and must never be used as an evidence decoder or authority admission boundary.
 
-The legacy binary `encode_knowledge_verdict_v1` format is unchanged.
+The legacy binary `encode_knowledge_verdict_v1` format is unchanged. It is a short tag
+and not a record: it leaves out most of the basis, and of pending work it keeps only the
+number of frontiers and the cost. Use the JSON form to compare two values.
 
 ## Regression scope
 
-`crates/fa-reference/tests/knowledge_surface_wire.rs` supplies twelve public
-regression functions with permitted and causal-negative cases. Independent source
+`crates/fa-reference/tests/knowledge_surface_wire.rs` supplies public
+regression functions with permitted and causal-negative cases. One of them holds the exact
+text and bytes of every form. Independent source
 review and qualified formatting completed; focused executable verification is
 recorded separately in implementation status when its terminal result is known.

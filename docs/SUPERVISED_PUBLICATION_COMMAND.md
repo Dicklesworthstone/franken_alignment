@@ -103,6 +103,10 @@ non-ASCII bytes and backslashes. The full original manifests, ordered parts,
 profiles, omissions and provenance are also shown. Nothing is summarized or
 silently truncated. A failed display or flush cannot enable a decision.
 
+The first lines say whether a helper voted against the action, which one, and
+whether it voted hold or deny. The vote stands again above the exact input of that
+helper. `Objections: none reported` means that this offer names nobody.
+
 The terminal requires an explicit `APPROVE`, `REJECT` or `REVOKE` line containing
 both the original request ID and this offer's complete session nonce. Blank input,
 EOF, a wrong offer, an oversized line or `yes` sends no decision. The command

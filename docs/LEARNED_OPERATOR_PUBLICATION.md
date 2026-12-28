@@ -535,6 +535,11 @@ The shared host configuration still admits at most 4,096 journal events and
 16 MiB of journal bytes, with the original terminal recovery reserve retained.
 Exhaustion refuses further work; it does not select a cheaper approval route.
 
+The optional `CONFIG.refinement_limits` bounds how much extra evidence the judges
+may ask for during the whole run and keeps the last quarter of the journal free of
+it. Choose it before the store is created; a store with another choice is refused
+([fields and maxima](SIDECAR_CONGRESS.md#one-allowance-for-the-whole-run)).
+
 ## Primary recipe: fa.learned-publication/1
 
 Every listed field and nested grouping is required. Unknown fields and duplicate
@@ -597,11 +602,15 @@ reconstruction products. These values are work allowances, not votes or timing
 measurements.
 
 The policy source's retained-event allowance is a separate lifetime budget,
-with an original ceiling of 1024 events. Each native poll captures one current
-policy observation for the entire roster; generation, human review and
-publication also capture observations. Budget complete prompt lengths, probes
-and protocol work against that history. Increasing `native_review.polls` does
-not enlarge it. Source-history exhaustion remains restrictive.
+with an original ceiling of 1024 events. Each native poll reads the current
+policy once for the entire roster. The reading is recorded if it differs from
+the last recorded one, if a judge hands over a commitment or a verdict, if a
+deadline passed, or if an eighth of the round went by since the last record; a
+poll in which the judges only go on computing records nothing. Generation, human
+review and publication also capture observations. With a checked publication feed
+every poll is recorded, so budget complete prompt lengths, probes and protocol
+work against that history there. Increasing `native_review.polls` does not
+enlarge it. Source-history exhaustion remains restrictive.
 
 ### Asset accounting
 

@@ -52,7 +52,8 @@ inspect `status.eligibility`. A stale/future/mismatched/incomplete observation i
 retained restrictively. `Ok(Err(file_error))` means the read failed after the durable
 withdrawal. An outer JournalError means no candidate installation was acknowledged.
 After a successful read, clock unwind, invalid clock movement, allocation, replay,
-capacity or storage failure leaves the live owner unavailable pending recovery.
+capacity or storage failure leaves the live owner unavailable pending recovery
+(only its [Stop](FILE_RECOVERY_CAPACITY.md#a-closed-owner-keeps-its-stop) may remain).
 
 ## Time, generation and missing-tail rules
 

@@ -239,6 +239,11 @@ it prints the request document instead. See
 | 4 | `fa tail --since <seq-from-situation> --follow` | The ordered journal from the point the situation report was exact. | If the journal has a gap, the situation report says so; do not fill it from memory. |
 | 5 | `fa related fa://<tenant>/handoff/latest` | The last agent's handoff: their situation, open affordances, annotations and rehearsals. | No handoff means you are first; write one when you stop. |
 
+If you can log in to the machine of a live service, also run
+[`supervise_publication perimeter`](PERIMETER_CHECK.md). It says whether the account of
+the AI could change the record, swap a judge or act as the reviewer. While one of these
+is `open` or `unknown`, an approval in the journal proves less than it seems to.
+
 ## Playbooks
 
 Each playbook is a sequence of verbs from [`registry/vocabulary.json`](../registry/vocabulary.json). Steps name the addresses they consume and produce. Every playbook can be rehearsed end to end in a branch before it is run for real.
@@ -444,7 +449,8 @@ publication still requires the original native and human review.
 1. `fa situation --scope run` lists it under unknown effects with its adapter's idempotency contract.
 2. If the adapter is `RemoteIdempotent`: `fa resolve <attempt> --reconcile` re-queries under the same key. If `NonIdempotent`: `fa resolve <attempt> --disposition <ConfirmedNotExecuted|Confirmed>` requires an independently established outcome and the authority to record it. Selecting `IrrecoverablyUnknown` instead records a permanent unresolved liability; it never establishes whether the effect executed.
 3. For a stopped native publication, `fa reconcile-receipts <attempt>` replays the retained original history and asks the original endpoint for its receipt; without one the effect stays Unknown.
-4. Never `propose` the same effect again to "make sure". Unknown and irrecoverably unknown effects retain their conservative charge; retention expiry alone never selects abandonment (plan §25.3).
+4. If the publication is a command and its runner died while it ran, start `fa carry <run>` again. It reports that command as `unknown`, never starts it a second time, and goes on with the next one. The program is [`supervise_publication carry`](COMMAND_RUNNER.md).
+5. Never `propose` the same effect again to "make sure". Unknown and irrecoverably unknown effects retain their conservative charge; retention expiry alone never selects abandonment (plan §25.3).
 
 **Implemented original-receipt reconciliation.** An ordinary live Tower operator
 can select the independent `resolution` grant and use native `next` followed by
@@ -529,8 +535,9 @@ settle an Unknown effect or provide a publication key.
 ### P5. Widening an agent's autonomy
 
 1. `fa ledger fa://…/grade/<principal>/<family>` → the actor's track record and dwell time.
-2. `fa promote <grade> --report <evaluator-report>`; refused without report, dwell or governance authority (FA-INV-036). Demotion needs none of these and happens automatically.
-3. Rehearse first: `fa promote … --branch <b>` shows which recent proposals would have crossed to a cheaper lane.
+2. `fa perimeter <profile>`, today [`supervise_publication perimeter`](PERIMETER_CHECK.md) → whether the actor's account could go round the gate. Don't widen anything while a file is `open` or `unknown`: a good record made beside the gate proves nothing.
+3. `fa promote <grade> --report <evaluator-report>`; refused without report, dwell or governance authority (FA-INV-036). Demotion needs none of these and happens automatically.
+4. Rehearse first: `fa promote … --branch <b>` shows which recent proposals would have crossed to a cheaper lane.
 
 ### P6. Changing policy
 

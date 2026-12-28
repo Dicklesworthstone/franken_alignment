@@ -10,7 +10,7 @@ A process credential check does not approve an action. The client still stops at
 
 ## Bounded admission
 
-`ReviewerPeerAdmission` pins one rule and a nonzero candidate quota no larger than 1,024. It accepts at most one peer. Wrong candidates are closed without consuming a human request or touching the journal; the host can accept another candidate under the same rule and original deadline. After success, later candidate sockets are closed without displacing the accepted socket. Credential and socket-setup failures consume a candidate slot. Exhaustion refuses; it never selects the unchecked transport.
+`ReviewerPeerAdmission` pins one rule and a nonzero candidate quota no larger than 1,024. It accepts at most one peer for one offer. Wrong candidates are closed without consuming a human request or touching the journal; the host can accept another candidate under the same rule and original deadline. After success, later candidate sockets are closed without displacing the accepted socket. A host that withdraws the offer, for example because an operator narrowed the run's authority, drops the connection and calls `release_admitted`. One more peer may then connect under the same rule and from the same quota. Credential and socket-setup failures consume a candidate slot. Exhaustion refuses; it never selects the unchecked transport.
 
 The embedding host owns nonblocking listener scheduling and a deadline. A hostile process can exhaust the candidate quota or listener backlog, causing denial of service, not consent. A new admission gate is an explicit host action, not an automatic retry in this component.
 

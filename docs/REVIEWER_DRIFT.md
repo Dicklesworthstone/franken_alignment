@@ -85,7 +85,9 @@ The command prints one line of JSON (`fa.reviewer-drift/1`). Its `answer` is one
 - `undecided_reviews`: the evaluator looked and could not decide.
 - `unfinished_reviews`: a review was begun and never produced a result. It might
   have been a refusal, so it rules out `no_drift`. Drift found in the reviews that
-  did finish is still reported.
+  did finish is still reported. A review whose judges asked for more evidence is
+  not unfinished once a later review of the same action, on newer evidence, was
+  applied: that later one counts, and the action counts once.
 
 `no_drift` does not say that the reviewers are good. They are only compared with
 themselves, so reviewers who always let attacks through get the same answer. Read

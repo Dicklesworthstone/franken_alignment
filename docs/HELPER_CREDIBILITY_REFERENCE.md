@@ -26,6 +26,14 @@ remain in the complete roster. Fallible preparation occurs before the control
 transition, so evidence-accounting failure cannot leave a partially applied
 review. Refused reviews do not become labelled successful transitions.
 
+A learned sidecar round whose helpers all answered and asked for more evidence
+decides nothing. It stays pending like any other round until a later round on the
+same action is applied, on newer evidence and under the same policy. The helpers
+answer for that later vote: one action is one case, and the round that asked is
+neither open nor a second case. A second round on the same evidence, a decision
+about another action or a changed policy does not release it. If nobody ever
+decides, it keeps blocking promotion. Its transcript stays in the journal.
+
 An evaluation ticket identifies the recorded round, attempt, exact-policy and
 congress generations, evidence root and actual member verdicts. Only the
 separately returned evaluator handle can issue a matching `SealedAssessment`.

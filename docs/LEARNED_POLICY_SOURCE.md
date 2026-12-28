@@ -71,7 +71,9 @@ The native driver's `step_from_policy_file` and the computed-probe driver's
 one private provider. It resolves original learned provenance before acquisition,
 refreshes the existing durable source, then resolves the full original input
 again. Every native/probe review quantum, both captures around automatic
-reservation, and first publication use the same source gates. Query-only
+reservation, and first publication use the same source gates. A native quantum in
+which the judges only go on computing still reads the source, compares it with the
+last recorded observation and, if nothing differs, records nothing. Query-only
 reconciliation does not read the source or require a live learned plan.
 
 An expired lease is not the same as withdrawn learned provenance. The private

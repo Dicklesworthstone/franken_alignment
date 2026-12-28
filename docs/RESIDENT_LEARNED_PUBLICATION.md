@@ -291,8 +291,10 @@ uncertain effects are retained.
 Optional topology uses the original creation and recovery selections above.
 Recovery requires the exact paired v2 source checkpoint. The same source observer
 and cumulative source work survive promotion; initial certification, final fresh
-source checks and paired history/source retention remain required. A policy
-campaign does not create a source certificate or repair missing source evidence.
+source checks and paired history/source retention remain required. A promotion
+withdraws the current certificate, so the next new message pays for one more check
+of the same source before it can be admitted. A policy campaign itself does not
+create a source certificate or repair missing source evidence.
 
 See [the governor protocol](LIVE_POLICY_GOVERNOR.md#govern-a-new-resident-learned-sequence)
 for independent Request, Approve and paid Promote, and

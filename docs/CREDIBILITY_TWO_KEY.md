@@ -55,7 +55,8 @@ policy checks still run at first publication. Historical outcomes take precedenc
 over later evidence loss; only the original endpoint receipt settles a charge.
 
 A valid evidence-loss notification that cannot be recorded closes the live owner,
-including ordinary-capacity refusal. Activation and withdrawal cannot consume the
+including ordinary-capacity refusal; only its
+[Stop](FILE_RECOVERY_CAPACITY.md#a-closed-owner-keeps-its-stop) may remain. Activation and withdrawal cannot consume the
 reserved terminal-recovery tail. Reopening the full-input owner replays its native
 fence and latches any installed offline qualification as stale: a failed loss
 write may have left the older qualification on disk. Merely advancing time or

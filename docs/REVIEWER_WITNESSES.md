@@ -34,7 +34,9 @@ value budget before allocating records/values. Empty or reversed ranges, unknown
 tags, oversized lengths, truncation and trailing bytes refuse. Records are not
 sorted or deduplicated; exact frozen-action equality includes their order.
 Canonical re-encoding rejects a v2 empty-list alias. Old clients reject v2 at its
-header instead of silently reading an action without dependencies. Decision and
+header instead of silently reading an action without dependencies. A
+[third form](FILE_REVIEWER_TRANSPORT.md#the-form-with-objections) adds the helpers'
+objections and keeps this list as it is. Decision and
 receipt frames are unchanged; session uniqueness and original request/reviewer/
 attempt/revision binding remain mandatory.
 

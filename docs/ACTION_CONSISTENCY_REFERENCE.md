@@ -118,6 +118,14 @@ stricter. A terminal stop refuses with `WrongState`, and an installed decoder
 refuses with `Incomplete`, because it binds no generated output to a crossed or
 incomplete forecast. The observed sample is retained in all three cases.
 
+Each observation keeps the forecast that was made and the registered monitor that
+made it, the ticks of the forecast and of the action, and the exact evidence up to and
+including that action with its error budget (`ConsistencyObservation::evidence`).
+Printed, that evidence is one line, for example `evidence 2^3.17, alarm at 2^2.00, 2 of
+512 samples, alarm raised at sample 2`. The numbers in that line are rounded for people;
+the alarm itself is decided on the exact integers. Later actions don't change an earlier
+observation.
+
 ## Lifetime, resource and failure boundaries
 
 Actor checkpoint reset retains the evidence, first crossing, original alpha,

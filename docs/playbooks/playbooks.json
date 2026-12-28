@@ -599,6 +599,27 @@
               "action": "Select the retained history that matches the original cut; never reconcile against a different one."
             }
           ]
+        },
+        {
+          "step": 4,
+          "verb": "carry",
+          "inputs": ["fa://acme/run/current", "fa://acme/profile/command-runner"],
+          "outputs": [
+            {
+              "address": "fa://acme/effect/42",
+              "type": "Knowledge<CommandOutcome>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "OutcomeUnknown",
+              "action": "Look at what the command changed; the runner never starts it again and the charge stays."
+            },
+            {
+              "reason_code": "IntegrityFailure",
+              "action": "Keep the runner's state and the record as they are; a shorter record or a changed result belongs to another history."
+            }
+          ]
         }
       ]
     },
@@ -800,6 +821,23 @@
         },
         {
           "step": 2,
+          "verb": "perimeter",
+          "inputs": ["fa://acme/profile/default"],
+          "outputs": [
+            {
+              "address": "fa://acme/profile/default",
+              "type": "Knowledge<PerimeterReport>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "MissingRequiredObservation",
+              "action": "Keep the current autonomy floor while a file the gate depends on is open or unknown to the actor's account; close it and look again."
+            }
+          ]
+        },
+        {
+          "step": 3,
           "verb": "promote",
           "inputs": ["fa://acme/grade/coder-1", "fa://acme/evidence/evaluator-report-2"],
           "outputs": [

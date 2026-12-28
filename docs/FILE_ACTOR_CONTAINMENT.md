@@ -29,6 +29,18 @@ Current policy, original resource totals and dispatched/unknown/executed effects
 never enter a checkpoint and never rewind. Human-key withdrawal and retirement of
 old helper sessions are committed together with reset in one canonical replacement.
 
+The live service calls this after a refused request if its configuration asks for it
+([guide](COMMAND_RUNNER.md#let-the-model-forget-a-refusal)). `FileDeliverySnapshot.rewinds`
+lists every reset that restored the actor, with the number of executions it went back to and
+the number there had been, so that a reader of the record can follow.
+
+withdraw_and_reset_actor does the same to a request that the judges have approved and that
+was not sent, so that being put back does not tell the actor that it was refused. Its
+operation is the number of that request. Everything above holds except one thing: the
+incident counter stays as it is, so this never suspends the run. For a request that was
+refused, is undecided or was sent it is refused, because otherwise the record could show a
+refusal as if there had been none. `FileDeliverySnapshot.withdrawn` lists these requests.
+
 An exact reset retry is acknowledgment recovery, not another incident. Its receipt
 remains historical after later work, policy changes, suspension or reopening.
 Changed operation fields conflict. Original request identities and cancelled
@@ -45,7 +57,8 @@ State reads and exact retries refuse on a faulted owner, because disk may contai
 an unacknowledged replacement. The existing store remains exclusively owned and
 replay remains memory-only. Recovery requires the original bootstrap and path;
 no clock, authorization, human key or sendable envelope is imported from disk.
-The new outer journal tags 16/17/18 carry only state-update/capture/reset inputs;
+The new outer journal tags 16/17/18 carry only state-update/capture/reset inputs, and tag
+36 the same input as 18 for a request that was taken back without a cause;
 all previous event and bootstrap bytes remain intact. The simpler FileDelivery
 profile does not silently gain these events.
 

@@ -58,7 +58,8 @@ inputs withdrawn and the original reservation/keys intact. A real new acquisitio
 can retry that undispatched attempt; an old cached positive-input fallback cannot.
 
 Once the first concrete read succeeds, installation, clock, capacity, replay or
-storage failure leaves the live owner unavailable. A caller-caught unwind cannot
+storage failure leaves the live owner unavailable, except that it may still
+[stop](FILE_RECOVERY_CAPACITY.md#a-closed-owner-keeps-its-stop). A caller-caught unwind cannot
 revive older producer data or expose the in-memory candidate. Recovery opens the
 original canonical history and withdraws old sendable keys. Never infer success or
 nonexecution from a storage error; a post-rename failure can expose the whole cut.

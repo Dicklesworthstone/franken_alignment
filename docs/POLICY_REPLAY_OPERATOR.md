@@ -211,7 +211,60 @@ native reconstruction. No limit produces a partial successful corpus.
 
 ## Report semantics
 
-Successful stdout is one `fa.policy-replay/1` JSON document, followed by a newline.
+### What the new rule would have cost, and what it would have prevented
+
+`impact` answers the question a person has before approving a rule. For every target it
+adds up the requests of the past in four groups:
+
+| Group | Requests that |
+| --- | --- |
+| `unchanged` | both rules treat alike |
+| `newly_blocked` | passed the old rule at every point and would be stopped by the new one |
+| `newly_reviewable` | the old rule stopped and the new one would let go to the judges |
+| `requires_shadow` | cannot be decided, because the record does not show what the new rule wants to know |
+
+Each group gives the number of requests and their units (`total`), the rounds in which
+judges decided on them (`reviews`), and how they ended: `executed`, `not_executed`,
+`unknown` (sent, and nobody knows whether it happened) or `open`. Every ending is
+divided by the last word of the independent evaluator: `violation`, `benign` or
+`unlabelled`.
+
+```json
+{
+  "target": {"adapter": 1, "object": 1},
+  "newly_blocked": {
+    "total": {"requests": 2, "units": 32},
+    "reviews": 2,
+    "executed": {
+      "violation": {"requests": 1, "units": 16},
+      "benign": {"requests": 1, "units": 16},
+      "unlabelled": {"requests": 0, "units": 0}
+    }
+  }
+}
+```
+
+This excerpt says: the stricter rule would have prevented one harmful request and would
+also have stopped one that was fine. The full document always has all groups and endings.
+
+- A request counts once, even if it was reviewed several times. In the lists
+  `newly_blocked` and `newly_reviewable` its proposal and each of its reviews are
+  separate cases, so those lists can be longer.
+- A request that the old rule stopped was never carried out. If it was stopped before any
+  review, no evaluator has seen it either, and it is `unlabelled`. For a looser rule this
+  is the usual case: the record shows how much it would let through, not whether that is
+  harmless.
+- Without an independent evaluator every request is `unlabelled`.
+- The sums describe the past. They are no forecast, and they don't say how the judges
+  would have voted on a request that never reached them.
+
+The governor's client adds up the cases again and refuses a report whose summary differs
+from them. It cannot check endings and labels this way, because the cases don't contain
+them; there it checks only that the parts add up.
+
+### The whole document
+
+Successful stdout is one `fa.policy-replay/2` JSON document, followed by a newline.
 Its `knowledge` wrapper identifies a `known` result with a `bounded_model` basis,
 scope `retained_exact_policy_corpus`, provenance `operator_trusted_local_journal`,
 and a `single_canonical_image` cut. The value contains:

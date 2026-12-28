@@ -85,12 +85,14 @@ sample or second numerical audit occurs. Missing workers, an empty authorized
 priority list and budget exhaustion remain explicit nonpermitting outcomes.
 
 A refined packet and its provenance marker commit through the same original
-input recorder. Planner state and marker allocations are staged first; failure
-of the broker-wide cumulative input cap cannot consume a residual or make an
-unrecorded richer packet current. Both the marker and handle move to the new
-input revision only after success. A retry of a refused recording meets the
-same recorder refusal, while retrying an already successful refinement with its
-old review is stale. The planner cannot be reopened to reset its spending.
+input recorder. Planner state and marker allocations are staged first; evidence
+that the run cannot afford does not consume a residual or make an unrecorded
+richer packet current. Both the marker and handle move to the new input revision
+only after success. The answer in that case is `BudgetExhausted`, a retry gets it
+again, and the round can still be applied, which holds the action
+([the run's allowance](SIDECAR_CONGRESS.md#one-allowance-for-the-whole-run)).
+Retrying an already successful refinement with its old review is stale. The
+planner cannot be reopened to reset its spending.
 
 New bytes invalidate the old approval basis. Even a completed Allow over the
 coarse packet cannot approve its replacement; a fresh independent congress and

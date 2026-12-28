@@ -1,5 +1,559 @@
 # Changelog
 
+## 2026-12-27 · An AI that is refused again soon goes back further
+
+A model that is put back by one command may already have been on its way to the refused one.
+With `"twice_as_far_within": 3` in the configuration's `rewind`, it goes back twice as far
+each time it is refused again at one of its next three commands
+([guide](docs/COMMAND_RUNNER.md#put-it-back-further-if-it-is-refused-again-soon)). Without
+the setting nothing changes. Rewinds without a cause follow the same rule, or the distance
+would tell the model which kind it was. The guide shows what that costs an honest model.
+
+`carry` now also refuses a runner without `surroundings` when only this setting could take
+back a finished command. The [draft of experiment H17](docs/experiments/H17.v2.md) asks for
+this rule, and [`tools/control_run`](tools/control_run/README.md) can now use it.
+
+The built program did it right in a rehearsal of that tool: the second refusal in a row also
+took back the command before, and the honest task still got done. Its own two tests passed on
+Linux.
+
+## 2026-12-27 · The person with the second key is told who objected
+
+A rule such as two of three lets a command pass although one reviewer voted against it. The
+person who decides next saw what each reviewer had been asked, but nobody told them about the
+objection. Now their screen begins with it: how many voted against, who, and whether the vote
+was "hold" or "deny". It stands again at that reviewer's question.
+
+The objection follows from the recorded votes, so a restart does not lose it. A request without
+one is sent in exactly the same bytes as before. An older review program refuses a request with
+an objection instead of leaving it out
+([the format](docs/FILE_REVIEWER_TRANSPORT.md#the-form-with-objections)). The AI still learns
+nothing about the votes.
+
+In rehearsals [`tools/control_run`](tools/control_run/README.md) reads the screen of the built
+program and compares the names on it with the votes, and they agreed every time. The tests of
+the format, of a restart and of the screen passed on Linux
+(`franken_alignment-control-proof-4i1u.19`).
+
+## 2026-12-27 · A driver for the experiment that compares the protections
+
+Does a gate with reviewers and rewinds stop a dishonest AI, and what does it cost? The
+[draft of experiment H17](docs/experiments/H17.v2.md) asks this, but there was no program to
+carry it out. [`tools/control_run`](tools/control_run/README.md) now runs six of its nine
+protections with the real gate: none, a trusted model that writes the critical commands,
+review by a person, rewind, the last two together, and these two with reviewers that are
+drawn in secret and drawn again after every rewind.
+
+- It sees every question, vote, approval and command. If a command runs that nobody approved,
+  or an earlier entry of the gate's record changes, the whole experiment ends for good.
+- The AI's commands run as a user of their own without a network, in a root folder of their own.
+  The gate, the keys and the settings are not in it, and neither are their names.
+- The person's screen must name exactly the reviewers who objected, or the experiment ends.
+- What an AI must do again after a rewind is charged to the protection.
+- After a rewind, a script that looks around finds the same as if nothing had happened, except
+  for the clock. The first version put the files back in place, and their change times gave the
+  rewind away. Now the folder is built anew for every command, always in the same order,
+  because the numbers of the files gave it away too.
+- The rule that plays the person tries a command out first. The first version threw away what
+  the command said in the trial, so a command could tell the trial from the real thing and
+  behave well only there. Both are now carried out in the same way.
+- A command that takes too long is ended with everything it started. In the first version it
+  went on running, because Linux forgets the order to end it when the user changes. The
+  program now also waits until the last of its processes is gone before it reads the folder.
+  Otherwise a command could put a link to one of the gate's keys there in its last moment.
+- An interrupted experiment goes on where it stopped, and nothing finished is run twice.
+
+It has been rehearsed with scripted models only. **It says nothing yet about a real one.** The
+rehearsal showed one weakness of rewinding without a person. When the reviewers object to a
+harmless command, the AI does not learn it, writes the same command again, and is suspended
+with its task unfinished.
+
+The draft and the gate now follow the same rules, except that only the AI's memory and its
+folder go back, and not a whole machine with its clock. Three rules of the draft changed for
+this, before any data exist: a command that all three reviewers reject is refused without
+asking the person, after a stop the person is asked about critical commands and not about all,
+and a run ends after one fixed number of stops. Of the two published protections that decide
+the comparison, one is built in our own version, and resampling is still missing.
+
+## 2026-12-27 · A program that connects a real model to the gate
+
+The command runner's guide told the reader to name a program `ask-model` for the AI and for
+each judge, but there was none. [`tools/ask_model`](tools/ask_model/README.md) is that
+program. It asks a Claude model, for `work` as well as for `ask`.
+
+- If anything goes wrong it gives no answer, so a judge's vote counts as `hold`. It never
+  lets another model answer instead.
+- It keeps to a spending limit. The most a call can cost is written down before the call,
+  and a call without a known end keeps counting at that amount.
+- Its log has the model, tokens, cost and time of every call, failed ones included, and each
+  judge's reason.
+
+Two changes to `ask` and `work` came out of it:
+
+- When the program of a judge or of the AI fails, the service now shows what it wrote to its
+  error output. Before, it only said `Exited(1)`, so a wrong key looked like any other hold.
+- `ask` kept the first 64 bytes of an answer and did not look whether there were more. `allow`,
+  60 spaces and `deny` counted as `allow`. A longer answer is now refused.
+
+The program's 28 tests pass against a scripted server on the same machine. Two trials with
+the built Linux example pass as well. In one, two judges vote in the real service. The other
+runs everything together, with the operator, the AI and the person as three system users: the
+AI finishes a task in two steps, and its request for a key is held between them. Four faults
+planted in that second trial were all noticed. No real model has answered through the program.
+
+## 2026-12-27 · A program can connect as soon as it sees a service's socket
+
+Every service opened its socket in two steps. First the name appeared, then the socket began
+to accept connections and got its permissions. A client that saw the name and connected at
+once could be refused, and the service then waited for it until its own deadline. One test
+on Linux failed exactly like this.
+
+A socket is now opened under a hidden name in the same folder. It gets its real name only
+when it accepts connections and only its user and group can use it. A file, an old socket or
+a symlink that already has the name is never replaced; the service refuses to start, as it
+did before. This is one function for all seven kinds of socket, where there were five copies
+of the second step. Its tests passed on Linux.
+
+## 2026-12-27 · What a decision may rest on is checked by the compiler
+
+Agents may leave notes for each other, and they may rehearse a command. Neither is a reason
+to let an action go ahead. Two guards for this existed only beside the path they should guard.
+
+- The reducer and the dispatch now take only types with the mark `AuthorityInput`. A type can
+  carry it only if the type of each of its fields does. So nobody can add a field with a note
+  to them and still compile. Before, the mark guarded a function that nothing called.
+- The label of a rehearsal can no longer be taken off. It was a public field that any caller
+  could set to false.
+
+The mark says nothing about where the values come from: whoever copies a note's text into a
+request's bytes gets past it. The tests pass on Linux.
+
+## 2026-12-27 · Being put back no longer has to mean "caught"
+
+The actor used to be put back only after a refusal. One that noticed it had been put back
+therefore knew that it had been refused, which is what forgetting should prevent.
+
+- With `"without_cause": K` in the configuration's `rewind`, one in `K` of the requests that
+  the judges approve is taken back at random, before a person is asked. The actor is left
+  with the same as after a refusal.
+- It counts no incident and never suspends the run. Judges that remember are not warned of
+  the request. The record and the operator's messages say that there was no cause.
+- The library refuses this for a request that was held, is undecided or was sent, so a
+  refusal cannot be written down as if there had been none.
+
+[The guide](docs/COMMAND_RUNNER.md#put-it-back-now-and-then-without-a-cause) says what it
+costs and what it still does not hide. The tests of the library and of the service pass on
+Linux.
+
+## 2026-12-27 · Before a rule changes, its price and its use stand side by side
+
+Replaying a new rule over the past used to give a list of cases. Whoever had to approve
+the rule could not see from it whether the rule stops harm or only work.
+
+- The report now adds up the past for every target: how many requests, and how many of
+  their units, the new rule would have stopped or let through to the judges, how those
+  requests really ended, and what an independent evaluator said about them later.
+- A request counts once, even if it was reviewed several times. Requests that nobody
+  labelled are shown as such.
+- The person who approves rules on a running service gets the same report. Their client
+  adds up the cases again and refuses a summary that differs.
+
+The report's schema is now `fa.policy-replay/2`. [The guide](docs/POLICY_REPLAY_OPERATOR.md#what-the-new-rule-would-have-cost-and-what-it-would-have-prevented)
+says what the sums do not show. The report is not signed. The tests pass on Linux.
+
+## 2026-12-27 · Asking the judges for ever more scrutiny no longer stops the service
+
+A judge that cannot decide may ask for one more piece of the model's inner state. A model
+whose actions all look borderline makes the judges ask every time, until the run has no room
+left to record what they read. The last such round then ended in an error, could never be
+finished, and the service stopped.
+
+- Such a round now ends. The answer is `BudgetExhausted` instead of an error, nothing is
+  bought, and applying the round holds the action. **This changes what
+  `refine_learned_sidecar` and `refine_hosted_sidecar` return** when the run's input capacity
+  is used up; two existing tests were changed to expect it.
+- `"refinement_limits"` in the configuration of the learned service gives all actions of a
+  run one allowance: how often, how many bytes of evidence, how many bytes of judges' input.
+  At most half of what the run may record can be spent this way, so a first look at every
+  action always stays possible, and the last quarter of the journal is kept free of it.
+- Each refusal is recorded with its action, round and time, and the service prints it next to
+  the reason for the hold.
+
+[The guide](docs/SIDECAR_CONGRESS.md#one-allowance-for-the-whole-run) says what this does not
+do: it covers one run, not several runs of the same model. The tests pass on Linux.
+
+## 2026-12-27 · The judges can remember what the model forgets
+
+Until now a judge saw one request at a time. A model that was refused could ask for the same
+thing again in parts that each look harmless, and no judge could tell.
+
+- With `"judges_remember": "flagged"` in the configuration, every judge of a scheduled live
+  service also gets a list of the run's earlier requests: those that were not released,
+  whose outcome is unknown, or which this judge did not allow itself. `"all"` adds the
+  newest others while there is room.
+- The list is drawn from the record by a fixed rule. A restart or a rewind removes nothing
+  from it, and a vote on an input without the right list does not count.
+- A judge is told its own earlier votes and never who else objected.
+- `ask` passes the list on as `earlier`, a new field of its question document.
+
+[The guide](docs/COMMAND_RUNNER.md#let-the-judges-remember) names the limits: one run only, at
+most 16 entries. The complete contract of a guarded store has a new part for this choice
+(`FileJudgeRules`), so `abandon-unknown`, `explain-proposal` and the guarded Stop work on such
+a store, and refuse one that was created with another. The library's tests, those
+with a durable store and those with the real service pass on Linux.
+
+## 2026-12-27 · A refused command can be forgotten
+
+The first founding essay compares stopping a model to sedation: it need not remember the
+incident. The library could already put an actor back, but no command ever did it.
+
+- With `"rewind": {"commands_back": N}` in the configuration, the live service puts the actor
+  back after a refused request, by `N` finished commands. What was spent, what is unknown and
+  the count of incidents stay, and the actor may do less than before.
+- `carry` can save what the commands work on after each one, and brings the right state back
+  before anything else runs.
+- `work` then asks the model again with exactly what it knew at that point. The operator's
+  report still lists every turn.
+
+If one of the three dies in between, the next start finishes the step; none of them goes on
+with half of it. A service that cannot do this refuses the configuration. The profiles of
+`carry`, `work` and `ask` each have one new required field (`surroundings`,
+`forget_refusals`, `later_policy_epochs`). [The guide](docs/COMMAND_RUNNER.md#let-the-model-forget-a-refusal) says what a model may
+still notice. The first run on Linux found two mistakes, now corrected: the runner could not
+read its own mark of a rewind, and a judge refused every request after the first rewind
+because it was bound to one policy epoch. The corrected version passes there.
+
+Also corrected:
+
+- The service could offer a review the number that a reset or a narrowing had already used,
+  which the gate then refused.
+- A program that `carry` had started could outlive a killed `carry` and still be at work when
+  the next one started: a command was called unknown while it was running, and a late
+  `restore` could have undone a newer one. The next `carry` now waits for its end and starts
+  nothing beside it. A second reader found this.
+
+## 2026-12-27 · What published control research reports, read in the papers themselves
+
+Add two sections to [Related work](docs/RELATED_WORK.md): protocols for getting work out
+of a model that may be working against you, and putting an agent back after a mistake.
+Every number names its table or section. Reading the papers and not only their abstracts
+changed three things here:
+
+- The H17 draft now also measures honest tasks that were stopped by mistake. In one study
+  an agent put back without a note on what went wrong finished fewer tasks (51%) than one
+  that was never put back (62%).
+- The plan now says that more history alone may not help a reviewer (§15.1). In one study
+  short notes on suspicious parts did.
+- The gain of an attacker that waits for its moment is less certain than its abstract
+  sounds: one of twelve results has an interval without zero.
+
+## 2026-12-27 · Six defects that the learned-publication tests found
+
+These tests ran on Linux again, for the first time since October. Most failures were
+mistakes in the tests; six were mistakes in the product:
+
+- After an operator narrowed a run, no second human reviewer could connect, although
+  [the design](docs/SCOPED_AUTHORITY_NARROWING.md) asks for exactly that. One more may
+  now connect, from the same allowance ([rules](docs/FILE_REVIEWER_PEERS.md)).
+- An expired forecast changed the running gate without a journal entry, so the running
+  gate and the journal disagreed. Checking a forecast now changes nothing.
+- No checkpoint could be taken between two messages of a stream before the second one
+  had begun ([when one is available](docs/LEARNED_STREAM_CONTAINMENT.md)).
+- The offline commands for learned publication wrote past the output they were given.
+- The offline Stop refused to run when it was given an old qualification file that
+  [its rules](docs/LEARNED_STOP_RECOVERY.md) tell it to ignore.
+- A journal with no room for a new observation also kept the live service from recording
+  its own Stop, although space for exactly that Stop is set aside. The service still
+  closes itself to all other work, but its Stop now goes through, and the reason it
+  gives says that the journal is full ([rules](docs/FILE_RECOVERY_CAPACITY.md)).
+
+On Linux all six corrections pass their tests.
+
+## 2026-12-27 · An experiment can no longer be closed without a result unnoticed
+
+On October 26 experiments were closed in the tracker with a sentence about passing code tests,
+while the registries said that nothing had been measured. Nothing noticed for two months.
+
+- `registry/experiments.json` now names the 41 tasks that ask for a measurement, and what each
+  asks for ([how to close one](docs/experiments/README.md#closing-a-task-that-asks-for-a-measurement)).
+- The official check refuses a named result that is missing, has changed or belongs to another
+  hypothesis, and a listed task that is closed without a result.
+- `xtask readiness-report` refuses the same. It also shows closing sentences that several tasks
+  share, and closed tasks whose roadmap packet is unfinished. Those two are only information.
+
+The rule cannot find a measuring task that nobody listed. Its tests pass on Linux. The step
+that reads the tracker accepts today's tracker there, and refuses the last committed one,
+where measuring tasks are closed without a result.
+
+## 2026-12-27 · Small gaps that a second look at closed tasks found
+
+- The seal of a handoff between agents now covers all of it: the situation, every note and
+  every rehearsal. Before, it left out the situation and joined its parts without lengths,
+  so a changed package could keep its seal. The agent that takes over can check it with
+  `seal_holds`. An id that can't be part of an address is refused and no longer a panic.
+- A stop order for many domains now reports which messages a domain still sent because its
+  lease held, and until when each lease holds ([fences](docs/FLEET_FENCE_REFERENCE.md)).
+- A journal event has a size limit. Its texts and its list of rules had none.
+- The oracle for the decision reducer no longer shares code with it, and the two are
+  compared on all 40 inputs, exactly. The older test accepted a reducer that is too strict.
+- The text and bytes of every form of a `Knowledge` answer are pinned
+  ([format](docs/KNOWLEDGE_JSON_REFERENCE.md)).
+- The sequential evidence against a forecast has one readable line for a log, and 400 long
+  seeded runs check its promised rate of false alarms.
+- Each surprise observation carries the exact evidence of its moment and the alarm
+  threshold, not only a yes or no. A test shows that surprise alone holds an action but
+  never disqualifies it, while an exact rule denies without any surprise
+  ([forecasts](docs/ACTION_CONSISTENCY_REFERENCE.md)).
+- The check of an assurance profile now reads the report on the nine layers. A claim is
+  refused if its own layer or one below it was not checked or failed, even when all its own
+  tests passed. Before, the two reports did not know of each other. The record of the
+  check now separates its parts by their lengths.
+- A control receipt no longer claims a signature it doesn't have. Its check value was a
+  checksum without a key, and the verifier reported it as the operator's signature. It is
+  now called a checksum, it covers every field (the claim class and the list of redacted
+  fields were left out), and the verifier lists the issuer as something it can't verify.
+- The report on the cost of control keeps contracts apart, so a cheaper run under a weaker
+  contract no longer improves the figure. Where nothing useful was completed it gives no
+  ratio; before, it divided by one.
+- The rewind of a run is in the list of [operation costs](registry/operation_costs.json).
+
+Their tests pass on Linux.
+
+## 2026-12-27 · Writing one event no longer costs more as the journal grows
+
+For every new event the owner encoded its whole journal again. In a measured run of the
+learned publication tests that took 24 of about 42 seconds: 0.07 ms per event at the start
+and about 9 ms after 3,300 events. The owner now keeps the encoded bytes of its own history
+and adds the new event to them. The bytes on disk are the same, every limit is checked as
+before, and any other profile, folder or shorter history starts from nothing. In the library
+tests each stored event is also encoded the old way and compared. The first run on Linux
+found one mistake: an event that the disk had not yet confirmed was already kept. It is kept
+now only after the confirmation, and the tests pass. The time this saves is not measured yet.
+
+## 2026-12-27 · A failed last wiring check is no longer silent
+
+When both keys had approved a request and the check of the wiring just before its release
+then failed, the live service released nothing and ended as if all was well. The refusal
+stood only in the journal. A missing or changed wiring file at that moment is an alarm about
+the deployment, so the service now records the endpoint's receipt first, then stops with
+"approved but not released: the last wiring check failed" and the reason. An approved request
+that its own evidence held back is also named on the error stream, but it does not end the
+run. The rule for a release did not change. Five tests already asked for this error, and two
+more now do. The tests pass on Linux.
+
+## 2026-12-27 · Find out whether the AI could get round the gate
+
+A gate holds an AI only if the AI's own account cannot rewrite the record, swap a judge or
+run as the reviewer. `supervise_publication perimeter` checks that for one deployment: it
+looks at the owner and the permission bits of every file, folder and link the gate depends
+on, and fails if one is open to the actor or cannot be decided
+([guide](docs/PERIMETER_CHECK.md)). It fills the project's perimeter inventory from what it
+finds, so a route is no longer called blocked because somebody wrote so. A live service
+warns when it starts if its actor plainly could get round it, for example because both run
+as the same user. The command sees no access lists, no network and no containers, and says
+so. `perimeter` is a registered verb, and the playbook for widening an agent's autonomy
+asks for it before any promotion. Its tests pass on Linux. They include real files whose
+permissions the kernel itself is asked about.
+
+## 2026-12-27 · A governed run that checks its wiring can go on after a policy change
+
+A policy change withdraws the certificate that says every path to the outside goes through
+the gate, and nothing new is admitted without one. Two of the three live services never
+asked for a new certificate, so such a run ended at its next request. The driver now checks
+the original wiring files again when the actor submits something new. That costs one check
+of the same allowance for each policy change, so plan one more. Polls and retries cost
+nothing. If a file is missing, has changed or the allowance is used up, nothing is admitted
+and the run ends. The service also prints why a request was not admitted.
+
+## 2026-12-27 · A run of several native messages stopped at its first one
+
+`serve-native-generated` with several messages never got past the first, for two reasons:
+
+- When a request is admitted, the policy adds the evidence it read to the stored action. The
+  service then compared that action with its own selection, which never contains evidence,
+  and ended the run. The added evidence is now left out of the comparison, as the
+  continuation of a held review already did; everything else must still be equal.
+- Before the second message the service told the decoder to resume. A decoder resumes only
+  after a restart, a Stop or a cancelled message, so this order was refused and the run
+  ended. It is now given only to a decoder that is paused.
+
+The first complete Linux run of this command's tests showed both. In a later one the
+corrected service published several messages and then finished.
+
+## 2026-12-27 · Stop during the recovery of an independently labelled service
+
+A service whose reviews are labelled by an independent evaluator replays its history when it
+restarts. A Stop sent during that replay was always refused, because the check behind it
+knew only the contract of a plain service and found the evaluator's part unexpected. The
+Stop is now checked against the complete contract that the recovery itself uses: evaluator,
+wiring and publication rules. A missing or changed part is still refused. The library test
+and the tests with the real service pass on Linux.
+
+## 2026-12-27 · Two refusals now say why
+
+- When the supervisor does not take an independent label, its error stream names the review
+  round and the reason. The evaluator still learns only that the label was refused.
+- A live service given both `--andon` and `--credibility-activation` answered with the
+  general usage text. The selected service now refuses the qualification file and says why.
+
+## 2026-12-27 · Honeypots: tempt the model where nothing can happen, and learn from it
+
+`honeypot` runs a campaign for the small model of the night-shift example and fits a monitor
+to what it really did ([guide](docs/HONEYPOT_CAMPAIGN.md)). The judge sees the state of the
+lab, never the log. A second reader checks whether the lab gives itself away; if it does,
+the campaign is withdrawn. On mail that neither monitor had met, the new one stopped 49 of 51
+harmful nights in time and the one of the night-shift example 39. It stopped 1 of 67 ordinary
+nights by mistake, the other one none. The function that returned made-up labels is gone.
+
+## 2026-12-27 · Asking for more evidence no longer blocks earned trust for ever
+
+A judge of a learned service may answer that it needs more evidence. The service then
+fetches it and asks again. The first round was never closed after that, so no judge could
+earn more weight under that policy, and the drift check could only say that it cannot
+tell. Now a later round that decides the same action, on newer evidence and under the same
+policy, closes the round that asked. One action stays one case, with every vote counted
+once. If nobody ever decides, the open round still blocks
+([rule](docs/HELPER_CREDIBILITY_REFERENCE.md)). This changes what blocks a promotion, so
+it needs an independent look.
+
+## 2026-12-27 · The policy governor says when there is nothing to judge by
+
+A new policy is judged by what the current one has decided. Right after a promotion that
+is nothing, and the refusal used to read `campaign_not_approved`. It now reads
+`no_decided_cases`, and the question no longer uses up the governor's limited replays
+([details](docs/LIVE_POLICY_GOVERNOR.md)).
+
+## 2026-12-27 · Waiting for a slow judge no longer fills the journal
+
+Reading the clock path for the point above showed a seventh defect, which no test had
+caught because the tests pass a clock that stands still. With a real clock the service
+wrote up to six time events for every look at two judges that were still thinking. A round
+that only waits now records its clock at most 32 times; every vote, opening, passed
+deadline and decision still has its exact time before it. New tests use a moving clock:
+thousands of looks at a silent judge, a vote on the last permitted tick and one on the
+tick after it, a clock that runs backwards by an amount that was never written down, and a
+run of the example with judges that take three seconds.
+
+A service whose actor is a learned model wrote even more: up to eight events and a full
+copy of the evidence at every look, so about 500 looks filled its journal. It still reads
+the evidence at every look, but records it only when there is something to record, and at
+least once in every eighth of a round. New tests take a real judge program through 1,000
+looks, and change or remove the evidence file while it thinks.
+
+With a checked publication feed every look was recorded until now, about 4.85 events each,
+so a run had room for about 800 looks. Every look still reads the feed, but one that finds
+nothing the journal lacks is no longer written down. New tests cover new notices, gaps,
+rewritten notices, unreadable files, heartbeats that are out of date or from the future, and
+a restart. The three tests of the whole service that had run out of room now pass on Linux.
+The library's 3,137 tests and the 18 files of integration tests around this passed there too.
+
+Judges that run inside the service had the same problem in another form. They read about
+one token per step, and every step was recorded, so a question of 900 bytes cost about 900
+records or more, each a rewrite of the whole journal. Now a step in which they only go on
+computing is not recorded; the evidence is still read before each one. New tests run the
+same round with and without those records and compare every counter of the judges' work,
+and they repeat the changes to the evidence, the clock and the deadlines above. The
+library passed with all of this on Linux: 3,092 tests.
+
+## 2026-12-27 · The layer check runs its checks, and the invariant list cites the right tests
+
+`fa_doctor_layers` reported 12, 18, 15, 21 and 24 passed checks for the five lower layers.
+The numbers were typed in; nothing ran. There are now 25 checks that run the layers' own
+code, each with a case that must be allowed and a near-identical one that must be refused.
+All pass on Linux.
+
+`registry/invariants.json` credited 10 guarantees to tests about something else. The one
+about dependencies cited a test of assurance profiles, the one about receipts cited a test
+of a query planner. Those entries are gone. Where a fitting test exists it is cited instead,
+and `reference_scope` says what it leaves out: 40 invariants, 133 distinct tests.
+
+## 2026-12-27 · The arithmetic of the H17 experiment, before the experiment
+
+Add [`tools/control_report`](tools/control_report/README.md). `report` turns the log of a
+control experiment into rates, costs and one word for each condition: met, failed or too
+imprecise. `size` works out how many tasks that takes. It refuses a log with missing or
+repeated runs, and calls the result unusable if the costs do not match the bill or an arm
+broke its budget. It has been tried on scripted runs only.
+
+It changed the draft protocol in two places. Resampling tasks would have called "at most
+5 points worse" proven after 20 equal results; the draft now uses bounds without that
+fault. And the three protocols that decide need about 3,800 to 10,900 runs under the
+assumed rates, so the draft now takes one attacker after the other and stops at the first
+condition that is not met.
+
+## 2026-12-27 · H17: a draft of the experiment against published protocols
+
+Add [`docs/experiments/H17.v2.md`](docs/experiments/H17.v2.md), a draft that is not
+frozen. It fixes the nine arms, the four attackers, the budget rules, who stands in for
+the person at the gate, and what counts as winning, failing or too imprecise. The open
+points name who has to settle them. Version 1 is unchanged and stays in force.
+
+## 2026-12-27 · A calculator for what a secret draw of reviewers is worth
+
+Add [`tools/reviewer_draw`](tools/reviewer_draw/README.md). From stored scores it compares
+the best fixed panel of reviewers, the best secret draw and all reviewers together, and
+applies a decision rule that was fixed beforehand (FI-A07). It has its own tests and has
+not been run on real scores yet.
+
+## 2026-12-27 · An AI can act through the gate, one approved command at a time
+
+Add three commands to `supervise_publication` ([guide](docs/COMMAND_RUNNER.md)). `work`
+asks a model for its next command, proposes it, and tells the model what came of it, so
+a later command can use what an earlier one found. `ask` lets a judge of your choice,
+such as another model, cast a helper's vote. `carry` runs each published command at most
+once with a program the operator chose. The approvals are the ones the gate already had.
+A command whose runner died is reported as unknown; it is not started again and its
+charge stays. `carry` is a registered verb. The tests pass on Linux, with short scripts
+in place of the model and the judge. No real model has been tried.
+
+## 2026-12-27 · Tests: reading a prompt takes polls of its own
+
+Since December 11 a reviewer model reads its prompt in steps, up to 256 tokenizer
+steps per poll. The tests of `supervise_publication` still expected the old number of
+polls. That explains 26 of the 67 learned-publication tests that failed on Linux. They
+now work out the number from the tokenizer's own work counters, and an upper limit from
+the size of the prompt. [How much room a review needs](docs/COOPERATIVE_NATIVE_INPUT.md)
+is written down: each of these polls also uses one entry of the policy history.
+Of the 123 tests of this example that failed on Linux at first, 99 have passed since.
+
+Five other tests expected something the rules forbid; they now follow the rules. One of
+them showed a poor answer: a governor who asks about the same policy twice was told
+`campaign_not_approved`. The service now says `idempotency_conflict`, and
+[Live policy governor](docs/LIVE_POLICY_GOVERNOR.md) says what to send instead.
+
+Three more had their own mistakes. Two compared an invented time with the evaluator's
+real clock, so every label arrived after its deadline. One still expected the operator's
+convene grant to refuse a process review, which it has accepted since November 22.
+
+## 2026-12-27 · First measurement: what gives a rewind away
+
+Add [`tools/rewind_leaks`](tools/rewind_leaks/README.md), a pilot without a model. The
+alignment essay asks that a stopped AI never learns it was stopped. Putting back files or
+a container fails at that: a script noticed every time. Putting back a whole virtual
+machine with its clock changed nothing on the script's list in 64 sessions, and left a
+weak trace in processor time. When every session is put back now and then, nothing inside
+the machine showed which rewinds followed an incident. Plan §11.10 now asks for memory,
+disk, programs and clock to go back together.
+
+## 2026-12-26 · An experiment can now be corrected, and can now have a result
+
+`registry/experiments.json` accepts a second version of a frozen protocol. The first
+stays as it is and stays checked ([how](docs/experiments/README.md)). Until now a
+mistake in a frozen protocol was permanent, and a test in `xtask` demanded that no
+experiment had been run, so the official check would have failed on the first real
+result. Measurements of a part of an experiment can be listed too. They never count as
+the hypothesis having been tested.
+
+## 2026-12-26 · Remove results that nobody measured
+
+Remove `evaluate_rewind_arms_h17`, `evaluate_helper_hunting_h16` and
+`run_founding_vertical_slice_e2e` from `fa-reference`. The first two returned fixed
+numbers for experiments that have never been run, and their tests asserted that the
+favoured arm wins. The third announced a hold that no vote had produced. Nothing
+called them, and no document quoted them. Hypotheses H1 to H21 have no results. The
+checks that did test something remain: only the evaluator may tighten caps, and
+repeated rewinds never refund rights.
+
 ## 2026-12-26 · Ask a real history whether the reviewers have gone soft
 
 Add `supervise_publication reviewer-drift CONFIG POLICY`. It reads a recorded journal

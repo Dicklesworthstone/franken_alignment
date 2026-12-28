@@ -6,6 +6,9 @@ eligible barrier sets. These APIs support the authority-topology and effect-peri
 work in plan §§4.4, 6 and 15. They do not activate a production adapter, authenticate
 an inventory, install barriers or confer effect authority.
 
+To fill an inventory from the real files of one deployment instead of declaring it, see
+[the perimeter check](PERIMETER_CHECK.md).
+
 ## Audit and binding
 
 A caller declares one scope, projection, semantic epoch and topology generation,

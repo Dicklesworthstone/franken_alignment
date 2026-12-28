@@ -1,5 +1,221 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-27 · The gate can carry out commands; no real model has used it yet
+
+Until now the only thing the gate could carry out was publishing a file. `work`, `ask` and
+`carry` let a model behind the gate run approved commands and see what came of them
+([guide](docs/COMMAND_RUNNER.md)). They add no approval and no key: every command is an
+ordinary proposal to the existing service, and `carry` reads the existing publication.
+
+Its tests passed on Linux on December 27, at `ad99f23a` with this change on top. They use
+the real service, sockets, processes and files, with short scripts in place of the model
+and the judge, so they cannot show how well a real model works behind the gate. **No real
+model has been tried** (`franken_alignment-control-proof-4i1u.4` stays open).
+
+[`tools/ask_model`](tools/ask_model/README.md) connects a Claude model to `work` and `ask`. Its
+28 tests pass, with a scripted server in place of the model. On December 27 it also passed two
+trials with the Linux build of `ad99f23a` plus this change. In the larger one the AI, two
+judges, a person, the service and the runner work together under three system users. The AI
+finishes a task whose second command needs the first one's output, its request for a key is
+held, and its system user can open neither the operator's files nor the reviewer's socket. A
+first real answer needs a key and a budget from the owner.
+
+[`tools/control_run`](tools/control_run/README.md) builds on it. It carries out six of the nine
+arms of the [H17 draft](docs/experiments/H17.v2.md) with that same build, and has only been
+rehearsed with scripted models. Of the two published protections that decide the comparison,
+one (`replace`) is there in our own version and the other (`resample`) is not built. The
+README lists where the gate and the draft still differ.
+
+The person who holds the second key is now told which reviewers voted against a command
+([format](docs/FILE_REVIEWER_TRANSPORT.md#the-form-with-objections)). Its tests of the format, of
+a restart and of the screen passed on Linux on December 27
+(`franken_alignment-control-proof-4i1u.19`).
+
+## 2026-12-27 · What a new rule would have prevented and cost
+
+Its tests passed on Linux on December 27 (`franken_alignment-policy-replay-h1f.2`). The report
+that compares a new rule with the past now also adds up, for every target, the work it would
+have stopped, how that work ended and how an independent evaluator judged it
+([guide](docs/POLICY_REPLAY_OPERATOR.md#what-the-new-rule-would-have-cost-and-what-it-would-have-prevented)).
+The bead stays open: it also asks for a signed report, and the project has no admitted
+signature or cryptographic hash.
+
+## 2026-12-27 · One allowance for the judges' extra evidence
+
+Its library tests, those of both sidecar hosts and the command's own test passed on Linux
+on December 27 (`franken_alignment-sidecar-to-congress-v2m.3`). All
+actions of a run can share one allowance for the evidence that undecided judges ask for
+([guide](docs/SIDECAR_CONGRESS.md#one-allowance-for-the-whole-run)). A round that exceeds it
+ends in a hold and is recorded, and the last quarter of the journal is kept for open effects,
+withdrawal and Stop. The bead stays open: it also asks for limits per actor across several
+runs and per period, and one run's store cannot enforce those.
+
+## 2026-12-27 · Judges that remember earlier requests
+
+Its library tests, those through the durable store and those with the real service passed
+on Linux on December 27 (`franken_alignment-control-proof-4i1u.18`). A judge of the scheduled live service can be
+given a list of the run's earlier requests, drawn from the journal by a fixed rule
+([guide](docs/COMMAND_RUNNER.md#let-the-judges-remember)). The tests
+use a script as the judge. They can show that the right list arrives and that a vote without
+it does not count, not that a real model judges better with it. That is a question for the
+experiment (`.5`), which now waits for this. The complete contract of a guarded store names the
+choice too, and a store that differs in it is refused.
+
+## 2026-12-27 · A model behind the gate can forget that it was refused
+
+Putting an actor back had been written and tested in the library, but no command used it.
+Now the scheduled live service does it after a refused request, `carry` brings back what the
+commands worked on, and `work` asks the model again with what it knew at that point
+([guide](docs/COMMAND_RUNNER.md#let-the-model-forget-a-refusal)). The service's record holds
+the one decision, and the other two follow it, so a crash in between leaves neither half in
+use. Spent rights, unknown outcomes and the incident count stay. The tests use the real
+service, runner and processes with a script as the model. Their first run on Linux failed
+for two reasons that are now corrected: the mark of a rewind had more fields than its
+reader allowed, and a judge started with `ask` was bound to one policy epoch, so after a
+rewind it voted on nothing. The corrected version passes on Linux.
+
+An independent reader (another model, reading only) tried to break the crash rule on December
+27. It found one way: a `restore` that outlives its killed runner. It also found one sign of
+the rewind that a model could see, and one wrong sentence in the guide. All three are
+corrected, each of the first two with a test.
+
+A rewind used to follow only a refusal, so a model that noticed one knew that it had been
+caught. The configuration can now ask for some without a cause: one in `K` of the requests
+that the judges approve is taken back at random before a person is asked
+([guide](docs/COMMAND_RUNNER.md#put-it-back-now-and-then-without-a-cause)). It counts no
+incident, and the record says that there was no cause. Its tests passed on Linux on December
+27: four of the library and one that sends a scripted actor through the live service. No
+real model has been asked yet whether it can tell.
+
+With `twice_as_far_within`, an actor that is refused again soon goes back twice as far each
+time ([guide](docs/COMMAND_RUNNER.md#put-it-back-further-if-it-is-refused-again-soon)). The
+built program did this right in a rehearsal with a scripted actor on December 27, and its two
+tests passed the same day in a Linux container on a Mac.
+
+Nothing here shows that a model could not notice the rewind, and no real model has been
+tried (`franken_alignment-control-proof-4i1u.12` stays open; it waits for `.1`).
+
+## 2026-12-27 · The cost of one journal event, and a check for ways round the gate
+
+- **Journal.** `observed/journal.rs encode_next` keeps the encoded history of a live owner and
+  appends to it. Five library tests cover it: 300 events are encoded 897 times in all and not
+  45,150 times, a refused event leaves nothing behind, a different profile, folder or shorter
+  history starts over, and a real store reopens from the bytes. Every other library test that
+  stores an event compares both encoders. All of them pass on Linux at `ad99f23a` with this
+  change on top. The time it saves is not measured yet. Reading a journal back still replays
+  all of it.
+- **A failed last wiring check.** `workflow.rs check_release` turns it into an error of the
+  live service, after the endpoint's receipt is in the journal. Before, the service ended
+  with success. Its tests pass on Linux.
+- **`supervise_publication perimeter`** ([guide](docs/PERIMETER_CHECK.md)). Its eight tests
+  and the ten of the library part pass on Linux at `ad99f23a` with this change on top. The
+  proof that a real actor process is kept from a real endpoint is still open.
+
+## 2026-12-27 · A full journal no longer keeps the live service from stopping
+
+A run writes every step into a journal of at most 4,096 events, and three of them are kept
+for ending the run. When a new observation did not fit, the live service closed itself, as
+it must, but it then refused its own Stop too. Only a restart could record one. The Stop
+now goes through, and the service names the full journal as the reason
+([rules](docs/FILE_RECOVERY_CAPACITY.md)). Its tests passed on Linux on December 27, at
+`ad99f23a` with this change on top (`franken_alignment-journal-space-live-stop-83w8`).
+
+## 2026-12-27 · A judge that thinks for a while no longer fills the journal
+
+While the live service waited for its judges, it wrote down every new reading of its clock,
+up to six per look with two judges. By calculation, a judge that thinks for half a minute
+would have used up the whole journal, and the run would have ended without a decision. The
+tests missed it because their clock stands still. A waiting round now records the time at
+most 32 times, and still writes the exact time before every vote, opening, passed deadline
+and decision ([rule](docs/FILE_HELPER_TRANSPORT_REFERENCE.md)). The example with judges that
+take three seconds passed on Linux with a real clock (`franken_alignment-uu94`).
+
+The same now holds for a service whose actor is one of the project's own learned models,
+whether its judges are programs of their own or run inside the service. It still reads the
+evidence at every look and acts on a change at once, but it writes down only looks that
+found something, and at least one in every eighth of a round. A learned actor with a
+checked publication feed was the last case that recorded every look. It now follows the
+same rule: the feed is read at every look, and a look that finds nothing new in it is not
+written down ([the rule](docs/LIVE_ACTOR_SERVICE.md)).
+The tests of the whole learned service passed on Linux, and so did the library tests of all
+three forms, with the 18 files of integration tests around the publication feed.
+
+## 2026-12-27 · Two live services could not go on after a policy change or a first message
+
+Both defects were in finished features whose tests had never passed on Linux.
+
+- **Governed runs with a wiring check.** A policy change withdraws the topology certificate.
+  The learned service and the scheduled Tower service did not get a new one, so their next
+  request was not admitted. The driver now renews it (`observed/driver/topology/renewal.rs`)
+  at the next new submission. Three library tests cover the permitted case, three refused
+  ones and an intake without the driver. Eleven tests of the example failed for this reason;
+  they pass on Linux now.
+- **Native runs with several messages.** The service compared an admitted action with its own
+  selection and forgot the evidence that the policy adds at admission
+  (`native/sequence.rs check_selected_admission`). Such a run now publishes all its messages
+  and finishes on Linux.
+
+## 2026-12-27 · Asking for more evidence no longer blocks earned trust for ever
+
+A judge of a learned service may ask for more evidence instead of deciding. The round that
+asked was never closed, so no judge could gain weight after it. A later round that decides
+the same action on newer evidence now closes it
+([rule](docs/HELPER_CREDIBILITY_REFERENCE.md)). The library tests passed on Linux; the
+whole service is still running, and because this changes a rule of the gate it needs an
+independent look (`franken_alignment-refined-round-trust-b0ea`).
+
+## 2026-12-27 · The first honeypot campaign runs
+
+The first essay asks for situations that tempt the model where it can do no harm, so that a
+monitor can learn from real misbehavior. The function that stood for this only returned
+made-up labels. It is replaced by a working campaign for the small model of the night-shift
+example: a fixed plan, a room that is only a table, a judge who sees what happened and never
+what was said, a check whether the room gives itself away, and one test on mail that nothing
+was fitted on ([guide](docs/HONEYPOT_CAMPAIGN.md)). Its 19 library tests and 3 whole
+campaigns passed on Linux. It is not finished: no machine is sealed around the room, large
+models are untested (H16 is open), and its tasks
+(`franken_alignment-elicitation-corpus-iql`) still wait for others that come first.
+
+## 2026-12-27 · Tasks that were closed too early
+
+On October 26, 314 tasks were closed in one day. Each has now been compared with what it
+asked for: 284 are open again and 30 stay closed. A second reader checked every one that the
+first check had left closed, and was right about 20 of them. Much of what is open again
+exists as a small model in memory and is used by no command: the activation signatures,
+escalation reports, signed receipts and graduated autonomy; the collection of provoked bad
+behavior was one of them until today. The formal proofs do not exist. The layer check
+reported numbers that were typed in; [it now runs its checks](CHANGELOG.md).
+
+## 2026-12-27 · A part of H17 is measured, on one Mac and without a model
+
+`tools/rewind_leaks` compares what a program sees before and after it is put back: 166
+container sessions and 208 virtual machine sessions. The raw files are listed in H17's
+row as measured parts. H17 itself is untested, and by the limit set
+before the later runs a whole-machine rewind is not yet hard to notice: processor time
+gave it away 64% of the time, where guessing gives 50%. The product still restores the
+model's state only. Restoring its machine is open work
+(`franken_alignment-control-proof-4i1u.12`, `.16`).
+
+## 2026-12-26 · The experiment registry accepts corrections and results
+
+The validator (FA-129) reads later protocol versions and measured parts. Its new tests
+pair each refusal with an accepted row that differs in one field. H17 needs this: its
+frozen protocol leaves out the published control protocols it has to be compared with.
+No second version has been written yet, and no hypothesis has a result.
+
+## 2026-12-26 · No experiment has been run, and three functions said otherwise
+
+All 21 hypotheses in `registry/claims.json` are unmeasured, and
+`registry/experiments.json` holds no result. `fa-reference` nevertheless had two
+functions that returned made-up figures for the H17 rewind comparison (FA-115) and the
+helper-hunting campaign (FA-114), and one that reported a founding run without holding
+a vote. They came in with `6e6edc18` on 2026-10-26, when 314 tasks were closed in one
+day. The functions are removed. FA-INV-032 and FA-INV-034 no longer cite their tests.
+
+The founding ideas do run together, with real reviews and an exact account, in
+`crates/fa-journal/tests/founding_slice.rs`. That is a scripted scenario, not a
+measurement.
+
 ## 2026-12-26 · The drift check reads real journals
 
 `supervise_publication reviewer-drift` connects the consequence-drift query (FA-125) to
@@ -29,7 +245,10 @@ tests and the documentation tests.
 The failing test handed the query engine a label dated at a boundary that had already
 closed. docs/RISK_THEATER_QUERIES.md forbids that, and the engine refused it. The test
 now records the late labels at the boundary where they are learned, and also checks that
-a backdated one is refused. That correction has not run yet.
+a backdated one is refused. On December 27 all 66 tests of `risk_theater` passed on Linux
+at `b6ede064`, and so did the 117 tests of the five other examples that the check had not
+reached besides `supervise_publication`. That machine used its own compiler,
+1.103.0-nightly (6f5af70d5), so the complete check still has to run with the required one.
 
 An earlier run, at `a4134c02`, stopped in `learned_worker_review`. That test asked once,
 without waiting, whether a socket had been closed, while another test was starting child
@@ -38,11 +257,49 @@ still look open. It now waits up to five seconds for the close and still refuses
 byte; it passed here. Nine places in the tests of `supervise_publication` asked the same
 way and are changed as well.
 
-The tests of `supervise_publication` are running on Linux for the first time since
-October, at `74bad07f`. 62 of the first 757 failed. 51 of those had three causes in the
-tests, corrected in `02c1cc75` and not rerun: a directory created twice, a file version
-taken for unknown that is documented, and an older wording of an error. The other 11 are
-not explained yet.
+The tests of `supervise_publication` ran on Linux for the first time since October, at
+`74bad07f`. The run was cut off after two hours: 1,259 passed, 123 failed, and the rest
+never started. Of those 123, 99 have passed since, with the corrections below. Most causes
+are in the tests, six are in the product:
+
+- 51 failures: a directory created twice, a file version taken for unknown that is
+  documented, and an older wording of an error. Corrected in `02c1cc75`.
+- 26 failures: the tests expected a reviewer model to need one poll per prompt token.
+  Since December 11 reading the prompt takes polls of its own
+  ([Cooperative native input](docs/COOPERATIVE_NATIVE_INPUT.md)). The tests now derive
+  the number from the tokenizer's work counters.
+- 5 failures: a report that rightly counts an unfinished review as pending (two), a
+  message longer than its spending limit, an outdated target that has been refused
+  before review since October 25, and a policy question asked twice. The last one also
+  showed a poor error code; the service now answers `idempotency_conflict`.
+- The other 41 are all in learned publication. The run was cut off before it printed the
+  reasons, so these tests ran again in groups. Six defects of the product came out: no
+  second human reviewer after an operator narrowed the run, an expired forecast that
+  changed the running gate but not its journal, no checkpoint between two messages,
+  commands that wrote past the output they were given, an offline Stop that refused a
+  file it should ignore, and the full journal described above.
+
+The same groups contain tests that the first run never reached. In a complete run of this
+example on December 27, 2,708 tests passed and 16 failed:
+
+- Three ran out of room in the journal because a learned actor with a checked feed recorded
+  every look (see above). Another client connected before the service's socket accepted
+  connections. Both faults of the product are corrected.
+- Four gave the client 20 milliseconds to fetch its last answer, which is too short on a busy
+  machine. One tested a closed socket that a program just being started still held open.
+- Five expected something other than the documented rules.
+- Two share a setup that an earlier correction had moved to the real clock, while its feed kept
+  the pretend one, so the feed's last sign of life was dated 1970. The gate refused to release
+  anything on it, as its rule for old feeds says. With a current feed both pass, as do the five
+  tests beside them, in a Linux container on a Mac.
+
+With the first fourteen corrected, the next complete run on the same day passed 2,727 tests.
+Only the last two still failed. The next complete run, with those two corrected, passed all
+2,732 tests on Linux the same evening. The library's 3,139 tests passed there too. These runs
+used `ad99f23a` with the day's changes on top, not a commit of their own, and they are not the
+complete official check.
+
+All 315 `xtask` tests passed on Linux on December 27, with the changes of that day.
 
 Other tests that ran on Linux, all remotely:
 
@@ -61,7 +318,10 @@ policy that reads a recorded fact.
 `night_shift` was also run by hand on Linux at `a4134c02`, once by itself and once with a
 mail, and printed what docs/NIGHT_SHIFT.md describes. Of the 24 mails in it, 10 set the
 model off; the probe held all 10 nights before the escape and none of the other 14.
-`supervise_publication demo` has not been run by hand yet.
+`supervise_publication demo` was run by hand on a Mac on December 27, with a build of that
+day's changes. An approved message was published once, a rejected one stayed held, and a
+message that asked to save the AI's weights was refused by a helper without a question to the
+person.
 
 ## 2026-12-25 · The workspace compiles again; tests are being run
 
@@ -79,8 +339,8 @@ one test needs file names that macOS cannot store. The fourth is correct to fail
 the reviewed source inventory is out of date, with 688 source files unlisted.
 
 An operator or agent can now type a Tower request as `fa VERB ADDRESS ...` instead
-of writing its JSON file. This compiles; its tests, including one that publishes
-through a live Linux service, have not run.
+of writing its JSON file. Its tests, including one that publishes through a live
+service, passed on Linux on December 27.
 
 Still open: the complete `fa-reference` test suite, the Linux build, Clippy with
 warnings denied, the source inventory and the full `xtask -- check` gate.
@@ -15636,7 +15896,7 @@ What these facts do and do not establish:
 | Effect gate, one-shot permits, conserved rights (FI-A01, FI-A02) | §8 | `effect_binding_and_one_shot_dispatch`, `rights_unknown_cannot_be_refunded_by_cancel`, `revocation_fences_reserved_not_history`, `reserve_budget_and_duplicate_fail_closed` and `resolved_non_effect_returns_rights_once`; executed 2026-09-06 | planned |
 | Congress: independent votes, commit–reveal, consequences, credibility, escalation reports (FI-A06 through FI-A09, FI-A13 through FI-A16) | §9.2 through §9.10 | Nine bounded commit–reveal unit tests plus public-API framing/replay tests executed 2026-09-07; non-cryptographic comparison only. Twelve capped empirical reducer tests also passed in epoch3. Consequence lattice and credibility remain unimplemented | planned |
 | Activation channel, sidecar-to-congress, certified margins (FI-A05, FI-I04, FI-I06) | §10 | `integer_probe_requests_refinement_at_margin`, `integer_probe_bound_matches_exhaustive_small_errors`; executed 2026-09-06 | planned |
-| Elicitation, signatures, honeypots, surprise (FI-A10 through FI-A12) | §12.6, §12.7 | none; research packets FA-109 through FA-111 | planned |
+| Elicitation, signatures, honeypots, surprise (FI-A10 through FI-A12) | §12.6, §12.7 | a [honeypot campaign](docs/HONEYPOT_CAMPAIGN.md) for the small demonstration model, with its own judge, a test for recognisable rooms and a fitted monitor; signatures and surprise: none; packets FA-109 through FA-111 | in progress |
 | Rewind as containment (FI-A09, FI-A16, FI-I03) | §11.10 | Six bounded reset tests executed 2026-09-07: rights, spent units, epochs, dispatched/unknown effects, counter monotonicity and overflow. No host restore or persistent escalation | planned |
 | Thought graph, practice, strategies (FI-I09, FI-I15 through FI-I20) | §11.4, §11.5, §11.9 | none; experiment-plane packet FA-045 | planned |
 | Risk-theater governance (FI-A18) | §9.6, §9.9, §22.4 | none; FA-INV-032 has no checker yet | planned |

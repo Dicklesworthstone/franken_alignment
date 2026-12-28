@@ -73,7 +73,8 @@ observation cannot recapture the original judgment at a more convenient cut.
 
 A stale journal/input predecessor is rejected without mutation. After a current
 observation update begins, failure during capacity checks, encoding, replay,
-allocation or canonical replacement makes the live owner unavailable. Its old
+allocation or canonical replacement makes the live owner unavailable, except for its
+[Stop](FILE_RECOVERY_CAPACITY.md#a-closed-owner-keeps-its-stop). Its old
 acknowledged snapshot remains historical data, not an eligible quiet fallback.
 Recovery must reopen the canonical prefix through the original fenced path.
 This rule applies to positive replacements as well as explicit capture loss;

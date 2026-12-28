@@ -64,9 +64,10 @@ Pending sends, Unknown deliveries, published-but-unconfirmed output, a changed
 confirmed boundary, Finished streams and changed target versions refuse. For a
 later message, its original fixed request slot must remain unconsumed: resetting
 cannot replace an already recorded request with a new proposal under the same
-identity. A checkpoint immediately after a message-continuation transition also
-remains unavailable until the original generator can produce a valid active
-checkpoint, normally after accepting a new token.
+identity. A checkpoint is available from the message-continuation transition on,
+before the first token of the new message. The finished message before that
+transition is no active prefix and refuses. After a reset, the restored prefix
+needs a new accepted token before it can be captured again.
 
 The explicit incident parameter must satisfy:
 

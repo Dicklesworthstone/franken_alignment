@@ -70,9 +70,12 @@ refinement. Original checked residuals and their priority/retention stay fixed.
 
 A refined packet is staged on a private planner copy, then recorded by the
 original cumulative input transaction. Only after that succeeds are the handle's
-planner, current packet and input revision updated together. Failed admission
-leaves all three unchanged. Preparation still has bounded allocation/encoding
-cost; it is not a successful recorded-input cost or a global resource refund.
+planner, current packet and input revision updated together. If the run cannot
+afford the evidence, all three stay unchanged and the answer is
+`BudgetExhausted`, so the round can still be applied, which holds the action
+([the run's allowance](SIDECAR_CONGRESS.md#one-allowance-for-the-whole-run)).
+Preparation still has bounded allocation/encoding cost; it is not a successful
+recorded-input cost or a global resource refund.
 
 A successful purchase invalidates the old input approval. The prior review
 cannot purchase another residual at the new revision or approve the new bytes.

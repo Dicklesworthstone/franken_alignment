@@ -32,10 +32,18 @@ private required-witness fields are REFUSED, never silently omitted; the existin
 file profile already excludes them. The packet is read-only data, not a decoded
 HumanRequest, approval key or authority-bearing context.
 
-A native human request exists only after the original Continue judgment. The
-packet does not invent vote tallies or claim to contain a congress transcript
-that HumanRequest does not retain. Subsequent fresh evidence and policy checks
+A native human request exists only after the original Continue judgment. The rule
+that counts the votes can reach that judgment although a helper voted against the
+action. HumanRequest therefore keeps the name and vote (hold or deny) of every
+helper that did, and the packet carries them. It holds no other part of the round:
+no tally, salt or time. A helper that abstains or gives no vote always holds the
+action, so no request exists then. Subsequent fresh evidence and policy checks
 remain mandatory at dispatch.
+
+The objections are for the reviewer alone. They go over the same private channel
+as the evidence and never to the actor. A restart does not lose them: they follow
+from the recorded votes. Two requests are offered for one common decision only if
+the same helpers objected to both in the same way.
 
 The host supplies a fresh nonzero 32-byte session nonce and must not reuse it
 for another offer. The nonce is placed AFTER the full evidence packet and binds
@@ -43,6 +51,21 @@ the response to the original request/reviewer/attempt/offer revision. This is an
 exact correlation check, not encryption, authentication, entropy generation or a
 cryptographic commitment. UI consumers must escape untrusted payload/evidence;
 receiving a packet proves neither human attention nor informed consent.
+
+### The form with objections
+
+An offer without an objection keeps its exact bytes (`FAHRVW\0\x01`, or `\x02` with
+[read witnesses](REVIEWER_WITNESSES.md)). With at least one objection it is
+`FAHRVW\0\x03`. That form always contains the list of read witnesses, even an empty
+one. After the helper views and before the session nonce follow a big-endian u32
+count and, for each objection, the u32 length of the helper's name, the name, and
+one byte: 1 for hold, 2 for deny.
+
+The names are in ascending order. A name twice, a helper without a view, any other
+vote byte and an empty list are refused. An older client refuses the new form at
+its header instead of showing the request without the objection. The opposite case
+cannot be seen from the bytes: an older host does not report an objection it knows
+of. A client can therefore say "none reported", and not "none".
 
 ## Authority and acknowledgment
 

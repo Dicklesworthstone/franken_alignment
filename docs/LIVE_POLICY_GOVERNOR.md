@@ -247,9 +247,13 @@ role bundle; the observer binds the source before the governor endpoint starts.
 One original source and its finite allowance survive the entire schedule.
 Startup certifies it once; each new publication still performs the compulsory
 final source refresh. Policy Request/Approve/Promote does not read or renew that
-source, approve an effect or replace a human decision. A changed/lost topology
-input or exhausted source allowance therefore blocks publication even after
-successful policy promotion. A requested checkpoint records the actual final
+source, approve an effect or replace a human decision. A successful promotion
+withdraws the current certificate and keeps the graph. When the actor then
+submits its next new request, the driver first certifies the same source again,
+which costs one more check of the same allowance: plan one extra check for every
+promotion. Polls and exact retries cost none. A changed/lost topology input or
+exhausted source allowance therefore admits nothing after a successful policy
+promotion and ends the service. A requested checkpoint records the actual final
 owner and cumulative work. Source inputs and retained outputs cannot alias the
 normalized governor socket.
 
@@ -621,12 +625,15 @@ startup. They must also pass the original topology intake and custody checks.
 One attached source retains its exact graph, fixed input paths, operation floor
 and cumulative check/read allowance through every campaign and message handoff.
 
-Policy promotion preserves that source and its accepted same-graph cut. It does
-not refresh files or create a source certificate, human approval or effect
-permit. Each release still performs its original initial certification and
-compulsory final source refresh. A source lost or changed after promotion, or an
-exhausted source allowance, blocks external publication through the original
-withdrawal and receipt path. Governor and operator numerical replay allowances
+Policy promotion preserves that source and its graph, but withdraws the current
+certificate. The promotion itself does not refresh files or create a source
+certificate, human approval or effect permit. When the actor submits its next
+message, the driver certifies the same source again before it reads any policy
+evidence; that is one more check of the same allowance for every promotion. Each
+release still performs its compulsory final source refresh. A source lost or
+changed after promotion, or an exhausted source allowance, admits nothing new and
+blocks external publication through the original withdrawal and receipt path.
+Governor and operator numerical replay allowances
 cannot pay for or renew topology work. Requested source checkpoints describe
 the actual final owner and work, alongside the independently retained history.
 
@@ -944,9 +951,11 @@ the existing canonical encoder. A known response has schema
 
 - `journal_revision`: the acknowledged Request revision, exactly the selected
   predecessor plus one.
-- `reviewed_report`: the complete canonical `fa.policy-replay/1` document as a
+- `reviewed_report`: the complete canonical `fa.policy-replay/2` document as a
   JSON string, including its final newline, original pre-request cut, both
-  policies, every case and trace, changed sets and shadow requirement.
+  policies, every case and trace, changed sets, shadow requirement, and
+  [what the rule would have prevented and cost](POLICY_REPLAY_OPERATOR.md#what-the-new-rule-would-have-cost-and-what-it-would-have-prevented).
+  The client adds up the cases again and refuses a report whose summary differs.
 
 Successful acknowledgments use the original `Known { value, basis }` shape.
 The basis records `origin: "acknowledged_owner"`, the complete scope, campaign
@@ -990,6 +999,19 @@ interruption latch, Stop and native journal limits remain mandatory. Intervening
 proposals or reviews can stale a campaign, including exact denials that do not
 advance the control sequence. A fresh explicit campaign/report is required;
 neither service nor client substitutes a newer predecessor.
+
+A candidate is judged by the proposals and reviews that the current policy has
+decided. Before the first one there is nothing to compare, and right after a
+promotion there is nothing again: older cases belong to the older policy. The
+service then answers `no_decided_cases`, records nothing and spends neither the
+campaign allowance nor a numerical replay. Ask again once the current policy has
+decided something.
+
+One candidate gets one campaign on one history. Asking about the same candidate
+again under another campaign number is refused with `idempotency_conflict`, so a
+rejected or revoked question is not quietly repeated. A recorded time stales the
+pending approval but adds no history. In that case send the policy as a new
+candidate with a higher `generation`; its report shows the current cut.
 
 Before approval, the service checks that the independently selected operator
 can still receive and use the delegation. It installs the original key on that

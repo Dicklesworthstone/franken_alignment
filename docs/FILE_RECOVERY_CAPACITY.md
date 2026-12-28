@@ -78,8 +78,29 @@ silently skip its recovery fence to return a writable authority.
 `journal_capacity()` reports the exact acknowledged encoded size, total remaining
 capacity and ordinary remaining capacity to the trusted supervisor. It performs a
 bounded re-encoding, not a filesystem free-space query or a latency measurement.
-A storage-faulted owner refuses it because the canonical file might be newer.
+An owner with an unclear write refuses it because the canonical file might be newer.
 Neither an available byte count nor a local stop is endpoint nonexecution evidence.
+
+## A closed owner keeps its Stop
+
+Some refusals close the live owner. If it already knows of a newer observation, a lost
+source or a computation it began, and the journal has no room for the record, then every
+later read and every piece of work is refused, so that an older quiet state cannot take
+the place of what was lost. Until 2026-12-27 the closed owner also refused its own Stop,
+in exactly the situation the reserve was made for.
+
+A closed owner now accepts `request_stop`, `progress_stop`, `stop_and_drain` and the
+driver's `stop_with_recovery_reserve`, and answers `stop_progress` and
+`journal_capacity`. Nothing else opens. These operations can only take authority away:
+the Stop cancels what was reserved, withdraws every key and drops every effect that was
+sent but has not run, so the lost observation can no longer matter to anything. An effect
+of that kind stays charged until the endpoint's own seal settles it.
+
+There is one condition. No replacement of the file may have been started since the last
+acknowledged one. The storage layer keeps that mark itself: it sets it before the first
+step of a replacement and clears it after the last. After a write that failed or was cut
+off, the file may hold either history, so the Stop is refused too, and only an exclusive
+reopening can record it.
 
 ## Original effects and verification boundary
 
@@ -93,10 +114,17 @@ Nine public owner scenarios and two admission unit tests cover both dimensions,
 complete mixed-effect recovery at the event limit, exact fifty-byte full-input
 framing, denied installation, legacy compatibility, unchanged guarded publication,
 rejected approvals and publication at capacity, and retained expired liabilities.
-Driver and real-storage/process cases are in FILE_CAPACITY_DRAIN.md.
+Driver and real-storage/process cases are in FILE_CAPACITY_DRAIN.md. These tests
+passed on Linux on 2026-12-26 at `a96a12bf`, as part of the official check, which
+stopped later at another test.
 
-The Rust source and tests have NOT been compiled, formatted, linted or executed.
-The required RCH command failed to start with command-not-found (127). No earlier
-execution receipt validates this increment, and no Beads or production gate is
-closed. This remains operator-controlled Unix storage without disk preallocation,
+The closed owner's Stop is tested in `tests/file_full_journal_stop.rs`: a journal without
+room for events and one without room for bytes, each next to a run with just enough, and
+an effect that was sent before the owner closed. `tests/file_consistency_loss.rs` covers a
+lost consistency observation, and `storage_tests.rs` each step at which a write can fail.
+`publication_tests.rs` runs the example service with every journal size from almost
+nothing up to enough. They passed on Linux on 2026-12-27, at `ad99f23a` with this change
+on top; the official check has not been repeated since.
+
+This remains operator-controlled Unix storage without disk preallocation,
 anti-rollback protection, authenticated journal origin or hostile-host containment.

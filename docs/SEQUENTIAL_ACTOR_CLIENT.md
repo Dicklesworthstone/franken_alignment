@@ -43,7 +43,8 @@ exhausted work allowance stops the sequence. An output failure can follow real
 execution; later documents are not sent and no previous effect is refunded.
 There is no automatic reconnect, resend, target/version repair or new request ID.
 A deliberately preplanned later document can therefore become stale; it is not
-silently repaired. Inspect original results and use the ordinary proposal path
+silently repaired. Since 2026-10-25 the service refuses such a document at
+intake (`NotAdmitted`), before any reviewer model or human is asked. Inspect original results and use the ordinary proposal path
 for a genuinely new request.
 
 All-recorded server schedules remain receipt-only on reopening. Supplying the
@@ -82,6 +83,7 @@ The stale-second-target case retains its unchanged document, one execution and
 seven-unit charge checks, supplies the second independent human approval, and
 additionally requires exact `ConfirmedNotExecuted`. The native endpoint decides
 ordinary expected-version conflicts after both keys; approval cannot repair the
-client's original target. No client rewrite, early-refusal shortcut or new
+client's original target. (One day later, `5723ec83` moved this refusal to
+intake; see above.) No client rewrite, early-refusal shortcut or new
 authority was added. The original unavailable-toolchain history above remains
 historical; this scoped pass does not close complete project qualification.

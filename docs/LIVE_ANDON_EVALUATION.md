@@ -101,7 +101,8 @@ After the request workflow completes, a healthy unstopped owner remains availabl
 for evaluation under the **remaining original endpoint and invocation budgets**.
 This gives a final Hold a real opportunity for case discovery and a benign,
 violation or censored label. A case read and one assessment consume two existing
-candidate slots. Exhausting a budget or the original deadline ends this phase;
+candidate slots. A label that the store refuses is named with its reason on the
+supervisor's standard error. Exhausting a budget or the original deadline ends this phase;
 it does not restart generation, helpers, a held review or publication.
 
 Independent Stop is serviced first, including after any separately selected
@@ -1045,7 +1046,9 @@ also contains `total_cases`, `remaining_cases`, `unapplied_rounds` and
 generations; `remaining_cases` counts those strictly after the selected cursor,
 including the current page. Begun or unsuccessfully applied reviews remain in
 the separate unapplied count. Even an empty applied page may therefore have
-unfinished work.
+unfinished work. A round that only asked for more evidence leaves that count when
+a later round decides the same action
+([rule](HELPER_CREDIBILITY_REFERENCE.md#independent-labels-and-complete-denominators)).
 
 When `next_after` is nonnull, continue with that round and the exact journal and
 evaluation revisions from `knowledge.basis`, in this order:

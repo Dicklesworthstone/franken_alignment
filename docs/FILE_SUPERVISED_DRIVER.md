@@ -54,6 +54,8 @@ trusted observation callback. Review completion samples it AFTER helper I/O;
 authorization samples it before reservation; final dispatch samples it AGAIN after
 reservation. Every callback is followed by a new supervising clock sample. Equal
 already-confirmed ticks do not add gratuitous clock records or extend deadlines.
+While a review only waits for its helpers, most new ticks are not recorded either
+([the rule](FILE_HELPER_TRANSPORT_REFERENCE.md#durable-acceptance-before-phase-progression)).
 
 A missing, incomplete, malformed or changed helper input withdraws the original
 input eligibility through its durable transition. It never selects the saved input

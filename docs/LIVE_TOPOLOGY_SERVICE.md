@@ -20,7 +20,9 @@ The normal socket peer checks, fresh policy capture, helper processes, separate
 human approval, two-key dispatch, publication, reconciliation, stop/drain, reply
 grace and child cleanup remain unchanged. First publication still executes the
 driver's mandatory final topology refresh after evidence capture and before the
-final publication clock.
+final publication clock. If that check fails, nothing is released: the service records
+the endpoint's receipt, stops, and ends with an error that names the refusal. The actor
+learns only that its request was not executed.
 
 Version 2 creation profiles retain their existing `retain_checkpoint` path.
 The live service attempts that checkpoint from the actual driver-owned source

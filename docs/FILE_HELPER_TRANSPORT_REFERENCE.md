@@ -42,9 +42,26 @@ original controller allows it; the pool never retries or reauthorizes by itself.
 
 Every pool pass makes one original nonblocking I/O step per member, observing the
 host's logical clock before and after each step. A commitment received at its
-cutoff cannot be backdated with a helper-supplied timestamp. Every changed clock
-observation is journaled; repeated observations of the identical logical tick do
-not append redundant clock events or extend any deadline.
+cutoff cannot be backdated with a helper-supplied timestamp.
+
+Waiting is cheap. The exact time is journaled before every accepted commitment,
+the opening and every accepted verdict, when a deadline has passed, and when the
+round is ready to finish. While nothing happens, a round writes its clock down at
+most 32 times over its whole length, however often the pool is pumped. Without
+that rule a helper that thinks for half a minute could fill the journal: with two
+helpers and a millisecond clock, one pass used to write up to six clock events. A
+reading that was not written down still counts: no later one may lie before it.
+After a crash the recorded time can therefore be up to 1/32 of the round behind.
+
+Learned rounds (`helpers::learned*`) journal every changed reading when they are pumped.
+`FileProcessSupervisedDriver` pumps such a round only when there is something to record.
+Otherwise it looks at the sockets, reads the registered policy file and leaves the
+journal alone. While nothing happens it records at most 8 looks over the round, because
+each record holds a full copy of the evidence. A reply, a lost connection, changed or
+unreadable evidence and a passed deadline still take the complete path in the same look:
+the evidence and the exact time are recorded before a reply is accepted. After a crash
+the recorded time can be up to 1/8 of the round behind. A driver whose policy file is not
+registered, or that has a publication feed, records every look.
 
 Accepted commitments, reveal opening and accepted reveals each execute through
 `FileOversight`'s original journal transaction BEFORE their worker slot advances.

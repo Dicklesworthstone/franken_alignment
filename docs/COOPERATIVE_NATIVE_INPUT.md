@@ -42,6 +42,15 @@ therefore stop earlier in numerical progress; the allowance is not enlarged or
 refunded. Original source, Stop and deadline checks run between quanta. No new
 journal encoding, wire field, grant or replacement evaluator is introduced.
 
+Reading and evaluating a prompt of n bytes takes at most n + ceil((2n + 3) / 256)
+polls. Merging bytes never raises that number; an automatic beginning token adds
+one. Every such poll reads the policy again. The live service records that reading
+only when it has something to record
+([when that is](LIVE_ACTOR_SERVICE.md#how-much-judging-fits-into-one-run)). With a
+checked publication feed, and for a caller that records a reading before each poll
+itself, the source history (`events` in the source policy) needs room for one
+observation per poll, and can fill up before the review ends.
+
 The process chooses cooperative admission explicitly. Existing manifest schemas
 and worker wire bytes are unchanged, but prompt preparation now consumes process
 steps. An operator's existing step limit can therefore stop earlier in numerical

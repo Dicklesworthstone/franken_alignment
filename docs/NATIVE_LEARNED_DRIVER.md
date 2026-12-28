@@ -108,6 +108,12 @@ fabricated journal producer-floor acknowledgments. Once review finishes, both
 captures around reservation and the final publication capture are still owned
 by the original effect driver. Reconciliation needs no source read or live model.
 
+An automatic step in which every judge only continues its own computation, on evidence
+that is the recorded one, writes nothing down. It still spends a poll. A finished answer
+is handed over in the next step, after the evidence was read again and the time recorded.
+Changed evidence, a passed deadline or a wait of an eighth of the round is always recorded
+([what fits into one run](LIVE_ACTOR_SERVICE.md#how-much-judging-fits-into-one-run)).
+
 A failed or unwound clock/policy observation during automatic review cancels the
 original native computation and retains its completed work and future reservation.
 It does not invent ledger cancellation or refund an external effect. After review,

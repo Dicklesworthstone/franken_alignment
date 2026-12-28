@@ -274,9 +274,11 @@ retain the promoted policy generation and its new authority epoch. The same
 source and forecast allowances pay for every request. See
 [governed policy domains](PREDICTIVE_POLICY_DOMAINS.md).
 
-Topology succession does not erase historical campaign reports or dispositions.
-An old Approved campaign cannot authorize promotion after the source/control cut
-changes, even if its request is rewritten with the current predecessor. A fresh
+Topology succession revokes every pending or approved campaign in the same
+transaction that replaces the graph. Their reports stay readable, and campaigns
+that were already promoted or rejected keep that result. A revoked approval cannot
+authorize promotion, even if its request is rewritten with the current predecessor.
+A fresh
 Request, separate governor Approve and paid operator Promote remain necessary.
 Policy promotion still supplies no human publication key; every later Message
 and Finish retain their native/source checks and independent human decision.
