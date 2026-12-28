@@ -97,6 +97,7 @@ fn stop_after_governed_rebind_preserves_revocation_without_servicing_queued_gove
     stop.expect("the original rebind yielded before certification")
         .join()
         .unwrap();
+    eprintln!("the service ended with {outcome:?}");
     observer.join().unwrap();
     child.finish();
     assert!(outcome.is_err(), "Stop cannot report a confirmed Message");
@@ -115,7 +116,9 @@ fn stop_after_governed_rebind_preserves_revocation_without_servicing_queued_gove
     let saved = mediated_fixture::checkpoint(&root, 1);
     assert_eq!(saved.expected().graph().spec().generation, 2);
     assert_eq!(saved.topology_bytes(), successor.as_bytes());
-    assert!(!saved.available());
+    // Stop alone does not withdraw the selected graph; only a Fence does. The
+    // unchanged number of checks below shows that no fresh cut was certified.
+    assert!(saved.available());
     assert_eq!(saved.work().checks, initial_checks.load(Ordering::Acquire));
     assert_eq!(
         saved.work().reserved_read_bytes,

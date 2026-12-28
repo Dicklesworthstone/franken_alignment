@@ -352,6 +352,7 @@ fn governed_learned_history_labels_old_policy_cases_without_reviving_live_work()
             b"historical service retired",
         )
         .unwrap();
+        eprintln!("the service ended with {result:?}");
         child.finish();
         assert!(result.is_ok(), "{result:?}");
         let saved = archive::load(&root.0.join("governed-history.anchor")).unwrap();
@@ -692,9 +693,9 @@ fn governed_historical_ready_stop_and_deadline_never_issue_evaluator_or_governor
                 "{error}"
             );
             let receipt = client.unwrap().join().unwrap();
-            assert!(receipt.acknowledged() && !receipt.drained());
             let application = control.recovery_application().unwrap();
             let applied = application.result.as_ref().unwrap();
+            assert_nothing_to_drain(receipt, applied.snapshot());
             assert_eq!(applied.appended_events(), 2);
             assert_eq!(applied.snapshot().executions, original.before.executions);
             assert_eq!(

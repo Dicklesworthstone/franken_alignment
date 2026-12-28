@@ -34,7 +34,7 @@ where
     if operation == 0 {
         return Err("stop operation must be nonzero".into());
     }
-    let config = Config::read(Path::new(&args[1]))?;
+    let config = Config::read_rewinding(Path::new(&args[1]))?;
     let wall = Duration::from_millis(config.timing.runtime_ms);
     checkpoint(wall, elapsed)?;
     let profile = Profile::read(Path::new(&args[4]))?;

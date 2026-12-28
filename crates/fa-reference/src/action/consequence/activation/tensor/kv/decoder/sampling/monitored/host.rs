@@ -50,6 +50,18 @@ impl LearnedGeneration {
         Ok(())
     }
 
+    /// True from that continuation until the next token: the run is active, and
+    /// its last event is still the stop that ended the message before.
+    pub(super) fn at_continued_message_start(&self) -> bool {
+        self.status == super::GenerationStatus::Generating
+            && self.last_event.as_ref().is_some_and(|event| {
+                matches!(
+                    event.status(),
+                    super::GenerationStatus::Finished(super::GenerationStop::StopToken(_))
+                )
+            })
+    }
+
     /// Check the predictor's residual contract against THIS immutable model.
     /// This exposes neither parameters nor a mutable numerical owner and does
     /// no inference. The supervising broker separately binds stream and lifetime.

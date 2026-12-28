@@ -120,7 +120,7 @@ pub(super) fn connect(settings: &Settings) -> UnixStream {
         assert!(started.elapsed() < Duration::from_secs(20));
         pause(1);
     }
-    let socket = UnixStream::connect(&settings.socket).unwrap();
+    let socket = crate::test_directory::connect(&settings.socket);
     settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(20)))
@@ -474,8 +474,7 @@ fn resident_native_actor_transport_failure_preserves_independent_operator_reply_
         .unwrap();
     let mut control = Control::new(&config, actor.request, None).unwrap();
     control.install_operator(Some(service));
-    let socket = BoundSocket::bind(&actor.socket, None).unwrap();
-    actor.secure_socket().unwrap();
+    let socket = actor.bind().unwrap();
     let inbox = FileActorInbox::new(
         actor.actor,
         ActorWire::new(port),
@@ -492,7 +491,7 @@ fn resident_native_actor_transport_failure_preserves_independent_operator_reply_
     };
     let settings = chosen.settings.clone();
     let observer = thread::spawn(move || {
-        let mut rejected = UnixStream::connect(&actor.socket).unwrap();
+        let mut rejected = crate::test_directory::connect(&actor.socket);
         rejected
             .set_read_timeout(Some(Duration::from_secs(20)))
             .unwrap();

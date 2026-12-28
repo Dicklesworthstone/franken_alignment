@@ -282,7 +282,10 @@ fn kind_links(
         | Kind::ActorState
         | Kind::ActorCheckpoint
         | Kind::ActorReset
+        | Kind::ActorWithdraw
         | Kind::PublicationGuard
+        | Kind::JudgeMemory
+        | Kind::LimitRefinements
         | Kind::SourceEnabled
         | Kind::SourceObserved
         | Kind::SourceWithdrawn

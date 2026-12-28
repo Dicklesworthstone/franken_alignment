@@ -18,11 +18,10 @@ use fa_reference::action::consequence::oversight::actor_wire::{
     WireResponse,
     client::{ActorClientState, ClientProgress, ClientSessionLimits, drive::ClientDriveBudget},
 };
-use fa_reference::action::{ActionSpec, FrozenAction, VERSION};
+use fa_reference::action::{ActionSpec, ActionState, FrozenAction, VERSION};
 use fa_reference::witness::refinement::index::routing::WitnessChange;
 use std::{
     collections::BTreeMap,
-    os::unix::net::UnixStream,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -46,13 +45,17 @@ fn replace(root: &Root, name: &str, bytes: &[u8]) {
 }
 
 fn feed(root: &Root, through: u64) {
+    feed_at(root, through, through + 1, ElapsedTick(1000));
+}
+
+fn feed_at(root: &Root, through: u64, generation: u64, produced_at: ElapsedTick) {
     let batch = PublicationFeedBatch::new(
         PublicationHeartbeat {
             source: 41,
             clock_domain: CLOCK_DOMAIN,
-            generation: through + 1,
+            generation,
             through,
-            produced_at: ElapsedTick(1000),
+            produced_at,
         },
         0,
         (1..=through)
@@ -93,6 +96,17 @@ fn setup(
     actor: bool,
     lag: bool,
 ) -> (Config, PathBuf, Loaded, FrozenAction) {
+    setup_at(root, mode, retries, actor, lag, ElapsedTick(1000))
+}
+
+fn setup_at(
+    root: &Root,
+    mode: Review,
+    retries: u64,
+    actor: bool,
+    lag: bool,
+    start: ElapsedTick,
+) -> (Config, PathBuf, Loaded, FrozenAction) {
     let config = configured(root);
     let path = match mode {
         Review::Native => native::write(root),
@@ -122,9 +136,7 @@ fn setup(
         .unwrap();
     let (mut producer, _) =
         FileOversight::create(root.0.join("capture-owner"), config.profile.clone()).unwrap();
-    producer
-        .observe_time(producer.revision(), ElapsedTick(1000))
-        .unwrap();
+    producer.observe_time(producer.revision(), start).unwrap();
     let action = producer
         .propose(
             producer.revision(),
@@ -137,7 +149,7 @@ fn setup(
                 payload,
                 required_witnesses: Vec::new(),
                 policy_epoch: 0,
-                deadline: ElapsedTick(if actor { 50_000 } else { 61_000 }),
+                deadline: ElapsedTick(start.0 + if actor { 49_000 } else { 60_000 }),
             },
             Snapshot {
                 semantic_epoch: 1,
@@ -150,7 +162,8 @@ fn setup(
     let original = capture(&action, 1, 0, &[0, 2, 4]);
     replace(root, "original.bin", &original);
     replace(root, "current.bin", &original);
-    feed(root, u64::from(lag));
+    let through = u64::from(lag);
+    feed_at(root, through, through + 1, start);
     (config, path, loaded, action)
 }
 
@@ -431,7 +444,7 @@ fn cancellable_actor(
 ) -> thread::JoinHandle<WireResponse> {
     thread::spawn(move || {
         let started = Instant::now();
-        let socket = UnixStream::connect(&profile.socket).unwrap();
+        let socket = crate::test_directory::connect(&profile.socket);
         profile.supervisor.verify(&socket).unwrap();
         let mut client = ActorClientState::new(ClientSessionLimits::default())
             .unwrap()
@@ -540,7 +553,7 @@ fn submit_pending(
 ) -> thread::JoinHandle<WireResponse> {
     thread::spawn(move || {
         let started = Instant::now();
-        let socket = UnixStream::connect(&profile.socket).unwrap();
+        let socket = crate::test_directory::connect(&profile.socket);
         profile.supervisor.verify(&socket).unwrap();
         let mut client = ActorClientState::new(ClientSessionLimits::default())
             .unwrap()
@@ -662,43 +675,66 @@ fn learned_wait_does_not_extend_the_accepted_actor_deadline() {
 
 #[test]
 fn learned_wait_never_reopens_a_catch_up_window_after_actual_dispatch() {
-    let root = Root::new();
-    let (config, path, loaded, action) = setup(&root, Review::Process, 4, false, false);
-    let reader = Reader::new(&config, &loaded);
-    let reviewer = fixture::peers(&root, &config);
-    let mut human = None;
-    let mut changed = false;
-    let result = run(config, loaded, &reviewer, false, || {
-        if human.is_none() && reviewer.socket(1).exists() {
-            human = Some(peers::human(reviewer.clone(), 1, ReviewDecision::Approve));
-        }
-        if human.is_some() && !changed {
-            let state = reader.snapshot();
-            if state.control.ledger.charged != 0 && state.executions == 0 {
-                feed(&root, 1);
-                changed = true;
+    // Once with a journal that still takes the Stop, once with one that does not.
+    for writable in [true, false] {
+        let root = Root::new();
+        let (config, path, loaded, action) = setup(&root, Review::Process, 4, false, false);
+        let reader = Reader::new(&config, &loaded);
+        let store = config.store.clone();
+        let reviewer = fixture::peers(&root, &config);
+        let mut human = None;
+        let mut changed = false;
+        let result = run(config, loaded, &reviewer, false, || {
+            if human.is_none() && reviewer.socket(1).exists() {
+                human = Some(peers::human(reviewer.clone(), 1, ReviewDecision::Approve));
             }
-        }
-        ElapsedTick(1000)
-    })
-    .unwrap();
-    assert!(changed);
-    assert_eq!(human.unwrap().join().unwrap().action(), &action);
-    assert!(!confirmed(&result));
-    assert_eq!(result.cleanup_pending, 0);
-    assert!(
-        !result
-            .failure
-            .as_ref()
-            .unwrap()
-            .contains("retry budget exhausted")
-    );
-    let state = reader.snapshot();
-    assert_eq!(state.executions, 0);
-    assert!(state.payload.is_empty());
-    assert_eq!(state.control.ledger.charged, action.spec().units);
-    assert_eq!(state.control.ledger.reserved, 0);
-    unchanged_generation(&root, &path);
+            if human.is_some() && !changed {
+                let state = reader.snapshot();
+                if state.control.ledger.charged != 0 && state.executions == 0 {
+                    feed(&root, 1);
+                    if !writable {
+                        // Staged bytes that nobody acknowledged block every write.
+                        fs::write(store.join("delivery.pending"), b"unclear").unwrap();
+                    }
+                    changed = true;
+                }
+            }
+            ElapsedTick(1000)
+        })
+        .unwrap();
+        assert!(changed);
+        assert_eq!(human.unwrap().join().unwrap().action(), &action);
+        assert!(!confirmed(&result));
+        assert_eq!(result.cleanup_pending, 0);
+        assert!(
+            !result
+                .failure
+                .as_ref()
+                .unwrap()
+                .contains("retry budget exhausted")
+        );
+        let state = reader.snapshot();
+        assert_eq!(state.executions, 0);
+        assert!(state.payload.is_empty());
+        // The late producer change returns no units. Only a durable Stop lets the
+        // sealed endpoint itself report that the effect never ran.
+        assert_eq!(state.stop.is_some(), writable);
+        let ledger = &state.control.ledger;
+        assert_eq!(
+            (
+                ledger.stages.values().copied().collect::<Vec<_>>(),
+                ledger.charged
+            ),
+            if writable {
+                (vec![ActionState::ConfirmedNotExecuted], 0)
+            } else {
+                // The saved record ends at the last event that could be written.
+                (vec![ActionState::Dispatching], action.spec().units)
+            }
+        );
+        assert_eq!(ledger.reserved, 0);
+        unchanged_generation(&root, &path);
+    }
 }
 
 #[test]

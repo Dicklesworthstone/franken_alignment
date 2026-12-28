@@ -226,7 +226,8 @@ impl Service {
         }
         let admission = Admission::new(Some(profile))?;
         let path = socket_path(profile, operation);
-        let socket = BoundSocket::bind(&path, Some(profile))?;
+        profile.check_directory()?;
+        let socket = BoundSocket::bind(&path, Some(profile.owner()))?;
         eprintln!("Independent stop endpoint ready: {path:?}");
         Ok(Self {
             socket,

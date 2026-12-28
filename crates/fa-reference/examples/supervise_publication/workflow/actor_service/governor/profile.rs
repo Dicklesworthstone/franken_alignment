@@ -1,5 +1,5 @@
 //! Independently selected governor identity and bounded original campaign work.
-use super::super::{Config, PeerProfile, Profile, operator};
+use super::super::{BoundSocket, Config, PeerProfile, Profile, operator};
 use super::protocol::MAX_REPORT_BYTES;
 use crate::config::{debug, read_regular};
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileCampaignRequirement;
@@ -15,7 +15,7 @@ use fa_reference::strict_json::{self, Json, Limits};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
-use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
 pub(crate) const MAX_CAMPAIGNS: usize = 8;
@@ -471,15 +471,10 @@ impl Settings {
         Ok(())
     }
 
-    pub(super) fn secure_socket(&self) -> Result<(), String> {
-        let metadata = fs::symlink_metadata(&self.socket).map_err(debug)?;
-        if !metadata.file_type().is_socket()
-            || metadata.uid() != self.supervisor.uid()
-            || metadata.gid() != self.supervisor.gid()
-        {
-            return Err("governor socket has unexpected ownership or type".into());
-        }
-        fs::set_permissions(&self.socket, fs::Permissions::from_mode(0o660)).map_err(debug)
+    /// Opens the service's socket for the supervisor's user and group.
+    pub(in crate::workflow) fn bind(&self) -> Result<BoundSocket, String> {
+        let owner = (self.supervisor.uid(), self.supervisor.gid());
+        BoundSocket::bind(&self.socket, Some(owner))
     }
 }
 

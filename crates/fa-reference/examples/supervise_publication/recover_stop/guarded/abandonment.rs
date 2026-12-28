@@ -26,7 +26,7 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
     }
     // Every input is parsed before authority custody is opened. The one elapsed
     // budget starts before these reads and is checked against CONFIG afterward.
-    let config = Config::read(Path::new(&args[1]))?;
+    let config = Config::read_rewinding(Path::new(&args[1]))?;
     let request = read_request(Path::new(&args[2]))?;
     let profile = AbandonProfile::read(Path::new(&args[4]))?;
     run_with_elapsed(&config, &profile, request, &mut || started.elapsed(), out)

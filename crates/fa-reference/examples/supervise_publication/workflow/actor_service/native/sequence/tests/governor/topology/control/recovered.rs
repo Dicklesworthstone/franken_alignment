@@ -124,7 +124,7 @@ fn prefix(root: &Root, evaluated: bool) -> Prefix {
         None,
         Mode::Create,
         &custody,
-        || ElapsedTick(1000),
+        crate::workflow::clock,
         &mut output,
     )
     .unwrap();
@@ -332,7 +332,7 @@ fn recovered_governor_keeps_its_original_connection_across_source_control_and_fi
     };
     wait(&root.join("recovered-window"));
     let settings = live_governor::Settings::read(&root.join("governor.json")).unwrap();
-    let mut socket = UnixStream::connect(&settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&settings.socket);
     settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))
@@ -593,7 +593,7 @@ fn recovered_native_source_control_keeps_spent_work_and_requires_new_human_keys(
         });
         let mut output = Output::new(&remaining);
         let profiles = output.profiles.clone();
-        let result = profile::command_with_clock(&args, None, || ElapsedTick(1001), &mut output);
+        let result = profile::command_with_clock(&args, None, crate::workflow::clock, &mut output);
         peer.join().unwrap();
         if let Some(governor) = &mut governor {
             governor.finish();
@@ -659,6 +659,7 @@ fn recovered_native_source_control_keeps_spent_work_and_requires_new_human_keys(
                         identity: None,
                         campaigns: Some(governor.campaign_requirement()),
                         credential: None,
+                        judges: Default::default(),
                     },
                     effective_policy: reader.profile.delivery.policy.clone(),
                     credential_epoch: None,

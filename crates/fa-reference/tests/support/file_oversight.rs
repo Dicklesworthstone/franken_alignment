@@ -22,14 +22,13 @@ use std::collections::BTreeMap;
 pub const ROOT: [u8; 32] = [9; 32];
 pub const MEMBERS: [&str; 2] = ["alpha", "beta"];
 
-pub fn profile() -> FileOversightProfile {
-    let delivery = delivery::profile();
-    let committee = CommitteeContract::new(
-        MEMBERS
-            .into_iter()
+pub fn committee_of(members: &[&str]) -> CommitteeContract {
+    CommitteeContract::new(
+        members
+            .iter()
             .map(|member| {
                 (
-                    member.to_owned(),
+                    (*member).to_owned(),
                     HelperContract::new(
                         InputProfileBinding {
                             profile_id: 1,
@@ -46,10 +45,12 @@ pub fn profile() -> FileOversightProfile {
             })
             .collect(),
     )
-    .unwrap();
+    .unwrap()
+}
+pub fn profile() -> FileOversightProfile {
     FileOversightProfile {
-        delivery,
-        committee,
+        delivery: delivery::profile(),
+        committee: committee_of(&MEMBERS),
         human: HumanReviewPolicy {
             reviewer_id: 77,
             max_validity_ticks: 50,
@@ -77,7 +78,13 @@ pub fn spec(host: &FileOversight, payload: &[u8]) -> ActionSpec {
     }
 }
 pub fn inputs(action: &FrozenAction, evidence: &[u8]) -> CommitteeInput {
-    let contracts = profile().committee;
+    inputs_for(&profile().committee, action, evidence)
+}
+pub fn inputs_for(
+    contracts: &CommitteeContract,
+    action: &FrozenAction,
+    evidence: &[u8],
+) -> CommitteeInput {
     let mut views = BTreeMap::new();
     for (member, helper) in contracts.members() {
         let mut bytes = action_frame(action);
@@ -143,7 +150,7 @@ pub fn inputs(action: &FrozenAction, evidence: &[u8]) -> CommitteeInput {
         .unwrap();
         views.insert(member.clone(), view);
     }
-    CommitteeInput::capture(action, &contracts, views).unwrap()
+    CommitteeInput::capture(action, contracts, views).unwrap()
 }
 pub fn window(host: &FileOversight) -> ReviewWindow {
     let now = host.inspect().control.ledger.elapsed.unwrap().0;
@@ -188,6 +195,19 @@ pub fn review_existing(
     votes(host, round, Verdict::Allow);
     host.finish_review(host.revision(), round, Some(inputs), snapshot())
         .unwrap()
+        .unwrap()
+}
+/// Review an admitted action and take the automatic key. Its units are
+/// reserved here; admission alone reserves nothing.
+pub fn reserve_existing(
+    host: &mut FileOversight,
+    id: u64,
+    round: u64,
+    action: &FrozenAction,
+) -> FilePermit {
+    let inputs = inputs(action, b"complete source view");
+    review_existing(host, id, round, &inputs);
+    host.authorize(host.revision(), id, &inputs, snapshot())
         .unwrap()
 }
 pub fn reviewed(

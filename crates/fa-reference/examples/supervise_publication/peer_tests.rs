@@ -70,6 +70,14 @@ fn fixture_readiness_wait_preserves_stale_socket_and_then_verifies_the_real_peer
     let stale = UnixListener::bind(&path).unwrap();
     drop(stale);
     let inode = fs::symlink_metadata(&path).unwrap().ino();
+    // A program that another test is starting just now can hold a copy of the
+    // listener until it runs. The socket is only stale once that is gone too.
+    let started = Instant::now();
+    while let Ok(answered) = UnixStream::connect(&path) {
+        drop(answered);
+        assert!(started.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(1));
+    }
     assert_eq!(
         UnixStream::connect(&path).unwrap_err().kind(),
         io::ErrorKind::ConnectionRefused
@@ -84,7 +92,7 @@ fn fixture_readiness_wait_preserves_stale_socket_and_then_verifies_the_real_peer
     // Only this fixture removes the stale socket it created, never the client.
     fs::remove_file(&path).unwrap();
     let listener = UnixListener::bind(&path).unwrap();
-    profile.secure_socket(&path).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o660)).unwrap();
     let client = profile
         .connect_client_waiting(1, Duration::from_secs(10))
         .unwrap();
@@ -174,7 +182,9 @@ fn checked_reviewer(
             assert!(start.elapsed() < Duration::from_secs(10));
             std::thread::sleep(Duration::from_millis(1));
         }
-        let mut client = profile.connect_client(1).unwrap();
+        let mut client = profile
+            .connect_client_waiting(1, std::time::Duration::from_secs(10))
+            .unwrap();
         let mut seen = None;
         loop {
             assert!(start.elapsed() < Duration::from_secs(12));

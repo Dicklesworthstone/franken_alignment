@@ -97,7 +97,7 @@ fn evaluator_process() {
     assert_ne!(selected.supervisor.pid, Some(std::process::id()));
     let mode = std::env::var(PEER_MODE).unwrap();
     if mode == "partial" {
-        let mut socket = UnixStream::connect(selected.socket_path()).unwrap();
+        let mut socket = crate::test_directory::connect(selected.socket_path());
         selected
             .supervisor
             .policy()
@@ -404,6 +404,7 @@ fn run_command(root: &Root, config: &Config, call: Invocation<'_>) -> Completed 
         b"original service retired",
     )
     .unwrap();
+    eprintln!("the service ended with {result:?}");
     child.finish();
     assert_eq!(
         result.is_ok(),
@@ -452,7 +453,9 @@ fn run_command(root: &Root, config: &Config, call: Invocation<'_>) -> Completed 
         let receipt: StopControlReceipt = stop.join().unwrap();
         assert!(receipt.acknowledged() && receipt.drained());
         assert!(snapshot.stop.is_some());
-        assert!(!saved.available());
+        // Stop alone does not withdraw the selected graph; only a Fence does.
+        // This is historical availability, never a fresh cut certificate.
+        assert!(saved.available());
         assert!(root.0.join("partial.closed").exists());
         assert!(!root.0.join(format!("receipt-{}.json", call.round)).exists());
         1
@@ -601,7 +604,7 @@ fn accounted_topology_restarts_preserve_source_work_numerics_and_fresh_finish_ap
                 input: Some(&original.pair),
                 output: &second,
                 mode: &["--after-message", "1"],
-                round: 23,
+                round: native::deciding_round(2),
                 decision: ReviewDecision::Approve,
                 evaluator_mode: "assess",
             },
@@ -648,7 +651,7 @@ fn accounted_topology_restarts_preserve_source_work_numerics_and_fresh_finish_ap
                 input: Some(&second),
                 output: &final_pair,
                 mode: &["--finish-after-message", "2"],
-                round: 33,
+                round: native::deciding_round(3),
                 decision,
                 evaluator_mode: "delete",
             },
@@ -777,7 +780,7 @@ fn independently_changed_accounting_joint_topology_source_and_floors_refuse_befo
             input: Some(&original.pair),
             output: &second,
             mode: &["--after-message", "1"],
-            round: 23,
+            round: native::deciding_round(2),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },
@@ -854,7 +857,7 @@ fn independently_changed_accounting_joint_topology_source_and_floors_refuse_befo
                 input: Some(&second),
                 output: &output,
                 mode: &["--finish-after-message", "2"],
-                round: 33,
+                round: native::deciding_round(3),
                 decision: ReviewDecision::Approve,
                 evaluator_mode: "assess",
             },
@@ -921,7 +924,7 @@ fn missing_next_source_retains_the_acknowledged_accounted_fence_and_can_resume_f
             input: Some(&original.pair),
             output: &failed,
             mode: &["--after-message", "1"],
-            round: 23,
+            round: native::deciding_round(2),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },
@@ -980,7 +983,7 @@ fn missing_next_source_retains_the_acknowledged_accounted_fence_and_can_resume_f
             input: Some(&original.pair),
             output: &stale,
             mode: &["--after-message", "1"],
-            round: 23,
+            round: native::deciding_round(2),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },
@@ -1007,7 +1010,7 @@ fn missing_next_source_retains_the_acknowledged_accounted_fence_and_can_resume_f
             input: Some(&failed),
             output: &corrected,
             mode: &["--after-message", "1"],
-            round: 23,
+            round: native::deciding_round(2),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },
@@ -1033,7 +1036,8 @@ fn original_stop_retires_partial_late_evaluation_and_preserves_the_exact_source_
     let mut original = original(&root, true, true);
     let before = fs::read(original.config.store.join("delivery.bin")).unwrap();
     let saved = original.pair.read();
-    assert!(!saved.available());
+    // Only a Fence withdraws the selected graph; the Stop alone does not.
+    assert!(saved.available());
     assert!(original.completed.snapshot.stop.is_some());
     assert_eq!(original.completed.snapshot.executions, 1);
     assert_eq!(original.completed.snapshot.payload, b"A");

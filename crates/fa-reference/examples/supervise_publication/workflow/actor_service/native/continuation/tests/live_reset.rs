@@ -250,7 +250,7 @@ fn operator_thread(
             assert!(started.elapsed() < Duration::from_secs(20));
             pause(1);
         }
-        let mut socket = UnixStream::connect(&settings.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&settings.socket);
         settings.supervisor.verify(&socket).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(20)))

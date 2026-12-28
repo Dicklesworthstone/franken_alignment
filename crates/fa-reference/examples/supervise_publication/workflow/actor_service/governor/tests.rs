@@ -106,6 +106,12 @@ fn deadline() -> Deadline {
 
 impl Fixture {
     fn new() -> Self {
+        let mut fixture = Self::without_a_case();
+        fixture.propose();
+        fixture
+    }
+    /// The current policy has decided nothing yet.
+    fn without_a_case() -> Self {
         let root = Directory::new();
         let mut config = Config::decode(include_bytes!(
             "../../../../../fixtures/supervised_publication.json"
@@ -160,27 +166,6 @@ impl Fixture {
             .unwrap();
         host.observe_time(host.revision(), ElapsedTick(1000))
             .unwrap();
-        let spec = ActionSpec {
-            version: VERSION,
-            scope: config.profile.delivery.scope,
-            target: Some(config.profile.delivery.target),
-            payload: b"original".to_vec(),
-            required_witnesses: Vec::new(),
-            policy_epoch: 0,
-            deadline: ElapsedTick(10_000),
-            units: 8,
-        };
-        host.propose(
-            host.revision(),
-            1,
-            spec,
-            Snapshot {
-                semantic_epoch: 1,
-                complete: true,
-                values: BTreeMap::from([(7, b"ok".to_vec())]),
-            },
-        )
-        .unwrap();
         let (port, driver) = host.into_supervised_driver();
         let operator =
             operator::Service::start(&operator_settings, &actor, port, &driver, 11, &deadline())
@@ -198,7 +183,35 @@ impl Fixture {
         }
     }
 
+    fn propose(&mut self) {
+        let spec = ActionSpec {
+            version: VERSION,
+            scope: self.config.profile.delivery.scope,
+            target: Some(self.config.profile.delivery.target),
+            payload: b"original".to_vec(),
+            required_witnesses: Vec::new(),
+            policy_epoch: 0,
+            deadline: ElapsedTick(10_000),
+            units: 8,
+        };
+        let mut host = self.driver.supervisor_mut().host_mut().unwrap();
+        let revision = host.revision();
+        host.propose(
+            revision,
+            1,
+            spec,
+            Snapshot {
+                semantic_epoch: 1,
+                complete: true,
+                values: BTreeMap::from([(7, b"ok".to_vec())]),
+            },
+        )
+        .unwrap();
+    }
     fn review_request(&self, operation: u64) -> Vec<u8> {
+        self.candidate_request(operation, 2)
+    }
+    fn candidate_request(&self, operation: u64, generation: u64) -> Vec<u8> {
         let host = self.driver.supervisor().host().unwrap();
         let cut = host.inspect();
         format!(concat!("{{\"schema\":\"fa.policy-governor-request/1\",\"scope\":{},\"verb\":\"policy-replay\",",
@@ -206,9 +219,9 @@ impl Fixture {
             "\"authority_epoch\":\"{}\",\"policy_generation\":\"1\"}},",
             "\"candidate\":{{\"schema_version\":\"fa.policy-replay-request/1\",\"expected_policy_generation\":1,",
             "\"limits\":{{\"cases\":16,\"input_bytes\":1048576,\"output_bytes\":1048576}},",
-            "\"candidate\":{{\"generation\":2,\"nodes\":[{{\"op\":\"payload_at_most\",\"maximum\":3}}]}}}}}}"),
+            "\"candidate\":{{\"generation\":{},\"nodes\":[{{\"op\":\"payload_at_most\",\"maximum\":3}}]}}}}}}"),
             protocol::scope_json(self.actor.scope), operation, cut.revision, cut.control.sequence,
-            cut.control.ledger.epoch).into_bytes()
+            cut.control.ledger.epoch, generation).into_bytes()
     }
 
     fn approve_request(&self, response: &[u8]) -> Vec<u8> {
@@ -239,7 +252,7 @@ impl Fixture {
         fs::read(self.config.store.join("delivery.bin")).unwrap()
     }
     fn connect(&self) -> UnixStream {
-        let socket = UnixStream::connect(&self.service.settings.socket).unwrap();
+        let socket = crate::test_directory::connect(&self.service.settings.socket);
         socket.set_nonblocking(true).unwrap();
         socket
     }
@@ -403,6 +416,31 @@ fn complete_original_report_and_explicit_approval_delegate_only_one_original_key
 }
 
 #[test]
+fn a_policy_that_has_decided_nothing_cannot_be_judged_and_the_question_costs_nothing() {
+    let mut fixture = Fixture::without_a_case();
+    let early = fixture.review_request(801);
+    let saved = fixture.image();
+    assert_eq!(reason(&fixture.respond(&early)), "no_decided_cases");
+    assert_eq!(fixture.image(), saved);
+    assert_eq!(fixture.service.campaigns_entered, 0);
+    // The same question under the same number works once there is one case.
+    fixture.propose();
+    let review = fixture.review_request(801);
+    let report = fixture.respond(&review);
+    let approve = fixture.approve_request(&report);
+    let approved = parsed(&fixture.respond(&approve));
+    assert_eq!(
+        approved
+            .get("knowledge")
+            .unwrap()
+            .get("state")
+            .unwrap()
+            .as_str(),
+        Some("known")
+    );
+}
+
+#[test]
 fn forged_or_stale_review_never_approves_and_fresh_explicit_campaign_remains_possible() {
     let mut fixture = Fixture::new();
     let review = fixture.review_request(801);
@@ -428,7 +466,13 @@ fn forged_or_stale_review_never_approves_and_fresh_explicit_campaign_remains_pos
     assert_eq!(reason(&fixture.respond(&approve)), "stale_predecessor");
     assert_eq!(fixture.image(), saved);
     assert!(!fixture.service.approval_entered);
-    let next = fixture.review_request(802);
+    // A recorded time is not new history. The same candidate cannot be asked
+    // about again under another campaign number.
+    let again = fixture.review_request(802);
+    assert_eq!(reason(&fixture.respond(&again)), "idempotency_conflict");
+    assert_eq!(fixture.image(), saved);
+    // A candidate with its own generation is a new question on the current cut.
+    let next = fixture.candidate_request(803, 3);
     let report = fixture.respond(&next);
     let approve = fixture.approve_request(&report);
     let ack = fixture.respond(&approve);

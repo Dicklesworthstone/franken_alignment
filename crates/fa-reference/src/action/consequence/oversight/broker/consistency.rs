@@ -26,6 +26,7 @@ use crate::action::consequence::activation::consistency::{
 use crate::action::consequence::activation::{FrameIdentity, SourceFrame};
 use crate::action::{ActionSpec, ElapsedTick, FrozenAction, MAX_PAYLOAD_BYTES};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 #[derive(Debug)]
 pub struct ConsistencyConfig {
@@ -55,6 +56,12 @@ struct ForecastContext {
 
 /// An observed proposed category, including proposals later refused or denied.
 /// This is NOT a record that the action dispatched or even entered the ledger.
+///
+/// It keeps what the owner knew at that moment: which forecast was made and by
+/// which registered monitor (`prediction`), when, and the whole accumulated
+/// evidence including this event, its error budget and so its alarm threshold
+/// (`evidence`). A crossing holds the run's effects. It is never a reason to
+/// call an action or a helper disqualified, and quiet evidence permits nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConsistencyObservation<P = Prediction> {
     attempt: u64,
@@ -67,8 +74,7 @@ pub struct ConsistencyObservation<P = Prediction> {
     event: bool,
     event_domain: ConsistencyEventDomain,
     factor: LikelihoodFactor,
-    sample: usize,
-    crossed: bool,
+    evidence: Arc<LikelihoodEvidence>,
 }
 
 impl<P> ConsistencyObservation<P> {
@@ -87,11 +93,16 @@ impl<P> ConsistencyObservation<P> {
     pub fn factor(&self) -> LikelihoodFactor {
         self.factor
     }
+    /// The exact evidence up to and including this event. It does not change when
+    /// later events are observed.
+    pub fn evidence(&self) -> &LikelihoodEvidence {
+        &self.evidence
+    }
     pub fn sample(&self) -> usize {
-        self.sample
+        self.evidence.samples()
     }
     pub fn crossed(&self) -> bool {
-        self.crossed
+        self.evidence.crossed()
     }
     pub fn policy_epoch(&self) -> u64 {
         self.epoch
@@ -517,6 +528,7 @@ impl OversightBroker {
                 return Err(error);
             }
         };
+        let evidence = Arc::new(state.evidence.clone());
         let pending = state.pending.take().expect("validated pending forecast");
         // Only the evidence representation differs. The category, factor,
         // lifetime sample, pending consumption and all admission above are shared.
@@ -532,8 +544,7 @@ impl OversightBroker {
                 event,
                 event_domain,
                 factor,
-                sample: state.evidence.samples(),
-                crossed: state.evidence.crossed(),
+                evidence,
             }),
             ForecastEvidence::Learned(prediction) => {
                 ForecastRecord::Learned(ConsistencyObservation {
@@ -547,8 +558,7 @@ impl OversightBroker {
                     event,
                     event_domain,
                     factor,
-                    sample: state.evidence.samples(),
-                    crossed: state.evidence.crossed(),
+                    evidence,
                 })
             }
         };

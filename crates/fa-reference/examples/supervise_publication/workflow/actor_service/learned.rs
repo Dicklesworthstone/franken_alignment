@@ -82,7 +82,8 @@ mod topology;
 use super::super::{
     Config, Deadline, Duration, ElapsedTick, FileDriverEvent, FileDriverPhase, FileHumanReviewer,
     FileOversight, FileSupervisedDriver, Instant, LiveControl, PeerProfile, RecoveryReserve,
-    RunResult, cancel_unspent, cleanup, clock, control::Control, debug, plus, review_session, stop,
+    RunResult, cancel_unspent, cleanup, clock, control::Control, debug, plus, review_session,
+    stop_and_explain,
 };
 use fa_reference::Error;
 use fa_reference::action::ActionState;
@@ -132,9 +133,26 @@ pub(super) fn command(args: &[String], credibility: Option<&Path>) -> Result<(),
     command_with_clock(args, credibility, clock)
 }
 
+/// The offline and historical modes, for a caller that keeps their report.
+pub(super) fn command_with_output(args: &[String], output: &mut impl Write) -> Result<(), String> {
+    dispatch(args, None, clock, output)
+}
+
 // The command and its admission tests use the same complete parser, artifact
 // selection and workflow; a test clock supplies no publication or reviewer key.
 fn command_with_clock<F>(args: &[String], credibility: Option<&Path>, time: F) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    dispatch(args, credibility, time, &mut std::io::stdout())
+}
+
+fn dispatch<F>(
+    args: &[String],
+    credibility: Option<&Path>,
+    time: F,
+    output: &mut impl Write,
+) -> Result<(), String>
 where
     F: FnMut() -> ElapsedTick,
 {
@@ -154,7 +172,7 @@ where
     // Preparation owns its complete fresh-only grammar before live option
     // extraction can discard an incompatible selection.
     if args.iter().any(|arg| arg == "--prepare-stream-checkpoint") {
-        return checkpoint_prepare::command(args, credibility, time, &mut std::io::stdout().lock());
+        return checkpoint_prepare::command(args, credibility, time, output);
     }
     let (args, checkpoint_path) = checkpoint_on_generation::take_option(args)?;
     // An optional disclosure owns the complete live grammar before another
@@ -164,7 +182,7 @@ where
     // These independent historical and maintenance modes own the complete argv.
     // No live option stripper may remove an incompatible mode or output first.
     if args.iter().any(|arg| arg == "--promote-policy") {
-        return policy_promotion::command(args, credibility, &mut std::io::stdout().lock());
+        return policy_promotion::command(args, credibility, output);
     }
     if args.iter().any(|arg| {
         matches!(
@@ -172,54 +190,49 @@ where
             "--capture-stream-checkpoint" | "--narrow-stream-checkpoint" | "--begin-stream-reset"
         )
     }) {
-        return stream_checkpoint::command(args, credibility, time, &mut std::io::stdout().lock());
+        return stream_checkpoint::command(args, credibility, time, output);
     }
     if args
         .iter()
         .any(|arg| arg == "--recover-stopped-stream-reset")
     {
-        return stream_reset::terminal::command(
-            args,
-            credibility,
-            time,
-            &mut std::io::stdout().lock(),
-        );
+        return stream_reset::terminal::command(args, credibility, time, output);
     }
     if args.iter().any(|arg| arg == "--complete-stream-reset") {
-        return stream_reset::command(args, credibility, time, &mut std::io::stdout().lock());
+        return stream_reset::command(args, credibility, time, output);
     }
     if args.iter().any(|arg| arg == "--policy-replay") {
-        return recovery::policy_replay::command(args, credibility, &mut std::io::stdout().lock());
+        return recovery::policy_replay::command(args, credibility, output);
     }
     if args.iter().any(|arg| arg == "--explain-proposal") {
-        return recovery::diagnosis::command(args, credibility, &mut std::io::stdout().lock());
+        return recovery::diagnosis::command(args, credibility, output);
     }
     if args.iter().any(|arg| arg == "--abandon-unknown") {
-        return abandonment::command(args, credibility);
+        return abandonment::command(args, credibility, output);
     }
     if args.iter().any(|arg| credential_lifecycle::is_option(arg)) {
-        return credential_lifecycle::command(args, credibility);
+        return credential_lifecycle::command(args, credibility, output);
     }
     if args
         .iter()
         .any(|arg| matches!(arg.as_str(), "--receipts-only" | "--reconcile-receipts"))
     {
-        return recovery::readonly::command(args, credibility, &mut std::io::stdout().lock());
+        return recovery::readonly::command(args, credibility, output);
     }
     if args.iter().any(|arg| arg == "--audit-review") {
         if credibility.is_some() {
             return Err("historical audit cannot activate credibility".into());
         }
-        return audit::command(args, &mut std::io::stdout().lock());
+        return audit::command(args, output);
     }
     if args.iter().any(|arg| stopped::is_option(arg)) {
         // Offline Stop owns the original argv too: a live actor option cannot
-        // be stripped into a valid terminal command.
-        if credibility.is_some() {
-            return Err("offline learned Stop cannot activate credibility".into());
-        }
-        let (args, anchors) = anchors::take_options(args)?;
-        return stopped::command(&args, anchors);
+        // be stripped into a valid terminal command. Only a stray capsule is
+        // ignored, unread: a Stop must not fail over evidence it never uses.
+        let mut args = args.to_vec();
+        crate::qualification::take_option(&mut args)?;
+        let (args, anchors) = anchors::take_options(&args)?;
+        return stopped::command(&args, anchors, output);
     }
     let (args, campaign_profile) = campaigns::take_option(args)?;
     let (args, actor_path) = ingress::take_option(&args)?;
@@ -271,7 +284,7 @@ where
             Some(after) => recovery::resume_finish(config, loaded, after, time)?,
             None => recovery::resume(config, loaded, time)?,
         };
-        return emit(result, &mut std::io::stdout().lock());
+        return emit(result, output);
     }
     let peers = PeerProfile::read(Path::new(&args[3]))?;
     peers.check_host(&config)?;
@@ -375,7 +388,7 @@ where
             )?,
         }
     };
-    emit(result, &mut std::io::stdout().lock())
+    emit(result, output)
 }
 
 // Only the original restricted actor response reaches stdout. A failed output
@@ -1128,6 +1141,11 @@ where
             ..
         } = status.disposition
         else {
+            // The actor only learns that nothing was admitted. The operator
+            // needs the recorded reason to repair the deployment.
+            if let FileRequestDisposition::NotAdmitted(reason) = &status.disposition {
+                eprintln!("Request {} was not admitted: {reason:?}", loaded.request);
+            }
             return Ok(false);
         };
         if let Some(selected) = &loaded.publication {
@@ -1175,6 +1193,26 @@ where
             if failure.is_none() && !reviewed.stop_requested {
                 let result = (|| {
                     if !matches!(driver.phase(), FileDriverPhase::AwaitingDispatch { .. }) {
+                        let rounds = match (&history, &process) {
+                            (Some(review), _) => review.history(),
+                            (None, Some(process::ProcessHistory::Review(review))) => {
+                                review.history()
+                            }
+                            _ => &[],
+                        };
+                        eprintln!(
+                            "Request {} was not released by its judges: {}",
+                            loaded.request,
+                            review::explain_hold(rounds)
+                        );
+                        if let Some(storm) = driver
+                            .supervisor()
+                            .host()
+                            .ok()
+                            .and_then(|host| review::explain_storm(&host, rounds))
+                        {
+                            eprintln!("{storm}");
+                        }
                         cancel_unspent(&mut driver, loaded.request)?;
                         return Ok(());
                     }
@@ -1305,10 +1343,7 @@ where
         failure = Some(if control.native_cleanup_started() {
             error
         } else {
-            match stop(&mut driver, stop_operation, time) {
-                Ok(()) => error,
-                Err(stopping) => format!("{error}; stop/drain: {stopping}"),
-            }
+            stop_and_explain(&mut driver, stop_operation, time, error)
         });
     }
     let mut resident_evaluation_pending = false;

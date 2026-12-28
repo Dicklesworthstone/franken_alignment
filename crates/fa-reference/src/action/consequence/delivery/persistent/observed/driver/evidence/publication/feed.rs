@@ -128,6 +128,16 @@ pub(in super::super::super) struct FeedProvider<'a, P> {
         &'a mut Vec<Result<PublicationFeedReport, FileCaptureError>>,
 }
 impl<P: EvidenceProvider> EvidenceProvider for FeedProvider<'_, PublicationProvider<'_, P>> {
+    // The feed keeps only its newest notices, so every look has to read it.
+    fn unchanged(
+        &mut self,
+        host: &mut FileOversight,
+        action: &FrozenAction,
+        now: ElapsedTick,
+    ) -> bool {
+        host.feed_has_no_news(self.source, now) && self.inner.unchanged(host, action, now)
+    }
+
     fn capture<F>(
         &mut self,
         host: &mut FileOversight,

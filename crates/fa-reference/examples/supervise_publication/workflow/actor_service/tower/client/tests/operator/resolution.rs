@@ -21,6 +21,12 @@ impl NativeResolution {
     fn new(publish: Option<bool>, queries: usize, operations: usize) -> Self {
         let storage = native::Directory::new();
         let (actor, mut supervisor, reviewer, proposal) = native::create(&storage);
+        {
+            // The checked publication below exists only in a guarded store.
+            let mut host = supervisor.host_mut().unwrap();
+            let revision = host.revision();
+            host.enable_publication_guard(revision).unwrap();
+        }
         native::observe(&mut supervisor);
         actor.submit(7, &proposal).unwrap();
         if let Some(publish) = publish {

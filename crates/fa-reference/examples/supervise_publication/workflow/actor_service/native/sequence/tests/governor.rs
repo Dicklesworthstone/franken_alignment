@@ -109,8 +109,11 @@ pub(super) fn json(bytes: &[u8]) -> Json {
     .unwrap()
 }
 
+#[track_caller]
 pub(super) fn field<'a>(value: &'a Json, key: &str) -> &'a Json {
-    value.get(key).unwrap()
+    value
+        .get(key)
+        .unwrap_or_else(|| panic!("no {key:?} in {value:?}"))
 }
 
 fn number(value: &Json, key: &str) -> u64 {
@@ -858,7 +861,13 @@ fn governed_sequence_profile(decision: ReviewDecision, change: FreshChange, join
             first.action().spec().units
         );
     }
-    assert_eq!(stream.publication.control.ledger.epoch, 1);
+    // The promotion raised the epoch. A replaced reference ends the schedule
+    // with an error, whose Stop raises it once more; a human No does not.
+    assert_eq!(stream.publication.stop.is_some(), changed);
+    assert_eq!(
+        stream.publication.control.ledger.epoch,
+        1 + u64::from(changed)
+    );
     assert_eq!(stream.publication.control.ledger.reserved, 0);
     assert_eq!(
         stream.publication.control.ledger.available + stream.publication.control.ledger.charged,

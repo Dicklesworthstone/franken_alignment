@@ -40,9 +40,42 @@ pub(crate) trait Session {
     ) -> Result<(), AdvanceError<Self::Failure>>;
 }
 
+/// Waiting for a helper is not an event. A durable owner reads its clock at every
+/// poll, but each reading that it writes down spends one entry of a bounded journal
+/// and one synced write, and a helper may think for minutes. While nothing happens,
+/// a round therefore records the time at most this often over its whole length. A
+/// round with fewer ticks than this keeps every distinct reading.
+const WAITING_RECORDS: u64 = 32;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Waiting {
+    window: ReviewWindow,
+    step: u64,
+}
+impl Waiting {
+    /// For an owner whose records are large: a quarter as often.
+    pub(crate) fn sparse(self) -> Self {
+        Self {
+            step: self.step.saturating_mul(4),
+            ..self
+        }
+    }
+    /// Whether this later reading has to be written down although nothing else
+    /// happened. A deadline that has passed always has to be: it decides what an
+    /// unanswered round means. An accepted reply and the opening record their own
+    /// exact time first, whatever this says.
+    pub(crate) fn must_record(self, recorded: ElapsedTick, now: ElapsedTick) -> bool {
+        now.0.saturating_sub(recorded.0) >= self.step
+            || [self.window.commit_by, self.window.reveal_by]
+                .into_iter()
+                .any(|deadline| recorded < deadline && deadline <= now)
+    }
+}
+
 pub struct Coordinator {
     slots: BTreeMap<String, Rc<RefCell<Slot>>>,
     window: ReviewWindow,
+    started: ElapsedTick,
     elapsed: ElapsedTick,
     revealing: bool,
     closed: bool,
@@ -100,6 +133,7 @@ impl Coordinator {
             Self {
                 slots,
                 window,
+                started: elapsed,
                 elapsed,
                 revealing: false,
                 closed: false,
@@ -110,6 +144,31 @@ impl Coordinator {
 
     pub(crate) fn elapsed(&self) -> ElapsedTick {
         self.elapsed
+    }
+    /// Nothing more can arrive that would count: every helper has revealed its
+    /// verdict, or the time for it is over.
+    pub(crate) fn settled(&self) -> bool {
+        self.elapsed >= self.window.reveal_by
+            || self
+                .slots
+                .values()
+                .all(|slot| slot.borrow().status.revealed)
+    }
+    pub(crate) fn waiting(&self) -> Waiting {
+        Waiting {
+            window: self.window,
+            step: self.window.reveal_by.0.saturating_sub(self.started.0) / WAITING_RECORDS,
+        }
+    }
+    /// Keep a reading that the owner took between two calls of `advance`, written
+    /// down or not. No later reading may lie before it. Replies and deadlines are
+    /// still judged only by `advance`.
+    pub(crate) fn keep(&mut self, now: ElapsedTick) -> Result<(), Error> {
+        if now < self.elapsed {
+            return Err(Error::Stale);
+        }
+        self.elapsed = now;
+        Ok(())
     }
     pub(crate) fn statuses(&self) -> BTreeMap<String, HelperStatus> {
         self.slots

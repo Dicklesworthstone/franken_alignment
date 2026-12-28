@@ -333,7 +333,7 @@ fn generated_publication_independent_stop_preempts_native_tokens_and_helper_laun
         let observed = PeerCredentials::observe(&probe).unwrap();
         let policy = PeerPolicy::new(observed.uid(), observed.gid(), Some(observed.pid())).unwrap();
         let socket = VerifiedReviewerSocket::verify(
-            UnixStream::connect(endpoint_for_client).unwrap(),
+            crate::test_directory::connect(endpoint_for_client),
             policy,
         )
         .unwrap();

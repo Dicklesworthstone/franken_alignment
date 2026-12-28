@@ -12,6 +12,8 @@ mod legacy;
 mod native_fixture;
 #[path = "support/learned_text_model.rs"]
 mod numerical;
+#[path = "learned_file_convene/waiting.rs"]
+mod waiting;
 
 use fa_reference::Snapshot;
 use fa_reference::action::consequence::Consequence;

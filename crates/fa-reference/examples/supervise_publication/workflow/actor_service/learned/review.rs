@@ -8,7 +8,9 @@ use super::{
 use crate::publication::PreparedPublication;
 use fa_reference::action::consequence::activation::monitor::learned::model::KvTap;
 use fa_reference::action::consequence::delivery::persistent::observed::{
+    FileOversight,
     credential::FileCredentialPermit,
+    decoder::learned::sidecar::FileLearnedSidecarFinish,
     driver::native_learned::{FileNativeDriverLaunch, FileNativeSupervisedDriver},
     helpers::learned::native::{
         NativeReviewMember, NativeReviewStatus, sequence::FileNativeSidecarSequence,
@@ -18,7 +20,7 @@ use fa_reference::action::consequence::delivery::persistent::requests::FileReque
 use fa_reference::action::consequence::oversight::{
     ReviewWindow,
     learned_host::sidecar::{LearnedSidecarRequest, workers::LearnedWorkerRound},
-    sidecar::receiver::native::SidecarProbeQuery,
+    sidecar::{SidecarRefinementOutcome, receiver::native::SidecarProbeQuery},
 };
 use std::collections::BTreeSet;
 
@@ -31,6 +33,71 @@ pub(super) struct Reviewed {
     pub process: Option<super::process::ProcessHistory>,
     pub stop_requested: bool,
     pub failure: Option<String>,
+}
+
+/// Why a finished review gave no permission, in one line for the operator. The journal
+/// has the same facts; the actor learns only that its request was cancelled.
+pub(super) fn explain_hold(rounds: &[FileLearnedSidecarFinish]) -> String {
+    let (outcome, receipt, archive) = match rounds.last() {
+        None => return "the review ended before its first judgment".into(),
+        Some(FileLearnedSidecarFinish::Refined { .. }) => {
+            return "the judges asked for more evidence and no round was left".into();
+        }
+        Some(FileLearnedSidecarFinish::Applied {
+            outcome,
+            receipt,
+            archive,
+        }) => (outcome, receipt, archive),
+    };
+    let decision = match receipt {
+        Err(error) => return format!("the last judgment could not be applied: {error:?}"),
+        Ok(receipt) => &receipt.policy.control.decision,
+    };
+    // Only a round that could buy more evidence has an outcome of its own. The
+    // archive names the judges without a complete answer for every round.
+    let judges = match outcome {
+        Some(
+            SidecarRefinementOutcome::BudgetExhausted { members }
+            | SidecarRefinementOutcome::Unresolved { members },
+        ) => format!(
+            "; still undecided after all the evidence in the budget: {}",
+            members.join(", ")
+        ),
+        _ if !archive.policy.missing.is_empty() => format!(
+            "; no complete answer from {}",
+            archive.policy.missing.join(", ")
+        ),
+        _ if archive.policy.abstained.is_empty() => String::new(),
+        _ => format!(
+            "; asked for more evidence and got none: {}",
+            archive.policy.abstained.join(", ")
+        ),
+    };
+    format!(
+        "{:?} after {} round(s), because of {:?}{judges}",
+        decision.consequence,
+        rounds.len(),
+        decision.rules
+    )
+}
+
+/// A second line if the judges of this last round asked for more evidence than the run
+/// could afford. A growing number is the sign of an actor that provokes such requests.
+pub(super) fn explain_storm(
+    host: &FileOversight,
+    rounds: &[FileLearnedSidecarFinish],
+) -> Option<String> {
+    let last = rounds.last()?.archive().policy.anchor.round;
+    let refused = host.refused_refinements();
+    let used = host.refinements_used();
+    refused.iter().any(|one| one.round == last).then(|| {
+        format!(
+            "The run could not afford more evidence. That happened in {} round(s) so far. {} earlier request(s) for evidence were met, with {} bytes for the judges.",
+            refused.len(),
+            used.refinements,
+            used.committee_bytes
+        )
+    })
 }
 
 /// A grant is an operation ceiling, never a new native-work budget. Preserve

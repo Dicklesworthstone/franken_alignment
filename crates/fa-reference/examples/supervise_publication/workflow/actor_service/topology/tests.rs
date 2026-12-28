@@ -322,7 +322,9 @@ fn wait(path: &Path) {
 fn human(profile: PeerProfile, decision: ReviewDecision) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         wait(&profile.socket(7));
-        let mut client = profile.connect_client(7).unwrap();
+        let mut client = profile
+            .connect_client_waiting(7, std::time::Duration::from_secs(10))
+            .unwrap();
         let start = Instant::now();
         loop {
             assert!(start.elapsed() < Duration::from_secs(10));
@@ -431,6 +433,13 @@ fn plain_and_checked_argument_roles_are_distinct_and_complete() {
                     "{error}"
                 );
                 assert_ne!(error, USAGE);
+            } else if args.iter().any(|arg| arg == "--native-text") {
+                // So does the service for the native text model.
+                let error = result.unwrap_err();
+                assert!(
+                    error.starts_with("native topology requires serve-create/open "),
+                    "{error}"
+                );
             } else {
                 assert_eq!(result, Err(USAGE.into()));
             }
@@ -540,6 +549,10 @@ fn live_final_gate_checks_both_topology_and_witnesses_after_human_approved_dispa
         assert!(changed, "{mode}: {result:?}");
         if mode == "unrelated" {
             assert!(result.is_ok(), "{result:?}");
+        } else if mode.contains("topology") || mode == "both-missing" {
+            // The operator hears of it; the actor below learns only the outcome.
+            let error = result.unwrap_err();
+            assert!(error.contains("the last wiring check failed"), "{error}");
         }
         assert_eq!(
             executed(&response),

@@ -12,6 +12,7 @@ pub mod learned_host;
 mod mediation;
 pub mod policy_governance;
 mod publication;
+pub mod refinement;
 mod reliability;
 mod session;
 mod state_source;
@@ -33,7 +34,7 @@ use crate::action::consequence::gate::containment::session::policy::controller::
 use crate::action::consequence::gate::containment::{
     ActorState, CheckpointHandle, ResetReceipt, ResetRequest,
 };
-use crate::action::{ActionSpec, ElapsedTick, FrozenAction, Permit, Scope};
+use crate::action::{ActionSpec, ActionState, ElapsedTick, FrozenAction, Permit, Scope};
 use crate::{Error, Snapshot};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -47,6 +48,8 @@ struct InputSlot {
     revision: u64,
     current: Option<Rc<CommitteeInput>>,
     approved: Option<u64>,
+    /// Who voted against the action in the review that was applied last.
+    objections: human::Objections,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,6 +80,7 @@ pub struct OversightBroker {
     decoder: Option<decoder_gate::DecoderGate>,
     decoder_host: Option<decoder_host::DecoderHost>,
     learned_host: Option<learned_host::LearnedHost>,
+    refinement: refinement::RefinementState,
 }
 
 impl OversightBroker {
@@ -93,6 +97,11 @@ impl OversightBroker {
 
     pub(crate) fn review_round_used(&self, round: u64) -> bool {
         self.started_rounds.contains(&round)
+    }
+
+    /// Also true for a number that a narrowing or a reset used instead.
+    pub(crate) fn round_unavailable(&self, round: u64) -> bool {
+        self.review_round_used(round) || self.delivery.controller().round_used(round)
     }
 
     pub(crate) fn review_round_count(&self) -> usize {
@@ -144,6 +153,7 @@ impl OversightBroker {
             decoder: None,
             decoder_host: None,
             learned_host: None,
+            refinement: Default::default(),
         })
     }
     pub fn inspect(&self) -> ControlInspection {
@@ -180,6 +190,7 @@ impl OversightBroker {
                 revision: 0,
                 current: None,
                 approved: None,
+                objections: human::Objections::new(),
             },
         );
         Ok(proposal)
@@ -313,15 +324,17 @@ impl OversightBroker {
         // Prepare evidence accounting before mutating the owning authority.
         let evaluated = self.prepare_evaluation(&review)?;
         let policy = self.delivery.apply_review(review.policy, snapshot)?;
-        self.inputs
+        let slot = self
+            .inputs
             .get_mut(&review.attempt)
-            .expect("retained input slot")
-            .approved = permitting.then_some(review.revision);
-        if let Some((round, prepared)) = evaluated {
+            .expect("retained input slot");
+        slot.approved = permitting.then_some(review.revision);
+        slot.objections = review.objections;
+        if let Some((applied, prepared)) = evaluated {
             self.credibility
                 .as_mut()
                 .expect("enabled ledger")
-                .applied(round, prepared);
+                .applied(applied, prepared);
         }
         Ok(ObservedReceipt {
             policy,
@@ -452,11 +465,31 @@ impl OversightBroker {
         }
         self.delivery.replace_actor_state(revision, actor)
     }
+    /// Whether the judges' approval of this attempt still holds and nothing was
+    /// sent on it. The person may or may not have been asked.
+    pub(crate) fn approved_and_unsent(&self, id: u64) -> bool {
+        let waiting = matches!(
+            self.inspect().ledger.stages.get(&id),
+            Some(ActionState::Reviewing | ActionState::Authorized)
+        );
+        waiting
+            && self
+                .inputs
+                .get(&id)
+                .is_some_and(|slot| slot.current.is_some() && slot.approved == Some(slot.revision))
+    }
     pub fn reset(&mut self, request: ResetRequest) -> Result<ResetReceipt, Error> {
+        self.put_back(request, true)
+    }
+    pub(crate) fn put_back(
+        &mut self,
+        request: ResetRequest,
+        incident: bool,
+    ) -> Result<ResetReceipt, Error> {
         if self.decoder_host.is_some() || self.learned_host.is_some() {
             return Err(Error::WrongState);
         }
-        let result = self.delivery.reset(request)?;
+        let result = self.delivery.put_back(request, incident)?;
         for slot in self.inputs.values_mut() {
             slot.approved = None;
         }

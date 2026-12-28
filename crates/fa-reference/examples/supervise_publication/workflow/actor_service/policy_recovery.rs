@@ -2,9 +2,9 @@
 //! The original cursor owns replay, fencing, reconciliation and Stop. No old
 //! approval, service cache, source observation or actor proposal is recreated.
 use super::{
-    BoundSocket, Config, Deadline, Duration, ElapsedTick, FileOversight, Instant, OwnerStart,
-    PeerProfile, Profile, PublicationProfile, RecoveryReserve, check_deployment, debug, governor,
-    operator, plus, precheck, series,
+    Config, Deadline, Duration, ElapsedTick, FileOversight, Instant, OwnerStart, PeerProfile,
+    Profile, PublicationProfile, RecoveryReserve, check_deployment, debug, governor, operator,
+    plus, precheck, series,
 };
 use crate::recover_stop::guarded::{Custody, SubmitProfile};
 use crate::workflow::{
@@ -206,8 +206,7 @@ where
         started: Instant::now(),
         wall: Duration::from_millis(runtime),
     };
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     let mut control = Control::new(&config, actor.request, Some(reviewer))?;
     let mut pending = false;
     let recovery = ready(

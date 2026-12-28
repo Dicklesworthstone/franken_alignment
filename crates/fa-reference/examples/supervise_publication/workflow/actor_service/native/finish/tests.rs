@@ -155,7 +155,7 @@ fn actor(
             FileGeneratedTextActorPort::INTENT_BYTES
         );
         assert_eq!(proposal.payload[16..].iter().all(|byte| *byte == 0), finish);
-        let mut socket = UnixStream::connect(&profile.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&profile.socket);
         profile.supervisor.verify(&socket).unwrap();
         socket.set_nonblocking(true).unwrap();
         let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
@@ -208,7 +208,9 @@ fn human(
             assert!(start.elapsed() < Duration::from_secs(10));
             pause(1);
         }
-        let mut client = profile.connect_client(request).unwrap();
+        let mut client = profile
+            .connect_client_waiting(request, std::time::Duration::from_secs(10))
+            .unwrap();
         let mut packet = None;
         loop {
             assert!(start.elapsed() < Duration::from_secs(30));
@@ -348,7 +350,7 @@ fn native_full_stream_finish_prechecks_its_confirmed_prefix_without_resampling()
         assert!(proposal.payload[16..].iter().all(|byte| *byte == 0));
         let before = std::fs::read(&journal).unwrap();
         let mut query = PrecheckPeerClient::connect(
-            UnixStream::connect(&endpoint).unwrap(),
+            crate::test_directory::connect(&endpoint),
             peer_context.supervisor,
             PrecheckRequest {
                 query: 17,

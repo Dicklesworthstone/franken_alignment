@@ -341,6 +341,7 @@ fn guards(config: &FileLearnedConfig) -> FileGuardSet {
         identity: config.required_computed_identity_registration().cloned(),
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn lane_recipe(lane: u8) -> FileLearnedConfig {

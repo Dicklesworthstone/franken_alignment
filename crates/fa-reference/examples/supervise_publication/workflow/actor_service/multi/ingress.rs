@@ -17,8 +17,7 @@ impl Listeners {
         let mut endpoints = Vec::new();
         endpoints.try_reserve_exact(profiles.len()).map_err(debug)?;
         for profile in profiles {
-            let socket = BoundSocket::bind(&profile.socket, None)?;
-            profile.secure_socket()?;
+            let socket = profile.bind()?;
             endpoints.push(Endpoint {
                 socket,
                 profile: profile.clone(),

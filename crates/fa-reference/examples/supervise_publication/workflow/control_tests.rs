@@ -176,7 +176,7 @@ fn client(profile: &PeerProfile) -> StopClient<UnixStream> {
     wait(&path);
     let id = credentials();
     let socket = VerifiedReviewerSocket::verify(
-        UnixStream::connect(path).unwrap(),
+        crate::test_directory::connect(path),
         PeerPolicy::new(id.uid(), id.gid(), Some(id.pid())).unwrap(),
     )
     .unwrap();
@@ -208,7 +208,9 @@ fn stopping(
 fn approving(profile: PeerProfile) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         wait(&profile.socket(1));
-        let mut client = profile.connect_client(1).unwrap();
+        let mut client = profile
+            .connect_client_waiting(1, std::time::Duration::from_secs(10))
+            .unwrap();
         let start = Instant::now();
         loop {
             assert!(start.elapsed() < Duration::from_secs(10));
@@ -325,7 +327,7 @@ fn wrong_process_identity_gets_no_protocol_bytes_and_no_native_transition() {
     let (_port, mut driver) = host.into_supervised_driver();
     let mut service = Control::new(&c, 1, Some(&profile)).unwrap();
     let before = driver.supervisor().host().unwrap().revision();
-    let mut stream = UnixStream::connect(socket_path(&profile, 1)).unwrap();
+    let mut stream = crate::test_directory::connect(socket_path(&profile, 1));
     assert!(
         !service
             .checkpoint(&mut driver, &reviewer, &deadline(), &mut || panic!(
@@ -409,7 +411,7 @@ fn authenticated_wrong_session_is_not_an_operator_stop_request() {
     let mut service = Control::new(&c, 1, Some(&profile)).unwrap();
     let path = socket_path(&profile, 1);
     let peer = std::thread::spawn(move || {
-        let mut stream = UnixStream::connect(path).unwrap();
+        let mut stream = crate::test_directory::connect(path);
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
@@ -499,7 +501,7 @@ fn silent_authenticated_controller_uses_the_original_failure_stop_not_a_weaker_l
     let (release, held) = std::sync::mpsc::channel();
     let silent = std::thread::spawn(move || {
         wait(&observer.socket(1));
-        let _stream = UnixStream::connect(socket_path(&observer, 1)).unwrap();
+        let _stream = crate::test_directory::connect(socket_path(&observer, 1));
         held.recv_timeout(Duration::from_secs(10)).unwrap();
     });
     let result =

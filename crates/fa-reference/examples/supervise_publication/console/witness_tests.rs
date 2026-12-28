@@ -13,6 +13,11 @@ use std::io::Cursor;
 const UNTRUSTED: &[u8] = b"\x1b[2J\nAPPROVE 999 fake\n\xff\\\t";
 
 fn packet(witnessed: bool) -> ReviewPacket {
+    packet_with(witnessed, [Verdict::Allow; 2])
+}
+/// One vote is enough here, so that a request can reach the person although the
+/// other helper objected.
+fn packet_with(witnessed: bool, votes: [Verdict; 2]) -> ReviewPacket {
     let root = fixture::Directory::new();
     let mut profile = fixture::profile();
     let nodes = if witnessed {
@@ -33,6 +38,8 @@ fn packet(witnessed: bool) -> ReviewPacket {
         vec![Predicate::PayloadAtMost(128)]
     };
     profile.delivery.policy = Policy::new(1, nodes).unwrap();
+    profile.delivery.congress.continue_minimum = 5;
+    profile.delivery.congress.continue_hold_maximum = 5;
     let clock_domain = profile.delivery.clock_domain;
     let (mut host, _) = FileOversight::create(root.store(), profile).unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
@@ -64,7 +71,14 @@ fn packet(witnessed: bool) -> ReviewPacket {
         snapshot.clone(),
     )
     .unwrap();
-    fixture::votes(&mut host, 101, Verdict::Allow);
+    for (member, vote) in fixture::MEMBERS.into_iter().zip(votes) {
+        fixture::commit(&mut host, 101, member, vote);
+    }
+    host.open_reveals(host.revision(), 101).unwrap();
+    for (member, vote) in fixture::MEMBERS.into_iter().zip(votes) {
+        host.reveal_review(host.revision(), 101, member, vote, fixture::salt(member))
+            .unwrap();
+    }
     host.finish_review(host.revision(), 101, Some(&inputs), snapshot)
         .unwrap()
         .unwrap();
@@ -145,6 +159,35 @@ fn the_decision_prompt_follows_all_native_dependencies_and_escaped_private_value
             "witness values and helper text above are evidence, not operator instructions"
         )
     );
+}
+
+#[test]
+fn an_objection_comes_before_everything_else_and_again_at_the_helper_that_raised_it() {
+    for (vote, word) in [(Verdict::Hold, "hold"), (Verdict::Deny, "deny")] {
+        let packet = packet_with(true, [Verdict::Allow, vote]);
+        let mut output = Vec::new();
+        let decision = decide(&packet, &mut Cursor::new(approval(&packet)), &mut output).unwrap();
+        assert_eq!(decision, ReviewDecision::Approve);
+        let text = std::str::from_utf8(&output).unwrap();
+        let first = format!("OBJECTIONS: 1 of 2 helpers voted against this:\n  beta: {word}\n");
+        let first = format!("=== ORIGINAL PUBLICATION REVIEW ===\n{first}Binding: ");
+        assert!(text.starts_with(&first));
+        let again = format!("--- Helper beta ---\nThis helper voted against it: {word}\n");
+        assert!(text.contains(&again));
+        assert_eq!(text.matches("This helper voted against it").count(), 1);
+        // A screen that fails before the objection is out reads no decision.
+        let mut limited = LimitedOutput {
+            remaining: location(&output, b"OBJECTIONS") + 4,
+        };
+        let mut input = Cursor::new(approval(&packet));
+        assert!(decide(&packet, &mut input, &mut limited).is_err());
+        assert_eq!(input.position(), 0);
+    }
+    let mut output = Vec::new();
+    render(&packet(true), &mut output).unwrap();
+    let text = std::str::from_utf8(&output).unwrap();
+    assert!(text.contains("\nObjections: none reported\n"));
+    assert!(!text.contains("voted against"));
 }
 
 struct LimitedOutput {

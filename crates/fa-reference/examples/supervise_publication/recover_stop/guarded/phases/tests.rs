@@ -116,6 +116,7 @@ fn setup_with_dispatch(
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     };
     let (mut host, roles) =
         FileOversight::create_guarded(&c.store, c.profile.clone(), &guards, None).unwrap();

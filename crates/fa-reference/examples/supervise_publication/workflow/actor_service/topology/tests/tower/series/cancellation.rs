@@ -27,7 +27,7 @@ fn numeric(value: &Json) -> u64 {
 /// and checking the complete document before sending it through the socket.
 fn cancellation_document(scope: Scope, response: &Json) -> String {
     let value = field(known(response, "cancellation-next"), "value");
-    assert_eq!(field(value, "stage").as_str(), Some("authorized"));
+    assert_eq!(field(value, "stage").as_str(), Some("reviewing"));
     assert_eq!(field(value, "can_cancel").as_bool(), Some(true));
     let action = field(value, "action");
     let arguments = field(action, "arguments");
@@ -138,7 +138,8 @@ fn scoped_operator_cancellation_reaps_first_request_and_publishes_the_next_witho
                 field(request_knowledge(&submitted), "state").as_str(),
                 Some("pending")
             );
-            // This endpoint is created only after automatic authorization.
+            // This endpoint opens when the judges agreed. Units are reserved only
+            // when the person has agreed too, so there is nothing to refund.
             // No reviewer connects, so the exact predecessor stays unchanged.
             wait(&first_human_socket);
             let plan = exchange(
@@ -148,13 +149,13 @@ fn scoped_operator_cancellation_reaps_first_request_and_publishes_the_next_witho
             let command = cancellation_document(scope, &plan);
             let cancelled = exchange(&mut operator, &command);
             let result = field(known(&cancelled, "cancellation"), "value");
-            assert_eq!(field(result, "before_stage").as_str(), Some("authorized"));
+            assert_eq!(field(result, "before_stage").as_str(), Some("reviewing"));
             assert_eq!(field(result, "stage").as_str(), Some("cancelled"));
-            assert_eq!(field(result, "refunded_units").as_str(), Some("7"));
+            assert_eq!(field(result, "refunded_units").as_str(), Some("0"));
             let observed = terminal(&mut actor, &first_poll);
             assert_eq!(
                 field(request_knowledge(&observed), "value").as_str(),
-                Some("cancelled")
+                Some("cancelled_before_dispatch")
             );
             wait(&second_control);
             counts(
@@ -196,7 +197,7 @@ fn scoped_operator_cancellation_reaps_first_request_and_publishes_the_next_witho
                 &encode_request(&cancellation_next(scope, 8, 902)).unwrap(),
             );
             let plan = field(known(&blocked, "cancellation-next"), "value");
-            assert_eq!(field(plan, "stage").as_str(), Some("authorized"));
+            assert_eq!(field(plan, "stage").as_str(), Some("reviewing"));
             assert_eq!(field(plan, "can_cancel").as_bool(), Some(false));
             assert_eq!(
                 field(plan, "block_reason").as_str(),

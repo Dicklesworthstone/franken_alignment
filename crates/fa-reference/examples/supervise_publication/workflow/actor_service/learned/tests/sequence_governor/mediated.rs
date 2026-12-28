@@ -389,7 +389,7 @@ fn governed_mediated_selected(
         let topology_inventory = fs::read(&selected_inventory).unwrap();
         fs::remove_file(&source).unwrap();
         fs::remove_file(&selected_inventory).unwrap();
-        let mut socket = UnixStream::connect(&operator.settings.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&operator.settings.socket);
         operator.settings.supervisor.verify(&socket).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(25)))
@@ -484,6 +484,7 @@ fn governed_mediated_selected(
         );
         ElapsedTick(1000)
     });
+    eprintln!("the service ended with {result:?}");
     operator_peer.join().unwrap();
     child.finish();
     let (replies, packets) = peers.join();
@@ -520,6 +521,8 @@ fn governed_mediated_selected(
         saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES
     );
     assert_eq!(saved.expected().graph().spec().generation, generation);
+    // Two checks for each published release, plus the one that the promotion made
+    // necessary before the second request could be admitted.
     if lose_source {
         assert!(
             removed,
@@ -536,7 +539,7 @@ fn governed_mediated_selected(
             (state.executions, state.payload.as_slice()),
             (1, b"A".as_slice())
         );
-        assert_eq!(saved.work().checks, 4);
+        assert_eq!(saved.work().checks, 5);
         assert!(!saved.available());
     } else if decision == ReviewDecision::Reject {
         assert!(result.is_err());
@@ -547,7 +550,7 @@ fn governed_mediated_selected(
             (1, b"A".as_slice())
         );
         assert_eq!(state.control.ledger.charged, first.action().spec().units);
-        assert_eq!(saved.work().checks, 3);
+        assert_eq!(saved.work().checks, 4);
         assert!(saved.available());
     } else {
         assert!(result.is_ok(), "{result:?}");
@@ -582,7 +585,7 @@ fn governed_mediated_selected(
                 + second.action().spec().units
                 + finish.action().spec().units
         );
-        assert_eq!(saved.work().checks, 6);
+        assert_eq!(saved.work().checks, 7);
         assert!(saved.available());
     }
     assert_eq!(state.control.ledger.reserved, 0);

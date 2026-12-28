@@ -57,8 +57,7 @@ impl LearnedConsistencyObservation {
             && self.event == other.event
             && self.event_domain == other.event_domain
             && self.factor == other.factor
-            && self.sample == other.sample
-            && self.crossed == other.crossed
+            && self.evidence == other.evidence
             && left.forecast() == right.forecast()
             && left.domain() == right.domain()
             && left.generation() == right.generation()

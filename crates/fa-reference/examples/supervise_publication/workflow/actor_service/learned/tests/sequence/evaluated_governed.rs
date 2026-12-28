@@ -203,11 +203,10 @@ fn poll_live(
         if peers.profiles[index].socket.exists() {
             peers.seen_actor[index] = true;
             if peers.actors[index].is_none() && (index == 0 || admitted) {
-                let due = plus(crate::workflow::clock(), 55_000).unwrap();
                 let actor = peers::actor(
                     peers.profiles[index].clone(),
                     peers.release[index],
-                    due,
+                    peers.due,
                     peers::Behavior::Observe,
                 );
                 let marker = root
@@ -628,7 +627,7 @@ fn run_with_forecast(
         });
         let retained = fs::read(&source).unwrap();
         fs::remove_file(&source).unwrap();
-        let mut socket = UnixStream::connect(&selected_operator.settings.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&selected_operator.settings.socket);
         selected_operator
             .settings
             .supervisor
@@ -776,6 +775,7 @@ fn run_with_forecast(
         b"same original resident service retired",
     )
     .unwrap();
+    eprintln!("the service ended with {result:?}");
     operator_peer.join().unwrap();
     governor_peer.finish();
     evaluator_peer.finish();
@@ -855,9 +855,16 @@ fn run_with_forecast(
             saved.work().reserved_read_bytes,
             saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES
         );
+        // Every request certifies once at its start and once before its release.
+        // A promotion after the start of a request needs one more check. With a
+        // forecast it falls between two requests, whose next start covers it.
         assert_eq!(
             saved.work().checks,
-            if outcome == Outcome::SourceLoss { 4 } else { 6 }
+            if outcome == Outcome::SourceLoss {
+                5
+            } else {
+                6 + u64::from(predictor.is_none())
+            }
         );
         assert_eq!(saved.available(), outcome != Outcome::SourceLoss);
         if recovered {
@@ -914,9 +921,9 @@ fn run_with_forecast(
         assert_eq!(
             number(&current_case, &["knowledge", "value", "round"]),
             if matches!(outcome, Outcome::HumanReject | Outcome::SourceLoss) {
-                23
+                native::deciding_round(2)
             } else {
-                33
+                native::deciding_round(3)
             }
         );
         assert_eq!(

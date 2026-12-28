@@ -9,6 +9,7 @@ use super::{CommitteeInput, OversightBroker};
 use crate::action::consequence::Consequence;
 use crate::action::consequence::delivery::{DispatchApproval, DispatchEnvelope};
 use crate::action::{ActionState, ElapsedTick, FrozenAction, Permit};
+use crate::round::Verdict;
 use crate::{Error, Snapshot};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -35,6 +36,11 @@ pub enum HumanDisposition {
     Consumed,
 }
 
+/// The helpers that voted against an action, each with its vote, although the rule
+/// that counts their votes let it pass. A helper that abstains or gives no vote
+/// always holds the action, so a person is never asked about one of those.
+pub type Objections = BTreeMap<String, Verdict>;
+
 #[derive(Debug)]
 struct Binding {
     issuer: Rc<()>,
@@ -46,6 +52,7 @@ struct Binding {
     policy_generation: u64,
     input_revision: u64,
     inputs: Rc<CommitteeInput>,
+    objections: Objections,
     created_at: ElapsedTick,
     expires_at: ElapsedTick,
 }
@@ -72,6 +79,10 @@ impl HumanRequest {
     }
     pub fn inputs(&self) -> &CommitteeInput {
         &self.binding.inputs
+    }
+    /// Who voted against the action. Empty if every helper allowed it.
+    pub fn objections(&self) -> &Objections {
+        &self.binding.objections
     }
     pub fn control_sequence(&self) -> u64 {
         self.binding.sequence
@@ -377,6 +388,7 @@ impl OversightBroker {
             policy_generation: self.delivery.controller().policy().generation(),
             input_revision: slot.revision,
             inputs,
+            objections: slot.objections.clone(),
             created_at: now,
             expires_at,
         });
@@ -588,8 +600,8 @@ impl HumanReviewWorkQueue {
 
     /// Present the oldest unqueued request (request-id order) together with as
     /// many equivalent pending requests as fit. Equivalence includes the FULL
-    /// frozen action, private witnesses, helper inputs, policy/control/input
-    /// generations and expiry. Only attempt/request identity may differ.
+    /// frozen action, private witnesses, helper inputs, objections, policy/control/
+    /// input generations and expiry. Only attempt/request identity may differ.
     /// Oversized groups are split, never silently broadened or undercharged.
     /// None means no eligible pending work; Limit means explicit backpressure.
     pub fn next_work(&mut self, now: ElapsedTick) -> Result<Option<HumanReviewWork>, Error> {
@@ -629,6 +641,7 @@ impl HumanReviewWorkQueue {
                 || left.input_revision != right.input_revision
                 || left.expires_at != right.expires_at
                 || left.inputs.as_ref() != right.inputs.as_ref()
+                || left.objections != right.objections
             {
                 continue;
             }
@@ -945,6 +958,16 @@ mod aggregation_tests {
     }
 
     fn add(queue: &HumanReviewWorkQueue, id: u64, inputs: Rc<CommitteeInput>, revision: u64) {
+        add_with(queue, id, inputs, revision, Objections::new());
+    }
+
+    fn add_with(
+        queue: &HumanReviewWorkQueue,
+        id: u64,
+        inputs: Rc<CommitteeInput>,
+        revision: u64,
+        objections: Objections,
+    ) {
         let mut state = queue.reviewer.state.borrow_mut();
         let binding = Rc::new(Binding {
             issuer: Rc::clone(&state.issuer),
@@ -956,6 +979,7 @@ mod aggregation_tests {
             policy_generation: 0,
             input_revision: revision,
             inputs,
+            objections,
             created_at: ElapsedTick(1),
             expires_at: ElapsedTick(90),
         });
@@ -1006,6 +1030,29 @@ mod aggregation_tests {
             queue.statuses(&late).unwrap()[0].disposition,
             HumanDisposition::Pending
         );
+    }
+
+    #[test]
+    fn requests_are_only_decided_together_if_the_same_helpers_objected_in_the_same_way() {
+        let mut queue = queue(budget());
+        let evidence = inputs(10, b"publish");
+        for (id, vote) in [
+            (1, None),
+            (2, Some(Verdict::Deny)),
+            (3, None),
+            (4, Some(Verdict::Hold)),
+            (5, Some(Verdict::Deny)),
+        ] {
+            let objections = vote.map(|vote| ("alice".to_owned(), vote));
+            let objections = objections.into_iter().collect();
+            add_with(&queue, id, Rc::clone(&evidence), 1, objections);
+        }
+        let mut groups = Vec::new();
+        while let Some(work) = queue.next_work(ElapsedTick(2)).unwrap() {
+            let ids: Vec<_> = work.requests().iter().map(HumanRequest::id).collect();
+            groups.push(ids);
+        }
+        assert_eq!(groups, vec![vec![1, 3], vec![2, 5], vec![4]]);
     }
 
     #[test]

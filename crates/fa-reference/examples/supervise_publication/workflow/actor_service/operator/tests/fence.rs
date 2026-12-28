@@ -114,6 +114,20 @@ fn dispatched(fixture: &mut Fixture) -> u64 {
     attempt
 }
 
+/// Submit one request and take its automatic key, so that its units are held.
+fn reserved(fixture: &mut Fixture, request: u64, round: u64) -> u64 {
+    fixture.submit(request);
+    let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
+    let FileRequestDisposition::Admitted { attempt, .. } =
+        host.request_status(request).unwrap().disposition
+    else {
+        panic!("request {request} was not admitted");
+    };
+    let action = host.request_action(request).unwrap().clone();
+    native::reserve_existing(&mut host, attempt, round, &action);
+    attempt
+}
+
 #[test]
 fn fence_profile_is_explicit_closed_and_learned_work_is_separately_budgeted() {
     let identity = PeerPolicy::new(1, 2, Some(3)).unwrap();
@@ -167,19 +181,7 @@ fn authenticated_fence_preserves_sent_charges_cancels_reserved_work_and_retries_
 {
     let mut fixture = fixture(MAX_FENCE_REPLAY_EVENTS);
     let sent = dispatched(&mut fixture);
-    fixture.submit(8);
-    let reserved = match fixture
-        .driver
-        .supervisor()
-        .host()
-        .unwrap()
-        .request_status(8)
-        .unwrap()
-        .disposition
-    {
-        FileRequestDisposition::Admitted { attempt, .. } => attempt,
-        other => panic!("second request not admitted: {other:?}"),
-    };
+    let reserved = reserved(&mut fixture, 8, 108);
     let before = fixture.driver.supervisor().host().unwrap().inspect();
     assert_eq!(before.control.ledger.charged, 8);
     assert_eq!(before.control.ledger.reserved, 8);

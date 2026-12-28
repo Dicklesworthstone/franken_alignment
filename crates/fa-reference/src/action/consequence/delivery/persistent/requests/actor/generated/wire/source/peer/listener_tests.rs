@@ -691,6 +691,7 @@ fn named_listener_recovery_retains_the_durable_source_floor_and_paused_decoder()
             identity: None,
             campaigns: None,
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: profile().delivery.policy,
         credential_epoch: None,

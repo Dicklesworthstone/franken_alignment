@@ -221,6 +221,9 @@ struct Raw {
     root: Directory,
 }
 fn native(spelling: &[u8]) -> Raw {
+    native_with(spelling, |_| {})
+}
+fn native_with(spelling: &[u8], change: impl FnOnce(&mut FileNativeDriverLaunch)) -> Raw {
     let root = Directory::new();
     let config = configured();
     let (host, reviewer) = owner(&root, &config);
@@ -241,7 +244,12 @@ fn native(spelling: &[u8]) -> Raw {
         report.intake.unwrap().source_updates,
         vec![Ok(capture(1).identity())]
     );
-    let run = start(FileSupervisedDriver::new(supervisor), 71, 101, spelling);
+    let mut driver = FileSupervisedDriver::new(supervisor);
+    let mut launch = launch(&mut driver, 71, 101, spelling);
+    change(&mut launch);
+    let run = driver
+        .start_native_learned_sequence(launch, snapshot(), ElapsedTick(1))
+        .unwrap();
     Raw {
         run,
         wire,
@@ -504,3 +512,4 @@ fn a_file_context_packet_cannot_register_required_learned_provenance() {
 mod failures;
 mod probes;
 mod stream;
+mod thinking;

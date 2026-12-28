@@ -16,7 +16,7 @@ fn independent_governor_after_recovered_reset() {
     wait(&root.join("defer-ready"));
     let selected = live_governor::Settings::read(&root.join("governor.json")).unwrap();
     let scope = live_governor::protocol::scope_json(selected.scope);
-    let mut socket = UnixStream::connect(&selected.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&selected.socket);
     selected.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))

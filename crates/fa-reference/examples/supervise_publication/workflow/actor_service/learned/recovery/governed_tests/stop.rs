@@ -71,7 +71,7 @@ fn governed_recovery_stop_wins_at_early_middle_and_ready_cuts_and_retains_acknow
                     calls += 1;
                     if at == connect_at {
                         worker = Some(client(
-                            UnixStream::connect(&path).unwrap(),
+                            crate::test_directory::connect(&path),
                             &peers,
                             case.loaded.request,
                             lose_reply,
@@ -153,7 +153,7 @@ fn an_authenticated_bad_nonce_cannot_stop_or_fall_through_to_a_fresh_governor() 
     let reads = case.config.source.status().read_attempts;
     let peers = fixture::peers(&case.root, &case.config);
     let mut control = Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
-    let mut stream = UnixStream::connect(socket_path(&peers, case.loaded.request)).unwrap();
+    let mut stream = crate::test_directory::connect(socket_path(&peers, case.loaded.request));
     let worker = thread::spawn(move || {
         stream
             .set_read_timeout(Some(Duration::from_secs(10)))

@@ -200,8 +200,20 @@ pub fn ready(
     FileHumanReviewer,
     FileIndependentEvaluator,
 ) {
+    ready_with(profile(hold), budget)
+}
+/// The same store under a caller's profile, for a service with its own clock.
+pub fn ready_with(
+    profile: FileOversightProfile,
+    budget: JointReplayBudget,
+) -> (
+    Directory,
+    FileOversight,
+    FileHumanReviewer,
+    FileIndependentEvaluator,
+) {
     let root = Directory::new();
-    let (mut host, human) = FileOversight::create(&root.0, profile(hold)).unwrap();
+    let (mut host, human) = FileOversight::create(&root.0, profile).unwrap();
     host.enable_recovery_reserve(host.revision(), RecoveryReserve::terminal())
         .unwrap();
     let evaluator = host

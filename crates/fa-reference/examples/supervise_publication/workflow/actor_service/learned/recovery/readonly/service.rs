@@ -3,9 +3,7 @@
 use super::{
     Config, Cursor, Duration, Instant, Loaded, Path, anchors, custody, finish, recipe, topology,
 };
-use crate::workflow::actor_service::{
-    ActorWire, BoundSocket, PeerSession, Profile, receipts::serve_session,
-};
+use crate::workflow::actor_service::{ActorWire, PeerSession, Profile, receipts::serve_session};
 use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     decoder::learned::FileLearnedRecoveryStatus,
@@ -263,8 +261,7 @@ where
         ReceiptRecovery::Repair(run) => run.check_request(),
     }
     .map_err(crate::config::debug)?;
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     checkpoint(wall, elapsed)?;
     let unconfirmed = |error| {
         format!(

@@ -6,9 +6,11 @@ mod ordinary;
 mod prediction;
 use fa_reference::Error;
 use fa_reference::action::ElapsedTick;
-use fa_reference::action::consequence::delivery::EndpointOutcome;
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
-use fa_reference::action::consequence::delivery::persistent::{JournalError, Reconciliation};
+use fa_reference::action::consequence::delivery::persistent::{
+    JournalError, Reconciliation, RecoveryReserve,
+};
+use fa_reference::action::consequence::delivery::{EndpointOutcome, StopRequest};
 use ordinary::{Directory, profile, snapshot};
 
 #[test]
@@ -63,6 +65,62 @@ fn capture_loss_at_exact_event_capacity_disables_the_owner_without_inventing_a_c
             assert_eq!(lost.evidence, quiet.evidence);
         }
     }
+}
+
+#[test]
+fn capture_loss_that_no_longer_fits_closes_reads_and_work_but_not_the_reserved_stop() {
+    let root = Directory::new();
+    let mut p = profile();
+    p.delivery.limits.events = 5 + RecoveryReserve::terminal().events;
+    let (mut host, _) = FileOversight::create(root.store(), p.clone()).unwrap();
+    host.enable_recovery_reserve(0, RecoveryReserve::terminal())
+        .unwrap();
+    let observer = host
+        .enable_action_consistency(1, prediction::configuration())
+        .unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+    prediction::forecast(&mut host, &observer, 1, 1, -1.0);
+    let spec = ordinary::spec(&host, b"ordinary");
+    host.propose(host.revision(), 1, spec.clone(), snapshot())
+        .unwrap();
+    let before = host.inspect();
+    assert_eq!(before.revision, 5);
+    assert_eq!(
+        host.journal_capacity().unwrap().ordinary_remaining().events,
+        0
+    );
+    assert_eq!(
+        observer.unavailable(&mut host, 5),
+        Err(JournalError::Contract(Error::Limit))
+    );
+    assert!(host.storage_failure().is_some());
+    assert_eq!(
+        host.action_consistency_snapshot(),
+        Err(JournalError::Unavailable)
+    );
+    assert_eq!(
+        host.propose(5, 2, spec.clone(), snapshot()).err(),
+        Some(JournalError::Unavailable)
+    );
+    assert_eq!(host.inspect(), before);
+
+    let request = StopRequest {
+        operation: 900,
+        expected_control_sequence: before.control.sequence,
+        expected_authority_epoch: before.control.ledger.epoch,
+    };
+    let receipt = host.request_stop(5, request).unwrap();
+    assert_eq!(receipt.request(), request);
+    // The Stop reopened no work, although reads answer again.
+    assert!(host.storage_failure().is_none());
+    assert!(host.propose(6, 2, spec, snapshot()).is_err());
+    assert_eq!(host.inspect().executions, 0);
+    assert_eq!(
+        FileOversight::read_publication(root.store(), &p)
+            .unwrap()
+            .stop,
+        Some(receipt)
+    );
 }
 
 #[test]

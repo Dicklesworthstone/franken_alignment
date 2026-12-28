@@ -38,6 +38,12 @@ fn finish(socket: &mut UnixStream, proposal: &str, poll: &str) -> Json {
     let observed = request_knowledge(&response);
     match field(observed, "state").as_str() {
         Some("pending") => terminal(socket, poll),
+        // Sent, and its receipt is not in yet: the same wait as in `terminal`.
+        Some("unknown")
+            if observed.get("reason").and_then(Json::as_str) == Some("outcome_unknown") =>
+        {
+            terminal(socket, poll)
+        }
         _ => response,
     }
 }

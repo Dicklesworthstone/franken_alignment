@@ -227,7 +227,9 @@ fn refused_recovered_boundary_retains_the_same_acknowledged_pair_without_new_sam
         let saved = checkpoint(&root.0.join("source-2.bin"));
         assert_eq!(saved.expected().graph().spec().generation, 2);
         assert_eq!(saved.work(), case.previous.work());
-        assert!(!saved.available());
+        // The recovery Fence withdrew the old graph, and the rebind selected its
+        // successor. The unchanged work above shows that no fresh cut was certified.
+        assert!(saved.available());
         assert_eq!(
             saved.history_anchor(),
             &anchors::load(&root.0.join("final.anchor")).unwrap()

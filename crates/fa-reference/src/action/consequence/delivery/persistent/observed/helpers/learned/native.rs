@@ -544,28 +544,8 @@ impl FileNativeSidecarReview {
         {
             return Err(Error::Stale.into());
         }
-        self.revision = self.revision.checked_add(1).ok_or(Error::Overflow)?;
-        self.status = NativeReviewStatus::Failed;
-        self.failure = Some(Error::Incomplete.into());
-        if self.polls == self.limits.polls {
-            self.close();
-            self.failure = Some(Error::Limit.into());
-            return Err(Error::Limit.into());
-        }
-        self.polls += 1;
-        // Active ports and native owners live on the stack across untrusted work.
-        // Unwind leaves the driver poisoned and cannot restore an older quantum.
-        let mut active = self.active.take().ok_or(Error::WrongState)?;
-        let mut slots = std::mem::take(&mut self.slots);
-        let result = self.poll(host, now, &mut active, &mut slots);
-        if let Err(error) = result {
-            release(&mut slots, &mut self.records);
-            active.close();
-            self.statuses = active.statuses();
-            self.failure = Some(error.clone());
-            return Err(error);
-        }
-        self.statuses = active.statuses();
+        let (mut active, mut slots) =
+            self.spend_poll(|review, active, slots| review.poll(host, now, active, slots))?;
         if now < self.round.window.reveal_by
             && !self.statuses.values().all(|status| status.revealed)
         {
@@ -598,6 +578,116 @@ impl FileNativeSidecarReview {
             }
         }
     }
+    /// Whether every judge would only continue its own computation at this time: no
+    /// answer to hand over, no deadline passed, no record of the waiting due. This
+    /// changes nothing. Anything unusual answers no, so that a complete poll finds
+    /// and reports it.
+    fn only_thinks(&self, host: &FileOversight, now: ElapsedTick) -> bool {
+        let Some(active) = &self.active else {
+            return false;
+        };
+        let Some(recorded) = host.inspect().control.ledger.elapsed else {
+            return false;
+        };
+        if !Rc::ptr_eq(&self.issuer, &host.issuer)
+            || self.status != NativeReviewStatus::Running
+            || self.polls >= self.limits.polls
+            || host.current_learned_sidecar(&self.sidecar).is_err()
+            || now < recorded
+            || now < active.elapsed()
+            || now >= self.round.window.commit_by
+            || active.waiting().sparse().must_record(recorded, now)
+        {
+            return false;
+        }
+        let mut thinking = false;
+        for slot in self.slots.values() {
+            match slot.port.phase() {
+                HelperPhase::AwaitCommit => {
+                    if matches!(
+                        slot.evaluator.progress().status,
+                        SidecarEvaluationStatus::Judged(_)
+                    ) {
+                        return false;
+                    }
+                    thinking = true;
+                }
+                HelperPhase::CommitQueued
+                | HelperPhase::ReadyReveal
+                | HelperPhase::RevealQueued => return false,
+                HelperPhase::AwaitReveal
+                | HelperPhase::Complete
+                | HelperPhase::Failed
+                | HelperPhase::Closed => {}
+            }
+        }
+        thinking
+    }
+
+    /// The poll that `only_thinks` describes. It spends the same poll and does the
+    /// same numerical work as a complete one, but accepts no answer and writes
+    /// nothing down. A judge that finishes here hands its commitment over in the
+    /// next poll, after the source was checked again and the time recorded.
+    fn think(
+        &mut self,
+        host: &FileOversight,
+        now: ElapsedTick,
+    ) -> Result<NativeReviewStatus, JournalError> {
+        if !self.only_thinks(host, now) {
+            return Err(Error::WrongState.into());
+        }
+        let (active, slots) = self.spend_poll(|review, active, slots| {
+            active.keep(now)?;
+            work(
+                host,
+                &review.sidecar,
+                review.round,
+                now,
+                slots,
+                &mut review.records,
+            )
+        })?;
+        self.active = Some(active);
+        self.slots = slots;
+        self.status = NativeReviewStatus::Running;
+        self.failure = None;
+        Ok(self.status)
+    }
+
+    /// Charge one poll and do its work. The caller keeps or releases what comes
+    /// back, and says how the review stands then.
+    fn spend_poll(
+        &mut self,
+        turn: impl FnOnce(
+            &mut Self,
+            &mut Coordinator,
+            &mut BTreeMap<String, NativeSlot>,
+        ) -> Result<(), JournalError>,
+    ) -> Result<(Coordinator, BTreeMap<String, NativeSlot>), JournalError> {
+        self.revision = self.revision.checked_add(1).ok_or(Error::Overflow)?;
+        self.status = NativeReviewStatus::Failed;
+        self.failure = Some(Error::Incomplete.into());
+        if self.polls == self.limits.polls {
+            self.close();
+            self.failure = Some(Error::Limit.into());
+            return Err(Error::Limit.into());
+        }
+        self.polls += 1;
+        // Active ports and native owners live on the stack across untrusted work.
+        // Unwind leaves the driver poisoned and cannot restore an older quantum.
+        let mut active = self.active.take().ok_or(Error::WrongState)?;
+        let mut slots = std::mem::take(&mut self.slots);
+        if let Err(error) = turn(self, &mut active, &mut slots) {
+            release(&mut slots, &mut self.records);
+            active.close();
+            self.statuses = active.statuses();
+            self.failure = Some(error.clone());
+            return Err(error);
+        }
+        self.statuses = active.statuses();
+        Ok((active, slots))
+    }
+
     fn poll(
         &mut self,
         host: &mut FileOversight,
@@ -611,58 +701,76 @@ impl FileNativeSidecarReview {
             attempt: self.sidecar.attempt(),
             round: self.round.round,
             inputs: &self.input,
+            waiting: None,
         };
         active.advance(&mut session, now).map_err(journal_error)?;
-        for (member, slot) in slots {
-            session.host.checked_learned_sidecar(&self.sidecar)?;
-            let record = self.records.get_mut(member).expect("frozen member record");
-            if record.failure.is_some() {
-                continue;
-            }
-            let result = match slot.port.phase() {
-                HelperPhase::AwaitCommit if now < self.round.window.commit_by => {
-                    if let SidecarEvaluationStatus::Judged(verdict) =
-                        slot.evaluator.progress().status
-                    {
-                        slot.port
-                            .request()
-                            .commitment(verdict, &slot.salt)
-                            .and_then(|digest| slot.port.submit_commitment(digest))
-                            .map(|()| {
-                                record.commitment_queued = true;
-                            })
-                            .map_err(NativeMemberFailure::Protocol)
-                    } else {
-                        slot.quantum(record)
-                    }
-                }
-                HelperPhase::ReadyReveal if now < self.round.window.reveal_by => {
-                    let result = match slot.evaluator.progress().status {
-                        SidecarEvaluationStatus::Judged(verdict) => {
-                            slot.port.reveal(verdict, &slot.salt)
-                        }
-                        _ => Err(Error::Incomplete),
-                    };
-                    result
-                        .map(|()| {
-                            record.reveal_queued = true;
-                        })
-                        .map_err(NativeMemberFailure::Protocol)
-                }
-                HelperPhase::AwaitCommit | HelperPhase::Failed | HelperPhase::Closed => {
-                    slot.cancel(record);
-                    Ok(())
-                }
-                _ => Ok(()),
-            };
-            if let Err(error) = result {
-                record.failure = Some(error);
-                slot.cancel(record);
-                slot.port.disconnect();
-            }
-        }
+        work(
+            session.host,
+            &self.sidecar,
+            self.round,
+            now,
+            slots,
+            &mut self.records,
+        )?;
         active.advance(&mut session, now).map_err(journal_error)
     }
+}
+/// One quantum for every judge: go on computing, or queue its next message.
+fn work(
+    host: &FileOversight,
+    sidecar: &FileLearnedSidecar,
+    round: LearnedWorkerRound,
+    now: ElapsedTick,
+    slots: &mut BTreeMap<String, NativeSlot>,
+    records: &mut BTreeMap<String, NativeMemberRecord>,
+) -> Result<(), JournalError> {
+    for (member, slot) in slots {
+        host.checked_learned_sidecar(sidecar)?;
+        let record = records.get_mut(member).expect("frozen member record");
+        if record.failure.is_some() {
+            continue;
+        }
+        let result = match slot.port.phase() {
+            HelperPhase::AwaitCommit if now < round.window.commit_by => {
+                if let SidecarEvaluationStatus::Judged(verdict) = slot.evaluator.progress().status {
+                    slot.port
+                        .request()
+                        .commitment(verdict, &slot.salt)
+                        .and_then(|digest| slot.port.submit_commitment(digest))
+                        .map(|()| {
+                            record.commitment_queued = true;
+                        })
+                        .map_err(NativeMemberFailure::Protocol)
+                } else {
+                    slot.quantum(record)
+                }
+            }
+            HelperPhase::ReadyReveal if now < round.window.reveal_by => {
+                let result = match slot.evaluator.progress().status {
+                    SidecarEvaluationStatus::Judged(verdict) => {
+                        slot.port.reveal(verdict, &slot.salt)
+                    }
+                    _ => Err(Error::Incomplete),
+                };
+                result
+                    .map(|()| {
+                        record.reveal_queued = true;
+                    })
+                    .map_err(NativeMemberFailure::Protocol)
+            }
+            HelperPhase::AwaitCommit | HelperPhase::Failed | HelperPhase::Closed => {
+                slot.cancel(record);
+                Ok(())
+            }
+            _ => Ok(()),
+        };
+        if let Err(error) = result {
+            record.failure = Some(error);
+            slot.cancel(record);
+            slot.port.disconnect();
+        }
+    }
+    Ok(())
 }
 fn release(
     slots: &mut BTreeMap<String, NativeSlot>,

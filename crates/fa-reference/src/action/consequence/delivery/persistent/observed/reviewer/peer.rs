@@ -138,7 +138,8 @@ pub struct ReviewerAdmissionStatus {
     pub admitted: Option<PeerCredentials>,
 }
 
-/// A bounded, one-success admission gate for an independently provisioned offer.
+/// A bounded admission gate with one success for one independently provisioned
+/// offer. A host that withdraws the offer may ask for one more peer explicitly.
 /// The host performs its existing nonblocking accept/deadline scheduling. Wrong
 /// peers cannot consume the human request, replace another connection or obtain
 /// any protocol bytes. After success, additional candidates are closed untouched.
@@ -183,6 +184,13 @@ impl ReviewerPeerAdmission {
     }
     pub fn exhausted(&self) -> bool {
         self.status.attempted == self.status.maximum
+    }
+
+    /// Let one more peer in after the host withdrew the admitted peer's offer
+    /// and dropped its connection. The rule stays, and so do the attempts and
+    /// rejections already counted. Returns whether a peer had been admitted.
+    pub fn release_admitted(&mut self) -> bool {
+        self.status.admitted.take().is_some()
     }
 
     pub fn admit(

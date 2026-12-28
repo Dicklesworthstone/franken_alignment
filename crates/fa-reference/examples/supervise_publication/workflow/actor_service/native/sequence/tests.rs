@@ -171,7 +171,7 @@ fn actor(profile: Profile, document: Vec<u8>) -> JoinHandle<WireResponse> {
         assert!(matches!(&command, Command::Submit { request, proposal }
             if *request == profile.request
                 && proposal.payload.len() == FileGeneratedTextActorPort::INTENT_BYTES));
-        let mut socket = UnixStream::connect(&profile.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&profile.socket);
         profile.supervisor.verify(&socket).unwrap();
         socket.set_nonblocking(true).unwrap();
         let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
@@ -342,7 +342,9 @@ fn human(
     decision: ReviewDecision,
 ) -> JoinHandle<ReviewPacket> {
     thread::spawn(move || {
-        let mut client = reviewer.connect_client(request).unwrap();
+        let mut client = reviewer
+            .connect_client_waiting(request, std::time::Duration::from_secs(10))
+            .unwrap();
         let mut packet = None;
         let started = Instant::now();
         loop {

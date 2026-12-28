@@ -85,7 +85,37 @@ type Wire = ActorWire<FileLearnedTextStreamActorPort>;
 const NATIVE_INPUT_BYTES: usize = 909;
 // One intake, two probes, two output tokens, commitment, and reveal. Both
 // members advance in each original poll, sharing one policy-file observation.
+// Reading the prompt takes further polls; see most_prompt_polls.
 const NATIVE_POLL_OVERHEAD: usize = 7;
+// docs/COOPERATIVE_NATIVE_INPUT.md: one poll spends at most 256 original
+// tokenizer steps, and ends early once the complete prompt has been read.
+const TOKENIZER_STEPS_PER_POLL: usize = 256;
+
+/// The most polls that reading and then evaluating this many bytes can take.
+/// With m merges, n bytes leave n - m tokens and need at most 2n + 2m + 3
+/// steps: n offers, one heap pop for each merge and for the two neighbours it
+/// can make stale, n - m kept tokens, and three phase changes. A merge saves a
+/// whole token poll and adds two steps, so nothing costs more than no merges.
+const fn most_prompt_polls(bytes: usize) -> usize {
+    bytes + (2 * bytes + 3).div_ceil(TOKENIZER_STEPS_PER_POLL)
+}
+/// Polls the slowest member spent reading its prompt and then evaluating it.
+/// The step count is derived from the tokenizer's separate work counters, not
+/// taken from the admission counter that it checks.
+fn prompt_polls<'a>(members: impl Iterator<Item = &'a NativeMemberRecord>) -> usize {
+    members
+        .map(|record| {
+            let native = record.progress.native;
+            let read = native.tokenization;
+            let tokens = read.input_bytes - read.merges;
+            let steps = read.input_bytes + read.heap_pops + tokens + 3;
+            assert_eq!(native.requested_prompt_tokens, tokens);
+            assert_eq!(native.admission_steps, steps);
+            tokens + steps.div_ceil(TOKENIZER_STEPS_PER_POLL)
+        })
+        .max()
+        .unwrap()
+}
 fn deadline() -> Deadline {
     Deadline {
         logical: ElapsedTick(61_000),
@@ -165,14 +195,13 @@ fn assert_native(review: &FileNativeSidecarSequence) {
             NATIVE_INPUT_BYTES
         );
     }
-    let prompt = native_records(review)
-        .map(|record| record.progress.native.requested_prompt_tokens)
-        .max()
-        .unwrap();
-    assert!(prompt <= NATIVE_INPUT_BYTES);
-    assert_eq!(review.polls(), prompt + NATIVE_POLL_OVERHEAD);
-    assert!(review.polls() <= NATIVE_INPUT_BYTES + NATIVE_POLL_OVERHEAD);
+    assert_eq!(
+        review.polls(),
+        prompt_polls(native_records(review)) + NATIVE_POLL_OVERHEAD
+    );
+    assert!(review.polls() <= most_prompt_polls(NATIVE_INPUT_BYTES) + NATIVE_POLL_OVERHEAD);
     for record in native_records(review) {
+        assert!(record.progress.native.requested_prompt_tokens <= NATIVE_INPUT_BYTES);
         assert_eq!(
             record.progress.basis,
             Some(SidecarDecisionBasis::NativeModel)

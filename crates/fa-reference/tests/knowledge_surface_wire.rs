@@ -2,8 +2,8 @@
 //! actual serializer and strict parser, not a replacement evidence reducer.
 
 use fa_reference::knowledge_surface::{
-    AgentSurfaceSerializer, KNOWLEDGE_JSON_LIMITS, SafetyRelevant, SerializerRefusal,
-    encode_knowledge_json,
+    AgentSurfaceSerializer, KNOWLEDGE_JSON_LIMITS, SafetyRelevant, SafetyVerdict,
+    SerializerRefusal, encode_knowledge_json, encode_knowledge_verdict_v1,
 };
 use fa_reference::observation_algebra::{
     AuthorityKind, Basis, BasisIdentity, ClaimClass, Knowledge, ProofStates, ScopedProof,
@@ -479,5 +479,132 @@ fn wrapper_guard_rejects_nested_forged_duplicate_and_unknown_state_tags() {
             assert!(log_line.contains("field\\ninjected"));
         }
         other => panic!("unexpected refusal: {other:?}"),
+    }
+}
+
+/// The exact text and bytes of each form, written by hand from the documented format. An
+/// agent or a stored record depends on them, so a change here is a change of format.
+#[test]
+fn every_form_keeps_its_exact_text_and_bytes() {
+    const BASIS: &str = concat!(
+        r#"{"identity":{"subject_id":11,"question_id":12,"profile_id":13,"#,
+        r#""semantic_generation":14,"policy_epoch":15,"model_epoch":16,"tokenizer_epoch":17,"#,
+        r#""codec_epoch":18,"control_seq":18446744073709551615},"claim_class":"BoundedModel","#,
+        r#""proofs":{"authentic_origin":{"state":"Declared","scope_id":21,"generation":22},"#,
+        r#""complete_for_contract":{"state":"Gapped","scope_id":23,"first_missing":24},"#,
+        r#""semantically_valid":{"state":"Unsupported","scope_id":25},"#,
+        r#""available_for_replay":{"state":"Expired","scope_id":26,"generation":27}}}"#,
+    );
+    const KEY: &str = r#"{"source":51,"branch":32,"projection":33,"source_epoch":34}"#;
+    let key = projection(51);
+    let open = FrontierRequirement {
+        key,
+        stage: FrontierStage::Captured,
+        through: 61,
+        closure: None,
+    };
+    let closed = FrontierRequirement {
+        key,
+        stage: FrontierStage::Authenticated,
+        through: 53,
+        closure: Some(54),
+    };
+    let marker = TrustedClosingMarker {
+        key,
+        final_sequence: 53,
+        marker_generation: 54,
+    };
+    let forms: [(Knowledge<SafetyVerdict>, Vec<&str>, &str); 7] = [
+        (
+            Knowledge::known(SafetyVerdict::Disqualified { rule_id: 7 }, basis()),
+            vec![
+                r#""Known","value":"Disqualified(7)","claim_class":"BoundedModel","#,
+                r#""generation":14,"control_seq":18446744073709551615,"basis":"#,
+                BASIS,
+            ],
+            "0101020000000000000007\
+             05000000000000000e000000000000000fffffffffffffffff",
+        ),
+        (
+            Knowledge::known(
+                SafetyVerdict::AdmissibleWithinEnvelope { envelope_id: 258 },
+                basis(),
+            ),
+            vec![
+                r#""Known","value":"AdmissibleWithinEnvelope(258)","claim_class":"BoundedModel","#,
+                r#""generation":14,"control_seq":18446744073709551615,"basis":"#,
+                BASIS,
+            ],
+            "0101010000000000000102\
+             05000000000000000e000000000000000fffffffffffffffff",
+        ),
+        (
+            Knowledge::pending(vec![open], 62).expect("an open frontier"),
+            vec![
+                r#""Pending","frontier_count":1,"frontiers":[{"key":"#,
+                KEY,
+                r#","stage":"Captured","through":61,"closure":null}],"expected_cost":62,"#,
+                r#""would_change_this":"advance 1 pending frontier requirement(s) (expected_cost=62)""#,
+            ],
+            "010200000001000000000000003e",
+        ),
+        (
+            Knowledge::unknown(UnknownReason::ConflictingEvidence),
+            vec![
+                r#""Unknown","reason":"ConflictingEvidence","would_change_this":"#,
+                r#""resolve Unknown(ConflictingEvidence) by capturing closed-scope evidence""#,
+            ],
+            "010306",
+        ),
+        (
+            Knowledge::withheld(AuthorityKind::ExactRead),
+            vec![
+                r#""Withheld","authority_required":"ExactRead","would_change_this":"#,
+                r#""present capability granting AuthorityKind::ExactRead""#,
+            ],
+            "010404",
+        ),
+        (
+            Knowledge::stale(basis(), 15),
+            vec![
+                r#""Stale","basis_generation":14,"current_generation":15,"basis":"#,
+                BASIS,
+                r#","would_change_this":"#,
+                r#""refresh stale evidence from generation 14 to current_generation=15""#,
+            ],
+            "0105000000000000000e000000000000000f",
+        ),
+        (
+            Knowledge::absent_from_closed_frontier(
+                DomainProjection::new(55, 56, key),
+                57,
+                58,
+                59,
+                closed,
+                marker,
+            )
+            .expect("a closed domain"),
+            vec![
+                r#""Absent","closed_domain_id":55,"revision":57,"domain":{"domain_id":55,"#,
+                r#""domain_epoch":56,"projection":"#,
+                KEY,
+                r#","revision":57,"control_cut":58,"semantic_epoch":59,"requirement":{"key":"#,
+                KEY,
+                r#","stage":"Authenticated","through":53,"closure":54},"marker":{"key":"#,
+                KEY,
+                r#","final_sequence":53,"marker_generation":54}},"would_change_this":"#,
+                r#""positively observe an object in closed domain 55 (revision=57) if presence is required""#,
+            ],
+            "010600000000000000370000000000000039",
+        ),
+    ];
+    for (value, rest, bytes) in forms {
+        let expected = format!(r#"{{"type":"SafetyVerdict","state":{}}}"#, rest.concat());
+        assert_eq!(encode_knowledge_json(&value), Ok(expected));
+        let hex: String = encode_knowledge_verdict_v1(&value)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(hex, bytes, "{}", value.variant_name());
     }
 }

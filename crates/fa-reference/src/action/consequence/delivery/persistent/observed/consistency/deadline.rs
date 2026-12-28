@@ -82,8 +82,13 @@ impl FileConsistencyObserver {
             return Err(Error::Limit.into());
         }
         let event = Event::Consistency(ConsistencyEvent::Expire(expected, at));
-        let bytes =
-            journal::encode_appended(&host.profile, host.store.identity(), &host.events, &event)?;
+        let bytes = journal::encode_next(
+            &host.profile,
+            host.store.identity(),
+            &host.events,
+            &event,
+            &host.image,
+        )?;
         let mut candidate = Machine::replay(&host.profile, &host.events)?;
         let result = candidate.apply(&event)?;
         match host.persist_candidate(event, bytes, candidate, result)? {

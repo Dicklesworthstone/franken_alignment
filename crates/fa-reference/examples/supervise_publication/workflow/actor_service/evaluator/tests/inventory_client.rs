@@ -237,7 +237,9 @@ fn empty_inventory_is_complete_without_hiding_an_unapplied_original_review() {
         };
         assert_eq!(number(value(&pages[0]), unfinished), 1);
         assert_eq!(service.candidates, 1);
-        assert_read_only(&fixture, &before, 0);
+        // The credibility report counts a begun, unapplied review as pending,
+        // so that dropping a poor review cannot hide it.
+        assert_read_only(&fixture, &before, 1);
     }
 }
 
@@ -276,7 +278,8 @@ fn pending_inventory_allows_clock_and_unfinished_review_changes_but_keeps_its_in
     assert_eq!(number(value(&pages[0]), "unfinished_reviews"), 0);
     assert_eq!(number(value(&pages[1]), "unfinished_reviews"), 1);
     assert_eq!(service.candidates, 2);
-    assert_read_only(&fixture, &changed.unwrap(), 17);
+    // Seventeen applied cases and the review begun between the two pages.
+    assert_read_only(&fixture, &changed.unwrap(), 18);
 }
 
 #[test]

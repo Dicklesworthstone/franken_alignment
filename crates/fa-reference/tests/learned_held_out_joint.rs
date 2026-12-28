@@ -360,6 +360,7 @@ fn guards(config: &FileLearnedConfig) -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn predictor(config: &FileLearnedConfig) -> FileMediatedPredictor {

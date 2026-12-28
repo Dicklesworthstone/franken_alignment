@@ -122,6 +122,7 @@ pub(super) fn guards() -> FileGuardSet {
             max_campaigns: 8,
         }),
         credential: None,
+        judges: Default::default(),
     }
 }
 pub(super) fn ready() -> Rig {

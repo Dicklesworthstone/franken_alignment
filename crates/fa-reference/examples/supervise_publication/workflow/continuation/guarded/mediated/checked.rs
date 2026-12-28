@@ -356,6 +356,7 @@ fn seed(root: &Directory, checked: bool) -> Vec<u8> {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: config.judges(),
     };
     let (host, roles) = FileOversight::create_mediated_guarded_reserved(
         &config.store,
@@ -490,6 +491,7 @@ fn begin(root: &Directory) -> FileMediatedRecovery {
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: config.judges(),
             },
             effective_policy: config.profile.delivery.policy.clone(),
             credential_epoch: None,

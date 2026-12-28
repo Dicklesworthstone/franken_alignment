@@ -137,11 +137,16 @@ fn tower_selection_cannot_be_silently_consumed_by_another_service_grammar() {
         assert!(Arguments::parse(&args).is_err(), "accepted {args:?}");
         // The containing dispatcher also rejects before any nonexistent path
         // is read; this covers the new early grammar selection itself.
-        assert!(
-            super::super::command(&args, None)
-                .unwrap_err()
-                .contains("serve-create")
-        );
+        // The learned and native services answer with their own grammar.
+        let grammar = if args[0].ends_with("-learned-generated") {
+            "learned operator service requires paired"
+        } else if args.iter().any(|arg| arg == "--native-text") {
+            "native text operator selection requires paired"
+        } else {
+            "serve-create"
+        };
+        let refused = super::super::command(&args, None).unwrap_err();
+        assert!(refused.contains(grammar), "{args:?}: {refused}");
     }
     for generation in [
         "",

@@ -79,8 +79,10 @@ fn parse(bytes: &[u8]) -> Json {
     .unwrap()
 }
 
+#[track_caller]
 fn field<'a>(json: &'a Json, key: &str) -> &'a Json {
-    json.get(key).unwrap()
+    json.get(key)
+        .unwrap_or_else(|| panic!("no {key:?} in {json:?}"))
 }
 fn native(json: &Json) -> &Json {
     let result = field(json, "result");

@@ -311,7 +311,7 @@ fn governed_topology_recovery_rejects_changed_contracts_then_finishes_the_origin
                         if let Some(peer) = &peer {
                             assert!(!peer.selected.socket_path().exists());
                         }
-                        ElapsedTick(1001)
+                        crate::workflow::clock()
                     },
                     &mut output,
                 )
@@ -411,7 +411,7 @@ fn finish_original(
                     humans.poll();
                 }
             }
-            ElapsedTick(1001)
+            crate::workflow::clock()
         },
         &mut output,
     );
@@ -640,7 +640,7 @@ fn governed_topology_recovery_stop_retains_original_work_before_live_roles_or_so
             if controller.is_none() && socket.exists() {
                 controller = Some(stopping_at(&prefix.reviewer, REQUESTS[2]));
             }
-            ElapsedTick(1001)
+            crate::workflow::clock()
         },
         &mut output,
     )

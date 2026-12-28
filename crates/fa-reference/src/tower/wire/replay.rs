@@ -161,7 +161,7 @@ impl Encoder {
         &self,
         outcome: &TowerRehearsalOutcome,
     ) -> Result<String, TowerEncodingError> {
-        if !outcome.rehearsal || outcome.branch_id == 0 {
+        if outcome.branch_id == 0 {
             return Err(TowerEncodingError::InvalidKnowledge);
         }
         // The outer result describes a branch observation. Its nested source
@@ -172,7 +172,7 @@ impl Encoder {
         )?;
         let source = self.observed_replay_report(&outcome.source)?;
         self.bounded(object_json(&[
-            ("rehearsal", outcome.rehearsal.to_string()),
+            ("rehearsal", outcome.rehearsal().to_string()),
             ("branch_id", outcome.branch_id.to_string()),
             ("source_address", address_json(&outcome.source_address)),
             ("source_basis", source_basis),

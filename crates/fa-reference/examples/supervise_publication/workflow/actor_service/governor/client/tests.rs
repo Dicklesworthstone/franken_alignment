@@ -190,7 +190,7 @@ fn complete_native_report_refuses_omitted_dispositions_cases_basis_and_evaluatio
     let (review, report, _, _) = super::super::tests::original_documents();
     let request = protocol::decode(&review, protocol::MAX_REPORT_BYTES).unwrap();
     validate_response(&request, &report, protocol::MAX_REPORT_BYTES).unwrap();
-    for omitted in ["newly_reviewable", "newly_blocked"] {
+    for omitted in ["newly_reviewable", "newly_blocked", "impact"] {
         let incomplete = report_change(&report, |document| {
             let Json::Object(value) = field(document, &["knowledge", "value"]) else {
                 panic!("value")
@@ -267,6 +267,51 @@ fn complete_native_report_refuses_omitted_dispositions_cases_basis_and_evaluatio
     ] {
         assert!(validate_response(&request, &damaged, protocol::MAX_REPORT_BYTES).is_err());
     }
+}
+
+#[test]
+fn a_summary_that_differs_from_its_cases_is_refused() {
+    let (review, report, _, _) = super::super::tests::original_documents();
+    let request = protocol::decode(&review, protocol::MAX_REPORT_BYTES).unwrap();
+    validate_response(&request, &report, protocol::MAX_REPORT_BYTES).unwrap();
+    let number = |text: &str| parsed(text.as_bytes());
+    let changed = |change: &dyn Fn(&mut Vec<Json>)| {
+        let response = report_change(&report, |document| {
+            let Json::Array(targets) = field(document, &["knowledge", "value", "impact"]) else {
+                panic!("impact")
+            };
+            change(targets);
+        });
+        validate_response(&request, &response, protocol::MAX_REPORT_BYTES)
+            .err()
+            .unwrap()
+    };
+    // The candidate stops the one retained request. Hiding that is noticed, whether
+    // the target is left out, shown twice, or its request moved to another group.
+    assert!(changed(&|targets| targets.clear()).contains("leaves out a target"));
+    assert!(changed(&|targets| targets.push(targets[0].clone())).contains("repeats"));
+    assert!(
+        changed(&|targets| {
+            let blocked = field(&mut targets[0], &["newly_blocked"]).clone();
+            let unchanged = std::mem::replace(field(&mut targets[0], &["unchanged"]), blocked);
+            *field(&mut targets[0], &["newly_blocked"]) = unchanged;
+        })
+        .contains("does not match its own cases")
+    );
+    for part in ["requests", "units"] {
+        assert!(
+            changed(&|targets| {
+                *field(&mut targets[0], &["newly_blocked", "total", part]) = number("0");
+            })
+            .contains("does not add up")
+        );
+    }
+    assert!(
+        changed(&|targets| {
+            *field(&mut targets[0], &["newly_blocked", "reviews"]) = number("9");
+        })
+        .contains("does not match its own cases")
+    );
 }
 
 #[test]

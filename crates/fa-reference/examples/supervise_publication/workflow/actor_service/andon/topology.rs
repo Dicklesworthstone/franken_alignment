@@ -186,6 +186,7 @@ where
                 identity: None,
                 campaigns: governor.map(|settings| settings.campaign_requirement()),
                 credential: None,
+                judges: config.judges(),
             };
             deadline.check(time())?;
             let (host, roles) = FileOversight::create_mediated_andon_guarded_reserved(

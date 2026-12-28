@@ -45,7 +45,9 @@ fn recovered_held_helper_process() {
                 .append(true)
                 .open("recovered-helper-runs")
                 .unwrap();
-            writeln!(log, "{}:{member}", input.round()).unwrap();
+            // Two helpers append to this file, so each line is one write.
+            let recorded = format!("{}:{member}\n", input.round());
+            log.write_all(recorded.as_bytes()).unwrap();
             let verdict = if Path::new("recovered-helpers-restored").exists() {
                 Verdict::Allow
             } else {

@@ -15,13 +15,17 @@ fn before_clock(args: &[String]) -> String {
 
 #[test]
 fn independent_control_does_not_select_unrelated_mutations_or_alias_later_numerical_inputs() {
-    for (field, authority, operations) in [
-        ("narrowing", "narrow_original_targets", true),
-        ("policy_promotion", "promote_approved_policy", false),
+    // Each refusal names what is missing for the change that was asked for.
+    for (field, authority, missing) in [
+        (
+            "policy_promotion",
+            "promote_approved_policy",
+            "requires a separately selected governor",
+        ),
         (
             "credibility_promotion",
             "promote_qualified_credibility",
-            false,
+            "requires independently selected joint accounting and evaluator profiles",
         ),
     ] {
         let root = Root::new();
@@ -31,18 +35,14 @@ fn independent_control_does_not_select_unrelated_mutations_or_alias_later_numeri
         let path = operator_profile(&root, &entries[0].actor, 0, 2);
         let original = fs::read_to_string(&path).unwrap();
         let paid = format!(
-            r#"{{"{field}":{{"queries":1,{}"max_replay_events":1024,"numerical_replay_events":1024,"authority":"{authority}"}},"#,
-            if operations { r#""operations":1,"# } else { "" }
+            r#"{{"{field}":{{"queries":1,"max_replay_events":1024,"numerical_replay_events":1024,"authority":"{authority}"}},"#
         );
         fs::write(&path, original.replacen('{', &paid, 1)).unwrap();
         Settings::read(&path).unwrap(); // The rejection must not be a malformed grant.
         let args = command_arguments(&root, &config, &entries, Mode::Create, 0);
         fs::remove_file(root.0.join("recipe-91.json")).unwrap();
         let error = before_clock(&args);
-        assert!(
-            error.contains("governor") || error.contains("supervision"),
-            "{field}: {error}"
-        );
+        assert!(error.contains(missing), "{field}: {error}");
         fs::write(&path, original).unwrap();
         let valid = operator::Selection::read_mediated(&path, 41).unwrap();
         assert!(valid.is_topology_control() && !valid.is_governed());
@@ -141,6 +141,7 @@ fn independent_topology_control_admits_only_separately_funded_request_controls()
         ("resolution", "reconcile_existing_receipts"),
         ("cancellation", "cancel_undispatched_requests"),
         ("abandonment", "abandon_unknown_requests"),
+        ("narrowing", "narrow_original_targets"),
     ] {
         for paid in [false, true] {
             check_request_control_funding(field, authority, paid);
@@ -194,6 +195,14 @@ fn check_request_control_funding(field: &str, authority: &str, paid: bool) {
                 selected
                     .settings
                     .abandonment
+                    .as_ref()
+                    .unwrap()
+                    .numerical_replay_events
+            }
+            "narrowing" => {
+                selected
+                    .settings
+                    .narrowing
                     .as_ref()
                     .unwrap()
                     .numerical_replay_events

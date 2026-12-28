@@ -103,6 +103,7 @@ fn guards() -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn profile() -> FileOversightProfile {

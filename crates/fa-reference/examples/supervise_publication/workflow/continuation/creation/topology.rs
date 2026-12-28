@@ -177,6 +177,7 @@ impl Prepared {
             identity: None,
             campaigns: None,
             credential: None,
+            judges: config.judges(),
         };
         // The FIRST image includes every selected native guard, plain witness
         // limits and original terminal reserve. No second witness-enablement

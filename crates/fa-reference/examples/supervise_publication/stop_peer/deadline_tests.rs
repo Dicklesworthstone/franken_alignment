@@ -17,7 +17,7 @@ use fa_reference::strict_json::{self, Json, Limits};
 use std::cell::{Cell, RefCell};
 use std::fs::{self, DirBuilder};
 use std::io;
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -103,7 +103,7 @@ impl Native {
         let peer = PeerProfile::decode(bytes.as_bytes()).unwrap();
         let path = crate::workflow::control::socket_path(&peer, OPERATION);
         let listener = UnixListener::bind(&path).unwrap();
-        peer.secure_socket(&path).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o660)).unwrap();
         listener.set_nonblocking(true).unwrap();
         let before = fs::read(root.store().join("delivery.bin")).unwrap();
         let (_, driver) = host.into_supervised_driver();

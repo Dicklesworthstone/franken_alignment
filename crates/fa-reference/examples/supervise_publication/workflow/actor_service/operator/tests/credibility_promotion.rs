@@ -23,11 +23,14 @@ fn selected(profile: &str, value: &str) -> String {
 
 fn fixture(hold: u64) -> (Fixture, native::Directory, FileIndependentEvaluator) {
     let mut fixture = Fixture::new(1, 0);
-    let (storage, mut host, human, evaluator) = native::ready(hold, JointReplayBudget::default());
+    let mut profile = native::profile(hold);
+    profile.delivery.clock_domain = fixture.config.profile.delivery.clock_domain;
+    let (storage, mut host, human, evaluator) =
+        native::ready_with(profile.clone(), JointReplayBudget::default());
     host.observe_time(host.revision(), ElapsedTick(0)).unwrap();
     let (port, driver) = host.into_supervised_driver();
     fixture.config.store = storage.0.clone();
-    fixture.config.profile = native::profile(hold);
+    fixture.config.profile = profile;
     fixture.port = port;
     fixture.driver = driver;
     fixture.human = human;

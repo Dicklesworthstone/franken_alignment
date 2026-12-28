@@ -3,70 +3,8 @@
 use super::super::super::sequence as resident;
 use super::*;
 use crate::publication::PublicationProfile;
-use crate::workflow::actor_service::Profile;
-use fa_reference::action::consequence::oversight::{
-    actor::UnknownReason,
-    actor_wire::{
-        WireResponse,
-        client::{ActorClientState, ClientProgress, ClientSessionLimits, drive::ClientDriveBudget},
-    },
-};
-use std::{
-    collections::BTreeSet,
-    os::unix::net::UnixStream,
-    thread,
-    time::{Duration, Instant},
-};
-
-// A poisoned original owner can report only unavailable knowledge. Require that
-// exact wire observation; a lost socket is never accepted as an equivalent reply.
-fn actor_until_unavailable(profile: Profile, due: ElapsedTick) -> thread::JoinHandle<WireResponse> {
-    thread::spawn(move || {
-        let started = Instant::now();
-        let socket = UnixStream::connect(&profile.socket).unwrap();
-        profile.supervisor.verify(&socket).unwrap();
-        let mut client = ActorClientState::new(ClientSessionLimits::default())
-            .unwrap()
-            .connect_unix(socket)
-            .unwrap();
-        let proposal = FileLearnedTextStreamActorPort::encode_release(
-            profile.request,
-            LearnedTextRelease::Message,
-            due,
-        )
-        .unwrap();
-        client.submit(profile.request, &proposal).unwrap();
-        loop {
-            assert!(
-                started.elapsed() < Duration::from_secs(25),
-                "original unavailable receipt timed out"
-            );
-            match client.drive(ClientDriveBudget::default()).unwrap().progress {
-                ClientProgress::Response(response) => {
-                    if matches!(
-                        &response.result,
-                        Ok(Knowledge::Unknown {
-                            reason: UnknownReason::ControllerUnavailable
-                        })
-                    ) {
-                        return response;
-                    }
-                    assert!(
-                        matches!(&response.result, Ok(Knowledge::Pending { .. })),
-                        "{response:?}"
-                    );
-                    thread::sleep(Duration::from_millis(5));
-                    client.poll(profile.request).unwrap();
-                }
-                ClientProgress::Complete => {
-                    panic!("original actor exchange completed without its unavailable receipt")
-                }
-                ClientProgress::Progress | ClientProgress::Blocked => {}
-            }
-            thread::sleep(Duration::from_millis(1));
-        }
-    })
-}
+use fa_reference::action::ActionState;
+use std::collections::BTreeSet;
 
 #[test]
 fn resident_messages_and_finish_reacquire_witnesses_and_preserve_the_first_effect_when_the_next_basis_fails()
@@ -79,7 +17,12 @@ fn resident_messages_and_finish_reacquire_witnesses_and_preserve_the_first_effec
         let mut producer = provision(&root, &config, &first, true, false);
         evidence(&root, &config, 1, true, false);
         let initial = recipe::load(&first, &config, true).unwrap();
-        let (_, second) = native::next(&root, &config, 2);
+        // A judge inside the supervisor takes one step per token, and with a
+        // change feed each step writes about five of the journal's 4,096 events.
+        // Three such reviews do not fit, so programs review the second request.
+        let (path, _) = native::next(&root, &config, 2);
+        let second =
+            super::super::resident_sequence::process_second(&root, &config, &path, Some(true));
         let (_, last) = native::next(&root, &config, 3);
         let reader = Reader::new(&config, &initial);
         assert_eq!(initial.generation, second.generation);
@@ -139,20 +82,16 @@ fn resident_messages_and_finish_reacquire_witnesses_and_preserve_the_first_effec
                         started.elapsed()
                     );
                     let due = ElapsedTick(50_000 - index as u64 * 1000);
-                    clients[index] = Some(if phantom && index == 1 {
-                        actor_until_unavailable(actors[index].clone(), due)
-                    } else {
-                        peers::actor(
-                            actors[index].clone(),
-                            if index == 2 {
-                                LearnedTextRelease::Finish
-                            } else {
-                                LearnedTextRelease::Message
-                            },
-                            due,
-                            peers::Behavior::Observe,
-                        )
-                    });
+                    clients[index] = Some(peers::actor(
+                        actors[index].clone(),
+                        if index == 2 {
+                            LearnedTextRelease::Finish
+                        } else {
+                            LearnedTextRelease::Message
+                        },
+                        due,
+                        peers::Behavior::Observe,
+                    ));
                 }
                 if humans[index].is_none() && reviewer.socket(index as u64 + 1).exists() {
                     eprintln!(
@@ -220,17 +159,16 @@ fn resident_messages_and_finish_reacquire_witnesses_and_preserve_the_first_effec
             );
             assert!(matches!(
                 responses[1].as_ref().unwrap().result,
-                Ok(Knowledge::Unknown {
-                    reason: UnknownReason::ControllerUnavailable
-                })
-            ));
-            assert!(!matches!(
-                responses[1].as_ref().unwrap().result,
                 Ok(Knowledge::Known {
-                    value: ActorOutcome::Executed,
+                    value: ActorOutcome::CancelledBeforeDispatch,
                     ..
                 })
             ));
+            // The ledger says the same: one attempt ran, and the other was
+            // cancelled while it was still only a request.
+            let mut stages = state.control.ledger.stages.values().collect::<Vec<_>>();
+            stages.sort_by_key(|stage| **stage != ActionState::Confirmed);
+            assert_eq!(stages, [&ActionState::Confirmed, &ActionState::Cancelled]);
             assert_eq!(state.executions, 1);
             assert_eq!(state.payload, first_cut.payload);
             assert_eq!(

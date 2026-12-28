@@ -114,7 +114,7 @@ fn evaluator_process() {
     if mode == "promotion" {
         assess(&root, 501, "violation");
         assess(&root, 502, "benign");
-        assess(&root, 23, "benign");
+        assess(&root, native::deciding_round(2), "benign");
         // Keep the same selected service alive at its terminal retention
         // boundary while the separate operator selects and enters its mutation.
         wait_for(&root.join("promotion.finished"));
@@ -122,8 +122,8 @@ fn evaluator_process() {
         query(&root, 502);
     } else {
         assert_eq!(mode, "successor");
-        assess(&root, 33, "benign");
-        assess(&root, 43, "benign");
+        assess(&root, native::first_round(3), "benign");
+        assess(&root, native::first_round(4), "benign");
     }
     wait_for(&root.join(format!("{mode}.service.finished")));
     assert!(UnixStream::connect(settings.socket_path()).is_err());
@@ -157,13 +157,16 @@ fn run_command(
         (0..entries.len()).map(|_| None).collect();
     let mut humans: Vec<Option<JoinHandle<ReviewPacket>>> =
         (0..entries.len()).map(|_| None).collect();
+    // One due time for the whole run: a later request may not ask for more
+    // time than the run has left, however long the earlier ones took.
+    let due = plus(crate::workflow::clock(), 55_000).unwrap();
     let result = resident::command_with_clock(args, None, || {
         for (index, entry) in entries.iter().enumerate() {
             if actors[index].is_none() && entry.actor.socket.exists() {
                 let peer = peers::actor(
                     entry.actor.clone(),
                     entry.release,
-                    plus(crate::workflow::clock(), 55_000).unwrap(),
+                    due,
                     peers::Behavior::Observe,
                 );
                 let marker = root

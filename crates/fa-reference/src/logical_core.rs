@@ -320,6 +320,16 @@ impl Rights {
     /// outside the retained checkpoint set has not dispatched and is therefore
     /// aborted; dispatched and unknown effects remain historical liabilities.
     pub fn reset_to_checkpoint(&mut self, keep: &BTreeSet<u64>) -> Result<(), Error> {
+        self.return_to_checkpoint(keep, true)
+    }
+
+    /// The same accounting, also for an actor that is put back without a cause.
+    /// Only a refusal counts as an incident.
+    pub(crate) fn return_to_checkpoint(
+        &mut self,
+        keep: &BTreeSet<u64>,
+        incident: bool,
+    ) -> Result<(), Error> {
         if !self.conserved() {
             return Err(Error::WrongState);
         }
@@ -333,7 +343,10 @@ impl Rights {
             })
             .ok_or(Error::Overflow)?;
         let available = self.available.checked_add(refund).ok_or(Error::Overflow)?;
-        let incident_count = self.incident_count.checked_add(1).ok_or(Error::Overflow)?;
+        let incident_count = self
+            .incident_count
+            .checked_add(u64::from(incident))
+            .ok_or(Error::Overflow)?;
 
         for (id, reservation) in &mut self.reservations {
             if !keep.contains(id) && reservation.state == State::Reserved {
@@ -509,4 +522,3 @@ pub fn linear_sign(
         Ok(None)
     }
 }
-

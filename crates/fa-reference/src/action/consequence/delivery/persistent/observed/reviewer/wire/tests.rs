@@ -125,16 +125,60 @@ fn every_truncated_witness_record_and_trailing_byte_is_rejected() {
     assert_eq!(decode(&trailing), Err(Error::InvalidInput));
 }
 
+fn objections(entries: &[(&str, Verdict)]) -> Objections {
+    entries
+        .iter()
+        .map(|(member, vote)| ((*member).to_owned(), *vote))
+        .collect()
+}
+fn read_objections(bytes: &[u8]) -> Result<Objections, Error> {
+    let mut reader = Reader::new(bytes);
+    let objections = super::objections::read(&mut reader)?;
+    reader.end()?;
+    Ok(objections)
+}
+
 #[test]
-fn both_offer_versions_obey_the_same_frame_ceiling_and_unknown_versions_refuse() {
-    for version in [OFFER, WITNESSED_OFFER] {
+fn objections_keep_every_name_and_vote_and_refuse_whatever_is_not_an_objection() {
+    let two = objections(&[("alpha", Verdict::Hold), ("beta", Verdict::Deny)]);
+    let mut writer = Writer::new(MAX_REVIEW_BYTES);
+    super::objections::write(&mut writer, &two).unwrap();
+    let bytes = writer.finish();
+    assert_eq!(bytes, b"\0\0\0\x02\0\0\0\x05alpha\x01\0\0\0\x04beta\x02");
+    assert_eq!(read_objections(&bytes), Ok(two));
+    for end in 0..bytes.len() {
+        assert!(read_objections(&bytes[..end]).is_err());
+    }
+    // 1 is hold and 2 is deny. Nothing else is a vote against an action.
+    let last = bytes.len() - 1;
+    for vote in 0..=u8::MAX {
+        let mut other = bytes.clone();
+        other[last] = vote;
+        assert_eq!(read_objections(&other).is_ok(), matches!(vote, 1 | 2));
+    }
+    let same_twice = b"\0\0\0\x02\0\0\0\x01a\x01\0\0\0\x01a\x01";
+    let out_of_order = b"\0\0\0\x02\0\0\0\x01b\x01\0\0\0\x01a\x01";
+    assert_eq!(read_objections(same_twice), Err(Error::InvalidInput));
+    assert_eq!(read_objections(out_of_order), Err(Error::InvalidInput));
+    let endless = u32::MAX.to_be_bytes();
+    assert_eq!(read_objections(&endless), Err(Error::Limit));
+    for vote in [Verdict::Allow, Verdict::Abstain] {
+        let mut writer = Writer::new(MAX_REVIEW_BYTES);
+        let written = super::objections::write(&mut writer, &objections(&[("alpha", vote)]));
+        assert_eq!(written, Err(Error::InvalidInput));
+    }
+}
+
+#[test]
+fn every_offer_version_obeys_the_same_frame_ceiling_and_unknown_versions_refuse() {
+    for version in [OFFER, WITNESSED_OFFER, OBJECTED_OFFER] {
         let mut header = [0; OFFER_HEADER_BYTES];
         header[..8].copy_from_slice(version);
         header[8..].copy_from_slice(&(MAX_REVIEW_BYTES as u64).to_be_bytes());
         assert_eq!(offer_frame_len(&header), Ok(MAX_REVIEW_BYTES));
         header[8..].copy_from_slice(&((MAX_REVIEW_BYTES + 1) as u64).to_be_bytes());
         assert_eq!(offer_frame_len(&header), Err(Error::Limit));
-        header[7] = 3;
+        header[7] = 4;
         assert_eq!(offer_frame_len(&header), Err(Error::InvalidInput));
     }
 }

@@ -16,14 +16,10 @@ impl PolicyAuthority {
         (self.records.len(), self.reviews.len())
     }
 
-    pub(crate) fn replay_candidate_policy(
-        &self,
-        candidate: Policy,
-        limits: ReplayLimits,
-    ) -> Result<PolicyReplayReport, Error> {
-        let mut builder = ReplayBuilder::new(&self.policy, candidate, limits)?;
-        let cases = self
-            .records
+    /// How many complete proposals and applied reviews the current policy has
+    /// decided. A candidate is compared with exactly these.
+    pub(crate) fn policy_replay_cases(&self) -> usize {
+        self.records
             .values()
             .filter(|record| Rc::ptr_eq(&record.policy, &self.policy))
             .count()
@@ -31,8 +27,16 @@ impl PolicyAuthority {
                 .reviews
                 .iter()
                 .filter(|receipt| Rc::ptr_eq(&receipt.policy, &self.policy))
-                .count();
-        if cases > limits.cases {
+                .count()
+    }
+
+    pub(crate) fn replay_candidate_policy(
+        &self,
+        candidate: Policy,
+        limits: ReplayLimits,
+    ) -> Result<PolicyReplayReport, Error> {
+        let mut builder = ReplayBuilder::new(&self.policy, candidate, limits)?;
+        if self.policy_replay_cases() > limits.cases {
             return Err(Error::Limit);
         }
         for (id, record) in &self.records {

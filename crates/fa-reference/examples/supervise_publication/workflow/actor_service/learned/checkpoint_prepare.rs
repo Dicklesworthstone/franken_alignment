@@ -4,7 +4,7 @@ use super::{
     Config, Control, Deadline, Duration, ElapsedTick, FileOversight, FileSupervisedDriver,
     GenerationGoal, GenerationOutcome, Instant, Loaded, anchors, campaigns, checked,
     checkpoint_on_generation::Selection, cleanup, debug, drive_generation, fields, identity, plus,
-    prediction, qualification, recipe, stop, topology,
+    prediction, qualification, recipe, stop_and_explain, topology,
 };
 use crate::workflow::continuation::checkpoint::Output;
 use fa_reference::action::consequence::delivery::persistent::{
@@ -179,10 +179,7 @@ where
                 }
                 Ok(_) => "prompt preparation ended without its selected checkpoint".into(),
             };
-            let error = match stop(&mut driver, loaded.request, &mut time) {
-                Ok(()) => error,
-                Err(stopping) => format!("{error}; stop/drain: {stopping}"),
-            };
+            let error = stop_and_explain(&mut driver, loaded.request, &mut time, error);
             let error = anchors::retain(&loaded, &driver, Some(error))
                 .expect("incoming preparation failure is retained");
             let error = topology::retain(source_output.as_ref(), &driver, Some(error))

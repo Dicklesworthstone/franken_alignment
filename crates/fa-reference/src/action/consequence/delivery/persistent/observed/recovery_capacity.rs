@@ -14,10 +14,10 @@ impl FileOversight {
         self.transact(revision, Event::Core(BaseEvent::ReserveRecovery(reserve)))?;
         Ok(())
     }
+    /// A closed owner still answers this while the file is known to hold the
+    /// acknowledged history, so that its supervisor can say what ran out.
     pub fn journal_capacity(&self) -> Result<JournalCapacity, JournalError> {
-        if self.fault.is_some() {
-            return Err(JournalError::Unavailable);
-        }
+        self.check_terminal_admission()?;
         let bytes =
             super::journal::encode(&self.profile, self.store.identity(), &self.events)?.len();
         let reserve = self.events.iter().find_map(|event| match event {
@@ -30,6 +30,24 @@ impl FileOversight {
             self.events.len(),
             bytes,
         ))
+    }
+
+    /// A live owner closes itself when an observation it already knows about,
+    /// or a computation it already began, may not reach the journal. Reads and
+    /// work are then refused, so that no older quiet state can be used instead.
+    /// Its terminal Stop and the sweep after it can only take authority away,
+    /// and a full journal is exactly when they are needed. They stay possible as
+    /// long as NO replacement was started since the last acknowledgment: the
+    /// file and the live machine then still hold the same history. After an
+    /// unclear write only an exclusive reopening can tell what the file holds.
+    pub(super) fn check_terminal_admission(&self) -> Result<(), JournalError> {
+        let Some(fault) = &self.fault else {
+            return Ok(());
+        };
+        if fault.replacement_may_be_visible || self.store.replacement_unacknowledged() {
+            return Err(JournalError::Unavailable);
+        }
+        Ok(())
     }
 
     /// Observe trusted time and reconcile ONE original attempt in one canonical
@@ -81,8 +99,13 @@ impl FileOversight {
         history.try_reserve_exact(count).map_err(|_| Error::Limit)?;
         // Validate every encoded prefix, including ordinary/recovery-reserve
         // admission and byte limits, before native replay or external storage.
-        let mut bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &next[0])?;
+        let mut bytes = journal::encode_next(
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &next[0],
+            &self.image,
+        )?;
         history.extend(self.events.iter().cloned());
         for (index, event) in next.iter().enumerate() {
             self.check_source_admission(event)?;

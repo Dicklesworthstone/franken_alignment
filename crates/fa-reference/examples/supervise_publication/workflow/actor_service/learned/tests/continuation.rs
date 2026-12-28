@@ -45,6 +45,54 @@ pub(super) fn provision_response(root: &Root, spelling: &[u8]) {
     native::provision_response(root, spelling);
 }
 
+/// The same reusable pieces, with a separate model file set for each judge.
+pub(super) fn provision_judges(root: &Root, alpha: &[u8], beta: &[u8]) {
+    native::provision_judges(root, alpha, beta);
+}
+
+/// Pay for a restart that restores the complete two-token prompt: the monitor
+/// then needs rows for both tokens on both taps. The common fixture funds one.
+pub(super) fn fund_whole_prompt(root: &Root) {
+    let monitor = root.0.join("learned-monitor.json");
+    let original = fs::read_to_string(&monitor).unwrap();
+    assert!(original.contains("\"rows\":2"));
+    fs::write(monitor, original.replacen("\"rows\":2", "\"rows\":4", 1)).unwrap();
+}
+
+/// The round in which the judges of a later request decide. Its first round is
+/// numerically uncertain about one key row and buys that row's exact residual.
+/// The value rows are constant and exact from the start, so the second round is
+/// certain and the third one stays unused.
+pub(super) fn deciding_round(request: u64) -> u64 {
+    request * 10 + 2
+}
+
+/// The round in which the judges of a request after a third message decide. The
+/// last key row is then row seven, and unlike row five its original and its
+/// rebuilt value have the same sign, so the bound is certain at once.
+pub(super) fn first_round(request: u64) -> u64 {
+    request * 10 + 1
+}
+
+/// Close the conversation right after its first message. Its four tokens have no
+/// row five to buy a residual for, and a schedule that names a missing row is
+/// refused. The judges are certain at once and decide in their single round.
+pub(super) fn finish_after_first(root: &Root, config: &Config) -> (PathBuf, Loaded) {
+    let path = root.0.join("finish-2.json");
+    let original = fs::read_to_string(root.0.join("recipe.json")).unwrap();
+    fs::write(
+        &path,
+        original
+            .replacen("\"request\":1", "\"request\":2", 1)
+            .replacen("\"object_id\":1001", "\"object_id\":1002", 1)
+            .replacen("\"round_ids\":[1]", "\"round_ids\":[21]", 1),
+    )
+    .unwrap();
+    let loaded = recipe::load(&path, config, true).unwrap();
+    assert_eq!((loaded.request, loaded.rounds.as_slice()), (2, &[21][..]));
+    (path, loaded)
+}
+
 pub(super) fn next(root: &Root, config: &Config, request: u64) -> (PathBuf, Loaded) {
     let path = root.0.join(format!("request-{request}.json"));
     let original = fs::read_to_string(root.0.join("recipe.json")).unwrap();
@@ -148,6 +196,17 @@ pub(super) fn review_current(
         history.records().keys().copied().collect::<Vec<_>>(),
         loaded.rounds
     );
+    if loaded.rounds.len() == 3 {
+        assert_eq!(
+            history
+                .records()
+                .iter()
+                .filter(|(_, record)| record.started)
+                .map(|(round, _)| *round)
+                .collect::<Vec<_>>(),
+            [loaded.rounds[0], deciding_round(loaded.request)]
+        );
+    }
     assert_eq!(
         native_records(&history)
             .filter(|record| record.progress.basis == Some(SidecarDecisionBasis::NativeModel))

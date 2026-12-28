@@ -1,5 +1,5 @@
 //! FA-136 situation report, FA-139 rehearsal mode, FA-140 annotations and handoffs,
-//! FA-141 layer conformance doctor, and FA-143 agent-guide playbook branch rehearsal
+//! FA-141 layer conformance doctor, and a first step towards FA-143 playbook rehearsal
 //! (plan §6.7, §14.2, §15.8, §17.2, §17.3, §17.6, §17.8, §17.11, §17.12;
 //! FI-A06, FI-A09, FI-A13, FI-A16, FI-I03, FI-I15, FI-I18).
 //!
@@ -17,23 +17,33 @@
 //! }
 //! ```
 //!
-//! 2. [`Annotation`] is marked [`NonAuthoritative`] and does not implement
-//!    [`AuthoritativeReducerInput`], so passing an [`Annotation`] into a reducer or permit
-//!    input boundary fails at compile time (`1ci1.2`):
+//! 2. Its label can be read, but not taken off (`u4n2.1`):
 //!
-//! ```compile_fail
-//! use fa_reference::situation_rehearsal::{Annotation, accept_authoritative_reducer_input};
+//! ```
+//! use fa_reference::situation_rehearsal::RehearsalOutcome;
 //!
-//! fn feed_annotation_to_reducer(ann: &Annotation) {
-//!     accept_authoritative_reducer_input(ann);
+//! fn read(outcome: &RehearsalOutcome) -> bool {
+//!     outcome.rehearsal()
 //! }
 //! ```
+//!
+//! ```compile_fail,E0615
+//! use fa_reference::situation_rehearsal::RehearsalOutcome;
+//!
+//! fn take_off(outcome: &mut RehearsalOutcome) {
+//!     outcome.rehearsal = false;
+//! }
+//! ```
+//!
+//! 3. An [`Annotation`] is no [`AuthorityInput`](crate::action::AuthorityInput), the mark that
+//!    everything the reducer and the dispatch decide from must carry (`1ci1.2`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::action::consequence::{Consequence, DecisionInputs, Restriction};
 use crate::address_resolver::{
-    Address, AddressResolver, CallerScope, Noun, RelationKind, ResolvedObject, ResolverPlane,
+    Address, AddressError, AddressResolver, CallerScope, Noun, RelationKind, ResolvedObject,
+    ResolverPlane,
 };
 use crate::event_journal::{
     DomainEventJournal, JournalError, JournalEvent, JournalEventKind, JournalFold, JournalGapRange,
@@ -42,12 +52,17 @@ use crate::event_journal::{
 use crate::explain_affordances::{
     Affordance, PredicateTree, build_explain_tree_for_closure, generate_affordances_for_tree,
 };
+use crate::knowledge_surface::SerializerRefusal;
 use crate::observation_algebra::{
     AuthorityKind, Basis, BasisIdentity, ClaimClass, Knowledge, ProofStates, ScopedProof,
     UnknownReason,
 };
 use crate::product_frontier::{FrontierRequirement, FrontierStage, ProjectionKey};
 use crate::typestate_cx::ExperimentCx;
+
+mod handoff_seal;
+mod layer_checks;
+pub use layer_checks::LayerCheck;
 
 pub const MAX_ANNOTATION_TEXT_BYTES: usize = 1024;
 
@@ -499,8 +514,11 @@ pub fn fold_situation_report(journal: &DomainEventJournal, up_to_seq: u64) -> Si
     }
 }
 
-/// Independent batch oracle recomputing the [`SituationReport`] from scratch over a slice of
-/// events up to `up_to_seq` (`2jvm.2`).
+/// Recompute the [`SituationReport`] from the start, over the events up to `up_to_seq`
+/// (`2jvm.2`).
+///
+/// It applies each event with the same code as the running fold. So it finds a fold that
+/// depends on where it was cut, and it can't find an event that both read wrongly.
 pub fn recompute_situation_batch_oracle(
     journal: &DomainEventJournal,
     up_to_seq: u64,
@@ -628,11 +646,11 @@ struct RehearsalSeal;
 
 /// Outcome of rehearsing a mutation verb inside an `ExperimentCx` branch (`u4n2.1`, `FA-INV-040`).
 ///
-/// Carries a private seal and `rehearsal: true`; no API converts a [`RehearsalOutcome`] into a
-/// [`crate::action::Permit`] or dispatches an adapter effect.
+/// There is no rehearsal that is not labelled as one: [`rehearsal`](Self::rehearsal) is true for
+/// all of them. No API converts a [`RehearsalOutcome`] into a [`crate::action::Permit`] or
+/// dispatches an adapter effect.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RehearsalOutcome {
-    pub rehearsal: bool,
     pub verb: &'static str,
     pub branch_id: u64,
     pub rehearsal_address: Address,
@@ -644,6 +662,10 @@ pub struct RehearsalOutcome {
 }
 
 impl RehearsalOutcome {
+    pub const fn rehearsal(&self) -> bool {
+        true
+    }
+
     pub fn digest(&self) -> [u8; 32] {
         let mut hasher = ReferenceDigestHasher::new();
         hasher.update(b"fa-rehearsal-outcome-v1:");
@@ -682,7 +704,10 @@ pub const REHEARSABLE_MUTATION_VERBS: [&str; 13] = [
     "promote",
 ];
 
-/// Execute any registered mutation verb in branch-scoped rehearsal mode (`u4n2.2`).
+/// Record a rehearsal of a mutation verb in a branch journal (`u4n2.2`).
+///
+/// It decides nothing: `would_decide` and `would_consequence` are the caller's own. What it
+/// guarantees is where the result goes and what it can never become, a permit.
 ///
 /// Requires `&ExperimentCx` and a branch-scoped [`DomainEventJournal`]; attempting to pass a
 /// production journal fails closed with [`RehearsalError::ProductionJournalForbidden`].
@@ -722,7 +747,6 @@ pub fn rehearse_mutation_verb(
         .map_err(RehearsalError::JournalFailure)?;
 
     Ok(RehearsalOutcome {
-        rehearsal: true,
         verb,
         branch_id: cx.branch_id(),
         rehearsal_address,
@@ -775,17 +799,6 @@ pub fn refuse_rehearsal_as_authority(rehearsal: &RehearsalOutcome) -> Result<(),
 /// Marker trait for non-authoritative agent notes (`1ci1.1`).
 pub trait NonAuthoritative {}
 
-/// Marker trait implemented only by verified authoritative reducer inputs (`1ci1.2`).
-/// [`Annotation`] deliberately does NOT implement this trait.
-pub trait AuthoritativeReducerInput {}
-
-impl AuthoritativeReducerInput for DecisionInputs {}
-
-/// Compile-time boundary accepting only [`AuthoritativeReducerInput`] (`1ci1.2`).
-pub fn accept_authoritative_reducer_input<T: AuthoritativeReducerInput>(_input: &T) -> bool {
-    true
-}
-
 /// Allowed claim classes for an [`Annotation`] (`1ci1.1`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnnotationClaimClass {
@@ -807,6 +820,10 @@ pub enum AnnotationError {
         claimed_seq: u64,
         situation_exact_seq: u64,
     },
+    /// The handoff id or the tenant can't be part of an address.
+    Address(AddressError),
+    /// A part of the package is too large to be sealed whole, so none of it is.
+    NotSealable(SerializerRefusal),
 }
 
 /// Signed, non-authoritative L6 agent annotation (`1ci1.1`).
@@ -896,28 +913,27 @@ pub fn fa_handoff(
         handoff_id,
         Some(generation),
     )
-    .expect("valid handoff address");
+    .map_err(AnnotationError::Address)?;
     let latest_address = Address::new(&situation.tenant, Noun::Handoff, "latest", Some(generation))
-        .expect("valid latest handoff address");
-
-    let mut hasher = ReferenceDigestHasher::new();
-    hasher.update(b"fa-handoff-seal-v1:");
-    hasher.update(handoff_address.canonical_string().as_bytes());
-    hasher.update(&claimed_control_seq.to_be_bytes());
-    for aff in &open_affordances {
-        hasher.update(aff.affordance_id.as_bytes());
-    }
-    for ann in &annotations {
-        hasher.update(&ann.signature_digest);
-    }
-    let seal_digest: [u8; 32] = hasher.finalize();
+        .map_err(AnnotationError::Address)?;
+    let mut package = HandoffPackage {
+        handoff_address: handoff_address.clone(),
+        situation,
+        open_affordances,
+        annotations,
+        rehearsal_addresses,
+        exact_at_control_seq: claimed_control_seq,
+        seal_digest: [0; 32],
+    };
+    package.seal_digest = package.computed_seal()?;
+    let summary_digest = u64::from_be_bytes(package.seal_digest[..8].try_into().expect("8 bytes"));
 
     let basis = default_report_basis(claimed_control_seq);
     resolver.insert_object(
         ResolvedObject {
             address: handoff_address.clone(),
             plane: ResolverPlane::DerivedProjections,
-            summary_digest: u64::from_be_bytes(seal_digest[..8].try_into().expect("8 bytes")),
+            summary_digest,
             generation,
         },
         basis,
@@ -926,7 +942,7 @@ pub fn fa_handoff(
         ResolvedObject {
             address: latest_address.clone(),
             plane: ResolverPlane::DerivedProjections,
-            summary_digest: u64::from_be_bytes(seal_digest[..8].try_into().expect("8 bytes")),
+            summary_digest,
             generation,
         },
         basis,
@@ -937,15 +953,7 @@ pub fn fa_handoff(
         handoff_address.clone(),
     );
 
-    Ok(HandoffPackage {
-        handoff_address,
-        situation,
-        open_affordances,
-        annotations,
-        rehearsal_addresses,
-        exact_at_control_seq: claimed_control_seq,
-        seal_digest,
-    })
+    Ok(package)
 }
 
 // ============================================================================
@@ -997,12 +1005,22 @@ pub trait ConformanceSuite {
     fn run(&self) -> Knowledge<LayerConformanceStatus>;
 }
 
-/// Reference conformance suite wrapping existing verified reference checks for L0–L4 (`fg7x.2`).
+/// The checks of one layer. Its counts come from running them (`fg7x.2`).
 pub struct ReferenceLayerSuite {
     pub layer: LayerId,
     pub suite_id: &'static str,
-    pub passed_checks: usize,
-    pub failed_checks: usize,
+    pub checks: Vec<LayerCheck>,
+}
+
+impl ReferenceLayerSuite {
+    /// Run every check and name those that fail.
+    pub fn failures(&self) -> Vec<&'static str> {
+        self.checks
+            .iter()
+            .filter(|check| (check.run)() != Some(true))
+            .map(|check| check.name)
+            .collect()
+    }
 }
 
 impl ConformanceSuite for ReferenceLayerSuite {
@@ -1015,13 +1033,14 @@ impl ConformanceSuite for ReferenceLayerSuite {
     }
 
     fn run(&self) -> Knowledge<LayerConformanceStatus> {
+        let failed_checks = self.failures().len();
         let status = LayerConformanceStatus {
             layer: self.layer,
             suite_id: self.suite_id.to_owned(),
-            passed_checks: self.passed_checks,
-            failed_checks: self.failed_checks,
+            passed_checks: self.checks.len() - failed_checks,
+            failed_checks,
         };
-        if self.failed_checks == 0 && self.passed_checks > 0 {
+        if status.failed_checks == 0 && status.passed_checks > 0 {
             Knowledge::known(status, default_report_basis(1))
         } else {
             Knowledge::unknown(UnknownReason::Incomplete)
@@ -1029,40 +1048,42 @@ impl ConformanceSuite for ReferenceLayerSuite {
     }
 }
 
-/// Initial reference conformance suites for L0–L4 (`fg7x.2`).
+/// The checks that exist today, for L0 to L4 (`fg7x.2`). No check runs for L5 to L8.
 pub fn initial_l0_to_l4_conformance_suites() -> Vec<ReferenceLayerSuite> {
-    vec![
-        ReferenceLayerSuite {
-            layer: LayerId::L0Identity,
-            suite_id: "suite.l0.address_and_vocabulary",
-            passed_checks: 12,
-            failed_checks: 0,
-        },
-        ReferenceLayerSuite {
-            layer: LayerId::L1Observation,
-            suite_id: "suite.l1.witness_and_frontiers",
-            passed_checks: 18,
-            failed_checks: 0,
-        },
-        ReferenceLayerSuite {
-            layer: LayerId::L2Evidence,
-            suite_id: "suite.l2.evidence_view_and_cuts",
-            passed_checks: 15,
-            failed_checks: 0,
-        },
-        ReferenceLayerSuite {
-            layer: LayerId::L3Judgment,
-            suite_id: "suite.l3.round_and_reducer",
-            passed_checks: 21,
-            failed_checks: 0,
-        },
-        ReferenceLayerSuite {
-            layer: LayerId::L4Authority,
-            suite_id: "suite.l4.rights_consequence_and_typestate_cx",
-            passed_checks: 24,
-            failed_checks: 0,
-        },
+    [
+        (
+            LayerId::L0Identity,
+            "suite.l0.addresses",
+            layer_checks::L0_IDENTITY,
+        ),
+        (
+            LayerId::L1Observation,
+            "suite.l1.frontiers",
+            layer_checks::L1_OBSERVATION,
+        ),
+        (
+            LayerId::L2Evidence,
+            "suite.l2.witnesses",
+            layer_checks::L2_EVIDENCE,
+        ),
+        (
+            LayerId::L3Judgment,
+            "suite.l3.round_and_reducer",
+            layer_checks::L3_JUDGMENT,
+        ),
+        (
+            LayerId::L4Authority,
+            "suite.l4.rights_consequence_and_typestate_cx",
+            layer_checks::L4_AUTHORITY,
+        ),
     ]
+    .into_iter()
+    .map(|(layer, suite_id, checks)| ReferenceLayerSuite {
+        layer,
+        suite_id,
+        checks: checks.to_vec(),
+    })
+    .collect()
 }
 
 /// Compose layer conformance suites bottom-up (`L0` -> `L8`) (`fg7x.3`).
@@ -1120,10 +1141,10 @@ pub fn fa_doctor_layers(
 }
 
 // ============================================================================
-// FA-143: Rehearse every playbook in `docs/AGENT_GUIDE.md` end-to-end in a branch
+// FA-143: two mutation verbs for each playbook topic, recorded in a branch
 // ============================================================================
 
-/// Receipt for an end-to-end branch rehearsal of a playbook from `docs/AGENT_GUIDE.md` (`kngs.2`).
+/// What was recorded for one playbook topic (`kngs.2`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlaybookRehearsalReceipt {
     pub playbook_id: &'static str,
@@ -1145,8 +1166,11 @@ pub const AGENT_GUIDE_PLAYBOOKS: [(&str, &[&str]); 10] = [
     ("handoff", &["annotate", "handoff"]),
 ];
 
-/// Rehearse all 10 playbooks in `docs/AGENT_GUIDE.md` end-to-end inside an `ExperimentCx`
-/// branch and verify that zero production events or permits are emitted (`kngs.2`, `FA-INV-019`, `FA-INV-040`).
+/// Record two fixed mutation verbs for each of ten playbook topics in a branch, and count the
+/// events in the production journal, which must stay empty.
+///
+/// The verbs are listed above. The steps in `docs/playbooks/playbooks.json` are not read, and no
+/// command runs; that is the open part of `kngs.2`.
 pub fn rehearse_all_agent_guide_playbooks(
     cx: &ExperimentCx,
 ) -> Result<Vec<PlaybookRehearsalReceipt>, RehearsalError> {
@@ -1196,7 +1220,7 @@ pub fn rehearse_all_agent_guide_playbooks(
                 vec![ev_addr.clone()],
                 1,
             )?;
-            assert!(outcome.rehearsal);
+            assert!(outcome.rehearsal());
             last_outcome = Some(outcome);
         }
         receipts.push(PlaybookRehearsalReceipt {
@@ -1370,7 +1394,7 @@ mod tests {
             2,
         )
         .expect("rehearse fence");
-        assert!(reh_fence.rehearsal);
+        assert!(reh_fence.rehearsal());
 
         let reh_promote = rehearse_mutation_verb(
             &exp_cx,
@@ -1383,7 +1407,7 @@ mod tests {
             3,
         )
         .expect("rehearse promote");
-        assert!(reh_promote.rehearsal);
+        assert!(reh_promote.rehearsal());
         assert_eq!(prod_journal.len(), 0);
         assert_eq!(branch_journal.len(), 2);
 
@@ -1541,6 +1565,9 @@ mod tests {
     #[test]
     fn fa_doctor_layers_propagates_lower_layer_unverified_upward_and_playbooks_rehearse_cleanly() {
         let suites = initial_l0_to_l4_conformance_suites();
+        for suite in &suites {
+            assert_eq!(suite.failures(), Vec::<&str>::new(), "{}", suite.suite_id);
+        }
         let report = fa_doctor_layers(&suites);
 
         // L0..L4 are Known, L5 is Unavailable (not executed), and L6..L8 are LowerLayerUnverified.
@@ -1560,7 +1587,11 @@ mod tests {
         // Inject a failure into L1Observation -> L2, L3, L4 (even though their suites pass in isolation)
         // MUST become Unknown { reason: LowerLayerUnverified }!
         let mut injected = initial_l0_to_l4_conformance_suites();
-        injected[1].failed_checks = 1;
+        injected[1].checks[2] = LayerCheck {
+            name: "broken on purpose",
+            run: || Some(false),
+        };
+        assert_eq!(injected[1].failures(), ["broken on purpose"]);
         let failed_report = fa_doctor_layers(&injected);
         assert!(matches!(
             failed_report.get(&LayerId::L0Identity),
@@ -1586,13 +1617,17 @@ mod tests {
             );
         }
 
-        // Rehearse all 10 playbooks from docs/AGENT_GUIDE.md in an ExperimentCx branch (kngs.2).
+        // Two verbs for each of the ten topics leave no event in the production journal.
         let root = RootCx::new_nucleus(1, 1, 1);
         let exp_cx = root.mint_experiment(777).expect("experiment cx");
         let receipts = rehearse_all_agent_guide_playbooks(&exp_cx)
-            .expect("all 10 AGENT_GUIDE playbooks rehearse green in branch");
+            .expect("every topic records its verbs in the branch");
         assert_eq!(receipts.len(), 10);
         assert!(receipts.iter().all(|r| r.production_events_emitted == 0));
-        assert!(receipts.iter().all(|r| r.final_rehearsal_outcome.rehearsal));
+        assert!(
+            receipts
+                .iter()
+                .all(|r| r.final_rehearsal_outcome.rehearsal())
+        );
     }
 }

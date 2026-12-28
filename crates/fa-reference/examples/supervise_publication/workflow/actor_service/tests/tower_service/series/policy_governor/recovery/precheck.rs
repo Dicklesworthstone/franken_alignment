@@ -92,12 +92,15 @@ pub(in super::super) fn passed(reply: &Json, disclosure: &str, epoch: &str) {
     assert_eq!(field(basis, "policy_epoch").as_str(), Some(epoch));
 }
 
-pub(in super::super) fn withheld(reply: &Json) {
-    let knowledge = knowledge(reply);
-    assert_eq!(field(knowledge, "state").as_str(), Some("withheld"));
+/// Once a selected disclosure has ended, the series removes its Tower port.
+pub(in super::super) fn removed(reply: &Json) {
     assert_eq!(
-        field(knowledge, "authority_required").as_str(),
-        Some("exact_predicates")
+        field(field(reply, "result"), "kind").as_str(),
+        Some("refused")
+    );
+    assert_eq!(
+        field(field(reply, "envelope"), "reason_code").as_str(),
+        Some("CapabilityUnsupported")
     );
 }
 
@@ -105,7 +108,7 @@ pub(in super::super) fn exhausted(profile: &Profile, socket: &Path, proposal: Ac
     wait(socket);
     let epoch = proposal.expected_policy_epoch;
     let mut client = PrecheckPeerClient::connect(
-        UnixStream::connect(socket).unwrap(),
+        crate::test_directory::connect(socket),
         profile.supervisor,
         PrecheckRequest {
             query: 9001,

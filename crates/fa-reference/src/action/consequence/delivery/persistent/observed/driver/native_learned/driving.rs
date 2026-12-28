@@ -285,10 +285,27 @@ impl FileNativeSupervisedDriver {
             // merely to retire numerical custody or preserve an unknown effect.
             return self.advance(revision, ElapsedTick(0), Snapshot::default());
         }
+        let now = clock();
+        let only_thought = {
+            let job = self.driver.job.as_ref().ok_or(Error::Missing)?;
+            let mut host = self.driver.supervisor.host_mut()?;
+            let quiet = self.review.only_thinks(&host, now)
+                && provider.unchanged(&mut host, &job.action, now);
+            if quiet {
+                // The judges only go on computing and the evidence is the recorded
+                // one. Writing that down for every token they read would fill the
+                // journal, and each of those writes would delay their answer.
+                self.review.think(&mut host, revision, now)?;
+            }
+            quiet
+        };
+        if only_thought {
+            return Ok(self.progress());
+        }
         let (now, snapshot) = {
             let job = self.driver.job.as_ref().ok_or(Error::Missing)?;
             let mut host = self.driver.supervisor.host_mut()?;
-            observe(&mut host, clock())?;
+            observe(&mut host, now)?;
             let captured = sample(&mut host, job, provider, clock)?;
             if let Some(error) = captured.failure {
                 return Err(error.into());

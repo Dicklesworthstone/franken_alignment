@@ -139,6 +139,7 @@ fn final_native_helper_hold_can_be_assessed_without_restarting_the_confirmed_pre
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: config.profile.delivery.policy.clone(),
             credential_epoch: None,

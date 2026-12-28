@@ -9,7 +9,7 @@ mod recovery;
 use super::super::{
     Config, Deadline, Duration, ElapsedTick, ExecuteServices, FileOversight, FileSupervisedDriver,
     Instant, PeerProfile, RecoveryReserve, RunResult, cleanup, clock, control::Control, debug,
-    execute_serviced, plus, stop,
+    execute_serviced, plus, stop_and_explain,
 };
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::monitor::decoder::sampled::generation::GenerationFinish;
@@ -350,6 +350,7 @@ where
             loaded.request,
             &deadline,
             ExecuteServices {
+                withdraw: None,
                 peers: Some(peers),
                 publication: None,
                 ingress: &mut no_ingress,
@@ -360,10 +361,7 @@ where
     })();
     let failure = work
         .err()
-        .map(|error| match stop(&mut driver, loaded.request, &mut time) {
-            Ok(()) => error,
-            Err(stopping) => format!("{error}; stop/drain: {stopping}"),
-        });
+        .map(|error| stop_and_explain(&mut driver, loaded.request, &mut time, error));
     let response = wire.exchange(
         &encode_command(&Command::Poll {
             request: loaded.request,

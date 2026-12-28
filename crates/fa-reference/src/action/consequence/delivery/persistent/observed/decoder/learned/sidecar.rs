@@ -176,8 +176,13 @@ impl FileOversight {
         let (event, input_revision) =
             candidate.prepare_learned_sidecar(attempt, actor_revision, request)?;
         let event = Event::Decoder(DecoderEvent::Learned(LearnedEvent::Sidecar(event)));
-        let bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
+        let bytes = journal::encode_next(
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &event,
+            &self.image,
+        )?;
         self.persist_candidate(event, bytes, candidate, Transition::Inputs(input_revision))?;
         Ok(FileLearnedSidecar {
             issuer: Rc::clone(&self.issuer),

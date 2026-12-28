@@ -4,7 +4,8 @@ use fa_reference::action::{
     ActionState,
     consequence::{
         delivery::persistent::{
-            FileDeliverySnapshot, Reconciliation, requests::FileRequestDisposition,
+            FileDeliverySnapshot, Reconciliation,
+            observed::publication::capture::PublicationInputFile, requests::FileRequestDisposition,
         },
         oversight::ReviewWindow,
     },
@@ -24,7 +25,7 @@ fn reviewed_message(
     native: &Inputs,
     hold: bool,
 ) {
-    reviewed_message_with_publication(host, human, config, native, hold, |_, _| {});
+    reviewed_message_with_publication(host, human, config, native, hold, |_, _| None);
 }
 
 fn reviewed_message_with_publication(
@@ -33,7 +34,7 @@ fn reviewed_message_with_publication(
     config: &mut Config,
     native: &Inputs,
     hold: bool,
-    prepare: impl FnOnce(&mut FileOversight, u64),
+    prepare: impl FnOnce(&mut FileOversight, u64) -> Option<PublicationInputFile>,
 ) {
     let captured = host
         .refresh_file_source(host.revision(), &mut config.source, ElapsedTick(1000))
@@ -65,7 +66,7 @@ fn reviewed_message_with_publication(
     let FileRequestDisposition::Admitted { attempt, .. } = status.disposition else {
         panic!("source-backed Message was not admitted");
     };
-    prepare(host, attempt);
+    let current = prepare(host, attempt);
     let action = host.request_action(91).unwrap().clone();
     let inputs = captured
         .inputs_for(&action, &config.profile.committee)
@@ -122,6 +123,12 @@ fn reviewed_message_with_publication(
         .unwrap();
     let revision = host.revision();
     let permit = human.approve(host, revision, &request).unwrap();
+    if let Some(current) = &current {
+        // Authorizing used up its witness reading. Dispatch needs its own.
+        host.refresh_publication_from_file(host.revision(), attempt, current)
+            .unwrap()
+            .unwrap();
+    }
     host.dispatch(
         host.revision(),
         &automatic,

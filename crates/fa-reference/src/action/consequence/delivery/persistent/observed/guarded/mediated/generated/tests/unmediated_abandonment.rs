@@ -78,6 +78,7 @@ fn native_guarded_abandonment_binds_the_original_anchor_and_confirms_only_its_ex
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: profile().delivery.policy,
             credential_epoch: None,

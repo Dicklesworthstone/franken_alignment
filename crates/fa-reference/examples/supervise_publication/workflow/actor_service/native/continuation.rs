@@ -55,6 +55,8 @@ pub(super) fn prepare(
 /// Original qualification has already run. Independent stop and fresh evidence
 /// still precede resume and the rechecked text-intent transaction. Starting the
 /// next message cannot reset the model, skip outstanding work or publish output.
+/// A recovered owner is paused and must be resumed. The owner that has just
+/// published the predecessor itself is not, and has nothing to resume.
 pub(super) fn start<F>(
     driver: &mut FileSupervisedDriver,
     config: &mut Config,
@@ -80,10 +82,7 @@ where
     {
         let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
         stamp(&mut host, deadline, time)?;
-        let n = host.decoder_inspection().map_err(debug)?.numerical;
-        let revision = host.revision();
-        host.resume_decoder(revision, n.actor_revision, n.position)
-            .map_err(debug)?;
+        resume_if_paused(&mut host)?;
         let revision = host.revision();
         host.begin_decoder_text_continuation(revision, after, command)
             .map_err(debug)?;
@@ -91,6 +90,20 @@ where
     // The same loop as first generation and recovery, including every source,
     // clock, monitor and independent-stop boundary and original budget reducer.
     advance_pending(driver, config, inputs, (control, reviewer, deadline), time)
+}
+
+pub(super) fn resume_if_paused(host: &mut FileOversight) -> Result<(), String> {
+    let current = host.decoder_inspection().map_err(debug)?;
+    if current.paused {
+        let revision = host.revision();
+        host.resume_decoder(
+            revision,
+            current.numerical.actor_revision,
+            current.numerical.position,
+        )
+        .map_err(debug)?;
+    }
+    Ok(())
 }
 
 /// Only the fresh, successful operation returned by this SAME live scheduler

@@ -513,7 +513,7 @@ fn topology_receipt_service_retains_acknowledgment_before_late_deadline_or_peer_
                 assert!(peer_failure);
                 assert!(peer.is_none());
                 pair(&setup, &history, &source, case.before.revision + 3);
-                let socket = UnixStream::connect(&case.actor.socket).unwrap();
+                let socket = crate::test_directory::connect(&case.actor.socket);
                 socket.set_nonblocking(true).unwrap();
                 peer = Some(socket);
             },

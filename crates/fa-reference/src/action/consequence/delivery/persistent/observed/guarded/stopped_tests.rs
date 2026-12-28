@@ -281,6 +281,7 @@ fn direct_stop_uses_the_reserved_tail_without_an_ordinary_recovery_fence() {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     };
     let (mut host, _) =
         FileOversight::create_guarded(root.store(), p.clone(), &guards, None).unwrap();

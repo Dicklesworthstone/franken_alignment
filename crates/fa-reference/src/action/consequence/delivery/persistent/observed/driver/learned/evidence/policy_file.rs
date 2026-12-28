@@ -9,6 +9,8 @@ use super::{
     FileSupervisedDriver, FrozenAction, JournalError, Phase, current_input, policy_snapshot,
 };
 use crate::action::ActionState;
+use crate::action::consequence::oversight::evidence_source::EvidenceSnapshot;
+use std::rc::Rc;
 
 pub(in super::super::super) fn policy_file_provider<'a, S: EvidenceFile + ?Sized>(
     expected: Option<(u64, u64)>,
@@ -21,6 +23,7 @@ pub(in super::super::super) fn policy_file_provider<'a, S: EvidenceFile + ?Sized
         source,
         observations,
         updates,
+        unrecorded: None,
     }
 }
 
@@ -29,8 +32,44 @@ struct PolicyFile<'a, S: ?Sized> {
     source: &'a mut S,
     observations: &'a mut Vec<Result<EvidenceIdentity, EvidenceError>>,
     updates: &'a mut Vec<Result<EvidenceIdentity, FileSourceError>>,
+    // When `unchanged` began to read and what it found, if that is news. `capture`
+    // records it, so that no reading is lost to a second one.
+    unrecorded: Option<UnrecordedRead>,
+}
+struct UnrecordedRead {
+    began: ElapsedTick,
+    read: Result<Rc<EvidenceSnapshot>, EvidenceError>,
 }
 impl<S: EvidenceFile + ?Sized> EvidenceProvider for PolicyFile<'_, S> {
+    fn unchanged(
+        &mut self,
+        host: &mut FileOversight,
+        action: &FrozenAction,
+        now: ElapsedTick,
+    ) -> bool {
+        let Some((attempt, revision)) = self.expected else {
+            return false;
+        };
+        if !host.policy_only_file_source_required()
+            || host.storage_failure().is_some()
+            || acquisition_input(host, attempt, revision, action).is_err()
+        {
+            return false;
+        }
+        // As for a recorded read: if this one unwinds, the source stays closed.
+        host.source_interrupted = true;
+        let read = self.source.read_evidence();
+        host.source_interrupted = false;
+        if let Ok(captured) = &read
+            && host.machine.observed_last(captured)
+        {
+            self.observations.push(Ok(captured.identity()));
+            return true;
+        }
+        self.unrecorded = Some(UnrecordedRead { began: now, read });
+        false
+    }
+
     fn capture<F>(
         &mut self,
         host: &mut FileOversight,
@@ -65,7 +104,11 @@ impl<S: EvidenceFile + ?Sized> EvidenceProvider for PolicyFile<'_, S> {
         }
         // The same read-start convention, interruption latch, persisted version
         // floor, refusal and withdrawal behavior as ordinary durable evidence.
-        let captured = host.refresh_file_source(host.revision(), self.source, clock());
+        let journal = host.revision();
+        let captured = match self.unrecorded.take() {
+            Some(found) => host.refresh_source_with(journal, || found.read, found.began),
+            None => host.refresh_file_source(journal, self.source, clock()),
+        };
         self.updates.push(
             captured
                 .as_ref()

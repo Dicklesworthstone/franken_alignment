@@ -180,6 +180,7 @@ fn guards() -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn document(generation: u64) -> String {

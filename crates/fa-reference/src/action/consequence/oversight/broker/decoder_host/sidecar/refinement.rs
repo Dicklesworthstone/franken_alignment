@@ -47,12 +47,15 @@ impl OversightBroker {
         if now < review.completed_at || now >= action.spec().deadline {
             return Err(Error::Stale);
         }
-        // Prepare against a private copy; a failure of the ORIGINAL cumulative
-        // input-byte admission must not consume a residual or advance the public
-        // handle without recording its matching whole-input version.
+        // Prepare against a private copy; a refinement that the run cannot afford
+        // must not consume a residual or advance the public handle without recording
+        // its matching whole-input version.
         let mut prepared = sidecar.plan.clone();
         let outcome = prepared.refine_after(review, action, &self.contracts)?;
         if let SidecarRefinementOutcome::Refined { round, .. } = &outcome {
+            let Some(used) = self.affordable_refinement(sidecar.plan.work(), round.work()) else {
+                return Ok(self.refuse_refinement(review));
+            };
             let published = round.clone();
             let revision = self.record_inputs(
                 sidecar.attempt,
@@ -65,6 +68,8 @@ impl OversightBroker {
             sidecar.plan = prepared;
             sidecar.current = published;
             sidecar.input_revision = revision;
+            self.refinement_bought(used);
+            self.review_refined(review);
         }
         Ok(outcome)
     }

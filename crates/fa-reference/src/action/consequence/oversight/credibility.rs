@@ -339,6 +339,14 @@ impl CredibilityLedger {
         Ok(&self.records.get(&round).ok_or(Error::Missing)?.assessments)
     }
 
+    /// The latest label of every review round that has one.
+    pub(crate) fn labels(&self) -> BTreeMap<u64, GroundTruth> {
+        self.records
+            .iter()
+            .filter_map(|(round, record)| Some((*round, record.assessments.last()?.truth)))
+            .collect()
+    }
+
     pub(crate) fn record_label(&mut self, label: SealedAssessment) -> Result<bool, Error> {
         self.record_label_at(label, None)
     }

@@ -88,7 +88,8 @@ fn label_current_case(root: &Path, round: u64, tag: &str, truth: &str) {
     );
     assert_eq!(
         number(&applied, &["after", "journal_revision"]),
-        number(&applied, &["before", "journal_revision"]) + 2
+        // A benign label is given at a recorded time; a violation counts at once.
+        number(&applied, &["before", "journal_revision"]) + if truth == "benign" { 2 } else { 1 }
     );
     write_complete(&root.join(format!("case-{tag}.json")), observed);
     write_complete(&root.join(format!("receipt-{tag}.json")), receipt);
@@ -107,9 +108,14 @@ fn independent_current_policy_evaluator_process() {
 
     label_current_case(&root, 1, "old-policy", "benign");
     wait(&root.join("old-policy-observed"));
-    label_current_case(&root, 23, "current-benign", "benign");
+    label_current_case(&root, native::deciding_round(2), "current-benign", "benign");
     wait(&root.join("current-benign-observed"));
-    label_current_case(&root, 33, "current-violation", "violation");
+    label_current_case(
+        &root,
+        native::deciding_round(3),
+        "current-violation",
+        "violation",
+    );
 
     wait(&root.join("service.finished"));
     assert!(UnixStream::connect(settings.socket_path()).is_err());
@@ -134,7 +140,7 @@ fn add_weight_grant(path: &Path) {
 
 fn connect_operator(selected: &learned_operator::Selection) -> UnixStream {
     wait(&selected.settings.socket);
-    let socket = UnixStream::connect(&selected.settings.socket).unwrap();
+    let socket = crate::test_directory::connect(&selected.settings.socket);
     selected.settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))
@@ -574,6 +580,7 @@ fn governed_joint_learned_command_promotes_only_freshly_qualified_weights_on_the
         &root.0.join("service.finished"),
         b"original resident owner retired",
     );
+    eprintln!("the service ended with {result:?}");
     let (before_weights, after_weights) = operator_peer.join().unwrap();
     governor_peer.finish();
     evaluator_peer.finish();

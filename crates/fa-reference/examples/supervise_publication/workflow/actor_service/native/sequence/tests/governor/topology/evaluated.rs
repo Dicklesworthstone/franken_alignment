@@ -227,7 +227,7 @@ fn promoted_with_evaluation(joint: bool, withdraw_graph: bool) {
                 humans.decisions[1] = Some(ReviewDecision::Approve);
             }
             humans.poll();
-            ElapsedTick(1000)
+            crate::workflow::clock()
         },
         &mut output,
     );
@@ -296,9 +296,12 @@ fn promoted_with_evaluation(joint: bool, withdraw_graph: bool) {
         );
         assert_eq!(packets[2].as_ref().unwrap().policy_generation(), 2);
     }
+    // The promotion raises the epoch once. Withdrawing the changed graph raises
+    // it again, and so does the Stop with which the failed service ends.
+    assert_eq!(stream.publication.stop.is_some(), withdraw_graph);
     assert_eq!(
         stream.publication.control.ledger.epoch,
-        if withdraw_graph { 2 } else { 1 }
+        if withdraw_graph { 3 } else { 1 }
     );
     assert_eq!(stream.publication.control.ledger.reserved, 0);
     assert_eq!(
@@ -320,6 +323,7 @@ fn promoted_with_evaluation(joint: bool, withdraw_graph: bool) {
             identity: None,
             campaigns: Some(governor.campaign_requirement()),
             credential: None,
+            judges: Default::default(),
         },
         effective_policy,
         credential_epoch: None,

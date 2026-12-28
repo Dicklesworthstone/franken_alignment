@@ -112,7 +112,7 @@ fn topology_child(root: &Root) -> GovernorChild {
 
 fn connect_operator(selected: &learned_operator::Selection) -> UnixStream {
     wait(&selected.settings.socket);
-    let socket = UnixStream::connect(&selected.settings.socket).unwrap();
+    let socket = crate::test_directory::connect(&selected.settings.socket);
     selected.settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))

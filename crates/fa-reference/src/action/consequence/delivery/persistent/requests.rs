@@ -66,6 +66,15 @@ impl RequestBook {
     pub(super) fn bytes(&self) -> usize {
         self.bytes
     }
+    /// What the actor proposed, also if the policy refused it.
+    pub(super) fn payload(&self, request: u64) -> Result<&[u8], Error> {
+        Ok(&self
+            .records
+            .get(&request)
+            .ok_or(Error::Missing)?
+            .spec
+            .payload)
+    }
     pub(super) fn status(&self, request: u64) -> Result<FileRequestStatus, Error> {
         Ok(self.records.get(&request).ok_or(Error::Missing)?.status)
     }

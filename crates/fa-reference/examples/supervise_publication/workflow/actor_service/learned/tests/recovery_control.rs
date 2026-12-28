@@ -225,7 +225,7 @@ fn authenticated_connection_alone_at_every_live_cut_cannot_acknowledge_stop() {
                     if cut == connect_at {
                         // Queue a real kernel-authenticated candidate at this
                         // exact cut, then retain it through the SAME full replay.
-                        client = Some(UnixStream::connect(&path).unwrap());
+                        client = Some(crate::test_directory::connect(&path));
                     }
                     // The first protocol checkpoint expires before the offer.
                     // A connected peer has made no explicit Stop request.
@@ -295,7 +295,7 @@ fn rejected_process_credentials_cannot_cancel_live_replay_or_receive_protocol_by
         // case above. Supervisor identity, scope, socket and finite quota are real.
         let peers = peer_profile(&case, true);
         let mut control = Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
-        let mut client = UnixStream::connect(socket_path(&peers, case.loaded.request)).unwrap();
+        let mut client = crate::test_directory::connect(socket_path(&peers, case.loaded.request));
         let mut calls = 0;
         let (host, _human, observer, _identity) = recovery::open_selected_live(
             &case.config,
@@ -347,7 +347,7 @@ fn continuation_entry_uses_live_recovery_before_request_checks_or_a_fence() {
                 // deadline/socket before the live pre-open recovery checkpoint.
                 if calls == 2 {
                     if connect {
-                        client = Some(UnixStream::connect(&socket).unwrap());
+                        client = Some(crate::test_directory::connect(&socket));
                     } else {
                         return expiry;
                     }

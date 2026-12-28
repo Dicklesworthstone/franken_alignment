@@ -600,7 +600,7 @@ fn run_qualified_prefix(root: &Root) -> (Reader, PeerProfile, TopologyCheckpoint
         &custody,
         || {
             humans.poll();
-            ElapsedTick(1000)
+            crate::workflow::clock()
         },
         &mut output,
     );
@@ -722,7 +722,7 @@ fn qualified_native_topology_promotion_retries_once_and_keeps_fresh_finish_appro
             None,
             mode,
             &custody,
-            || ElapsedTick(1001),
+            crate::workflow::clock,
             &mut output,
         );
         review.join().unwrap();

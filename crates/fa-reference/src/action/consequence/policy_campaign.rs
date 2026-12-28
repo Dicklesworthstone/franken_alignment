@@ -12,6 +12,8 @@ use crate::{Error, Judgment, ReadWitness, Snapshot};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
+pub mod impact;
+
 pub const MAX_REPLAY_CASES: usize = 5_120;
 pub const MAX_REPLAY_INPUT_BYTES: usize = 32 * 1_048_576;
 

@@ -35,14 +35,11 @@ fn held_configuration(root: &Root) -> Config {
 }
 
 fn selected_operator(root: &Root, config: &Config) -> Settings {
-    let _ = operator_profile(root, config, 0, 0);
-    let text = fs::read_to_string(root.path("operator.json"))
-        .unwrap()
-        .replacen(
-            '{',
-            r#"{"convening":{"queries":1024,"operations":1,"authority":"convene_held_review"},"#,
-            1,
-        );
+    let text = operator_document(root, config, 0, 0).replacen(
+        '{',
+        r#"{"convening":{"queries":1024,"operations":1,"authority":"convene_held_review"},"#,
+        1,
+    );
     let mut selected = Settings::decode(text.as_bytes()).unwrap();
     selected.exchange_limit = 1024;
     selected
@@ -318,9 +315,9 @@ fn mediated_convene_publishes_with_fresh_keys_and_one_source_across_checked_sche
 }
 
 #[test]
-fn mediated_convene_refuses_changed_missing_or_exhausted_topology_without_second_helpers() {
+fn mediated_convene_refuses_changed_or_missing_topology_without_second_helpers() {
     for scheduled in [false, true] {
-        for fault in ["bypass", "missing", "exhausted"] {
+        for fault in ["bypass", "missing"] {
             let root = Root::new();
             let config = held_configuration(&root);
             evidence(&root, &config);
@@ -328,8 +325,7 @@ fn mediated_convene_refuses_changed_missing_or_exhausted_topology_without_second
             actor.reply_ms = 1000;
             let operator = selected_operator(&root, &config);
             let archive = root.path("failed-convene-source.bin");
-            let checks = if fault == "exhausted" { 1 } else { 3 };
-            let selected = selected_checks(&root, &archive, checks);
+            let selected = selected_checks(&root, &archive, 3);
             let first = proposal_document(&config);
             let poll = request_document(&config, "get");
             let selected_scope = config.profile.delivery.scope;
@@ -347,11 +343,9 @@ fn mediated_convene_refuses_changed_missing_or_exhausted_topology_without_second
                 fs::write(root_path.join("helpers-restored"), b"available").unwrap();
                 match fault {
                     "bypass" => {
-                        fs::write(root_path.join("topology.json"), bypass_with_checks(checks))
-                            .unwrap()
+                        fs::write(root_path.join("topology.json"), bypass_with_checks(3)).unwrap()
                     }
                     "missing" => fs::remove_file(root_path.join("inventory.json")).unwrap(),
-                    "exhausted" => {}
                     _ => unreachable!(),
                 }
                 outcome(&exchange(&mut operator, &command), "pending");
@@ -424,10 +418,7 @@ fn mediated_convene_refuses_changed_missing_or_exhausted_topology_without_second
             assert!(state.stop.is_some());
             let saved = saved_source(&archive);
             assert_eq!(saved.history_anchor().revision(), state.revision);
-            assert_eq!(
-                saved.work().checks,
-                if fault == "exhausted" { 1 } else { 2 }
-            );
+            assert_eq!(saved.work().checks, 2);
             assert!(!reviewer.socket(7).exists());
             assert!(!actor.socket.exists() && !operator.socket.exists());
         }
@@ -435,8 +426,65 @@ fn mediated_convene_refuses_changed_missing_or_exhausted_topology_without_second
 }
 
 #[test]
+fn a_budget_without_a_last_check_is_refused_before_any_store_or_endpoint() {
+    for scheduled in [false, true] {
+        let root = Root::new();
+        let config = held_configuration(&root);
+        evidence(&root, &config);
+        let (actor, reviewer) = profiles(&root, &config);
+        let operator = selected_operator(&root, &config);
+        let archive = root.path("unfunded-source.bin");
+        // Two checks are the smallest budget: one at the start, one before release.
+        let selected = selected_checks(&root, &archive, 1);
+        let store = config.store.clone();
+        let result = if scheduled {
+            service::serve_tower_with_topology(
+                config,
+                &actor,
+                &reviewer,
+                None,
+                Options {
+                    requests: &[7],
+                    open: false,
+                    credibility: None,
+                },
+                GENERATION,
+                Some(&operator),
+                selected,
+                || ElapsedTick(1000),
+            )
+        } else {
+            serve_selected_ingress(
+                config,
+                &actor,
+                &reviewer,
+                None,
+                false,
+                None,
+                Some(selected),
+                None,
+                Some(GENERATION),
+                Some(&operator),
+                || ElapsedTick(1000),
+            )
+        };
+        let error = result.unwrap_err();
+        assert!(
+            error.contains("topology budget must cover initial admission and final publication"),
+            "{error}"
+        );
+        assert!(!store.exists() && !archive.exists());
+        assert!(!actor.socket.exists() && !operator.socket.exists());
+    }
+}
+
+#[test]
 fn mediated_convened_publication_still_checks_final_topology_after_both_keys() {
-    for changed in [false, true] {
+    for fault in [None, Some("changed"), Some("exhausted")] {
+        let changed = fault == Some("changed");
+        // The start and the second review spend two checks. A budget of two is
+        // legal, and leaves none for the release that both keys approved.
+        let checks = if fault == Some("exhausted") { 2 } else { 3 };
         let root = Root::new();
         let config = held_configuration(&root);
         evidence(&root, &config);
@@ -444,7 +492,7 @@ fn mediated_convened_publication_still_checks_final_topology_after_both_keys() {
         actor.reply_ms = 500;
         let operator = selected_operator(&root, &config);
         let archive = root.path("final-convene-source.bin");
-        let selected = selected_checks(&root, &archive, 3);
+        let selected = selected_checks(&root, &archive, checks);
         let proposal = proposal_document(&config);
         let poll = request_document(&config, "get");
         let selected_scope = config.profile.delivery.scope;
@@ -465,7 +513,7 @@ fn mediated_convened_publication_still_checks_final_topology_after_both_keys() {
                 "pending",
             );
             let human = human_for(reviewer_peer, 7);
-            if changed {
+            if fault.is_some() {
                 // An unresolved final boundary is allowed to remain Unknown.
                 // Do not poll it into an invented terminal acknowledgment.
                 human.join().unwrap();
@@ -500,15 +548,24 @@ fn mediated_convened_publication_still_checks_final_topology_after_both_keys() {
             },
         );
         peer.join().unwrap();
-        if !changed {
-            assert!(result.is_ok(), "{result:?}");
+        match fault {
+            None => assert!(result.is_ok(), "{result:?}"),
+            Some(fault) => {
+                let reason = if changed {
+                    "the last wiring check failed: ChangedInput"
+                } else {
+                    "the last wiring check failed: BudgetExhausted"
+                };
+                let error = result.unwrap_err();
+                assert!(error.contains(reason), "{fault}: {error}");
+            }
         }
         assert_eq!(changed_at_dispatch, changed);
         let state = FileOversight::read_publication(&store, &bootstrap).unwrap();
-        assert_eq!(state.executions, u64::from(!changed));
+        assert_eq!(state.executions, u64::from(fault.is_none()));
         assert_eq!(state.control.ledger.reserved, 0);
         let stage = *state.control.ledger.stages.values().next().unwrap();
-        if !changed {
+        if fault.is_none() {
             assert_eq!(state.control.ledger.charged, 7);
             assert_eq!(stage, ActionState::Confirmed);
         } else if state.control.ledger.charged == 0 {
@@ -526,7 +583,7 @@ fn mediated_convened_publication_still_checks_final_topology_after_both_keys() {
             bootstrap.delivery.total
         );
         let saved = saved_source(&archive);
-        assert_eq!(saved.work().checks, 3);
+        assert_eq!(saved.work().checks, checks);
         assert_eq!(saved.history_anchor().revision(), state.revision);
     }
 }

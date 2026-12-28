@@ -23,7 +23,9 @@ fn operator_client_stops_while_a_connected_human_withholds_its_decision() {
         (Arc::clone(&ready), Arc::clone(&done), profile.clone());
     let human = std::thread::spawn(move || {
         wait(&human_profile.socket(1));
-        let mut client = human_profile.connect_client(1).unwrap();
+        let mut client = human_profile
+            .connect_client_waiting(1, std::time::Duration::from_secs(10))
+            .unwrap();
         let start = Instant::now();
         loop {
             assert!(start.elapsed() < Duration::from_secs(10));

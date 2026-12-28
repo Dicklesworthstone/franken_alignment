@@ -42,6 +42,7 @@ impl Case {
             super::super::functional_creation::config_file(root, "functional_restart");
         let config = Config::read_learned_generation(&config_path).unwrap();
         let recipe = super::super::continuation::write(root);
+        super::super::continuation::fund_whole_prompt(root);
         if predictive {
             super::super::forecast::install_restart(root, &recipe, 60_000);
         }

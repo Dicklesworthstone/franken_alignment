@@ -25,8 +25,11 @@ use std::sync::mpsc;
 const GENERATION: u64 = 11;
 const CHILD: &str = "workflow::continuation::guarded::mediated::tests::synthetic_helper_process";
 
+#[track_caller]
 fn field<'a>(value: &'a Json, name: &str) -> &'a Json {
-    value.get(name).unwrap()
+    value
+        .get(name)
+        .unwrap_or_else(|| panic!("no {name:?} in {value:?}"))
 }
 
 fn parse(bytes: &[u8]) -> Json {
@@ -431,13 +434,13 @@ fn second_captures(root: &Root, config: &Config) -> FrozenAction {
         units: 6,
     })
     .unwrap();
-    let packet = second_capture(&action, &[0, 2, 4]);
+    let packet = second_capture(&action, 3, &[0, 2, 4]);
     write_capture(root, "original.bin", &packet);
     write_capture(root, "current.bin", &packet);
     action
 }
 
-fn second_capture(action: &FrozenAction, keys: &[u64]) -> FilePublicationCapture {
+fn second_capture(action: &FrozenAction, generation: u64, keys: &[u64]) -> FilePublicationCapture {
     // Only two native attempts exist, although external keys are seven/eight.
     let key = ProjectionKey {
         source: 40,
@@ -473,7 +476,7 @@ fn second_capture(action: &FrozenAction, keys: &[u64]) -> FilePublicationCapture
         2,
         FileCaptureIdentity {
             source: 91,
-            generation: 3,
+            generation,
         },
         action,
         FilePublicationInputs::new(Some(input), None),
@@ -766,7 +769,7 @@ fn recovered_checked_effect_still_requires_the_original_final_witness_cut_after_
             write_capture(
                 &root,
                 "current.bin",
-                &second_capture(&action, &[0, 1, 2, 4]),
+                &second_capture(&action, 4, &[0, 1, 2, 4]),
             );
             changed = true;
         }
@@ -1024,10 +1027,18 @@ fn recorded_recovery_still_services_stop_without_exporting_an_obsolete_source_cu
         profile.supervisor.verify(&socket).unwrap();
         // Listener creation now precedes replay. A complete native response,
         // rather than a pathname, establishes this test's original live cut.
+        // A new session owns no request, not even a recorded one, until it has
+        // repeated the original submission exactly. That runs nothing again.
         assert_eq!(
-            field(knowledge(&exchange(&mut socket, &poll)), "value").as_str(),
-            Some("executed")
+            field(knowledge(&exchange(&mut socket, &poll)), "state").as_str(),
+            Some("withheld")
         );
+        for document in [&submit, &poll] {
+            assert_eq!(
+                field(knowledge(&exchange(&mut socket, document)), "value").as_str(),
+                Some("executed")
+            );
+        }
         socket
             .write_all(&submit.as_bytes()[..submit.len() / 2])
             .unwrap();

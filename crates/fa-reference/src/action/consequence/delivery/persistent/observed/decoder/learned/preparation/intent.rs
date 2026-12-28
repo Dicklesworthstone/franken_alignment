@@ -122,8 +122,13 @@ impl FileLearnedIntentPreparation {
         let event = Event::Decoder(DecoderEvent::Learned(LearnedEvent::Begin(replay.intent)));
         // Same encoding, consistency preflight, original apply and persistence
         // order as transact(Begin). Only its historical replay was scheduled.
-        let bytes =
-            journal::encode_appended(&host.profile, host.store.identity(), &host.events, &event)?;
+        let bytes = journal::encode_next(
+            &host.profile,
+            host.store.identity(),
+            &host.events,
+            &event,
+            &host.image,
+        )?;
         let mut candidate = replay.candidate;
         candidate.preflight_consistency(&event)?;
         let result = candidate.apply(&event)?;

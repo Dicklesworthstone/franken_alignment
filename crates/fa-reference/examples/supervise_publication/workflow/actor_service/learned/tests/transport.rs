@@ -10,7 +10,9 @@ use std::thread;
 fn reviewer(peers: PeerProfile) -> thread::JoinHandle<ReviewPacket> {
     thread::spawn(move || {
         let started = Instant::now();
-        let mut client = peers.connect_client(1).unwrap();
+        let mut client = peers
+            .connect_client_waiting(1, std::time::Duration::from_secs(10))
+            .unwrap();
         let mut packet = None;
         loop {
             assert!(

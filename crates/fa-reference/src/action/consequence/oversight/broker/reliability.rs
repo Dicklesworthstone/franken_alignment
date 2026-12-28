@@ -1,6 +1,12 @@
 //! Apply independently labelled credibility to the actual owning oversight path.
 //! Started but unapplied rounds remain pending: dropping a poor review cannot
 //! quietly remove it from the current-policy promotion denominator.
+//!
+//! A round whose judges asked for more evidence, and got it, decides nothing. It
+//! stays pending like any other until a later round on the SAME action, under the
+//! same policy and with newer evidence, is applied. The judges answer for that
+//! later vote, so one action is one case. If no later round is applied, the
+//! earlier one keeps blocking promotion.
 
 mod qualification;
 
@@ -9,8 +15,8 @@ use crate::round::review::andon::{AndonBudget, AndonLedger};
 
 use super::super::credibility::{
     Assessment, CasePage, CredibilityLedger, CredibilityPromotion, CredibilityReport,
-    EvaluationCase, EvaluationProtocol, EvaluationTicket, IndependentEvaluator, PendingCase,
-    PendingEvaluationPage, QualificationFailure, SealedAssessment,
+    EvaluationCase, EvaluationProtocol, EvaluationTicket, GroundTruth, IndependentEvaluator,
+    PendingCase, PendingEvaluationPage, QualificationFailure, SealedAssessment,
 };
 use super::super::joint_credibility::{
     self, JointPromotionPolicy, JointPromotionReport, ReplayBasis,
@@ -18,23 +24,52 @@ use super::super::joint_credibility::{
 use super::{ObservedReview, OversightBroker};
 use crate::Error;
 use crate::action::consequence::{Consequence, congress::CongressPolicy};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug)]
 pub(super) struct EvaluationState {
     ledger: CredibilityLedger,
+    /// Begun rounds without a counted result, with their policy generation.
     unfinished: BTreeMap<u64, u64>,
+    /// By attempt: rounds that bought more evidence, with the input they judged.
+    refined: BTreeMap<u64, Vec<(u64, u64)>>,
+    /// Refined rounds whose action a later round decided.
+    superseded: BTreeSet<u64>,
     joint: Option<JointPromotionPolicy>,
     joint_promotions: Vec<JointPromotionReport>,
+}
+
+/// The round that was just applied, and what it judged.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct AppliedRound {
+    round: u64,
+    attempt: u64,
+    revision: u64,
+    policy_generation: u64,
 }
 
 impl EvaluationState {
     pub(super) fn started(&mut self, round: u64, policy_generation: u64) {
         self.unfinished.insert(round, policy_generation);
     }
-    pub(super) fn applied(&mut self, round: u64, prepared: PendingCase) {
+    pub(super) fn applied(&mut self, applied: AppliedRound, prepared: PendingCase) {
         self.ledger.record(prepared);
-        self.unfinished.remove(&round);
+        self.unfinished.remove(&applied.round);
+        let Some(earlier) = self.refined.get_mut(&applied.attempt) else {
+            return;
+        };
+        let (unfinished, superseded) = (&mut self.unfinished, &mut self.superseded);
+        earlier.retain(|(round, revision)| {
+            // Only a round on newer evidence answers the question that the earlier
+            // one left open. A second round on the same evidence does not.
+            let answered = *revision < applied.revision
+                && unfinished.get(round) == Some(&applied.policy_generation);
+            if answered {
+                unfinished.remove(round);
+                superseded.insert(*round);
+            }
+            !answered
+        });
     }
     fn report(&self, policy_generation: u64) -> CredibilityReport {
         let mut report = self.ledger.report(policy_generation);
@@ -89,6 +124,8 @@ impl OversightBroker {
         self.credibility = Some(EvaluationState {
             ledger,
             unfinished: BTreeMap::new(),
+            refined: BTreeMap::new(),
+            superseded: BTreeSet::new(),
             joint: None,
             joint_promotions: Vec::new(),
         });
@@ -240,6 +277,8 @@ impl OversightBroker {
                 ),
                 // Old unfinished policy strata do not fill the current stratum.
                 // Every current-policy unfinished round was refused above.
+                // A superseded round is not a second case of the same action.
+                Err(Error::Missing) if state.superseded.contains(round) => None,
                 Err(Error::Missing)
                     if state
                         .unfinished
@@ -315,6 +354,14 @@ impl OversightBroker {
             ledger.record_label(label)
         }
     }
+    /// What an independent evaluator has said so far, by review round. Empty if there
+    /// is no evaluator.
+    pub fn evaluation_labels(&self) -> BTreeMap<u64, GroundTruth> {
+        self.credibility
+            .as_ref()
+            .map(|state| state.ledger.labels())
+            .unwrap_or_default()
+    }
     pub fn evaluation_history(&self, round: u64) -> Result<&[Assessment], Error> {
         self.credibility
             .as_ref()
@@ -338,23 +385,43 @@ impl OversightBroker {
             .promotions())
     }
 
+    /// The original planner has just recorded more evidence because of this review.
+    pub(super) fn review_refined(&mut self, review: &ObservedReview) {
+        if let Some(state) = &mut self.credibility {
+            let round = review.policy.replay_archive().anchor.round;
+            state
+                .refined
+                .entry(review.attempt)
+                .or_default()
+                .push((round, review.revision));
+        }
+    }
+
+    /// Rounds that decided nothing: their judges asked for more evidence, and a
+    /// later round on the same action was applied. They are neither open nor cases.
+    /// Whoever kept their transcripts still has them.
+    pub(crate) fn superseded_rounds(&self) -> Result<impl Iterator<Item = u64> + '_, Error> {
+        let state = self.credibility.as_ref().ok_or(Error::Incomplete)?;
+        Ok(state.superseded.iter().copied())
+    }
+
     pub(super) fn prepare_evaluation(
         &self,
         review: &ObservedReview,
-    ) -> Result<Option<(u64, PendingCase)>, Error> {
+    ) -> Result<Option<(AppliedRound, PendingCase)>, Error> {
         let Some(state) = &self.credibility else {
             return Ok(None);
         };
         let archive = review.policy.replay_archive();
-        if state.unfinished.get(&archive.anchor.round) != Some(&archive.anchor.policy.generation())
-        {
+        let policy_generation = archive.anchor.policy.generation();
+        if state.unfinished.get(&archive.anchor.round) != Some(&policy_generation) {
             return Err(Error::Binding);
         }
         let round = archive.transcript.replay()?;
         let case = EvaluationCase {
             round: archive.anchor.round,
             attempt: review.attempt,
-            policy_generation: archive.anchor.policy.generation(),
+            policy_generation,
             congress_generation: archive.anchor.congress.generation,
             evidence_root: archive.anchor.evidence_root,
             verdicts: round
@@ -364,8 +431,14 @@ impl OversightBroker {
                 .collect(),
             stopped: review.decision().consequence != Consequence::Continue,
         };
+        let applied = AppliedRound {
+            round: case.round,
+            attempt: review.attempt,
+            revision: review.revision,
+            policy_generation,
+        };
         Ok(Some((
-            case.round,
+            applied,
             state.ledger.prepare_observed(
                 case,
                 review.decision(),

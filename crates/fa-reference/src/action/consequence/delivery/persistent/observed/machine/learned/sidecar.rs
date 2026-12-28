@@ -44,7 +44,7 @@ impl Machine {
         attempt: u64,
     ) -> Result<&LearnedSidecar, Error> {
         let original = self.checked_learned_sidecar_source(attempt)?;
-        self.check_source_inputs(original.round().input())?;
+        self.check_source_inputs(attempt, original.round().input())?;
         Ok(original)
     }
 
@@ -163,7 +163,7 @@ impl Machine {
         let sidecar = self
             .broker
             .begin_learned_sidecar(attempt, actor_revision, request)?;
-        self.check_source_inputs(sidecar.round().input())?;
+        self.check_source_inputs(attempt, sidecar.round().input())?;
         let input_revision = sidecar.input_revision();
         self.learned
             .as_mut()

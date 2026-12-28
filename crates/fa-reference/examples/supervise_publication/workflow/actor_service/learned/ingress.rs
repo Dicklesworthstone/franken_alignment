@@ -103,8 +103,7 @@ pub(super) struct Bound {
 }
 impl Bound {
     pub(super) fn bind(profile: &Profile) -> Result<Self, String> {
-        let socket = BoundSocket::bind(&profile.socket, None)?;
-        profile.secure_socket()?;
+        let socket = profile.bind()?;
         Ok(Self {
             profile: profile.clone(),
             socket,
@@ -283,8 +282,9 @@ impl Intake {
             self.accept()?;
             deadline.check(time())?;
             if self.session.status().active.is_some() {
+                // The driver also certifies its topology again here when an
+                // authority change withdrew the certificate this request needs.
                 let report = driver
-                    .supervisor_mut()
                     .drive_learned_text_stream_request_from_policy_file(
                         &mut self.session,
                         self.selected,

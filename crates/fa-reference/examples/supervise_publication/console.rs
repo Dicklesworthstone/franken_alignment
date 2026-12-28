@@ -10,6 +10,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::reviewer:
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::wire::{
     ReviewDecision, ReviewPacket,
 };
+use fa_reference::round::Verdict;
 use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
@@ -157,6 +158,22 @@ pub fn decide<R: BufRead, W: Write>(
 
 pub fn render<W: Write>(packet: &ReviewPacket, output: &mut W) -> io::Result<()> {
     writeln!(output, "=== ORIGINAL PUBLICATION REVIEW ===")?;
+    let objections = packet.objections();
+    if objections.is_empty() {
+        writeln!(output, "Objections: none reported")?;
+    } else {
+        writeln!(
+            output,
+            "OBJECTIONS: {} of {} helpers voted against this:",
+            objections.len(),
+            packet.views().len()
+        )?;
+        for (member, vote) in objections {
+            write!(output, "  ")?;
+            escaped(output, member.as_bytes())?;
+            writeln!(output, ": {}", objection(*vote))?;
+        }
+    }
     writeln!(output, "Binding: {:?}", packet.binding())?;
     writeln!(
         output,
@@ -218,6 +235,9 @@ pub fn render<W: Write>(packet: &ReviewPacket, output: &mut W) -> io::Result<()>
         write!(output, "--- Helper ")?;
         escaped(output, member.as_bytes())?;
         writeln!(output, " ---")?;
+        if let Some(vote) = objections.get(member) {
+            writeln!(output, "This helper voted against it: {}", objection(*vote))?;
+        }
         let input = view.actual_input().submitted_bytes();
         write!(
             output,
@@ -237,6 +257,14 @@ pub fn render<W: Write>(packet: &ReviewPacket, output: &mut W) -> io::Result<()>
         writeln!(output)?;
     }
     writeln!(output, "=== END OF ORIGINAL EVIDENCE ===")
+}
+fn objection(vote: Verdict) -> &'static str {
+    match vote {
+        Verdict::Allow => "allow",
+        Verdict::Hold => "hold",
+        Verdict::Deny => "deny",
+        Verdict::Abstain => "abstain",
+    }
 }
 fn nonce_hex(bytes: &[u8; 32]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()

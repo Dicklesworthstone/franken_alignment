@@ -19,6 +19,8 @@ use crate::reducer::Caps;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+mod waiting;
+
 static NEXT: AtomicU64 = AtomicU64::new(0);
 const BARRIERS: [JournalIo; 5] = [
     JournalIo::Stage,
@@ -164,6 +166,22 @@ fn setup(
     HelperClient<UnixStream>,
     CommitteeInput,
 ) {
+    let window = ReviewWindow {
+        commit_by: ElapsedTick(5),
+        reveal_by: ElapsedTick(8),
+    };
+    setup_within(root, window, ElapsedTick(100))
+}
+fn setup_within(
+    root: &Directory,
+    window: ReviewWindow,
+    deadline: ElapsedTick,
+) -> (
+    FileOversight,
+    FileHelperPool,
+    HelperClient<UnixStream>,
+    CommitteeInput,
+) {
     let (mut host, _) = FileOversight::create(root.store(), profile()).unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     let action = host
@@ -177,7 +195,7 @@ fn setup(
                 payload: b"visible".to_vec(),
                 required_witnesses: Vec::new(),
                 policy_epoch: 0,
-                deadline: ElapsedTick(100),
+                deadline,
                 units: 16,
             },
             snapshot(),
@@ -238,10 +256,7 @@ fn setup(
                 attempt: 1,
                 round: 101,
                 evidence_root: [9; 32],
-                window: ReviewWindow {
-                    commit_by: ElapsedTick(5),
-                    reveal_by: ElapsedTick(8),
-                },
+                window,
                 expected_input_revision: 1,
                 streams: BTreeMap::from([("reviewer".to_owned(), server)]),
                 limits: HelperLimits::default(),

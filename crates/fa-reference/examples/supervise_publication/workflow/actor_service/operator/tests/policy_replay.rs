@@ -41,7 +41,7 @@ fn selected_query(
     request: TowerRequest,
 ) -> (Vec<u8>, Json) {
     service.checkpoint();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     fixture.settings.supervisor.verify(&socket).unwrap();
     let mut document = encode_request(&request).unwrap().into_bytes();
     document.push(b'\n');
@@ -342,7 +342,7 @@ fn rejected_kernel_identity_cannot_spend_or_observe_policy_replay() {
         &deadline(),
     )
     .unwrap();
-    let mut socket = UnixStream::connect(&rejected.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&rejected.socket);
     let mut bytes = encode_request(&replay).unwrap().into_bytes();
     bytes.push(b'\n');
     socket.write_all(&bytes).unwrap();

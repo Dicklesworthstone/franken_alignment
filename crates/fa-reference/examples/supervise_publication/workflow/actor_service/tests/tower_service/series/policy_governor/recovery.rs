@@ -72,6 +72,7 @@ fn seed(
         identity: None,
         campaigns: Some(governor.campaign_requirement()),
         credential: None,
+        judges: Default::default(),
     };
     let (mut host, roles) = match publication {
         Some(profile) => FileOversight::create_guarded_publication_reserved(
@@ -174,11 +175,17 @@ fn seed(
             ],
         )
         .unwrap();
-        let reader = PublicationInputFile::new(root.0.join("current.bin"), 91).unwrap();
-        host.refresh_publication_from_file(host.revision(), 1, &reader)
-            .unwrap()
-            .unwrap();
     }
+    // One reading covers one authority step, so each step below takes its own.
+    let reread = |host: &mut FileOversight| {
+        if publication.is_some() {
+            let reader = PublicationInputFile::new(root.0.join("current.bin"), 91).unwrap();
+            host.refresh_publication_from_file(host.revision(), 1, &reader)
+                .unwrap()
+                .unwrap();
+        }
+    };
+    reread(&mut host);
     let automatic = host
         .authorize(host.revision(), 1, &inputs, observation.snapshot().clone())
         .unwrap();
@@ -187,6 +194,7 @@ fn seed(
         .unwrap();
     let revision = host.revision();
     let human = roles.human.approve(&mut host, revision, &request).unwrap();
+    reread(&mut host);
     host.dispatch(
         host.revision(),
         &automatic,
@@ -196,8 +204,10 @@ fn seed(
         observation.snapshot().clone(),
     )
     .unwrap();
-    let published = if publication.is_some() {
-        host.publish_checked(
+    reread(&mut host);
+    // A guarded store has no unchecked way to publish, with or without witnesses.
+    let published = host
+        .publish_checked(
             host.revision(),
             1,
             Some(&inputs),
@@ -205,10 +215,7 @@ fn seed(
             ElapsedTick(1001),
         )
         .unwrap()
-        .outcome
-    } else {
-        host.publish(host.revision(), 1).unwrap()
-    };
+        .outcome;
     assert_eq!(
         published,
         EndpointOutcome::Executed {
@@ -344,8 +351,10 @@ fn independent_recovered_governor_process() {
     let report = field(value, "reviewed_report").as_str().unwrap();
     let decoded = governor_json(report.as_bytes());
     let replay = field(field(&decoded, "knowledge"), "value");
-    assert_eq!(field(replay, "case_count").as_u64(), Some(4));
-    assert_eq!(field(replay, "cases").as_array().unwrap().len(), 4);
+    // The recovered request's proposal and review. The seed's two decisions were
+    // made under the first policy, and a campaign compares only the current one.
+    assert_eq!(field(replay, "case_count").as_u64(), Some(2));
+    assert_eq!(field(replay, "cases").as_array().unwrap().len(), 2);
     assert_eq!(field(field(replay, "cut"), "executions").as_u64(), Some(2));
     assert_eq!(field(field(replay, "cut"), "charged").as_u64(), Some(14));
     assert_eq!(
@@ -538,7 +547,7 @@ fn recovered_pair_selected(checked_mode: bool, prechecked: bool) {
     let peer = std::thread::spawn(move || {
         let mut actor = connect(&actor_profile);
         wait(&operator_profile.socket);
-        let mut operator = UnixStream::connect(&operator_profile.socket).unwrap();
+        let mut operator = crate::test_directory::connect(&operator_profile.socket);
         operator_profile.supervisor.verify(&operator).unwrap();
         let unavailable = raw_exchange(&mut operator, &next_recovered(selected_scope));
         assert_eq!(
@@ -626,7 +635,7 @@ fn recovered_pair_selected(checked_mode: bool, prechecked: bool) {
         let denied = raw_exchange(&mut actor, &command);
         assert_eq!(
             field(field(&denied, "envelope"), "reason_code").as_str(),
-            Some("DeniedByPolicy")
+            Some("CapabilityUnsupported")
         );
         assert_eq!(store_files(&store), saved);
         let promoted = raw_exchange(&mut operator, &command);
@@ -651,7 +660,7 @@ fn recovered_pair_selected(checked_mode: bool, prechecked: bool) {
         );
         assert!(!source.exists());
         if let Some(checks) = &checks {
-            precheck::withheld(&raw_exchange(&mut actor, &checks[1]));
+            precheck::removed(&raw_exchange(&mut actor, &checks[1]));
             assert!(!disclosure_sockets[1].exists());
         }
         assert!(executed(&raw_exchange(&mut actor, &first)));

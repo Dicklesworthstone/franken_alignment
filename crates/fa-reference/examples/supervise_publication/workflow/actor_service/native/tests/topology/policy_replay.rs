@@ -115,7 +115,7 @@ fn assert_comparison(args: &[String], expected: &TopologyCheckpoint) {
     let document = strict_json::parse(&output, Limits::default()).unwrap();
     assert_eq!(
         document.get("schema_version").unwrap().as_str(),
-        Some("fa.policy-replay/1")
+        Some("fa.policy-replay/2")
     );
     let report = document.get("knowledge").unwrap().get("value").unwrap();
     let cut = report.get("cut").unwrap();

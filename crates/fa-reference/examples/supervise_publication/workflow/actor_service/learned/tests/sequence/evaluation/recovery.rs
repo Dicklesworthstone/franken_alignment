@@ -404,7 +404,7 @@ fn run_suffix_profile(first: usize, decision: ReviewDecision, exhausted: bool, j
                 &read_json(&root.0.join("case-final.json")),
                 &["knowledge", "value", "round"]
             ),
-            33
+            native::deciding_round(3)
         );
         assert!(
             number(&first_label, &["before", "evaluation_revision"])
@@ -615,13 +615,13 @@ fn stopped_profile(joint: bool) {
             .expect("original recovery Stop listener")
             .join()
             .unwrap();
-        assert!(receipt.acknowledged() && !receipt.drained());
         let current = FileOversight::read_publication_with_learned_generation(
             &original.config.store,
             &original.config.profile,
             &original.entries[0].loaded.generation,
         )
         .unwrap();
+        super::super::super::evaluation_tests::assert_nothing_to_drain(receipt, &current);
         assert_eq!(current.revision, original.before.revision + 2);
         assert_eq!(current.executions, original.before.executions);
         assert_eq!(current.payload, original.before.payload);
@@ -709,12 +709,17 @@ fn recovered_history_cannot_become_a_future_actor_endpoint_or_retained_output() 
             4,
         );
         let accounting = accounting(&root, original.evaluation_revision);
+        // A socket directory must be private before its name is compared at all,
+        // so the retained history sits in one. Only the conflict is left to refuse.
+        let anchor = root.0.join("peers/original.anchor");
+        fs::rename(&original.anchor, &anchor).unwrap();
+        original.anchor = anchor;
         if fault == 0 {
             original.entries[2].actor.socket = original.anchor.clone();
         } else if fault == 1 {
             let alias = root.0.join("source-alias");
             std::os::unix::fs::symlink(&root.0, &alias).unwrap();
-            original.entries[2].actor.socket = alias.join("accounted-original.anchor");
+            original.entries[2].actor.socket = alias.join("peers/original.anchor");
         }
         let mut args = arguments_for(
             &root,
@@ -753,7 +758,12 @@ fn recovered_history_cannot_become_a_future_actor_endpoint_or_retained_output() 
                 .socket_path()
                 .exists()
         );
-        quiescent(&root);
+        // Nothing but the history that this test put there: no endpoint was opened.
+        let left: Vec<_> = fs::read_dir(root.0.join("peers"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["original.anchor"]);
     }
 }
 

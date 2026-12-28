@@ -17,7 +17,9 @@ use fa_reference::action::consequence::oversight::helper_workers::HelperLimits;
 use fa_reference::action::consequence::oversight::supervised::DriverEvidence;
 use fa_reference::action::consequence::oversight::{CommitteeInput, ObservedReceipt};
 use fa_reference::round::Verdict;
-pub use helper::{Clients, Directory, MEMBERS, ROOT, profile, snapshot, sockets, worker_steps};
+pub use helper::{
+    Clients, Directory, MEMBERS, ROOT, profile, snapshot, sockets, worker_steps, worker_votes,
+};
 
 pub struct Rig {
     pub root: Directory,
@@ -100,6 +102,13 @@ impl Rig {
             .unwrap();
     }
     pub fn review_event(&mut self, verdict: Verdict, unavailable: bool) -> FileDriverEvent {
+        self.review_votes(|_| verdict, unavailable)
+    }
+    pub fn review_votes(
+        &mut self,
+        vote: impl Fn(&str) -> Verdict,
+        unavailable: bool,
+    ) -> FileDriverEvent {
         let input = self.inputs.clone();
         let now = self
             .driver
@@ -130,7 +139,7 @@ impl Rig {
                 )
                 .unwrap();
             if matches!(event, FileDriverEvent::Workers { .. }) {
-                worker_steps(&mut self.clients, verdict);
+                worker_votes(&mut self.clients, &vote);
             } else {
                 return event;
             }

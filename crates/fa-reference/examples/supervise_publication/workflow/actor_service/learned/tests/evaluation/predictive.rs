@@ -80,6 +80,7 @@ fn run_predictive(hold: bool, approve: bool, partial: bool, joint: bool, owned: 
         b"same original service ended",
     )
     .unwrap();
+    eprintln!("the service ended with {:?}", result.failure);
     child.finish();
     assert!(result.failure.is_none(), "{:?}", result.failure);
     let response = submitted

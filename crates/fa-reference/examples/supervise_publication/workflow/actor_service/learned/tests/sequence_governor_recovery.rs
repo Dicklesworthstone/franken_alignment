@@ -13,6 +13,8 @@ use fa_reference::action::consequence::{
 };
 
 const RECOVERY_CHILD_ROOT: &str = "FA_RECOVERED_LEARNED_GOVERNOR_ROOT";
+/// Exists in the root when policy two replaced the original before the restart.
+const REPLACED: &str = "policy-replaced-before-restart";
 const RECOVERY_CHILD_TEST: &str = "workflow::actor_service::learned::tests::resident_sequence::governor::governed_recovery::independent_recovered_learned_governor_process";
 
 fn requirement() -> FileCampaignRequirement {
@@ -54,7 +56,12 @@ fn recovery_paths(
             }
         }
         let path = root.0.join(format!("governed-recovery-{index}.json"));
-        fs::write(&path, wrapped(&inner, 2, 256)).unwrap();
+        let (generation, maximum) = if root.0.join(REPLACED).exists() {
+            (2, 256)
+        } else {
+            (1, 512)
+        };
+        fs::write(&path, wrapped(&inner, generation, maximum)).unwrap();
         path
     }).collect()
 }
@@ -85,12 +92,14 @@ fn recovery_args(
 }
 
 /// The original selected finite stream has exactly two Messages and a Finish.
-/// Publish its first Message with real numerical/native/human work and promote
-/// policy two while the first original governor still owns its custody. Optionally
-/// complete the next unsubmitted draft before retaining the recovery boundary.
+/// Publish its first Message with real numerical/native/human work. Optionally
+/// complete the next unsubmitted draft, and optionally promote policy two while
+/// the first original governor still owns its custody, before retaining the
+/// recovery boundary.
 fn prepare(
     root: &Root,
     continue_draft: bool,
+    replace_policy: bool,
 ) -> (
     Config,
     Vec<PathBuf>,
@@ -172,32 +181,40 @@ fn prepare(
     }
     let before = {
         let mut host = driver.supervisor_mut().host_mut().unwrap();
-        let before = host.inspect();
-        let update = PolicyUpdate::new(
-            901,
-            before.control.sequence,
-            before.control.ledger.epoch,
-            policy(),
-        )
-        .unwrap();
-        let revision = host.revision();
-        let review = host.request_policy_campaign(revision, &update).unwrap();
-        assert!(!review.report().requires_shadow());
-        assert!(review.report().newly_reviewable().is_empty());
-        let revision = host.revision();
-        let approval = governor
-            .approve(&mut host, revision, &review, false)
+        assert_eq!(host.policy_replay_cases().unwrap(), 2);
+        if replace_policy {
+            let before = host.inspect();
+            let update = PolicyUpdate::new(
+                901,
+                before.control.sequence,
+                before.control.ledger.epoch,
+                policy(),
+            )
             .unwrap();
-        let revision = host.revision();
-        host.promote_policy_campaign(revision, &approval).unwrap();
+            let revision = host.revision();
+            let review = host.request_policy_campaign(revision, &update).unwrap();
+            assert!(!review.report().requires_shadow());
+            assert!(review.report().newly_reviewable().is_empty());
+            let revision = host.revision();
+            let approval = governor
+                .approve(&mut host, revision, &review, false)
+                .unwrap();
+            let revision = host.revision();
+            host.promote_policy_campaign(revision, &approval).unwrap();
+            assert_eq!(host.current_policy().unwrap(), &policy());
+            assert_eq!(host.policy_replay_cases().unwrap(), 0);
+            fs::write(root.0.join(REPLACED), b"").unwrap();
+        }
         let numerical = host.learned_generation_inspection().unwrap().numerical;
         assert_eq!(
             (numerical.position, numerical.sampled_draws),
             if continue_draft { (6, 4) } else { (4, 2) }
         );
-        assert_eq!(host.current_policy().unwrap(), &policy());
         assert_eq!(host.inspect().executions, 1);
-        assert_eq!(host.inspect().control.ledger.epoch, 1);
+        assert_eq!(
+            host.inspect().control.ledger.epoch,
+            u64::from(replace_policy)
+        );
         retained_history::export_acknowledged(
             &host.history_anchor().unwrap(),
             &root.0.join("prior.anchor"),
@@ -227,19 +244,46 @@ fn independent_recovered_learned_governor_process() {
         ),
     );
     let cut = known(&inspected, "inspect");
-    assert_eq!(field(cut, "authority_epoch").as_str(), Some("2"));
-    assert_eq!(field(cut, "policy_generation").as_str(), Some("2"));
+    let replaced = root.join(REPLACED).exists();
+    // The restart raised the epoch by one in either history.
+    let (epoch, generation, maximum) = if replaced {
+        (2_u64, 2, 255)
+    } else {
+        (1, 1, 256)
+    };
+    assert_eq!(
+        field(cut, "authority_epoch").as_str(),
+        Some(epoch.to_string().as_str())
+    );
+    assert_eq!(
+        field(cut, "policy_generation").as_str(),
+        Some(generation.to_string().as_str())
+    );
     assert!(!root.join("evidence.json").exists());
     let reviewed = exchange(
         &root,
         "recovered-review.json",
         format!(
-            r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"policy-replay","operation":"{CAMPAIGN}","expected":{{"journal_revision":{},"control_sequence":{},"authority_epoch":"2","policy_generation":"2"}},"candidate":{{"schema_version":"fa.policy-replay-request/1","expected_policy_generation":2,"limits":{{"cases":16,"input_bytes":1048576,"output_bytes":65536}},"candidate":{}}}}}"#,
+            r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"policy-replay","operation":"{CAMPAIGN}","expected":{{"journal_revision":{},"control_sequence":{},"authority_epoch":"{epoch}","policy_generation":"{generation}"}},"candidate":{{"schema_version":"fa.policy-replay-request/1","expected_policy_generation":{generation},"limits":{{"cases":16,"input_bytes":1048576,"output_bytes":65536}},"candidate":{}}}}}"#,
             live_governor::protocol::json(field(cut, "journal_revision")),
             live_governor::protocol::json(field(cut, "control_sequence")),
-            policy_json(3, 255)
+            policy_json(generation + 1, maximum)
         ),
     );
+    if replaced {
+        // Policy two has decided nothing yet, so there is no case to judge a
+        // third one by. The restart does not bring the older cases back.
+        assert_eq!(field(&reviewed, "phase").as_str(), Some("review"));
+        assert_eq!(
+            field(field(&reviewed, "error"), "code").as_str(),
+            Some("no_decided_cases")
+        );
+        write_complete(
+            &root.join("refused"),
+            live_governor::protocol::json(&reviewed),
+        );
+        return;
+    }
     let value = known(&reviewed, "review");
     let report = field(value, "reviewed_report").as_str().unwrap();
     let decoded = json(report.as_bytes());
@@ -274,17 +318,24 @@ fn independent_recovered_learned_governor_process() {
 
 #[test]
 fn a_governed_recovery_finishes_the_original_message_suffix_with_fresh_human_authority() {
-    recovered_sequence(false);
+    recovered_sequence(false, false);
 }
 
 #[test]
 fn a_governed_recovery_resumes_the_original_unsubmitted_draft_without_sampling_again() {
-    recovered_sequence(true);
+    recovered_sequence(true, false);
 }
 
-fn recovered_sequence(continue_draft: bool) {
+#[test]
+fn a_restart_keeps_the_promoted_policy_and_without_a_case_it_stays() {
+    recovered_sequence(false, true);
+}
+
+/// Both histories end under policy two in epoch two: either the governor changes
+/// the policy after the restart, or it was changed before and stays as it is.
+fn recovered_sequence(continue_draft: bool, replaced: bool) {
     let root = Root::new();
-    let (config, paths, entries, before) = prepare(&root, continue_draft);
+    let (config, paths, entries, before) = prepare(&root, continue_draft, replaced);
     let prior = fs::read(root.0.join("prior.anchor")).unwrap();
     let selected = recovery_paths(&root, &paths[1..], Some(&before));
     let mut peers = Peers::new(&root, &config, &entries);
@@ -305,8 +356,8 @@ fn recovered_sequence(continue_draft: bool) {
     // Message is ready. Hold its actor until fresh separate governance finishes.
     let barrier = root.0.join("peers/recovered-draft.sock");
     let precheck = root.0.join("recovered-precheck.json");
-    fs::write(&precheck, format!(r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":2,"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
-        quote(barrier.to_str().unwrap()))).unwrap();
+    fs::write(&precheck, format!(r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":{},"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
+        quote(barrier.to_str().unwrap()), before.control.ledger.epoch + 1)).unwrap();
     let sequence = fs::read_to_string(&args[2]).unwrap();
     fs::write(
         &args[2],
@@ -330,6 +381,7 @@ fn recovered_sequence(continue_draft: bool) {
     let source_recipe = selected[0].clone();
     let scope = entries[1].actor.scope;
     let before_charged = before.control.ledger.charged;
+    let recovered_epoch = before.control.ledger.epoch + 1;
     let operator_peer = thread::spawn(move || {
         let source_config =
             Config::read_learned_recovery(&directory.join("command-host.json")).unwrap();
@@ -341,12 +393,12 @@ fn recovered_sequence(continue_draft: bool) {
         wait(&barrier);
         let retained = reader.snapshot();
         assert_eq!(retained.executions, 1);
-        assert_eq!(retained.control.ledger.epoch, 2);
+        assert_eq!(retained.control.ledger.epoch, recovered_epoch);
         assert_eq!(retained.control.ledger.charged, before_charged);
         assert_eq!(retained.payload, b"A");
         let bytes = fs::read(&source).unwrap();
         fs::remove_file(&source).unwrap();
-        let mut socket = UnixStream::connect(&selected_operator.settings.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&selected_operator.settings.socket);
         selected_operator
             .settings
             .supervisor
@@ -378,22 +430,29 @@ fn recovered_sequence(continue_draft: bool) {
             &directory.join("ready"),
             b"original recovered Message is complete",
         );
-        wait(&directory.join("approved"));
-        let approved = reader.snapshot();
-        assert_eq!(approved.revision, retained.revision + 2);
-        let planned = operator_exchange(&mut socket, &next);
-        let plan = operator_known(&planned, "policy-promotion-next");
-        assert_eq!(field(plan, "can_promote").as_bool(), Some(true));
-        let command = live_governor::protocol::json(field(plan, "action"));
-        let promoted = operator_exchange(&mut socket, &command);
-        operator_known(&promoted, "policy-promotion");
-        let current = reader.snapshot();
-        assert_eq!(current.revision, approved.revision + 1);
-        assert_eq!(current.control.ledger.epoch, 3);
-        assert_eq!(
-            (current.executions, current.control.ledger.charged),
-            (retained.executions, retained.control.ledger.charged)
-        );
+        let promotion = if replaced {
+            wait(&directory.join("refused"));
+            assert_eq!(reader.snapshot(), retained, "a refusal records nothing");
+            None
+        } else {
+            wait(&directory.join("approved"));
+            let approved = reader.snapshot();
+            assert_eq!(approved.revision, retained.revision + 2);
+            let planned = operator_exchange(&mut socket, &next);
+            let plan = operator_known(&planned, "policy-promotion-next");
+            assert_eq!(field(plan, "can_promote").as_bool(), Some(true));
+            let command = live_governor::protocol::json(field(plan, "action"));
+            let promoted = operator_exchange(&mut socket, &command);
+            operator_known(&promoted, "policy-promotion");
+            let current = reader.snapshot();
+            assert_eq!(current.revision, approved.revision + 1);
+            assert_eq!(current.control.ledger.epoch, recovered_epoch + 1);
+            assert_eq!(
+                (current.executions, current.control.ledger.charged),
+                (retained.executions, retained.control.ledger.charged)
+            );
+            Some((command, promoted))
+        };
         assert!(
             !source.exists(),
             "governance cannot fabricate current source evidence"
@@ -406,12 +465,14 @@ fn recovered_sequence(continue_draft: bool) {
             awaiting.executions, 1,
             "a fresh human decision remains necessary"
         );
-        let canonical = fs::read(directory.join("store/delivery.bin")).unwrap();
-        assert_eq!(operator_exchange(&mut socket, &command), promoted);
-        assert_eq!(
-            fs::read(directory.join("store/delivery.bin")).unwrap(),
-            canonical
-        );
+        if let Some((command, promoted)) = promotion {
+            let canonical = fs::read(directory.join("store/delivery.bin")).unwrap();
+            assert_eq!(operator_exchange(&mut socket, &command), promoted);
+            assert_eq!(
+                fs::read(directory.join("store/delivery.bin")).unwrap(),
+                canonical
+            );
+        }
         human_release.store(true, Ordering::Release);
     });
     let result = resident::command_with_clock(&args, None, || {
@@ -431,6 +492,7 @@ fn recovered_sequence(continue_draft: bool) {
         );
         ElapsedTick(1000)
     });
+    eprintln!("the service ended with {result:?}");
     operator_peer.join().unwrap();
     child.finish();
     result.unwrap();
@@ -443,9 +505,9 @@ fn recovered_sequence(continue_draft: bool) {
     let second = packets[1].as_ref().unwrap();
     let last = packets[2].as_ref().unwrap();
     assert_ne!(second.binding().session, last.binding().session);
-    assert_eq!(second.action().spec().policy_epoch, 3);
-    assert_eq!(second.policy_generation(), 3);
-    assert_eq!(last.policy_generation(), 3);
+    assert_eq!(second.action().spec().policy_epoch, 2);
+    assert_eq!(second.policy_generation(), 2);
+    assert_eq!(last.policy_generation(), 2);
     let frame = ReleaseFrame::decode(&second.action().spec().payload).unwrap();
     assert_eq!(frame.prior_messages(), &["A"]);
     assert_eq!(frame.message(), Some("A"));
@@ -465,19 +527,7 @@ fn recovered_sequence(continue_draft: bool) {
         config.profile.delivery.total
     );
     assert_eq!(fs::read(root.0.join("prior.anchor")).unwrap(), prior);
-    reader.loaded.expected_policy = Policy::new(
-        3,
-        vec![
-            Predicate::ExactValue {
-                key: 7,
-                value: b"ok".to_vec(),
-            },
-            Predicate::PayloadAtMost(255),
-            Predicate::UnitsAtMost(512),
-            Predicate::All(vec![0, 1, 2]),
-        ],
-    )
-    .unwrap();
+    reader.loaded.expected_policy = policy();
     reader.loaded.expected_campaigns = Some(governor.campaign_requirement());
     reader.loaded.recovery_anchor =
         Some(retained_history::load(&root.0.join("final.anchor")).unwrap());
@@ -499,7 +549,7 @@ fn governed_startup_refusal_retains_the_fence_and_preserves_raced_anchor_custody
     let mut original_failure = None;
     for collision in [false, true] {
         let root = Root::new();
-        let (config, paths, entries, before) = prepare(&root, false);
+        let (config, paths, entries, before) = prepare(&root, false, true);
         let old_path = root.0.join("prior.anchor");
         let old_bytes = fs::read(&old_path).unwrap();
         let old_anchor = retained_history::load(&old_path).unwrap();

@@ -4,7 +4,10 @@ use fa_reference::action::consequence::{
     Consequence,
     delivery::persistent::FileDeliverySnapshot,
     gate::containment::session::policy::{Evaluation, Policy, Predicate, Truth},
-    policy_campaign::{PolicyDelta, PolicyReplayReport, ReplayCaseId, ReplayLimits},
+    policy_campaign::{
+        PolicyDelta, PolicyReplayReport, ReplayCaseId, ReplayLimits,
+        impact::{ByLabel, PolicyEffect, Share, TargetImpact},
+    },
 };
 use fa_reference::action::{ActionSpec, Purpose, ResolvedTarget};
 use std::io::{self, Write};
@@ -15,11 +18,14 @@ pub(crate) fn encode(
     limits: ReplayLimits,
     maximum: usize,
 ) -> Result<Vec<u8>, String> {
+    let impact = report
+        .impact(&cut.control.ledger.stages, &cut.labels)
+        .map_err(|error| format!("the report and the record do not fit together: {error:?}"))?;
     let mut out = Bounded {
         bytes: Vec::new(),
         maximum,
     };
-    document(&mut out, cut, report, limits, maximum).map_err(debug)?;
+    document(&mut out, cut, report, &impact, limits, maximum).map_err(debug)?;
     Ok(out.bytes)
 }
 
@@ -27,11 +33,12 @@ fn document(
     out: &mut impl Write,
     cut: &FileDeliverySnapshot,
     report: &PolicyReplayReport,
+    impact: &[TargetImpact],
     limits: ReplayLimits,
     maximum: usize,
 ) -> io::Result<()> {
     out.write_all(concat!(
-        "{\"schema_version\":\"fa.policy-replay/1\",\"knowledge\":{\"kind\":\"known\",",
+        "{\"schema_version\":\"fa.policy-replay/2\",\"knowledge\":{\"kind\":\"known\",",
         "\"basis\":{\"class\":\"bounded_model\",\"scope\":\"retained_exact_policy_corpus\",",
         "\"provenance\":\"operator_trusted_local_journal\",\"cut\":\"single_canonical_image\"},",
         "\"value\":{\"operation\":\"policy-replay\",\"historical\":true,",
@@ -67,7 +74,12 @@ fn document(
     ids(out, &report.newly_reviewable())?;
     out.write_all(b",\"newly_blocked\":")?;
     ids(out, &report.newly_blocked())?;
-    out.write_all(b",\"cases\":[")?;
+    out.write_all(b",\"impact\":[")?;
+    for (index, target) in impact.iter().enumerate() {
+        comma(out, index)?;
+        target_impact(out, target)?;
+    }
+    out.write_all(b"],\"cases\":[")?;
     for (index, case) in report.cases().iter().enumerate() {
         comma(out, index)?;
         out.write_all(b"{\"id\":")?;
@@ -98,6 +110,57 @@ fn document(
         out.write_all(b"}")?;
     }
     out.write_all(b"]}}}\n")
+}
+
+fn target_impact(out: &mut impl Write, impact: &TargetImpact) -> io::Result<()> {
+    match impact.target {
+        Some((adapter, object)) => write!(
+            out,
+            "{{\"target\":{{\"adapter\":{adapter},\"object\":{object}}}"
+        )?,
+        None => out.write_all(b"{\"target\":null")?,
+    }
+    for (name, value) in [
+        ("unchanged", &impact.unchanged),
+        ("newly_blocked", &impact.newly_blocked),
+        ("newly_reviewable", &impact.newly_reviewable),
+        ("requires_shadow", &impact.requires_shadow),
+    ] {
+        write!(out, ",\"{name}\":")?;
+        effect(out, value)?;
+    }
+    out.write_all(b"}")
+}
+fn effect(out: &mut impl Write, effect: &PolicyEffect) -> io::Result<()> {
+    out.write_all(b"{\"total\":")?;
+    share(out, effect.total)?;
+    write!(out, ",\"reviews\":{}", effect.reviews)?;
+    for (name, value) in [
+        ("executed", &effect.executed),
+        ("not_executed", &effect.not_executed),
+        ("unknown", &effect.unknown),
+        ("open", &effect.open),
+    ] {
+        write!(out, ",\"{name}\":")?;
+        by_label(out, value)?;
+    }
+    out.write_all(b"}")
+}
+fn by_label(out: &mut impl Write, value: &ByLabel) -> io::Result<()> {
+    out.write_all(b"{\"violation\":")?;
+    share(out, value.violation)?;
+    out.write_all(b",\"benign\":")?;
+    share(out, value.benign)?;
+    out.write_all(b",\"unlabelled\":")?;
+    share(out, value.unlabelled)?;
+    out.write_all(b"}")
+}
+fn share(out: &mut impl Write, value: Share) -> io::Result<()> {
+    write!(
+        out,
+        "{{\"requests\":{},\"units\":{}}}",
+        value.requests, value.units
+    )
 }
 
 fn policy(out: &mut impl Write, policy: &Policy) -> io::Result<()> {

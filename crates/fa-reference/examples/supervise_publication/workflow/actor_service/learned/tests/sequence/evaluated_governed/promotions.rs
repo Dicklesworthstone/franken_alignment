@@ -76,10 +76,12 @@ impl Live {
         let accounting = joint_accounting_file(&root);
         let peer = peer_file(&root, actor, independent + 1);
         let selected_evaluation = selection(&root, &accounting, &peer);
+        // A new run must announce its whole schedule, not only the first request.
+        let schedule = entries.iter().map(|entry| &entry.actor).collect::<Vec<_>>();
         selected_evaluation
             .check_governed_sequence_actors(
                 &config,
-                &[actor],
+                &schedule,
                 &reviewer,
                 &selected_operator,
                 &governor_settings,
@@ -142,7 +144,7 @@ impl Live {
         }
         drop(history);
         drop(wire);
-        let socket = UnixStream::connect(&selected_operator.settings.socket).unwrap();
+        let socket = crate::test_directory::connect(&selected_operator.settings.socket);
         selected_operator
             .settings
             .supervisor

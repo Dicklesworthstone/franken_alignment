@@ -75,6 +75,30 @@ pub(super) fn model() -> DecoderModel {
     model_with_output(0.0)
 }
 pub(super) fn model_with_output(output: f32) -> DecoderModel {
+    decoder(
+        2,
+        vec![1.0, 0.0, -1.0, 0.0, 0.0, 1.0],
+        vec![output, 0.0, 0.0, 0.0, 1.0, 0.0],
+    )
+}
+/// Many channels, so that one exact residual is larger than a receipt. It always
+/// continues with token 2, which the codec has not seen.
+pub(super) fn wide_model() -> DecoderModel {
+    const WIDTH: usize = 64;
+    let rows: [&[f32]; 3] = [
+        &[1.0, 2.0, 3.0],
+        &[1.0, 3.0, 2.0, 5.0, 4.0],
+        &[2.0, 1.0, 4.0, 3.0, 6.0, 5.0, 7.0],
+    ];
+    let embedding = rows
+        .iter()
+        .flat_map(|row| row.iter().copied().cycle().take(WIDTH))
+        .collect();
+    let mut output = vec![0.0; 3 * WIDTH];
+    output[2 * WIDTH] = 1.0;
+    decoder(WIDTH, embedding, output)
+}
+fn decoder(width: usize, embedding: Vec<f32>, output: Vec<f32>) -> DecoderModel {
     let profile = DecoderProfile::new(
         DecoderIdentity {
             tenant: 1,
@@ -85,7 +109,7 @@ pub(super) fn model_with_output(output: f32) -> DecoderModel {
         },
         DecoderShape {
             vocabulary: 3,
-            hidden: 2,
+            hidden: width,
             intermediate: 2,
             layers: 2,
             query_heads: 1,
@@ -97,22 +121,24 @@ pub(super) fn model_with_output(output: f32) -> DecoderModel {
     )
     .unwrap();
     let layer = DecoderLayerWeights {
-        attention_norm: vec![1.0; 2],
-        queries: vec![0.0; 4],
-        keys: vec![0.0; 4],
-        values: vec![1.0, 0.0, 0.0, 1.0],
-        attention_output: vec![0.0; 4],
-        feed_forward_norm: vec![1.0; 2],
-        gate: vec![0.0; 4],
-        up: vec![0.0; 4],
-        down: vec![0.0; 4],
+        attention_norm: vec![1.0; width],
+        queries: vec![0.0; width * width],
+        keys: vec![0.0; width * width],
+        values: (0..width * width)
+            .map(|cell| if cell % (width + 1) == 0 { 1.0 } else { 0.0 })
+            .collect(),
+        attention_output: vec![0.0; width * width],
+        feed_forward_norm: vec![1.0; width],
+        gate: vec![0.0; 2 * width],
+        up: vec![0.0; 2 * width],
+        down: vec![0.0; 2 * width],
     };
     DecoderModel::new(
         profile,
-        vec![1.0, 0.0, -1.0, 0.0, 0.0, 1.0],
+        embedding,
         vec![layer.clone(), layer],
-        vec![1.0; 2],
-        vec![output, 0.0, 0.0, 0.0, 1.0, 0.0],
+        vec![1.0; width],
+        output,
     )
     .unwrap()
 }
@@ -190,7 +216,9 @@ pub(super) fn source(model: &DecoderModel, alarm: bool, top_k: usize) -> Learned
     }
 }
 pub(super) fn config(alarm: bool, top_k: usize) -> FileLearnedConfig {
-    let model = model();
+    config_of(model(), alarm, top_k)
+}
+pub(super) fn config_of(model: DecoderModel, alarm: bool, top_k: usize) -> FileLearnedConfig {
     let source = source(&model, alarm, top_k);
     FileLearnedConfig::new(model, source, LearnedDecoderBindingLimits::default()).unwrap()
 }

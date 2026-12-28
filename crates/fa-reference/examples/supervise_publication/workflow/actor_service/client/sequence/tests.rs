@@ -189,7 +189,9 @@ fn wait(path: &Path) {
 fn human(p: PeerProfile, request: u64) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         wait(&p.socket(request));
-        let mut client = p.connect_client(request).unwrap();
+        let mut client = p
+            .connect_client_waiting(request, std::time::Duration::from_secs(10))
+            .unwrap();
         let start = Instant::now();
         loop {
             assert!(start.elapsed() < Duration::from_secs(10));
@@ -356,9 +358,8 @@ fn stale_second_target_is_not_repaired_after_first_execution() {
     let original = fs::read(&docs[1]).unwrap();
     let child = actor(p.clone(), docs.clone());
     let human = human(reviewer.clone(), 7);
-    // Version conflicts are authoritative endpoint receipts, after both keys.
-    // Even an approval cannot repair the actor's original stale target.
-    let second_human = self::human(reviewer.clone(), 8);
+    // Ordinary intake refuses a target version that the first effect replaced.
+    // Nobody is asked to approve it, and nothing repairs the original document.
     series::serve(
         c,
         &p,
@@ -373,7 +374,6 @@ fn stale_second_target_is_not_repaired_after_first_execution() {
     )
     .unwrap();
     human.join().unwrap();
-    second_human.join().unwrap();
     let (result, out) = child.join().unwrap();
     assert!(result.is_err());
     let out = responses(&out);
@@ -383,7 +383,7 @@ fn stale_second_target_is_not_repaired_after_first_execution() {
     assert!(matches!(
         &out[1].result,
         Ok(Knowledge::Known {
-            value: ActorOutcome::ConfirmedNotExecuted,
+            value: ActorOutcome::NotAdmitted,
             ..
         })
     ));
@@ -392,6 +392,7 @@ fn stale_second_target_is_not_repaired_after_first_execution() {
     let disk = FileOversight::read_publication(&c.store, &c.profile).unwrap();
     assert_eq!(disk.executions, 1);
     assert_eq!(disk.control.ledger.charged, 7);
+    assert_eq!(disk.control.ledger.reserved, 0);
     assert!(!reviewer.socket(8).exists());
 }
 
@@ -400,7 +401,7 @@ fn stop(p: &PeerProfile, operation: u64) {
     wait(&path);
     let id = credentials();
     let socket = VerifiedReviewerSocket::verify(
-        UnixStream::connect(path).unwrap(),
+        crate::test_directory::connect(path),
         ReviewerPolicy::new(id.uid(), id.gid(), Some(id.pid())).unwrap(),
     )
     .unwrap();

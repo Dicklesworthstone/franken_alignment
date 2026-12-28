@@ -17,7 +17,7 @@ fn settings(root: &Directory) -> precheck::Settings {
 fn query(profile: &Profile, socket: &Path, proposal: ActorProposal) -> PrecheckWireResponse {
     wait(socket);
     let mut client = PrecheckPeerClient::connect(
-        UnixStream::connect(socket).unwrap(),
+        crate::test_directory::connect(socket),
         profile.supervisor,
         PrecheckRequest { query: 7, proposal },
         0,
@@ -217,7 +217,7 @@ fn malformed_precheck_ingress_cannot_stop_the_ordinary_workflow() {
     let peer_profile = actor.clone();
     let peer = std::thread::spawn(move || {
         wait(&socket);
-        let mut broken = UnixStream::connect(&socket).unwrap();
+        let mut broken = crate::test_directory::connect(&socket);
         broken.write_all(b"{").unwrap();
         broken.shutdown(std::net::Shutdown::Write).unwrap();
         let started = Instant::now();

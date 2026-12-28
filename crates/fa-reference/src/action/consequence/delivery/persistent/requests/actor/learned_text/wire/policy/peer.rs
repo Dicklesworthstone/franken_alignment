@@ -4,6 +4,9 @@ use super::{
     ElapsedTick, EvidenceFile, FileActorSupervisor, FileLearnedTextActorPort,
     FileLearnedTextStreamActorPort, FileOversight, PolicyPort, prepare,
 };
+use crate::action::consequence::delivery::persistent::observed::driver::{
+    FileSupervisedDriver, topology::Renewal,
+};
 use crate::action::consequence::delivery::persistent::requests::actor::source_wire::{
     FileActorPeerDrive, FileActorPeerDriveError,
 };
@@ -41,6 +44,7 @@ where
             source,
             &mut clock,
             &mut intake,
+            &mut Renewal::none(),
         );
         if let Some(report) = intake {
             intakes.push(report);

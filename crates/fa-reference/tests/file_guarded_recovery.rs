@@ -388,6 +388,7 @@ fn an_unguarded_legacy_journal_is_not_silently_upgraded_or_modified() {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     };
     let expected = requirements(&host, declared);
     drop(host);

@@ -219,7 +219,7 @@ fn an_unsealed_listing_discloses_nothing_and_yields_to_original_stop() {
     fixture.review(1);
     let request = CasesRequest::prepare(&fixture.settings, 16, None, None).unwrap();
     let mut service = fixture.start();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     socket.write_all(&request.wire).unwrap();
     socket.set_nonblocking(true).unwrap();
     let before = fixture.image();

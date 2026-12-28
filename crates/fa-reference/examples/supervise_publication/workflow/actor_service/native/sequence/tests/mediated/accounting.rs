@@ -232,7 +232,7 @@ fn reviewed_with_publication(
                     peer.finish();
                 }));
             }
-            ElapsedTick(1001)
+            crate::workflow::clock()
         },
         &mut output,
     );
@@ -301,7 +301,7 @@ fn evaluated_resident_prefix_and_fresh_finish_evaluator_retain_the_same_source_w
             None,
             mode,
             &wrong,
-            || ElapsedTick(1001),
+            crate::workflow::clock,
             &mut Vec::new()
         )
         .is_err()
@@ -346,12 +346,20 @@ fn evaluated_resident_feed_and_snapshot_recovery_keep_exact_contracts_and_origin
         let (mut config, mut entries, peers) = selected(&root, true);
         config.profile.delivery.total = 4096;
         let reader = Reader::new(&config, &entries[0]);
-        let (_, producer) = checked::publication(&root, &reader);
+        // Independent labels are dated with the real clock, so the feed is too.
+        let (_, producer) = checked::selected_publication(
+            &root,
+            &reader,
+            false,
+            fallback,
+            crate::workflow::clock(),
+            120_000,
+        );
         let document = checked::witness_document(
             &root.0.join("producer/delivery.bin"),
             &reader,
             fallback,
-            5000,
+            120_000,
         );
         let publication = PublicationProfile::decode(document.as_bytes()).unwrap();
         let path = root.0.join("publication.json");
@@ -401,12 +409,12 @@ fn evaluated_resident_feed_and_snapshot_recovery_keep_exact_contracts_and_origin
         fs::write(&pending, b"independently retained staging").unwrap();
         for changed in [
             document.replace(r#""after":0"#, r#""after":1"#),
-            document.replace(r#""max_age_ms":5000"#, r#""max_age_ms":5001"#),
+            document.replace(r#""max_age_ms":120000"#, r#""max_age_ms":120001"#),
             checked::witness_document(
                 &root.0.join("producer/delivery.bin"),
                 &reader,
                 !fallback,
-                5000,
+                120_000,
             ),
         ] {
             assert_ne!(changed, document);
@@ -430,7 +438,7 @@ fn evaluated_resident_feed_and_snapshot_recovery_keep_exact_contracts_and_origin
                     Some(&wrong),
                     mode,
                     &active,
-                    || ElapsedTick(1001),
+                    crate::workflow::clock,
                     &mut output
                 )
                 .is_err()
@@ -486,8 +494,9 @@ fn retain_partial(config: &mut Config, entry: &Entry, active: &mediated::Selecti
     let custody = retained.topology.as_mut().unwrap();
     let selected = bootstrap::selection(config, &entry.inputs, None).unwrap();
     let mut control = Control::new(config, entry.actor.request, None).unwrap();
+    let now = crate::workflow::clock();
     let deadline = Deadline {
-        logical: ElapsedTick(10_000),
+        logical: ElapsedTick(now.0 + 10_000),
         started: Instant::now(),
         wall: Duration::from_secs(10),
     };
@@ -499,7 +508,7 @@ fn retain_partial(config: &mut Config, entry: &Entry, active: &mediated::Selecti
             retained.evaluation,
             &mut control,
             &deadline,
-            &mut || ElapsedTick(1000),
+            &mut || now,
         )
         .unwrap();
     assert!(role.is_some());
@@ -507,15 +516,13 @@ fn retain_partial(config: &mut Config, entry: &Entry, active: &mediated::Selecti
     let mut driver = FileSupervisedDriver::new(supervisor);
     custody.attach(&mut driver).unwrap();
     assert!(
-        native_topology::certify(&mut driver, &mut control, &reviewer, &deadline, &mut || {
-            ElapsedTick(1000)
-        })
-        .unwrap()
+        native_topology::certify(&mut driver, &mut control, &reviewer, &deadline, &mut || now)
+            .unwrap()
     );
     {
         let mut host = driver.supervisor_mut().host_mut().unwrap();
         let revision = host.revision();
-        host.refresh_file_source(revision, &mut config.source, ElapsedTick(1000))
+        host.refresh_file_source(revision, &mut config.source, now)
             .unwrap();
         let numerical = host.decoder_inspection().unwrap().numerical;
         let command = FileTextGenerationCommand::new(
@@ -577,7 +584,7 @@ fn evaluated_pending_generation_resumes_once_or_seals_stop_before_live_custody()
                     if client.is_none() && socket.exists() {
                         client = Some(stopping_at(&peers, REQUESTS[0]));
                     }
-                    ElapsedTick(1001)
+                    crate::workflow::clock()
                 },
                 &mut output,
             )

@@ -83,6 +83,7 @@ fn guards(alarm: f32, stopping: bool) -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn requirements(g: FileGuardSet) -> FilePredictiveRequirements {

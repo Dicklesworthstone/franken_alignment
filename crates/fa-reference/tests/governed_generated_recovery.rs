@@ -279,6 +279,7 @@ fn requirements(host: &FileOversight) -> FileRecoveryRequirements {
             identity: None,
             campaigns: Some(campaigns()),
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: host.current_policy().unwrap().clone(),
         credential_epoch: None,

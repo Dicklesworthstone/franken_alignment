@@ -37,6 +37,7 @@ fn no_extra_guards() -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn requirements(host: &FileOversight, guards: FileGuardSet) -> FileRecoveryRequirements {

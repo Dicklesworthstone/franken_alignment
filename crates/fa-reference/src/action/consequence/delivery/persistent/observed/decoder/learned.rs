@@ -282,8 +282,13 @@ impl FileOversight {
         });
         let (event, result) = candidate.prepare_learned_step(actor_revision, position)?;
         let event = Event::Decoder(DecoderEvent::Learned(event));
-        let bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
+        let bytes = journal::encode_next(
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &event,
+            &self.image,
+        )?;
         match self.persist_candidate_retaining(event, bytes, candidate, result)? {
             (Transition::Learned(result), retired) => Ok((result, retired)),
             _ => unreachable!("learned numerical transition"),

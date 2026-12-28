@@ -31,7 +31,9 @@ fn prepared_kind(root: &Root, joint: bool, hold: bool, predictor: Option<bool>) 
         );
     }
     if hold {
-        native::provision_response(root, b"hold");
+        // One Hold stops the effect. Two reach the suspension threshold, and a
+        // suspended owner is refused every offline maintenance operation.
+        native::provision_judges(root, b"hold", b"allow");
     }
     evidence(root, &config, 1, true, false);
     let topology = topology_fixture::creation_profile(root, false);
@@ -187,7 +189,7 @@ fn prepared_finish(root: &Root) -> Historical {
             input: Some(&original.pair),
             output: &second,
             mode: &["--after-message", "1"],
-            round: 23,
+            round: native::deciding_round(2),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },
@@ -218,7 +220,7 @@ fn prepared_finish(root: &Root) -> Historical {
             input: Some(&second),
             output: &pair,
             mode: &["--finish-after-message", "2"],
-            round: 33,
+            round: native::deciding_round(3),
             decision: ReviewDecision::Reject,
             evaluator_mode: "assess",
         },
@@ -293,10 +295,16 @@ fn prepared_finish(root: &Root) -> Historical {
     let history = reviewed.history.unwrap();
     assert_eq!(history.status(), NativeReviewStatus::Finished);
     driver = reviewed.driver;
-    assert!(matches!(
+    assert!(
+        matches!(
+            driver.phase(),
+            FileDriverPhase::AwaitingDispatch { request: 3 }
+        ),
+        "{:?}: {} after {} polls",
         driver.phase(),
-        FileDriverPhase::AwaitingDispatch { request: 3 }
-    ));
+        review::explain_hold(history.history()),
+        history.polls()
+    );
     let due = plus(crate::workflow::clock(), 50_000).unwrap();
     let offer = driver
         .request_learned_human_approval_from_policy_file(
@@ -315,8 +323,12 @@ fn prepared_finish(root: &Root) -> Historical {
     cancel_unspent(&mut driver, loaded.request).unwrap();
     let (snapshot, numerical, request, evaluation_revision) = {
         let host = driver.supervisor().host().unwrap();
-        assert!(host.evaluation_history(33).unwrap().is_empty());
-        host.evaluation_ticket(33).unwrap();
+        assert!(
+            host.evaluation_history(native::deciding_round(3))
+                .unwrap()
+                .is_empty()
+        );
+        host.evaluation_ticket(native::deciding_round(3)).unwrap();
         let action = host.request_action(3).unwrap();
         let frame = ReleaseFrame::decode(&action.spec().payload).unwrap();
         assert!(frame.is_finish());
@@ -399,6 +411,11 @@ fn remove_live_inputs(root: &Root) {
     ] {
         fs::remove_file(root.0.join(name)).unwrap();
     }
+    // The second judge has its own files when the two were given different ones.
+    let second = root.0.join("beta-files");
+    if second.exists() {
+        fs::remove_dir_all(second).unwrap();
+    }
 }
 
 fn assert_pair(before: &TopologyCheckpoint, after: &TopologyCheckpoint) {
@@ -450,7 +467,7 @@ fn historical_topology_labels_the_exact_rejected_finish_without_new_source_or_nu
     let before = original.pair.read();
     let actor = peers::actor_profile(&root, &original.config, 3);
     let reviewer = fixture::peers(&root, &original.config);
-    let mut child = Independent::start(&root, 3, 33, "assess");
+    let mut child = Independent::start(&root, 3, native::deciding_round(3), "assess");
     let peer = peer_file(&root, &actor, child.pid());
     let output = Archives::named(&root, "historical-finish");
     let mut args = command_args(
@@ -496,7 +513,11 @@ fn historical_topology_labels_the_exact_rejected_finish_without_new_source_or_nu
         saved.history_anchor().revision(),
         original.snapshot.revision + 3
     );
-    let receipt = read_json(&root.0.join("receipt-33.json"));
+    let receipt = read_json(
+        &root
+            .0
+            .join(format!("receipt-{}.json", native::deciding_round(3))),
+    );
     assert_eq!(
         number(&receipt, &["after", "evaluation_revision"]),
         original.evaluation_revision + 1
@@ -523,7 +544,12 @@ fn historical_topology_labels_the_exact_rejected_finish_without_new_source_or_nu
     let stream = host.stream_snapshot().unwrap();
     assert_eq!(stream.confirmed.messages().collect::<Vec<_>>(), ["A", "A"]);
     assert!(!stream.confirmed.finished());
-    assert_eq!(host.evaluation_history(33).unwrap().len(), 1);
+    assert_eq!(
+        host.evaluation_history(native::deciding_round(3))
+            .unwrap()
+            .len(),
+        1
+    );
     let reused = roles
         .topology_observer
         .evaluated_topology_checkpoint(&host, &saved)

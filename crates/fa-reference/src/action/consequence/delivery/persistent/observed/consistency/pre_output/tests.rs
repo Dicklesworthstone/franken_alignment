@@ -301,11 +301,29 @@ fn expired_or_abandoned_prediction_keeps_coverage_loss_instead_of_running_more_i
             .unwrap();
         let n = host.learned_generation_inspection().unwrap().numerical;
         let revision = host.revision();
+        let bytes = disk(&host);
         let result = run.advance(&mut host, revision);
         if expired {
-            assert!(result.is_err());
+            // The refusal itself changes nothing, live or stored.
+            assert_eq!(result.err(), Some(Error::Stale.into()));
             assert_eq!(host.learned_generation_inspection().unwrap().numerical, n);
+            assert_eq!(disk(&host), bytes);
+            same(&host, &config);
+            assert!(!host.action_consistency_snapshot().unwrap().coverage_lost);
+            // The recorded expiry makes the loss permanent, and later events
+            // and refused attempts cannot bring the coverage back.
+            let deadline = run.deadline();
+            assert_eq!(
+                role.expire_forecast(&mut host, revision, deadline, deadline.expires_at)
+                    .unwrap(),
+                Ok(true)
+            );
+            host.observe_time(host.revision(), ElapsedTick(12)).unwrap();
             assert!(host.action_consistency_snapshot().unwrap().coverage_lost);
+            let revision = host.revision();
+            assert!(run.advance(&mut host, revision).is_err());
+            assert_eq!(host.learned_generation_inspection().unwrap().numerical, n);
+            same(&host, &config);
         } else {
             assert!(result.unwrap().unwrap().sample().is_some());
         }

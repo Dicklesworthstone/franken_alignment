@@ -5,12 +5,19 @@ use crate::workflow::actor_service::learned::tests::evaluation_tests as assessme
 
 fn run(mode: Review, phantom: bool) {
     let root = Root::new();
-    let (config, _path, mut loaded, action) = setup(&root, mode, 1, true, true);
+    // The evaluator reads the real clock, so the whole service has to.
+    let start = crate::workflow::clock();
+    let (config, _path, mut loaded, action) = setup_at(&root, mode, 1, true, true, start);
     let reader = Reader::new(&config, &loaded);
     let canonical = config.store.join("delivery.bin");
     let actor = peers::actor_profile(&root, &config, 1);
     let reviewer = fixture::peers(&root, &config);
-    let mut child = assessment::EvaluatorChild::start(&root, "publication-wait");
+    // The process recipe numbers its only review round 701.
+    let round = match mode {
+        Review::Native => 1,
+        Review::Process => 701,
+    };
+    let mut child = assessment::EvaluatorChild::start_for(&root, "publication-wait", round);
     let (selection, _) =
         assessment::selected_profile(&root, &config, &mut loaded, &actor, child.id(), true);
     let cleanup_ms = config.timing.cleanup_ms;
@@ -20,12 +27,13 @@ fn run(mode: Review, phantom: bool) {
     let mut signalled = false;
     let mut boundary = WaitBoundary::default();
     let mut caught_up = false;
+    let mut report = (2, start);
     let result = assessment::run_retained(config, &loaded, &reviewer, &actor, &selection, || {
         if submitted.is_none() && actor.socket.exists() {
             submitted = Some(peers::actor(
                 actor.clone(),
                 LearnedTextRelease::Message,
-                ElapsedTick(50_000),
+                action.spec().deadline,
                 peers::Behavior::Observe,
             ));
         }
@@ -58,7 +66,13 @@ fn run(mode: Review, phantom: bool) {
             replace(&root, "current.bin", &capture(&action, 2, 1, keys));
             caught_up = true;
         }
-        ElapsedTick(1000)
+        let now = crate::workflow::clock();
+        // Reports expire after five seconds. This producer lags, but it lives.
+        if now.0 >= report.1.0 + 2000 {
+            report = (report.0 + 1, ElapsedTick(now.0 - 1000));
+            feed_at(&root, 1, report.0, report.1);
+        }
+        now
     })
     .unwrap();
     fs::write(
@@ -66,6 +80,7 @@ fn run(mode: Review, phantom: bool) {
         b"original bounded service retired",
     )
     .unwrap();
+    eprintln!("the service ended with {:?}", result.failure);
     child.finish();
     assert!(signalled && boundary.observed && caught_up);
     let response = submitted.unwrap().join().unwrap();

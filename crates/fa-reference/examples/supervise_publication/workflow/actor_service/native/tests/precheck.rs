@@ -38,7 +38,7 @@ fn query(
 ) -> PrecheckWireResponse {
     let epoch = proposal.expected_policy_epoch;
     let mut client = PrecheckPeerClient::connect(
-        UnixStream::connect(socket).unwrap(),
+        crate::test_directory::connect(socket),
         actor.supervisor,
         PrecheckRequest {
             query: label,
@@ -151,7 +151,7 @@ fn run(behavior: Behavior) {
         assert!(!review_socket.exists());
         let before = fs::read(&journal).unwrap();
         if matches!(behavior, Behavior::Truncate) {
-            let mut broken = UnixStream::connect(&observer_socket).unwrap();
+            let mut broken = crate::test_directory::connect(&observer_socket);
             broken.write_all(b"{").unwrap();
             broken.shutdown(std::net::Shutdown::Write).unwrap();
             let started = Instant::now();
@@ -292,7 +292,7 @@ fn generated_precheck_stop_remains_live_while_a_query_frame_is_incomplete() {
     let endpoint = socket.clone();
     let stop = std::thread::spawn(move || {
         receiver.recv_timeout(Duration::from_secs(20)).unwrap();
-        let mut partial = UnixStream::connect(&endpoint).unwrap();
+        let mut partial = crate::test_directory::connect(&endpoint);
         partial.write_all(b"{").unwrap();
         let mut client = peer.connect_stop_client(request).unwrap();
         let started = Instant::now();

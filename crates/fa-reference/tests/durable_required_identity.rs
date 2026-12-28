@@ -181,6 +181,7 @@ fn guards(passport: &ModelPassport) -> FileGuardSet {
                 max_checks: 8,
             },
         }),
+        judges: Default::default(),
     }
 }
 fn step(host: &mut FileOversight) {

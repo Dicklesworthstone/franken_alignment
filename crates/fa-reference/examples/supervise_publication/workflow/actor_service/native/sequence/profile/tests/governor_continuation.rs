@@ -97,7 +97,6 @@ fn governed_continuation_refuses_missing_or_mixed_contracts_before_input_reads()
         vec!["--continue-generation"],
         vec!["--after-message", "91"],
         vec!["--finish-after-message", "91"],
-        vec!["--topology-profile", "topology"],
         vec!["--evaluation-recovery", "evaluation"],
     ] {
         let mut args = base.clone();
@@ -112,6 +111,11 @@ fn governed_continuation_refuses_missing_or_mixed_contracts_before_input_reads()
             "invalid selection reached configuration: {args:?}"
         );
     }
+    // With an original topology the same complete selection is a supported
+    // recovery, so it gets as far as the missing configuration.
+    let mut mediated = base.clone();
+    mediated.extend(["--topology-profile", "topology"].map(str::to_owned));
+    assert_eq!(command_failure(&mediated, None), missing_config);
     assert_eq!(
         command_failure(&base, Some(Path::new("qualification"))),
         USAGE

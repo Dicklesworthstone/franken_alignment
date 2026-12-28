@@ -340,6 +340,7 @@ fn text_generation_cancel_survives_exact_history_guarded_recovery() {
             identity: None,
             campaigns: None,
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: host_profile().delivery.policy,
         credential_epoch: None,

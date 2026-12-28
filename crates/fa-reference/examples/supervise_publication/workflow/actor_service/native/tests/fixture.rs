@@ -16,7 +16,9 @@ pub(super) struct Root(pub PathBuf);
 impl Root {
     pub(super) fn new() -> Self {
         let path = crate::test_directory::create(format!(
-            "fa-native-{}-{}-{}",
+            // One length for all names: some tests compare two stores byte by
+            // byte, and a store contains the length of its own path.
+            "fa-native-{}-{}-{:05}",
             std::process::id(),
             crate::workflow::clock().0,
             NEXT.fetch_add(1, Ordering::Relaxed)
@@ -132,7 +134,7 @@ pub(super) fn profile_documents(root: &Root, config: &Config) -> (String, String
     let actor = format!(
         r#"{{"schema":"fa.actor-service/1","clock":"unix_milliseconds","request":91,
       "scope":{scope},"socket":"{}/actor.sock","supervisor":{identity},"actor":{identity},
-      "candidate_limit":4,"connection_limit":4,"exchange_limit":4096,"runtime_ms":15000,"poll_ms":1,"reply_ms":20}}"#,
+      "candidate_limit":4,"connection_limit":4,"exchange_limit":4096,"runtime_ms":15000,"poll_ms":1,"reply_ms":200}}"#,
         root.0.display()
     );
     let reviewer = format!(

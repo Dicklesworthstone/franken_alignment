@@ -188,7 +188,7 @@ impl Fixture {
         // Observe EOF from an earlier completed one-shot before accepting a new
         // explicit query. Neither call is allowed to refresh source or quotas.
         service.checkpoint(&self.driver, ElapsedTick(1_000));
-        let socket = UnixStream::connect(&self.settings.socket).unwrap();
+        let socket = crate::test_directory::connect(&self.settings.socket);
         let mut client = PrecheckPeerClient::connect(
             socket,
             self.actor.supervisor,
@@ -437,7 +437,7 @@ fn malformed_query_and_reconnect_share_original_work_without_source_refresh() {
     let mut fixture = Fixture::new(1, 4);
     let mut service = fixture.start();
     let before = fixture.files();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     socket.write_all(b"{}\n").unwrap();
     let bytes = raw_reply(&mut socket, &mut service, &fixture.driver);
     assert!(
@@ -482,7 +482,7 @@ fn lost_reply_is_charged_and_an_explicit_new_query_cannot_refund_it() {
     let mut fixture = Fixture::new(1, 3);
     let mut service = fixture.start();
     let before = fixture.files();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     let mut document = encode_precheck_request(&fixture.request(7, b"network")).unwrap();
     document.push(b'\n');
     socket.write_all(&document).unwrap();
@@ -551,7 +551,7 @@ fn partial_frame_failure_retires_only_the_disclosure_not_the_owner() {
     let mut service = fixture.start();
     let before = fixture.files();
     let state = fixture.driver.supervisor().host().unwrap().inspect();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     socket.write_all(b"{\"query\":7").unwrap();
     socket.shutdown(std::net::Shutdown::Write).unwrap();
     for _ in 0..16 {
@@ -599,7 +599,7 @@ fn wrong_peer_candidates_spend_only_the_original_connection_cap() {
         let mut service = fixture.start();
         let before = fixture.files();
         for candidate in 1..=2 {
-            let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+            let mut socket = crate::test_directory::connect(&fixture.settings.socket);
             service.checkpoint(&fixture.driver, ElapsedTick(1_000));
             crate::test_sockets::assert_closed(&mut socket);
             assert_eq!(service.candidates, candidate);

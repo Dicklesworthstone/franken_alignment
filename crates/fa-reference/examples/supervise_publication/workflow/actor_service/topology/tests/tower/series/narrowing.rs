@@ -40,6 +40,21 @@ fn next(scope: Scope, operation: u64, retained_targets: Vec<ResolvedTarget>) -> 
     encode_request(&request).unwrap()
 }
 
+/// A narrowing answer names the exact state it was decided on. The read-only
+/// answers name an `origin` there instead.
+fn known<'a>(response: &'a Json, kind: &str) -> &'a Json {
+    let observed = field(native(response, kind), "knowledge");
+    assert_eq!(field(observed, "state").as_str(), Some("known"));
+    assert!(field(observed, "basis").as_object().unwrap().keys().eq([
+        "authority_epoch",
+        "control_sequence",
+        "journal_revision",
+        "recorded_at",
+        "scope",
+    ]));
+    observed
+}
+
 fn number(value: &Json) -> u64 {
     value.as_str().unwrap().parse().unwrap()
 }
@@ -249,6 +264,7 @@ fn mediated_plain_and_checked_services_renew_human_approval_after_narrowing_and_
                     ElapsedTick(1000)
                 },
             );
+            eprintln!("checked={checked}: the service ended with {result:?}");
             peer.join().unwrap();
             assert_eq!(changed_at_dispatch, late_bypass);
             let state = FileOversight::read_publication(&store, &bootstrap).unwrap();

@@ -13,10 +13,12 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
 };
 use fa_reference::action::consequence::delivery::persistent::{JournalError, Reconciliation};
 use fa_reference::action::consequence::gate::containment::session::policy::Policy;
+use fa_reference::action::consequence::oversight::earlier::EarlierRule;
 use fa_reference::action::consequence::oversight::evidence_source::{
     EvidenceIdentity, EvidenceSnapshot, FileEvidenceSource, MAX_EVIDENCE_FILE_BYTES,
 };
 use fa_reference::action::consequence::oversight::identity::IdentityStatus;
+use fa_reference::action::consequence::oversight::refinement::RunRefinements;
 use fixture::{identity, ordinary, *};
 
 fn source(root: &Directory, profile: &FileOversightProfile) -> FileEvidenceSource {
@@ -349,6 +351,7 @@ fn black_box_guarded_bootstrap_still_requires_both_effect_keys_and_publication_r
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     };
     let (mut host, roles) =
         FileOversight::create_guarded(root.store(), ordinary::profile(), &declared, None).unwrap();
@@ -488,6 +491,81 @@ fn recovered_roles_cannot_resume_a_numerically_held_run() {
     assert_eq!(host.decoder_inspection().unwrap().numerical, before);
     assert!(host.decoder_inspection().unwrap().paused);
     assert_eq!(host.inspect().executions, 0);
+}
+
+/// What the judges remember and how much evidence they may ask for is part of the
+/// contract. A store that differs in one of these is refused and stays as it is.
+#[test]
+fn a_guarded_store_is_accepted_only_with_the_rules_of_its_judges() {
+    let with = |judges| {
+        let mut result = guards();
+        result.source = Some(source_policy());
+        result.judges = judges;
+        result
+    };
+    let remember = |rule| FileJudgeRules {
+        memory: Some(rule),
+        ..Default::default()
+    };
+    let limit = |refinements| FileJudgeRules {
+        refinements: Some(RunRefinements {
+            refinements,
+            residual_bytes: 1000,
+            committee_bytes: 2000,
+        }),
+        ..Default::default()
+    };
+    let rules = [
+        FileJudgeRules::default(),
+        remember(EarlierRule::Flagged),
+        remember(EarlierRule::All),
+        limit(3),
+        limit(4),
+    ];
+    let actual = |host: &FileOversight| FileJudgeRules {
+        memory: host.judge_memory(),
+        refinements: host.refinement_allowance(),
+    };
+    for rule in rules {
+        let root = Directory::new();
+        let declared = with(rule);
+        let p = profile_for(&declared);
+        let (host, _) =
+            FileOversight::create_guarded(root.store(), p.clone(), &declared, None).unwrap();
+        assert_eq!(actual(&host), rule);
+        let contracts = rules.map(|other| (other, requirements(&host, with(other))));
+        drop(host);
+        let path = root.store().join("delivery.bin");
+        let stored = std::fs::read(&path).unwrap();
+        for (other, contract) in &contracts {
+            if *other != rule {
+                assert!(
+                    matches!(
+                        FileOversight::open_guarded(root.store(), p.clone(), contract),
+                        Err(JournalError::Contract(Error::Binding))
+                    ),
+                    "{rule:?} opened as {other:?}"
+                );
+                assert_eq!(std::fs::read(&path).unwrap(), stored);
+            }
+        }
+        for (other, contract) in &contracts {
+            if *other == rule {
+                let (host, _) =
+                    FileOversight::open_guarded(root.store(), p.clone(), contract).unwrap();
+                assert_eq!(actual(&host), rule);
+            }
+        }
+    }
+    // The list is drawn for inputs of the registered source, so it needs one.
+    let root = Directory::new();
+    let mut sourceless = with(remember(EarlierRule::Flagged));
+    sourceless.source = None;
+    assert!(matches!(
+        FileOversight::create_guarded(root.store(), profile_for(&sourceless), &sourceless, None),
+        Err(JournalError::Contract(Error::InvalidInput))
+    ));
+    assert!(!root.store().exists());
 }
 
 #[path = "support/guarded_auto_stop.rs"]

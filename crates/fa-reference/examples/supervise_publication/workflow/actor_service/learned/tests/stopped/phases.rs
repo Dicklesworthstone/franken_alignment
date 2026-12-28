@@ -356,6 +356,22 @@ fn learned_terminal_option_grammar_refuses_live_actor_and_conflicts_before_file_
             vec!["--topology-profile"],
             vec!["--history-anchor"],
             vec!["--unrecognized"],
+            // Offline Stop ignores one complete capsule option, nothing less.
+            vec!["--credibility-activation"],
+            vec!["--credibility-activation", ""],
+            vec!["--credibility-activation", "--history-anchor"],
+            vec![
+                "--credibility-activation",
+                "/absent-capsule",
+                "--credibility-activation",
+                "/absent-capsule",
+            ],
+            vec![
+                "--credibility-activation",
+                "/absent-capsule",
+                "--actor-profile",
+                "/absent-actor",
+            ],
         ] {
             let mut args = base.clone();
             args.extend(tail.into_iter().map(str::to_owned));
@@ -377,6 +393,19 @@ fn learned_terminal_option_grammar_refuses_live_actor_and_conflicts_before_file_
             assert_eq!(error, USAGE);
         }
     }
+    // Only Stop ignores a capsule. A history audit takes none, not even a
+    // well-formed one, and says so before it reads any file.
+    let mut audit = vec![
+        "create-learned-generated".into(),
+        absent.display().to_string(),
+        absent.display().to_string(),
+        "--audit-review".into(),
+        "1".into(),
+    ];
+    let capsule = ["--credibility-activation", "/absent-capsule"].map(str::to_owned);
+    audit.extend(capsule);
+    let error = command_with_clock(&audit, None, || panic!("an audit reads no time")).unwrap_err();
+    assert!(!error.contains("No such file"), "{error}");
     assert!(!absent.exists());
     assert!(!root.0.join("store").exists());
 }

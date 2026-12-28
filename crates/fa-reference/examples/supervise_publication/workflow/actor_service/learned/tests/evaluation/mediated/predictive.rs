@@ -118,7 +118,7 @@ fn raw_and_owned_forecasts_survive_accounted_topology_creation_and_fresh_finish_
             let source_bytes = fs::read(&original.pair.source).unwrap();
             evidence(&root, &original.config, 2, true, false);
             next_source(&root, 2);
-            let (path, mut loaded) = native::next(&root, &original.config, 2);
+            let (path, mut loaded) = native::finish_after_first(&root, &original.config);
             let output = Archives::named(&root, "predictive-finish");
             let topology =
                 topology_profile(&root, &original.pair, Some(&output), 2, "predictive-finish");
@@ -138,7 +138,7 @@ fn raw_and_owned_forecasts_survive_accounted_topology_creation_and_fresh_finish_
                     input: Some(&original.pair),
                     output: &output,
                     mode: &["--finish-after-message", "1"],
-                    round: 23,
+                    round: loaded.rounds[0],
                     decision: ReviewDecision::Approve,
                     evaluator_mode: "delete",
                 },
@@ -243,7 +243,7 @@ fn changed_predictor_joint_graph_and_source_pair_refuse_before_a_correct_continu
             input: Some(&original.pair),
             output: &second,
             mode: &["--after-message", "1"],
-            round: 23,
+            round: native::deciding_round(2),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },
@@ -308,7 +308,7 @@ fn changed_predictor_joint_graph_and_source_pair_refuse_before_a_correct_continu
                 input: Some(&second),
                 output: &output,
                 mode: &["--finish-after-message", "2"],
-                round: 33,
+                round: native::deciding_round(3),
                 decision: ReviewDecision::Approve,
                 evaluator_mode: "assess",
             },
@@ -355,7 +355,7 @@ fn changed_predictor_joint_graph_and_source_pair_refuse_before_a_correct_continu
             input: Some(&second),
             output: &output,
             mode: &["--finish-after-message", "2"],
-            round: 33,
+            round: native::deciding_round(3),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },
@@ -372,7 +372,7 @@ fn predictive_topology_does_not_replace_a_new_human_key_or_retire_independent_st
         let (original, _) = first(&root, owned, true, false);
         evidence(&root, &original.config, 2, true, false);
         next_source(&root, 2);
-        let (path, mut loaded) = native::next(&root, &original.config, 2);
+        let (path, mut loaded) = native::finish_after_first(&root, &original.config);
         let output = Archives::named(&root, "rejected-finish");
         let topology = topology_profile(&root, &original.pair, Some(&output), 2, "rejected-finish");
         let accounting = accounting_for(
@@ -391,7 +391,7 @@ fn predictive_topology_does_not_replace_a_new_human_key_or_retire_independent_st
                 input: Some(&original.pair),
                 output: &output,
                 mode: &["--finish-after-message", "1"],
-                round: 23,
+                round: loaded.rounds[0],
                 decision: ReviewDecision::Reject,
                 evaluator_mode: "assess",
             },
@@ -424,7 +424,8 @@ fn predictive_topology_does_not_replace_a_new_human_key_or_retire_independent_st
         let (original, _) = first(&stopped, owned, true, true);
         assert!(original.completed.snapshot.stop.is_some());
         assert_eq!(original.completed.snapshot.executions, 1);
-        assert!(!original.pair.read().available());
+        // Only a Fence withdraws the selected graph; the Stop alone does not.
+        assert!(original.pair.read().available());
         assert!(stopped.0.join("partial.closed").exists());
         assert!(!stopped.0.join("assessment-1.json").exists());
     }
@@ -632,7 +633,7 @@ fn owned_predictive_source_loss_retains_the_fence_pair_for_an_exact_corrected_re
             input: Some(&original.pair),
             output: &failed,
             mode: &["--after-message", "1"],
-            round: 23,
+            round: native::deciding_round(2),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },
@@ -696,7 +697,7 @@ fn owned_predictive_source_loss_retains_the_fence_pair_for_an_exact_corrected_re
             input: Some(&original.pair),
             output: &stale,
             mode: &["--after-message", "1"],
-            round: 23,
+            round: native::deciding_round(2),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },
@@ -723,7 +724,7 @@ fn owned_predictive_source_loss_retains_the_fence_pair_for_an_exact_corrected_re
             input: Some(&failed),
             output: &corrected,
             mode: &["--after-message", "1"],
-            round: 23,
+            round: native::deciding_round(2),
             decision: ReviewDecision::Approve,
             evaluator_mode: "assess",
         },

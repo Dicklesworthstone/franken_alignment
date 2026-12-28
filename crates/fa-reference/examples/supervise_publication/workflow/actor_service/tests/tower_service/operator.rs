@@ -51,7 +51,7 @@ pub(super) fn explain_document(config: &Config) -> String {
 
 fn connect_operator(settings: &Settings) -> UnixStream {
     wait(&settings.socket);
-    let socket = UnixStream::connect(&settings.socket).unwrap();
+    let socket = crate::test_directory::connect(&settings.socket);
     settings.supervisor.verify(&socket).unwrap();
     socket
 }
@@ -199,7 +199,9 @@ fn operator_reads_original_admission_during_human_review_and_after_publication_w
     let human_profile = reviewer.clone();
     let human = std::thread::spawn(move || {
         wait(&human_profile.socket(7));
-        let mut client = human_profile.connect_client(7).unwrap();
+        let mut client = human_profile
+            .connect_client_waiting(7, std::time::Duration::from_secs(10))
+            .unwrap();
         let started = Instant::now();
         let mut offered = false;
         loop {

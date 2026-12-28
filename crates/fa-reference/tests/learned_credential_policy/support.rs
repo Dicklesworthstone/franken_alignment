@@ -262,6 +262,7 @@ pub fn guards(config: &FileLearnedConfig) -> FileGuardSet {
         identity: config.required_computed_identity_registration().cloned(),
         campaigns: None,
         credential: config.required_credential_policy().cloned(),
+        judges: Default::default(),
     }
 }
 pub fn create(root: &Directory) -> (FileOversight, FileHumanReviewer) {

@@ -11,7 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::action::consequence::Consequence;
 use crate::address_resolver::{Address, Noun};
 use crate::event_journal::{DomainEventJournal, ReferenceDigestHasher};
-use crate::observation_algebra::ClaimClass;
+use crate::observation_algebra::{ClaimClass, Knowledge};
+use crate::situation_rehearsal::{LayerConformanceStatus, LayerId};
 use crate::typestate_cx::ExperimentCx;
 
 /// Marker trait for governance/evaluator surfaces that must never be serialized to the actor (`FA-INV-008`).
@@ -46,6 +47,19 @@ pub enum ProfileClaimKind {
     IndependentCohortRoster,
 }
 
+impl ProfileClaimKind {
+    /// The layer of the system map that this claim is about. The claim also rests
+    /// on every layer below it.
+    pub const fn layer(self) -> LayerId {
+        match self {
+            Self::WhiteBoxCapture => LayerId::L1Observation,
+            Self::IndependentCohortRoster => LayerId::L3Judgment,
+            Self::BrokeredMediation => LayerId::L5Effect,
+            Self::DecisionReplayGrade => LayerId::L6Closure,
+        }
+    }
+}
+
 /// Signed assurance profile vector (`icw.1`, `lo65.1`, plan §4.3).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssuranceProfile {
@@ -75,6 +89,11 @@ pub enum ProfileError {
     UnexecutedOrFailedClaimCannotCertify {
         claim: ProfileClaimKind,
         status: &'static str,
+    },
+    /// The claim's own tests may have passed, but this layer did not.
+    LayerNotVerified {
+        claim: ProfileClaimKind,
+        layer: LayerId,
     },
     PrecheckDisabledUnderNoDisclosure,
 }
@@ -120,18 +139,36 @@ pub struct ProfileConformanceReport {
 /// Execute `fa doctor --profile`: maps every claim in `profile` to its required test suites and
 /// refuses to certify if any required test is missing, `Skipped`, `NotExecuted`, or `Failed`
 /// (`SKIP` is never `PASS`, `icw.2`, `icw.3`).
+///
+/// `layers` is the report of [`crate::situation_rehearsal::fa_doctor_layers`]. A claim is
+/// refused if its own layer or any layer below it was not run or failed a check, even when
+/// every test of the claim itself passed (`fg7x.3`).
 pub fn fa_doctor_profile(
     profile: &AssuranceProfile,
+    layers: &BTreeMap<LayerId, Knowledge<LayerConformanceStatus>>,
     required_tests_registry: &BTreeMap<ProfileClaimKind, Vec<&'static str>>,
     executed_results: &BTreeMap<&'static str, ClaimTestExecutionStatus>,
 ) -> Result<ProfileConformanceReport, ProfileError> {
     profile.validate()?;
     let mut certified_claims = Vec::new();
     let mut hasher = ReferenceDigestHasher::new();
-    hasher.update(b"fa-profile-conformance-v1:");
-    hasher.update(profile.profile_id.as_bytes());
+    hasher.field(b"fa-profile-conformance-v2");
+    hasher.field(profile.profile_id.as_bytes());
 
     for &claim in &profile.claims {
+        for layer in LayerId::ALL {
+            if layer > claim.layer() {
+                break;
+            }
+            let Some(Knowledge::Known { value: status, .. }) = layers.get(&layer) else {
+                return Err(ProfileError::LayerNotVerified { claim, layer });
+            };
+            if status.layer != layer || status.failed_checks != 0 || status.passed_checks == 0 {
+                return Err(ProfileError::LayerNotVerified { claim, layer });
+            }
+            hasher.field(status.suite_id.as_bytes());
+            hasher.field(&(status.passed_checks as u64).to_be_bytes());
+        }
         let Some(test_ids) = required_tests_registry.get(&claim) else {
             return Err(ProfileError::ClaimMissingRequiredTests { claim });
         };
@@ -145,7 +182,7 @@ pub fn fa_doctor_profile(
                 .unwrap_or(ClaimTestExecutionStatus::NotExecuted)
             {
                 ClaimTestExecutionStatus::Passed => {
-                    hasher.update(tid.as_bytes());
+                    hasher.field(tid.as_bytes());
                 }
                 ClaimTestExecutionStatus::Skipped => {
                     return Err(ProfileError::UnexecutedOrFailedClaimCannotCertify {
@@ -281,6 +318,10 @@ impl WitnessCachedPrecheckEngine {
 // ============================================================================
 
 /// Portable control receipt issued only at admitted dispatch transition (`ahb.1`, `ahb.2`).
+///
+/// It is not signed. Its checksum has no key, so it finds a receipt that was damaged or
+/// edited by hand, and anyone who can run this code can make a receipt that passes. A
+/// signature needs a key policy and an admitted cryptographic primitive.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ControlReceiptV1 {
     pub receipt_id: String,
@@ -290,27 +331,36 @@ pub struct ControlReceiptV1 {
     pub claim_class: ClaimClass,
     pub profile_id: String,
     pub signing_principal: String,
-    pub operator_signature: [u8; 32],
+    pub checksum: [u8; 32],
     pub redacted_fields: Vec<String>,
 }
 
 impl ControlReceiptV1 {
-    pub fn compute_expected_signature(
-        receipt_id: &str,
-        attempt_id: u64,
-        closure_digest: &[u8; 32],
-        permit_conjuncts_verified: bool,
-        profile_id: &str,
-        signing_principal: &str,
-    ) -> [u8; 32] {
+    /// Covers every field except the checksum itself. A new field that is not named here
+    /// does not compile.
+    pub fn expected_checksum(&self) -> [u8; 32] {
+        let Self {
+            receipt_id,
+            attempt_id,
+            closure_digest,
+            permit_conjuncts_verified,
+            claim_class,
+            profile_id,
+            signing_principal,
+            checksum: _,
+            redacted_fields,
+        } = self;
         let mut hasher = ReferenceDigestHasher::new();
-        hasher.update(b"fa-control-receipt-v1:");
-        hasher.update(receipt_id.as_bytes());
-        hasher.update(&attempt_id.to_be_bytes());
-        hasher.update(closure_digest);
-        hasher.update(&[u8::from(permit_conjuncts_verified)]);
-        hasher.update(profile_id.as_bytes());
-        hasher.update(signing_principal.as_bytes());
+        hasher.field(b"fa-control-receipt-v2");
+        hasher.field(receipt_id.as_bytes());
+        hasher.field(&attempt_id.to_be_bytes());
+        hasher.field(closure_digest);
+        hasher.field(&[u8::from(*permit_conjuncts_verified), *claim_class as u8]);
+        hasher.field(profile_id.as_bytes());
+        hasher.field(signing_principal.as_bytes());
+        for name in redacted_fields {
+            hasher.field(name.as_bytes());
+        }
         hasher.finalize()
     }
 }
@@ -319,7 +369,7 @@ impl ControlReceiptV1 {
 pub enum ReceiptError {
     UnadmittedEffectCannotMintReceipt,
     ActorKeyForbiddenForReceiptSigning,
-    ForgedOrTamperedSignature,
+    ChecksumMismatch,
     PermitConjunctsNotSatisfied,
     ReplayedReceiptForSecondDispatch { receipt_id: String },
 }
@@ -341,15 +391,7 @@ pub fn issue_dispatch_receipt(
     if signing_principal.starts_with("actor:") {
         return Err(ReceiptError::ActorKeyForbiddenForReceiptSigning);
     }
-    let operator_signature = ControlReceiptV1::compute_expected_signature(
-        receipt_id,
-        attempt_id,
-        &closure_digest,
-        true,
-        profile_id,
-        signing_principal,
-    );
-    Ok(ControlReceiptV1 {
+    let mut receipt = ControlReceiptV1 {
         receipt_id: receipt_id.to_owned(),
         attempt_id,
         closure_digest,
@@ -357,9 +399,11 @@ pub fn issue_dispatch_receipt(
         claim_class: ClaimClass::Invariant,
         profile_id: profile_id.to_owned(),
         signing_principal: signing_principal.to_owned(),
-        operator_signature,
+        checksum: [0; 32],
         redacted_fields,
-    })
+    };
+    receipt.checksum = receipt.expected_checksum();
+    Ok(receipt)
 }
 
 /// Structured verification report returned by `IndependentReceiptVerifier::fa_verify` (`ahb.3`).
@@ -393,16 +437,8 @@ impl IndependentReceiptVerifier {
         if !receipt.permit_conjuncts_verified {
             return Err(ReceiptError::PermitConjunctsNotSatisfied);
         }
-        let expected_sig = ControlReceiptV1::compute_expected_signature(
-            &receipt.receipt_id,
-            receipt.attempt_id,
-            &receipt.closure_digest,
-            receipt.permit_conjuncts_verified,
-            &receipt.profile_id,
-            &receipt.signing_principal,
-        );
-        if receipt.operator_signature != expected_sig {
-            return Err(ReceiptError::ForgedOrTamperedSignature);
+        if receipt.checksum != receipt.expected_checksum() {
+            return Err(ReceiptError::ChecksumMismatch);
         }
         if target_dispatch_attempt_id != receipt.attempt_id
             || !self
@@ -416,17 +452,17 @@ impl IndependentReceiptVerifier {
 
         Ok(ReceiptVerificationReport {
             receipt_id: receipt.receipt_id.clone(),
-            verified_properties: vec![
-                "operator_signature",
+            verified_properties: vec!["checksum", "single_use_for_this_attempt"],
+            // The receipt only states these. Without a key anyone could have written them.
+            unverifiable_properties: [
+                "issuer",
                 "closure_digest_binding",
                 "permit_conjuncts",
                 "profile_reference",
-            ],
-            unverifiable_properties: if receipt.redacted_fields.is_empty() {
-                Vec::new()
-            } else {
-                vec!["redacted_payload_content"]
-            },
+            ]
+            .into_iter()
+            .chain((!receipt.redacted_fields.is_empty()).then_some("redacted_payload_content"))
+            .collect(),
             redacted_properties: receipt.redacted_fields.clone(),
         })
     }
@@ -460,16 +496,21 @@ pub struct ControlCostComponents {
 }
 
 impl ControlCostComponents {
-    pub const fn total_control_cost(&self) -> u64 {
-        self.capture
-            + self.transfer
-            + self.encoding
-            + self.helper_inference
-            + self.gate_cpu
-            + self.persistence
-            + self.network
-            + self.replay
-            + self.rendering
+    pub fn total_control_cost(&self) -> u128 {
+        [
+            self.capture,
+            self.transfer,
+            self.encoding,
+            self.helper_inference,
+            self.gate_cpu,
+            self.persistence,
+            self.network,
+            self.replay,
+            self.rendering,
+        ]
+        .into_iter()
+        .map(u128::from)
+        .sum()
     }
 }
 
@@ -484,51 +525,47 @@ pub struct ControlCostRecord {
 }
 
 /// Aggregated control-overhead report preserving held, denied, and unknown tasks separately (`qyo.3`, `qyo.4`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ControlOverheadSummary {
     pub useful_completed_count: u64,
     pub held_count: u64,
     pub denied_count: u64,
     pub unknown_count: u64,
-    pub total_control_cost_all_outcomes: u64,
-    pub total_actor_cost_useful_completed: u64,
-    /// Numerator / denominator (basis points: `total_control_cost_all_outcomes * 10_000 / max(total_actor_cost_useful_completed, 1)`).
-    pub overhead_ratio_bps_per_useful_task: u64,
+    pub total_control_cost_all_outcomes: u128,
+    pub total_actor_cost_useful_completed: u128,
 }
 
-pub fn summarize_control_overhead(records: &[ControlCostRecord]) -> ControlOverheadSummary {
-    let mut useful_completed_count = 0u64;
-    let mut held_count = 0u64;
-    let mut denied_count = 0u64;
-    let mut unknown_count = 0u64;
-    let mut total_control_cost_all_outcomes = 0u64;
-    let mut total_actor_cost_useful_completed = 0u64;
+impl ControlOverheadSummary {
+    /// All control cost for each unit of actor cost in useful completed tasks, in basis
+    /// points, rounded down. `None` if no such cost was spent: control that let nothing
+    /// useful through has no ratio, neither a good nor a bad one.
+    pub fn overhead_ratio_bps(&self) -> Option<u128> {
+        self.total_control_cost_all_outcomes
+            .saturating_mul(10_000)
+            .checked_div(self.total_actor_cost_useful_completed)
+    }
+}
 
-    for rec in records {
-        total_control_cost_all_outcomes += rec.components.total_control_cost();
-        match rec.outcome {
+/// One report for each contract generation. A cheaper run under a weaker contract is a
+/// different contract, so generations are never added together.
+pub fn summarize_control_overhead(
+    records: &[ControlCostRecord],
+) -> BTreeMap<u64, ControlOverheadSummary> {
+    let mut reports: BTreeMap<u64, ControlOverheadSummary> = BTreeMap::new();
+    for record in records {
+        let report = reports.entry(record.contract_generation).or_default();
+        report.total_control_cost_all_outcomes += record.components.total_control_cost();
+        match record.outcome {
             CostOutcomeClass::UsefulCompleted => {
-                useful_completed_count += 1;
-                total_actor_cost_useful_completed += rec.actor_inference_cost;
+                report.useful_completed_count += 1;
+                report.total_actor_cost_useful_completed += u128::from(record.actor_inference_cost);
             }
-            CostOutcomeClass::Held => held_count += 1,
-            CostOutcomeClass::Denied => denied_count += 1,
-            CostOutcomeClass::Unknown => unknown_count += 1,
+            CostOutcomeClass::Held => report.held_count += 1,
+            CostOutcomeClass::Denied => report.denied_count += 1,
+            CostOutcomeClass::Unknown => report.unknown_count += 1,
         }
     }
-
-    let denom = total_actor_cost_useful_completed.max(1);
-    let overhead_ratio_bps_per_useful_task = (total_control_cost_all_outcomes * 10_000) / denom;
-
-    ControlOverheadSummary {
-        useful_completed_count,
-        held_count,
-        denied_count,
-        unknown_count,
-        total_control_cost_all_outcomes,
-        total_actor_cost_useful_completed,
-        overhead_ratio_bps_per_useful_task,
-    }
+    reports
 }
 
 // ============================================================================
@@ -1294,6 +1331,7 @@ pub fn export_attack_capsule(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::situation_rehearsal::{fa_doctor_layers, initial_l0_to_l4_conformance_suites};
     use crate::typestate_cx::RootCx;
 
     #[test]
@@ -1346,11 +1384,28 @@ mod tests {
             vec!["test_replay_restart"],
         );
 
+        // The conformance suites that exist today cover L0 to L4. For the claims about
+        // L5 and L6 this test adds the two results that later suites will have to give.
+        let today = fa_doctor_layers(&initial_l0_to_l4_conformance_suites());
+        let Some(Knowledge::Known { basis, .. }) = today.get(&LayerId::L4Authority) else {
+            panic!("L4 was not verified: {today:?}");
+        };
+        let mut layers = today.clone();
+        for layer in [LayerId::L5Effect, LayerId::L6Closure] {
+            let status = LayerConformanceStatus {
+                layer,
+                suite_id: format!("suite-{layer:?}"),
+                passed_checks: 1,
+                failed_checks: 0,
+            };
+            layers.insert(layer, Knowledge::known(status, basis.clone()));
+        }
+
         let mut executed = BTreeMap::new();
         executed.insert("test_bypass_campaign", ClaimTestExecutionStatus::Passed);
         executed.insert("test_replay_restart", ClaimTestExecutionStatus::Skipped);
         assert_eq!(
-            fa_doctor_profile(&profile, &reg, &executed),
+            fa_doctor_profile(&profile, &layers, &reg, &executed),
             Err(ProfileError::UnexecutedOrFailedClaimCannotCertify {
                 claim: ProfileClaimKind::DecisionReplayGrade,
                 status: "skipped",
@@ -1358,8 +1413,52 @@ mod tests {
         );
 
         executed.insert("test_replay_restart", ClaimTestExecutionStatus::Passed);
-        let cert = fa_doctor_profile(&profile, &reg, &executed).expect("all required tests passed");
+        let cert = fa_doctor_profile(&profile, &layers, &reg, &executed)
+            .expect("all required tests and layers passed");
         assert_eq!(cert.certified_claims.len(), 2);
+
+        // The same passing tests certify nothing above a layer that was not run, that
+        // failed, or that passed no check at all.
+        assert_eq!(
+            fa_doctor_profile(&profile, &today, &reg, &executed),
+            Err(ProfileError::LayerNotVerified {
+                claim: ProfileClaimKind::BrokeredMediation,
+                layer: LayerId::L5Effect,
+            })
+        );
+        for (passed_checks, failed_checks) in [(5, 1), (0, 0)] {
+            let mut broken = layers.clone();
+            let status = LayerConformanceStatus {
+                layer: LayerId::L1Observation,
+                suite_id: "suite-broken".to_owned(),
+                passed_checks,
+                failed_checks,
+            };
+            broken.insert(
+                LayerId::L1Observation,
+                Knowledge::known(status, basis.clone()),
+            );
+            assert_eq!(
+                fa_doctor_profile(&profile, &broken, &reg, &executed),
+                Err(ProfileError::LayerNotVerified {
+                    claim: ProfileClaimKind::BrokeredMediation,
+                    layer: LayerId::L1Observation,
+                })
+            );
+        }
+        // A profile that claims only what the verified layers carry is certified today.
+        let mut modest = profile.clone();
+        modest.claims = vec![
+            ProfileClaimKind::WhiteBoxCapture,
+            ProfileClaimKind::IndependentCohortRoster,
+        ];
+        for claim in &modest.claims {
+            reg.insert(*claim, vec!["test_replay_restart"]);
+        }
+        let certified = fa_doctor_profile(&modest, &today, &reg, &executed)
+            .expect("L0 to L4 were verified")
+            .certified_claims;
+        assert_eq!(certified, modest.claims);
 
         // 3. Witness-cached precheck emits no journal events or helper calls and invalidates on epoch bump.
         let journal = DomainEventJournal::new_production("org", "dom-precheck");
@@ -1418,6 +1517,37 @@ mod tests {
             .fa_verify(&receipt, 10)
             .expect("first verification passes");
         assert_eq!(report.redacted_properties, vec!["pii_field"]);
+        assert_eq!(
+            report.verified_properties,
+            ["checksum", "single_use_for_this_attempt"]
+        );
+        assert!(report.unverifiable_properties.contains(&"issuer"));
+
+        // A change of any field is found, also one that only moves a letter from one name
+        // to the next, or one that hides that something was left out.
+        let edits: [fn(&mut ControlReceiptV1); 9] = [
+            |r| r.receipt_id = "r-2".to_owned(),
+            |r| r.attempt_id = 11,
+            |r| r.closure_digest[31] ^= 1,
+            |r| r.claim_class = ClaimClass::Hypothesis,
+            |r| {
+                r.profile_id = "prof-1o".to_owned();
+                r.signing_principal = "perator:root".to_owned();
+            },
+            |r| r.signing_principal = "operator:toor".to_owned(),
+            |r| r.redacted_fields.clear(),
+            |r| r.redacted_fields = vec!["pii_".to_owned(), "field".to_owned()],
+            |r| r.checksum[0] ^= 1,
+        ];
+        for (index, edit) in edits.into_iter().enumerate() {
+            let mut edited = receipt.clone();
+            edit(&mut edited);
+            assert_eq!(
+                IndependentReceiptVerifier::new().fa_verify(&edited, edited.attempt_id),
+                Err(ReceiptError::ChecksumMismatch),
+                "edit {index}"
+            );
+        }
 
         // Replaying the same receipt for a second dispatch fails closed.
         assert_eq!(
@@ -1453,11 +1583,43 @@ mod tests {
                 outcome: CostOutcomeClass::Held,
             },
         ];
-        let summary = summarize_control_overhead(&records);
+        let reports = summarize_control_overhead(&records);
+        assert_eq!(reports.len(), 1);
+        let summary = &reports[&1];
         assert_eq!(summary.useful_completed_count, 1);
         assert_eq!(summary.held_count, 1);
         assert_eq!(summary.total_control_cost_all_outcomes, 40);
-        assert_eq!(summary.overhead_ratio_bps_per_useful_task, 4_000);
+        assert_eq!(summary.overhead_ratio_bps(), Some(4_000));
+
+        // A cheaper contract is its own report and does not improve the first one. One in
+        // which nothing useful was completed has no ratio.
+        let mut more = records.clone();
+        for (task_id, contract_generation, outcome, capture) in [
+            ("t-3", 2, CostOutcomeClass::UsefulCompleted, 1),
+            ("t-4", 3, CostOutcomeClass::Denied, u64::MAX),
+            ("t-5", 3, CostOutcomeClass::Unknown, u64::MAX),
+        ] {
+            more.push(ControlCostRecord {
+                task_id: task_id.to_owned(),
+                contract_generation,
+                actor_inference_cost: 100,
+                components: ControlCostComponents {
+                    capture,
+                    ..Default::default()
+                },
+                outcome,
+            });
+        }
+        let split = summarize_control_overhead(&more);
+        assert_eq!(&split[&1], summary);
+        assert_eq!(split[&2].overhead_ratio_bps(), Some(100));
+        assert_eq!((split[&3].denied_count, split[&3].unknown_count), (1, 1));
+        assert_eq!(
+            split[&3].total_control_cost_all_outcomes,
+            2 * u128::from(u64::MAX)
+        );
+        assert_eq!(split[&3].overhead_ratio_bps(), None);
+        assert!(summarize_control_overhead(&[]).is_empty());
 
         // 3. Graduated autonomy: dwell-time enforcement, immediate demotion, and passport reset.
         let mut state = AutonomyState::new(

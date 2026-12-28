@@ -566,7 +566,7 @@ fn real_policy_repair_preserves_original_denial_source_proofs_and_live_owners() 
     assert_eq!(response.envelope.status, ResponseStatus::Ok);
     assert!(response.envelope.retry_safe);
     let (rehearsal, result_basis) = outcome(&response);
-    assert!(rehearsal.rehearsal);
+    assert!(rehearsal.rehearsal());
     assert_eq!(rehearsal.branch_id, BRANCH_ID);
     assert_eq!(rehearsal.source_address, source_address(true));
     assert_eq!(rehearsal.source_basis, source_basis());
@@ -1654,7 +1654,7 @@ fn plan_inspection_needs_no_replay_purpose_and_withholds_partial_scope_metadata(
     assert_eq!(tower.remaining_read_units(), 2);
 
     let replayed = tower.dispatch(&access(), replay_request("authorized-twin", Vec::new()));
-    assert!(outcome(&replayed).0.rehearsal);
+    assert!(outcome(&replayed).0.rehearsal());
     assert_eq!(tower.remaining_read_units(), 1);
     assert_eq!(tower.journal_control_seq(), 1);
     assert_eq!(history.broker.inspect(), original);
@@ -1793,7 +1793,7 @@ fn installed_tampered_history_has_inspectable_metadata_but_fails_actual_replay()
         &access(),
         replay_request("real-verification-is-required", Vec::new()),
     );
-    assert!(outcome(&accepted).0.rehearsal);
+    assert!(outcome(&accepted).0.rehearsal());
     assert_eq!(permitted.remaining_read_units(), 0);
     assert_eq!(permitted.journal_control_seq(), 1);
     assert_eq!(history.broker.inspect(), original);
@@ -1867,7 +1867,7 @@ fn replay_plan_reads_do_not_occupy_or_overwrite_the_replay_idempotency_cache() {
     assert_eq!(before_replay, 6);
     let request = replay_request("plan-key-0", Vec::new());
     let accepted = tower.dispatch(&access(), request.clone());
-    assert!(outcome(&accepted).0.rehearsal);
+    assert!(outcome(&accepted).0.rehearsal());
     assert_eq!(tower.remaining_read_units(), before_replay - 1);
     assert_eq!(tower.journal_control_seq(), 1);
     assert_eq!(tower.dispatch(&access(), request.clone()), accepted);

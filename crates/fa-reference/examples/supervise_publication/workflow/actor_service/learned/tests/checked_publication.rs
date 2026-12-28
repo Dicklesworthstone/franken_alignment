@@ -151,6 +151,18 @@ pub(super) fn provision(
     fallback: bool,
     whole: bool,
 ) -> FilePublicationProducer {
+    provision_at(root, config, path, fallback, whole, ElapsedTick(1000))
+}
+
+/// The same feed for a run whose clock is not standing still at tick 1000.
+pub(super) fn provision_at(
+    root: &Root,
+    config: &Config,
+    path: &Path,
+    fallback: bool,
+    whole: bool,
+    now: ElapsedTick,
+) -> FilePublicationProducer {
     fs::write(
         root.0.join("publication.json"),
         profile(root, config, fallback, whole),
@@ -169,14 +181,9 @@ pub(super) fn provision(
     } else {
         structured(identity.scope, 1, &[0, 2, 4])
     };
-    FilePublicationProducer::create(
-        root.0.join("producer"),
-        identity,
-        initial,
-        ElapsedTick(1000),
-    )
-    .unwrap()
-    .0
+    FilePublicationProducer::create(root.0.join("producer"), identity, initial, now)
+        .unwrap()
+        .0
 }
 
 struct Reader {
@@ -374,6 +381,9 @@ fn checked_learned_publication_rejects_late_phantoms_but_keeps_disjoint_changes_
                 result.failure
             );
             let state = reader.snapshot();
+            // 78 or 81 when this was measured. Waiting for the judges must not
+            // write one entry per look, or a long release fills its journal.
+            assert!(state.revision < 150, "{} events", state.revision);
             assert_eq!(state.executions, u64::from(!phantom));
             assert_eq!(
                 state.payload,

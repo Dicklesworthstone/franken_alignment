@@ -157,7 +157,7 @@ fn governed_pair_selected(checked: bool, recovered: bool, lose_source: bool, pre
     let peer = std::thread::spawn(move || {
         let mut actor = connect(&actor_peer);
         wait(&operator_peer.socket);
-        let mut operator = UnixStream::connect(&operator_peer.socket).unwrap();
+        let mut operator = crate::test_directory::connect(&operator_peer.socket);
         operator_peer.supervisor.verify(&operator).unwrap();
         let unavailable = raw_exchange(&mut operator, &next(selected_scope));
         assert_eq!(
@@ -224,7 +224,7 @@ fn governed_pair_selected(checked: bool, recovered: bool, lose_source: bool, pre
         let denied = raw_exchange(&mut actor, &command);
         assert_eq!(
             field(field(&denied, "envelope"), "reason_code").as_str(),
-            Some("DeniedByPolicy")
+            Some("CapabilityUnsupported")
         );
         assert_eq!(store_files(&store), saved);
         let promoted = raw_exchange(&mut operator, &command);
@@ -256,7 +256,7 @@ fn governed_pair_selected(checked: bool, recovered: bool, lose_source: bool, pre
         );
         assert!(!evidence_path.exists() && !selected_inventory.exists());
         if let Some(check) = &check {
-            recovery::precheck::withheld(&raw_exchange(&mut actor, check));
+            recovery::precheck::removed(&raw_exchange(&mut actor, check));
             assert!(!disclosure_socket.exists());
         }
         assert!(executed(&raw_exchange(&mut actor, &first)));
@@ -402,15 +402,16 @@ fn governed_pair_selected(checked: bool, recovered: bool, lose_source: bool, pre
     assert_eq!(saved.history_anchor().revision(), disk.revision);
     assert_eq!(saved.minimum().control_sequence, disk.control.sequence);
     assert_eq!(saved.minimum().authority_epoch, disk.control.ledger.epoch);
-    // One resident initial check plus one compulsory check per fresh effect;
-    // recovered request7 is a receipt, and graph rebind spends no source check.
-    let checks = if recovered { 4 } else { 3 };
+    // One resident initial check, one that the promotion made necessary before
+    // request 8 could be admitted, and one compulsory check per fresh effect.
+    // Recovered request 7 is a receipt, and a graph rebind spends no check.
+    let checks = if recovered { 5 } else { 4 };
     assert_eq!(saved.work().checks, checks);
     assert_eq!(
         saved.work().reserved_read_bytes,
         checks * TOPOLOGY_REFRESH_READ_BYTES
     );
-    assert_eq!(saved.last_operation(), if recovered { 5 } else { 3 });
+    assert_eq!(saved.last_operation(), if recovered { 6 } else { 4 });
     assert_eq!(saved.expected().graph().spec().generation, graph_generation);
     assert_eq!(saved.available(), !lose_source);
     assert_eq!(saved.topology_bytes(), original_topology);

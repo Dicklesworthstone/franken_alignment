@@ -198,11 +198,12 @@ impl FileOversight {
         });
         let completed = candidate.prepare_learned_reset(operation)?;
         let completed = event(completed);
-        let bytes = journal::encode_appended(
+        let bytes = journal::encode_next(
             &self.profile,
             self.store.identity(),
             &self.events,
             &completed,
+            &self.image,
         )?;
         self.persist_control_candidate(
             completed,

@@ -22,13 +22,9 @@ use protocol::{
     Basis, Outcome, Request, case::CaseRequest, cases::CasesRequest, pending::PendingRequest,
 };
 use std::{
-    fs,
     io::{self, Read, Write},
     net::Shutdown,
-    os::unix::{
-        fs::{FileTypeExt, MetadataExt, PermissionsExt},
-        net::UnixStream,
-    },
+    os::unix::net::UnixStream,
 };
 
 const MAX_IO_CALLS: usize = 65_536;
@@ -108,15 +104,8 @@ impl Service {
         if wall.is_zero() {
             return Err("evaluator setup exceeded the original invocation lifetime".into());
         }
-        let socket = BoundSocket::bind(&settings.socket, None)?;
-        let metadata = fs::symlink_metadata(&settings.socket).map_err(debug)?;
-        if !metadata.file_type().is_socket()
-            || metadata.uid() != settings.supervisor.uid
-            || metadata.gid() != settings.supervisor.gid
-        {
-            return Err("new evaluator socket has unexpected ownership or type".into());
-        }
-        fs::set_permissions(&settings.socket, fs::Permissions::from_mode(0o660)).map_err(debug)?;
+        let owner = (settings.supervisor.uid, settings.supervisor.gid);
+        let socket = BoundSocket::bind(&settings.socket, Some(owner))?;
         if started.elapsed() >= wall {
             return Err("evaluator setup exceeded the original invocation lifetime".into());
         }
@@ -412,6 +401,14 @@ impl Service {
             (Ok(false), Some(_)) => Outcome::AlreadyApplied,
             (Err(_), Some(_)) => Outcome::Refused,
         };
+        if let Err(reason) = &result {
+            // The evaluator learns only that its label was not taken. Whoever
+            // runs the supervisor can read here why.
+            eprintln!(
+                "Independent label for review round {} was refused: {reason}",
+                request.assessment.round
+            );
+        }
         protocol::receipt(request, outcome, before, after)
     }
 

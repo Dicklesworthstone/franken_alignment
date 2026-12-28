@@ -26,6 +26,8 @@ pub(crate) use native::{
 };
 #[path = "actor_service/operator.rs"]
 mod operator;
+#[path = "actor_service/perimeter.rs"]
+mod perimeter;
 #[path = "actor_service/policy_recovery.rs"]
 mod policy_recovery;
 #[path = "actor_service/precheck.rs"]
@@ -36,6 +38,8 @@ mod profile;
 mod qualification;
 #[path = "actor_service/receipts.rs"]
 mod receipts;
+#[path = "actor_service/rewind.rs"]
+mod rewind;
 #[path = "actor_service/series.rs"]
 mod series;
 #[path = "actor_service/tokenizer.rs"]
@@ -49,7 +53,7 @@ use super::{
     ActionState, ActorWire, BoundSocket, Config, Deadline, Duration, ElapsedTick, ExecuteServices,
     FileOversight, FileRequestDisposition, FileSupervisedDriver, Instant, PeerProfile,
     PublicationProfile, RecoveryReserve, cleanup, debug, execute_serviced, io, pause, plus,
-    resume_existing, stop,
+    resume_existing, stop_and_explain,
 };
 use fa_reference::Error;
 use fa_reference::action::consequence::delivery::persistent::JournalError;
@@ -117,6 +121,29 @@ pub(crate) fn prompt_counterfactual_command(
     output: &mut impl std::io::Write,
 ) -> Result<(), String> {
     learned::prompt_counterfactual_command(args, output)
+}
+
+/// Offline and historical modes of a learned publication. Their report goes to
+/// the caller's output, which for the operator command is stdout.
+pub(crate) fn learned_history_command(
+    args: &[String],
+    output: &mut impl std::io::Write,
+) -> Result<(), String> {
+    learned::command_with_output(args, output)
+}
+
+pub(crate) fn perimeter_command(
+    args: &[String],
+    output: &mut impl std::io::Write,
+) -> Result<(), String> {
+    perimeter::command(args, output)
+}
+
+pub(crate) fn work_command(
+    args: &[String],
+    output: &mut impl std::io::Write,
+) -> Result<(), String> {
+    client::work::command(args, output)
 }
 
 // The actor-only command owns its grammar before shared supervisor options are
@@ -280,7 +307,12 @@ pub(crate) fn command(args: &[String], credibility: Option<&Path>) -> Result<(),
     if !existing && credibility.is_some() {
         return Err("live credibility activation requires an existing journal".into());
     }
-    let config = Config::read(Path::new(&args[1]))?;
+    let config = Config::read_rewinding(Path::new(&args[1]))?;
+    if (config.rewind.is_some() || config.judges_remember.is_some())
+        && (requests.is_none() || precheck_path.is_some() || credibility.is_some())
+    {
+        return Err("a run that puts the actor back or whose judges remember needs --requests, and has no precheck profile and no credibility activation".into());
+    }
     let actor = Profile::read(Path::new(&args[2]))?;
     let reviewer = PeerProfile::read(Path::new(&args[3]))?;
     let publication = if checked {
@@ -580,8 +612,7 @@ where
     };
     // Claim only this new socket. Existing/stale paths are never unlinked. No
     // untrusted frame can run before the native owner and all guards are ready.
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     let (host, reviewer, topology, topology_output) = match prepared_topology.as_mut() {
         Some(prepared) => {
             let output = prepared.take_output();
@@ -966,6 +997,7 @@ where
                 actor.request,
                 &active,
                 ExecuteServices {
+                    withdraw: None,
                     peers: Some(reviewer_profile),
                     publication,
                     ingress: &mut pump,
@@ -995,10 +1027,12 @@ where
             }
             Err(error) => {
                 automatic_cleanup_attempted = true;
-                Some(match stop(&mut driver, actor.request, &mut time) {
-                    Ok(()) => error,
-                    Err(stopping) => format!("{error}; stop/drain: {stopping}"),
-                })
+                Some(stop_and_explain(
+                    &mut driver,
+                    actor.request,
+                    &mut time,
+                    error,
+                ))
             }
         };
         if automatic_cleanup_attempted {
@@ -1158,6 +1192,10 @@ fn prepare_host(
             .map_err(debug)?;
         host.enable_file_source(host.revision(), config.source_policy)
             .map_err(debug)?;
+        if let Some(rule) = config.judges_remember {
+            host.enable_judge_memory(host.revision(), rule)
+                .map_err(debug)?;
+        }
     }
     check_deployment(config, &host, publication)?;
     Ok((host, reviewer))
@@ -1178,5 +1216,5 @@ fn check_deployment(
     {
         return Err("stored deployment does not match the explicit live service profile".into());
     }
-    Ok(())
+    config.check_judge_memory(host)
 }

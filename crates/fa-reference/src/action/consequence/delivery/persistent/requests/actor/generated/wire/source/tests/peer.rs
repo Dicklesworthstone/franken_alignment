@@ -420,6 +420,7 @@ fn generated_source_peer_recovery_rejects_a_fresh_readers_rolled_back_producer()
             identity: None,
             campaigns: None,
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: profile().delivery.policy,
         credential_epoch: None,

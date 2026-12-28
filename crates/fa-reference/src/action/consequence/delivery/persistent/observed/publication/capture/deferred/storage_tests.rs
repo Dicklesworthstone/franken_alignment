@@ -2,6 +2,7 @@
 use super::*;
 use crate::Snapshot;
 use crate::action::consequence::congress::{CongressPolicy, MemberPolicy};
+use crate::action::consequence::delivery::StopRequest;
 use crate::action::consequence::delivery::persistent::observed::FileOversightProfile;
 use crate::action::consequence::delivery::persistent::observed::publication::witnesses::FilePublicationInputs;
 use crate::action::consequence::delivery::persistent::{FileDeliveryProfile, JournalLimits};
@@ -32,9 +33,9 @@ const BARRIERS: [JournalIo; 5] = [
     JournalIo::Rename,
     JournalIo::DirectorySync,
 ];
-struct Directory(PathBuf);
+pub(in super::super) struct Directory(pub(in super::super) PathBuf);
 impl Directory {
-    fn new() -> Self {
+    pub(in super::super) fn new() -> Self {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -47,7 +48,7 @@ impl Directory {
         std::fs::create_dir(&path).unwrap();
         Self(path)
     }
-    fn store(&self) -> PathBuf {
+    pub(in super::super) fn store(&self) -> PathBuf {
         self.0.join("publication")
     }
     fn source(&self) -> PublicationInputFile {
@@ -61,7 +62,7 @@ impl Drop for Directory {
         }
     }
 }
-fn profile(events: usize) -> FileOversightProfile {
+pub(in super::super) fn profile(events: usize) -> FileOversightProfile {
     let target = ResolvedTarget {
         adapter: 10,
         object: 11,
@@ -353,6 +354,56 @@ fn ambiguous_observation_acknowledgments_recover_the_actual_new_or_old_generatio
         );
         assert!(!recovered.publication_source(1).unwrap().unwrap().fresh);
         assert_eq!(recovered.inspect().executions, 0);
+    }
+}
+
+#[test]
+fn an_unclear_write_refuses_even_the_stop_until_the_store_is_reopened() {
+    for barrier in BARRIERS {
+        let root = Directory::new();
+        let p = profile(32);
+        let mut host = fixture(&root, p.clone());
+        let expected = host
+            .begin_deferrable_publication_capture(host.revision(), 1, 91)
+            .unwrap();
+        let capture = root.source().read_capture().unwrap();
+        host.store.fail_once(barrier);
+        assert!(
+            host.finish_publication_capture_or_defer(1, expected, capture)
+                .is_err()
+        );
+        let control = host.inspect().control;
+        let request = StopRequest {
+            operation: 900,
+            expected_control_sequence: control.sequence,
+            expected_authority_epoch: control.ledger.epoch,
+        };
+        let revision = host.revision();
+        assert_eq!(
+            host.request_stop(revision, request),
+            Err(JournalError::Unavailable),
+            "{barrier:?}"
+        );
+        assert!(matches!(
+            host.stop_and_drain(revision, request, ElapsedTick(2)),
+            Err(JournalError::Unavailable)
+        ));
+        assert_eq!(host.stop_progress(), Err(JournalError::Unavailable));
+        assert_eq!(host.journal_capacity(), Err(JournalError::Unavailable));
+        assert!(host.inspect().stop.is_none());
+        drop(host);
+        let (mut host, _) = FileOversight::open(root.store(), p).unwrap();
+        let control = host.inspect().control;
+        host.request_stop(
+            host.revision(),
+            StopRequest {
+                operation: 901,
+                expected_control_sequence: control.sequence,
+                expected_authority_epoch: control.ledger.epoch,
+            },
+        )
+        .unwrap();
+        assert!(host.inspect().stop.is_some());
     }
 }
 

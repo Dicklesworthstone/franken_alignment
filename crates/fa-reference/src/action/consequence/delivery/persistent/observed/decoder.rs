@@ -246,8 +246,13 @@ impl FileOversight {
         });
         let (event, result) = candidate.prepare_decoder_step(request)?;
         let event = Event::Decoder(event);
-        let bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
+        let bytes = journal::encode_next(
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &event,
+            &self.image,
+        )?;
         // No second current-step execution, clock callback or external operation
         // intervenes. Reuse the ORIGINAL canonical replacement/poisoning boundary.
         self.persist_candidate(event, bytes, candidate, result)

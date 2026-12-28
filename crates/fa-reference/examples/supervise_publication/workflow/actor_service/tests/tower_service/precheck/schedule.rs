@@ -373,7 +373,7 @@ fn scheduled_precheck_stop_retires_current_and_never_bootstraps_later_selection(
     let source = root.0.join("evidence.json");
     let peer = std::thread::spawn(move || {
         wait(&endpoints[0]);
-        let mut partial = UnixStream::connect(&endpoints[0]).unwrap();
+        let mut partial = crate::test_directory::connect(&endpoints[0]);
         partial.write_all(b"{").unwrap();
         fs::remove_file(&source).unwrap();
         fixture::stop_request(&control, 7);

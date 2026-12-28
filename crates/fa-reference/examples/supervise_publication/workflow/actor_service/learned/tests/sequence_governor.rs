@@ -109,7 +109,9 @@ fn json(bytes: &[u8]) -> Json {
     .unwrap()
 }
 fn field<'a>(value: &'a Json, key: &str) -> &'a Json {
-    value.get(key).unwrap()
+    value
+        .get(key)
+        .unwrap_or_else(|| panic!("no {key} in {value:?}"))
 }
 fn known<'a>(response: &'a Json, phase: &str) -> &'a Json {
     assert_eq!(field(response, "phase").as_str(), Some(phase));
@@ -559,7 +561,7 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
         assert_eq!(before.payload, b"A");
         let retained = fs::read(&source).unwrap();
         fs::remove_file(&source).unwrap();
-        let mut socket = UnixStream::connect(&selected_operator.settings.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&selected_operator.settings.socket);
         selected_operator
             .settings
             .supervisor
@@ -654,6 +656,7 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
         );
         ElapsedTick(1000)
     });
+    eprintln!("the service ended with {result:?}");
     operator_peer.join().unwrap();
     child.finish();
     let (replies, packets) = peers.join();

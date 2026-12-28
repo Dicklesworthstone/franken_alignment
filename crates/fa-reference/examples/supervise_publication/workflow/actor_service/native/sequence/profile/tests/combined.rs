@@ -10,8 +10,8 @@ fn resident_native_operator_and_disclosure_admission_refuses_aliases_before_asse
     let mut selected_operator = operator_tests::operator_selection(&root, &entries[0].actor);
     let real = root.0.join("real");
     let alias = root.0.join("alias");
-    fs::create_dir(&real).unwrap();
-    fs::create_dir(real.join("peers")).unwrap();
+    crate::test_directory::private(&real);
+    crate::test_directory::private(&real.join("peers"));
     std::os::unix::fs::symlink(&real, &alias).unwrap();
     selected_operator.settings.socket = real.join("peers/operator.sock");
     for (index, entry) in entries.iter().enumerate() {

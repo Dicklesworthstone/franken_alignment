@@ -215,7 +215,7 @@ fn one_publication(
         let mut actor = connect(&peer_profile);
         if let Some(operator) = operator_profile {
             wait(&operator.socket);
-            let mut observer = UnixStream::connect(&operator.socket).unwrap();
+            let mut observer = crate::test_directory::connect(&operator.socket);
             operator.supervisor.verify(&observer).unwrap();
             let reply = raw_exchange(&mut observer, &situation);
             observer_fixture::known_operator(&reply, "situation");
@@ -313,8 +313,7 @@ fn published(root: &Directory) -> SubmitProfile {
     let human = human_for(reviewer.clone(), 7);
     let (owner, role) = crate::workflow::actor_service::prepare_host(&config, None, false).unwrap();
     let (port, driver) = owner.into_supervised_driver();
-    let socket = BoundSocket::bind(&actor.socket, None).unwrap();
-    actor.secure_socket().unwrap();
+    let socket = actor.bind().unwrap();
     let deadline = Deadline {
         logical: ElapsedTick(16000),
         started: Instant::now(),

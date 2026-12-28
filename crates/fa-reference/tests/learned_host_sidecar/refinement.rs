@@ -1,5 +1,8 @@
 use super::*;
 use fa_reference::action::consequence::Consequence;
+use fa_reference::action::consequence::oversight::refinement::{
+    MAX_RUN_REFINED_BYTES, MAX_RUN_REFINEMENTS, RefusedRefinement, RunRefinements,
+};
 use fa_reference::action::consequence::oversight::{
     MAX_CAPTURED_INPUT_BYTES, sidecar::SidecarRefinementOutcome,
 };
@@ -331,9 +334,13 @@ fn actual_broker_input_exhaustion_retains_planner_and_mandatory_revision_atomica
     for _ in 0..2 {
         assert_eq!(
             owner.refine_learned_sidecar(&mut sidecar, &completed),
-            Err(Error::Limit)
+            Ok(SidecarRefinementOutcome::BudgetExhausted {
+                members: vec!["reviewer".into()]
+            })
         );
     }
+    assert_eq!(owner.refinements_used(), RunRefinements::default());
+    assert_eq!(owner.refused_refinements(), [refused(1, 101)]);
     assert_eq!(owner.captured_input_bytes(), spent);
     assert_eq!(sidecar.input_revision(), 1);
     assert_eq!(sidecar.round(), &before);
@@ -348,7 +355,210 @@ fn actual_broker_input_exhaustion_retains_planner_and_mandatory_revision_atomica
             .begin_learned_sidecar_review(&sidecar, 103, [7; 32], window(), &snapshot())
             .is_ok()
     );
+    // The undecided round itself still ends, and it permits nothing.
+    assert_held(&mut owner, &sidecar, completed);
     assert_eq!(endpoint.execution_count(), 0);
+}
+
+fn refused(attempt: u64, round: u64) -> RefusedRefinement {
+    RefusedRefinement {
+        attempt,
+        round,
+        at: ElapsedTick(1),
+    }
+}
+fn assert_held(owner: &mut OversightBroker, sidecar: &LearnedSidecar, review: ObservedReview) {
+    let input = sidecar.round().input().clone();
+    let receipt = owner
+        .apply_review(review, Some(&input), &snapshot())
+        .unwrap();
+    assert_eq!(
+        receipt.policy.control.decision.consequence,
+        Consequence::HoldEffect
+    );
+    assert!(
+        owner
+            .authorize(sidecar.attempt(), Some(&input), &snapshot())
+            .is_err()
+    );
+}
+
+/// One actor, several actions, and judges that ask for more evidence every time.
+/// Before the storm the first action is sent, and its answer is still open.
+struct Storm {
+    owner: OversightBroker,
+    endpoint: PublicationEndpoint,
+    message: fa_reference::action::consequence::delivery::DispatchEnvelope,
+}
+impl Storm {
+    fn start(allowance: Option<RunRefinements>) -> Self {
+        let (mut owner, endpoint, human) = owner(0, true, true);
+        if let Some(allowance) = allowance {
+            owner.limit_refinements(allowance).unwrap();
+        }
+        assert_eq!(owner.refinement_allowance(), allowance);
+        step(&mut owner);
+        let action = propose(&mut owner, 1);
+        let sidecar = begin(&mut owner, 1);
+        let allowed = review(&mut owner, &sidecar, 101, Verdict::Allow);
+        let input = sidecar.round().input().clone();
+        owner
+            .apply_review(allowed, Some(&input), &snapshot())
+            .unwrap();
+        let permit = owner.authorize(1, Some(&input), &snapshot()).unwrap();
+        let request = owner
+            .request_human_approval(10, 1, Some(&input), ElapsedTick(80))
+            .unwrap();
+        let key = human.unwrap().approve(&request, ElapsedTick(1)).unwrap();
+        let message = owner
+            .dispatch_with_human(&permit, &key, &action, Some(&input), &snapshot())
+            .unwrap();
+        Self {
+            owner,
+            endpoint,
+            message,
+        }
+    }
+    /// Whether the judges of this action get the evidence they ask for.
+    fn asks(&mut self, attempt: u64) -> bool {
+        let owner = &mut self.owner;
+        propose(owner, attempt);
+        let mut sidecar = begin(owner, attempt);
+        let undecided = review(owner, &sidecar, 100 + attempt, Verdict::Abstain);
+        let before = (
+            sidecar.round().clone(),
+            owner.captured_input_bytes(),
+            owner.refinements_used(),
+        );
+        match owner
+            .refine_learned_sidecar(&mut sidecar, &undecided)
+            .unwrap()
+        {
+            SidecarRefinementOutcome::Refined { round, .. } => {
+                assert_eq!(sidecar.round(), &round);
+                true
+            }
+            SidecarRefinementOutcome::BudgetExhausted { members } => {
+                assert_eq!(members, ["reviewer"]);
+                assert_eq!(
+                    owner.refused_refinements().last(),
+                    Some(&refused(attempt, 100 + attempt))
+                );
+                let after = (
+                    sidecar.round().clone(),
+                    owner.captured_input_bytes(),
+                    owner.refinements_used(),
+                );
+                assert_eq!(after, before);
+                assert_held(owner, &sidecar, undecided);
+                false
+            }
+            other => panic!("the plan has evidence to add: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_storm_of_requests_for_evidence_ends_in_holds_while_open_effects_are_settled() {
+    let whole = RunRefinements {
+        refinements: MAX_RUN_REFINEMENTS,
+        residual_bytes: MAX_RUN_REFINED_BYTES,
+        committee_bytes: MAX_RUN_REFINED_BYTES,
+    };
+    // Without an allowance every action gets its evidence. This also measures it.
+    let mut storm = Storm::start(None);
+    assert!(storm.asks(2));
+    assert!(storm.asks(3));
+    let two = storm.owner.refinements_used();
+    assert_eq!(two.refinements, 2);
+    assert!(two.residual_bytes > 0 && two.committee_bytes > two.residual_bytes);
+    assert!(storm.asks(4));
+    assert!(storm.owner.refused_refinements().is_empty());
+
+    // Exactly enough for two actions, then too little for the second in one way each.
+    for (allowance, second) in [
+        (two, true),
+        (
+            RunRefinements {
+                refinements: 1,
+                ..whole
+            },
+            false,
+        ),
+        (
+            RunRefinements {
+                residual_bytes: two.residual_bytes - 1,
+                ..whole
+            },
+            false,
+        ),
+        (
+            RunRefinements {
+                committee_bytes: two.committee_bytes - 1,
+                ..whole
+            },
+            false,
+        ),
+    ] {
+        let mut storm = Storm::start(Some(allowance));
+        assert!(storm.asks(2));
+        assert_eq!(storm.asks(3), second, "{allowance:?}");
+        assert!(!storm.asks(4), "{allowance:?}");
+        assert_eq!(
+            storm.owner.refused_refinements().len(),
+            1 + usize::from(!second)
+        );
+        // The answer to the action sent before the storm is still accepted.
+        let receipt = storm.endpoint.deliver(&storm.message).unwrap();
+        storm.owner.accept_receipt(receipt).unwrap();
+        assert_eq!(storm.owner.inspect().ledger.charged, 16);
+        // An action that its judges can decide at first sight passes as before.
+        propose(&mut storm.owner, 5);
+        let sidecar = begin(&mut storm.owner, 5);
+        let allowed = review(&mut storm.owner, &sidecar, 105, Verdict::Allow);
+        let input = sidecar.round().input().clone();
+        storm
+            .owner
+            .apply_review(allowed, Some(&input), &snapshot())
+            .unwrap();
+        assert!(storm.owner.authorize(5, Some(&input), &snapshot()).is_ok());
+        assert_eq!(storm.endpoint.execution_count(), 1);
+    }
+}
+
+#[test]
+fn an_allowance_is_chosen_once_before_the_first_action_and_leaves_half_of_the_record() {
+    let half = RunRefinements {
+        refinements: MAX_RUN_REFINEMENTS,
+        residual_bytes: MAX_RUN_REFINED_BYTES,
+        committee_bytes: MAX_RUN_REFINED_BYTES,
+    };
+    assert_eq!(MAX_RUN_REFINED_BYTES * 2, MAX_CAPTURED_INPUT_BYTES);
+    let change = |refinements, residual_bytes, committee_bytes| RunRefinements {
+        refinements,
+        residual_bytes,
+        committee_bytes,
+    };
+    let (mut broker, _, _) = owner(0, true, false);
+    for (wrong, error) in [
+        (change(0, 1, 1), Error::InvalidInput),
+        (change(1, 0, 1), Error::InvalidInput),
+        (change(1, 1, 0), Error::InvalidInput),
+        (change(half.refinements + 1, 1, 1), Error::Limit),
+        (change(1, half.residual_bytes + 1, 1), Error::Limit),
+        (change(1, 1, half.committee_bytes + 1), Error::Limit),
+    ] {
+        assert_eq!(broker.limit_refinements(wrong), Err(error));
+        assert_eq!(broker.refinement_allowance(), None);
+    }
+    broker.limit_refinements(half).unwrap();
+    assert_eq!(broker.limit_refinements(half), Err(Error::Duplicate));
+
+    let (mut late, _, _) = owner(0, true, false);
+    step(&mut late);
+    propose(&mut late, 1);
+    assert_eq!(late.limit_refinements(half), Err(Error::WrongState));
+    assert_eq!(late.refinement_allowance(), None);
 }
 
 #[test]

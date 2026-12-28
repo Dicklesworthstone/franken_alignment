@@ -341,7 +341,8 @@ fn recovered_null_historical_rows_need_no_source_capsule_helper_or_new_disclosur
         ),
         (1, 7, 0)
     );
-    assert_eq!(state.control.ledger.epoch, old.control.ledger.epoch + 1);
+    // Recovery withdraws the held wiring graph and then fences: two epochs.
+    assert_eq!(state.control.ledger.epoch, old.control.ledger.epoch + 2);
     assert!(state.stop.is_none());
     let saved = retained_pair(&root, "second-checkpoint.bin", "second.anchor");
     assert_eq!(saved.history_anchor().revision(), state.revision);
@@ -381,7 +382,8 @@ fn recovered_non_null_historical_row_refuses_before_rebind_and_retains_the_fence
     assert_eq!(state.executions, old.executions);
     assert_eq!(state.control.ledger.charged, old.control.ledger.charged);
     assert_eq!(state.control.ledger.stages, old.control.ledger.stages);
-    assert_eq!(state.control.ledger.epoch, old.control.ledger.epoch + 1);
+    // Recovery withdraws the held wiring graph and then fences: two epochs.
+    assert_eq!(state.control.ledger.epoch, old.control.ledger.epoch + 2);
     assert!(state.stop.is_none());
     let saved = retained_pair(&root, "second-checkpoint.bin", "second.anchor");
     assert_eq!(saved.history_anchor().revision(), state.revision);

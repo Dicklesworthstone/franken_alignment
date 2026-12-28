@@ -22,7 +22,9 @@ fn review_request(
             );
             thread::sleep(Duration::from_millis(1));
         }
-        let mut client = peers.connect_client(request).unwrap();
+        let mut client = peers
+            .connect_client_waiting(request, std::time::Duration::from_secs(10))
+            .unwrap();
         let mut packet = None;
         loop {
             assert!(started.elapsed() < Duration::from_secs(12));

@@ -414,13 +414,17 @@ fn failed_original_input_capacity_admission_cannot_advance_the_refinement_handle
     );
     assert_eq!(
         owner.refine_hosted_sidecar(&mut sidecar, &completed),
-        Err(Error::Limit)
+        Ok(SidecarRefinementOutcome::BudgetExhausted {
+            members: vec!["reviewer".into()]
+        })
     );
-    // Retrying the same bounded request must reach the same recorder refusal,
+    // Retrying the same bounded request must reach the same refusal,
     // not discover a silently consumed residual or a changed planner frontier.
     assert_eq!(
         owner.refine_hosted_sidecar(&mut sidecar, &completed),
-        Err(Error::Limit)
+        Ok(SidecarRefinementOutcome::BudgetExhausted {
+            members: vec!["reviewer".into()]
+        })
     );
     assert_eq!(owner.captured_input_bytes(), spent);
     assert_eq!(sidecar.input_revision(), 1);
@@ -428,6 +432,19 @@ fn failed_original_input_capacity_admission_cannot_advance_the_refinement_handle
     assert_eq!(
         owner.current_hosted_sidecar(&sidecar).unwrap(),
         before.input()
+    );
+    // The undecided round itself still ends, and it permits nothing.
+    let receipt = owner
+        .apply_review(completed, Some(before.input()), &snapshot())
+        .unwrap();
+    assert_eq!(
+        receipt.policy.control.decision.consequence,
+        Consequence::HoldEffect
+    );
+    assert!(
+        owner
+            .authorize(1, Some(before.input()), &snapshot())
+            .is_err()
     );
     assert_eq!(endpoint.execution_count(), 0);
 }

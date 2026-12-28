@@ -647,7 +647,7 @@ fn predictive_and_topology_modes_cannot_downgrade_an_original_stream_reset() {
         let error =
             reset::command(&arguments, None, || ElapsedTick(1000), &mut Vec::new()).unwrap_err();
         assert!(
-            error.contains("requires the plain owned prompt-audit reset recipe"),
+            error.contains("requires the owned prompt-audit reset recipe"),
             "{error}"
         );
         assert_eq!(disk(&case), before);
@@ -835,7 +835,7 @@ fn an_authenticated_stop_interrupts_the_pending_reset_before_any_completion() {
     use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::{
         PeerCredentials, PeerPolicy, VerifiedReviewerSocket, control::StopClientProgress,
     };
-    use std::{os::unix::net::UnixStream, thread};
+    use std::thread;
 
     let root = Root::new();
     let case = prepared(&root, false, false);
@@ -843,7 +843,7 @@ fn an_authenticated_stop_interrupts_the_pending_reset_before_any_completion() {
     let peers = fixture::peers(&root, &case.config);
     let operation = case.request.intent.control().operation;
     let mut control = Control::new(&case.config, operation, Some(&peers)).unwrap();
-    let stream = UnixStream::connect(socket_path(&peers, operation)).unwrap();
+    let stream = crate::test_directory::connect(socket_path(&peers, operation));
     let expected = peers.expected;
     let client = thread::spawn(move || {
         let credentials = PeerCredentials::observe(&stream).unwrap();

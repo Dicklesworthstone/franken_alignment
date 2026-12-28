@@ -152,8 +152,8 @@ fn resident_native_operator_checks_every_future_endpoint_and_scope_before_recipe
             }
             5 => {
                 let real = root.0.join("real");
-                std::fs::create_dir(&real).unwrap();
-                std::fs::create_dir(real.join("peers")).unwrap();
+                crate::test_directory::private(&real);
+                crate::test_directory::private(&real.join("peers"));
                 std::os::unix::fs::symlink(&real, root.0.join("alias")).unwrap();
                 entries[2].actor.socket = real.join("peers/later.sock");
                 root.0.join("alias/peers/later.sock")

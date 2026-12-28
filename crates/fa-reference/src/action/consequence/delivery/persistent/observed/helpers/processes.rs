@@ -265,6 +265,13 @@ impl FileHelperProcesses {
     pub fn is_closed(&self) -> bool {
         self.pool.is_closed()
     }
+    pub(in super::super) fn observe(
+        &mut self,
+        host: &mut FileOversight,
+        now: ElapsedTick,
+    ) -> Result<(), JournalError> {
+        self.pool.observe(host, now)
+    }
 
     /// Exit status alone does not fail or complete a helper slot: buffered
     /// commitment/reveal bytes must still pass the original socket decoder.

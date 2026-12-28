@@ -16,7 +16,18 @@ fn install(
         .iter()
         .map(|path| fs::read_to_string(path).unwrap())
         .collect::<Vec<_>>();
-    let producer = witnesses::provision(root, config, &paths[0], fallback, false);
+    // The evaluator dates its labels with the real clock, so the whole run is on
+    // it. This feed speaks once, and must stay fresh for both services of a test.
+    let now = crate::workflow::clock();
+    let producer = witnesses::provision_at(root, config, &paths[0], fallback, false, now);
+    let profile = root.0.join("publication.json");
+    let text = fs::read_to_string(&profile).unwrap();
+    assert_eq!(text.matches(r#""max_age_ms":5000"#).count(), 1);
+    fs::write(
+        &profile,
+        text.replace(r#""max_age_ms":5000"#, r#""max_age_ms":180000"#),
+    )
+    .unwrap();
     for (index, (path, entry)) in paths.iter().zip(entries).enumerate() {
         if index != 0 {
             fs::write(path, witnesses::envelope(root, &original[index])).unwrap();
@@ -96,14 +107,19 @@ fn run_publication(fallback: bool, phantom: bool, prediction: Option<bool>) {
                         &[0, 2, 4, 99]
                     };
                     producer
-                        .publish(1, witnesses::structured(scope, 2, keys), ElapsedTick(1001))
+                        .publish(
+                            1,
+                            witnesses::structured(scope, 2, keys),
+                            crate::workflow::clock(),
+                        )
                         .unwrap();
                     dispatched = Some(before);
                 }
             }
-            ElapsedTick(if dispatched.is_some() { 1001 } else { 1000 })
+            crate::workflow::clock()
         })
         .unwrap();
+    eprintln!("the service ended with {:?}", result.failure);
     fs::write(root.0.join("service.finished"), b"original owner retired").unwrap();
     child.finish();
     assert!(original_socket.is_some());
@@ -253,9 +269,10 @@ fn evaluated_full_publication_recovery_pins_every_contract_before_fence_then_fin
                     None,
                 ],
             );
-            ElapsedTick(1000)
+            crate::workflow::clock()
         })
         .unwrap();
+    eprintln!("the service ended with {:?}", result.failure);
     fs::write(root.0.join("service.finished"), b"prefix retained").unwrap();
     prefix_child.finish();
     assert!(result.failure.is_none(), "{:?}", result.failure);
@@ -272,7 +289,7 @@ fn evaluated_full_publication_recovery_pins_every_contract_before_fence_then_fin
             &read_json(&root.0.join("case-messages.json")),
             &["knowledge", "value", "round"]
         ),
-        23
+        native::deciding_round(2)
     );
     assert!(!root.0.join("receipt-first.json").exists());
     assert!(!root.0.join("receipt-final.json").exists());
@@ -304,7 +321,7 @@ fn evaluated_full_publication_recovery_pins_every_contract_before_fence_then_fin
     let cases = [
         original_profile.replace("\"source\":41", "\"source\":42"),
         original_profile.replace("\"after\":0", "\"after\":1"),
-        original_profile.replace("\"max_age_ms\":5000", "\"max_age_ms\":5001"),
+        original_profile.replace("\"max_age_ms\":180000", "\"max_age_ms\":180001"),
         original_profile.replace("\"steps\":10000", "\"steps\":9999"),
         original_profile
             .replace("fa.supervised-witnesses/5", "fa.supervised-witnesses/3")
@@ -315,7 +332,7 @@ fn evaluated_full_publication_recovery_pins_every_contract_before_fence_then_fin
         fs::write(root.0.join("publication.json"), changed).unwrap();
         let candidate = recipe::load(&paths[2], &reader.config, false).unwrap();
         assert_ne!(candidate.generation, reader.loaded.generation);
-        let error = resident::command_with_clock(&args, None, || ElapsedTick(1000)).unwrap_err();
+        let error = resident::command_with_clock(&args, None, crate::workflow::clock).unwrap_err();
         assert!(
             error.contains("Binding"),
             "changed original publication contract: {error}"
@@ -338,7 +355,7 @@ fn evaluated_full_publication_recovery_pins_every_contract_before_fence_then_fin
             .required_publication_validation()
             .is_none()
     );
-    let error = resident::command_with_clock(&args, None, || ElapsedTick(1000)).unwrap_err();
+    let error = resident::command_with_clock(&args, None, crate::workflow::clock).unwrap_err();
     assert!(
         error.contains("Binding"),
         "omitted original publication contract: {error}"
@@ -348,12 +365,13 @@ fn evaluated_full_publication_recovery_pins_every_contract_before_fence_then_fin
     let mut actor = None;
     let mut human = None;
     let mut signalled = false;
+    let due = plus(crate::workflow::clock(), 55_000).unwrap();
     let outcome = resident::command_with_clock(&args, None, || {
         if actor.is_none() && finish.actor.socket.exists() {
             actor = Some(peers::actor(
                 finish.actor.clone(),
                 LearnedTextRelease::Finish,
-                ElapsedTick(50_000),
+                due,
                 peers::Behavior::Observe,
             ));
         }
@@ -370,8 +388,9 @@ fn evaluated_full_publication_recovery_pins_every_contract_before_fence_then_fin
             assert_eq!(reader.snapshot().executions, before.executions);
             human = Some(peers::human(reviewer.clone(), 3, ReviewDecision::Approve));
         }
-        ElapsedTick(1000)
+        crate::workflow::clock()
     });
+    eprintln!("the service ended with {outcome:?}");
     fs::write(
         root.0.join("service.finished"),
         b"exact recovered owner retired",
@@ -407,7 +426,7 @@ fn evaluated_full_publication_recovery_pins_every_contract_before_fence_then_fin
             &read_json(&root.0.join("case-final.json")),
             &["knowledge", "value", "round"]
         ),
-        33
+        native::deciding_round(3)
     );
     let expected = selection
         .recovery_requirements(&reader.config, &reader.loaded)

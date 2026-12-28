@@ -58,7 +58,7 @@ fn recipe(owned: bool, crossing: bool, predictions: usize) -> FileLearnedConfig 
     .unwrap()
     .with_stream_messages(ordinary::stream())
     .unwrap();
-    let base = ordinary::recipe();
+    let base = ordinary::recipe(ordinary::LEASE);
     let pinned = if owned {
         base.with_required_owned_pre_output_forecast(
             FileLearnedConsistencyConfig::new(

@@ -2,6 +2,7 @@
 //! Cache/sampler semantics remain a trusted host profile, not inferred from bytes.
 pub(super) mod codec;
 
+use super::super::FileRewind;
 use super::{Event, FileOversight, JournalError, Transition};
 use crate::Error;
 use crate::action::ResolvedTarget;
@@ -99,6 +100,8 @@ impl FileResetRequest {
 pub(super) struct CapturedCheckpoint {
     pub(super) info: FileCheckpointInfo,
     pub(super) native: CheckpointHandle,
+    /// How much had been carried out when this state was captured.
+    pub(super) executions: u64,
 }
 /// Request deduplication and original handles only. No rights, balances, verdict
 /// reducer, current actor copy or caller-asserted restoration lives in this map.
@@ -107,6 +110,9 @@ pub(super) struct ContainmentHistory {
     pub(super) updates: BTreeMap<u64, (FileStateUpdate, FileStateReceipt)>,
     pub(super) checkpoints: BTreeMap<u64, CapturedCheckpoint>,
     pub(super) resets: BTreeMap<u64, (u64, FileResetRequest, ResetReceipt)>,
+    pub(super) rewinds: Vec<FileRewind>,
+    /// By request, the approved attempt that was taken back without a cause.
+    pub(super) withdrawn: BTreeMap<u64, u64>,
     pub(super) update_bytes: usize,
 }
 
@@ -203,6 +209,31 @@ impl FileOversight {
         checkpoint: &FileCheckpoint,
         request: FileResetRequest,
     ) -> Result<ResetReceipt, JournalError> {
+        self.put_actor_back(revision, checkpoint, request, true)
+    }
+
+    /// Take back a request that the judges have approved, before anything was
+    /// sent on it, and put the actor back exactly as after a refusal. So an actor
+    /// that notices it was put back has not learned that it was caught.
+    ///
+    /// `operation` is the number of that request. This counts no incident. For a
+    /// request that was refused, is undecided or was sent, it is `WrongState`.
+    pub fn withdraw_and_reset_actor(
+        &mut self,
+        revision: u64,
+        checkpoint: &FileCheckpoint,
+        request: FileResetRequest,
+    ) -> Result<ResetReceipt, JournalError> {
+        self.put_actor_back(revision, checkpoint, request, false)
+    }
+
+    fn put_actor_back(
+        &mut self,
+        revision: u64,
+        checkpoint: &FileCheckpoint,
+        request: FileResetRequest,
+        incident: bool,
+    ) -> Result<ResetReceipt, JournalError> {
         if self.fault.is_some() {
             return Err(JournalError::Unavailable);
         }
@@ -212,13 +243,20 @@ impl FileOversight {
         if let Some((id, previous, receipt)) =
             self.machine.containment.resets.get(&request.operation)
         {
-            return if *id == checkpoint.id() && previous == &request {
+            let withdrawn = &self.machine.containment.withdrawn;
+            let same_kind = withdrawn.contains_key(&request.operation) != incident;
+            return if *id == checkpoint.id() && previous == &request && same_kind {
                 Ok(receipt.clone())
             } else {
                 Err(Error::Binding.into())
             };
         }
-        match self.transact(revision, Event::ActorReset(checkpoint.id(), request))? {
+        let event = if incident {
+            Event::ActorReset(checkpoint.id(), request)
+        } else {
+            Event::ActorWithdraw(checkpoint.id(), request)
+        };
+        match self.transact(revision, event)? {
             Transition::ActorReset(receipt) => Ok(receipt),
             _ => unreachable!("original containment reset"),
         }

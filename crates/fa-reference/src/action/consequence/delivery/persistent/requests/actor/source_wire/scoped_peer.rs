@@ -5,6 +5,7 @@ use super::{
     FileActorPeerDriveError, FileActorSupervisor, FileOversight, FileSupervisedDriver,
     JournalError, PeerSession, Port,
 };
+use crate::action::consequence::delivery::persistent::observed::driver::topology::Renewal;
 
 impl FileActorSupervisor<FileOversight> {
     /// Admit only the independently selected request. Foreign Submit keys refuse
@@ -16,8 +17,27 @@ impl FileActorSupervisor<FileOversight> {
         session: &mut PeerSession<Port>,
         request: u64,
         source: &mut S,
+        clock: F,
+        budget: DriveBudget,
+    ) -> Result<FileActorPeerDrive, FileActorPeerDriveError>
+    where
+        S: EvidenceFile + ?Sized,
+        F: FnMut() -> ElapsedTick,
+    {
+        let renewal = &mut Renewal::none();
+        self.drive_peer_request_renewing(session, request, source, clock, budget, renewal)
+    }
+
+    /// The same intake for a driver whose required topology must be certified
+    /// again before new work.
+    fn drive_peer_request_renewing<S, F>(
+        &mut self,
+        session: &mut PeerSession<Port>,
+        request: u64,
+        source: &mut S,
         mut clock: F,
         budget: DriveBudget,
+        renewal: &mut Renewal<'_>,
     ) -> Result<FileActorPeerDrive, FileActorPeerDriveError>
     where
         S: EvidenceFile + ?Sized,
@@ -29,6 +49,7 @@ impl FileActorSupervisor<FileOversight> {
             if selected != request {
                 return Err(ActorError::Withheld);
             }
+            renewal.before_submission(self, selected)?;
             let mut intake = None;
             let result = self.prepare_wire_submission(selected, source, &mut clock, &mut intake);
             if let Some(report) = intake {
@@ -87,11 +108,9 @@ impl FileSupervisedDriver {
         S: EvidenceFile + ?Sized,
         F: FnMut() -> ElapsedTick,
     {
-        let result = self
-            .supervisor_mut()
-            .drive_peer_request_from_file(session, request, source, clock, budget);
-        self.reap_helpers();
-        result
+        self.drive_intake(|supervisor, renewal| {
+            supervisor.drive_peer_request_renewing(session, request, source, clock, budget, renewal)
+        })
     }
 
     pub fn drive_peer_request_observe(

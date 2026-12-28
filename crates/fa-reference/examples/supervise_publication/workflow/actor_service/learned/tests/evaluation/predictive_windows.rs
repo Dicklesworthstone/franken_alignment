@@ -303,6 +303,7 @@ fn run(owned: bool, approve: bool) {
     .unwrap();
     fs::write(root.0.join("service.finished"), b"original service ended").unwrap();
     observer.join().unwrap();
+    eprintln!("the service ended with {:?}", cycle.failure);
     child.finish();
     assert!(cycle.failure.is_none(), "{:?}", cycle.failure);
     let response = submitted.unwrap().join().unwrap();

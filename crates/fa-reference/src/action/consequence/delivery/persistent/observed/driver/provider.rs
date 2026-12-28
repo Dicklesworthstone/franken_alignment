@@ -19,6 +19,19 @@ pub(super) trait EvidenceProvider {
     where
         F: FnMut() -> ElapsedTick;
 
+    /// Whether the evidence, read now, is what the journal already holds. A look at
+    /// helpers that are still thinking then has nothing to record. The default never
+    /// says so, and every look goes through `capture`. The owner took `now` from its
+    /// clock just before.
+    fn unchanged(
+        &mut self,
+        _host: &mut FileOversight,
+        _action: &FrozenAction,
+        _now: ElapsedTick,
+    ) -> bool {
+        false
+    }
+
     /// Only the original first-publication path calls this, after its exact
     /// endpoint/expiry preflight. Ordinary review and dispatch retain capture's
     /// ordering. An adapter may finish publication-specific observations AFTER
@@ -53,6 +66,19 @@ where
         // Do not add clock calls or mutate a source for the legacy callback API.
         Ok(self.0(action, &host.profile.committee))
     }
+}
+
+/// Give each judge its list of earlier requests, if this history has one.
+pub(super) fn with_earlier(
+    host: &FileOversight,
+    attempt: u64,
+    mut evidence: DriverEvidence,
+) -> Result<DriverEvidence, Error> {
+    evidence.inputs = evidence
+        .inputs
+        .map(|inputs| host.machine.with_earlier(attempt, inputs))
+        .transpose()?;
+    Ok(evidence)
 }
 
 pub(super) fn validate(

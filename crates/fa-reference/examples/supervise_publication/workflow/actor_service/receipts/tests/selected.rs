@@ -40,7 +40,7 @@ impl<'a> PeerScript<'a> {
         );
         if self.active.is_none() {
             let socket = self.stream.take().unwrap_or_else(|| {
-                let socket = UnixStream::connect(&self.actor.socket).unwrap();
+                let socket = crate::test_directory::connect(&self.actor.socket);
                 self.actor.supervisor.verify(&socket).unwrap();
                 socket.set_nonblocking(true).unwrap();
                 socket
@@ -85,6 +85,8 @@ fn submit(request: u64, proposal: &ActorProposal) -> Command {
 fn retain_refusal(host: &mut FileOversight, key: u64, payload: &[u8]) -> ActorProposal {
     let mut original = proposal(host);
     original.payload = payload.to_vec();
+    // Enough units for the text, so that only the stale epoch is refused.
+    original.units = 32;
     original.expected_policy_epoch = 99;
     let spec = ActionSpec {
         version: 1,
@@ -151,8 +153,7 @@ fn one_selected_peer_recovers_multiple_liabilities_and_retains_tickets_across_re
         ];
         let mut script = PeerScript::new(&actor, commands, Some(7));
         let done = Cell::new(false);
-        let socket = BoundSocket::bind(&actor.socket, None).unwrap();
-        actor.secure_socket().unwrap();
+        let socket = actor.bind().unwrap();
         let report = serve_owner_selected(
             host,
             &actor,
@@ -241,8 +242,7 @@ fn switching_selected_keys_cannot_renew_the_connection_allowance_or_service_wind
         );
         let done = Cell::new(false);
         let tick = Cell::new(0);
-        let socket = BoundSocket::bind(&actor.socket, None).unwrap();
-        actor.secure_socket().unwrap();
+        let socket = actor.bind().unwrap();
         let result = serve_owner_selected(
             host,
             &actor,

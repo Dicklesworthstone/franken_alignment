@@ -1,4 +1,5 @@
 //! Finish and optionally refine the same original congress in one journal cut.
+use super::super::super::super::refinement::leaves_journal_room;
 use super::{
     DecoderEvent, Event, FileLearnedSidecar, FileOversight, JournalError, LearnedEvent, Machine,
     SidecarEvent, Transition, journal,
@@ -84,18 +85,45 @@ impl FileOversight {
             return Err(Error::Limit.into());
         }
         self.events.try_reserve(1).map_err(|_| Error::Limit)?;
-        let mut candidate = Machine::replay(&self.profile, &self.events)?;
-        let (event, result) = candidate.prepare_learned_sidecar_finish(
-            sidecar.attempt,
-            sidecar.actor_revision,
-            sidecar.input_revision,
-            round,
-            allow_refinement,
-            snapshot,
-        )?;
-        let event = Event::Decoder(DecoderEvent::Learned(LearnedEvent::Sidecar(event)));
-        let bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
+        let prepare = |allow_refinement, snapshot| {
+            let mut candidate = Machine::replay(&self.profile, &self.events)?;
+            let (event, result) = candidate.prepare_learned_sidecar_finish(
+                sidecar.attempt,
+                sidecar.actor_revision,
+                sidecar.input_revision,
+                round,
+                allow_refinement,
+                snapshot,
+            )?;
+            let event = Event::Decoder(DecoderEvent::Learned(LearnedEvent::Sidecar(event)));
+            let bytes = journal::encode_next(
+                &self.profile,
+                self.store.identity(),
+                &self.events,
+                &event,
+                &self.image,
+            )?;
+            Ok::<_, Error>((candidate, event, result, bytes))
+        };
+        let mut prepared = prepare(allow_refinement, snapshot.clone());
+        // Evidence for which the journal has no room is not bought. The round ends
+        // without it, instead of staying open with a request that can never be met.
+        let crowded = match &prepared {
+            Ok((candidate, _, FileLearnedSidecarFinish::Refined { .. }, bytes)) => {
+                candidate.broker.refinement_allowance().is_some()
+                    && !leaves_journal_room(
+                        self.profile.delivery.limits,
+                        self.events.len() + 1,
+                        bytes.len(),
+                    )
+            }
+            Err(Error::Limit) => allow_refinement,
+            _ => false,
+        };
+        if crowded {
+            prepared = prepare(false, snapshot);
+        }
+        let (candidate, event, result, bytes) = prepared?;
         let result = self.persist_candidate(
             event,
             bytes,

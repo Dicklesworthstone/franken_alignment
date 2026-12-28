@@ -43,7 +43,7 @@ fn operator_profile(root: &Root, actor: &Profile, numerical: bool) -> PathBuf {
 
 fn next(selected: &operator::Selection) -> Json {
     wait_for(&selected.settings.socket);
-    let mut socket = UnixStream::connect(&selected.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&selected.settings.socket);
     selected.settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))
@@ -208,6 +208,7 @@ fn run_joint_service(predictor: Option<bool>) {
         )
         .unwrap();
         fs::write(root.0.join("service.finished"), b"original service ended").unwrap();
+        eprintln!("the service ended with {:?}", cycle.failure);
         child.finish();
         let plan = observer.join().unwrap();
         assert!(cycle.failure.is_none(), "{:?}", cycle.failure);

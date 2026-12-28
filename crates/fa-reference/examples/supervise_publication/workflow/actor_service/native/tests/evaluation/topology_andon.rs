@@ -611,7 +611,12 @@ fn run(behavior: Behavior) {
         })
         .unwrap_or(0);
     let executed = behavior == Behavior::Approve;
-    result.unwrap();
+    if behavior == Behavior::ChangeTopology {
+        let error = result.unwrap_err();
+        assert!(error.contains("the last wiring check failed"), "{error}");
+    } else {
+        result.unwrap();
+    }
     let expected_outcome = match behavior {
         Behavior::Approve => ActorOutcome::Executed,
         Behavior::ChangeTopology => ActorOutcome::ConfirmedNotExecuted,

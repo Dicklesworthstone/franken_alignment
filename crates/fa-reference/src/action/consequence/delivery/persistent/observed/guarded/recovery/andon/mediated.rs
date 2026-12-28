@@ -217,33 +217,15 @@ impl FileMediatedAndonRecovery {
         self,
         operation: u64,
     ) -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError>{
-        use crate::action::consequence::delivery::persistent::observed::{
-            BaseEvent, Event,
-            reviewer::{client::ReviewerExpectation, peer::control::FileRecoveryStop},
-        };
         let Self {
             inner,
             expected,
             topology,
             protocol,
         } = self;
-        let request = inner
-            .stop_request_checked(operation, |run| check(run, &expected, &topology, &protocol))?;
-        if !inner
-            .events
-            .iter()
-            .any(|event| matches!(event, Event::Core(BaseEvent::ReserveRecovery(_))))
-        {
-            return Err(Error::Incomplete.into());
-        }
-        let audience = ReviewerExpectation {
-            reviewer: inner.profile.human.reviewer_id,
-            scope: inner.profile.delivery.scope,
-            clock_domain: inner.profile.delivery.clock_domain,
-        };
-        let recovery =
-            inner.into_terminal_checked(|run| check(run, &expected, &topology, &protocol))?;
-        Ok(FileRecoveryStop::from_verified(recovery, audience, request))
+        inner.into_recovery_stop_checked(operation, |run| {
+            check(run, &expected, &topology, &protocol)
+        })
     }
 }
 

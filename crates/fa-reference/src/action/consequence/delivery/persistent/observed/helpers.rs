@@ -9,7 +9,7 @@ pub mod processes;
 mod tests;
 use super::{Event, FileOversight, JournalError, ObservedReceipt, Transition};
 use crate::action::consequence::oversight::helper_workers::coordinator::{
-    AdvanceError, Coordinator, Session,
+    AdvanceError, Coordinator, Session, Waiting,
 };
 use crate::action::consequence::oversight::helper_workers::io::{
     HelperConnection, HelperPump, WorkerIoError,
@@ -205,9 +205,7 @@ impl FileHelperPool {
         self.coordinator.statuses()
     }
     pub fn ready_to_finish(&self) -> bool {
-        !self.closed
-            && (self.coordinator.elapsed() >= self.window.reveal_by
-                || self.statuses().values().all(|status| status.revealed))
+        !self.closed && self.coordinator.settled()
     }
     pub fn next_deadline(&self) -> Option<ElapsedTick> {
         if self.closed || self.ready_to_finish() {
@@ -237,6 +235,26 @@ impl FileHelperPool {
         self.connections.clear();
     }
 
+    /// The owner looked at its clock before this poll, without any helper I/O. It
+    /// is recorded under the same rule as the readings of the poll itself, and
+    /// the poll may not go back behind it.
+    pub(super) fn observe(
+        &mut self,
+        host: &mut FileOversight,
+        now: ElapsedTick,
+    ) -> Result<(), JournalError> {
+        self.bind(host)?;
+        let recorded = host.inspect().control.ledger.elapsed;
+        let keep_quiet = host.clock_ready()
+            && recorded.is_some_and(|recorded| {
+                recorded <= now && !self.coordinator.waiting().must_record(recorded, now)
+            });
+        if !keep_quiet {
+            record_exactly(host, now)?;
+        }
+        self.coordinator.keep(now).map_err(Into::into)
+    }
+
     pub fn pump(
         &mut self,
         host: &mut FileOversight,
@@ -249,6 +267,13 @@ impl FileHelperPool {
     /// receipt time before and after each step; accepted phases are durable
     /// before another helper can receive a reveal request. Equal observations
     /// reuse the same clock event, not a new vote or an extended deadline.
+    ///
+    /// A poll in which nothing happens usually writes nothing. The exact time is
+    /// in the journal before every accepted commitment, opening and verdict, when
+    /// a deadline has passed, and when the round is ready to finish. In between,
+    /// a long round records at most a fixed number of readings, however often it
+    /// is polled, so that a slow helper cannot use up the journal by thinking.
+    /// Readings that were not written down still may not run backwards.
     ///
     /// An unwinding clock callback closes this pool and returns Unavailable,
     /// retaining all I/O already performed in this pass. It cannot supply a
@@ -289,6 +314,7 @@ impl FileHelperPool {
                 attempt: self.attempt,
                 round: self.round,
                 inputs: &self.inputs,
+                waiting: Some(self.coordinator.waiting()),
             };
             self.coordinator
                 .advance(&mut session, observe_clock()?)
@@ -304,6 +330,10 @@ impl FileHelperPool {
                 self.coordinator
                     .advance(&mut session, observe_clock()?)
                     .map_err(journal_error)?;
+            }
+            // The evidence for the verdict is read next, at the recorded time.
+            if self.coordinator.settled() {
+                session.record(self.coordinator.elapsed())?;
             }
             Ok::<(), JournalError>(())
         })();
@@ -344,6 +374,7 @@ impl FileHelperPool {
             attempt: self.attempt,
             round: self.round,
             inputs: &self.inputs,
+            waiting: None,
         };
         if let Err(error) = self
             .coordinator
@@ -378,6 +409,20 @@ struct DurableSession<'a> {
     attempt: u64,
     round: u64,
     inputs: &'a CommitteeInput,
+    /// How often a round that only waits writes its clock down. `None` records
+    /// every distinct reading.
+    waiting: Option<Waiting>,
+}
+impl DurableSession<'_> {
+    fn record(&mut self, now: ElapsedTick) -> Result<(), JournalError> {
+        record_exactly(self.host, now)
+    }
+}
+fn record_exactly(host: &mut FileOversight, now: ElapsedTick) -> Result<(), JournalError> {
+    if !host.clock_ready() || host.inspect().control.ledger.elapsed != Some(now) {
+        host.observe_time(host.revision(), now)?;
+    }
+    Ok(())
 }
 impl Session for DurableSession<'_> {
     type Failure = JournalError;
@@ -413,8 +458,11 @@ impl Session for DurableSession<'_> {
         if now < previous {
             return Err(Error::Stale.into());
         }
-        if now != previous {
-            self.host.observe_time(self.host.revision(), now)?;
+        if self
+            .waiting
+            .is_none_or(|waiting| waiting.must_record(previous, now))
+        {
+            self.record(now)?;
         }
         Ok(())
     }
@@ -422,14 +470,16 @@ impl Session for DurableSession<'_> {
         &mut self,
         member: &str,
         digest: Digest,
-        _now: ElapsedTick,
+        now: ElapsedTick,
     ) -> Result<(), AdvanceError<JournalError>> {
+        self.record(now).map_err(AdvanceError::Backend)?;
         member_result(self.host.transact(
             self.host.revision(),
             Event::Commit(self.round, member.to_owned(), digest),
         ))
     }
-    fn open(&mut self, _now: ElapsedTick) -> Result<(), AdvanceError<JournalError>> {
+    fn open(&mut self, now: ElapsedTick) -> Result<(), AdvanceError<JournalError>> {
+        self.record(now).map_err(AdvanceError::Backend)?;
         member_result(
             self.host
                 .transact(self.host.revision(), Event::OpenReveals(self.round)),
@@ -440,8 +490,9 @@ impl Session for DurableSession<'_> {
         member: &str,
         verdict: Verdict,
         salt: &[u8],
-        _now: ElapsedTick,
+        now: ElapsedTick,
     ) -> Result<(), AdvanceError<JournalError>> {
+        self.record(now).map_err(AdvanceError::Backend)?;
         member_result(self.host.transact(
             self.host.revision(),
             Event::Reveal(self.round, member.to_owned(), verdict, salt.to_vec()),

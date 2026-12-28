@@ -282,6 +282,7 @@ fn seed_retaining(root: &Directory, extra: u64, retain_source: bool) -> Vec<u8> 
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     };
     let (mut host, roles) = FileOversight::create_mediated_guarded_reserved(
         &config.store,

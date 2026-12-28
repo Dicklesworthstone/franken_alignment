@@ -1,7 +1,7 @@
 //! Reuse real sockets, file evidence and the original locked journal fixture.
 use super::*;
 
-fn exchange(
+pub(super) fn exchange(
     f: &mut Fixture,
     command: Command,
     current: u64,
@@ -52,7 +52,7 @@ fn exchange(
         }
     }
 }
-fn cancelled(f: &mut Fixture, request: u64, completed: &[u64], calls: &Cell<usize>) {
+pub(super) fn cancelled(f: &mut Fixture, request: u64, completed: &[u64], calls: &Cell<usize>) {
     let command = f.submit(request, b"same-owner");
     assert!(matches!(
         exchange(f, command, request, completed, true, calls).result,

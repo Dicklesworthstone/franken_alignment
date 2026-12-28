@@ -34,30 +34,10 @@ impl FileMediatedRecovery {
     pub fn into_recovery_stop(self, operation: u64)
         -> Result<crate::action::consequence::delivery::persistent::observed::reviewer::peer::control::FileRecoveryStop, JournalError>
 {
-        use crate::Error;
-        use crate::action::consequence::delivery::persistent::observed::{
-            BaseEvent, Event,
-            reviewer::{client::ReviewerExpectation, peer::control::FileRecoveryStop},
-        };
-        let request = self.stop_request(operation)?;
-        if !self
-            .inner
-            .events
-            .iter()
-            .any(|event| matches!(event, Event::Core(BaseEvent::ReserveRecovery(_))))
-        {
-            return Err(Error::Incomplete.into());
-        }
-        let audience = ReviewerExpectation {
-            reviewer: self.inner.profile.human.reviewer_id,
-            scope: self.inner.profile.delivery.scope,
-            clock_domain: self.inner.profile.delivery.clock_domain,
-        };
         let expected = self.expected;
-        let recovery = self.inner.into_terminal_checked(|run| {
+        self.inner.into_recovery_stop_checked(operation, |run| {
             check_machine(&run.profile, &run.machine, &run.events, &expected)
-        })?;
-        Ok(FileRecoveryStop::from_verified(recovery, audience, request))
+        })
     }
 
     /// Select one native stop only after the entire original history and ALL

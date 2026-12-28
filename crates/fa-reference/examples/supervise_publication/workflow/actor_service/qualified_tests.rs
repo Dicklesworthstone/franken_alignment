@@ -169,7 +169,9 @@ fn wait(path: &Path) {
 fn reviewer(profile: PeerProfile, request: u64) -> JoinHandle<ReviewPacket> {
     thread::spawn(move || {
         wait(&profile.socket(request));
-        let mut client = profile.connect_client(request).unwrap();
+        let mut client = profile
+            .connect_client_waiting(request, std::time::Duration::from_secs(10))
+            .unwrap();
         let started = Instant::now();
         let mut packet = None;
         loop {

@@ -6,9 +6,11 @@ use std::collections::BTreeSet;
 fn tail_selection(root: &Root, actor: &Profile) -> (PathBuf, live_operator::Selection) {
     let (path, _) = selection(root, actor);
     let original = fs::read_to_string(&path).unwrap();
+    // The configured journal holds at most 4096 events, so 64 pages of 64 always
+    // reach its end. The test reads it three times.
     let document = original.replacen('{',
-        "{\"journal_tail\":{\"queries\":32,\"events_per_page\":16,\"disclosure\":\"redacted_journal_events\"},", 1)
-        .replace("\"exchange_limit\":16", "\"exchange_limit\":64");
+        "{\"journal_tail\":{\"queries\":192,\"events_per_page\":64,\"disclosure\":\"redacted_journal_events\"},", 1)
+        .replace("\"exchange_limit\":16", "\"exchange_limit\":256");
     fs::write(&path, document).unwrap();
     let selected = live_operator::Selection::read(&path, GENERATION).unwrap();
     assert!(
@@ -41,7 +43,7 @@ fn tail(
         "--after-revision".into(),
         after.to_string(),
         "--max-pages".into(),
-        "16".into(),
+        "64".into(),
     ];
     let mut output = Vec::new();
     crate::command_with_output(args, &mut output).unwrap();
@@ -133,17 +135,21 @@ fn real_learned_history_is_read_before_admission_during_human_wait_and_after_exe
         wait_for(&selected.settings.socket);
         let (initial_revision, initial) = tail(&operator_path, &selected, 0);
         assert!(initial.contains("learned_enabled"));
-        assert!(!initial.contains("text_message"));
+        assert!(!initial.contains("submit_request"));
         release_actor.store(true, Ordering::Release);
         wait_for(&human_socket);
         let before = fs::read(&journal).unwrap();
         let (awaiting_revision, awaiting) = tail(&operator_path, &selected, initial_revision);
-        for kind in ["text_message", "finish_review", "request_human"] {
+        // The judges are native here, so their round closes as a sidecar.
+        for kind in ["submit_request", "begin_review", "learned_sidecar_finish"] {
             assert!(
                 awaiting.contains(kind),
                 "missing real learned event {kind}: {awaiting:?}"
             );
         }
+        // An open endpoint asks nobody yet. The request to a human is written
+        // only after a reviewer has connected and proved who they are.
+        assert!(!awaiting.contains("request_human"));
         // Generation precedes actor admission and may finish before the first
         // capture. Both original, gapless suffixes together must contain it.
         for kind in ["learned_step_begin", "learned_step"] {
@@ -175,6 +181,7 @@ fn real_learned_history_is_read_before_admission_during_human_wait_and_after_exe
             thread::sleep(Duration::from_millis(1));
         }
         let (_, terminal) = tail(&operator_path, &selected, awaiting_revision);
+        assert!(terminal.contains("request_human"));
         assert!(terminal.contains("human_decision"));
         assert!(terminal.contains("dispatch"));
         assert!(

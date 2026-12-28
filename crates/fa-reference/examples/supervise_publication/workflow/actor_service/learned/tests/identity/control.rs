@@ -179,7 +179,7 @@ fn authenticated_stop_after_one_identity_token_cancels_preparation_before_native
                 if calls == 7 {
                     // Connect synchronously at the first completed token, then
                     // let the independent client drive the actual native wire.
-                    let socket = UnixStream::connect(&path).unwrap();
+                    let socket = crate::test_directory::connect(&path);
                     client = Some(std::thread::spawn(move || {
                         let socket = VerifiedReviewerSocket::verify(socket, policy).unwrap();
                         let mut client = socket.into_stop_client(expected, 1).unwrap();

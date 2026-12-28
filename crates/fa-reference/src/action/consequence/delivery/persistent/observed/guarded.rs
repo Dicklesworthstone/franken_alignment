@@ -32,8 +32,10 @@ use crate::action::consequence::gate::containment::session::policy::Policy;
 use crate::action::consequence::mediation::AuthorityGraph;
 use crate::action::consequence::oversight::credibility::EvaluationProtocol;
 use crate::action::consequence::oversight::decoder_host::HostedStopPolicy;
+use crate::action::consequence::oversight::earlier::EarlierRule;
 use crate::action::consequence::oversight::identity::IdentityPolicy;
 use crate::action::consequence::oversight::policy_governance::MAX_POLICY_CAMPAIGNS;
+use crate::action::consequence::oversight::refinement::RunRefinements;
 use crate::action::consequence::policy_campaign::ReplayLimits;
 use std::path::Path;
 use std::rc::Rc;
@@ -64,6 +66,17 @@ pub struct FileGuardSet {
     pub identity: Option<FileIdentityRequirement>,
     pub campaigns: Option<FileCampaignRequirement>,
     pub credential: Option<FileCredentialPolicy>,
+    pub judges: FileJudgeRules,
+}
+
+/// Rules for the judges that a whole history is created with. The default is
+/// that there are none, and like every None above it demands their absence.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FileJudgeRules {
+    /// Which earlier requests every judge is shown.
+    pub memory: Option<EarlierRule>,
+    /// How much more evidence the judges of the whole run may ask for.
+    pub refinements: Option<RunRefinements>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,6 +122,9 @@ pub struct FileOversightRoles {
 impl FileGuardSet {
     fn validate(&self) -> Result<(), Error> {
         if self.decoder_stop.is_some() && self.decoder.is_none() {
+            return Err(Error::InvalidInput);
+        }
+        if self.judges.memory.is_some() && self.source.is_none() {
             return Err(Error::InvalidInput);
         }
         if let Some(credential) = &self.credential {
@@ -203,6 +219,8 @@ impl FileGuardSet {
         // of a new evaluator contract. The explicit evaluated profile pins it.
         if machine.credibility_contract() != evaluation
             || machine.consistency.as_deref() != prediction
+            || machine.judge_memory() != self.judges.memory
+            || machine.broker.refinement_allowance() != self.judges.refinements
         {
             return Err(Error::Binding);
         }

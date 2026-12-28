@@ -432,7 +432,7 @@ fn exchange(
             let cut = clock_calls;
             clock_calls += 1;
             if cut == connect_at {
-                let stream = UnixStream::connect(&socket).unwrap();
+                let stream = crate::test_directory::connect(&socket);
                 client = Some(stop_client(stream, &peers, case.loaded.request, lose_reply));
             }
             clock(cut, shared.recovery_application().as_ref())
@@ -590,7 +590,7 @@ fn no_peer_and_one_rejected_peer_keep_the_original_single_fence_and_separate_rol
                 let mut control =
                     Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
                 let mut client = rejected.then(|| {
-                    UnixStream::connect(socket_path(&peers, case.loaded.request)).unwrap()
+                    crate::test_directory::connect(socket_path(&peers, case.loaded.request))
                 });
                 let mut calls = 0;
                 let ((host, _human, forecast, _identity), source) =
@@ -800,7 +800,7 @@ fn continuation_entry_acknowledges_before_duplicate_request_or_missing_live_inpu
                 if calls == 2 {
                     // The actual continuation command has established its
                     // deadline and stop socket but has not replayed any event.
-                    let stream = UnixStream::connect(&socket).unwrap();
+                    let stream = crate::test_directory::connect(&socket);
                     client = Some(stop_client(stream, &peers, operation, false));
                 }
                 ElapsedTick(1000)

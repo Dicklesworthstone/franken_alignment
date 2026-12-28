@@ -362,7 +362,12 @@ fn run(
             Ending::ReviewerRefused => "\nHeld: you did not approve it, and nothing was published.",
         },
     )?;
-    write!(output, "The published text is now: ").map_err(debug)?;
+    let published = if ending == Ending::Published {
+        "The published text is now: "
+    } else {
+        "The published text is still: "
+    };
+    write!(output, "{published}").map_err(debug)?;
     console::escaped(output, &stored.payload).map_err(debug)?;
     say(
         output,
@@ -502,7 +507,7 @@ mod tests {
             let root = Root::new();
             let (ending, asked, printed) = demo(&root, text, ReviewDecision::Approve);
             assert_eq!((ending, asked), (Ending::HelpersHeld, 0), "{text}");
-            assert!(printed.contains("The published text is now: initial"));
+            assert!(printed.contains("The published text is still: initial"));
             let state = inspect(&root);
             assert!(state.contains("\"executions\":\"0\""), "{state}");
             assert!(state.contains("\"charged\":\"0\""));

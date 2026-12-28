@@ -49,10 +49,24 @@ impl FileGuardedRecovery {
     /// conversion nor the no-clock admission stop invents a replacement reserve.
     #[cfg(target_os = "linux")]
     pub fn into_recovery_stop(self, operation: u64) -> Result<FileRecoveryStop, JournalError> {
+        self.into_recovery_stop_checked(operation, |run| {
+            run.expected.check(&run.profile, &run.machine, &run.events)
+        })
+    }
+
+    // A store with an independent evaluator or a wiring contract can never match
+    // the ordinary requirements alone. Its sealed profile supplies its complete
+    // check here; otherwise every Stop during its recovery would be refused.
+    #[cfg(target_os = "linux")]
+    pub(super) fn into_recovery_stop_checked(
+        self,
+        operation: u64,
+        check: impl Fn(&Self) -> Result<(), Error>,
+    ) -> Result<FileRecoveryStop, JournalError> {
         use crate::action::consequence::delivery::persistent::observed::{
             BaseEvent, Event, reviewer::client::ReviewerExpectation,
         };
-        let request = self.stop_request(operation)?;
+        let request = self.stop_request_checked(operation, &check)?;
         if !self
             .events
             .iter()
@@ -65,9 +79,7 @@ impl FileGuardedRecovery {
             scope: self.profile.delivery.scope,
             clock_domain: self.profile.delivery.clock_domain,
         };
-        let recovery = self.into_terminal_checked(|run| {
-            run.expected.check(&run.profile, &run.machine, &run.events)
-        })?;
+        let recovery = self.into_terminal_checked(check)?;
         Ok(FileRecoveryStop::from_verified(recovery, audience, request))
     }
 

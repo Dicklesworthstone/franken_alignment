@@ -423,8 +423,8 @@ fn resident_native_disclosure_admission_protects_all_future_names_and_canonical_
     }
     let real = root.0.join("real");
     let alias = root.0.join("alias");
-    fs::create_dir(&real).unwrap();
-    fs::create_dir(real.join("peers")).unwrap();
+    crate::test_directory::private(&real);
+    crate::test_directory::private(&real.join("peers"));
     std::os::unix::fs::symlink(&real, &alias).unwrap();
     // The immediate listener directory remains a real protected directory;
     // only an ancestor aliases it, matching the original host contract.

@@ -194,16 +194,16 @@ fn issue_is_not_install_and_post_issue_admission_is_reconciled_not_hidden() {
     let report = fleet.report(10).unwrap();
     match &report.domains[&1].deliveries {
         FleetDeliveryKnowledge::Observed {
-            post_issue,
+            lease_admitted,
             unresolved,
             post_issue_admissions_complete,
             ..
         } => {
             assert!(*post_issue_admissions_complete);
-            assert_eq!(post_issue.len(), 1);
+            assert_eq!(lease_admitted.len(), 1);
             assert_eq!(unresolved.len(), 1);
-            assert!(post_issue[0].admitted_order > command.issued_order());
-            assert_eq!(post_issue[0].outcome, None);
+            assert!(lease_admitted[0].admitted_order > command.issued_order());
+            assert_eq!(lease_admitted[0].outcome, None);
         }
         _ => panic!("domain was observed"),
     }
@@ -219,14 +219,14 @@ fn issue_is_not_install_and_post_issue_admission_is_reconciled_not_hidden() {
         .unwrap();
     match &fleet.report(10).unwrap().domains[&1].deliveries {
         FleetDeliveryKnowledge::Observed {
-            post_issue,
+            lease_admitted,
             unresolved,
             ..
         } => {
             assert!(unresolved.is_empty());
-            assert_eq!(post_issue[0].state, ActionState::Confirmed);
+            assert_eq!(lease_admitted[0].state, ActionState::Confirmed);
             assert_eq!(
-                post_issue[0].outcome,
+                lease_admitted[0].outcome,
                 Some(EndpointOutcome::Executed {
                     resulting_version: 2
                 })
@@ -325,11 +325,11 @@ fn lost_ack_and_pre_stop_telemetry_never_imply_complete_propagation() {
     match &fleet.report(10).unwrap().domains[&1].deliveries {
         FleetDeliveryKnowledge::Observed {
             post_issue_admissions_complete,
-            post_issue,
+            lease_admitted,
             ..
         } => {
             assert!(*post_issue_admissions_complete);
-            assert!(post_issue.is_empty());
+            assert!(lease_admitted.is_empty());
         }
         _ => panic!("observed closed admission prefix"),
     }
@@ -381,6 +381,55 @@ fn lease_expiry_is_enforced_even_with_an_old_local_clock_and_no_ack() {
     assert_eq!(broker.inspect().ledger.reserved, 16); // Lease expiry is not a cancellation receipt.
     broker.cancel(1).unwrap();
     assert_eq!(broker.inspect().ledger.available, 100);
+    conserve(&broker);
+}
+
+#[test]
+fn a_dispatch_after_the_command_is_reported_as_admitted_by_the_lease() {
+    let mut fleet = fleet();
+    let (mut broker, _) = fixture(1, 1);
+    join(&mut broker, &mut fleet, 1, 10);
+    let (earlier, earlier_permit) = ready(&mut broker, 1, 1, 1);
+    broker
+        .dispatch(&earlier_permit, &earlier, &snapshot())
+        .unwrap();
+    let (later, later_permit) = ready(&mut broker, 1, 1, 2);
+    fleet
+        .issue_fence(10, fleet.revision(), FleetScope::All)
+        .unwrap();
+    // The command has not reached the domain, and its lease still holds.
+    broker.dispatch(&later_permit, &later, &snapshot()).unwrap();
+    for (now, expired) in [(9, false), (10, true)] {
+        fleet.observe_time(ElapsedTick(now)).unwrap();
+        fleet
+            .observe_domain(broker.fleet_observation().unwrap())
+            .unwrap();
+        let report = &fleet.report(10).unwrap().domains[&1];
+        assert_eq!(report.lease_until, ElapsedTick(10));
+        assert_eq!(
+            matches!(report.propagation, FencePropagation::LeaseExpired { .. }),
+            expired
+        );
+        let FleetDeliveryKnowledge::Observed {
+            lease_admitted,
+            unresolved,
+            post_issue_admissions_complete,
+            ..
+        } = &report.deliveries
+        else {
+            panic!("the domain was observed");
+        };
+        // Only the end of the lease shows that no further one can follow.
+        assert_eq!(*post_issue_admissions_complete, expired);
+        let attempts: Vec<_> = lease_admitted.iter().map(|sent| sent.attempt).collect();
+        assert_eq!(
+            attempts,
+            [2],
+            "the earlier one was not sent after the command"
+        );
+        assert!(lease_admitted[0].admitted_at < report.lease_until);
+        assert_eq!(unresolved.len(), 2);
+    }
     conserve(&broker);
 }
 

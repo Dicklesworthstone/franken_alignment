@@ -25,7 +25,10 @@ impl Session {
     ) -> Result<Self, String> {
         let path = peers.map_or_else(|| config.socket(request), |profile| profile.socket(request));
         let admission = Admission::new(peers)?;
-        let socket = BoundSocket::bind(&path, peers)?;
+        if let Some(profile) = peers {
+            profile.check_directory()?;
+        }
+        let socket = BoundSocket::bind(&path, peers.map(PeerProfile::owner))?;
         if peers.is_none() {
             eprintln!(
                 "Reviewer peer credentials are unchecked: legacy namespace-isolated transport"
@@ -71,6 +74,9 @@ impl Session {
         F: FnMut() -> ElapsedTick,
     {
         'offer: loop {
+            // An earlier connection of this session belonged to an offer that a
+            // restriction withdrew. It has been dropped by now.
+            self.admission.reopen();
             let stream = loop {
                 deadline.check(time())?;
                 if control.checkpoint(driver, reviewer, deadline, time)? {

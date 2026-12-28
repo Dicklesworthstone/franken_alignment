@@ -172,7 +172,9 @@ fn reviewing_action(
             assert!(started.elapsed() < Duration::from_secs(10));
             pause(1);
         }
-        let mut client = profile.connect_client(91).unwrap();
+        let mut client = profile
+            .connect_client_waiting(91, std::time::Duration::from_secs(10))
+            .unwrap();
         let mut action = None;
         loop {
             assert!(started.elapsed() < Duration::from_secs(12));

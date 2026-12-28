@@ -20,10 +20,19 @@ fn refused_before_reads(args: &[String]) {
         command_with_clock(args, None, || panic!("refused grammar acquired time")).unwrap_err(),
         expected,
     );
-    assert_eq!(
-        super::super::super::command(args, None).unwrap_err(),
-        expected
-    );
+    let refused = super::super::super::command(args, None).unwrap_err();
+    if args[0].ends_with("-learned-generated") {
+        // The learned services own their complete grammar and refuse there.
+        assert!(refused.starts_with("learned operator service requires paired"));
+    } else if args.iter().any(|arg| arg == "--native-text") {
+        // So does the service for the native text model, with or without Tower.
+        assert!(
+            refused.starts_with("native topology requires serve-create/open "),
+            "{refused}"
+        );
+    } else {
+        assert_eq!(refused, expected);
+    }
     let mut output = Vec::new();
     let root_error = crate::command_with_output(args.to_vec(), &mut output).unwrap_err();
     if matches!(
@@ -34,7 +43,7 @@ fn refused_before_reads(args: &[String]) {
         // Their closed arity rejects here without routing through Tower.
         assert!(root_error.starts_with("usage: supervise_publication"));
     } else {
-        assert_eq!(root_error, expected);
+        assert_eq!(root_error, refused);
     }
     assert!(output.is_empty());
 }

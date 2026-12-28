@@ -403,12 +403,7 @@ fn held_process_service_preserves_source_stop_and_original_deadline() {
             Some(&selected),
             || {
                 if peer.is_none() && profile.socket.exists() {
-                    peer = Some(actor(
-                        profile.clone(),
-                        LearnedTextRelease::Message,
-                        ElapsedTick(50_000),
-                        Behavior::Observe,
-                    ));
+                    peer = Some(actor_or_closed(profile.clone(), ElapsedTick(50_000)));
                 }
                 ElapsedTick(time.load(Ordering::SeqCst))
             },
@@ -422,12 +417,15 @@ fn held_process_service_preserves_source_stop_and_original_deadline() {
             result.failure
         );
         assert_eq!(result.cleanup_pending, 0);
+        let response = peer.unwrap().join().unwrap();
+        // Only the original deadline leaves the actor without a final answer.
+        assert!(mode == "deadline" || response.is_some(), "mode={mode}");
         assert!(!matches!(
-            peer.unwrap().join().unwrap().result,
-            Ok(Knowledge::Known {
+            response.map(|response| response.result),
+            Some(Ok(Knowledge::Known {
                 value: ActorOutcome::Executed,
                 ..
-            })
+            }))
         ));
         let held = FileOversight::read_review_replay_with_learned_generation(
             &config.store,

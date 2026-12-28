@@ -460,7 +460,7 @@ fn qualified_prepared_reset_still_needs_a_current_cut_and_independent_identity_m
                 0
             );
         }
-        stop(&mut live.driver, 1, &mut || ElapsedTick(1000)).unwrap();
+        crate::workflow::stop(&mut live.driver, 1, &mut || ElapsedTick(1000)).unwrap();
         close(live);
     }
 }

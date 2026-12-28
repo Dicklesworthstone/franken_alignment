@@ -319,7 +319,7 @@ impl Write for PartialDisclosure {
         let socket = self.socket.clone();
         let reviewer = self.reviewer.clone();
         self.stop = Some(thread::spawn(move || {
-            let mut unfinished = UnixStream::connect(socket).unwrap();
+            let mut unfinished = crate::test_directory::connect(socket);
             unfinished.write_all(b"{").unwrap();
             let receipt = stopping(reviewer).join().unwrap();
             drop(unfinished);

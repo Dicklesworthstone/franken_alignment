@@ -8,6 +8,7 @@ use fa_reference::action::consequence::activation::tensor::kv::{
         FitBudget, LearnedKvCodec, LearnedKvPolicy, replay::archive::MAX_FIT_ARCHIVE_BYTES,
     },
 };
+use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
 use fa_reference::action::consequence::oversight::{
     actor_peer::PeerCredentials,
     evidence_source::{EvidenceIdentity, EvidenceSnapshot, FileEvidenceSource},
@@ -45,6 +46,19 @@ impl Drop for Root {
         }
     }
 }
+/// How much of its two finite histories a run has used, for a failure message.
+pub(super) fn fullness(host: &FileOversight, config: &Config) -> String {
+    let source = host.file_source_status().map(|status| status.capture);
+    format!(
+        "journal {} of {} events; source {:?} of {} observations, fault {:?}",
+        host.revision(),
+        config.profile.delivery.limits.events,
+        source.as_ref().map(|capture| capture.retained_events),
+        config.source_policy.limits.events,
+        source.and_then(|capture| capture.fault),
+    )
+}
+
 pub(super) fn configured(root: &Root) -> Config {
     let mut config = Config::decode(include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -124,6 +138,11 @@ pub(super) fn peers(root: &Root, config: &Config) -> PeerProfile {
 }
 
 pub(super) fn write(root: &Root, spelling: &[u8]) -> PathBuf {
+    write_judges(root, spelling, spelling)
+}
+/// Two judges that both hold reach the configured suspension threshold and end
+/// the run. A test that needs a request to stay held lets only one of them hold.
+pub(super) fn write_judges(root: &Root, alpha: &[u8], beta: &[u8]) -> PathBuf {
     let model = models::actor(&root.0);
     // Constant V rows reconstruct exactly; the original rotating K rows remain compressed.
     let source = model
@@ -163,10 +182,18 @@ pub(super) fn write(root: &Root, spelling: &[u8]) -> PathBuf {
     )
     .unwrap();
     fs::write(root.0.join("learned-monitor.json"), monitoring(100.0)).unwrap();
-    let stop = models::native(&root.0, spelling);
-    let r = root.0.display();
-    let members = ["alpha", "beta"].into_iter().enumerate().map(|(index, name)| {
+    let first = (root.0.clone(), models::native(&root.0, alpha));
+    let second = if alpha == beta {
+        first.clone()
+    } else {
+        let directory = root.0.join("beta-files");
+        fs::create_dir(&directory).unwrap();
+        let stop = models::native(&directory, beta);
+        (directory, stop)
+    };
+    let members = [("alpha", first), ("beta", second)].into_iter().enumerate().map(|(index, (name, (files, stop)))| {
         let stream = 71 + index;
+        let r = files.display();
         format!(r#""{name}":{{"model":{{"identity":{{"tenant":1,"model":31,"model_generation":1,"tokenizer_generation":1,"profile_generation":1}},"context":4096,"stream":{stream}}},"files":{{"model_config":"{r}/helper-model.json","weights":"{r}/helper-weights.safetensors","monitor":"{r}/helper-monitor.json","sampling":"{r}/helper-sampling.json","tokenizer":{{"format":"native_archive","path":"{r}/helper-tokenizer.bbpe"}}}},"text":{{"max_new_tokens":2,"max_output_bytes":128,"stop_tokens":[{stop}],"tokenization":{{"input_bytes":65536,"pair_lookups":196608,"heap_pops":196608}},"scalar_products":{MAX_DECODER_PRODUCTS},"sampling_entries":4096}}}}"#)
     }).collect::<Vec<_>>().join(",");
     fs::write(

@@ -178,8 +178,13 @@ impl FileOversight {
         let mut history = Vec::new();
         history.try_reserve_exact(count).map_err(|_| Error::Limit)?;
         // Check the first appended prefix before retaining a cloned history.
-        let mut bytes =
-            journal::encode_appended(&host.profile, host.store.identity(), &host.events, &next[0])?;
+        let mut bytes = journal::encode_next(
+            &host.profile,
+            host.store.identity(),
+            &host.events,
+            &next[0],
+            &host.image,
+        )?;
         history.extend(host.events.iter().cloned());
         let mut outcomes = None;
         for (index, event) in next.iter().enumerate() {

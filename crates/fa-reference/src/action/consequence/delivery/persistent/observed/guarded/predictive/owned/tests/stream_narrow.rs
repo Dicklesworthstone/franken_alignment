@@ -423,6 +423,7 @@ fn mediated_narrow_withdraws_the_cut_and_plain_recovery_cannot_drop_topology() {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     };
     let (mut host, roles) =
         FileOversight::create_predictive_mediated_guarded_with_learned_generation_reserved(

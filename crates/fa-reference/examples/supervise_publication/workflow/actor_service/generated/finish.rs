@@ -137,6 +137,7 @@ where
             request,
             &deadline,
             ExecuteServices {
+                withdraw: None,
                 peers: Some(peers),
                 publication: None,
                 ingress: &mut no_ingress,
@@ -147,10 +148,7 @@ where
     })();
     let failure = work
         .err()
-        .map(|error| match stop(&mut driver, request, &mut time) {
-            Ok(()) => error,
-            Err(stopping) => format!("{error}; stop/drain: {stopping}"),
-        });
+        .map(|error| stop_and_explain(&mut driver, request, &mut time, error));
     let response = wire.exchange(&encode_command(&Command::Poll { request }).map_err(debug)?);
     let cleanup_pending = cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms);
     Ok(RunResult {

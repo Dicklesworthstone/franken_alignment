@@ -56,7 +56,8 @@ fn canonical_destination(path: &Path) -> Result<PathBuf, String> {
 
 /// Installing the original noncloneable source once conserves its limits and
 /// spent work across every handoff. The driver's ordinary first-publication
-/// path performs each later final check; scheduling never certifies a new cut.
+/// path performs each later final check, and its intake certifies again before
+/// new work when an authority change withdrew the certificate.
 pub(super) fn install<F>(
     driver: &mut FileSupervisedDriver,
     source: Option<FileDriverTopology>,

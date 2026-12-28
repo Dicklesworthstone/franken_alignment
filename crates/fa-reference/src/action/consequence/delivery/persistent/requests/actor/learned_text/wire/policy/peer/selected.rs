@@ -1,8 +1,8 @@
 //! One selected learned release on the original authenticated peer engine.
 use super::{
     DriveBudget, ElapsedTick, EvidenceFile, FileActorPeerDrive, FileActorPeerDriveError,
-    FileActorSupervisor, FileLearnedTextStreamActorPort, FileOversight, PeerSession, PolicyPort,
-    WireError, prepare,
+    FileActorSupervisor, FileLearnedTextStreamActorPort, FileOversight, FileSupervisedDriver,
+    PeerSession, PolicyPort, Renewal, WireError, prepare,
 };
 use crate::action::consequence::delivery::persistent::requests::actor::learned_intake::LearnedStreamAdmission;
 use crate::action::consequence::oversight::{actor::ActorError, actor_transport::DriveReport};
@@ -21,8 +21,29 @@ impl FileActorSupervisor<FileOversight> {
         session: &mut PeerSession<FileLearnedTextStreamActorPort>,
         selected: LearnedStreamAdmission,
         source: &mut S,
+        clock: F,
+        budget: DriveBudget,
+    ) -> Result<FileActorPeerDrive, FileActorPeerDriveError>
+    where
+        S: EvidenceFile + ?Sized,
+        F: FnMut() -> ElapsedTick,
+    {
+        let renewal = &mut Renewal::none();
+        self.drive_learned_text_stream_request_renewing(
+            session, selected, source, clock, budget, renewal,
+        )
+    }
+
+    /// The same intake for a driver whose required topology must be certified
+    /// again before new work.
+    fn drive_learned_text_stream_request_renewing<S, F>(
+        &mut self,
+        session: &mut PeerSession<FileLearnedTextStreamActorPort>,
+        selected: LearnedStreamAdmission,
+        source: &mut S,
         mut clock: F,
         budget: DriveBudget,
+        renewal: &mut Renewal<'_>,
     ) -> Result<FileActorPeerDrive, FileActorPeerDriveError>
     where
         S: EvidenceFile + ?Sized,
@@ -45,6 +66,7 @@ impl FileActorSupervisor<FileOversight> {
                 source,
                 &mut clock,
                 &mut intake,
+                renewal,
             );
             if let Some(report) = intake {
                 intakes.push(report);
@@ -75,5 +97,29 @@ impl FileActorSupervisor<FileOversight> {
                 port.preflight(&host, request, proposal)
             })?,
         )
+    }
+}
+
+impl FileSupervisedDriver {
+    /// The selected learned intake of a complete driver. A required topology
+    /// whose certificate was withdrawn is certified again from its original
+    /// source before the new request; a failed certification ends this turn.
+    pub fn drive_learned_text_stream_request_from_policy_file<S, F>(
+        &mut self,
+        session: &mut PeerSession<FileLearnedTextStreamActorPort>,
+        selected: LearnedStreamAdmission,
+        source: &mut S,
+        clock: F,
+        budget: DriveBudget,
+    ) -> Result<FileActorPeerDrive, FileActorPeerDriveError>
+    where
+        S: EvidenceFile + ?Sized,
+        F: FnMut() -> ElapsedTick,
+    {
+        self.drive_intake(|supervisor, renewal| {
+            supervisor.drive_learned_text_stream_request_renewing(
+                session, selected, source, clock, budget, renewal,
+            )
+        })
     }
 }

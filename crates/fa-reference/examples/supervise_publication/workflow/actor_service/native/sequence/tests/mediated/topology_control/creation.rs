@@ -317,7 +317,9 @@ fn independent_topology_stop_or_source_loss_between_rebind_and_certification_pre
             reader.no_generation(generation);
         }
         let saved = checkpoint(&root, 1);
-        assert!(!saved.available());
+        // A Stop ends the work and leaves the source readable. Only the removed
+        // graph makes it unavailable.
+        assert_eq!(saved.available(), independent_stop);
         assert_eq!(saved.expected().graph().spec().generation, 2);
         assert_eq!(saved.topology_bytes(), graph(2).as_bytes());
         assert_eq!(

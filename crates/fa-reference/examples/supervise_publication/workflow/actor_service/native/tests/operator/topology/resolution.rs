@@ -598,7 +598,12 @@ fn live_resolution_grant_preserves_full_native_human_and_final_topology_checks()
             behavior,
             Some(operator),
         );
-        result.unwrap();
+        if behavior == Behavior::ChangeTopology {
+            let error = result.unwrap_err();
+            assert!(error.contains("the last wiring check failed"), "{error}");
+        } else {
+            result.unwrap();
+        }
         let expected = behavior == Behavior::Approve;
         let expected_outcome = match behavior {
             Behavior::Approve => ActorOutcome::Executed,

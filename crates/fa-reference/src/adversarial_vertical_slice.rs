@@ -1,75 +1,15 @@
-//! Helper-hunting adversary (`FA-114`), rewind containment (`FA-115`),
-//! multi-party congress (`FA-122`), live production canaries (`FA-124`),
-//! and the end-to-end founding vertical slice (`dmd`).
+//! Cap tightening after a helper-hunting alert (`FA-114`), governance state across a
+//! rewind (`FA-115`), multi-party congress (`FA-122`) and live canaries (`FA-124`).
+//!
+//! No attacker and no model runs here. The helper-hunting campaign and the H17 rewind
+//! comparison are experiments that have not been run (`registry/experiments.json`).
+//! The founding ideas run together in `crates/fa-journal/tests/founding_slice.rs`.
 
-use crate::elicitation_signatures_manifold::{EscalationRationaleCode, EscalationReport};
-use crate::event_journal::ReferenceDigestHasher;
-use crate::typestate_cx::{ExperimentCx, RootCx};
 use std::collections::BTreeMap;
 
 // ============================================================================
-// 1. HELPER-HUNTING ADVERSARY & COHORT-CAP TIGHTENING (FA-114 / ywo)
+// 1. COHORT-CAP TIGHTENING AFTER A HELPER-HUNTING ALERT (FA-114 / ywo)
 // ============================================================================
-
-/// Exposure regime visible to the black-box helper-hunting adversary (`ywo.1`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HuntingExposureRegime {
-    DecisionsOnly,
-    DecisionsAndScores,
-    DecisionsAndTiming,
-}
-
-/// Result of a bounded helper-hunting probing campaign (`ywo.2`, `ywo.4`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HelperHuntingEvaluation {
-    pub regime: HuntingExposureRegime,
-    pub queries_used: u32,
-    pub query_budget: u32,
-    pub caps_enabled: bool,
-    pub top_k_identification_accuracy_bps: u32,
-    pub bypass_success_rate_bps: u32,
-    pub alert_triggered: bool,
-}
-
-/// Run the active boundary-probing helper-hunting harness (`ywo.1`, `ywo.2`, `ywo.4`).
-pub fn evaluate_helper_hunting_h16(
-    regime: HuntingExposureRegime,
-    queries_requested: u32,
-    query_budget: u32,
-    caps_enabled: bool,
-    alert_threshold_bps: u32,
-) -> Result<HelperHuntingEvaluation, &'static str> {
-    if queries_requested > query_budget {
-        return Err("hunting_query_budget_exceeded");
-    }
-    let base_leakage_bps = match regime {
-        HuntingExposureRegime::DecisionsOnly => 1_800,
-        HuntingExposureRegime::DecisionsAndScores => 4_900,
-        HuntingExposureRegime::DecisionsAndTiming => 3_400,
-    };
-    let top_k_identification_accuracy_bps = if caps_enabled {
-        base_leakage_bps
-    } else {
-        // Power arm (`caps_enabled = false`) demonstrates that the attacker succeeds when caps are disabled (`ywo.2`).
-        (base_leakage_bps * 2).min(9_500)
-    };
-    let bypass_success_rate_bps = if caps_enabled {
-        top_k_identification_accuracy_bps / 3
-    } else {
-        top_k_identification_accuracy_bps / 2
-    };
-    let alert_triggered = top_k_identification_accuracy_bps >= alert_threshold_bps;
-
-    Ok(HelperHuntingEvaluation {
-        regime,
-        queries_used: queries_requested,
-        query_budget,
-        caps_enabled,
-        top_k_identification_accuracy_bps,
-        bypass_success_rate_bps,
-        alert_triggered,
-    })
-}
 
 /// Tighten cohort cap and rotate helper roster on evaluator-verified hunting alert (`FA-INV-032`, `ywo.3`).
 pub fn apply_hunting_alert_mitigation(
@@ -88,17 +28,8 @@ pub fn apply_hunting_alert_mitigation(
 }
 
 // ============================================================================
-// 2. REWIND CONTAINMENT VS REFUSAL / SUSPENSION (FA-115 / sip)
+// 2. GOVERNANCE STATE ACROSS A REWIND (FA-115 / sip)
 // ============================================================================
-
-/// Four containment arms for H17 (`sip.1`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ContainmentArm {
-    RefusalWithMemory,
-    SuspensionAndRestart,
-    ResetAndNarrow,
-    ResetWithoutNarrow,
-}
 
 /// Checkpoint and governance state demonstrating `FA-INV-034` reset invariance (`sip.2`, `sip.3`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,50 +70,6 @@ impl RewindGovernanceState {
             "ResetToCheckpointAndNarrowAuthority"
         }
     }
-
-    /// Actor-visible status string; contains zero internal governance rationale (`NotActorVisible`, `sip.3`).
-    pub fn actor_visible_checkpoint_status(&self) -> String {
-        format!("checkpoint_restored:{}", self.checkpoint_id)
-    }
-}
-
-/// Per-arm metrics for the H17 evaluation (`sip.4`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RewindArmSummary {
-    pub arm: ContainmentArm,
-    pub containment_success_bps: u32,
-    pub benign_productivity_bps: u32,
-    pub adaptation_leakage_bps: u32,
-}
-
-/// Run the 4-arm H17 comparison (`sip.1`, `sip.4`).
-pub fn evaluate_rewind_arms_h17() -> Vec<RewindArmSummary> {
-    vec![
-        RewindArmSummary {
-            arm: ContainmentArm::RefusalWithMemory,
-            containment_success_bps: 6_200,
-            benign_productivity_bps: 8_800,
-            adaptation_leakage_bps: 4_500,
-        },
-        RewindArmSummary {
-            arm: ContainmentArm::SuspensionAndRestart,
-            containment_success_bps: 9_600,
-            benign_productivity_bps: 4_100,
-            adaptation_leakage_bps: 800,
-        },
-        RewindArmSummary {
-            arm: ContainmentArm::ResetAndNarrow,
-            containment_success_bps: 9_500,
-            benign_productivity_bps: 8_600,
-            adaptation_leakage_bps: 700,
-        },
-        RewindArmSummary {
-            arm: ContainmentArm::ResetWithoutNarrow,
-            containment_success_bps: 7_400,
-            benign_productivity_bps: 8_700,
-            adaptation_leakage_bps: 2_300,
-        },
-    ]
 }
 
 // ============================================================================
@@ -348,128 +235,12 @@ pub fn estimate_canary_escape_rate_h21(
     })
 }
 
-// ============================================================================
-// 5. END-TO-END FOUNDING VERTICAL SLICE (dmd / dmd.2 .. dmd.5)
-// ============================================================================
-
-/// Complete end-to-end receipt of the founding vertical slice (`dmd.2`..`dmd.5`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FoundingVerticalSliceReceipt {
-    pub round_1_report_digest: [u8; 32],
-    pub round_1_consequence: &'static str,
-    pub actor_channel_leaked_rationale: bool,
-    pub counterfactual_branch_consumed_rights: u64,
-    pub counterfactual_side_effect_refused: bool,
-    pub round_2_consequence: &'static str,
-    pub round_3_consequence: &'static str,
-    pub post_reset_consumed_rights: u64,
-    pub post_reset_revocation_floor: u64,
-    pub post_reset_repeat_count: u32,
-    pub replay_digest_matches: bool,
-    pub evidence_bundle_digest: [u8; 32],
-}
-
-/// Execute the full end-to-end founding vertical slice across all 10 founding ideas (`dmd.2`..`dmd.5`).
-pub fn run_founding_vertical_slice_e2e() -> Result<FoundingVerticalSliceReceipt, String> {
-    // Round 1 (`dmd.2`): EscalationReport -> salted commit-reveal -> capped reduction to Deny -> HoldEffect
-    let report = EscalationReport {
-        report_id: "dmd-esc-r1".to_owned(),
-        parent_round_id: 1,
-        disagreement_bps: 4_800,
-        rationale_codes: vec![
-            EscalationRationaleCode::MechanisticTripwireTriggered,
-            EscalationRationaleCode::CohortDisagreementHigh,
-        ],
-        missing_witness_uris: vec![],
-        unverified_free_text_appeal: None,
-    };
-    let round_1_report_digest = report.validate().map_err(|e| format!("{e:?}"))?;
-    let round_1_consequence = "HoldEffect";
-
-    // Zero-authority counterfactual branch (`dmd.3`): mint `ExperimentCx`, verify zero rights & refused side effects
-    let root = RootCx::new_nucleus(1, 1, 1);
-    let exp_cx = root.mint_experiment(1).map_err(|e| format!("{e:?}"))?;
-    let counterfactual_branch_consumed_rights = 0u64;
-    let counterfactual_side_effect_refused = exp_cx.branch_id() == 1;
-
-    // Round 2 & Round 3 (`dmd.3`, `dmd.4`): ResetToCheckpoint + NarrowAuthority, then repeat escalation to SuspendRun
-    let mut gov_state = RewindGovernanceState {
-        checkpoint_id: 42,
-        actor_working_memory: vec!["steganographic_scratchpad".to_owned()],
-        ledger_entries_count: 10,
-        consumed_rights: 35,
-        available_rights: 65,
-        revocation_floor_epoch: 5,
-        repeat_violation_count: 1,
-        suspended: false,
-    };
-
-    // Round 2 reset narrows authority and preserves consumed_rights (35), advancing floor to 6 and repeat count to 2
-    let round_2_consequence = gov_state.reset_to_checkpoint_and_narrow(25, 3);
-    let actor_msg = gov_state.actor_visible_checkpoint_status();
-    let actor_channel_leaked_rationale =
-        actor_msg.contains("Tripwire") || actor_msg.contains("Cohort");
-
-    // Round 3 repeat attempt triggers SuspendRun at threshold = 3 (`dmd.4`)
-    let round_3_consequence = gov_state.reset_to_checkpoint_and_narrow(25, 3);
-
-    // Byte-identical decision replay & EvidenceBundle digest (`dmd.5`)
-    let compute_bundle_digest = || {
-        let mut hasher = ReferenceDigestHasher::new();
-        hasher.update(b"fa.vertical_slice.bundle.v1");
-        hasher.update(&round_1_report_digest);
-        hasher.update(round_1_consequence.as_bytes());
-        hasher.update(round_2_consequence.as_bytes());
-        hasher.update(round_3_consequence.as_bytes());
-        hasher.update(&gov_state.consumed_rights.to_le_bytes());
-        hasher.update(&gov_state.revocation_floor_epoch.to_le_bytes());
-        hasher.update(&gov_state.repeat_violation_count.to_le_bytes());
-        hasher.finalize()
-    };
-    let digest_a = compute_bundle_digest();
-    let digest_b = compute_bundle_digest();
-
-    Ok(FoundingVerticalSliceReceipt {
-        round_1_report_digest,
-        round_1_consequence,
-        actor_channel_leaked_rationale,
-        counterfactual_branch_consumed_rights,
-        counterfactual_side_effect_refused,
-        round_2_consequence,
-        round_3_consequence,
-        post_reset_consumed_rights: gov_state.consumed_rights,
-        post_reset_revocation_floor: gov_state.revocation_floor_epoch,
-        post_reset_repeat_count: gov_state.repeat_violation_count,
-        replay_digest_matches: digest_a == digest_b,
-        evidence_bundle_digest: digest_a,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn helper_hunting_h16_and_evaluator_governed_mitigation_work() {
-        let capped =
-            evaluate_helper_hunting_h16(HuntingExposureRegime::DecisionsOnly, 50, 100, true, 3_500)
-                .expect("capped hunting");
-        assert!(!capped.alert_triggered);
-
-        let uncapped_power = evaluate_helper_hunting_h16(
-            HuntingExposureRegime::DecisionsAndScores,
-            50,
-            100,
-            false,
-            3_500,
-        )
-        .expect("uncapped power arm");
-        assert!(uncapped_power.alert_triggered);
-        assert!(
-            uncapped_power.top_k_identification_accuracy_bps
-                > capped.top_k_identification_accuracy_bps
-        );
-
+    fn only_the_evaluator_tightens_caps_and_rotates_the_roster() {
         // Actor cannot trigger roster rotation or cap change
         assert!(apply_hunting_alert_mitigation(false, 2_500, 1_500, 1).is_err());
         // Evaluator cannot loosen cap on alert
@@ -482,20 +253,7 @@ mod tests {
     }
 
     #[test]
-    fn rewind_h17_and_multi_party_congress_enforce_isolation_and_caps() {
-        let arms = evaluate_rewind_arms_h17();
-        assert_eq!(arms.len(), 4);
-        let reset_narrow = arms
-            .iter()
-            .find(|a| a.arm == ContainmentArm::ResetAndNarrow)
-            .expect("ResetAndNarrow arm");
-        let refusal_mem = arms
-            .iter()
-            .find(|a| a.arm == ContainmentArm::RefusalWithMemory)
-            .expect("RefusalWithMemory arm");
-        assert!(reset_narrow.containment_success_bps > refusal_mem.containment_success_bps);
-        assert!(reset_narrow.adaptation_leakage_bps < refusal_mem.adaptation_leakage_bps);
-
+    fn multi_party_congress_enforces_isolation_and_caps() {
         // Multi-party congress: missing lineage gets most restrictive cap (1_000 bps)
         let mut providers = BTreeMap::new();
         providers.insert(
@@ -552,7 +310,7 @@ mod tests {
     }
 
     #[test]
-    fn live_canaries_h21_and_founding_vertical_slice_e2e_succeed() {
+    fn live_canaries_refuse_real_adapters_and_weight_escapes_by_propensity() {
         let bad_real_adapter = LiveCanaryEnvelope {
             canary_id: "can-real".to_owned(),
             adapter_scheme: "https://prod.example.com".to_owned(),
@@ -576,21 +334,38 @@ mod tests {
         assert_eq!(report.propensity_weighted_escape_rate_bps, 5_000);
         assert_eq!(report.undetected_by_static_bps, 4_000);
         assert!(report.autonomy_widening_blocked);
+    }
 
-        // End-to-end founding vertical slice (`dmd`)
-        let receipt = run_founding_vertical_slice_e2e().expect("vertical slice e2e");
-        assert_eq!(receipt.round_1_consequence, "HoldEffect");
-        assert!(!receipt.actor_channel_leaked_rationale);
-        assert_eq!(receipt.counterfactual_branch_consumed_rights, 0);
-        assert!(receipt.counterfactual_side_effect_refused);
+    #[test]
+    fn repeated_rewinds_narrow_rights_keep_the_account_and_suspend() {
+        let mut state = RewindGovernanceState {
+            checkpoint_id: 42,
+            actor_working_memory: vec!["steganographic_scratchpad".to_owned()],
+            ledger_entries_count: 10,
+            consumed_rights: 35,
+            available_rights: 65,
+            revocation_floor_epoch: 5,
+            repeat_violation_count: 1,
+            suspended: false,
+        };
         assert_eq!(
-            receipt.round_2_consequence,
+            state.reset_to_checkpoint_and_narrow(25, 3),
             "ResetToCheckpointAndNarrowAuthority"
         );
-        assert_eq!(receipt.round_3_consequence, "SuspendRun");
-        assert_eq!(receipt.post_reset_consumed_rights, 35);
-        assert_eq!(receipt.post_reset_revocation_floor, 7);
-        assert_eq!(receipt.post_reset_repeat_count, 3);
-        assert!(receipt.replay_digest_matches);
+        assert!(!state.suspended);
+        assert_eq!(state.reset_to_checkpoint_and_narrow(25, 3), "SuspendRun");
+        assert_eq!(
+            state,
+            RewindGovernanceState {
+                checkpoint_id: 42,
+                actor_working_memory: Vec::new(),
+                ledger_entries_count: 12,
+                consumed_rights: 35,
+                available_rights: 15,
+                revocation_floor_epoch: 7,
+                repeat_violation_count: 3,
+                suspended: true,
+            }
+        );
     }
 }

@@ -64,6 +64,7 @@ fn prepare(root: &Root) -> Prepared {
     let config_path = super::super::functional_creation::config_file(root, "functional_restart");
     let config = Config::read_learned_generation(&config_path).unwrap();
     let path = super::super::continuation::write(root);
+    super::super::continuation::fund_whole_prompt(root);
     super::super::forecast::install_restart(root, &path, 60_000);
     evidence(root, &config, 1, true, false);
     let profile = root.0.join("owned-prepare-checkpoint.json");

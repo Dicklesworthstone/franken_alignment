@@ -357,6 +357,71 @@ fn live_reconciliation_never_spends_the_terminal_only_tail() {
     assert_eq!(host.revision(), 7);
 }
 
+/// The evaluator is part of this store's contract, so a Stop that arrives while
+/// it recovers must not be checked against the ordinary requirements alone.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_stop_during_recovery_passes_with_the_complete_contract() {
+    let root = Directory::new();
+    let (host, _) = owner(&root);
+    let basis = expected(&host);
+    let before = host.inspect().control;
+    let anchor = host.history_anchor().unwrap();
+    drop(host);
+    let original = root.bytes();
+    let begin = || {
+        FileOversight::begin_open_andon_guarded(
+            root.store(),
+            profile(),
+            &basis,
+            &protocol(),
+            &anchor,
+        )
+        .unwrap()
+    };
+    let incomplete = Some(JournalError::Contract(crate::Error::Incomplete));
+
+    assert_eq!(begin().into_recovery_stop(701).err(), incomplete);
+    let mut run = begin();
+    ready(&mut run, 1);
+    let target = run.into_recovery_stop(701).unwrap();
+    assert_eq!(
+        target.request(),
+        crate::action::consequence::delivery::StopRequest {
+            operation: 701,
+            expected_control_sequence: before.sequence,
+            expected_authority_epoch: before.ledger.epoch,
+        }
+    );
+    drop(target);
+    assert_eq!(root.bytes(), original);
+
+    // Without the reserve that a Stop needs, the same store hands nothing over.
+    let root = Directory::new();
+    let (host, _) = FileOversight::create_andon_guarded(
+        root.store(),
+        profile(),
+        &guards(),
+        None,
+        protocol(),
+        &config(),
+    )
+    .unwrap();
+    let basis = expected(&host);
+    let anchor = host.history_anchor().unwrap();
+    drop(host);
+    let mut run = FileOversight::begin_open_andon_guarded(
+        root.store(),
+        profile(),
+        &basis,
+        &protocol(),
+        &anchor,
+    )
+    .unwrap();
+    ready(&mut run, 1);
+    assert_eq!(run.into_recovery_stop(701).err(), incomplete);
+}
+
 #[test]
 fn every_completion_barrier_returns_no_roles_and_replay_keeps_native_evidence() {
     for stage in BARRIERS {

@@ -6,7 +6,7 @@ pub(crate) use stream_reset::StreamResetSettings;
 mod topology_control;
 pub(crate) use topology_control::TopologyControlSettings;
 
-use super::super::{Config, PeerProfile, Profile};
+use super::super::{BoundSocket, Config, PeerProfile, Profile};
 use crate::config::{debug, read_regular};
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     MAX_ABANDONMENT_OPERATIONS, MAX_ABANDONMENT_QUERIES, MAX_ABANDONMENT_REPLAY_EVENTS,
@@ -36,7 +36,7 @@ use fa_reference::tower::publication::PublicationLimits;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -1523,15 +1523,10 @@ impl Settings {
         Ok(())
     }
 
-    pub(crate) fn secure_socket(&self) -> Result<(), String> {
-        let metadata = fs::symlink_metadata(&self.socket).map_err(debug)?;
-        if !metadata.file_type().is_socket()
-            || metadata.uid() != self.supervisor.uid()
-            || metadata.gid() != self.supervisor.gid()
-        {
-            return Err("operator socket has unexpected ownership or type".into());
-        }
-        fs::set_permissions(&self.socket, fs::Permissions::from_mode(0o660)).map_err(debug)
+    /// Opens the service's socket for the supervisor's user and group.
+    pub(in crate::workflow) fn bind(&self) -> Result<BoundSocket, String> {
+        let owner = (self.supervisor.uid(), self.supervisor.gid());
+        BoundSocket::bind(&self.socket, Some(owner))
     }
 }
 

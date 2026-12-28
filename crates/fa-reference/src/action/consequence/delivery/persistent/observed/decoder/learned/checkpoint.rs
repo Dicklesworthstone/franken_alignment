@@ -148,8 +148,13 @@ impl FileOversight {
         let event =
             candidate.prepare_learned_capture(checkpoint, actor_revision, authority_epoch)?;
         let event = Event::Decoder(DecoderEvent::Learned(LearnedEvent::Checkpoint(event)));
-        let bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
+        let bytes = journal::encode_next(
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &event,
+            &self.image,
+        )?;
         self.persist_candidate(event, bytes, candidate, Transition::Unit)?;
         self.learned_checkpoint(checkpoint)
     }

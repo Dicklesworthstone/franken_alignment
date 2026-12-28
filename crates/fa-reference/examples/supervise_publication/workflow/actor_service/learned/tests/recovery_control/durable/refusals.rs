@@ -53,7 +53,8 @@ fn authenticated_nonce_operation_and_partial_frame_failures_never_stop_or_clean_
                 let peers = native_peers(&case, false, 2);
                 let mut control =
                     Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
-                let stream = UnixStream::connect(socket_path(&peers, case.loaded.request)).unwrap();
+                let stream =
+                    crate::test_directory::connect(socket_path(&peers, case.loaded.request));
                 let client = malformed_client(stream, attack);
                 let result = recovery::open_selected_live_with_topology(
                     &case.config,
@@ -120,7 +121,8 @@ fn silent_checked_peer_may_read_the_offer_but_only_an_explicit_request_can_stop(
             let peers = native_peers(&case, false, 2);
             let mut control =
                 Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
-            let mut client = UnixStream::connect(socket_path(&peers, case.loaded.request)).unwrap();
+            let mut client =
+                crate::test_directory::connect(socket_path(&peers, case.loaded.request));
             let limit = deadline();
             let total = case.before.revision as usize;
             let mut calls = 0;
@@ -188,7 +190,8 @@ fn authenticated_peer_does_not_relax_source_floors_or_independent_history_bindin
                 let peers = native_peers(&case, false, 2);
                 let mut control =
                     Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
-                let socket = UnixStream::connect(socket_path(&peers, case.loaded.request)).unwrap();
+                let socket =
+                    crate::test_directory::connect(socket_path(&peers, case.loaded.request));
                 let client = stop_client(socket, &peers, case.loaded.request, false);
                 let error = recovery::open_selected_live_with_topology(
                     &case.config,
@@ -285,8 +288,8 @@ fn original_candidate_quota_and_session_allowance_are_not_renewed_during_replay(
     let mut control = Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
     let path = socket_path(&peers, case.loaded.request);
     let mut candidates = [
-        UnixStream::connect(&path).unwrap(),
-        UnixStream::connect(&path).unwrap(),
+        crate::test_directory::connect(&path),
+        crate::test_directory::connect(&path),
     ];
     let mut calls = 0;
     let error = recovery::open_selected_live_with_topology(
@@ -339,7 +342,7 @@ fn original_candidate_quota_and_session_allowance_are_not_renewed_during_replay(
     let mut peers = native_peers(&case, false, 2);
     peers.runtime_ms = 20;
     let mut control = Control::new(&case.config, case.loaded.request, Some(&peers)).unwrap();
-    let mut client = UnixStream::connect(socket_path(&peers, case.loaded.request)).unwrap();
+    let mut client = crate::test_directory::connect(socket_path(&peers, case.loaded.request));
     let mut calls = 0;
     let error = recovery::open_selected_live_with_topology(
         &case.config,

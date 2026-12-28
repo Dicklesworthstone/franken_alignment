@@ -66,7 +66,7 @@ fn command_with_elapsed(
         }
         _ => return Err(USAGE.into()),
     };
-    let config = Config::read(Path::new(&args[1]))?;
+    let config = Config::read_rewinding(Path::new(&args[1]))?;
     let wall = Duration::from_millis(config.timing.runtime_ms);
     checkpoint(wall, elapsed)?;
     #[cfg(target_os = "linux")]

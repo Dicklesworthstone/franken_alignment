@@ -310,7 +310,7 @@ fn governed_sequence_until(
                 });
             }
             humans.poll();
-            ElapsedTick(1000)
+            crate::workflow::clock()
         },
         &mut output,
     );

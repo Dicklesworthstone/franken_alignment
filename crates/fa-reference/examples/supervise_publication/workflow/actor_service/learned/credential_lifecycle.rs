@@ -47,14 +47,13 @@ pub(super) fn is_option(value: &str) -> bool {
     matches!(value, "--rotate-credential" | "--revoke-credential")
 }
 
-pub(super) fn command(args: &[String], credibility: Option<&Path>) -> Result<(), String> {
+pub(super) fn command(
+    args: &[String],
+    credibility: Option<&Path>,
+    output: &mut impl Write,
+) -> Result<(), String> {
     let started = Instant::now();
-    command_with(
-        args,
-        credibility,
-        &mut || started.elapsed(),
-        &mut std::io::stdout().lock(),
-    )
+    command_with(args, credibility, &mut || started.elapsed(), output)
 }
 
 /// The actual command, with deterministic elapsed/output seams. Neither seam is

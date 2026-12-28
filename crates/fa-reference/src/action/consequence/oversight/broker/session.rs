@@ -7,6 +7,7 @@ use super::super::replay::{
     OBSERVED_ARCHIVE_VERSION, ObservedDecisionArchive, ObservedReviewAnchor,
 };
 use super::CommitteeInput;
+use super::human::Objections;
 use crate::Error;
 use crate::action::ElapsedTick;
 use crate::action::consequence::Decision;
@@ -39,6 +40,7 @@ pub struct ObservedSession {
     reveal_phase: bool,
     committed: BTreeSet<String>,
     revealed: BTreeSet<String>,
+    objections: Objections,
     commit_times: Vec<ElapsedTick>,
     reveals_opened_at: Option<ElapsedTick>,
     reveal_times: Vec<ElapsedTick>,
@@ -69,6 +71,7 @@ impl ObservedSession {
             reveal_phase: false,
             committed: BTreeSet::new(),
             revealed: BTreeSet::new(),
+            objections: Objections::new(),
             commit_times: Vec::new(),
             reveals_opened_at: None,
             reveal_times: Vec::new(),
@@ -242,6 +245,9 @@ impl ObservedSession {
             .reveal(member, verdict, salt)?;
         self.reveal_times.push(now);
         self.revealed.insert(member.to_owned());
+        if verdict != Verdict::Allow {
+            self.objections.insert(member.to_owned(), verdict);
+        }
         Ok(())
     }
 
@@ -266,6 +272,7 @@ impl ObservedSession {
             attempt: self.attempt,
             revision: self.revision,
             inputs: Rc::clone(&self.inputs),
+            objections: std::mem::take(&mut self.objections),
             window: self.window,
             started_at: self.started_at,
             completed_at: now,
@@ -299,6 +306,7 @@ pub struct ObservedReview {
     pub(super) attempt: u64,
     pub(super) revision: u64,
     pub(super) inputs: Rc<CommitteeInput>,
+    pub(super) objections: Objections,
     pub(super) window: ReviewWindow,
     pub(super) started_at: ElapsedTick,
     pub(super) completed_at: ElapsedTick,

@@ -175,7 +175,9 @@ fn approving(profile: PeerProfile, requests: Vec<u64>) -> std::thread::JoinHandl
     std::thread::spawn(move || {
         for request in requests {
             wait(&profile.socket(request));
-            let mut client = profile.connect_client(request).unwrap();
+            let mut client = profile
+                .connect_client_waiting(request, std::time::Duration::from_secs(10))
+                .unwrap();
             let start = Instant::now();
             loop {
                 assert!(start.elapsed() < Duration::from_secs(12));
@@ -299,9 +301,9 @@ fn multi_peer_unterminated_first_frame_does_not_block_second_publication_admissi
     let (host, _) = prepare_host(&c, None, false).unwrap();
     let (port, mut driver) = host.into_supervised_driver();
     let mut intake = listeners.connect(port).unwrap();
-    let mut first = UnixStream::connect(&actors[0].socket).unwrap();
+    let mut first = crate::test_directory::connect(&actors[0].socket);
     first.write_all(b"{").unwrap();
-    let mut second = UnixStream::connect(&actors[1].socket).unwrap();
+    let mut second = crate::test_directory::connect(&actors[1].socket);
     second.write_all(&document(&c, 2, 1)).unwrap();
     second.write_all(b"\n").unwrap();
     let reads = c.source.status().read_attempts;

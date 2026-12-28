@@ -215,18 +215,16 @@ fn source_rebind_preserves_campaign_history_but_requires_a_fresh_governed_promot
             &config.profile.delivery.policy
         );
         assert!(host.policy_campaigns_required());
-        assert_eq!(
-            host.policy_campaign(OLD_CAMPAIGN)
-                .unwrap()
-                .observed_disposition(),
-            CampaignDisposition::Approved
-        );
-        assert_eq!(
-            host.policy_campaign(PENDING_CAMPAIGN)
-                .unwrap()
-                .observed_disposition(),
-            CampaignDisposition::Pending
-        );
+        // The graph replacement withdrew both the approval and the open request
+        // in its own transaction. Their reports stay readable.
+        for campaign in [OLD_CAMPAIGN, PENDING_CAMPAIGN] {
+            assert_eq!(
+                host.policy_campaign(campaign)
+                    .unwrap()
+                    .observed_disposition(),
+                CampaignDisposition::Revoked
+            );
+        }
         assert_eq!(
             host.policy_campaign(OLD_CAMPAIGN).unwrap().report(),
             old_report.report()
@@ -262,23 +260,23 @@ fn source_rebind_preserves_campaign_history_but_requires_a_fresh_governed_promot
     }
     let Knowledge::Known { value: stale, .. } = old_port.next(OLD_CAMPAIGN, OLD_PROMOTION).unwrap()
     else {
-        panic!("old approval stays historical rather than becoming unavailable");
+        panic!("the withdrawn approval stays readable rather than becoming unavailable");
     };
     assert_eq!(
         stale.block_reason(),
-        Some(FilePolicyPromotionBlockReason::StaleCampaign)
+        Some(FilePolicyPromotionBlockReason::CampaignNotApproved)
     );
     assert!(stale.request().is_none());
     assert_eq!(
         old_port.promote(old_request).err(),
         Some(FilePolicyPromotionError::StalePredecessor)
     );
-    // Even rewriting the owner predecessor cannot change the old campaign's
-    // original control/corpus stamp or create a fresh governor approval.
+    // Even rewriting the owner predecessor cannot restore the withdrawn
+    // approval or create a fresh one.
     let rewritten = FilePolicyPromotionRequest::new(OLD_PROMOTION, stale.basis()).unwrap();
     assert_eq!(
         old_port.promote(rewritten).err(),
-        Some(FilePolicyPromotionError::StalePredecessor)
+        Some(FilePolicyPromotionError::Unsupported)
     );
     assert_eq!(old_grant.remaining_operations(), 1);
     assert_eq!(

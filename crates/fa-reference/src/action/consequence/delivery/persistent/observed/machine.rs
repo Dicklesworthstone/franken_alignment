@@ -39,6 +39,7 @@ mod governance;
 mod identity;
 mod learned;
 mod mediation;
+mod memory;
 mod narrowing;
 mod publication;
 mod requests;
@@ -116,6 +117,7 @@ pub(super) struct Machine {
     identity: Option<identity::IdentityState>,
     campaigns: Option<campaigns::CampaignState>,
     file_source: Option<source::SourceState>,
+    memory: Option<memory::JudgeMemory>,
     scope: Scope,
     clock_domain: u64,
     endpoint: PublicationEndpoint,
@@ -187,6 +189,7 @@ impl Machine {
             identity: None,
             campaigns: None,
             file_source: None,
+            memory: None,
             credibility: None,
             consistency: None,
             learned_consistency: None,
@@ -212,6 +215,9 @@ impl Machine {
             target: self.endpoint.target(),
             payload: self.endpoint.payload().to_vec(),
             executions: self.endpoint.execution_count(),
+            rewinds: self.containment.rewinds.clone(),
+            labels: self.broker.evaluation_labels(),
+            withdrawn: self.containment.withdrawn.keys().copied().collect(),
         }
     }
     fn now(&self) -> Result<ElapsedTick, Error> {
@@ -250,7 +256,7 @@ impl Machine {
             .current_inputs(attempt)?
             .cloned()
             .ok_or(Error::Incomplete)?;
-        self.check_source_inputs(&current)?;
+        self.check_source_inputs(attempt, &current)?;
         Ok(current)
     }
     fn withdraw_keys(&mut self) -> Result<HumanRevocation, Error> {
@@ -371,6 +377,8 @@ impl Machine {
                 | Event::Human(_, HumanDecision::Reject | HumanDecision::Revoke)
                 | Event::RevokeHumans
                 | Event::PublicationGuard
+                | Event::JudgeMemory(_)
+                | Event::LimitRefinements(_)
                 | Event::PublishChecked(..)
                 | Event::PublishCredentialed(..)
                 | Event::PublicationWitness(_)
@@ -389,6 +397,7 @@ impl Machine {
                 | Event::ActorState(_)
                 | Event::ActorCheckpoint(..)
                 | Event::ActorReset(..)
+                | Event::ActorWithdraw(..)
                 | Event::NarrowAuthority(_)
         );
         if !without_current_time && !self.clock_ready {
@@ -415,12 +424,15 @@ impl Machine {
             Event::ActorCheckpoint(id, revision, epoch) => {
                 return self.capture_actor_checkpoint(*id, *revision, *epoch);
             }
-            Event::ActorReset(id, request) => return self.reset_actor(*id, request),
+            Event::ActorReset(id, request) => return self.reset_actor(*id, request, true),
+            Event::ActorWithdraw(id, request) => return self.reset_actor(*id, request, false),
             Event::Source(event) => return self.apply_source(event),
             Event::CredentialGuard(policy) => return self.enable_credential_guard(policy),
             Event::CredentialRotate(request) => return self.rotate_credential(*request),
             Event::CredentialRevoke(request) => return self.revoke_credential(*request),
             Event::PublicationGuard => return self.enable_publication_guard(),
+            Event::JudgeMemory(rule) => return self.enable_judge_memory(*rule),
+            Event::LimitRefinements(allowance) => return self.limit_refinements(*allowance),
             Event::PublishChecked(id, views, snapshot, tick) => {
                 return self.publish_checked(*id, views.as_ref(), snapshot, *tick, false);
             }
@@ -430,7 +442,7 @@ impl Machine {
             Event::Core(event) => return self.apply_core(event),
             Event::Inputs(id, revision, views) => {
                 let inputs = self.capture(*id, views)?;
-                self.check_source_inputs(&inputs)?;
+                self.check_source_inputs(*id, &inputs)?;
                 return Ok(Transition::Inputs(
                     self.broker.record_inputs(*id, *revision, inputs)?,
                 ));
@@ -464,11 +476,10 @@ impl Machine {
             }
             Event::Reveal(round, member, verdict, salt) => {
                 let now = self.now()?;
-                self.sessions
-                    .get_mut(round)
-                    .ok_or(Error::Missing)?
-                    .1
-                    .reveal(member, *verdict, salt, now)?;
+                let (attempt, session) = self.sessions.get_mut(round).ok_or(Error::Missing)?;
+                session.reveal(member, *verdict, salt, now)?;
+                let attempt = *attempt;
+                self.remember_vote(attempt, member, *verdict);
             }
             Event::Finish(round, supplied, snapshot) => {
                 let id = self.sessions.get(round).ok_or(Error::Missing)?.0;
@@ -506,7 +517,7 @@ impl Machine {
                 let evidence = self.broker.human_request(*request)?;
                 match decision {
                     HumanDecision::Approve => {
-                        self.check_source_inputs(evidence.inputs())?;
+                        self.check_source_inputs(evidence.attempt(), evidence.inputs())?;
                         let key = self.reviewer.approve(&evidence, self.now()?)?;
                         self.human_keys.insert(*request, key);
                     }
@@ -578,6 +589,7 @@ impl Machine {
                     .map(|proposal| proposal.action);
                 if let Ok(action) = &result {
                     self.actions.insert(*id, action.clone());
+                    self.remember_admitted(*id)?;
                 }
                 // A valid observed category was consumed BEFORE downstream
                 // admission. Its native refusal must not rewind the likelihood.

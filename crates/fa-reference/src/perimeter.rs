@@ -5,6 +5,7 @@
 //! evaluator, loader, or proof that a deployment perimeter is complete.
 
 pub mod coverage;
+pub mod reach;
 
 use crate::Error;
 

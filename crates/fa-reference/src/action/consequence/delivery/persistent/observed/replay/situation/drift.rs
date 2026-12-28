@@ -205,6 +205,11 @@ impl FileSituationReplay {
                 });
             }
         }
+        // The judges of these asked for more evidence, and a later review of the same
+        // action answered. There is no result of their own to wait for.
+        for round in broker.superseded_rounds()? {
+            unfinished.remove(&round).ok_or(Error::Binding)?;
+        }
         // The events and the evaluator's own ledger must describe the same reviews.
         if applied.len() != recorded.total_cases || unfinished.len() != recorded.unapplied_rounds {
             return Err(Error::Binding);

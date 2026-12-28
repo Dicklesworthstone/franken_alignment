@@ -17,6 +17,7 @@ use fa_reference::round::{
 };
 use std::{
     cell::Cell,
+    fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -185,7 +186,7 @@ impl Fixture {
         bytes: &[u8],
         clock: &mut impl FnMut() -> Result<ElapsedTick, String>,
     ) -> Vec<u8> {
-        let mut socket = UnixStream::connect(&self.settings.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&self.settings.socket);
         socket.write_all(bytes).unwrap();
         socket.shutdown(Shutdown::Write).unwrap();
         socket.set_nonblocking(true).unwrap();
@@ -300,7 +301,7 @@ fn authenticated_labels_change_original_live_ledger_and_later_publication_still_
             &mut host,
             &fixture.human,
             3,
-            b"later reviewed publication",
+            b"later message", // At most one byte for each of its 16 units.
         );
         let revision = host.revision();
         assert!(host.publish(revision, 3).is_err());
@@ -327,7 +328,7 @@ fn authenticated_labels_change_original_live_ledger_and_later_publication_still_
             host.reconcile(revision, 3).unwrap(),
             Reconciliation::Resolved(outcome),
         );
-        assert_eq!(host.inspect().payload, b"later reviewed publication");
+        assert_eq!(host.inspect().payload, b"later message");
         assert_eq!(host.inspect().executions, 1);
     }
     let Knowledge::Known {
@@ -451,7 +452,7 @@ fn incomplete_frame_can_yield_to_stop_without_time_or_label() {
     fixture.review(1);
     let request = fixture.request(1);
     let mut service = fixture.start();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     socket
         .write_all(&request.wire[..request.wire.len() / 2])
         .unwrap();
@@ -529,7 +530,7 @@ fn lost_reply_and_exact_resubmission_preserve_one_original_charge() {
     fixture.review(1);
     let request = fixture.request(1);
     let mut service = fixture.start();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     socket.write_all(&request.wire).unwrap();
     socket.shutdown(Shutdown::Write).unwrap();
     drop(socket);

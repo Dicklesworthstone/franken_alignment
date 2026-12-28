@@ -152,6 +152,7 @@ fn retained(host: &FileOversight, config: FileLearnedConfig, next: Policy, attem
             identity: None,
             campaigns: Some(campaign()),
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: host.current_policy().unwrap().clone(),
         credential_epoch: None,

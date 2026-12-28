@@ -80,7 +80,11 @@ pub(super) fn is_option(value: &str) -> bool {
     )
 }
 
-pub(super) fn command(args: &[String], options: anchors::Options) -> Result<(), String> {
+pub(super) fn command(
+    args: &[String],
+    options: anchors::Options,
+    output: &mut impl Write,
+) -> Result<(), String> {
     let started = Instant::now();
     let clock = || {
         let elapsed = SystemTime::now()
@@ -90,13 +94,7 @@ pub(super) fn command(args: &[String], options: anchors::Options) -> Result<(), 
             u64::try_from(elapsed.as_millis()).map_err(|_| Error::Overflow)?,
         ))
     };
-    command_with(
-        args,
-        options,
-        clock,
-        &mut || started.elapsed(),
-        &mut std::io::stdout().lock(),
-    )
+    command_with(args, options, clock, &mut || started.elapsed(), output)
 }
 
 // One real command parser and original file loaders, with deterministic clock,

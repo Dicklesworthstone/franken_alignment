@@ -96,6 +96,7 @@ fn guards(owned: bool) -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn create(

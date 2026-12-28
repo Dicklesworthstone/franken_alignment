@@ -201,7 +201,7 @@ fn evaluator_process() {
         fs::remove_file(root.join("evidence.json")).unwrap();
     }
     if mode == "partial" {
-        let mut socket = UnixStream::connect(settings.socket_path()).unwrap();
+        let mut socket = crate::test_directory::connect(settings.socket_path());
         settings
             .supervisor
             .policy()
@@ -377,6 +377,7 @@ fn observed_requirements(
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: profile.delivery.policy.clone(),
             credential_epoch: None,

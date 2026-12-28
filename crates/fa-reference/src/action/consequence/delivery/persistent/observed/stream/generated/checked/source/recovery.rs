@@ -428,6 +428,7 @@ impl FileGeneratedSourceRecovery {
             identity: None,
             campaigns: None,
             credential: None,
+            judges: Default::default(),
         };
         guards.check(self.verified_guarded_machine()?, &self.events)?;
         self.finish_policy_replay(candidate, limits)

@@ -63,7 +63,7 @@ fn actor_thread(
         let mut command = decode_command(&bytes).unwrap();
         assert!(matches!(&command, Command::Submit { request, proposal }
             if *request == profile.request && proposal.payload.len() == FileGeneratedTextActorPort::INTENT_BYTES));
-        let mut socket = UnixStream::connect(&profile.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&profile.socket);
         profile.supervisor.verify(&socket).unwrap();
         socket.set_nonblocking(true).unwrap();
         let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();

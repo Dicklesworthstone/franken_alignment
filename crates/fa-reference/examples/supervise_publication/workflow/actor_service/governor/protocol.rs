@@ -18,6 +18,7 @@ pub(crate) const REFUSAL_REASONS: &[&str] = &[
     "capacity",
     "unavailable",
     "source_unavailable",
+    "no_decided_cases",
     "campaign_not_approved",
     "operator_unavailable",
     "report_mismatch",

@@ -79,8 +79,13 @@ impl FileOversight {
             actor_revision,
             authority_epoch,
         )?);
-        let bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &capture)?;
+        let bytes = journal::encode_next(
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &capture,
+            &self.image,
+        )?;
         self.persist_candidate(capture, bytes, candidate, Transition::Unit)?;
         self.learned_stream_checkpoint(checkpoint)
     }
@@ -274,11 +279,12 @@ impl FileOversight {
             replacement_may_be_visible: false,
         });
         let completed = event(candidate.prepare_learned_stream_reset(operation)?);
-        let bytes = journal::encode_appended(
+        let bytes = journal::encode_next(
             &self.profile,
             self.store.identity(),
             &self.events,
             &completed,
+            &self.image,
         )?;
         self.persist_control_candidate(
             completed,

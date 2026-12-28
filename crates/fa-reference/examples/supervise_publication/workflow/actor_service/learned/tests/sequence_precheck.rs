@@ -48,7 +48,7 @@ fn query(
         FileLearnedTextStreamActorPort::encode_release(profile.request, release, DUE[index])
             .unwrap();
     let mut client = PrecheckPeerClient::connect(
-        UnixStream::connect(socket).unwrap(),
+        crate::test_directory::connect(socket),
         profile.supervisor,
         PrecheckRequest { query, proposal },
         0,

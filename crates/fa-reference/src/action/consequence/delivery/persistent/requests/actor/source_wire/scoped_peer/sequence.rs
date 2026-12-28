@@ -2,6 +2,7 @@
 //! ticket table, authority owner or transport's lifetime counters.
 use super::*;
 use crate::action::ActionState;
+use crate::action::consequence::delivery::persistent::observed::driver::topology::Renewal;
 use crate::action::consequence::delivery::persistent::requests::FileRequestDisposition;
 
 impl FileSupervisedDriver {
@@ -24,11 +25,11 @@ impl FileSupervisedDriver {
         S: EvidenceFile + ?Sized,
         F: FnMut() -> ElapsedTick,
     {
-        let result = self
-            .supervisor_mut()
-            .drive_peer_sequence_from_file(session, request, completed, source, clock, budget);
-        self.reap_helpers();
-        result
+        self.drive_intake(|supervisor, renewal| {
+            supervisor.drive_peer_sequence_renewing(
+                session, request, completed, source, clock, budget, renewal,
+            )
+        })
     }
 
     /// Read-free service during review, cleanup and final response delivery.
@@ -112,8 +113,30 @@ impl FileActorSupervisor<FileOversight> {
         request: u64,
         completed: &[u64],
         source: &mut S,
+        clock: F,
+        budget: DriveBudget,
+    ) -> Result<FileActorPeerDrive, FileActorPeerDriveError>
+    where
+        S: EvidenceFile + ?Sized,
+        F: FnMut() -> ElapsedTick,
+    {
+        let renewal = &mut Renewal::none();
+        self.drive_peer_sequence_renewing(
+            session, request, completed, source, clock, budget, renewal,
+        )
+    }
+
+    /// The same intake for a driver whose required topology must be certified
+    /// again before new work.
+    fn drive_peer_sequence_renewing<S, F>(
+        &mut self,
+        session: &mut PeerSession<Port>,
+        request: u64,
+        completed: &[u64],
+        source: &mut S,
         mut clock: F,
         budget: DriveBudget,
+        renewal: &mut Renewal<'_>,
     ) -> Result<FileActorPeerDrive, FileActorPeerDriveError>
     where
         S: EvidenceFile + ?Sized,
@@ -131,6 +154,7 @@ impl FileActorSupervisor<FileOversight> {
                     Err(ActorError::Withheld)
                 };
             }
+            renewal.before_submission(self, selected)?;
             let mut intake = None;
             let result = self.prepare_wire_submission(selected, source, &mut clock, &mut intake);
             if let Some(report) = intake {

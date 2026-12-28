@@ -81,7 +81,7 @@ fn command_with_elapsed(
     out: &mut impl Write,
 ) -> Result<(), String> {
     let request = Request::parse(args)?;
-    let config = Config::read(request.config)?;
+    let config = Config::read_rewinding(request.config)?;
     let wall = Duration::from_millis(config.timing.runtime_ms);
     checkpoint(wall, elapsed)?;
     let profile = Profile::read(request.profile)?;
@@ -192,6 +192,7 @@ fn read_with_elapsed(
             identity: None,
             campaigns: None,
             credential: None,
+            judges: config.judges(),
         },
         effective_policy: config.profile.delivery.policy.clone(),
         credential_epoch: None,

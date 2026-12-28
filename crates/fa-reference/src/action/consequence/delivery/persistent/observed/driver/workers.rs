@@ -40,6 +40,16 @@ impl WorkerSet {
             Self::Processes(pool) => pool.is_closed(),
         }
     }
+    pub(super) fn observe(
+        &mut self,
+        host: &mut FileOversight,
+        now: ElapsedTick,
+    ) -> Result<(), JournalError> {
+        match self {
+            Self::Sockets(pool) => pool.observe(host, now),
+            Self::Processes(pool) => pool.observe(host, now),
+        }
+    }
     pub(super) fn pump_with_clock<F>(
         &mut self,
         host: &mut FileOversight,

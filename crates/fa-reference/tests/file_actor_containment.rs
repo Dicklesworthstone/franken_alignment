@@ -221,6 +221,8 @@ fn incident_escalation_and_target_narrowing_do_not_rewind_on_reopening() {
         assert_eq!(host.actor_snapshot().unwrap().incident_count, incident);
         assert!(host.inspect().control.ledger.epoch > floor);
         assert_eq!(host.inspect().control.suspended, incident == 3);
+        // The third one suspended the run and put nothing back.
+        assert_eq!(host.inspect().rewinds.len() as u64, incident.min(2));
         let saved = host.actor_checkpoint(77).unwrap();
         let revision = host.revision();
         assert_eq!(host.reset_actor(0, &saved, request).unwrap(), receipt);

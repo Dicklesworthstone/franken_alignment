@@ -190,6 +190,7 @@ fn guards() -> FileGuardSet {
             },
             max_campaigns: 8,
         }),
+        judges: Default::default(),
     }
 }
 fn setup(root: &Directory) -> (FileOversight, FileRecoveryRequirements) {

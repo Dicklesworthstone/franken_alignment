@@ -228,9 +228,9 @@ fn evaluator_process() {
         // The final helper case exists, but its independent human key is still
         // withheld. Labels must not publish it or replace its current witnesses.
         label(&root, 1, "first");
-        label(&root, 33, "final");
+        label(&root, native::deciding_round(3), "final");
     } else if mode == "messages" {
-        label(&root, 23, "messages");
+        label(&root, native::deciding_round(2), "messages");
     } else if first {
         // Discovery does not race a moving evaluation predecessor. Both reads
         // spend the same original candidate budget even if later reviews apply
@@ -259,7 +259,7 @@ fn evaluator_process() {
                 &[
                     "evaluator-case".into(),
                     root.join("evaluator.json").display().to_string(),
-                    "33".into()
+                    native::deciding_round(3).to_string()
                 ],
                 &mut output
             )
@@ -282,7 +282,7 @@ fn evaluator_process() {
             fs::remove_file(root.join(file)).unwrap();
         }
         if matches!(mode.as_str(), "partial" | "deadline") {
-            let mut socket = UnixStream::connect(settings.socket_path()).unwrap();
+            let mut socket = crate::test_directory::connect(settings.socket_path());
             settings
                 .supervisor
                 .policy()
@@ -309,7 +309,11 @@ fn evaluator_process() {
             if mode == "both" {
                 label(&root, 1, "first");
             }
-            label(&root, if early { 1 } else { 33 }, "final");
+            label(
+                &root,
+                if early { 1 } else { native::deciding_round(3) },
+                "final",
+            );
         }
     }
     wait_for(&root.join("service.finished"));
@@ -321,11 +325,10 @@ fn poll(peers: &mut Peers, root: &Root, decisions: [Option<ReviewDecision>; 3]) 
         if peers.profiles[index].socket.exists() {
             peers.seen_actor[index] = true;
             if peers.actors[index].is_none() {
-                let due = plus(crate::workflow::clock(), 55_000).unwrap();
                 let peer = peers::actor(
                     peers.profiles[index].clone(),
                     peers.release[index],
-                    due,
+                    peers.due,
                     peers::Behavior::Observe,
                 );
                 let marker = root
@@ -445,6 +448,7 @@ fn run_sequence_profile(hold: bool, approve: bool, mode: &str, candidates: u32, 
         b"same original resident owner ended",
     )
     .unwrap();
+    eprintln!("the service ended with {:?}", result.failure);
     child.finish();
     assert!(original_socket.is_some());
     assert_eq!(result.cleanup_pending, 0);
@@ -630,6 +634,7 @@ fn run_command_profile(joint: bool, checkpoint: bool) {
         b"original argv workflow ended",
     )
     .unwrap();
+    eprintln!("the service ended with {outcome:?}");
     child.finish();
     assert!(outcome.is_ok(), "{outcome:?}");
     let (responses, packets) = peers.join();

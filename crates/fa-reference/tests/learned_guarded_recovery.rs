@@ -254,6 +254,7 @@ fn guards() -> FileGuardSet {
             },
             max_campaigns: 8,
         }),
+        judges: Default::default(),
     }
 }
 fn requirements(host: &FileOversight, guards: FileGuardSet) -> FileRecoveryRequirements {

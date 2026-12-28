@@ -6,9 +6,13 @@
 //! Asupersync purpose-context implementation here. Exact structural equality
 //! binds an action; a process-local issuer brand prevents cross-ledger tokens.
 
+mod authority_input;
 pub mod congress;
 pub mod consequence;
 pub mod retirement;
+
+pub use authority_input::AuthorityInput;
+use authority_input::may_decide;
 
 use crate::{Effect, Error, Judgment, ReadWitness, Rights, Snapshot};
 use std::collections::BTreeMap;
@@ -304,6 +308,8 @@ impl ReferenceAuthority {
         judgment: &Judgment,
         snapshot: &Snapshot,
     ) -> Result<Permit, Error> {
+        may_decide(judgment);
+        may_decide(snapshot);
         let attempt = self.attempt_at(id, ActionState::Reviewing)?;
         self.validate_current(&attempt.action)?;
         if judgment.witnesses != attempt.action.spec().required_witnesses {
@@ -332,6 +338,9 @@ impl ReferenceAuthority {
         final_action: &FrozenAction,
         snapshot: &Snapshot,
     ) -> Result<(), Error> {
+        may_decide(permit);
+        may_decide(final_action);
+        may_decide(snapshot);
         if !Rc::ptr_eq(&self.issuer, &permit.issuer) {
             return Err(Error::Binding);
         }

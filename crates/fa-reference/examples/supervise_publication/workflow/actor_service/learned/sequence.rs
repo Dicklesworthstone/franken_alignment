@@ -13,7 +13,8 @@ use super::{
     FileSupervisedDriver, Instant, Knowledge, LearnedTextRelease, Loaded, MessageContinuation,
     PeerProfile, RequestCycle, RequestServices, anchors, campaigns, checkpoint_on_generation,
     cleanup, clock, debug, evaluation, execute_request, execute_request_with_resident_evaluation,
-    identity, ingress, operator, plus, prediction, process, request_preflight, stop, topology,
+    identity, ingress, operator, plus, prediction, process, request_preflight, stop_and_explain,
+    topology,
 };
 use fa_reference::action::consequence::oversight::actor_wire::WireResponse;
 use fa_reference::action::{
@@ -1178,10 +1179,7 @@ where
         failure = Some(if already_stopped {
             error
         } else {
-            match stop(&mut driver, first.loaded.request, &mut time) {
-                Ok(()) => error,
-                Err(stopping) => format!("{error}; sequence stop/drain: {stopping}"),
-            }
+            stop_and_explain(&mut driver, first.loaded.request, &mut time, error)
         });
     }
     // A request-local refusal may leave a healthy retained source. Preserve its

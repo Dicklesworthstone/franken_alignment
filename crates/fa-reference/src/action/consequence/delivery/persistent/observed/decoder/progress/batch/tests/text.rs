@@ -36,6 +36,7 @@ fn requirements(host: &FileOversight, c: &FileDecoderConfig) -> FileRecoveryRequ
             identity: None,
             campaigns: None,
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: host_profile().delivery.policy,
         credential_epoch: None,

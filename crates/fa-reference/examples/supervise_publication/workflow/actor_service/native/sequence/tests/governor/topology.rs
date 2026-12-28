@@ -321,9 +321,12 @@ fn promoted(decision: ReviewDecision, withdraw_graph: bool) {
         }
     }
     let stream = reader.stream();
+    // The promotion raised the epoch. Losing the graph raises it again, and so
+    // does the Stop of the schedule that ends with that error.
+    assert_eq!(stream.publication.stop.is_some(), withdraw_graph);
     assert_eq!(
         stream.publication.control.ledger.epoch,
-        if withdraw_graph { 2 } else { 1 }
+        if withdraw_graph { 3 } else { 1 }
     );
     assert_eq!(stream.publication.control.ledger.reserved, 0);
     assert_eq!(

@@ -64,9 +64,14 @@ pub fn launch(
     (pool, clients)
 }
 pub fn worker_steps(clients: &mut Clients, verdict: Verdict) {
+    worker_votes(clients, |_| verdict);
+}
+/// Each helper votes for itself. Two Holds together suspend the fixture's run.
+pub fn worker_votes(clients: &mut Clients, vote: impl Fn(&str) -> Verdict) {
     for (member, client) in clients {
         client.step().unwrap();
         if client.phase() == ClientPhase::NeedsInference {
+            let verdict = vote(member);
             client.respond(verdict, &oversight::salt(member)).unwrap();
         }
     }

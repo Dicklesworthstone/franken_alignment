@@ -186,6 +186,7 @@ fn guards() -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn stop_policy() -> HostedStopPolicy {

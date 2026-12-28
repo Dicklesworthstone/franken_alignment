@@ -103,7 +103,11 @@ pub(super) fn prepared_selected(
             deadline: ElapsedTick(10_000),
         };
         let proposal = FileGeneratedTextActorPort::encode_message(&source).unwrap();
-        let (port, supervisor) = host.into_generated_text_actor_gateway().unwrap();
+        // A new admission uses up one snapshot that its supervisor installed.
+        let snapshot = host.capture_file_policy_state().unwrap().snapshot().clone();
+        let (port, mut supervisor) = host.into_generated_text_actor_gateway().unwrap();
+        let revision = supervisor.host().unwrap().revision();
+        supervisor.set_snapshot(revision, Some(snapshot)).unwrap();
         let mut wire = ActorWire::new(port);
         assert!(
             wire.exchange(

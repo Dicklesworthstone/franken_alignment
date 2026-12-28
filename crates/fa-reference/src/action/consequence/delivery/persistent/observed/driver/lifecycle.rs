@@ -214,13 +214,36 @@ impl FileSupervisedDriver {
         checkpoint: &super::super::containment::FileCheckpoint,
         request: super::super::containment::FileResetRequest,
     ) -> Result<crate::action::consequence::gate::containment::ResetReceipt, JournalError> {
+        self.put_actor_back(checkpoint, request, true)
+    }
+
+    /// The same for a request that the judges have approved and that was not
+    /// sent. See `FileOversight::withdraw_and_reset_actor`.
+    pub fn withdraw_and_reset_actor(
+        &mut self,
+        checkpoint: &super::super::containment::FileCheckpoint,
+        request: super::super::containment::FileResetRequest,
+    ) -> Result<crate::action::consequence::gate::containment::ResetReceipt, JournalError> {
+        self.put_actor_back(checkpoint, request, false)
+    }
+
+    fn put_actor_back(
+        &mut self,
+        checkpoint: &super::super::containment::FileCheckpoint,
+        request: super::super::containment::FileResetRequest,
+        incident: bool,
+    ) -> Result<crate::action::consequence::gate::containment::ResetReceipt, JournalError> {
         let result = (|| {
             let mut host = self.supervisor.host_mut()?;
             if let Some(job) = &self.job {
                 job.check_owner(&host)?;
             }
             let revision = host.revision();
-            host.reset_actor(revision, checkpoint, request)
+            if incident {
+                host.reset_actor(revision, checkpoint, request)
+            } else {
+                host.withdraw_and_reset_actor(revision, checkpoint, request)
+            }
         })();
         // Also retire owned children after ambiguous storage, while leaving
         // an ordinary stale-predecessor refusal's healthy review untouched.

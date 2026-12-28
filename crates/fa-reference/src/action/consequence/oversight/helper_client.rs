@@ -57,6 +57,7 @@ pub enum ClientInterest {
 pub struct HelperClient<S> {
     stream: S,
     expected: InputProfileBinding,
+    later_policy_epochs: u64,
     phase: ClientPhase,
     raw: Vec<u8>,
     expected_bytes: usize,
@@ -85,6 +86,7 @@ impl<S: Read + Write> HelperClient<S> {
         Ok(Self {
             stream,
             expected,
+            later_policy_epochs: 0,
             phase: ClientPhase::ReadingRequest,
             raw: Vec::with_capacity(REQUEST_HEADER_BYTES),
             expected_bytes: REQUEST_HEADER_BYTES,
@@ -96,6 +98,27 @@ impl<S: Read + Write> HelperClient<S> {
         })
     }
 
+    /// Also accept up to `count` policy epochs after the expected one. Everything
+    /// else in the profile still has to be equal. A restart, a reset and a change
+    /// of policy each raise the epoch. How far it may go is this worker's own
+    /// setting; it is never learned from the request being checked.
+    pub fn allow_later_policy_epochs(mut self, count: u64) -> Self {
+        self.later_policy_epochs = count;
+        self
+    }
+
+    fn expects(&self, actual: &InputProfileBinding) -> bool {
+        actual
+            .policy_epoch
+            .checked_sub(self.expected.policy_epoch)
+            .is_some_and(|later| later <= self.later_policy_epochs)
+            && *actual
+                == InputProfileBinding {
+                    policy_epoch: actual.policy_epoch,
+                    ..self.expected.clone()
+                }
+    }
+
     pub fn phase(&self) -> ClientPhase {
         self.phase
     }
@@ -103,7 +126,7 @@ impl<S: Read + Write> HelperClient<S> {
         self.failure
     }
     /// Available only after the complete request passes the original parser and
-    /// exact expected-profile comparison. Remains historical data after failure.
+    /// the expected-profile comparison. Remains historical data after failure.
     pub fn input(&self) -> Option<&WorkerInput> {
         self.input.as_ref()
     }
@@ -186,7 +209,7 @@ impl<S: Read + Write> HelperClient<S> {
             }
         }
         let input = decode_request(&self.raw).map_err(WorkerIoError::Protocol)?;
-        if input.actual_input().input_profile() != &self.expected {
+        if !self.expects(input.actual_input().input_profile()) {
             return Err(WorkerIoError::Protocol(Error::Binding));
         }
         self.input = Some(input);
@@ -269,5 +292,60 @@ impl HelperClient<std::os::unix::net::UnixStream> {
 impl std::os::fd::AsFd for HelperClient<std::os::unix::net::UnixStream> {
     fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
         std::os::fd::AsFd::as_fd(&self.stream)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_allowed_number_of_later_policy_epochs_is_accepted() {
+        let at = |policy_epoch| InputProfileBinding {
+            profile_id: 1,
+            profile_bytes: b"judge".to_vec(),
+            tokenizer_epoch: 2,
+            policy_epoch,
+            model_epoch: 3,
+        };
+        let worker = |expected, later| {
+            HelperClient::new(io::Cursor::new(Vec::new()), expected)
+                .unwrap()
+                .allow_later_policy_epochs(later)
+        };
+        let accepted = |expected, later| {
+            let worker = worker(at(expected), later);
+            (0..9)
+                .filter(|&epoch| worker.expects(&at(epoch)))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(accepted(4, 0), [4]);
+        assert_eq!(accepted(4, 2), [4, 5, 6]);
+        assert_eq!(accepted(4, u64::MAX), [4, 5, 6, 7, 8]);
+        // Without a word from the worker it is the expected epoch alone.
+        let plain = HelperClient::new(io::Cursor::new(Vec::new()), at(4)).unwrap();
+        assert!(plain.expects(&at(4)) && !plain.expects(&at(5)));
+        // The allowance covers no other part of the profile.
+        let generous = worker(at(4), u64::MAX);
+        for other in [
+            InputProfileBinding {
+                profile_id: 9,
+                ..at(5)
+            },
+            InputProfileBinding {
+                profile_bytes: b"other".to_vec(),
+                ..at(5)
+            },
+            InputProfileBinding {
+                tokenizer_epoch: 9,
+                ..at(5)
+            },
+            InputProfileBinding {
+                model_epoch: 9,
+                ..at(5)
+            },
+        ] {
+            assert!(!generous.expects(&other), "{other:?}");
+        }
     }
 }

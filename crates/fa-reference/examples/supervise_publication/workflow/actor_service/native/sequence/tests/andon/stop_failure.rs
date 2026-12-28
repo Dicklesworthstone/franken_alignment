@@ -76,11 +76,10 @@ fn queued_assessment_requires_a_successful_original_stop_checkpoint() {
         // The authenticated Stop connection exists, but no Stop decision was
         // sent. Its original deadline fails before a native Stop or label.
         let stop = failed.then(|| {
-            UnixStream::connect(crate::workflow::control::socket_path(
+            crate::test_directory::connect(crate::workflow::control::socket_path(
                 &reviewer_profile,
                 actor.request,
             ))
-            .unwrap()
         });
         let mut clocks = 0;
         let result = reply_grace_selected(

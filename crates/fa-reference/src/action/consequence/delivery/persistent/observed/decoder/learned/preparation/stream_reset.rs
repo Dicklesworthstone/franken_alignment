@@ -207,8 +207,13 @@ impl FileLearnedStreamResetIntentPreparation {
             intent,
             first_incident_sequence,
         )));
-        let bytes =
-            journal::encode_appended(&host.profile, host.store.identity(), &host.events, &event)?;
+        let bytes = journal::encode_next(
+            &host.profile,
+            host.store.identity(),
+            &host.events,
+            &event,
+            &host.image,
+        )?;
         let mut candidate = replay.candidate;
         candidate.preflight_consistency(&event)?;
         let result = candidate.apply(&event)?;

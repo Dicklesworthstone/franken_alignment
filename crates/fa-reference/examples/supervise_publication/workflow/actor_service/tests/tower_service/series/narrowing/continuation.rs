@@ -472,6 +472,7 @@ fn committed_human_receipt_remains_historical_and_restrictive_decision_stays_ter
             request,
             &deadline,
             ExecuteServices {
+                withdraw: None,
                 peers: Some(&reviewer_profile),
                 publication: None,
                 ingress: &mut ingress,

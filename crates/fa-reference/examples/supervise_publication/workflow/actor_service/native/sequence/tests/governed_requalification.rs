@@ -73,8 +73,7 @@ fn seed_joint(root: &Root) -> JointSeed {
             );
             config.programs = programs.clone();
         }
-        let socket = BoundSocket::bind(&entry.actor.socket, None).unwrap();
-        entry.actor.secure_socket().unwrap();
+        let socket = entry.actor.bind().unwrap();
         let inbox = FileActorInbox::new(
             entry.actor.actor,
             ActorWire::new(port.clone()),

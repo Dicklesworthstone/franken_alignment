@@ -336,6 +336,7 @@ fn foreign_or_pre_recovery_evaluators_cannot_list_equal_numeric_history() {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     };
     let (mut host, roles) =
         FileOversight::create_evaluated_guarded(root.store(), profile(), &guards, None, protocol())

@@ -65,6 +65,7 @@ pub(super) fn create_selected(config: &Config, loaded: &Loaded) -> Result<Custod
         .is_some()
         || loaded.generation.required_credential_policy().is_some()
         || loaded.creation_campaigns.is_some()
+        || config.refinements.is_some()
     {
         return create_with_guards(config, loaded);
     }
@@ -261,7 +262,7 @@ pub(super) fn create(
     loaded: &Loaded,
 ) -> Result<(FileOversight, FileHumanReviewer), String> {
     super::recipe::check_creation(config, loaded)?;
-    if loaded.creation_campaigns.is_some() {
+    if loaded.creation_campaigns.is_some() || config.refinements.is_some() {
         let ((host, human, _, _), _) = create_with_plain_guards(config, loaded)?;
         return Ok((host, human));
     }
@@ -299,6 +300,7 @@ pub(super) fn requirements(config: &Config, loaded: &Loaded) -> FileRecoveryRequ
                 .cloned(),
             campaigns: loaded.expected_campaigns,
             credential: loaded.generation.required_credential_policy().cloned(),
+            judges: config.judges(),
         },
         effective_policy: loaded.expected_policy.clone(),
         credential_epoch: loaded

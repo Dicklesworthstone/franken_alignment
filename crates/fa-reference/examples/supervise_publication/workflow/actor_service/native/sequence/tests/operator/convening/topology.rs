@@ -76,6 +76,7 @@ enum Decision {
     Approve,
     Reject,
     ChangeFinalTopology,
+    ExhaustChecks,
 }
 
 #[test]
@@ -84,7 +85,19 @@ fn native_topology_held_successor_keeps_frozen_generation_and_both_publication_k
         Decision::Approve,
         Decision::Reject,
         Decision::ChangeFinalTopology,
+        Decision::ExhaustChecks,
     ] {
+        // The start and the second review spend two checks. A budget of two is
+        // legal, and leaves none for the release that both keys approved.
+        let checks = if decision == Decision::ExhaustChecks {
+            2
+        } else {
+            3
+        };
+        let refused = matches!(
+            decision,
+            Decision::ChangeFinalTopology | Decision::ExhaustChecks
+        );
         let root = Root::new();
         let (mut config, mut entries, reviewer) = selected(&root, true);
         config.profile.delivery.total = 4096;
@@ -92,7 +105,7 @@ fn native_topology_held_successor_keeps_frozen_generation_and_both_publication_k
         let mut entry = entries.remove(0);
         entry.actor.reply_ms = 1000;
         let reader = Reader::new(&config, &entry);
-        let (history, topology) = single_source(&root, &config, 3);
+        let (history, topology) = single_source(&root, &config, checks);
         let mut selected = chosen(&root, &entry.actor, 1);
         // The explicit convening grant alone chooses the generated control
         // mount. Observation or Fence must not accidentally enable the path.
@@ -225,7 +238,7 @@ fn native_topology_held_successor_keeps_frozen_generation_and_both_publication_k
         assert_eq!(replies.len(), 1);
         assert_eq!(changed, decision == Decision::ChangeFinalTopology);
         let published = decision == Decision::Approve;
-        if decision != Decision::ChangeFinalTopology {
+        if !refused {
             assert!(result.is_ok(), "{decision:?}: {result:?}");
         }
         assert_eq!(executed(&replies[0]), published);
@@ -248,7 +261,7 @@ fn native_topology_held_successor_keeps_frozen_generation_and_both_publication_k
                 0
             }
         );
-        if decision == Decision::ChangeFinalTopology {
+        if refused {
             assert!(
                 after
                     .publication
@@ -262,9 +275,14 @@ fn native_topology_held_successor_keeps_frozen_generation_and_both_publication_k
         let saved = source::checkpoint(&root, 1);
         assert_eq!(
             saved.work().checks,
-            if decision == Decision::Reject { 2 } else { 3 }
+            if decision == Decision::Reject {
+                2
+            } else {
+                checks
+            }
         );
-        assert_eq!(saved.available(), decision != Decision::ChangeFinalTopology);
+        // A changed graph and a check that is not left withdraw it alike.
+        assert_eq!(saved.available(), !refused);
         assert_eq!(saved.expected().graph().spec().generation, 1);
         assert_eq!(
             saved.history_anchor().revision(),
@@ -276,8 +294,8 @@ fn native_topology_held_successor_keeps_frozen_generation_and_both_publication_k
 }
 
 #[test]
-fn native_topology_successor_never_begins_after_original_source_or_budget_refusal() {
-    for fault in ["changed", "missing", "exhausted", "policy-source"] {
+fn native_topology_successor_never_begins_after_an_original_source_refusal() {
+    for fault in ["changed", "missing", "policy-source"] {
         let root = Root::new();
         let (mut config, mut entries, reviewer) = selected(&root, true);
         config.profile.delivery.total = 4096;
@@ -285,8 +303,7 @@ fn native_topology_successor_never_begins_after_original_source_or_budget_refusa
         let mut entry = entries.remove(0);
         entry.actor.reply_ms = 1000;
         let reader = Reader::new(&config, &entry);
-        let (history, topology) =
-            single_source(&root, &config, if fault == "exhausted" { 1 } else { 3 });
+        let (history, topology) = single_source(&root, &config, 3);
         let selected = chosen(&root, &entry.actor, 1);
         let settings = selected.settings.clone();
         let peer_root = root.0.clone();
@@ -304,7 +321,6 @@ fn native_topology_successor_never_begins_after_original_source_or_budget_refusa
                 "changed" => fs::write(peer_root.join("graph-1.json"), source::graph(2)).unwrap(),
                 "missing" => fs::remove_file(peer_root.join("inventory-1.json")).unwrap(),
                 "policy-source" => fs::remove_file(peer_root.join("evidence.json")).unwrap(),
-                "exhausted" => {}
                 _ => unreachable!(),
             }
             outcome(
@@ -373,10 +389,7 @@ fn native_topology_successor_never_begins_after_original_source_or_budget_refusa
         );
         assert!(after.publication.stop.is_some());
         let saved = source::checkpoint(&root, 1);
-        assert_eq!(
-            saved.work().checks,
-            if fault == "exhausted" { 1 } else { 2 }
-        );
+        assert_eq!(saved.work().checks, 2);
         assert_eq!(
             saved.history_anchor().revision(),
             after.publication.revision

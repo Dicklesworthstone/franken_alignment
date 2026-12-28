@@ -290,6 +290,16 @@ impl ContainmentAuthority {
     /// and terminal outcomes are never rewritten or refunded by the rewind.
     /// Reaching the fixed incident threshold suspends instead of restoring.
     pub fn reset(&mut self, request: ResetRequest) -> Result<ResetReceipt, Error> {
+        self.put_back(request, true)
+    }
+
+    /// Without an incident this is the same reset, but the incident count stays
+    /// as it is. The durable owner checks that there really was none.
+    pub(crate) fn put_back(
+        &mut self,
+        request: ResetRequest,
+        incident: bool,
+    ) -> Result<ResetReceipt, Error> {
         if self.gate.suspended {
             return Err(Error::WrongState);
         }
@@ -341,7 +351,7 @@ impl ContainmentAuthority {
         // and effect history remain owned by the same gate throughout.
         let mut rights = self.gate.authority.rights.clone();
         let previous_available = rights.available();
-        rights.reset_to_checkpoint(&BTreeSet::new())?;
+        rights.return_to_checkpoint(&BTreeSet::new(), incident)?;
         rights.revoke_epoch()?;
         if !rights.conserved() {
             return Err(Error::WrongState);

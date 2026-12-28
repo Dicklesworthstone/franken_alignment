@@ -271,8 +271,7 @@ where
         started: Instant::now(),
         wall: Duration::from_millis(runtime),
     };
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     let mut control = Control::new(&config, actor.request, Some(reviewer))?;
     if let Some(topology) = topology {
         return topology::serve(
@@ -440,6 +439,7 @@ fn create(
         identity: None,
         campaigns: Some(governor.campaign_requirement()),
         credential: None,
+        judges: config.judges(),
     };
     let reserve = RecoveryReserve::terminal();
     match (settings.joint, publication) {

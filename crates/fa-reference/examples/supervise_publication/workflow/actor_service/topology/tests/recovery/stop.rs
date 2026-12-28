@@ -97,6 +97,7 @@ fn oracle(case: &Case) -> (FileAdmissionStoppedHistory, Vec<u8>) {
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: case.config.profile.delivery.policy.clone(),
             credential_epoch: None,
@@ -386,11 +387,10 @@ fn silent_and_inexact_authenticated_requests_preserve_original_journal_and_stagi
         let error = command_with_clock(&arguments(&case.root, true, true, false), None, || {
             calls += 1;
             if calls == 2 {
-                let stream = UnixStream::connect(crate::workflow::control::socket_path(
+                let stream = crate::test_directory::connect(crate::workflow::control::socket_path(
                     &case.peers,
                     OPERATION,
-                ))
-                .unwrap();
+                ));
                 actor.supervisor.verify(&stream).unwrap();
                 peer = Some(malformed(
                     stream,

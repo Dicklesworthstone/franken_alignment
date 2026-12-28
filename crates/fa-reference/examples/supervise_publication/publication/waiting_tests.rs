@@ -2,7 +2,7 @@
 //! enforcement and liveness, not detector accuracy or authenticated deployment.
 use super::*;
 use crate::{config::{Config, CLOCK_DOMAIN}, workflow};
-use fa_reference::action::{ActionSpec, FrozenAction, VERSION};
+use fa_reference::action::{ActionSpec, ActionState, FrozenAction, VERSION};
 use fa_reference::action::consequence::delivery::persistent::observed::publication::capture::{FileCaptureIdentity, FilePublicationCapture};
 use fa_reference::action::consequence::delivery::persistent::observed::publication::capture::heartbeat::feed::PublicationFeedBatch;
 use fa_reference::action::consequence::delivery::persistent::observed::publication::witnesses::{FilePublicationInputs, FileWitnessInput};
@@ -497,43 +497,58 @@ fn finished_waiting_work_recovers_without_reopening_sources_or_relaunching_helpe
 }
 
 #[test]
-fn lag_after_dispatch_does_not_enter_the_wait_loop_or_refund_an_unknown_charge() {
-    let root = Directory::new();
-    let c = configured(&root);
-    let payload = b"no second execution window";
-    prepare(&root, &c, payload);
-    feed(&root, 0);
-    let selected = PublicationProfile::decode(profile_json(&root, 4).as_bytes()).unwrap();
-    let document = proposal(&c, payload);
-    let human = reviewer(&c);
-    let store = c.store.clone();
-    let profile = c.profile.clone();
-    let mut changed = false;
-    let result = workflow::run_with_publication(c, &document, false, None, Some(&selected), || {
-        if !changed
-            && let Ok(disk) = FileOversight::read_publication(&store, &profile)
-            && disk.control.ledger.charged != 0
-            && disk.executions == 0
-        {
-            feed(&root, 1);
-            changed = true;
-        }
-        ElapsedTick(1000)
-    })
-    .unwrap();
-    human.join().unwrap();
-    assert!(changed);
-    assert!(!executed(&result));
-    assert!(result.failure.is_some());
-    assert!(
-        !result
-            .failure
-            .as_ref()
-            .unwrap()
-            .contains("retry budget exhausted")
-    );
-    let disk = FileOversight::read_publication(&store, &profile).unwrap();
-    assert_eq!(disk.executions, 0);
-    assert_eq!(disk.control.ledger.charged, payload.len() as u64);
-    assert_eq!(disk.control.ledger.reserved, 0);
+fn lag_after_dispatch_does_not_enter_the_wait_loop_and_settles_only_after_a_durable_stop() {
+    // The second time the journal cannot take another event, so that not even
+    // the Stop is durable. Then nobody may say that the effect never ran.
+    for writable in [true, false] {
+        let root = Directory::new();
+        let c = configured(&root);
+        let payload = b"no second execution window";
+        prepare(&root, &c, payload);
+        feed(&root, 0);
+        let selected = PublicationProfile::decode(profile_json(&root, 4).as_bytes()).unwrap();
+        let document = proposal(&c, payload);
+        let human = reviewer(&c);
+        let store = c.store.clone();
+        let profile = c.profile.clone();
+        let mut changed = false;
+        let result =
+            workflow::run_with_publication(c, &document, false, None, Some(&selected), || {
+                if !changed
+                    && let Ok(disk) = FileOversight::read_publication(&store, &profile)
+                    && disk.control.ledger.charged != 0
+                    && disk.executions == 0
+                {
+                    feed(&root, 1);
+                    if !writable {
+                        // Staged bytes that nobody acknowledged block every write.
+                        std::fs::write(store.join("delivery.pending"), b"unclear").unwrap();
+                    }
+                    changed = true;
+                }
+                ElapsedTick(1000)
+            })
+            .unwrap();
+        human.join().unwrap();
+        assert!(changed);
+        assert!(!executed(&result));
+        let failure = result.failure.as_ref().unwrap();
+        assert!(!failure.contains("retry budget exhausted"), "{failure}");
+        let disk = FileOversight::read_publication(&store, &profile).unwrap();
+        assert_eq!((disk.executions, disk.control.ledger.reserved), (0, 0));
+        // The Stop fences the endpoint, which then reports that nothing ran.
+        assert_eq!(disk.stop.is_some(), writable);
+        let ledger = &disk.control.ledger;
+        assert_eq!(
+            (
+                ledger.stages.values().copied().collect::<Vec<_>>(),
+                ledger.charged
+            ),
+            if writable {
+                (vec![ActionState::ConfirmedNotExecuted], 0)
+            } else {
+                (vec![ActionState::Dispatching], payload.len() as u64)
+            }
+        );
+    }
 }

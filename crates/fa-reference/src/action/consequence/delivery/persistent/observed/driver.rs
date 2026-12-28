@@ -435,7 +435,14 @@ impl FileSupervisedDriver {
             // canonical cut. Do not consume a lone Time record before it can
             // preflight the complete operation, including reserved capacity.
             if job.phase != Phase::Reconcile {
-                observe(&mut host, clock())?;
+                let now = clock();
+                match job.pool.as_mut() {
+                    // Waiting for helpers must not fill the journal with time.
+                    Some(pool) if job.phase == Phase::Review && !pool.is_closed() => {
+                        pool.observe(&mut host, now)?;
+                    }
+                    _ => observe(&mut host, now)?,
+                }
             }
             step_job(
                 &mut host,
@@ -550,7 +557,8 @@ where
 {
     let result = provider
         .capture(host, &job.action, clock)?
-        .and_then(|evidence| provider::validate(evidence, &job.action, &host.profile.committee));
+        .and_then(|evidence| provider::validate(evidence, &job.action, &host.profile.committee))
+        .and_then(|evidence| provider::with_earlier(host, job.attempt, evidence));
     let changed = result.as_ref().map_or(true, |evidence| {
         evidence.inputs.as_ref() != job.inputs.as_ref()
     });

@@ -442,12 +442,18 @@ pub struct TowerReplayPlan {
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TowerRehearsalOutcome {
-    pub rehearsal: bool,
     pub branch_id: u64,
     pub source_address: Address,
     pub source_basis: Basis,
     pub source: ObservedReplayReport,
     _seal: RehearsalSeal,
+}
+
+impl TowerRehearsalOutcome {
+    /// True for all of them: the label cannot be taken off.
+    pub const fn rehearsal(&self) -> bool {
+        true
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

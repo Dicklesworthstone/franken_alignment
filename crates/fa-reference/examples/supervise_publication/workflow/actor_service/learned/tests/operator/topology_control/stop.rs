@@ -104,7 +104,9 @@ fn independent_stop_after_rebind_wins_before_fresh_certification_with_partial_op
     let saved = mediated_topology::checkpoint(&root, 1);
     assert_eq!(saved.expected().graph().spec().generation, 2);
     assert_eq!(saved.topology_bytes(), case.successor.as_bytes());
-    assert!(!saved.available());
+    // Stop alone does not withdraw the selected graph; only a Fence does. The
+    // unchanged number of checks below shows that no fresh cut was certified.
+    assert!(saved.available());
     assert_eq!(saved.work().checks, initial_checks.load(Ordering::Acquire));
     assert_eq!(
         saved.work().reserved_read_bytes,

@@ -111,23 +111,26 @@ fn learned_command_pending_generation_recovery_native_congress_and_both_keys() {
         let mut driver = reviewed.driver;
         let history = reviewed.history.unwrap();
         assert_native(&history);
-        // Every quantum reacquires and durably records policy, even when the
-        // producer's bytes are equal. Startup adds exactly one observation.
+        // Every quantum reads the policy again, and startup reads it once.
         assert_eq!(
             config.source.status().read_attempts - reads_before_native,
             history.polls() as u64 + 1
         );
-        assert_eq!(
-            driver
-                .supervisor()
-                .host()
-                .unwrap()
-                .file_source_status()
-                .unwrap()
-                .capture
-                .retained_events
-                - events_before_native,
-            history.polls() + 1
+        // The journal gets the readings that something rests on: the startup, the
+        // commitment of each judge (both may come in one poll) and the reveals.
+        let recorded = driver
+            .supervisor()
+            .host()
+            .unwrap()
+            .file_source_status()
+            .unwrap()
+            .capture
+            .retained_events
+            - events_before_native;
+        assert!(
+            (3..=4).contains(&recorded),
+            "{recorded} readings recorded for {} polls",
+            history.polls()
         );
         assert_eq!(
             driver.phase(),
@@ -234,7 +237,7 @@ fn learned_command_pending_generation_recovery_native_congress_and_both_keys() {
             );
             // Finite original source history remains sufficient through both
             // independent reviews, reservation, and the final publication read.
-            let reads_bound = NATIVE_INPUT_BYTES + NATIVE_POLL_OVERHEAD + 32;
+            let reads_bound = most_prompt_polls(NATIVE_INPUT_BYTES) + NATIVE_POLL_OVERHEAD + 32;
             assert!(config.source.status().read_attempts <= reads_bound as u64);
             let captured = host.file_source_status().unwrap().capture;
             assert!(captured.retained_events <= reads_bound);
@@ -523,6 +526,12 @@ fn learned_command_idle_phase_wait_uses_real_time_without_spending_original_poll
     }
     assert_eq!(run.review().status(), NativeReviewStatus::Finished);
     assert!(run.review().polls() <= polls + 2);
+    let reason = review::explain_hold(run.review().history());
+    assert!(
+        reason.contains("MandatoryAbsent")
+            && reason.ends_with("no complete answer from alpha, beta"),
+        "{reason}"
+    );
     let handoff = run.into_handoff().unwrap();
     assert!(!matches!(
         handoff.driver.phase(),

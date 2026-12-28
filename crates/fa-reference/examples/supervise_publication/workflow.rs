@@ -11,17 +11,20 @@ pub(crate) mod control;
 mod held_review;
 #[path = "workflow/review_session.rs"]
 mod review_session;
+#[path = "workflow/socket.rs"]
+mod socket;
 
 use super::config::{CLOCK_DOMAIN, Config, debug};
 use super::peers::{Admission, PeerProfile};
 use super::publication::PublicationProfile;
 use fa_reference::action::consequence::Consequence;
-use fa_reference::action::consequence::delivery::StopRequest;
 use fa_reference::action::consequence::delivery::persistent::RecoveryReserve;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::evidence::FileReviewLaunch;
+use fa_reference::action::consequence::delivery::persistent::observed::driver::topology::DriverTopologyOutcome;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::{
     FileDriverEvent, FileDriverPhase, FileSupervisedDriver,
 };
+use fa_reference::action::consequence::delivery::persistent::observed::publication::CheckedPublication;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::wire::ReviewDecision;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::{
     ReviewerPhase, ReviewerProgress,
@@ -30,17 +33,16 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
     FileHumanPermit, FileHumanReviewer, FileOversight,
 };
 use fa_reference::action::consequence::delivery::persistent::requests::FileRequestDisposition;
+use fa_reference::action::consequence::delivery::{EndpointOutcome, StopRequest};
 use fa_reference::action::consequence::oversight::ReviewWindow;
 use fa_reference::action::consequence::oversight::actor_wire::{
     ActorWire, Command, WireResponse, decode_command, encode_command,
 };
 use fa_reference::action::consequence::oversight::helper_workers::HelperLimits;
 use fa_reference::action::{ActionState, ElapsedTick};
-use std::fs::{self, File};
+use socket::BoundSocket;
+use std::fs::File;
 use std::io::{self, Read};
-use std::os::unix::fs::{FileTypeExt, MetadataExt};
-use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Never synthesize a current time from saved ticks or a restarted Instant.
@@ -183,6 +185,7 @@ where
             "stored deployment does not match this mandatory source/recovery profile".into(),
         );
     }
+    config.check_judge_memory(&host)?;
     let admission = if resume {
         None
     } else {
@@ -224,16 +227,7 @@ where
     };
     let failure = match work {
         Ok(()) => None,
-        Err(error) => {
-            // The original stop comes BEFORE its fallible drain. Preserve both
-            // facts if durable stop succeeds but settlement does not. Never erase
-            // a storage fault or refund an unknown external outcome locally.
-            let stopped = stop(&mut driver, request, &mut time);
-            Some(match stopped {
-                Ok(()) => error,
-                Err(stop) => format!("{error}; stop/drain: {stop}"),
-            })
-        }
+        Err(error) => Some(stop_and_explain(&mut driver, request, &mut time, error)),
     };
     let response = wire.exchange(&encode_command(&Command::Poll { request }).map_err(debug)?);
     let cleanup_pending = cleanup(driver, config.timing.cleanup_ms, config.timing.poll_ms);
@@ -295,6 +289,7 @@ where
         request,
         deadline,
         ExecuteServices {
+            withdraw: None,
             peers: profiles.0,
             publication: profiles.1,
             ingress: &mut no_ingress,
@@ -309,6 +304,9 @@ struct ExecuteServices<'a> {
     peers: Option<&'a PeerProfile>,
     publication: Option<&'a PublicationProfile>,
     ingress: &'a mut Ingress<'a>,
+    /// Asked once when the judges have approved. True: it has taken the request
+    /// back, so nobody else is asked and nothing is carried out.
+    withdraw: Option<&'a mut Ingress<'a>>,
     // A live service transfers its original pre-intake listener, not a fresh quota.
     stop: Option<control::Control>,
 }
@@ -363,6 +361,7 @@ where
         peers,
         publication,
         ingress,
+        withdraw,
         stop,
     } = services;
     let status = driver
@@ -478,12 +477,20 @@ where
     if control.checkpoint(driver, reviewer, deadline, time)? {
         return Ok(());
     }
+    // Only here does taking a request back look to the actor like a refusal by the
+    // judges: they are done, the person was not asked, and nothing was carried out.
+    if let Some(withdraw) = withdraw
+        && withdraw(driver)?
+    {
+        return Ok(());
+    }
     let mut reviews = review_session::Session::new(config, request, peers)?;
     let mut approval = reviews.review(driver, reviewer, config, deadline, &mut control, time)?;
     if approval.is_none() {
         cancel_unspent(driver, request)?;
         return Ok(());
     }
+    let mut released = Ok(true);
     loop {
         deadline.check(time())?;
         if control.checkpoint(driver, reviewer, deadline, time)? {
@@ -519,9 +526,21 @@ where
             continue;
         };
         match event {
-            FileDriverEvent::Dispatched { .. } | FileDriverEvent::PublicationChecked { .. } => {}
+            FileDriverEvent::Dispatched { .. } => {}
+            FileDriverEvent::PublicationChecked {
+                publication,
+                source_failure,
+                ..
+            } => {
+                released = check_release(driver, request, publication);
+                if let (Ok(false), Some(failure)) = (&released, source_failure) {
+                    eprintln!("Its evidence could not be read: {failure:?}");
+                }
+            }
             FileDriverEvent::PublicationUnknown { error, .. } => return Err(debug(error)),
-            FileDriverEvent::Reconciled { .. } | FileDriverEvent::Stopped { .. } => return Ok(()),
+            // The endpoint's receipt is recorded first, whatever it says.
+            FileDriverEvent::Reconciled { .. } => return released.map(|_| ()),
+            FileDriverEvent::Stopped { .. } => return Ok(()),
             _ => {
                 return Err(format!(
                     "unexpected original driver publication event: {event:?}"
@@ -529,6 +548,36 @@ where
             }
         }
     }
+}
+
+/// Whether an approved request really went out; if not, the reason is said. A
+/// wiring check that fails after both approvals is an alarm about the deployment
+/// and not an ordinary refusal, so it is an error and ends the run.
+fn check_release(
+    driver: &FileSupervisedDriver,
+    request: u64,
+    publication: CheckedPublication,
+) -> Result<bool, String> {
+    if matches!(publication.outcome, EndpointOutcome::Executed { .. }) {
+        return Ok(true);
+    }
+    let last = driver
+        .topology()
+        .and_then(|topology| topology.last_observation())
+        .filter(|last| last.request == Some(request));
+    if let Some(DriverTopologyOutcome::Finished(Ok(report))) = last.map(|last| &last.outcome)
+        && let Some(refusal) = &report.refusal
+    {
+        return Err(format!(
+            "request {request} was approved but not released: the last wiring check failed: \
+             {refusal:?}"
+        ));
+    }
+    eprintln!(
+        "Request {request} was approved but not released: {:?}",
+        publication.basis
+    );
+    Ok(false)
 }
 
 fn cancel_unspent(driver: &mut FileSupervisedDriver, request: u64) -> Result<(), String> {
@@ -571,6 +620,48 @@ where
     result.drain.map_err(debug)?;
     Ok(())
 }
+/// End failed work with the original Stop and return the whole reason. The stop
+/// comes BEFORE its fallible drain, so both facts survive if the stop is durable
+/// and the settlement is not. This never erases a storage fault and never refunds
+/// an unknown external outcome. A run whose journal is used up also says so here,
+/// because its first error is only a bare `Limit`.
+fn stop_and_explain<F>(
+    driver: &mut FileSupervisedDriver,
+    operation: u64,
+    time: &mut F,
+    error: String,
+) -> String
+where
+    F: FnMut() -> ElapsedTick,
+{
+    // Read before stopping. The stop itself spends the space kept for it.
+    let error = match journal_shortage(driver) {
+        Some(shortage) => format!("{error}; {shortage}"),
+        None => error,
+    };
+    match stop(driver, operation, time) {
+        Ok(()) => error,
+        Err(stopping) => format!("{error}; stop/drain: {stopping}"),
+    }
+}
+/// One step can record several events together, so a journal with a few events
+/// left may already refuse work. This reports measured space, not a cause.
+fn journal_shortage(driver: &FileSupervisedDriver) -> Option<String> {
+    let space = driver.supervisor().host().ok()?.journal_capacity().ok()?;
+    let (limits, used, left) = (space.limits(), space.used(), space.ordinary_remaining());
+    if left.events >= 8 && left.bytes >= limits.bytes / 64 {
+        return None;
+    }
+    Some(format!(
+        "this run's journal has little or no room for more work: it holds {} of {} events \
+         and {} of {} bytes, and keeps {} events for stopping",
+        used.events,
+        limits.events,
+        used.bytes,
+        limits.bytes,
+        space.reserve().map_or(0, |reserve| reserve.events),
+    ))
+}
 fn cleanup(driver: FileSupervisedDriver, limit_ms: u64, poll_ms: u64) -> usize {
     let mut released = driver.release();
     let start = Instant::now();
@@ -603,46 +694,4 @@ pub(crate) fn nonce() -> Result<[u8; 32], String> {
         return Err("invalid zero review session".into());
     }
     Ok(bytes)
-}
-
-struct BoundSocket {
-    listener: UnixListener,
-    path: PathBuf,
-    device: u64,
-    inode: u64,
-}
-impl BoundSocket {
-    fn bind(path: &Path, peers: Option<&PeerProfile>) -> Result<Self, String> {
-        if let Some(profile) = peers {
-            profile.check_directory()?;
-        }
-        // bind is exclusive: no existing path, stale socket or symlink is removed
-        // to make a new service start. Retain identity before fallible setup so
-        // cleanup can remove only the socket this invocation actually created.
-        let listener = UnixListener::bind(path).map_err(debug)?;
-        let meta = fs::symlink_metadata(path).map_err(debug)?;
-        let socket = Self {
-            listener,
-            path: path.to_owned(),
-            device: meta.dev(),
-            inode: meta.ino(),
-        };
-        socket.listener.set_nonblocking(true).map_err(debug)?;
-        if let Some(profile) = peers {
-            profile.secure_socket(path)?;
-        }
-        Ok(socket)
-    }
-}
-impl Drop for BoundSocket {
-    fn drop(&mut self) {
-        if let Ok(meta) = fs::symlink_metadata(&self.path) {
-            if meta.file_type().is_socket() && meta.dev() == self.device && meta.ino() == self.inode
-            {
-                if let Err(error) = fs::remove_file(&self.path) {
-                    eprintln!("Reviewer socket cleanup: {error:?}");
-                }
-            }
-        }
-    }
 }

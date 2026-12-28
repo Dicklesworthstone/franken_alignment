@@ -44,7 +44,7 @@ fn precheck(
 ) -> PrecheckWireResponse {
     let epoch = proposal.expected_policy_epoch;
     let mut client = PrecheckPeerClient::connect(
-        UnixStream::connect(path).unwrap(),
+        crate::test_directory::connect(path),
         actor.supervisor,
         PrecheckRequest { query, proposal },
         epoch,

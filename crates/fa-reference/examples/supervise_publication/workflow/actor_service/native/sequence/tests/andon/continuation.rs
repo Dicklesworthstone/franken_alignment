@@ -173,6 +173,7 @@ fn expected(pending: &Pending) -> FileAndonRecoveryRequirements {
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: pending.config.profile.delivery.policy.clone(),
             credential_epoch: None,

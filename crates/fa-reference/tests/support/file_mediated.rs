@@ -22,6 +22,7 @@ pub fn guards() -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 pub fn graph(generation: u64, bypass: bool) -> AuthorityGraph {

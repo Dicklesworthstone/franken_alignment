@@ -153,7 +153,7 @@ fn inspect(root: &Root, path: &std::path::Path) -> FileDeliverySnapshot {
     }
 }
 fn client(profile: &Profile) -> ActorClient<UnixStream> {
-    let socket = UnixStream::connect(&profile.socket).unwrap();
+    let socket = crate::test_directory::connect(&profile.socket);
     profile.supervisor.verify(&socket).unwrap();
     ActorClientState::new(ClientSessionLimits::default())
         .unwrap()
@@ -161,18 +161,64 @@ fn client(profile: &Profile) -> ActorClient<UnixStream> {
         .unwrap()
 }
 fn next_reply(client: &mut ActorClient<UnixStream>, started: Instant) -> WireResponse {
+    reply_or_closed(client, started).expect("the service closed the original actor connection")
+}
+/// None only when the service closed the connection. Every other error fails.
+fn reply_or_closed(client: &mut ActorClient<UnixStream>, started: Instant) -> Option<WireResponse> {
     loop {
         assert!(
             started.elapsed() < Duration::from_secs(25),
             "original actor response timed out"
         );
-        if let ClientProgress::Response(response) =
-            client.drive(ClientDriveBudget::default()).unwrap().progress
-        {
-            return response;
+        match client.drive(ClientDriveBudget::default()) {
+            Ok(report) => {
+                if let ClientProgress::Response(response) = report.progress {
+                    return Some(response);
+                }
+            }
+            Err(ClientError::Io(
+                std::io::ErrorKind::BrokenPipe
+                | std::io::ErrorKind::ConnectionReset
+                | std::io::ErrorKind::UnexpectedEof,
+            )) => return None,
+            Err(error) => panic!("original actor connection: {error:?}"),
         }
         thread::sleep(Duration::from_millis(1));
     }
+}
+/// Submit a message and ask until the final answer, or until the service closes
+/// the connection. The reply time after a run lies inside its original deadline,
+/// so a service that this deadline ended closes without a final answer.
+pub(super) fn actor_or_closed(
+    profile: Profile,
+    due: ElapsedTick,
+) -> thread::JoinHandle<Option<WireResponse>> {
+    thread::spawn(move || {
+        let started = Instant::now();
+        let mut client = client(&profile);
+        let proposal = FileLearnedTextStreamActorPort::encode_release(
+            profile.request,
+            LearnedTextRelease::Message,
+            due,
+        )
+        .unwrap();
+        client.submit(profile.request, &proposal).unwrap();
+        while let Some(response) = reply_or_closed(&mut client, started) {
+            if matches!(response.result, Ok(Knowledge::Known { .. })) {
+                return Some(response);
+            }
+            assert!(
+                matches!(
+                    response.result,
+                    Ok(Knowledge::Pending { .. } | Knowledge::Unknown { .. })
+                ),
+                "{response:?}"
+            );
+            thread::sleep(Duration::from_millis(5));
+            client.poll(profile.request).unwrap();
+        }
+        None
+    })
 }
 pub(super) fn actor(
     profile: Profile,
@@ -203,7 +249,7 @@ pub(super) fn actor(
             // A separate explicitly provisioned client supplies the valid
             // intent after the malformed server refusal. This is NOT a retry
             // that resets the rejected client's history or spent I/O budget.
-            let socket = UnixStream::connect(&profile.socket).unwrap();
+            let socket = crate::test_directory::connect(&profile.socket);
             profile.supervisor.verify(&socket).unwrap();
             client = ActorClientState::new(ClientSessionLimits::default())
                 .unwrap()
@@ -227,7 +273,7 @@ pub(super) fn actor(
             if first && matches!(behavior, Behavior::Reconnect) {
                 let state = client.into_state();
                 let spent = state.work();
-                let socket = UnixStream::connect(&profile.socket).unwrap();
+                let socket = crate::test_directory::connect(&profile.socket);
                 profile.supervisor.verify(&socket).unwrap();
                 client = state.connect_unix(socket).unwrap();
                 assert_eq!(client.state().work(), spent);
@@ -253,7 +299,9 @@ pub(super) fn human(
 ) -> thread::JoinHandle<ReviewPacket> {
     thread::spawn(move || {
         let started = Instant::now();
-        let mut client = peers.connect_client(request).unwrap();
+        let mut client = peers
+            .connect_client_waiting(request, std::time::Duration::from_secs(10))
+            .unwrap();
         let mut packet = None;
         loop {
             assert!(
@@ -847,7 +895,7 @@ fn rejected_kernel_credentials_cannot_admit_or_observe_a_learned_publication() {
             if peer.is_none() && actor.socket.exists() {
                 let path = actor.socket.clone();
                 peer = Some(thread::spawn(move || {
-                    let mut socket = UnixStream::connect(path).unwrap();
+                    let mut socket = crate::test_directory::connect(path);
                     socket
                         .set_read_timeout(Some(Duration::from_secs(25)))
                         .unwrap();

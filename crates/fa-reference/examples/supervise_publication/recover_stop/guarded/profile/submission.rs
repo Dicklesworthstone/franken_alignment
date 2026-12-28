@@ -126,6 +126,7 @@ impl SubmitProfile {
                 identity: None,
                 campaigns: self.campaign_requirement(),
                 credential: None,
+                judges: config.judges(),
             },
             effective_policy: self.expected.as_ref().map_or_else(
                 || config.profile.delivery.policy.clone(),

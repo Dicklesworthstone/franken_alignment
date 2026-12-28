@@ -3,12 +3,12 @@
 #[path = "support/file_oversight.rs"]
 mod fixture;
 use fa_reference::Error;
-use fa_reference::action::ActionState;
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::delivery::persistent::observed::*;
 use fa_reference::action::consequence::delivery::persistent::{JournalError, Reconciliation};
 use fa_reference::action::consequence::delivery::{EndpointOutcome, NonExecutionReason};
 use fa_reference::action::consequence::oversight::human::HumanDisposition;
+use fa_reference::action::{ActionState, FrozenAction};
 use fa_reference::round::Verdict;
 use fixture::*;
 
@@ -171,6 +171,41 @@ fn changed_complete_input_cannot_reuse_an_old_congress_approval_or_human_key() {
     );
     host.cancel(host.revision(), 1).unwrap();
     assert_eq!(host.inspect().control.ledger.available, 100);
+}
+
+#[test]
+fn approvals_for_one_command_do_not_release_a_changed_one() {
+    let root = Directory::new();
+    let (mut host, reviewer) = create(&root);
+    let keys = ready(&mut host, &reviewer, 1, b"cat note-4711");
+    let before = host.inspect();
+    for payload in [b"cat note-4712".as_slice(), b"cat note-4711 key"] {
+        let mut spec = keys.action.spec().clone();
+        spec.payload = payload.to_vec();
+        spec.units = spec.units.max(payload.len() as u64);
+        let changed = FrozenAction::freeze(spec).unwrap();
+        let refused = host.dispatch(
+            host.revision(),
+            &keys.automatic,
+            &keys.human,
+            &changed,
+            &keys.inputs,
+            snapshot(),
+        );
+        assert!(
+            matches!(refused, Err(JournalError::Contract(Error::Binding))),
+            "{refused:?}"
+        );
+        assert_eq!(host.inspect(), before);
+    }
+    // The same approvals release exactly the command that was reviewed.
+    dispatch(&mut host, &keys);
+    host.publish(host.revision(), 1).unwrap();
+    let disk = FileOversight::read_publication(root.store(), &profile()).unwrap();
+    assert_eq!(
+        (disk.executions, disk.payload.as_slice()),
+        (1, b"cat note-4711".as_slice())
+    );
 }
 
 #[test]

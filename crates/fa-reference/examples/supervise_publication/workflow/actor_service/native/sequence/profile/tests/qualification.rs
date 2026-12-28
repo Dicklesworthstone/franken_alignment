@@ -100,7 +100,7 @@ fn resident_qualification_reserves_every_future_endpoint_before_loading_a_recipe
     }
 
     let real = root.0.join("real");
-    std::fs::create_dir(&real).unwrap();
+    crate::test_directory::private(&real);
     let alias = root.0.join("alias");
     std::os::unix::fs::symlink(&real, &alias).unwrap();
     let mut later = entries[2].actor.clone();

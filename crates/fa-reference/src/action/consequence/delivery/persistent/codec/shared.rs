@@ -7,6 +7,7 @@ use crate::{Error, Snapshot};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
+#[derive(Clone)]
 pub(in super::super) struct Writer(InnerWriter);
 impl Writer {
     pub(in super::super) fn new(maximum: usize) -> Self {
@@ -17,6 +18,19 @@ impl Writer {
     }
     pub(in super::super) fn encoded_len(&self) -> usize {
         self.0.bytes.len()
+    }
+    pub(in super::super) fn encoded(&self) -> &[u8] {
+        &self.0.bytes
+    }
+    /// Fill in a count that was written before its value was known.
+    pub(in super::super) fn set_count(&mut self, at: usize, count: usize) -> Result<(), Error> {
+        let count = u32::try_from(count)
+            .map_err(|_| Error::Limit)?
+            .to_be_bytes();
+        let end = at.checked_add(count.len()).ok_or(Error::Overflow)?;
+        let place = self.0.bytes.get_mut(at..end).ok_or(Error::Overflow)?;
+        place.copy_from_slice(&count);
+        Ok(())
     }
     pub(in super::super) fn raw(&mut self, bytes: &[u8]) -> Result<(), Error> {
         self.0.raw(bytes)

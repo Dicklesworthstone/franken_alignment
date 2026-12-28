@@ -87,18 +87,21 @@ fn passed(reply: &Json, disclosure: &str) {
     assert_eq!(field(basis, "policy_epoch").as_str(), Some("0"));
 }
 
-fn withheld(reply: &Json) {
-    let knowledge = precheck_knowledge(reply);
-    assert_eq!(field(knowledge, "state").as_str(), Some("withheld"));
+/// Once a selected disclosure has ended, the series removes its Tower port.
+fn removed(reply: &Json) {
     assert_eq!(
-        field(knowledge, "authority_required").as_str(),
-        Some("exact_policy_disclosure")
+        field(field(reply, "result"), "kind").as_str(),
+        Some("refused")
+    );
+    assert_eq!(
+        field(field(reply, "envelope"), "reason_code").as_str(),
+        Some("CapabilityUnsupported")
     );
 }
 
 fn exhausted_native(profile: &Profile, socket: &Path, proposal: ActorProposal) {
     let mut client = PrecheckPeerClient::connect(
-        UnixStream::connect(socket).unwrap(),
+        crate::test_directory::connect(socket),
         profile.supervisor,
         PrecheckRequest {
             query: 9002,
@@ -257,7 +260,7 @@ fn governed_pair(checked: bool, mediated: bool, outcome: Outcome) {
     let peer = std::thread::spawn(move || {
         let mut actor = connect(&actor_profile);
         wait(&operator_profile.socket);
-        let mut operator = UnixStream::connect(&operator_profile.socket).unwrap();
+        let mut operator = crate::test_directory::connect(&operator_profile.socket);
         operator_profile.supervisor.verify(&operator).unwrap();
         wait(&endpoints[0]);
         let before = store_files(&store);
@@ -291,7 +294,7 @@ fn governed_pair(checked: bool, mediated: bool, outcome: Outcome) {
         let approved = FileOversight::read_publication(&store, &profile).unwrap();
         assert_eq!(approved.revision, cut.revision + 2);
         let before = store_files(&store);
-        withheld(&raw_exchange(&mut actor, &checks[1]));
+        removed(&raw_exchange(&mut actor, &checks[1]));
         assert!(!endpoints[1].exists());
         assert!(UnixStream::connect(&endpoints[1]).is_err());
         assert_eq!(
@@ -306,7 +309,7 @@ fn governed_pair(checked: bool, mediated: bool, outcome: Outcome) {
         let denied = raw_exchange(&mut actor, &command);
         assert_eq!(
             field(field(&denied, "envelope"), "reason_code").as_str(),
-            Some("DeniedByPolicy")
+            Some("CapabilityUnsupported")
         );
         let promoted = raw_exchange(&mut operator, &command);
         let promotion = known_operator(&promoted, "policy-promotion");
@@ -325,8 +328,8 @@ fn governed_pair(checked: bool, mediated: bool, outcome: Outcome) {
             (1, 7, 1)
         );
         let before = store_files(&store);
-        withheld(&raw_exchange(&mut actor, &checks[1]));
-        withheld(&raw_exchange(
+        removed(&raw_exchange(&mut actor, &checks[1]));
+        removed(&raw_exchange(
             &mut actor,
             &checks[1].replace(
                 "\"expected_policy_epoch\":\"0\"",
@@ -411,7 +414,8 @@ fn governed_pair(checked: bool, mediated: bool, outcome: Outcome) {
         )
         .unwrap();
         assert_eq!(saved.history_anchor().revision(), disk.revision);
-        assert_eq!(saved.work().checks, 3);
+        // Startup, two published effects, and the check after the promotion.
+        assert_eq!(saved.work().checks, 4);
     }
     assert!(sockets.iter().all(|path| !path.exists()));
     for socket in [

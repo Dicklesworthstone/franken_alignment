@@ -169,7 +169,7 @@ fn observe_with(
             "receipt peer never completed its bounded exchange"
         );
         if client.is_none() {
-            let socket = UnixStream::connect(&a.socket).unwrap();
+            let socket = crate::test_directory::connect(&a.socket);
             a.supervisor.verify(&socket).unwrap();
             let mut connected = ActorClientState::new(ClientSessionLimits::default())
                 .unwrap()

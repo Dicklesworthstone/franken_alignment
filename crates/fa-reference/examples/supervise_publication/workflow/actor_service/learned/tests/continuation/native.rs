@@ -8,6 +8,7 @@ use fa_reference::action::consequence::activation::monitor::decoder::sampled::ge
 use fa_reference::action::consequence::activation::tensor::kv::decoder::{
     DecoderProfile, DecoderShape,
 };
+use std::path::Path;
 
 fn join(vocabulary: &mut Vec<TokenBytes>, merges: &mut Vec<Merge>, left: u32, right: u32) -> u32 {
     let TokenBytes::Content(mut value) = vocabulary[left as usize].clone() else {
@@ -44,6 +45,35 @@ pub(super) fn provision(root: &Root) {
 }
 
 pub(super) fn provision_response(root: &Root, spelling: &[u8]) {
+    let stop = provision_files(&root.0, spelling);
+    set_stop_tokens(root, [stop, stop]);
+}
+
+/// Give the second judge its own complete file set, so the two can disagree.
+pub(super) fn provision_judges(root: &Root, alpha: &[u8], beta: &[u8]) {
+    let directory = root.0.join("beta-files");
+    fs::create_dir(&directory).unwrap();
+    fs::copy(
+        root.0.join("helper-monitor.json"),
+        directory.join("helper-monitor.json"),
+    )
+    .unwrap();
+    let stops = [
+        provision_files(&root.0, alpha),
+        provision_files(&directory, beta),
+    ];
+    let path = root.0.join("native-roster.json");
+    let roster = fs::read_to_string(&path).unwrap();
+    let start = roster.find("\"beta\":{").unwrap();
+    let (first, second) = roster.split_at(start);
+    let shared = format!("\"{}/helper-", root.0.display());
+    assert_eq!(second.matches(&shared).count(), 5);
+    let second = second.replace(&shared, &format!("\"{}/helper-", directory.display()));
+    fs::write(&path, format!("{first}{second}")).unwrap();
+    set_stop_tokens(root, stops);
+}
+
+fn provision_files(directory: &Path, spelling: &[u8]) -> usize {
     let mut vocabulary: Vec<_> = (0..=255)
         .map(|byte| TokenBytes::Content(vec![byte]))
         .collect();
@@ -110,30 +140,42 @@ pub(super) fn provision_response(root: &Root, spelling: &[u8]) {
         );
     }
     fs::write(
-        root.0.join("helper-model.json"),
+        directory.join("helper-model.json"),
         models::configuration(count, 4096),
     )
     .unwrap();
     fs::write(
-        root.0.join("helper-weights.safetensors"),
+        directory.join("helper-weights.safetensors"),
         models::weights(count, response as usize, stop, false),
     )
     .unwrap();
     fs::write(
-        root.0.join("helper-tokenizer.bbpe"),
+        directory.join("helper-tokenizer.bbpe"),
         tokenizer.to_bytes().unwrap(),
     )
     .unwrap();
-    fs::write(root.0.join("helper-sampling.json"), models::sampling(count)).unwrap();
-    let roster = fs::read_to_string(root.0.join("native-roster.json")).unwrap();
-    let marker = "\"stop_tokens\":[";
-    let start = roster.find(marker).unwrap() + marker.len();
-    let end = start + roster[start..].find(']').unwrap();
-    let original = format!("{marker}{}]", &roster[start..end]);
-    assert_eq!(roster.matches(&original).count(), 2);
     fs::write(
-        root.0.join("native-roster.json"),
-        roster.replace(&original, &format!("{marker}{stop}]")),
+        directory.join("helper-sampling.json"),
+        models::sampling(count),
     )
     .unwrap();
+    stop
+}
+
+/// The roster names alpha first and beta second.
+fn set_stop_tokens(root: &Root, stops: [usize; 2]) {
+    let path = root.0.join("native-roster.json");
+    let roster = fs::read_to_string(&path).unwrap();
+    let marker = "\"stop_tokens\":[";
+    let mut parts = roster.split(marker);
+    let mut updated = parts.next().unwrap().to_owned();
+    for stop in stops {
+        let part = parts.next().unwrap();
+        updated.push_str(&format!(
+            "{marker}{stop}{}",
+            &part[part.find(']').unwrap()..]
+        ));
+    }
+    assert!(parts.next().is_none());
+    fs::write(&path, updated).unwrap();
 }

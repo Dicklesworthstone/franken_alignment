@@ -18,14 +18,13 @@ mod custody;
 
 const USAGE: &str = "create-learned-generated CONFIG LEARNED_RECIPE --abandon-unknown REQUEST_JSON --history-anchor INPUT --retain-history-anchor NEW_OUTPUT [--topology-profile PATH --retain-topology-checkpoint NEW_OUTPUT]";
 
-pub(super) fn command(args: &[String], credibility: Option<&Path>) -> Result<(), String> {
+pub(super) fn command(
+    args: &[String],
+    credibility: Option<&Path>,
+    output: &mut impl Write,
+) -> Result<(), String> {
     let started = Instant::now();
-    command_with(
-        args,
-        credibility,
-        &mut || started.elapsed(),
-        &mut std::io::stdout().lock(),
-    )
+    command_with(args, credibility, &mut || started.elapsed(), output)
 }
 
 /// Check the entire original grammar before removing anything. An option may

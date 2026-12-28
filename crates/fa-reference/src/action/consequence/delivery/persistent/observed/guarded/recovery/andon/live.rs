@@ -52,10 +52,9 @@ impl FileAndonRecovery {
             expected,
             protocol,
         } = self;
-        inner.stop_request_checked(operation, |run| {
+        inner.into_recovery_stop_checked(operation, |run| {
             expected.check_replayed(&run.profile, &run.machine, &run.events, &protocol)
-        })?;
-        inner.into_recovery_stop(operation)
+        })
     }
 
     /// Complete native replay using the ORIGINAL fixed Fence -> Time -> Sweep

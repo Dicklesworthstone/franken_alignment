@@ -142,7 +142,7 @@ fn actor(
     std::thread::spawn(move || {
         let document = receiver.recv_timeout(Duration::from_secs(30)).unwrap();
         let mut command = decode_command(&document).unwrap();
-        let mut socket = UnixStream::connect(&profile.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&profile.socket);
         profile.supervisor.verify(&socket).unwrap();
         socket.set_nonblocking(true).unwrap();
         let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
@@ -195,7 +195,9 @@ fn human(
             assert!(start.elapsed() < Duration::from_secs(30));
             pause(1);
         }
-        let mut client = profile.connect_client(request).unwrap();
+        let mut client = profile
+            .connect_client_waiting(request, std::time::Duration::from_secs(30))
+            .unwrap();
         let mut packet = None;
         loop {
             assert!(start.elapsed() < Duration::from_secs(30));

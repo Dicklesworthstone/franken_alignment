@@ -1,4 +1,6 @@
 //! Replay only original actor/reset operations; never import balances or permits.
+use super::super::super::FileRewind;
+use super::super::super::requests::FileRequestDisposition;
 use super::super::containment::{
     CapturedCheckpoint, FileCheckpointInfo, FileResetRequest, FileStateReceipt, FileStateUpdate,
     MAX_FILE_STATE_UPDATE_BYTES, MAX_FILE_STATE_UPDATES,
@@ -71,9 +73,15 @@ impl Machine {
             profile: actor.profile(),
             next_position: actor.next_position(),
         };
-        self.containment
-            .checkpoints
-            .insert(id, CapturedCheckpoint { info, native });
+        let executions = self.endpoint.execution_count();
+        self.containment.checkpoints.insert(
+            id,
+            CapturedCheckpoint {
+                info,
+                native,
+                executions,
+            },
+        );
         Ok(Transition::Unit)
     }
 
@@ -81,33 +89,63 @@ impl Machine {
         &mut self,
         id: u64,
         request: &FileResetRequest,
+        incident: bool,
     ) -> Result<Transition, Error> {
         request.validate()?;
         if self.containment.resets.contains_key(&request.operation) {
             return Err(Error::Duplicate);
         }
+        // Without a cause only an approved request can be taken back. So the
+        // record can never pass off a refusal as one of these.
+        let withdrawn = if incident {
+            None
+        } else {
+            let FileRequestDisposition::Admitted { attempt, .. } =
+                self.requests.status(request.operation)?.disposition
+            else {
+                return Err(Error::WrongState);
+            };
+            if !self.broker.approved_and_unsent(attempt) {
+                return Err(Error::WrongState);
+            }
+            Some(attempt)
+        };
         if request.expected_authority_epoch != self.broker.inspect().ledger.epoch {
             return Err(Error::Stale);
         }
-        let checkpoint = self
+        let captured = self
             .containment
             .checkpoints
             .get(&id)
-            .ok_or(Error::Missing)?
-            .native
-            .clone();
-        let receipt = self.broker.reset(ResetRequest {
+            .ok_or(Error::Missing)?;
+        let (checkpoint, kept) = (captured.native.clone(), captured.executions);
+        let reset = ResetRequest {
             checkpoint,
             expected_control_sequence: request.expected_control_sequence,
             expected_actor_revision: request.expected_actor_revision,
             binding: request.binding,
             retained_targets: TargetCeiling::new(&request.retained_targets)?,
-        })?;
+        };
+        let receipt = self.broker.put_back(reset, incident)?;
+        if let Some(attempt) = withdrawn {
+            self.containment
+                .withdrawn
+                .insert(request.operation, attempt);
+        }
         // Same speculative machine; all these transitions are published together
         // by the one existing canonical replacement or none is acknowledged.
         self.withdraw_keys()?;
         self.sessions.clear();
         self.automatic.clear();
+        // A run suspended at its incident threshold was not put back anywhere.
+        if receipt.restored {
+            self.containment.rewinds.push(FileRewind {
+                operation: request.operation,
+                kept,
+                through: self.endpoint.execution_count(),
+                epoch: receipt.revocation_floor,
+            });
+        }
         // Do NOT clear envelopes or endpoint outcomes: reset cannot un-dispatch.
         self.containment
             .resets

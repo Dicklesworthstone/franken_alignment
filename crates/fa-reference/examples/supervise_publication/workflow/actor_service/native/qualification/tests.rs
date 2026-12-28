@@ -47,7 +47,7 @@ fn actor(
         let mut command = decode_command(&bytes).unwrap();
         assert!(matches!(&command, Command::Submit { request, proposal }
             if *request == profile.request && proposal.payload.len() == FileGeneratedTextActorPort::INTENT_BYTES));
-        let mut socket = UnixStream::connect(&profile.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&profile.socket);
         profile.supervisor.verify(&socket).unwrap();
         socket.set_nonblocking(true).unwrap();
         let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
@@ -92,7 +92,9 @@ fn human(
             assert!(start.elapsed() < Duration::from_secs(10));
             pause(1);
         }
-        let mut client = profile.connect_client(91).unwrap();
+        let mut client = profile
+            .connect_client_waiting(91, std::time::Duration::from_secs(10))
+            .unwrap();
         let mut packet = None;
         loop {
             assert!(start.elapsed() < Duration::from_secs(12));

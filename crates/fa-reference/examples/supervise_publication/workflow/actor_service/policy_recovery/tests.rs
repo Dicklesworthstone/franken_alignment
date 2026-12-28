@@ -133,6 +133,7 @@ impl Fixture {
             identity: None,
             campaigns: Some(campaigns()),
             credential: None,
+            judges: Default::default(),
         };
         let (mut owner, roles) = FileOversight::create_guarded_reserved(
             &config.store,
@@ -279,6 +280,7 @@ fn original_promoted_policy_recovers_fresh_custody_and_old_approvals_cannot_retu
     );
     let fresh = roles.policy_governor.unwrap();
     seed(&mut f.config, &f.root, &mut owner, 2, 1002);
+    seed(&mut f.config, &f.root, &mut owner, 3, 1003);
     let cut = owner.inspect();
     let update = PolicyUpdate::new(
         202,
@@ -290,7 +292,9 @@ fn original_promoted_policy_recovers_fresh_custody_and_old_approvals_cannot_retu
     let review = owner
         .request_policy_campaign(owner.revision(), &update)
         .unwrap();
-    assert!(review.report().cases().len() >= 2);
+    // Both decisions under the promoted policy count. The first one was made
+    // under its predecessor and does not.
+    assert_eq!(review.report().cases().len(), 2);
     let revision = owner.revision();
     let key = fresh.approve(&mut owner, revision, &review, false).unwrap();
     owner

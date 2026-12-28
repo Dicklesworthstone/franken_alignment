@@ -107,8 +107,8 @@ fn empty_owner(human: bool) -> (OversightBroker, PublicationEndpoint, Option<Hum
                     },
                 )]),
                 caps: Caps {
-                    per_member: 1,
-                    per_cohort: 1,
+                    per_member: 2,
+                    per_cohort: 2,
                 },
                 continue_minimum: 1,
                 continue_hold_maximum: 0,
@@ -653,5 +653,7 @@ fn foreign_handle_and_expired_source_refuse_without_another_packet_or_numerical_
     assert_eq!(second.input_revision(1).unwrap(), 0);
 }
 
+#[path = "learned_host_sidecar/credibility.rs"]
+mod credibility;
 #[path = "learned_host_sidecar/refinement.rs"]
 mod refinement;

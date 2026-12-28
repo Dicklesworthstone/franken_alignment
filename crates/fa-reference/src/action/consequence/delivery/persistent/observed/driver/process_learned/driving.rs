@@ -289,10 +289,22 @@ impl FileProcessSupervisedDriver {
                 .advance(revision, ElapsedTick(0), Snapshot::default())
                 .map_err(journal_failure);
         }
+        let now = clock();
+        let nothing_new = {
+            let job = self.driver.job.as_ref().ok_or(Error::Missing)?;
+            let mut host = self.driver.supervisor.host_mut()?;
+            self.review.only_waits(&host, now) && provider.unchanged(&mut host, &job.action, now)
+        };
+        if nothing_new {
+            // The helpers are still thinking and the evidence is the recorded
+            // one. Writing that down at every look would fill the journal.
+            self.review.waited();
+            return Ok(self.progress());
+        }
         let snapshot = {
             let job = self.driver.job.as_ref().ok_or(Error::Missing)?;
             let mut host = self.driver.supervisor.host_mut()?;
-            observe(&mut host, clock())?;
+            observe(&mut host, now)?;
             let captured = sample(&mut host, job, provider, clock)?;
             if let Some(error) = captured.failure {
                 return Err(error.into());

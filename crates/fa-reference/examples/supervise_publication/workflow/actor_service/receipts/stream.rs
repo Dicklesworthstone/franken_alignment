@@ -11,8 +11,8 @@ mod completion_tests;
 #[path = "stream/tests.rs"]
 mod tests;
 use super::{
-    ActorWire, BoundSocket, Config, Duration, FileOversight, Path, PeerSession, Profile,
-    ServiceReport, debug, serve_session,
+    ActorWire, Config, Duration, FileOversight, Path, PeerSession, Profile, ServiceReport, debug,
+    serve_session,
 };
 use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::delivery::persistent::RecoveryReserve;
@@ -143,6 +143,7 @@ where
             identity: None,
             campaigns: None,
             credential: None,
+            judges: config.judges(),
         },
         effective_policy: config.profile.delivery.policy.clone(),
         credential_epoch: None,
@@ -177,8 +178,7 @@ where
         .map_err(debug)?;
     // Bind only after verified replay and request existence, but before recovery
     // mutation. A socket collision drops the cursor without cleanup or writes.
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     checkpoint(wall, elapsed)?;
     let (host, outcomes) = match mode {
         Mode::ReceiptsOnly => {

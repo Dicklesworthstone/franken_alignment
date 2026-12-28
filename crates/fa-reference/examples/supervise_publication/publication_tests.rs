@@ -33,7 +33,8 @@ use std::ffi::OsString;
 use std::io;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -266,6 +267,37 @@ fn reviewer(c: &Config) -> std::thread::JoinHandle<()> {
         }
     })
 }
+/// Approves whenever it is asked, and accepts that the run may end first.
+fn reviewer_until(c: &Config, ended: &Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
+    let path = c.socket(1);
+    let ended = Arc::clone(ended);
+    let expected = ReviewerExpectation {
+        reviewer: c.profile.human.reviewer_id,
+        scope: c.profile.delivery.scope,
+        clock_domain: CLOCK_DOMAIN,
+    };
+    std::thread::spawn(move || {
+        let mut client = None;
+        while !ended.load(Ordering::Acquire) {
+            let Some(open) = client.as_mut() else {
+                client = UnixStream::connect(&path)
+                    .ok()
+                    .map(|stream| ReviewerClient::from_unix(stream, expected).unwrap());
+                std::thread::sleep(Duration::from_millis(1));
+                continue;
+            };
+            match open.step() {
+                Ok(ReviewClientProgress::NeedsDecision) => {
+                    if open.respond(ReviewDecision::Approve).is_err() {
+                        return;
+                    }
+                }
+                Ok(ReviewClientProgress::Complete) | Err(_) => return,
+                Ok(_) => std::thread::sleep(Duration::from_millis(1)),
+            }
+        }
+    })
+}
 fn executed(result: &workflow::RunResult) -> bool {
     matches!(
         &result.response.result,
@@ -334,6 +366,95 @@ fn checked_supervision_executes_through_both_original_keys_and_retains_requireme
             .requests()
             .len(),
         4
+    );
+}
+
+/// The same run, approved by everybody, with every journal size from almost
+/// nothing up to enough. It may finish, refuse to begin, or end with a recorded
+/// Stop whose reason names the journal. There is no fourth way out.
+#[test]
+fn a_run_with_too_little_journal_space_ends_in_a_recorded_stop_that_names_the_journal() {
+    let payload = b"checked once";
+    let run = |limit: Option<usize>| {
+        let root = Directory::new();
+        let mut c = configured(&root);
+        let (profile, _) = prepare(&root, &c, payload);
+        if let Some(events) = limit {
+            c.profile.delivery.limits.events = events;
+        }
+        let (store, durable) = (c.store.clone(), c.profile.clone());
+        let document = proposal(&c, payload);
+        let ended = Arc::new(AtomicBool::new(false));
+        let human = reviewer_until(&c, &ended);
+        let result =
+            workflow::run_with_publication(c, &document, false, None, Some(&profile), || {
+                ElapsedTick(1000)
+            });
+        ended.store(true, Ordering::Release);
+        human.join().unwrap();
+        let disk = FileOversight::read_publication(&store, &durable);
+        eprintln!(
+            "journal of {limit:?} events: {:?}; on disk {:?}",
+            result.as_ref().map(|result| &result.failure),
+            disk.as_ref()
+                .map(|disk| (disk.revision, disk.executions, disk.stop.is_some()))
+        );
+        (root, profile, store, durable, result, disk)
+    };
+
+    let (_root, _, _, _, result, disk) = run(None);
+    assert!(result.as_ref().unwrap().failure.is_none());
+    assert!(executed(&result.unwrap()));
+    let needed = usize::try_from(disk.unwrap().revision).unwrap();
+
+    let (mut finished, mut stopped) = (0, 0);
+    // Three of these events are kept for ending the run and never carry work.
+    for limit in 4..=needed + 3 {
+        let (_root, profile, store, durable, result, disk) = run(Some(limit));
+        let Ok(disk) = disk else {
+            // Not even the setup fitted. No request was taken.
+            assert!(result.is_err(), "{limit}");
+            continue;
+        };
+        let ledger = &disk.control.ledger;
+        assert!(disk.revision <= limit as u64, "{limit}");
+        assert_eq!(ledger.reserved, 0, "{limit}");
+        assert_eq!(
+            ledger.charged,
+            disk.executions * payload.len() as u64,
+            "{limit}"
+        );
+        if ledger.stages.is_empty() {
+            assert_eq!(disk.executions, 0, "{limit}");
+            assert!(result.is_err() || result.unwrap().failure.is_some());
+            continue;
+        }
+        let result = result.unwrap();
+        assert_eq!(result.cleanup_pending, 0, "{limit}");
+        let Some(failure) = &result.failure else {
+            assert!(executed(&result), "{limit}");
+            assert_eq!(disk.executions, 1, "{limit}");
+            finished += 1;
+            continue;
+        };
+        assert!(
+            failure.contains("journal has little or no room"),
+            "{limit}: {failure}"
+        );
+        assert!(!failure.contains("stop/drain:"), "{limit}: {failure}");
+        assert!(disk.stop.is_some(), "{limit}: {failure}");
+        // Closing the program and opening the store again still fits.
+        let (reopened, _) =
+            FileOversight::open_with_publication_validation(store, durable, profile.limits)
+                .unwrap();
+        assert_eq!(reopened.inspect().stop, disk.stop, "{limit}");
+        assert_eq!(reopened.inspect().executions, disk.executions, "{limit}");
+        stopped += 1;
+    }
+    assert!(stopped > 0, "no journal size interrupted the work");
+    assert!(
+        finished > 0,
+        "{needed} events and the reserve were not enough"
     );
 }
 

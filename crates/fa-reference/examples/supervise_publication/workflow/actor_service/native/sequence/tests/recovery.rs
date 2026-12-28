@@ -764,11 +764,17 @@ fn recovered_native_prechecks_bind_new_grants_to_the_original_post_fence_epoch_b
             assert!(state.confirmed.finished());
             assert!(state.pending.is_none());
             assert!(state.publication.stop.is_none());
+            // The earlier text stays as it was. The numerical owner went on, and
+            // any progress report shows where it is now.
+            let earlier = reader.progress(8);
             assert_eq!(
-                reader.progress(8).numerical.numerical,
-                before.numerical.numerical
+                earlier.text.generation_revision(),
+                before.text.generation_revision()
             );
+            assert_eq!(earlier.text.bytes(), before.text.bytes());
+            assert_eq!(earlier.text.finish(), before.text.finish());
             let progress = reader.progress(9);
+            assert_eq!(earlier.numerical.numerical, progress.numerical.numerical);
             assert_eq!(progress.numerical.numerical.position, 12);
             assert_eq!(progress.numerical.numerical.sampled_draws, 6);
             assert_eq!(progress.text.command().position(), 8);

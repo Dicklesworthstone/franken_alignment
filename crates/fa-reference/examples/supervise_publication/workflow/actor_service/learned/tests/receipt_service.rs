@@ -286,7 +286,7 @@ impl Case {
     }
 }
 fn open_client(case: &Case) -> ActorClient<UnixStream> {
-    let socket = UnixStream::connect(&case.actor.socket).unwrap();
+    let socket = crate::test_directory::connect(&case.actor.socket);
     case.actor.supervisor.verify(&socket).unwrap();
     let mut client = ActorClientState::new(ClientSessionLimits::default())
         .unwrap()
@@ -675,7 +675,7 @@ fn rejected_kernel_credentials_return_no_receipt_and_consume_the_original_candid
         &mut || Duration::ZERO,
         &mut |_| {
             assert!(peer.is_none());
-            let socket = UnixStream::connect(&case.actor.socket).unwrap();
+            let socket = crate::test_directory::connect(&case.actor.socket);
             socket.set_nonblocking(true).unwrap();
             peer = Some(socket);
         },

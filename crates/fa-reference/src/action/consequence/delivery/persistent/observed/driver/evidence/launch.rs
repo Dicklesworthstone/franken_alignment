@@ -158,7 +158,6 @@ impl FileSupervisedDriver {
         {
             return Err(Error::Binding.into());
         }
-        let action = host.request_action(launch.request)?.clone();
         // The selected topology remains in this driver. The hook can qualify
         // it under the same exclusive owner borrow without detaching custody,
         // resetting its work, or checking a successor against its own writes.
@@ -176,7 +175,7 @@ impl FileSupervisedDriver {
             if !capture.snapshot().complete {
                 return Err(Error::Incomplete.into());
             }
-            let inputs = capture.inputs_for(&action, &host.profile.committee)?;
+            let inputs = host.judge_inputs(attempt, &capture)?;
             Ok((capture, inputs))
         });
         match captured {

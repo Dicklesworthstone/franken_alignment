@@ -15,9 +15,12 @@ use super::peer_intake::{self as peers, Behavior};
 use super::*;
 use crate::workflow::actor_service::{Profile, andon_settings, evaluator};
 use fa_reference::action::consequence::delivery::{
-    persistent::observed::reviewer::{
-        peer::control::{StopClientProgress, StopControlReceipt},
-        wire::ReviewDecision,
+    persistent::{
+        FileDeliverySnapshot,
+        observed::reviewer::{
+            peer::control::{StopClientProgress, StopControlReceipt},
+            wire::ReviewDecision,
+        },
     },
     stream::ReleaseFrame,
 };
@@ -33,6 +36,7 @@ use std::{
 const CHILD: &str = "workflow::actor_service::learned::tests::evaluation_tests::evaluator_process";
 const CHILD_ROOT: &str = "FA_LEARNED_LIVE_EVALUATOR_ROOT";
 const CHILD_MODE: &str = "FA_LEARNED_LIVE_EVALUATOR_MODE";
+const CHILD_ROUND: &str = "FA_LEARNED_LIVE_EVALUATOR_ROUND";
 
 pub(super) fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
     path.iter()
@@ -61,11 +65,17 @@ pub(super) fn wait_for(path: &Path) {
 pub(super) struct EvaluatorChild(Child);
 impl EvaluatorChild {
     pub(super) fn start(root: &Root, mode: &str) -> Self {
+        Self::start_for(root, mode, 1)
+    }
+
+    /// The evaluator asks for the case of exactly this review round.
+    pub(super) fn start_for(root: &Root, mode: &str, round: u64) -> Self {
         Self(
             ProcessCommand::new(std::env::current_exe().unwrap())
                 .args(["--exact", CHILD, "--nocapture"])
                 .env(CHILD_ROOT, &root.0)
                 .env(CHILD_MODE, mode)
+                .env(CHILD_ROUND, round.to_string())
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::inherit())
@@ -249,7 +259,7 @@ fn evaluator_process() {
         }
     }
     if mode == "partial" {
-        let mut socket = UnixStream::connect(settings.socket_path()).unwrap();
+        let mut socket = crate::test_directory::connect(settings.socket_path());
         settings
             .supervisor
             .policy()
@@ -274,12 +284,13 @@ fn evaluator_process() {
         fs::write(root.join("partial.closed"), b"original Stop retired intake").unwrap();
         return;
     }
+    let round = std::env::var(CHILD_ROUND).unwrap();
     let mut observation = Vec::new();
     evaluator::client::command(
         &[
             "evaluator-case".into(),
             profile.display().to_string(),
-            "1".into(),
+            round.clone(),
         ],
         &mut observation,
     )
@@ -288,6 +299,10 @@ fn evaluator_process() {
     assert_eq!(
         field(&case, &["knowledge", "state"]).as_str(),
         Some("known")
+    );
+    assert_eq!(
+        field(&case, &["knowledge", "value", "round"]).as_str(),
+        Some(round.as_str())
     );
     assert_eq!(
         number(&case, &["knowledge", "basis", "evaluation_revision"]),
@@ -339,6 +354,21 @@ fn evaluator_process() {
     // Finishing the actor cannot replace that lifetime with a fresh allowance.
     wait_for(&root.join("service.finished"));
     assert!(UnixStream::connect(settings.socket_path()).is_err());
+}
+
+/// A Stop may report "drained" only while no effect is open. The ledger is asked
+/// independently: nothing reserved, nothing sent without a known outcome.
+pub(super) fn assert_nothing_to_drain(receipt: StopControlReceipt, state: &FileDeliverySnapshot) {
+    assert_eq!(state.control.ledger.reserved, 0);
+    assert!(
+        !state.control.ledger.stages.values().any(|stage| matches!(
+            stage,
+            ActionState::Dispatching | ActionState::Unknown | ActionState::IrrecoverablyUnknown
+        )),
+        "{:?}",
+        state.control.ledger.stages
+    );
+    assert!(receipt.acknowledged() && receipt.drained(), "{receipt:?}");
 }
 
 /// Retain the production RequestCycle instead of reopening an evaluated owner.
@@ -532,6 +562,7 @@ fn run_assessed_profile(hold: bool, approve: bool, partial: bool, joint: bool) {
         b"same original service ended",
     )
     .unwrap();
+    eprintln!("the service ended with {:?}", result.failure);
     child.finish();
     assert!(result.failure.is_none(), "{:?}", result.failure);
     let response = submitted
@@ -721,6 +752,7 @@ fn actual_outer_learned_service_delivers_a_hold_and_retains_the_late_assessment(
         b"actual outer service ended",
     )
     .unwrap();
+    eprintln!("the service ended with {:?}", result.failure);
     child.finish();
     assert!(result.failure.is_none(), "{:?}", result.failure);
     assert_eq!(result.cleanup_pending, 0);

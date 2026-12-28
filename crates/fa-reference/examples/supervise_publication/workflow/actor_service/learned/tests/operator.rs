@@ -26,7 +26,7 @@ mod stream_reset;
 mod topology_control;
 
 use super::super::operator as live_operator;
-use super::peer_intake::{Behavior, actor, actor_profile, human};
+use super::peer_intake::{Behavior, actor, actor_or_closed, actor_profile, human};
 use super::*;
 use crate::workflow::actor_service::Profile;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::{
@@ -109,7 +109,7 @@ fn wait_for(path: &Path) {
 }
 fn connect(selected: &live_operator::Selection) -> UnixStream {
     wait_for(&selected.settings.socket);
-    let socket = UnixStream::connect(&selected.settings.socket).unwrap();
+    let socket = crate::test_directory::connect(&selected.settings.socket);
     selected.settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))
@@ -632,7 +632,7 @@ fn cached_stop_failure_is_reported_after_the_original_terminal_actor_reply_is_de
     // A real, kernel-authenticated but malformed Stop exchange fails once.
     // No native Stop request or publication key is encoded by these bytes.
     let mut malformed =
-        UnixStream::connect(crate::workflow::control::socket_path(&peers, 1)).unwrap();
+        crate::test_directory::connect(crate::workflow::control::socket_path(&peers, 1));
     // Native Stop is a fixed-size request, not a line protocol. Supply its
     // complete invalid frame so binding failure precedes session expiry.
     // The closed native Stop protocol uses a 104-byte offer/request. Its wire
@@ -664,7 +664,7 @@ fn cached_stop_failure_is_reported_after_the_original_terminal_actor_reply_is_de
 
     // This is the same failure cleanup used by execute_request: stop and drain
     // the original admitted request before attempting its terminal response.
-    stop(&mut driver, loaded.request, &mut || ElapsedTick(1000)).unwrap();
+    crate::workflow::stop(&mut driver, loaded.request, &mut || ElapsedTick(1000)).unwrap();
     let expected = response(&mut wire, loaded.request);
     assert!(matches!(
         expected.result,

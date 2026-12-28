@@ -20,13 +20,24 @@ use crate::action::consequence::delivery::credential_broker::{
     CredentialRevocationRequest, CredentialRotationRequest,
 };
 use crate::action::consequence::delivery::stream::StreamProfile;
+use crate::action::consequence::oversight::earlier::EarlierRule;
+use crate::action::consequence::oversight::refinement::{
+    MAX_RUN_REFINED_BYTES, MAX_RUN_REFINEMENTS, RunRefinements,
+};
 use crate::perimeter::MAX_TEXT_BYTES;
 use crate::round::{Digest, MAX_FIELD_LEN, Verdict};
 use crate::{Error, Snapshot};
+use std::cell::RefCell;
 use std::path::Path;
 
 const DOMAIN: &[u8; 8] = b"FAOVR\0\0\x01";
 const MAX_CONFIG_BYTES: usize = 2 * 1024 * 1024;
+
+#[cfg(test)]
+thread_local! {
+    /// How many events this thread has encoded.
+    pub(super) static ENCODED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum HumanDecision {
@@ -52,7 +63,11 @@ pub(super) enum Event {
     ActorState(FileStateUpdate),
     ActorCheckpoint(u64, u64, u64),
     ActorReset(u64, FileResetRequest),
+    /// The same without an incident, for a request that the judges approved.
+    ActorWithdraw(u64, FileResetRequest),
     PublicationGuard,
+    JudgeMemory(EarlierRule),
+    LimitRefinements(RunRefinements),
     PublishChecked(u64, Option<Views>, Snapshot, ElapsedTick),
     Source(super::source::SourceEvent),
     CredentialGuard(FileCredentialPolicy),
@@ -127,6 +142,51 @@ pub(super) fn encode_appended(
         events.iter().chain(std::iter::once(next)),
     )
 }
+/// `encode_appended` for an owner's own acknowledged history, which only ever
+/// grows. `kept` holds the encoding of all but its newest event, so that each new
+/// one does not encode them all again. The newest is encoded afresh every time:
+/// only an accepted event after it shows that a replay found it unchanged.
+/// Never pass a history that may be discarded.
+pub(super) fn encode_next(
+    p: &FileOversightProfile,
+    path: &Path,
+    events: &[Event],
+    next: &Event,
+    kept: &RefCell<Option<Image>>,
+) -> Result<Vec<u8>, Error> {
+    let result = append(p, path, events, next, kept);
+    // Every unit test that stores an event also checks this shortcut.
+    #[cfg(test)]
+    assert_eq!(result, encode_appended(p, path, events, next));
+    result
+}
+pub(super) fn append(
+    p: &FileOversightProfile,
+    path: &Path,
+    events: &[Event],
+    next: &Event,
+    kept: &RefCell<Option<Image>>,
+) -> Result<Vec<u8>, Error> {
+    codec::validate_profile(&p.delivery)?;
+    if events.len() >= p.delivery.limits.events {
+        return Err(Error::Limit);
+    }
+    let (confirmed, newest) = events.split_at(events.len().saturating_sub(1));
+    let empty = Image::start(p, path)?;
+    let mut image = match kept.take() {
+        Some(image) if image.count <= confirmed.len() && image.header() == empty.header() => image,
+        _ => empty,
+    };
+    for event in &confirmed[image.count..] {
+        image.push(p, event)?;
+    }
+    let mut appended = image.clone();
+    kept.replace(Some(image));
+    for event in newest.iter().chain(std::iter::once(next)) {
+        appended.push(p, event)?;
+    }
+    appended.finish()
+}
 fn encode_iter<'a>(
     p: &FileOversightProfile,
     path: &Path,
@@ -137,22 +197,59 @@ fn encode_iter<'a>(
     if count > p.delivery.limits.events {
         return Err(Error::Limit);
     }
-    let mut w = Writer::new(p.delivery.limits.bytes);
-    w.raw(DOMAIN)?;
-    w.bootstrap(&p.delivery, path)?;
-    w.blob(&config(p)?)?;
-    w.count(count)?;
-    let mut admission = recovery_capacity::Admission::new(p.delivery.limits);
-    let mut evidence_budget = HistoryBudget::default();
-    for (index, event) in events.enumerate() {
-        check_stream_narrow_revision(index, event)?;
-        record_credibility_budget(&mut evidence_budget, event)?;
+    let mut image = Image::start(p, path)?;
+    for event in events {
+        image.push(p, event)?;
+    }
+    image.finish()
+}
+
+/// The journal's bytes for the events so far, and the two budgets that decide
+/// whether another may follow. After a refused `push` it must not be used.
+#[derive(Clone)]
+pub(super) struct Image {
+    w: Writer,
+    /// Where the number of events goes. The header before it binds the profile,
+    /// its limits and the folder.
+    count_at: usize,
+    count: usize,
+    admission: recovery_capacity::Admission,
+    evidence: HistoryBudget,
+}
+impl Image {
+    fn start(p: &FileOversightProfile, path: &Path) -> Result<Self, Error> {
+        let mut w = Writer::new(p.delivery.limits.bytes);
+        w.raw(DOMAIN)?;
+        w.bootstrap(&p.delivery, path)?;
+        w.blob(&config(p)?)?;
+        let count_at = w.encoded_len();
+        w.count(0)?;
+        Ok(Self {
+            w,
+            count_at,
+            count: 0,
+            admission: recovery_capacity::Admission::new(p.delivery.limits),
+            evidence: HistoryBudget::default(),
+        })
+    }
+    fn header(&self) -> &[u8] {
+        &self.w.encoded()[..self.count_at]
+    }
+    fn finish(mut self) -> Result<Vec<u8>, Error> {
+        self.w.set_count(self.count_at, self.count)?;
+        Ok(self.w.finish())
+    }
+    fn push(&mut self, p: &FileOversightProfile, event: &Event) -> Result<(), Error> {
+        #[cfg(test)]
+        ENCODED.set(ENCODED.get() + 1);
+        check_stream_narrow_revision(self.count, event)?;
+        record_credibility_budget(&mut self.evidence, event)?;
         if let Event::PublicationWitness(event) = event {
             event.check_clock_domain(p.delivery.clock_domain)?;
         }
         let mut record = Writer::new(p.delivery.limits.bytes);
         write_event(&mut record, event)?;
-        w.blob(&record.finish())?;
+        self.w.blob(&record.finish())?;
         let class = match event {
             Event::Core(event) => recovery_capacity::class(event),
             Event::Decoder(DecoderEvent::Enable(_) | DecoderEvent::StopPolicy(_)) => {
@@ -170,15 +267,18 @@ fn encode_iter<'a>(
                 recovery_capacity::Class::Bootstrap
             }
             Event::PublicationGuard
+            | Event::JudgeMemory(_)
+            | Event::LimitRefinements(_)
             | Event::CredentialGuard(_)
             | Event::Campaign(CampaignEvent::Enable(..))
             | Event::StreamBootstrap(_)
             | Event::GeneratedStreamBootstrap(_) => recovery_capacity::Class::Bootstrap,
             _ => recovery_capacity::Class::Work,
         };
-        admission.record(class, index + 1, w.encoded_len())?;
+        self.count += 1;
+        self.admission
+            .record(class, self.count, self.w.encoded_len())
     }
-    Ok(w.finish())
 }
 
 pub(super) fn decode(
@@ -355,7 +455,22 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
             w.u64(*id)?;
             state_codec::write_reset(w, request)?;
         }
+        Event::ActorWithdraw(id, request) => {
+            w.u8(36)?;
+            w.u64(*id)?;
+            state_codec::write_reset(w, request)?;
+        }
         Event::PublicationGuard => w.u8(13)?,
+        Event::JudgeMemory(rule) => {
+            w.u8(34)?;
+            w.u8(rule.tag())?;
+        }
+        Event::LimitRefinements(allowance) => {
+            w.u8(35)?;
+            w.count(allowance.refinements)?;
+            w.count(allowance.residual_bytes)?;
+            w.count(allowance.committee_bytes)?;
+        }
         Event::PublishChecked(id, current, snapshot, tick) => {
             w.u8(14)?;
             w.u64(*id)?;
@@ -516,7 +631,14 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
         16 => Event::ActorState(state_codec::read_update(r)?),
         17 => Event::ActorCheckpoint(r.u64()?, r.u64()?, r.u64()?),
         18 => Event::ActorReset(r.u64()?, state_codec::read_reset(r)?),
+        36 => Event::ActorWithdraw(r.u64()?, state_codec::read_reset(r)?),
         13 => Event::PublicationGuard,
+        34 => Event::JudgeMemory(EarlierRule::from_tag(r.u8()?).ok_or(Error::InvalidInput)?),
+        35 => Event::LimitRefinements(RunRefinements {
+            refinements: r.count(MAX_RUN_REFINEMENTS)?,
+            residual_bytes: r.count(MAX_RUN_REFINED_BYTES)?,
+            committee_bytes: r.count(MAX_RUN_REFINED_BYTES)?,
+        }),
         14 => {
             let id = r.u64()?;
             let current = match r.u8()? {

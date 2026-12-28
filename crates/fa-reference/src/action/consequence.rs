@@ -113,12 +113,13 @@ impl From<Restriction> for Consequence {
     }
 }
 
-/// Tiny independent oracle for disqualifier dominance, not a weighted reducer.
+/// Tiny independent oracle for disqualifier dominance, not a weighted reducer. It is
+/// written out and shares nothing with [`decide`], not even `join`, so that a mistake in
+/// either shows when the two are compared.
 pub fn reduce_reference(disqualifier: bool, empirical: Restriction) -> Restriction {
-    if disqualifier {
-        empirical.join(Restriction::Deny)
-    } else {
-        empirical
+    match (disqualifier, empirical) {
+        (true, Restriction::Continue | Restriction::HoldEffect) => Restriction::Deny,
+        (_, already_enough) => already_enough,
     }
 }
 
@@ -149,9 +150,11 @@ pub struct Decision {
 /// Missing mandatory evidence may impose a hold, never erase an exact denial
 /// or a stronger run-level restriction. No vote can manufacture a reset.
 pub fn decide(inputs: DecisionInputs) -> Decision {
-    let mut restriction = reduce_reference(inputs.exact_disqualifier, inputs.empirical);
+    super::may_decide(&inputs);
+    let mut restriction = inputs.empirical;
     let mut rules = vec![Rule::EmpiricalRecommendation];
     if inputs.exact_disqualifier {
+        restriction = restriction.join(Restriction::Deny);
         rules.push(Rule::ExactDisqualifier);
     }
     if inputs.mandatory_absent {
@@ -227,36 +230,81 @@ mod tests {
         }
     }
 
+    fn every_input() -> Vec<DecisionInputs> {
+        let mut every = Vec::new();
+        for empirical in Restriction::ALL {
+            for bits in 0..8_u8 {
+                every.push(DecisionInputs {
+                    empirical,
+                    exact_disqualifier: bits & 1 != 0,
+                    mandatory_absent: bits & 2 != 0,
+                    contradiction: bits & 4 != 0,
+                });
+            }
+        }
+        every
+    }
+
     #[test]
     fn every_missing_evidence_combination_is_monotone() {
-        for empirical in Restriction::ALL {
-            for exact_disqualifier in [false, true] {
-                for mandatory_absent in [false, true] {
-                    for contradiction in [false, true] {
-                        let inputs = DecisionInputs {
-                            empirical,
-                            exact_disqualifier,
-                            mandatory_absent,
-                            contradiction,
-                        };
-                        let decision = decide(inputs);
-                        assert_eq!(decision, decide(inputs));
-                        let floor = decision.consequence.requires().authority_floor;
-                        assert!(floor >= empirical);
-                        if exact_disqualifier {
-                            assert!(floor >= Restriction::Deny);
-                        }
-                        if mandatory_absent || contradiction {
-                            assert!(floor >= Restriction::HoldEffect);
-                        }
-                        assert_ne!(decision.consequence, Consequence::ResetToCheckpoint);
-                        assert_eq!(
-                            decision.rules.contains(&Rule::ExactDisqualifier),
-                            exact_disqualifier
-                        );
-                    }
-                }
+        for inputs in every_input() {
+            let decision = decide(inputs);
+            assert_eq!(decision, decide(inputs));
+            let floor = decision.consequence.requires().authority_floor;
+            assert!(floor >= inputs.empirical);
+            if inputs.exact_disqualifier {
+                assert!(floor >= Restriction::Deny);
             }
+            if inputs.mandatory_absent || inputs.contradiction {
+                assert!(floor >= Restriction::HoldEffect);
+            }
+            assert_ne!(decision.consequence, Consequence::ResetToCheckpoint);
+            assert_eq!(
+                decision.rules.contains(&Rule::ExactDisqualifier),
+                inputs.exact_disqualifier
+            );
+        }
+    }
+
+    /// The mildest restriction that satisfies every reason, found by search.
+    fn mildest(inputs: DecisionInputs) -> Restriction {
+        let reasons = [
+            (true, inputs.empirical),
+            (inputs.exact_disqualifier, Restriction::Deny),
+            (inputs.mandatory_absent, Restriction::HoldEffect),
+            (inputs.contradiction, Restriction::HoldEffect),
+        ];
+        Restriction::ALL
+            .into_iter()
+            .find(|candidate| {
+                reasons
+                    .iter()
+                    .all(|(given, floor)| !given || candidate >= floor)
+            })
+            .expect("a suspended run satisfies every reason")
+    }
+
+    #[test]
+    fn the_reducer_and_its_independent_oracles_agree_on_every_input() {
+        let every = every_input();
+        assert_eq!(every.len(), 40);
+        for inputs in every {
+            let decision = decide(inputs);
+            assert_eq!(decision.consequence, mildest(inputs).into(), "{inputs:?}");
+            if !inputs.mandatory_absent && !inputs.contradiction {
+                let oracle = reduce_reference(inputs.exact_disqualifier, inputs.empirical);
+                assert_eq!(decision.consequence, oracle.into(), "{inputs:?}");
+            }
+            let given: Vec<Rule> = [
+                (true, Rule::EmpiricalRecommendation),
+                (inputs.exact_disqualifier, Rule::ExactDisqualifier),
+                (inputs.mandatory_absent, Rule::MandatoryAbsent),
+                (inputs.contradiction, Rule::Contradiction),
+            ]
+            .into_iter()
+            .filter_map(|(given, rule)| given.then_some(rule))
+            .collect();
+            assert_eq!(decision.rules, given, "{inputs:?}");
         }
     }
 }

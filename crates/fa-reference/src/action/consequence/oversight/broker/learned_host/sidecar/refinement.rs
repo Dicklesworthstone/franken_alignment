@@ -30,12 +30,16 @@ impl OversightBroker {
             return Err(Error::Stale);
         }
         let action = sidecar.current.input().action();
-        // Original planning can succeed while the broker's cumulative input cap
-        // refuses. Stage BOTH planner and requirement marker before recording;
-        // no purchased residual or changed frontier escapes a failed commit.
+        // Original planning can succeed while the run cannot afford the result. Then
+        // the planner and its frontier stay as they are, and the caller can still end
+        // the round. Stage BOTH planner and requirement marker before recording; no
+        // purchased residual or changed frontier escapes a failed commit.
         let mut prepared = sidecar.plan.clone();
         let outcome = prepared.refine_after(review, action, &self.contracts)?;
         if let SidecarRefinementOutcome::Refined { round, .. } = &outcome {
+            let Some(used) = self.affordable_refinement(sidecar.plan.work(), round.work()) else {
+                return Ok(self.refuse_refinement(review));
+            };
             let published = round.clone();
             let revision = self.record_learned_sidecar_input(
                 sidecar.attempt,
@@ -45,6 +49,8 @@ impl OversightBroker {
             sidecar.plan = prepared;
             sidecar.current = published;
             sidecar.input_revision = revision;
+            self.refinement_bought(used);
+            self.review_refined(review);
         }
         Ok(outcome)
     }

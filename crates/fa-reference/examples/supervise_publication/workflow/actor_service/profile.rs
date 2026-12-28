@@ -1,5 +1,5 @@
 //! Public connection contract, separate from private supervisor/evidence config.
-use super::super::{CLOCK_DOMAIN, Config, debug};
+use super::super::{BoundSocket, CLOCK_DOMAIN, Config, debug};
 use crate::config::read_regular;
 use fa_reference::action::consequence::oversight::actor_peer::{MAX_PEER_CONNECTIONS, PeerPolicy};
 use fa_reference::action::consequence::oversight::actor_wire::{
@@ -9,7 +9,7 @@ use fa_reference::action::{Purpose, Scope};
 use fa_reference::strict_json::{self, Json, Limits};
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -132,7 +132,13 @@ impl Profile {
             exchanges: self.exchanges,
         }
     }
+    /// Checks the audience, and warns once if this actor plainly can get round the gate.
     pub fn check_host(&self, config: &Config) -> Result<(), String> {
+        self.check_audience(config)?;
+        super::perimeter::warn(config, self);
+        Ok(())
+    }
+    pub fn check_audience(&self, config: &Config) -> Result<(), String> {
         if self.scope != config.profile.delivery.scope
             || config.profile.delivery.clock_domain != CLOCK_DOMAIN
         {
@@ -157,15 +163,10 @@ impl Profile {
         }
         Ok(())
     }
-    pub fn secure_socket(&self) -> Result<(), String> {
-        let metadata = fs::symlink_metadata(&self.socket).map_err(debug)?;
-        if !metadata.file_type().is_socket()
-            || metadata.uid() != self.supervisor.uid()
-            || metadata.gid() != self.supervisor.gid()
-        {
-            return Err("actor socket has unexpected ownership or type".into());
-        }
-        fs::set_permissions(&self.socket, fs::Permissions::from_mode(0o660)).map_err(debug)
+    /// Opens the service's socket for the supervisor's user and group.
+    pub(in crate::workflow) fn bind(&self) -> Result<BoundSocket, String> {
+        let owner = (self.supervisor.uid(), self.supervisor.gid());
+        BoundSocket::bind(&self.socket, Some(owner))
     }
 }
 fn identity(value: Json) -> Result<PeerPolicy, String> {

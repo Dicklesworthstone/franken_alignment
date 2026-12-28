@@ -28,6 +28,7 @@ use super::super::gate::containment::session::policy::{
     controller::{ControllerConfig, PolicyReceipt},
 };
 use super::super::gate::{ControlInspection, TargetCeiling};
+use super::super::oversight::credibility::GroundTruth;
 use super::{
     DeliveryBroker, DispatchEnvelope, EndpointOutcome, EndpointStatus, PublicationEndpoint,
     StopReceipt, StopRequest,
@@ -37,7 +38,7 @@ use crate::action::{
 };
 use crate::round::Verdict;
 use crate::{Error, Snapshot};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io;
 use std::path::Path;
@@ -206,6 +207,26 @@ pub struct FileDeliverySnapshot {
     pub target: ResolvedTarget,
     pub payload: Vec<u8>,
     pub executions: u64,
+    /// Every time the actor was put back, in order. The record itself never is.
+    pub rewinds: Vec<FileRewind>,
+    /// The latest label of every review round that an independent evaluator judged.
+    pub labels: BTreeMap<u64, GroundTruth>,
+    /// Requests that the judges had approved and that were taken back without a
+    /// cause, so that a rewind does not tell the actor that it was caught.
+    pub withdrawn: BTreeSet<u64>,
+}
+
+/// The actor got back the state it had after `kept` executions, at a time when
+/// there had been `through`. What was carried out in between stays carried out
+/// and charged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileRewind {
+    /// The reset operation that did it.
+    pub operation: u64,
+    pub kept: u64,
+    pub through: u64,
+    /// The authority epoch that began with it. Older proposals are refused.
+    pub epoch: u64,
 }
 
 /// Exclusive owner of the sole effect sink. No broker, endpoint, original permit
@@ -473,6 +494,10 @@ impl Machine {
             target: self.endpoint.target(),
             payload: self.endpoint.payload().to_vec(),
             executions: self.endpoint.execution_count(),
+            // This owner holds no actor state, so it can put nothing back.
+            rewinds: Vec::new(),
+            labels: BTreeMap::new(),
+            withdrawn: BTreeSet::new(),
         }
     }
 }

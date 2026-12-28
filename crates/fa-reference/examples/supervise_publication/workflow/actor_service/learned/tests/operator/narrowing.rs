@@ -187,7 +187,9 @@ fn original_cycle_without_actor_transport_retires_an_excluded_pending_human_revi
     let human_profile = peers.clone();
     let operator = thread::spawn(move || {
         wait_for(&human_profile.socket(1));
-        let mut pending = human_profile.connect_client(1).unwrap();
+        let mut pending = human_profile
+            .connect_client_waiting(1, std::time::Duration::from_secs(10))
+            .unwrap();
         let started = Instant::now();
         loop {
             assert!(started.elapsed() < Duration::from_secs(25));
@@ -304,7 +306,9 @@ fn run_command(process: bool, predictor: Option<bool>, exclude: bool) {
     let scope = profile.scope;
     let reviewer = thread::spawn(move || {
         wait_for(&reviewer_profile.socket(1));
-        let mut old = reviewer_profile.connect_client(1).unwrap();
+        let mut old = reviewer_profile
+            .connect_client_waiting(1, std::time::Duration::from_secs(10))
+            .unwrap();
         let started = Instant::now();
         let previous = loop {
             assert!(started.elapsed() < Duration::from_secs(25));
@@ -356,7 +360,7 @@ fn run_command(process: bool, predictor: Option<bool>, exclude: bool) {
         (previous, Some(renewed))
     });
     let mut actor_thread = None;
-    command_with_clock(&args, None, || {
+    let outcome = command_with_clock(&args, None, || {
         if actor_thread.is_none() && profile.socket.exists() {
             actor_thread = Some(actor(
                 profile.clone(),
@@ -366,8 +370,13 @@ fn run_command(process: bool, predictor: Option<bool>, exclude: bool) {
             ));
         }
         ElapsedTick(1000)
-    })
-    .unwrap();
+    });
+    // The command succeeds only for a confirmed publication. Narrowing the
+    // target away cancels the request, so there is none to confirm.
+    assert_eq!(
+        outcome.err().as_deref(),
+        exclude.then_some("learned publication is not confirmed; inspect the original response")
+    );
     let (previous, renewed): (ReviewPacket, Option<ReviewPacket>) = reviewer.join().unwrap();
     let response = actor_thread
         .expect("original actor listener bound")

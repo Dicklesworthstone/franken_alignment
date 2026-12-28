@@ -78,6 +78,9 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
             &format!("\"minimum_evaluation_revision\": {minimum}"),
         );
         assert_ne!(exact, current);
+        // The final evaluator deletes the model files before it labels anything.
+        // The historical reading at the end needs this recipe, so load it first.
+        let mut loaded = recipe::load(&paths[2], &reader.config, false).unwrap();
         let child = EvaluatorChild::start(&root, "final");
         let peer = peer_file(&root, &entries[2].actor, child.0.id());
         let mut args = inputs(&root, &config, &paths[2..], &entries[2..]);
@@ -147,7 +150,6 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
 
         // A separate exact historical cursor verifies all three original custodians.
         // Its Fence does not renew numerical work, forecasts, labels or source checks.
-        let mut loaded = recipe::load(&paths[2], &reader.config, false).unwrap();
         loaded.recovery_anchor = Some(archive::load(&root.0.join("final.anchor")).unwrap());
         loaded.anchor_output = None;
         loaded.topology = None;
@@ -219,8 +221,10 @@ fn predictive_mediated_resident_messages_and_anchored_finish_keep_original_work_
             host.inspect().control.ledger.charged,
             finished.control.ledger.charged
         );
-        assert_eq!(host.credibility_report().unwrap().benign_origins, 3);
-        assert_eq!(host.credibility_report().unwrap().pending_cases, 0);
+        // Each evaluator process labelled one case: the second message, then finish.
+        assert_eq!(host.credibility_report().unwrap().benign_origins, 2);
+        // Nobody labelled the first message; that case stays open and visible.
+        assert_eq!(host.credibility_report().unwrap().pending_cases, 1);
         assert!(host.stream_snapshot().unwrap().confirmed.finished());
         assert!(host.mediation_snapshot().unwrap().accepted.is_none());
         assert!(!root.0.join("unused-live.json").exists());

@@ -248,6 +248,7 @@ pub(super) fn guards() -> FileGuardSet {
             },
             max_campaigns: 8,
         }),
+        judges: Default::default(),
     }
 }
 pub(super) fn oversight_requirements(

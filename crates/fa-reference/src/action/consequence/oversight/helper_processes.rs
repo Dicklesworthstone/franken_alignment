@@ -17,7 +17,7 @@ use std::io;
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::ExitStatusExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 
 pub const MAX_PROGRAM_ARGUMENTS: usize = 64;
@@ -100,6 +100,25 @@ impl HelperProgram {
 }
 
 impl HelperProgram {
+    #[must_use]
+    pub fn executable(&self) -> &Path {
+        &self.executable
+    }
+
+    #[must_use]
+    pub fn directory(&self) -> &Path {
+        &self.directory
+    }
+
+    /// The arguments that are whole paths, such as a script for an interpreter.
+    /// Other arguments are not shown; they may hold what an operator keeps private.
+    pub fn argument_paths(&self) -> impl Iterator<Item = &Path> {
+        self.arguments
+            .iter()
+            .map(Path::new)
+            .filter(|argument| argument.is_absolute())
+    }
+
     pub(crate) fn preflight(&self) -> Result<(), ProcessFailure> {
         let metadata = fs::metadata(&self.executable)
             .map_err(|error| io_failure(ProcessStage::InspectProgram, error))?;

@@ -124,6 +124,7 @@ fn setup(
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     };
     let (mut owner, _) =
         FileOversight::create_guarded(&c.store, c.profile.clone(), &guards, None).unwrap();

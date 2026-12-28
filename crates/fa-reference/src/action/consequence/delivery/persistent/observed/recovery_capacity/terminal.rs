@@ -20,6 +20,8 @@ impl FileOversight {
     /// ordinary observation/query capacity is exhausted. Every encoded prefix
     /// still satisfies the original event AND byte limits. The reserve is finite
     /// logical capacity, not reserved disk space or unlimited restart capacity.
+    /// An owner that closed itself before any replacement was started may still
+    /// do this, and nothing else; see `check_terminal_admission`.
     ///
     /// A rejected stop request, stale predecessor/tick or insufficient capacity
     /// leaves the canonical history unchanged, INCLUDING its admission state.
@@ -145,9 +147,7 @@ fn terminal_with_candidate<F>(
 where
     F: FnOnce(&mut FileOversight) -> Result<Machine, JournalError>,
 {
-    if host.fault.is_some() {
-        return Err(JournalError::Unavailable);
-    }
+    host.check_terminal_admission()?;
     if revision != host.revision() {
         return Err(Error::Stale.into());
     }
@@ -168,8 +168,13 @@ where
     let mut history = Vec::new();
     history.try_reserve_exact(count).map_err(|_| Error::Limit)?;
     // Preflight the first new record before retaining a cloned history.
-    let mut bytes =
-        journal::encode_appended(&host.profile, host.store.identity(), &host.events, &next[0])?;
+    let mut bytes = journal::encode_next(
+        &host.profile,
+        host.store.identity(),
+        &host.events,
+        &next[0],
+        &host.image,
+    )?;
     history.extend(host.events.iter().cloned());
     for (index, event) in next.iter().enumerate() {
         host.check_source_admission(event)?;

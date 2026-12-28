@@ -316,7 +316,7 @@ fn query(path: &Path, service: &mut Service, request: TowerRequest) -> Json {
     // Complete the prior connection's EOF without replacing its session,
     // retained capture or native grants before making an explicit reconnect.
     service.checkpoint();
-    let mut socket = UnixStream::connect(path).unwrap();
+    let mut socket = crate::test_directory::connect(path);
     let mut document = encode_request(&request).unwrap().into_bytes();
     document.push(b'\n');
     socket.write_all(&document).unwrap();
@@ -736,7 +736,7 @@ fn rejected_kernel_peer_spends_only_candidate_allowance_and_receives_no_response
     )
     .unwrap();
     let before = fixture.files();
-    let mut socket = UnixStream::connect(&rejected.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&rejected.socket);
     socket.write_all(b"malformed untrusted bytes\n").unwrap();
     service.checkpoint();
     assert_eq!(service.candidates, 1);
@@ -774,7 +774,7 @@ fn truncated_transport_retires_only_the_operator_without_consuming_actor_admissi
     fixture.snapshot();
     let before = fixture.files();
     let mut service = fixture.start();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     socket.write_all(b"{").unwrap();
     service.checkpoint();
     assert_eq!(service.frames, 0);
@@ -897,7 +897,7 @@ fn malformed_complete_document_is_an_original_tower_refusal_not_sidecar_replacem
     let fixture = Fixture::new(2, 0);
     let mut service = fixture.start();
     let before = fixture.files();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     socket.write_all(b"{\"operator\":true}\n").unwrap();
     let refused = strict_json::parse(
         &read_reply(&mut socket, &mut service),

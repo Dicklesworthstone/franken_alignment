@@ -83,7 +83,7 @@ pub(super) fn evaluated_publication(
     .0
 }
 
-fn selected_publication(
+pub(super) fn selected_publication(
     root: &Root,
     reader: &Reader,
     joint: bool,

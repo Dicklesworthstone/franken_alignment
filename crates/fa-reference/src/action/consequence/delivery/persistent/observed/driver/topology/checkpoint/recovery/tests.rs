@@ -172,6 +172,7 @@ fn guards() -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 const INVENTORY: &[u8] = include_bytes!(concat!(

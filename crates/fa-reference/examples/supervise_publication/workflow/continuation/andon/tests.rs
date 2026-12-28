@@ -520,7 +520,18 @@ fn closed_command_routes_before_shared_options_and_output_failure_keeps_the_anch
         .into_iter()
         .map(String::from)
         .collect();
-        assert_eq!(crate::command(args).unwrap_err(), USAGE);
+        let refusal = crate::command(args).unwrap_err();
+        if mode == "serve-open" {
+            // The service names its own options. It has read no file either.
+            let own = if cfg!(target_os = "linux") {
+                "serve-create|serve-open CONFIG "
+            } else {
+                "live Andon publication requires Linux"
+            };
+            assert!(refusal.starts_with(own), "{refusal}");
+        } else {
+            assert_eq!(refusal, USAGE);
+        }
     }
     let extra: Vec<String> = [
         "create",

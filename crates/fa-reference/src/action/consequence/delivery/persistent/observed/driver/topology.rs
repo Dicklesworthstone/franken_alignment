@@ -12,7 +12,9 @@ use crate::perimeter_inventory::topology::LoadedAuthorityTopology;
 
 pub mod checkpoint;
 mod control;
+mod renewal;
 use crate::action::consequence::delivery::persistent::requests::actor::topology_control::DriverTopologyControl;
+pub(in crate::action::consequence::delivery::persistent) use renewal::Renewal;
 use std::cell::RefCell;
 
 /// An interrupted source operation is not a completed native refusal. The

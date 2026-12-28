@@ -14,6 +14,7 @@ use super::probe::{LinearProbe, ProbeObservation, ProbeOutcome};
 use super::{CaptureProfile, ProgressiveFrame, SourceFrame};
 use crate::Error;
 use std::cmp::Ordering;
+use std::fmt;
 
 pub const PROBABILITY_SCALE: u32 = 65_536;
 pub const MAX_SAMPLES: usize = 512;
@@ -135,6 +136,15 @@ impl Natural {
     fn cmp(&self, other: &Self) -> Ordering {
         self.0.iter().rev().cmp(other.0.iter().rev())
     }
+    /// For people to read. No threshold is ever compared with it.
+    fn log2(&self) -> f64 {
+        let Some(top) = self.0.iter().rposition(|word| *word != 0) else {
+            return f64::NEG_INFINITY;
+        };
+        let below = if top == 0 { 0 } else { self.0[top - 1] };
+        let leading = (u128::from(self.0[top]) << 64) | u128::from(below);
+        (leading as f64).log2() + 64.0 * (top as f64 - 1.0)
+    }
 }
 
 /// A bounded in-memory e-process oracle. Cloning copies historical evidence,
@@ -227,6 +237,24 @@ impl LikelihoodEvidence {
             self.first_crossing = Some(samples);
         }
         Ok(factor)
+    }
+}
+
+/// One line for a log: how strong the evidence is, what raises the alarm, and how much of
+/// the one lifetime of this accumulator is left. Rounded; the alarm itself is exact.
+impl fmt::Display for LikelihoodEvidence {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let evidence = self.numerator.log2() - self.denominator.log2();
+        let alarm = (self.alpha.denominator as f64).log2() - (self.alpha.numerator as f64).log2();
+        write!(
+            out,
+            "evidence 2^{evidence:.2}, alarm at 2^{alarm:.2}, {} of {MAX_SAMPLES} samples",
+            self.samples
+        )?;
+        match self.first_crossing {
+            Some(first) => write!(out, ", alarm raised at sample {first}"),
+            None => write!(out, ", no alarm"),
+        }
     }
 }
 
@@ -542,6 +570,72 @@ mod tests {
         // test of any real predictor or a proof for arbitrary supplied scores.
         assert!(crossed_weight > 0);
         assert!(crossed_weight * 4 <= 4_u64.pow(8));
+    }
+
+    /// Runs of the full length in which each forecast depends on the events before it. The
+    /// events follow one of its two probabilities. Returns how many runs raised the alarm.
+    fn alarms(runs: u64, truth: fn(BinaryForecast) -> u32) -> u64 {
+        let forecast = |null, alternative| BinaryForecast::new(null, alternative).unwrap();
+        let (after_none, after_one) = (forecast(16_384, 32_768), forecast(32_768, 49_152));
+        let mut state = 20_261_227_u64;
+        let mut random = move || {
+            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut mixed = state;
+            mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            (mixed ^ (mixed >> 31)) >> 48
+        };
+        let mut raised = 0;
+        for _ in 0..runs {
+            let mut e = evidence();
+            let mut last = false;
+            for _ in 0..MAX_SAMPLES {
+                let next = if last { after_one } else { after_none };
+                last = random() < u64::from(truth(next));
+                e.observe(next, last).unwrap();
+                if e.crossed() {
+                    raised += 1;
+                    break;
+                }
+            }
+        }
+        raised
+    }
+
+    #[test]
+    fn long_seeded_runs_keep_the_promised_rate_of_false_alarms_and_catch_the_other_model() {
+        let runs = 400;
+        // The promise is one false alarm in four runs, over the whole life of each.
+        let false_alarms = alarms(runs, BinaryForecast::null_numerator);
+        assert!(false_alarms > 0, "a dead accumulator keeps any promise");
+        assert!(false_alarms * 4 <= runs, "{false_alarms} of {runs}");
+        // The same runs, but what happens follows the alternative.
+        let caught = alarms(runs, BinaryForecast::alternative_numerator);
+        assert!(caught * 100 >= runs * 95, "{caught} of {runs}");
+    }
+
+    #[test]
+    fn the_log_line_reads_the_exact_evidence() {
+        let mut e = evidence();
+        assert_eq!(
+            e.to_string(),
+            "evidence 2^0.00, alarm at 2^2.00, 0 of 512 samples, no alarm"
+        );
+        // Each event triples the evidence and each absence cuts it to a third.
+        e.observe(pair(), true).unwrap();
+        assert_eq!(
+            e.to_string(),
+            "evidence 2^1.58, alarm at 2^2.00, 1 of 512 samples, no alarm"
+        );
+        e.observe(pair(), true).unwrap();
+        for _ in 0..510 {
+            e.observe(pair(), false).unwrap();
+        }
+        // 508 * log2(3): far beyond what a floating-point product could hold.
+        assert_eq!(
+            e.to_string(),
+            "evidence 2^-805.16, alarm at 2^2.00, 512 of 512 samples, alarm raised at sample 2"
+        );
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! Full runnable workflow with the actual native feed reader and leased source.
 //! No test turns a synthetic helper verdict or heartbeat into an effect permit.
 use super::*;
+use fa_reference::action::ActionState;
 use fa_reference::action::consequence::delivery::persistent::observed::publication::capture::heartbeat::feed::PublicationFeedBatch;
 use fa_reference::action::consequence::delivery::publication_gate::changes::PublicationChange;
 use fa_reference::action::consequence::delivery::publication_gate::changes::freshness::PublicationHeartbeat;
@@ -219,8 +220,10 @@ fn post_dispatch_feed_notifications_preserve_phantom_and_unrelated_change_distin
 }
 
 #[test]
-fn post_dispatch_feed_loss_seals_but_conflicting_history_remains_an_unresolved_charge() {
-    for conflict in [false, true] {
+fn a_lost_feed_seals_and_a_conflicting_one_settles_only_after_a_durable_stop() {
+    // The feed disappears; it contradicts its own history; it does so while the
+    // journal cannot take another event, so that not even the Stop is durable.
+    for (conflict, writable) in [(false, true), (true, true), (true, false)] {
         let root = Directory::new();
         let c = configured(&root);
         let payload = b"do not resend";
@@ -244,6 +247,10 @@ fn post_dispatch_feed_loss_seals_but_conflicting_history_remains_an_unresolved_c
                     } else {
                         std::fs::remove_file(root.0.join("feed.bin")).unwrap();
                     }
+                    if !writable {
+                        // Staged bytes that nobody acknowledged block every write.
+                        std::fs::write(store.join("delivery.pending"), b"unclear").unwrap();
+                    }
                     changed = true;
                 }
                 ElapsedTick(1000)
@@ -255,10 +262,23 @@ fn post_dispatch_feed_loss_seals_but_conflicting_history_remains_an_unresolved_c
         let disk = FileOversight::read_publication(&store, &bootstrap).unwrap();
         assert_eq!(disk.executions, 0);
         assert_eq!(disk.payload, b"initial");
-        // Source installation ambiguity is not a native nonexecution receipt.
+        // Without evidence the last check itself seals the endpoint, which then says
+        // that the effect never ran. A feed that contradicts its history makes the
+        // owner doubtful, so its charge ends only after a durable Stop and the same
+        // report. Without that Stop it stays, whatever the feed says.
+        let ledger = &disk.control.ledger;
+        assert_eq!(disk.stop.is_some(), conflict && writable);
         assert_eq!(
-            disk.control.ledger.charged,
-            if conflict { payload.len() as u64 } else { 0 }
+            (
+                ledger.stages.values().copied().collect::<Vec<_>>(),
+                ledger.charged
+            ),
+            if writable {
+                (vec![ActionState::ConfirmedNotExecuted], 0)
+            } else {
+                // The saved record ends at the last event that could be written.
+                (vec![ActionState::Dispatching], payload.len() as u64)
+            }
         );
         if conflict {
             assert!(result.failure.is_some());

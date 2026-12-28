@@ -80,12 +80,12 @@ fn executed(response: &WireResponse) -> bool {
         })
     )
 }
-fn stop_client(profile: &PeerProfile, operation: u64) -> StopControlReceipt {
+pub(super) fn stop_client(profile: &PeerProfile, operation: u64) -> StopControlReceipt {
     let path = crate::workflow::control::socket_path(profile, operation);
     wait(&path);
     let id = credentials();
     let socket = VerifiedReviewerSocket::verify(
-        UnixStream::connect(path).unwrap(),
+        crate::test_directory::connect(path),
         ReviewerPeerPolicy::new(id.uid(), id.gid(), Some(id.pid())).unwrap(),
     )
     .unwrap();

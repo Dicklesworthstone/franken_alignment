@@ -82,6 +82,7 @@ fn requirements(host: &FileOversight, windows: Vec<AndonBudget>) -> FileAndonRec
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: profile(0).delivery.policy,
             credential_epoch: None,

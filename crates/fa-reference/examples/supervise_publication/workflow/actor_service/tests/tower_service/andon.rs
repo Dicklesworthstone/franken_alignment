@@ -82,7 +82,7 @@ fn run_pair(root: &Directory) -> PathBuf {
     let next_stop = crate::workflow::control::socket_path(&reviewer, 8);
     let peer = std::thread::spawn(move || {
         wait(&operator_path);
-        let mut observer = UnixStream::connect(&operator_path).unwrap();
+        let mut observer = crate::test_directory::connect(&operator_path);
         let initial = raw_exchange(&mut observer, &ledger);
         let known = super::operator::known_operator(&initial, "governance-ledger");
         let accounting = field(field(known, "value"), "andon");
@@ -483,7 +483,13 @@ mod checked {
         AdapterDomainInput, DomainClosure, DomainProjection, SnapshotEntry,
     };
 
-    fn capture(config: &Config, attempt: u64, payload: &[u8], value: &[u8]) -> Vec<u8> {
+    fn capture(
+        config: &Config,
+        attempt: u64,
+        generation: u64,
+        payload: &[u8],
+        value: &[u8],
+    ) -> Vec<u8> {
         let mut target = config.profile.delivery.target;
         target.expected_version = attempt;
         let action = FrozenAction::freeze(ActionSpec {
@@ -532,7 +538,7 @@ mod checked {
             attempt,
             FileCaptureIdentity {
                 source: 91,
-                generation: attempt,
+                generation,
             },
             &action,
             FilePublicationInputs::new(Some(input), None),
@@ -561,11 +567,13 @@ mod checked {
                 r#"{{"schema":"fa.supervised-witnesses/1","source":91,"original":{:?},"current":{:?},"limits":{{"bindings":8,"steps":10000,"value_bytes":1048576}},"requests":[{{"kind":"exact_value","key":0,"role":"subject"}}]}}"#,
                 original, current,
             ).as_bytes()).unwrap();
-            let first_capture = capture(&config, 1, b"first", b"original");
+            let first_capture = capture(&config, 1, 1, b"first", b"original");
             write_capture(&original, &first_capture);
             write_capture(&current, &first_capture);
-            let next_capture = capture(&config, 2, b"second", b"original");
-            let changed_capture = capture(&config, 2, b"second", b"changed");
+            let next_capture = capture(&config, 2, 2, b"second", b"original");
+            // A producer announces changed content as its next generation. The
+            // old number with new content is refused as a substitution.
+            let changed_capture = capture(&config, 2, 3, b"second", b"changed");
             let first = super::super::series::document(&config, 7, 1, "6669727374");
             let second = super::super::series::document(&config, 8, 2, "7365636f6e64");
             let first_poll = super::super::series::poll(&config, 7);
@@ -611,7 +619,7 @@ mod checked {
             });
             let settings = settings();
             let output = root.0.join("checked.anchor");
-            service::serve(
+            let served = service::serve(
                 config,
                 &actor,
                 &reviewer,
@@ -628,11 +636,18 @@ mod checked {
                     inputs: &[],
                 },
                 || ElapsedTick(1000),
-            )
-            .unwrap();
+            );
             peer.join().unwrap();
             first_human.join().unwrap();
             second_human.join().unwrap();
+            if changed {
+                // The judges voted on evidence that is no longer current when the
+                // person's approval arrives. Nothing is sent, and the run ends.
+                let error = served.unwrap_err();
+                assert!(error.contains("Contract(Stale)"), "{error}");
+            } else {
+                served.unwrap();
+            }
             let config = configured(&root);
             let anchor = FileHistoryAnchor::read_trusted(
                 &mut Cursor::new(fs::read(output).unwrap()),
@@ -661,6 +676,7 @@ mod checked {
                 if changed { 7 } else { 14 }
             );
             assert_eq!(state.credibility.journal.control.ledger.reserved, 0);
+            assert_eq!(state.credibility.journal.stop.is_some(), changed);
             assert_eq!(state.credibility.report.retained_cases, 2);
             assert_eq!(state.credibility.report.pending_cases, 2);
             assert_eq!(state.accounting.windows()[&1].false_stops, 0);

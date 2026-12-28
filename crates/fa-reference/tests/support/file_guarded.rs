@@ -42,6 +42,7 @@ pub fn guards() -> FileGuardSet {
             },
             max_campaigns: 8,
         }),
+        judges: Default::default(),
     }
 }
 pub fn source_policy() -> FileSourcePolicy {
@@ -106,6 +107,12 @@ pub fn create(root: &Directory, guards: &FileGuardSet) -> (FileOversight, FileOv
     }
     if let Some(source) = guards.source {
         host.enable_file_source(host.revision(), source).unwrap();
+    }
+    if let Some(rule) = guards.judges.memory {
+        host.enable_judge_memory(host.revision(), rule).unwrap();
+    }
+    if let Some(allowance) = guards.judges.refinements {
+        host.limit_refinements(host.revision(), allowance).unwrap();
     }
     let identity_observer = guards.identity.as_ref().map(|expected| {
         host.enable_identity_checks(host.revision(), expected.passport.clone(), expected.policy)

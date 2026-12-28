@@ -1,9 +1,9 @@
 //! Live Tower intake after the ORIGINAL independently anchored mediated replay.
 //! Recorded requests stay source-free; new work reuses the native source rebind.
 use super::super::{
-    BoundSocket, Config, Deadline, Duration, ElapsedTick, FileOversight, FileSupervisedDriver,
-    Instant, OwnerStart, PeerProfile, Profile, PublicationProfile, check_deployment, debug,
-    governor, operator, plus, precheck, serve_ready_driver,
+    Config, Deadline, Duration, ElapsedTick, FileOversight, FileSupervisedDriver, Instant,
+    OwnerStart, PeerProfile, Profile, PublicationProfile, check_deployment, debug, governor,
+    operator, plus, precheck, serve_ready_driver,
 };
 use crate::recover_stop::guarded::{Custody, SubmitProfile};
 use crate::workflow::continuation::{
@@ -275,8 +275,7 @@ where
     };
     // Existing paths are never removed to make recovery start. The actor owns
     // no frames until complete native replay, fencing and fresh checks finish.
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     let mut control = Control::new(&config, actor.request, Some(reviewer))?;
     let mut pending = false;
     let ready = {

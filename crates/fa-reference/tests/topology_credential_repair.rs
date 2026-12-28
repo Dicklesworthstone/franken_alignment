@@ -320,6 +320,7 @@ fn guards(config: &FileLearnedConfig) -> FileGuardSet {
             )
             .unwrap(),
         ),
+        judges: Default::default(),
     }
 }
 fn predictor(config: &FileLearnedConfig) -> FileMediatedPredictor {

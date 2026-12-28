@@ -503,7 +503,12 @@ fn native_abandonment_grant_preserves_complete_service_human_and_final_topology_
             behavior,
             Some(operator),
         );
-        result.unwrap();
+        if behavior == Behavior::ChangeTopology {
+            let error = result.unwrap_err();
+            assert!(error.contains("the last wiring check failed"), "{error}");
+        } else {
+            result.unwrap();
+        }
         let expected_outcome = match behavior {
             Behavior::Approve => ActorOutcome::Executed,
             Behavior::Reject => ActorOutcome::CancelledBeforeDispatch,

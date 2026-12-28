@@ -112,8 +112,7 @@ impl Service {
         if wall.is_zero() {
             return Err("governor setup exceeded the original service lifetime".into());
         }
-        let socket = BoundSocket::bind(&settings.socket, None)?;
-        settings.secure_socket()?;
+        let socket = settings.bind()?;
         if started.elapsed() >= wall {
             return Err("governor setup exceeded the original service lifetime".into());
         }
@@ -534,6 +533,11 @@ impl Service {
             Ok(_) => return Err("idempotency_conflict"),
             Err(error) => return Err(native_reason(error)),
         }
+        // The current policy has decided nothing yet, for example right after
+        // its own promotion. Say so before this session's one replay is spent.
+        if host.policy_replay_cases().map_err(native_reason)? == 0 {
+            return Err("no_decided_cases");
+        }
         let update = PolicyUpdate::new(
             *operation,
             expected.control_sequence,
@@ -711,6 +715,8 @@ fn native_reason(error: JournalError) -> &'static str {
         JournalError::Contract(Error::Stale) => "stale_predecessor",
         JournalError::Contract(Error::Binding) => "binding",
         JournalError::Contract(Error::Limit) => "capacity",
+        // This exact candidate already has a campaign on this unchanged history.
+        JournalError::Contract(Error::Duplicate) => "idempotency_conflict",
         JournalError::Contract(_) => "campaign_not_approved",
         JournalError::Io(_) => "unconfirmed",
         _ => "unavailable",

@@ -288,7 +288,9 @@ fn exact_window_retry_keeps_the_original_identity_and_adds_only_its_recovery_fen
 
 #[test]
 fn changed_contract_current_inventory_and_predictor_refuse_before_any_fence() {
-    for mismatch in 0..6 {
+    // The last pass changes nothing and must succeed. Without it, a command that
+    // refuses everything would pass this test.
+    for mismatch in 0..=6 {
         let root = Root::new();
         let historical = prepared_history(&root, true);
         let original = &historical.original;
@@ -322,6 +324,7 @@ fn changed_contract_current_inventory_and_predictor_refuse_before_any_fence() {
                     60_000,
                 );
             }
+            6 => {}
             _ => unreachable!(),
         }
         let output = root.0.join("refused.anchor");
@@ -338,16 +341,21 @@ fn changed_contract_current_inventory_and_predictor_refuse_before_any_fence() {
         let before = files(&original.config.store);
         let old_anchor = fs::read(&original.anchor).unwrap();
         let mut bytes = Vec::new();
-        assert!(
-            maintenance::command_with_elapsed(
-                &args,
-                &mut bytes,
-                &mut || Duration::ZERO,
-                &mut || panic!("refused maintenance read the clock")
-            )
-            .is_err(),
-            "mismatch {mismatch}"
+        let result = maintenance::command_with_elapsed(
+            &args,
+            &mut bytes,
+            &mut || Duration::ZERO,
+            &mut || panic!("window registration read the clock"),
         );
+        if mismatch == 6 {
+            assert_eq!(result, Ok(()));
+            assert_eq!(
+                field(&report(&bytes), &["outcome"]).as_str(),
+                Some("applied")
+            );
+            continue;
+        }
+        assert!(result.is_err(), "mismatch {mismatch}");
         assert_eq!(files(&original.config.store), before);
         assert_eq!(fs::read(&original.anchor).unwrap(), old_anchor);
         assert!(!output.exists());
@@ -498,7 +506,7 @@ fn actual_native_joint_promotion_and_its_retry_keep_generation_paused_and_effect
     let input = root.0.join("qualified-joint.anchor");
     let (before, numerical, evaluation_revision) = {
         let mut host = driver.supervisor_mut().host_mut().unwrap();
-        let ticket = host.evaluation_ticket(23).unwrap();
+        let ticket = host.evaluation_ticket(native::deciding_round(2)).unwrap();
         let revision = host.revision();
         evaluator
             .assess(

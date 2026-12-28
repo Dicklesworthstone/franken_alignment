@@ -70,7 +70,7 @@ where
     if operation == 0 {
         return Err("stop operation must be nonzero".into());
     }
-    let config = Config::read(Path::new(&args[1]))?;
+    let config = Config::read_rewinding(Path::new(&args[1]))?;
     let retention = if args.len() == 5 {
         Some(AnchorOutput::admit(&config, Path::new(&args[4]))?)
     } else {

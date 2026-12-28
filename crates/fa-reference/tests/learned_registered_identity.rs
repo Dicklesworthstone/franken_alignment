@@ -182,6 +182,7 @@ fn guards(passport: &ModelPassport) -> FileGuardSet {
                 max_checks: 8,
             },
         }),
+        judges: Default::default(),
     }
 }
 fn step(host: &mut FileOversight) {
@@ -1046,6 +1047,7 @@ fn stream_guards(config: &FileLearnedConfig) -> FileGuardSet {
         identity: config.required_computed_identity_registration().cloned(),
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn create_stream(

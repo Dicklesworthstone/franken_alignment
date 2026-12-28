@@ -15,7 +15,7 @@ use fa_reference::action::consequence::delivery::persistent::{JournalError, Reco
 use std::cell::{Cell, RefCell};
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{self, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -134,7 +134,7 @@ impl Server {
         let p = crate::peers::PeerProfile::decode(peer.as_bytes()).unwrap();
         let path = crate::workflow::control::socket_path(&p, operation);
         let listener = UnixListener::bind(&path).unwrap();
-        p.secure_socket(&path).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o660)).unwrap();
         listener.set_nonblocking(true).unwrap();
         let before = fs::read(store.join("delivery.bin")).unwrap();
         let (_, driver) = host.into_supervised_driver();

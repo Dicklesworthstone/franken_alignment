@@ -243,8 +243,21 @@ fn run_sequence(retain_successors: bool) {
                 narrowed.revision += 1;
                 narrowed.control.sequence += 1;
                 narrowed.control.ceiling = Some(TargetCeiling::new(&peer_retained).unwrap());
-                assert_eq!(peer_reader.publication(), narrowed);
-                assert_eq!(peer_reader.progress(7).numerical.numerical, numerical);
+                // The answer names the one event it recorded. The service may
+                // ask the person again before this thread reads the file, so
+                // the whole record is compared after that second question.
+                for (name, value) in [
+                    ("journal_revision", narrowed.revision),
+                    ("control_sequence", narrowed.control.sequence),
+                    ("authority_epoch", narrowed.control.ledger.epoch),
+                ] {
+                    assert_eq!(
+                        tower::field(&response, &["result", "value", "knowledge", "basis", name])
+                            .as_str(),
+                        Some(value.to_string().as_str()),
+                        "{name}"
+                    );
+                }
                 drop(socket);
                 withdrawn(client);
                 let fresh_client = offer(&peer_reviewer, request);
@@ -257,8 +270,11 @@ fn run_sequence(retain_successors: bool) {
                 assert_eq!(fresh.policy_generation(), original.policy_generation());
                 assert_eq!(fresh.action(), original.action());
                 assert_eq!(fresh.views(), original.views());
-                narrowed.revision += 1; // One original RequestHuman event.
+                // Two events: the evidence source is read again, then the fresh
+                // original question to the person is recorded.
+                narrowed.revision += 2;
                 assert_eq!(peer_reader.publication(), narrowed);
+                assert_eq!(peer_reader.progress(7).numerical.numerical, numerical);
                 recorded = Some((command, response));
                 fresh_client
             } else {
@@ -331,6 +347,7 @@ fn run_sequence(retain_successors: bool) {
         || ElapsedTick(1000),
         &mut output,
     );
+    eprintln!("the service ended with {result:?}");
     let packets = peer.join().unwrap();
     let documents = output.documents.clone();
     let replies = output.join();

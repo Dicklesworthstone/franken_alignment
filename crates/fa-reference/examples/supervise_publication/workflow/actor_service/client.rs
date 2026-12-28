@@ -2,6 +2,8 @@
 //! Never reads the supervisor profile, journal, evidence, or reviewer identity.
 #[path = "client/sequence.rs"]
 mod sequence;
+#[path = "client/work.rs"]
+pub(super) mod work;
 use super::{Duration, Instant, Profile, debug, pause};
 use crate::config::read_regular;
 use fa_reference::action::consequence::oversight::actor::{Knowledge, UnknownReason};

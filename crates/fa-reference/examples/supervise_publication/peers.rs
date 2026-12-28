@@ -20,7 +20,7 @@ use fa_reference::action::{Purpose, Scope};
 use fa_reference::strict_json::{self, Json, Limits};
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Component, Path, PathBuf};
 
@@ -211,6 +211,10 @@ impl PeerProfile {
         }
         Ok(())
     }
+    #[cfg(target_os = "linux")]
+    pub(crate) fn socket_folder(&self) -> &Path {
+        &self.directory
+    }
     pub fn socket(&self, request: u64) -> PathBuf {
         self.directory.join(format!("review-{request}.sock"))
     }
@@ -235,27 +239,18 @@ impl PeerProfile {
             .map_err(debug)
     }
 
-    /// Called only on the just-bound socket in the protected directory. No
-    /// existing socket is unlinked or chmodded to make a conflicting launch work.
-    pub fn secure_socket(&self, path: &Path) -> Result<(), String> {
-        let meta = fs::symlink_metadata(path).map_err(debug)?;
-        if path.parent() != Some(self.directory.as_path())
-            || !meta.file_type().is_socket()
-            || meta.uid() != self.supervisor.uid
-            || meta.gid() != self.supervisor.gid
-        {
-            return Err("new reviewer socket has unexpected ownership or type".into());
-        }
-        fs::set_permissions(path, fs::Permissions::from_mode(0o660)).map_err(debug)
+    /// The user and group that every socket in the protected directory belongs to.
+    pub fn owner(&self) -> (u32, u32) {
+        (self.supervisor.uid, self.supervisor.gid)
     }
 
     pub fn connect_client(&self, request: u64) -> Result<ReviewerClient<UnixStream>, String> {
         self.connect_client_using(request, |path| UnixStream::connect(path))
     }
 
-    // A bound pathname can precede listen readiness. Integration fixtures wait
-    // within their existing deadline, then use the SAME directory, kernel peer
-    // and audience checks as the operator. Admission failures are never retried.
+    // A test can ask before the service has opened its socket. It waits within
+    // its existing deadline, then uses the SAME directory, kernel peer and
+    // audience checks as the operator. Admission failures are never retried.
     #[cfg(test)]
     pub(crate) fn connect_client_waiting(
         &self,
@@ -359,6 +354,14 @@ impl Admission {
         #[cfg(not(target_os = "linux"))]
         {
             Ok(Self {})
+        }
+    }
+    /// The offer to the last admitted reviewer was withdrawn and its connection
+    /// is gone. One more reviewer may connect, from the ORIGINAL allowance.
+    pub fn reopen(&mut self) {
+        #[cfg(target_os = "linux")]
+        if let Some(gate) = &mut self.gate {
+            gate.release_admitted();
         }
     }
     /// None means this candidate was rejected without any evidence or decision

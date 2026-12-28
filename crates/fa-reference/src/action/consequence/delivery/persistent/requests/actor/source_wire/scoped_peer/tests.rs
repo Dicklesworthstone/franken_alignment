@@ -432,5 +432,7 @@ fn reconnect_retains_original_ticket_without_new_intake() {
     assert_eq!(f.session.status().connections_admitted, 2);
 }
 
+#[path = "tests/certificate.rs"]
+mod certificate;
 #[path = "tests/sequences.rs"]
 mod sequences;

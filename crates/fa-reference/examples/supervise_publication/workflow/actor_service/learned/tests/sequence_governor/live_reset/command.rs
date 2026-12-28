@@ -13,7 +13,7 @@ fn independent_governor_after_live_reset() {
     wait(&root.join("defer-ready"));
     let selected = live_governor::Settings::read(&root.join("governor.json")).unwrap();
     let scope = live_governor::protocol::scope_json(selected.scope);
-    let mut socket = UnixStream::connect(&selected.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&selected.socket);
     selected.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))
@@ -58,7 +58,7 @@ fn independent_governor_after_live_reset() {
     socket.read_exact(&mut response).unwrap();
     let response = json(&response);
     let resumed = known(&response, "inspect");
-    assert_eq!(field(resumed, "authority_epoch").as_str(), Some("2"));
+    assert_eq!(field(resumed, "authority_epoch").as_str(), Some("1"));
     assert_eq!(field(resumed, "policy_generation").as_str(), Some("1"));
     assert_eq!(
         at(resumed, &["numerical_replay", "remaining_events"]).as_str(),
@@ -79,7 +79,7 @@ fn independent_governor_after_live_reset() {
         ),
     );
     let cut = known(&inspected, "inspect");
-    assert_eq!(field(cut, "authority_epoch").as_str(), Some("2"));
+    assert_eq!(field(cut, "authority_epoch").as_str(), Some("1"));
     assert_eq!(field(cut, "policy_generation").as_str(), Some("1"));
     assert!(
         !root.join("evidence.json").exists(),
@@ -90,7 +90,7 @@ fn independent_governor_after_live_reset() {
         &root,
         "governed-reset-review.json",
         format!(
-            r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"policy-replay","operation":"{CAMPAIGN}","expected":{{"journal_revision":{},"control_sequence":{},"authority_epoch":"2","policy_generation":"1"}},"candidate":{{"schema_version":"fa.policy-replay-request/1","expected_policy_generation":1,"limits":{{"cases":16,"input_bytes":1048576,"output_bytes":65536}},"candidate":{{"generation":2,"nodes":[{{"op":"exact_value","key":7,"value_hex":"6f6b"}},{{"op":"payload_at_most","maximum":256}},{{"op":"units_at_most","maximum":512}},{{"op":"all","children":[0,1,2]}}]}}}}}}"#,
+            r#"{{"schema":"fa.policy-governor-request/1","scope":{scope},"verb":"policy-replay","operation":"{CAMPAIGN}","expected":{{"journal_revision":{},"control_sequence":{},"authority_epoch":"1","policy_generation":"1"}},"candidate":{{"schema_version":"fa.policy-replay-request/1","expected_policy_generation":1,"limits":{{"cases":16,"input_bytes":1048576,"output_bytes":65536}},"candidate":{{"generation":2,"nodes":[{{"op":"exact_value","key":7,"value_hex":"6f6b"}},{{"op":"payload_at_most","maximum":256}},{{"op":"units_at_most","maximum":512}},{{"op":"all","children":[0,1,2]}}]}}}}}}"#,
             live_governor::protocol::json(field(cut, "journal_revision")),
             live_governor::protocol::json(field(cut, "control_sequence")),
         ),
@@ -144,7 +144,7 @@ fn independent_governor_after_live_reset() {
     );
     let after = known(&inspected, "inspect");
     assert_eq!(field(after, "policy_generation").as_str(), Some("2"));
-    assert_eq!(field(after, "authority_epoch").as_str(), Some("3"));
+    assert_eq!(field(after, "authority_epoch").as_str(), Some("2"));
     assert_eq!(
         number(at(after, &["numerical_replay", "remaining_events"])),
         8192 - (before_review + 1) - (before_approval + 1)
@@ -186,7 +186,7 @@ fn governed_reset_command(predictive: bool) {
             learned_operator::Selection::read_governed(&operator_path, GENERATION).unwrap();
         let barrier = root.0.join("peers/reset-draft.sock");
         let precheck = root.0.join("reset-draft.json");
-        fs::write(&precheck, format!(r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":2,"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
+        fs::write(&precheck, format!(r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":1,"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
             quote(barrier.to_str().unwrap()))).unwrap();
         let args = reset_inputs(
             &root,
@@ -244,14 +244,16 @@ fn governed_reset_command(predictive: bool) {
                 (restored.executions, restored.control.ledger.charged),
                 (0, 0)
             );
-            assert_eq!(restored.control.ledger.epoch, 2);
+            // Only the reset starts a new epoch. The operator's narrowing before
+            // it advances the control sequence and keeps the epoch.
+            assert_eq!(restored.control.ledger.epoch, 1);
             release_first.store(true, Ordering::Release);
             wait(&directory.join("governor-resumed"));
             wait(&barrier); // Settled first forecast, or the original second-Message disclosure.
             let before = source_reader.snapshot();
             assert_eq!(before.executions, 1);
             assert_eq!(before.payload, b"A");
-            assert_eq!(before.control.ledger.epoch, 2);
+            assert_eq!(before.control.ledger.epoch, 1);
             let source_bytes = fs::read(&source).unwrap();
             fs::remove_file(&source).unwrap();
             let canonical = fs::read(directory.join("store/delivery.bin")).unwrap();
@@ -272,7 +274,7 @@ fn governed_reset_command(predictive: bool) {
             wait(&directory.join("approved"));
             let approved = source_reader.snapshot();
             assert_eq!(approved.revision, before.revision + 2);
-            assert_eq!(approved.control.ledger.epoch, 2);
+            assert_eq!(approved.control.ledger.epoch, 1);
             let mut next = TowerRequest::new(
                 "governed-reset-policy-next",
                 Address::parse(&format!(
@@ -294,7 +296,7 @@ fn governed_reset_command(predictive: bool) {
             operator_known(&acknowledgment, "policy-promotion");
             let after = source_reader.snapshot();
             assert_eq!(after.revision, approved.revision + 1);
-            assert_eq!(after.control.ledger.epoch, 3);
+            assert_eq!(after.control.ledger.epoch, 2);
             assert_eq!(
                 (after.executions, after.control.ledger.charged),
                 (before.executions, before.control.ledger.charged)
@@ -354,15 +356,16 @@ fn governed_reset_command(predictive: bool) {
             );
             ElapsedTick(1000)
         });
+        eprintln!("the service ended with {outcome:?}");
         observer.join().unwrap();
         child.finish();
         let (responses, packets) = peers.join();
         let first = packets[0].as_ref().unwrap();
         let second = packets[1].as_ref().unwrap();
         assert!(confirmed(responses[0].as_ref().unwrap()));
-        assert_eq!(first.action().spec().policy_epoch, 2);
+        assert_eq!(first.action().spec().policy_epoch, 1);
         assert_eq!(first.policy_generation(), 1);
-        assert_eq!(second.action().spec().policy_epoch, 3);
+        assert_eq!(second.action().spec().policy_epoch, 2);
         assert_eq!(second.policy_generation(), 2);
         assert_eq!(second.views().len(), 2);
         assert_ne!(first.binding().session, second.binding().session);
@@ -376,7 +379,7 @@ fn governed_reset_command(predictive: bool) {
             );
             let finish = packets[2].as_ref().unwrap();
             assert_eq!(finish.policy_generation(), 2);
-            assert_eq!(finish.action().spec().policy_epoch, 3);
+            assert_eq!(finish.action().spec().policy_epoch, 2);
             assert_ne!(finish.binding().session, second.binding().session);
             assert_eq!(
                 (state.executions, state.payload.as_slice()),
@@ -487,7 +490,7 @@ fn governed_reset_command(predictive: bool) {
                         observation.policy_epoch(),
                         observation.prediction().policy_generation()
                     ),
-                    if request == 1 { (2, 1) } else { (3, 2) }
+                    if request == 1 { (1, 1) } else { (2, 2) }
                 );
             }
         }

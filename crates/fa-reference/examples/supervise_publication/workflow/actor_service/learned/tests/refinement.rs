@@ -13,6 +13,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
     decoder::learned::sidecar::FileLearnedSidecarFinish,
     driver::native_learned::FileNativeSupervisedDriver, replay::FileReviewReplayStatus,
 };
+use fa_reference::action::consequence::oversight::helper_client::native::NativeEvaluationStatus;
 use fa_reference::action::consequence::oversight::sidecar::{
     SidecarRefinementOutcome, receiver::native::SidecarEvaluationStatus,
 };
@@ -26,9 +27,6 @@ const RESIDUAL_BYTES_BOUND: usize = RESIDUAL_HEADER_BYTES + 2 * 8;
 // Admission, two probes, commitment and reveal; no first-round native inference.
 const COARSE_POLLS: usize = 5;
 const REFINED_INPUT_BOUND: usize = NATIVE_INPUT_BYTES + 8 + RESIDUAL_BYTES_BOUND;
-// The whole path fits the original 1024-event source history even if BPE never
-// merges a byte. Both native reviewers share each original policy observation.
-const SOURCE_EVENTS_BOUND: usize = REFINED_INPUT_BOUND + NATIVE_POLL_OVERHEAD + COARSE_POLLS + 32;
 
 fn key() -> KvGroup {
     KvGroup {
@@ -179,6 +177,34 @@ fn through_coarse(run: &mut FileNativeSupervisedDriver, config: &mut Config) {
                 && member.progress.native.work.decoder.tokens == 0)
     );
 }
+/// Step the successor through its intake, two probes and complete prompt, and
+/// stop before the first numerical token. Returns the polls that this took.
+fn through_prompt(run: &mut FileNativeSupervisedDriver, config: &mut Config) -> usize {
+    loop {
+        let fresh = &run.review().records()[&SECOND];
+        assert!(
+            fresh.members.values().flatten().all(|member| member
+                .progress
+                .native
+                .work
+                .decoder
+                .tokens
+                == 0)
+        );
+        if fresh
+            .members
+            .values()
+            .flatten()
+            .all(|member| member.progress.native.status == NativeEvaluationStatus::Running)
+        {
+            return fresh.polls;
+        }
+        assert!(fresh.polls < most_prompt_polls(REFINED_INPUT_BOUND));
+        run.step_from_policy_file(&mut config.source, || ElapsedTick(1000), None)
+            .result
+            .unwrap();
+    }
+}
 fn assert_refined(history: &FileNativeSidecarSequence, verdict: Verdict) {
     assert_eq!(history.status(), NativeReviewStatus::Finished);
     assert_eq!(history.history().len(), 2);
@@ -243,19 +269,22 @@ fn assert_refined(history: &FileNativeSidecarSequence, verdict: Verdict) {
         assert!(member.commitment_queued && member.reveal_queued);
         assert!(member.failure.is_none() && !member.interrupted);
     }
-    let prompt = rich
-        .members
-        .values()
-        .flatten()
-        .map(|member| member.progress.native.requested_prompt_tokens)
-        .max()
-        .unwrap();
     for view in history.input().views().values() {
         let length = view.actual_input().submitted_bytes().len();
         assert!(length > NATIVE_INPUT_BYTES && length <= REFINED_INPUT_BOUND);
-        assert!(prompt <= length);
+        assert!(
+            rich.members.values().flatten().all(|member| member
+                .progress
+                .native
+                .requested_prompt_tokens
+                <= length)
+        );
     }
-    assert_eq!(rich.polls, prompt + NATIVE_POLL_OVERHEAD);
+    assert_eq!(
+        rich.polls,
+        prompt_polls(rich.members.values().flatten()) + NATIVE_POLL_OVERHEAD
+    );
+    assert!(rich.polls <= most_prompt_polls(REFINED_INPUT_BOUND) + NATIVE_POLL_OVERHEAD);
     assert_eq!(history.polls(), coarse.polls + rich.polls);
 }
 
@@ -394,9 +423,14 @@ fn progressive_command_buys_exact_residual_then_fresh_native_and_human_keys_publ
         assert_eq!(host.inspect().executions, 1);
         assert_eq!(host.inspect().payload, b"A");
         let capture = host.file_source_status().unwrap().capture;
-        assert!(SOURCE_EVENTS_BOUND < config.source_policy.limits.events);
-        assert!(config.source.status().read_attempts <= SOURCE_EVENTS_BOUND as u64);
-        assert!(capture.retained_events <= SOURCE_EVENTS_BOUND && capture.fault.is_none());
+        // Every poll stores one policy observation that both reviewers share, and
+        // generation, publication and human approval add fewer than 32. A prompt
+        // with no merges at all could need 1,026 and outgrow this 1,024-event
+        // history. This real prompt does merge, so its own polls are the bound.
+        let bound = history.polls() + 32;
+        assert!(bound < config.source_policy.limits.events);
+        assert!(config.source.status().read_attempts <= bound as u64);
+        assert!(capture.retained_events <= bound && capture.fault.is_none());
         assert_eq!(host.inspect().control.ledger.reserved, 0);
         assert_eq!(
             host.inspect().control.ledger.charged,
@@ -690,10 +724,30 @@ fn progressive_native_denial_after_refinement_never_runs_the_unused_third_roster
 
 #[test]
 fn progressive_poll_budget_is_not_restarted_when_the_residual_is_purchased() {
+    // The same review without a tight budget shows how many polls its successor
+    // needs before the first native token.
+    let prompt = {
+        let root = Root::new();
+        let (mut config, loaded, _reviewer, driver, mut wire, deadline) =
+            prepared(&root, b"allow", 2);
+        let mut run = review::start(driver, &mut config, &loaded, &deadline, &mut || {
+            ElapsedTick(1000)
+        })
+        .unwrap();
+        through_coarse(&mut run, &mut config);
+        let polls = through_prompt(&mut run, &mut config);
+        run.cancel(run.review().revision()).unwrap();
+        let handoff = run.into_handoff().unwrap();
+        assert!(!executed(&mut wire, 1));
+        assert_eq!(cleanup(handoff.driver, 1000, 1), 0);
+        drop(handoff.review);
+        polls
+    };
+    assert!(prompt > 3); // intake, two probes and at least one reading poll.
     let root = Root::new();
     let (mut config, mut loaded, reviewer, driver, mut wire, deadline) =
         prepared(&root, b"allow", 2);
-    loaded.native_limits.polls = COARSE_POLLS + 4; // intake, two probes, ONE actual native token.
+    loaded.native_limits.polls = COARSE_POLLS + prompt + 1; // plus ONE actual native token.
     let mut control = Control::new(&config, 1, None).unwrap();
     let reviewed = review::run(
         driver,
@@ -714,8 +768,8 @@ fn progressive_poll_budget_is_not_restarted_when_the_residual_is_purchased() {
     let history = reviewed.history.unwrap();
     assert_eq!(history.status(), NativeReviewStatus::Cancelled);
     assert_eq!(history.history().len(), 1);
-    assert_eq!(history.polls(), COARSE_POLLS + 4);
-    assert_eq!(history.records()[&SECOND].polls, 4);
+    assert_eq!(history.polls(), COARSE_POLLS + prompt + 1);
+    assert_eq!(history.records()[&SECOND].polls, prompt + 1);
     assert!(
         history.records()[&SECOND]
             .members
@@ -900,11 +954,10 @@ fn progressive_authenticated_stop_retires_partial_successor_and_keeps_paid_refin
     })
     .unwrap();
     through_coarse(&mut run, &mut config);
-    for _ in 0..4 {
-        run.step_from_policy_file(&mut config.source, || ElapsedTick(1000), None)
-            .result
-            .unwrap();
-    }
+    through_prompt(&mut run, &mut config);
+    run.step_from_policy_file(&mut config.source, || ElapsedTick(1000), None)
+        .result
+        .unwrap();
     let work: Vec<_> = run.review().records()[&SECOND]
         .members
         .values()
@@ -923,7 +976,7 @@ fn progressive_authenticated_stop_retires_partial_successor_and_keeps_paid_refin
         let (identity, _other) = UnixStream::pair().unwrap();
         let identity = PeerCredentials::observe(&identity).unwrap();
         let checked = VerifiedReviewerSocket::verify(
-            UnixStream::connect(path).unwrap(),
+            crate::test_directory::connect(path),
             PeerPolicy::new(identity.uid(), identity.gid(), Some(identity.pid())).unwrap(),
         )
         .unwrap();

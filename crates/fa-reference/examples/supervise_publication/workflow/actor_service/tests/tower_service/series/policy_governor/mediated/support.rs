@@ -202,6 +202,7 @@ pub(super) fn seed(
         identity: None,
         campaigns: Some(governor.campaign_requirement()),
         credential: None,
+        judges: Default::default(),
     };
     let mut prepared = selected.prepare(&config, &mut || Ok(())).unwrap();
     let output = prepared.take_output().unwrap();
@@ -241,8 +242,7 @@ pub(super) fn seed(
     });
     let first_human = human_for(reviewer.clone(), 7);
     let second_human = two_history.then(|| human_for(reviewer.clone(), 8));
-    let socket = BoundSocket::bind(&actor.socket, None).unwrap();
-    actor.secure_socket().unwrap();
+    let socket = actor.bind().unwrap();
     let requests: &[u64] = if two_history { &[7, 8] } else { &[7] };
     let result = service::serve_ready_ingress(
         config,

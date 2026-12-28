@@ -11,6 +11,7 @@ pub mod actor_process;
 pub mod actor_transport;
 pub mod actor_wire;
 mod broker;
+pub mod earlier;
 pub mod evidence_source;
 pub mod helper_client;
 pub mod helper_client_drive;
@@ -36,6 +37,7 @@ pub use broker::human;
 pub use broker::identity;
 pub use broker::learned_host;
 pub use broker::policy_governance;
+pub use broker::refinement;
 pub use broker::{
     MAX_CAPTURED_INPUT_BYTES, MAX_OBSERVED_ROUNDS, ObservedReceipt, ObservedReview,
     ObservedSession, OversightBroker, ReviewWindow,

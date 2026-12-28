@@ -399,6 +399,17 @@ impl DriverTopologyControl {
         Ok(())
     }
 
+    /// While the operator's opportunity is open or one of its operations is
+    /// queued, that control orders all source work itself.
+    pub(in crate::action::consequence::delivery::persistent) fn busy(&self) -> bool {
+        self.grant.upgrade().is_some_and(|grant| {
+            grant
+                .state
+                .try_borrow()
+                .map_or(true, |state| state.opportunity || state.active.is_some())
+        })
+    }
+
     /// Direct trusted source work invalidates this scheduling opportunity.
     /// It never changes the independent selection or refunds a queued operation.
     pub(in crate::action::consequence::delivery::persistent) fn external_change(&self) {

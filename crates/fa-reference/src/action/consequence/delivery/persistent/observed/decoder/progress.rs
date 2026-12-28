@@ -197,8 +197,13 @@ impl FileOversight {
         });
         let event =
             Event::Decoder(candidate.prepare_decoder_generation_progress(id, generation_revision)?);
-        let bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
+        let bytes = journal::encode_next(
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &event,
+            &self.image,
+        )?;
         self.persist_candidate(event, bytes, candidate, Transition::Unit)?;
         self.decoder_generation_progress(id)
     }

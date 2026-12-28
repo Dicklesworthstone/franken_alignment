@@ -310,8 +310,13 @@ fn recovered_precheck_pass_cannot_replace_fresh_actor_evidence() {
 
 #[test]
 fn recovered_precheck_keeps_final_topology_and_checked_witness_gates_after_dispatch() {
-    for fault in ["missing-inventory", "bypass", "changed-witness"] {
-        let checked = fault == "changed-witness";
+    for fault in [
+        "missing-inventory",
+        "bypass",
+        "changed-witness",
+        "contradicting-witness",
+    ] {
+        let checked = fault.ends_with("witness");
         let root = Root::new();
         let (_, reviewer, before) = seed(&root, checked, 32);
         let config = helper_epoch(&root, 3);
@@ -351,11 +356,16 @@ fn recovered_precheck_keeps_final_topology_and_checked_witness_gates_after_dispa
                             );
                         fs::write(root.path("topology.json"), text).unwrap();
                     }
-                    _ => write_capture(
+                    "changed-witness" | "contradicting-witness" => write_capture(
                         &root,
                         "current.bin",
-                        &second_capture(action.as_ref().unwrap(), &[0, 1, 2, 4]),
+                        &second_capture(
+                            action.as_ref().unwrap(),
+                            if fault == "changed-witness" { 4 } else { 3 },
+                            &[0, 1, 2, 4],
+                        ),
                     ),
+                    _ => unreachable!(),
                 }
             }
             ElapsedTick(1001)
@@ -371,23 +381,29 @@ fn recovered_precheck_keeps_final_topology_and_checked_witness_gates_after_dispa
         assert_eq!(state.payload, b"network");
         assert_eq!(state.control.ledger.stages[&1], ActionState::Confirmed);
         assert_eq!(state.control.ledger.reserved, 0);
-        if state.control.ledger.charged == 7 {
-            assert_eq!(
-                state.control.ledger.stages[&2],
-                ActionState::ConfirmedNotExecuted
-            );
-        } else {
-            assert_eq!(state.control.ledger.charged, 13);
-            assert!(matches!(
-                state.control.ledger.stages[&2],
-                ActionState::Dispatching | ActionState::Unknown | ActionState::IrrecoverablyUnknown
-            ));
-        }
+        // The endpoint itself says that the second effect never ran: sealed by the
+        // last check, or fenced by the durable Stop of an owner that is in doubt.
+        assert_eq!(
+            (
+                state.control.ledger.charged,
+                state.control.ledger.stages[&2]
+            ),
+            (7, ActionState::ConfirmedNotExecuted),
+            "{fault}: {result:?}"
+        );
         assert_eq!(
             state.control.ledger.available + state.control.ledger.charged,
             config.profile.delivery.total
         );
-        let saved = retained(&root, &before, state.revision, 2);
+        // Other content under a capture number that was already read puts the
+        // whole feed in doubt. The owner stops there, before the last check.
+        let added_checks = if fault == "contradicting-witness" {
+            assert!(state.stop.is_some());
+            1
+        } else {
+            2
+        };
+        let saved = retained(&root, &before, state.revision, added_checks);
         if !checked {
             assert!(!saved.available());
         }
@@ -691,7 +707,12 @@ fn recovered_precheck_rejects_archive_endpoint_source_and_store_aliases_before_f
             })
             .unwrap_err();
             assert!(
-                error.contains("distinct") || error.contains("outside the authority store"),
+                error.contains("distinct")
+                    || error.contains("outside the authority store")
+                    || destination == "operator"
+                        && error.contains(
+                            "operator audience or socket conflicts with the original service"
+                        ),
                 "{destination}, alias={alias}: {error}"
             );
             assert_eq!(

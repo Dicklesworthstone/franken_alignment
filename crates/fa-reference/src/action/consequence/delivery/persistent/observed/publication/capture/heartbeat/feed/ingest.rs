@@ -69,6 +69,56 @@ impl FileOversight {
         self.install_feed_observation(batch, now, None).map(Ok)
     }
 
+    /// Whether a recorded look at this feed would teach the journal nothing: the
+    /// newest notice is the recorded one, no notice is missing before it, and every
+    /// notice the feed still keeps reads as recorded. A newer heartbeat that counts
+    /// now only says once more that nothing happened. It is news if the recorded one
+    /// does not count. One that is out of date stays so, however often it is read.
+    ///
+    /// This reads the feed and changes nothing. A feed that cannot be read, or that
+    /// contradicts the journal, is left to a recorded look. Every key and the
+    /// publication itself refresh the feed in any case.
+    pub(in crate::action::consequence::delivery::persistent::observed) fn feed_has_no_news(
+        &self,
+        source: &PublicationFeedFile,
+        now: ElapsedTick,
+    ) -> bool {
+        let (Ok(status), Ok(freshness)) = (
+            self.machine.broker.publication_change_status(),
+            self.machine.broker.publication_change_freshness(),
+        ) else {
+            return false;
+        };
+        let Some(recorded) = freshness.heartbeat else {
+            return false;
+        };
+        if self.storage_failure().is_some() || !status.complete() {
+            return false;
+        }
+        let Ok(batch) = source.read_batch() else {
+            return false;
+        };
+        let current = batch.heartbeat;
+        let expired = |heartbeat: PublicationHeartbeat| {
+            let age = freshness.policy.max_age_ticks;
+            now.0 >= heartbeat.produced_at.0.saturating_add(age)
+        };
+        let no_change = if current == recorded {
+            freshness.eligibility.is_ok() || expired(recorded)
+        } else {
+            freshness.eligibility.is_ok()
+                && current.source == recorded.source
+                && current.clock_domain == recorded.clock_domain
+                && current.generation > recorded.generation
+                && current.produced_at >= recorded.produced_at
+                && current.produced_at <= now
+                && !expired(current)
+        };
+        no_change
+            && current.through == status.through
+            && check_feed_overlap(&self.events, &batch, status.through).is_ok()
+    }
+
     pub(in crate::action::consequence::delivery::persistent::observed) fn install_feed_observation(
         &mut self,
         batch: PublicationFeedBatch,
@@ -273,3 +323,6 @@ pub(in crate::action::consequence::delivery::persistent::observed) fn check_feed
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

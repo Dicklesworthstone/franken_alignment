@@ -47,7 +47,7 @@ fn settings(root: &Directory) -> Settings {
 fn query(profile: &Profile, socket: &Path, proposal: ActorProposal) -> PrecheckWireResponse {
     wait(socket);
     let mut client = PrecheckPeerClient::connect(
-        UnixStream::connect(socket).unwrap(),
+        crate::test_directory::connect(socket),
         profile.supervisor,
         PrecheckRequest {
             query: 9001,
@@ -409,7 +409,7 @@ fn a_truncated_sidecar_frame_does_not_stop_or_replace_tower_publication() {
         wait(&precheck_socket);
         let mut socket = connect(&profile);
         shared_tower::passed(&raw_exchange(&mut socket, &check));
-        let mut broken = UnixStream::connect(&precheck_socket).unwrap();
+        let mut broken = crate::test_directory::connect(&precheck_socket);
         broken.write_all(b"{").unwrap();
         broken.shutdown(std::net::Shutdown::Write).unwrap();
         let started = Instant::now();
@@ -457,7 +457,7 @@ fn independent_stop_drains_both_partial_ingresses_without_admitting_a_request() 
         wait(&precheck_socket);
         let mut tower = connect(&profile);
         shared_tower::passed(&raw_exchange(&mut tower, &check));
-        let mut precheck = UnixStream::connect(&precheck_socket).unwrap();
+        let mut precheck = crate::test_directory::connect(&precheck_socket);
         precheck.write_all(b"{\"query\":").unwrap();
         tower.set_nonblocking(false).unwrap();
         tower

@@ -117,7 +117,8 @@ pub(super) fn select(
 }
 
 /// Enable the existing effect review path without advancing numerical work.
-/// Source acquisition and independent stop surround the original explicit resume;
+/// Source acquisition and independent stop surround the explicit resume of a
+/// recovered owner;
 /// then recheck the confirmed cut before emitting the fixed-size finish reference.
 pub(super) fn prepare<F>(
     driver: &mut FileSupervisedDriver,
@@ -142,10 +143,7 @@ where
     }
     let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
     stamp(&mut host, deadline, time)?;
-    let n = host.decoder_inspection().map_err(debug)?.numerical;
-    let revision = host.revision();
-    host.resume_decoder(revision, n.actor_revision, n.position)
-        .map_err(debug)?;
+    super::continuation::resume_if_paused(&mut host)?;
     let intent = host
         .prepare_decoder_text_finish(after, request, deadline.logical)
         .map_err(debug)?;

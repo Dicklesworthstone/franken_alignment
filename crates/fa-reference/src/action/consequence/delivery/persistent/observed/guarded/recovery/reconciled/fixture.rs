@@ -173,6 +173,7 @@ pub(super) fn guards() -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 pub(super) fn requirements(host: &FileOversight, guards: FileGuardSet) -> FileRecoveryRequirements {

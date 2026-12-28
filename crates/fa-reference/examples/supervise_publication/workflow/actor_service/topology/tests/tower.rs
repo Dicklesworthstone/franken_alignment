@@ -68,6 +68,17 @@ fn operator_profile(
     inspection: usize,
     explanation: usize,
 ) -> Settings {
+    let text = operator_document(root, config, inspection, explanation);
+    Settings::decode(text.as_bytes()).unwrap()
+}
+
+/// The text alone, for a test that still adds the one query it wants to allow.
+fn operator_document(
+    root: &Root,
+    config: &Config,
+    inspection: usize,
+    explanation: usize,
+) -> String {
     let (socket, _) = UnixStream::pair().unwrap();
     let id = PeerCredentials::observe(&socket).unwrap();
     let scope = config.profile.delivery.scope;
@@ -92,7 +103,7 @@ fn operator_profile(
         id.pid(),
     );
     fs::write(root.path("operator.json"), &text).unwrap();
-    Settings::decode(text.as_bytes()).unwrap()
+    text
 }
 
 fn retained_selection(root: &Root, output: &Path) -> Selection {
@@ -121,7 +132,9 @@ fn parse(bytes: &[u8]) -> Json {
 }
 
 fn field<'a>(value: &'a Json, name: &str) -> &'a Json {
-    value.get(name).unwrap()
+    value
+        .get(name)
+        .unwrap_or_else(|| panic!("no {name} in {value:?}"))
 }
 
 fn native<'a>(response: &'a Json, kind: &str) -> &'a Json {
@@ -494,6 +507,9 @@ fn tower_final_publication_rechecks_original_topology_and_witnesses_after_charge
         assert!(changed, "{mode}: {result:?}");
         if mode == "unrelated" {
             assert!(result.is_ok(), "{result:?}");
+        } else if mode.contains("topology") || mode == "both-missing" {
+            let error = result.as_ref().unwrap_err();
+            assert!(error.contains("the last wiring check failed"), "{error}");
         }
         let state = FileOversight::read_publication(&store, &bootstrap).unwrap();
         assert_eq!(

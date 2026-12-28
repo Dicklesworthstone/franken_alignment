@@ -123,8 +123,7 @@ fn actual_socket_path_accepts_100_bytes_and_refuses_101_before_any_journal() {
     let document = actor_json(&root, &config);
     let original = Profile::decode(document.as_bytes()).unwrap();
     original.check_host(&config).unwrap();
-    let _short_listener = std::os::unix::net::UnixListener::bind(&original.socket).unwrap();
-    original.secure_socket().unwrap();
+    let _short_socket = original.bind().unwrap();
 
     let directory = original.socket.parent().unwrap().to_str().unwrap();
     let exact = format!("{directory}/{}", "x".repeat(100 - directory.len() - 1));
@@ -132,8 +131,7 @@ fn actual_socket_path_accepts_100_bytes_and_refuses_101_before_any_journal() {
     let exact_document = document.replace(original.socket.to_str().unwrap(), &exact);
     let admitted = Profile::decode(exact_document.as_bytes()).unwrap();
     admitted.check_host(&config).unwrap();
-    let _exact_listener = std::os::unix::net::UnixListener::bind(&admitted.socket).unwrap();
-    admitted.secure_socket().unwrap();
+    let _exact_socket = admitted.bind().unwrap();
 
     let overlong = format!("{exact}x");
     let refused = document.replace(original.socket.to_str().unwrap(), &overlong);
@@ -213,7 +211,7 @@ fn wait(path: &Path) {
 }
 fn connect(p: &Profile) -> UnixStream {
     wait(&p.socket);
-    let stream = UnixStream::connect(&p.socket).unwrap();
+    let stream = crate::test_directory::connect(&p.socket);
     p.supervisor.verify(&stream).unwrap();
     stream.set_nonblocking(true).unwrap();
     stream
@@ -237,7 +235,9 @@ fn exchange(
 fn human(profile: PeerProfile) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         wait(&profile.socket(7));
-        let mut client = profile.connect_client(7).unwrap();
+        let mut client = profile
+            .connect_client_waiting(7, std::time::Duration::from_secs(10))
+            .unwrap();
         let start = Instant::now();
         loop {
             assert!(start.elapsed() < Duration::from_secs(10));
@@ -406,7 +406,7 @@ fn wrong_actor_process_policy_receives_no_protocol_bytes_or_admission() {
     let p = actor.clone();
     let peer = std::thread::spawn(move || {
         wait(&p.socket);
-        let mut socket = UnixStream::connect(&p.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&p.socket);
         socket
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
@@ -590,3 +590,6 @@ mod precheck_service;
 
 #[path = "tests/tower_service.rs"]
 mod tower_service;
+
+#[path = "tests/work.rs"]
+mod work;

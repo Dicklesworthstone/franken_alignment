@@ -186,6 +186,7 @@ fn guards(source: bool) -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     }
 }
 fn bootstrap(witnesses: bool) -> FileMediatedBootstrap {

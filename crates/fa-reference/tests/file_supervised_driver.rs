@@ -184,6 +184,76 @@ fn an_adverse_completed_review_is_not_automatically_convened_again() {
     assert_eq!(host.inspect().control.ledger.reserved, 0);
 }
 
+/// A judge that is worth asking needs time. The driver looks at its clock again at
+/// every step, and with a real clock every reading is a new one.
+#[test]
+fn judges_that_think_through_thousands_of_steps_leave_the_journal_nearly_empty() {
+    let mut rig = Rig::new();
+    let mut proposal = rig.proposal();
+    proposal.deadline = ElapsedTick(200_000);
+    let revision = rig.driver.supervisor().host().unwrap().revision();
+    rig.driver
+        .supervisor_mut()
+        .set_snapshot(revision, Some(snapshot()))
+        .unwrap();
+    rig.port.submit(1, &proposal).unwrap();
+    let mut launch = rig.launch(1, 101);
+    launch.window.commit_by = ElapsedTick(90_000);
+    launch.window.reveal_by = ElapsedTick(120_000);
+    let tick = Cell::new(1);
+    let clock = || {
+        tick.set(tick.get() + 4);
+        ElapsedTick(tick.get())
+    };
+    rig.driver.start_review(launch, snapshot(), clock).unwrap();
+    let input = rig.inputs.clone();
+    let started = rig.driver.supervisor().host().unwrap().revision();
+    let mut polls = 0_u64;
+    let receipt = loop {
+        let event = rig
+            .driver
+            .step_with_evidence(
+                clock,
+                |_, _| {
+                    Ok(DriverEvidence {
+                        snapshot: snapshot(),
+                        inputs: input.clone(),
+                    })
+                },
+                None,
+            )
+            .unwrap();
+        polls += 1;
+        assert!(polls < 4_000, "the review did not end");
+        match event {
+            // Both judges read their question and think for 3,000 steps.
+            FileDriverEvent::Workers { .. } if polls < 3_000 => {
+                for client in rig.clients.values_mut() {
+                    client.step().unwrap();
+                }
+            }
+            FileDriverEvent::Workers { .. } => worker_steps(&mut rig.clients, Verdict::Allow),
+            FileDriverEvent::ReviewApplied { receipt, .. } => break receipt,
+            other => panic!("after {polls} steps: {other:?}"),
+        }
+    };
+    assert_eq!(
+        receipt.policy.control.decision.consequence,
+        Consequence::Continue
+    );
+    assert_eq!(receipt.completed_at, ElapsedTick(tick.get()));
+    let host = rig.driver.supervisor().host().unwrap();
+    let used = host.revision() - started;
+    // The wait may cost 32 records. The two votes, the opening, the two verdicts
+    // and the decision each cost one, and each has its own exact time before it.
+    assert!(
+        used <= 32 + 2 * 6 + 2,
+        "{used} journal events for {polls} steps and {} readings of the clock",
+        tick.get() / 4
+    );
+    assert!(tick.get() / 4 > 15_000);
+}
+
 #[test]
 fn source_loss_at_review_completion_cannot_permit_but_does_not_block_restriction() {
     for verdict in [Verdict::Allow, Verdict::Hold] {

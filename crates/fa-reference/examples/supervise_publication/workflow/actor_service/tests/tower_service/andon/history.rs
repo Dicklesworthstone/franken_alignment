@@ -131,7 +131,7 @@ fn historical_evaluator_process() {
     assert!(!root.join("reviewers/review-7.sock").exists());
     assert!(!root.join("evidence.json").exists());
     if mode == "partial" {
-        let mut socket = UnixStream::connect(settings.socket_path()).unwrap();
+        let mut socket = crate::test_directory::connect(settings.socket_path());
         settings
             .supervisor
             .policy()

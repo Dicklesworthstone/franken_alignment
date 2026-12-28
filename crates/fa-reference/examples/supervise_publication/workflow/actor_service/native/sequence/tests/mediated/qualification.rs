@@ -502,9 +502,11 @@ fn joint_topology_recovery_refuses_stale_or_insufficient_capsules_before_referen
         );
         let after = checkpoint(&root, 2);
         assert_eq!(after.work().checks, prefix.source.work().checks + 1);
+        // Fence, withdrawal and next graph, then the refused service's Stop.
+        assert!(prefix.reader.publication().stop.is_some());
         assert_eq!(
             after.minimum().authority_epoch,
-            prefix.source.minimum().authority_epoch + 3
+            prefix.source.minimum().authority_epoch + 4
         );
         assert!(
             FileOversight::read_held_out_joint(

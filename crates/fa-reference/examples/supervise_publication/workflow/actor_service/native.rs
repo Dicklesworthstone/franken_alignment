@@ -742,8 +742,7 @@ where
         wall: Duration::from_millis(runtime),
     };
     // Exclusive listener ownership precedes the durable owner. No stale path is removed.
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     // Explicit continuation and evaluated recovery request live work. Their
     // original Stop transport exists throughout replay, including Ready, and is
     // transferred into the same service without renewing its candidate quota.
@@ -1230,6 +1229,7 @@ where
                 actor.request,
                 &deadline,
                 ExecuteServices {
+                    withdraw: None,
                     peers: Some(reviewer_profile),
                     publication,
                     ingress: &mut pump,
@@ -1282,10 +1282,7 @@ where
                 return error;
             }
             automatic_cleanup_attempted = true;
-            match stop(&mut driver, actor.request, &mut time) {
-                Ok(()) => error,
-                Err(stopping) => format!("{error}; stop/drain: {stopping}"),
-            }
+            stop_and_explain(&mut driver, actor.request, &mut time, error)
         });
         if automatic_cleanup_attempted
             && (operator_selection.is_some() || evaluation_selection.is_some())

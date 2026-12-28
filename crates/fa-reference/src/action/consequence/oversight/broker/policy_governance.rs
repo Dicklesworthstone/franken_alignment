@@ -355,6 +355,12 @@ impl OversightBroker {
         }
     }
 
+    /// How many cases a candidate would be compared with. Zero until the
+    /// current policy has decided something, and again after each promotion.
+    pub fn policy_replay_cases(&self) -> usize {
+        self.delivery.controller().policy_replay_cases()
+    }
+
     /// Read-only comparison over this owner's complete retained current-policy
     /// corpus. This creates no campaign approval and cannot bypass a configured
     /// promotion gate. Unsupported new observations remain RequiresShadow.

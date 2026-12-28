@@ -364,6 +364,12 @@ impl PolicyAuthority {
         self.host.incident_count()
     }
 
+    /// A review, a narrowing or a reset has used this number, so no review can
+    /// open with it any more.
+    pub(crate) fn round_used(&self, round: u64) -> bool {
+        self.host.gate.seen_rounds.contains(&round)
+    }
+
     pub fn replace_actor_state(&mut self, expected: u64, actor: ActorState) -> Result<(), Error> {
         let previous = self.host.actor().profile();
         self.host.replace_actor_state(expected, actor)?;
@@ -399,8 +405,15 @@ impl PolicyAuthority {
     /// Existing reset fences all old attempts; resumed work gets a new policy
     /// evaluation, bound congress round and permit under the new epoch.
     pub fn reset(&mut self, request: ResetRequest) -> Result<ResetReceipt, Error> {
+        self.put_back(request, true)
+    }
+    pub(crate) fn put_back(
+        &mut self,
+        request: ResetRequest,
+        incident: bool,
+    ) -> Result<ResetReceipt, Error> {
         let previous = self.host.actor().profile();
-        let receipt = self.host.reset(request)?;
+        let receipt = self.host.put_back(request, incident)?;
         if previous != self.host.actor().profile() {
             self.credibility_invalidated = true;
         }

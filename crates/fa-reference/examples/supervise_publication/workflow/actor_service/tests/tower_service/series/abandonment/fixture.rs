@@ -185,6 +185,7 @@ pub(super) fn prepare(root: &Directory, with_checked: bool) -> Prepared {
         7,
         &deadline,
         ExecuteServices {
+            withdraw: None,
             peers: Some(&reviewer),
             publication: publication.as_ref(),
             ingress: &mut before_send,
@@ -250,8 +251,7 @@ where
     ];
     let paths: Vec<_> = paths.iter().map(|path| path.as_path()).collect();
     settings.check_host(&config, &actor, &reviewer, &paths)?;
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     let deadline = Deadline {
         logical: ElapsedTick(1002 + config.timing.runtime_ms),
         started: Instant::now(),

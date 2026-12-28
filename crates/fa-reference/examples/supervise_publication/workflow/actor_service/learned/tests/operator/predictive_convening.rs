@@ -302,6 +302,10 @@ fn predictive_held_command_preserves_source_stop_and_original_reserved_capacity(
             fs::write(root.0.join("evidence.json"), original_source).unwrap();
             let loaded = recipe::load(&path, &config, false).unwrap();
             let (host, _, _, _) = recovery::open_selected(&config, &loaded).unwrap();
+            eprintln!(
+                "owned={owned}, mode={mode}: {result:?}; {}",
+                fixture::fullness(&host, &config)
+            );
             let state = host.inspect();
             assert_eq!(
                 (

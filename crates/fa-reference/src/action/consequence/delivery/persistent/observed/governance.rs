@@ -55,6 +55,16 @@ impl FileOversight {
             .current(&self.profile.delivery.policy))
     }
 
+    /// How many cases a candidate would be compared with. Zero until the
+    /// current policy has decided something, and again after each promotion;
+    /// until then a campaign has nothing to show and is refused.
+    pub fn policy_replay_cases(&self) -> Result<usize, JournalError> {
+        if self.fault.is_some() {
+            return Err(JournalError::Unavailable);
+        }
+        Ok(self.machine.broker.policy_replay_cases())
+    }
+
     /// Compare a candidate with ALL retained complete proposal/review cases
     /// under the current policy, including exact denials. No caller-selected
     /// archive, fresh source read, helper execution, approval or mutation occurs.

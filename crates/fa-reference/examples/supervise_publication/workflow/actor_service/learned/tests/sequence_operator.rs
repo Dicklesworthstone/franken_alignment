@@ -40,8 +40,12 @@ fn selection(root: &Root, actor: &Profile) -> (PathBuf, live_operator::Selection
 }
 
 fn field<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
-    path.iter()
-        .fold(value, |value, key| &value.as_object().unwrap()[*key])
+    path.iter().fold(value, |inner, key| {
+        inner
+            .as_object()
+            .and_then(|object| object.get(*key))
+            .unwrap_or_else(|| panic!("no {key} of {path:?} in {value:?}"))
+    })
 }
 
 fn number(value: &Json, path: &[&str]) -> u64 {
@@ -105,7 +109,7 @@ fn wait_for(path: &Path) {
 
 fn connect(selected: &live_operator::Selection) -> UnixStream {
     wait_for(&selected.settings.socket);
-    let socket = UnixStream::connect(&selected.settings.socket).unwrap();
+    let socket = crate::test_directory::connect(&selected.settings.socket);
     selected.settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))
@@ -230,11 +234,11 @@ fn observe(
         advanced.initial.store(true, Ordering::Release);
 
         wait_for(&second_actor);
-        let later = exchange(
-            &mut socket,
-            TowerRequest::new("sequence-second", registration.clone(), Verb::Situation),
-            maximum,
-        );
+        // Only the linked rows name the actor's original request.
+        let mut linked =
+            TowerRequest::new("sequence-second", registration.clone(), Verb::Situation);
+        linked.arguments = ReadArguments::SituationLinks { cursor: None };
+        let later = exchange(&mut socket, linked, maximum);
         known(&later, "situation");
         assert_eq!(
             number(
@@ -363,11 +367,9 @@ fn observe(
         advanced.second.store(true, Ordering::Release);
 
         wait_for(&final_actor);
-        let last = exchange(
-            &mut socket,
-            TowerRequest::new("sequence-final", registration.clone(), Verb::Situation),
-            maximum,
-        );
+        let mut linked = TowerRequest::new("sequence-final", registration.clone(), Verb::Situation);
+        linked.arguments = ReadArguments::SituationLinks { cursor: None };
+        let last = exchange(&mut socket, linked, maximum);
         known(&last, "situation");
         assert_eq!(
             number(

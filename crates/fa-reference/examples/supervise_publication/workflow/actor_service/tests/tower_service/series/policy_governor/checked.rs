@@ -26,6 +26,17 @@ pub(super) fn profile_document(root: &Directory) -> String {
 }
 
 pub(super) fn capture(config: &Config, attempt: u64, epoch: u64, payload: &[u8]) -> Vec<u8> {
+    capture_until(config, attempt, epoch, payload, 100_000)
+}
+
+/// The same capture for a request with another deadline.
+fn capture_until(
+    config: &Config,
+    attempt: u64,
+    epoch: u64,
+    payload: &[u8],
+    deadline: u64,
+) -> Vec<u8> {
     let mut target = config.profile.delivery.target;
     target.expected_version = attempt;
     let action = FrozenAction::freeze(ActionSpec {
@@ -38,7 +49,7 @@ pub(super) fn capture(config: &Config, attempt: u64, epoch: u64, payload: &[u8])
             value: Some(b"ok".to_vec()),
         }],
         policy_epoch: epoch,
-        deadline: ElapsedTick(100000),
+        deadline: ElapsedTick(deadline),
         units: 7,
     })
     .unwrap();
@@ -88,12 +99,20 @@ pub(super) fn capture(config: &Config, attempt: u64, epoch: u64, payload: &[u8])
 }
 
 pub(super) fn prepare(root: &Directory, config: &Config) -> (PublicationProfile, Vec<u8>) {
-    let first = capture(config, 1, 0, b"first");
+    prepare_until(root, config, 100_000)
+}
+
+pub(super) fn prepare_until(
+    root: &Directory,
+    config: &Config,
+    deadline: u64,
+) -> (PublicationProfile, Vec<u8>) {
+    let first = capture_until(config, 1, 0, b"first", deadline);
     write_complete(&root.0.join("original.bin"), &first);
     write_complete(&root.0.join("current.bin"), &first);
     (
         PublicationProfile::decode(profile_document(root).as_bytes()).unwrap(),
-        capture(config, 2, 1, b"second"),
+        capture_until(config, 2, 1, b"second", deadline),
     )
 }
 

@@ -447,6 +447,7 @@ impl FileLearnedTransportReview {
             attempt: self.sidecar.attempt(),
             round: round.round,
             inputs: &self.input,
+            waiting: None,
         };
         let mut last = observed_at;
         observe(

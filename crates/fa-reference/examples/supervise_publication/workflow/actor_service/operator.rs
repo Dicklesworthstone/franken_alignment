@@ -712,8 +712,7 @@ impl Service {
         if started.elapsed() >= wall {
             return Err("operator listener setup exceeded its original lifetime".into());
         }
-        let socket = BoundSocket::bind(&settings.socket, None)?;
-        settings.secure_socket()?;
+        let socket = settings.bind()?;
         let mut service = Self {
             active: Some(Active {
                 socket,

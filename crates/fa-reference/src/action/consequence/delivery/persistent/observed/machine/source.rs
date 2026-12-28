@@ -74,6 +74,14 @@ impl Machine {
             .is_some_and(|source| source.policy_only)
     }
 
+    /// Whether this is the evidence that was observed last. That says nothing
+    /// about whether it was accepted, or still is.
+    pub(in super::super) fn observed_last(&self, captured: &EvidenceSnapshot) -> bool {
+        self.file_source
+            .as_ref()
+            .is_some_and(|source| source.latest.as_deref() == Some(captured))
+    }
+
     pub(in super::super) fn file_source_status(&self) -> Option<FileSourceStatus> {
         self.file_source.as_ref().map(|source| FileSourceStatus {
             policy: source.policy,
@@ -265,7 +273,11 @@ impl Machine {
     /// Prevent a direct manual input call from installing unrelated helper
     /// contexts while using a valid policy snapshot from the registered source.
     /// Legacy owners remain unchanged. The ORIGINAL builder defines equality.
-    pub(super) fn check_source_inputs(&self, inputs: &CommitteeInput) -> Result<(), Error> {
+    pub(super) fn check_source_inputs(
+        &self,
+        attempt: u64,
+        inputs: &CommitteeInput,
+    ) -> Result<(), Error> {
         let Some(source) = &self.file_source else {
             return Ok(());
         };
@@ -280,7 +292,10 @@ impl Machine {
             }
             return Ok(());
         }
-        let expected = capture.inputs_for(inputs.action(), self.broker.contracts())?;
+        let expected = self.with_earlier(
+            attempt,
+            capture.inputs_for(inputs.action(), self.broker.contracts())?,
+        )?;
         if &expected != inputs {
             return Err(Error::Binding);
         }

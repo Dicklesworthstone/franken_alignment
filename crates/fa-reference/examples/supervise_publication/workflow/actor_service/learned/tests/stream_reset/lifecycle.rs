@@ -185,7 +185,11 @@ fn completed_reset_can_publish_a_fresh_cli_request_then_recover_its_original_rec
     assert_eq!(archive.commit_times.len(), 2);
     assert_eq!(archive.reveal_times.len(), 2);
     assert_eq!(archive.started_at, ElapsedTick(1001));
-    assert!(archive.input_revision > host.review_replay(1).unwrap().archive().input_revision);
+    // An input revision counts the changes of one attempt's inputs, so it cannot
+    // order two attempts. Their times and actions can.
+    let prior = host.review_replay(1).unwrap();
+    assert!(archive.started_at > prior.archive().started_at);
+    assert_ne!(archive.inputs.action(), prior.archive().inputs.action());
     let mut cursor = host.begin_review_replay(2).unwrap();
     while cursor.progress().status == FileReviewReplayStatus::Replaying {
         cursor

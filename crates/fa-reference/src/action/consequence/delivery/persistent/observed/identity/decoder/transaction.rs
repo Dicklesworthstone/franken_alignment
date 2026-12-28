@@ -299,11 +299,12 @@ impl FileComputedIdentityRun {
                 completed_at,
             )?;
             let event = Event::Identity(IdentityEvent::Computed(event));
-            let bytes = journal::encode_appended(
+            let bytes = journal::encode_next(
                 &host.profile,
                 host.store.identity(),
                 &host.events,
                 &event,
+                &host.image,
             )?;
             host.persist_candidate(event, bytes, candidate, Transition::Unit)?;
             Ok::<_, JournalError>(result)

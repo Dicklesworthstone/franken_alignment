@@ -11,7 +11,7 @@ fn independent_recovered_topology_governor() {
     wait(&root.join("defer-ready"));
     let selected = live_governor::Settings::read(&root.join("governor.json")).unwrap();
     let scope = live_governor::protocol::scope_json(selected.scope);
-    let mut socket = UnixStream::connect(&selected.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&selected.socket);
     selected.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))
@@ -156,6 +156,7 @@ fn recovered_topology_succession_retains_spent_work_and_independent_human_author
             );
             ElapsedTick(1000)
         });
+        eprintln!("the service ended with {outcome:?}");
         observer.join().unwrap();
         child.finish();
         let (responses, packets) = peers.join();

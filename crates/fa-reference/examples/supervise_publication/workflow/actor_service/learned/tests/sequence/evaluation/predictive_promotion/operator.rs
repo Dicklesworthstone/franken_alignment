@@ -36,7 +36,7 @@ pub(super) fn profile(root: &Root, actor: &Profile, funded: bool) -> PathBuf {
 
 fn connect(selected: &live_operator::Selection) -> UnixStream {
     wait_for(&selected.settings.socket);
-    let socket = UnixStream::connect(&selected.settings.socket).unwrap();
+    let socket = crate::test_directory::connect(&selected.settings.socket);
     selected.settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))
@@ -128,7 +128,7 @@ pub(super) fn run(
         let reader = Reader { config, loaded };
         // The two prepared cases and the actual new native case all need their
         // independently acknowledged labels before qualification is possible.
-        wait_for(&directory.join("receipt-23.json"));
+        wait_for(&directory.join(format!("receipt-{}.json", native::deciding_round(2))));
         let mut socket = connect(&selected);
         let scope = selected.settings.scope;
         let before = reader.snapshot();

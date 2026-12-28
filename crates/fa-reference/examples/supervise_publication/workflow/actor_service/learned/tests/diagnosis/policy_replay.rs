@@ -71,7 +71,7 @@ fn complete_corpus_reports_actual_learned_denials_across_all_original_guarded_mo
             let args = replay_args(&case);
             let bytes = run(&args);
             let document = json(&bytes);
-            assert_eq!(text(&document, "schema_version"), "fa.policy-replay/1");
+            assert_eq!(text(&document, "schema_version"), "fa.policy-replay/2");
             let report = value(&document);
             assert_eq!(text(report, "replay_grade"), "decision_replay");
             assert_eq!(text(report, "authority"), "not_issued");

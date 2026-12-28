@@ -363,6 +363,29 @@ impl FileLearnedProcessReview {
         operation.returned = true;
         result
     }
+    /// Whether an advance at this time would only write down that its helpers are
+    /// still thinking.
+    pub(in super::super::super::super) fn only_waits(
+        &mut self,
+        host: &FileOversight,
+        now: ElapsedTick,
+    ) -> bool {
+        if !Rc::ptr_eq(&self.issuer, &host.issuer)
+            || self.status != LearnedProcessStatus::Running
+            || self.polls >= self.schedule.polls
+        {
+            return false;
+        }
+        self.active
+            .as_mut()
+            .is_some_and(|active| active.round.only_waits(host, now))
+    }
+    /// A look that recorded nothing is still one of the scheduled polls.
+    pub(in super::super::super::super) fn waited(&mut self) {
+        let id = self.round();
+        self.polls += 1;
+        self.records.get_mut(&id).expect("fixed slot").socket.polls += 1;
+    }
     fn advance_inner<F>(
         &mut self,
         host: &mut FileOversight,

@@ -114,8 +114,7 @@ fn serve_selected(
     }
     // Existing socket ownership/cleanup rules apply. No conflicting path is
     // removed, and no bytes are processed before original recovery finishes.
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     if elapsed() >= wall {
         return Err(EXPIRED.into());
     }

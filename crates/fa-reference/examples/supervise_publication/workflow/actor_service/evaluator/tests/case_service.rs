@@ -232,7 +232,7 @@ fn a_running_service_cannot_read_or_timestamp_a_same_scope_replacement_owner() {
         let mut service = fixture.start();
         let original = fixture.image();
         let replacement = foreign.image();
-        let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+        let mut socket = crate::test_directory::connect(&fixture.settings.socket);
         socket.write_all(&wire).unwrap();
         socket.shutdown(Shutdown::Write).unwrap();
         socket.set_nonblocking(true).unwrap();
@@ -287,7 +287,7 @@ fn a_partial_case_frame_discloses_nothing_and_yields_to_original_stop() {
     fixture.review(1);
     let request = CaseRequest::prepare(&fixture.settings, 101).unwrap();
     let mut service = fixture.start();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     socket
         .write_all(&request.wire[..request.wire.len() / 2])
         .unwrap();

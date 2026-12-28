@@ -23,7 +23,17 @@ fn with_resolution(profile: &str, selected: &str) -> String {
 }
 
 fn fixture(queries: usize, operations: usize) -> Fixture {
-    let mut fixture = Fixture::configured(1, 0, |config| config.profile = native::profile());
+    let mut fixture = Fixture::configured(1, 0, |config| {
+        let clock_domain = config.profile.delivery.clock_domain;
+        config.profile = native::profile();
+        config.profile.delivery.clock_domain = clock_domain;
+    });
+    {
+        // The checked publication below exists only in a guarded store.
+        let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
+        let revision = host.revision();
+        host.enable_publication_guard(revision).unwrap();
+    }
     fixture.settings = Settings::decode(
         with_resolution(
             &profile_json(&fixture.settings.socket, fixture.settings.operator, 0, 0),

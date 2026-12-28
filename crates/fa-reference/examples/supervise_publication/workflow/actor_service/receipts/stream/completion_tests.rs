@@ -138,7 +138,7 @@ fn receive(
         waits += 1;
         assert!(waits < 64);
         if client.is_none() {
-            let socket = UnixStream::connect(&actor.socket).unwrap();
+            let socket = crate::test_directory::connect(&actor.socket);
             actor.supervisor.verify(&socket).unwrap();
             let mut c = ActorClientState::new(ClientSessionLimits::default())
                 .unwrap()

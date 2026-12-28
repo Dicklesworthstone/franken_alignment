@@ -269,6 +269,7 @@ impl Case {
             identity: None,
             campaigns: None,
             credential: None,
+            judges: Default::default(),
         };
         let (mut host, roles) = Host::create_guarded_with_learned_generation(
             root.store(),

@@ -22,7 +22,7 @@ fn child(root: &Root, mode: &str) -> EvaluatorChild {
 }
 
 fn connected(settings: &evaluator::Settings) -> UnixStream {
-    let socket = UnixStream::connect(settings.socket_path()).unwrap();
+    let socket = crate::test_directory::connect(settings.socket_path());
     settings
         .supervisor
         .policy()

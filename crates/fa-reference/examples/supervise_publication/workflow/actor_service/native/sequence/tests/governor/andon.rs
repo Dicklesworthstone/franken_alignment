@@ -47,7 +47,8 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
     let (mut config, mut entries, reviewer) = selected(&root, true);
     config.programs = helper_programs(&root);
     let reader = Reader::new(&config, &entries[0]);
-    let publication = checked.then(|| checked::publication(&root, &reader));
+    // This service runs on the real clock, so its feed must too.
+    let publication = checked.then(|| checked::evaluated_publication(&root, &reader, false));
     let accounting = settings(jointly);
     let peer_store = config.store.clone();
     let peer_profile = config.profile.clone();
@@ -233,7 +234,7 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
         config,
         entries,
         &reviewer,
-        publication.as_ref().map(|(profile, _)| profile),
+        publication.as_ref(),
         (Mode::Create, Some(&selected_operator)),
         &history,
         andon::Selection {
@@ -249,11 +250,19 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
                 humans.decisions[1] = Some(decision);
             }
             humans.poll();
-            ElapsedTick(1000)
+            crate::workflow::clock()
         },
         &mut output,
     );
-    operator_peer.join().unwrap();
+    if let Err(panic) = operator_peer.join() {
+        // The peer only sees that nothing came. The service knows why.
+        let state = reader.publication();
+        eprintln!(
+            "the service ended with {result:?} after {} events and {} releases: {:?}",
+            state.revision, state.executions, state.control.ledger
+        );
+        std::panic::resume_unwind(panic);
+    }
     child.finish();
     let references = output
         .documents
@@ -368,6 +377,7 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
             identity: None,
             campaigns: Some(governor.campaign_requirement()),
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: candidate_policy(),
         credential_epoch: None,
@@ -387,7 +397,7 @@ fn evaluated_sequence(decision: ReviewDecision, jointly: bool, checked: bool) {
     if let Some(policy) = accounting.joint {
         expected = expected.require_joint(policy).unwrap();
     }
-    if let Some((publication, _)) = &publication {
+    if let Some(publication) = &publication {
         expected = expected.require_publication(publication.limits).unwrap();
     }
     let retained = FileHistoryAnchor::read_trusted(

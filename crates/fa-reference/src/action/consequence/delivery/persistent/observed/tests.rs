@@ -5,6 +5,8 @@ use super::*;
 mod abandonment_tests;
 #[path = "containment/storage_tests.rs"]
 mod containment_storage_tests;
+#[path = "journal_tests.rs"]
+mod journal_tests;
 #[path = "governance_storage_tests.rs"]
 mod policy_update_storage_tests;
 #[path = "recovery_capacity_faults.rs"]

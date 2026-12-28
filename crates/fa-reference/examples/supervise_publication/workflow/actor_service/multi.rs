@@ -313,6 +313,7 @@ where
                             request,
                             &active,
                             ExecuteServices {
+                                withdraw: None,
                                 peers: Some(reviewer_profile),
                                 publication,
                                 ingress: &mut pump,
@@ -354,10 +355,7 @@ where
     })();
     let mut failure = work
         .err()
-        .map(|error| match stop(&mut driver, operation, &mut time) {
-            Ok(()) => error,
-            Err(stopping) => format!("{error}; stop/drain: {stopping}"),
-        });
+        .map(|error| stop_and_explain(&mut driver, operation, &mut time, error));
     let started = Instant::now();
     while started.elapsed() < Duration::from_millis(reply_ms) {
         if let Err(error) = intake.observe(&mut driver) {

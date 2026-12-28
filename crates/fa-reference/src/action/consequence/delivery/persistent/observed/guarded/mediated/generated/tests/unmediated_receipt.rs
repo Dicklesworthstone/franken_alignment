@@ -158,6 +158,7 @@ fn seed(
             identity: None,
             campaigns: None,
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: p.delivery.policy,
         credential_epoch: None,

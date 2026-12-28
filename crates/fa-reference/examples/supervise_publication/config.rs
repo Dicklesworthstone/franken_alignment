@@ -3,8 +3,11 @@
 //! validate the policy, congress, helper contracts, source and two-key settings.
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use fa_reference::action::consequence::delivery::PublicationEndpoint;
-use fa_reference::action::consequence::delivery::persistent::observed::FileOversightProfile;
+use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileJudgeRules;
 use fa_reference::action::consequence::delivery::persistent::observed::source::FileSourcePolicy;
+use fa_reference::action::consequence::delivery::persistent::observed::{
+    FileOversight, FileOversightProfile,
+};
 use fa_reference::action::consequence::delivery::persistent::{
     FileDeliveryProfile, JournalLimits, RecoveryReserve,
 };
@@ -14,6 +17,7 @@ use fa_reference::action::consequence::gate::containment::session::policy::{Poli
 use fa_reference::action::consequence::gate::containment::{
     ActorState, RestartGrade, RestartProfile,
 };
+use fa_reference::action::consequence::oversight::earlier::EarlierRule;
 use fa_reference::action::consequence::oversight::evidence_source::{
     FileEvidenceSource, MAX_EVIDENCE_FILE_BYTES,
 };
@@ -21,6 +25,9 @@ use fa_reference::action::consequence::oversight::helper_processes::HelperProgra
 use fa_reference::action::consequence::oversight::human::HumanReviewPolicy;
 use fa_reference::action::consequence::oversight::policy_state::{
     StateFreshness, StateLimits, StateSource,
+};
+use fa_reference::action::consequence::oversight::refinement::{
+    MAX_RUN_REFINED_BYTES, MAX_RUN_REFINEMENTS, RunRefinements,
 };
 use fa_reference::action::consequence::oversight::{
     CommitteeContract, HelperContract, OversightBroker,
@@ -56,6 +63,30 @@ pub struct Config {
     pub source: FileEvidenceSource,
     pub programs: BTreeMap<String, HelperProgram>,
     pub timing: Timing,
+    /// After a refusal the actor goes back to before it, and this many finished
+    /// commands further. `None`: it goes on and knows that it was refused.
+    pub rewind: Option<u64>,
+    /// Put back again at one of its next commands, this many, the actor goes back
+    /// twice as far as the last time.
+    pub rewind_twice_within: Option<u64>,
+    /// One approved request in this many, drawn at random, is taken back and the
+    /// actor put back as after a refusal. So a rewind does not say "caught".
+    pub rewind_without_cause: Option<u64>,
+    /// Which earlier requests of the run every judge is shown, if any.
+    pub judges_remember: Option<EarlierRule>,
+    /// How much more evidence the judges of the whole run may ask for, if that is
+    /// limited. Only a learned service has evidence to add.
+    pub refinements: Option<RunRefinements>,
+}
+
+/// What a command may accept as a declared restart of the actor. Declaring one
+/// proves nothing, so only a command that does something with it reads it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Restart {
+    None,
+    LearnedRecovery,
+    /// The actor is a model behind `work`, which keeps all its memory.
+    Rewind,
 }
 
 // These bootstrap profiles do not implement equality. Exhaustive
@@ -140,7 +171,10 @@ impl Config {
     /// state or establishes an external process's restart behavior.
     #[cfg(target_os = "linux")]
     pub(crate) fn read_learned_generation(path: &Path) -> Result<Self, String> {
-        Self::decode_with_actor_profile(&read_regular(path, CONFIG_BYTES)?, true)
+        Self::decode_with_actor_profile(
+            &read_regular(path, CONFIG_BYTES)?,
+            Restart::LearnedRecovery,
+        )
     }
 
     /// Independent bootstrap expectation for an original learned history.
@@ -158,7 +192,7 @@ impl Config {
     /// replay. This does not reopen a file or replenish a fleet member's budget.
     #[cfg(target_os = "linux")]
     pub(crate) fn decode_learned_recovery(bytes: &[u8]) -> Result<Self, String> {
-        Self::decode_with_actor_profile(bytes, true)
+        Self::decode_with_actor_profile(bytes, Restart::LearnedRecovery)
     }
 
     /// Stream-reset completion uses the same explicit recovery expectation.
@@ -167,11 +201,21 @@ impl Config {
         Self::read_learned_recovery(path)
     }
 
-    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
-        Self::decode_with_actor_profile(bytes, false)
+    /// For the commands that put the actor back or let its judges remember, or
+    /// that can deal with the history of such a run. All others refuse both.
+    pub(crate) fn read_rewinding(path: &Path) -> Result<Self, String> {
+        Self::decode_rewinding(&read_regular(path, CONFIG_BYTES)?)
     }
 
-    fn decode_with_actor_profile(bytes: &[u8], learned_recovery: bool) -> Result<Self, String> {
+    pub(crate) fn decode_rewinding(bytes: &[u8]) -> Result<Self, String> {
+        Self::decode_with_actor_profile(bytes, Restart::Rewind)
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
+        Self::decode_with_actor_profile(bytes, Restart::None)
+    }
+
+    fn decode_with_actor_profile(bytes: &[u8], restart: Restart) -> Result<Self, String> {
         let json = strict_json::parse(
             bytes,
             Limits {
@@ -213,7 +257,74 @@ impl Config {
         {
             return Err("invalid journal limits".into());
         }
-        let actor = actor(root.object("actor")?, learned_recovery)?;
+        let mut rewind_twice_within = None;
+        let mut rewind_without_cause = None;
+        let rewind = match root.values.remove("rewind") {
+            None => None,
+            Some(_) if restart != Restart::Rewind => {
+                return Err("this command cannot put the actor back after a refusal, as the configuration's rewind asks".into());
+            }
+            Some(value) => {
+                let mut rewind = Fields::new(value, "rewind")?;
+                let commands = rewind.u64("commands_back")?;
+                if rewind.values.contains_key("twice_as_far_within") {
+                    let commands = rewind.u64("twice_as_far_within")?;
+                    if commands == 0 {
+                        return Err(
+                            "the rewind's twice_as_far_within must be at least 1, or left out"
+                                .into(),
+                        );
+                    }
+                    rewind_twice_within = Some(commands);
+                }
+                if rewind.values.contains_key("without_cause") {
+                    let one_in = rewind.u64("without_cause")?;
+                    if one_in < 2 {
+                        return Err("the rewind's without_cause must be at least 2: one approved request in that many is taken back, so with 1 nothing would ever be carried out".into());
+                    }
+                    rewind_without_cause = Some(one_in);
+                }
+                rewind.end()?;
+                Some(commands)
+            }
+        };
+        let judges_remember = match root.values.remove("judges_remember") {
+            None => None,
+            Some(_) if restart != Restart::Rewind => {
+                return Err("this command cannot tell the judges of earlier requests, as the configuration's judges_remember asks".into());
+            }
+            Some(rule) => match text(rule)?.as_str() {
+                "flagged" => Some(EarlierRule::Flagged),
+                "all" => Some(EarlierRule::All),
+                _ => return Err("judges_remember must be flagged or all".into()),
+            },
+        };
+        let refinements = match root.values.remove("refinement_limits") {
+            None => None,
+            Some(_) if restart != Restart::LearnedRecovery => {
+                return Err("this command's judges cannot ask for more evidence, so it cannot apply the configuration's refinement_limits".into());
+            }
+            Some(value) => {
+                let mut limits = Fields::new(value, "refinement_limits")?;
+                let allowance = RunRefinements {
+                    refinements: limits.usize("refinements")?,
+                    residual_bytes: limits.usize("residual_bytes")?,
+                    committee_bytes: limits.usize("committee_bytes")?,
+                };
+                limits.end()?;
+                allowance.check().map_err(|_| {
+                    format!(
+                        "refinement_limits must be from 1 to {MAX_RUN_REFINEMENTS} refinements and from 1 to {MAX_RUN_REFINED_BYTES} bytes"
+                    )
+                })?;
+                Some(allowance)
+            }
+        };
+        let declared = restart == Restart::LearnedRecovery || rewind.is_some();
+        let actor = actor(root.object("actor")?, declared)?;
+        if rewind.is_some() && actor.profile().grade != RestartGrade::FunctionalRestart {
+            return Err("putting the actor back needs its grade to be functional_restart".into());
+        }
         let policy = policy(root.object("policy")?)?;
         let mut congress = root.object("congress")?;
         let mut members = BTreeMap::new();
@@ -387,7 +498,29 @@ impl Config {
             source: source_reader,
             programs,
             timing: timing_value,
+            rewind,
+            rewind_twice_within,
+            rewind_without_cause,
+            judges_remember,
+            refinements,
         })
+    }
+
+    /// The store keeps this choice for good, from before its first request.
+    pub(crate) fn check_judge_memory(&self, host: &FileOversight) -> Result<(), String> {
+        if host.judge_memory() == self.judges_remember {
+            Ok(())
+        } else {
+            Err("the store was created with another judges_remember, which cannot change".into())
+        }
+    }
+
+    /// The same choice as a part of the complete contract of a guarded store.
+    pub(crate) fn judges(&self) -> FileJudgeRules {
+        FileJudgeRules {
+            memory: self.judges_remember,
+            refinements: self.refinements,
+        }
     }
 
     pub fn socket(&self, request: u64) -> PathBuf {
@@ -419,7 +552,7 @@ pub fn read_regular(path: &Path, maximum: usize) -> Result<Vec<u8>, String> {
     }
     Ok(bytes)
 }
-fn absolute(value: String) -> Result<PathBuf, String> {
+pub(crate) fn absolute(value: String) -> Result<PathBuf, String> {
     let p = PathBuf::from(value);
     if !p.is_absolute() {
         return Err("operator paths must be absolute".into());
@@ -451,12 +584,20 @@ fn target(value: Json) -> Result<ResolvedTarget, String> {
     f.end()?;
     Ok(value)
 }
-fn actor(mut f: Fields, learned_recovery: bool) -> Result<ActorState, String> {
+fn actor(mut f: Fields, declared: bool) -> Result<ActorState, String> {
     let grade = match f.text("grade")?.as_str() {
         "audit_only" => RestartGrade::AuditOnly,
-        "functional_restart" if learned_recovery => RestartGrade::FunctionalRestart,
-        _ if learned_recovery => return Err("learned recovery accepts only explicitly declared audit_only or functional_restart metadata".into()),
-        _ => return Err("command accepts audit_only actor metadata, not a model restart claim".into()),
+        "functional_restart" if declared => RestartGrade::FunctionalRestart,
+        _ if declared => {
+            return Err(
+                "only audit_only or functional_restart can be declared for the actor".into(),
+            );
+        }
+        _ => {
+            return Err(
+                "command accepts audit_only actor metadata, not a model restart claim".into(),
+            );
+        }
     };
     let p = RestartProfile {
         id: f.u64("id")?,
@@ -528,53 +669,53 @@ fn policy(mut f: Fields) -> Result<Policy, String> {
     }
     Policy::new(generation, nodes).map_err(debug)
 }
-fn object(j: Json, at: &str) -> Result<BTreeMap<String, Json>, String> {
+pub(crate) fn object(j: Json, at: &str) -> Result<BTreeMap<String, Json>, String> {
     match j {
         Json::Object(v) => Ok(v),
         _ => Err(format!("expected object at {at}")),
     }
 }
-fn array(j: Json) -> Result<Vec<Json>, String> {
+pub(crate) fn array(j: Json) -> Result<Vec<Json>, String> {
     match j {
         Json::Array(v) => Ok(v),
         _ => Err("expected array".into()),
     }
 }
-fn text(j: Json) -> Result<String, String> {
+pub(crate) fn text(j: Json) -> Result<String, String> {
     match j {
         Json::String(v) => Ok(v),
         _ => Err("expected string".into()),
     }
 }
-struct Fields {
+pub(crate) struct Fields {
     values: BTreeMap<String, Json>,
     at: &'static str,
 }
 impl Fields {
-    fn new(j: Json, at: &'static str) -> Result<Self, String> {
+    pub(crate) fn new(j: Json, at: &'static str) -> Result<Self, String> {
         let values = object(j, at)?;
         Ok(Self { values, at })
     }
-    fn take(&mut self, name: &str) -> Result<Json, String> {
+    pub(crate) fn take(&mut self, name: &str) -> Result<Json, String> {
         self.values
             .remove(name)
             .ok_or_else(|| format!("missing {}.{name}", self.at))
     }
-    fn text(&mut self, name: &str) -> Result<String, String> {
+    pub(crate) fn text(&mut self, name: &str) -> Result<String, String> {
         text(self.take(name)?)
     }
-    fn u64(&mut self, name: &str) -> Result<u64, String> {
+    pub(crate) fn u64(&mut self, name: &str) -> Result<u64, String> {
         self.take(name)?
             .as_u64()
             .ok_or_else(|| format!("{}.{} must be an unsigned integer", self.at, name))
     }
-    fn usize(&mut self, name: &str) -> Result<usize, String> {
+    pub(crate) fn usize(&mut self, name: &str) -> Result<usize, String> {
         usize::try_from(self.u64(name)?).map_err(debug)
     }
-    fn object(&mut self, name: &'static str) -> Result<Fields, String> {
+    pub(crate) fn object(&mut self, name: &'static str) -> Result<Fields, String> {
         Fields::new(self.take(name)?, name)
     }
-    fn end(self) -> Result<(), String> {
+    pub(crate) fn end(self) -> Result<(), String> {
         if self.values.is_empty() {
             Ok(())
         } else {

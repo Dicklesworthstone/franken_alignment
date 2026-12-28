@@ -188,6 +188,7 @@ fn chosen(
             identity: None,
             campaigns: Some(governor.campaign_requirement()),
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: pending.config.profile.delivery.policy.clone(),
         credential_epoch: None,

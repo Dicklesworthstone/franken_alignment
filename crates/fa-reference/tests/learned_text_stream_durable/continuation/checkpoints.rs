@@ -227,78 +227,83 @@ fn stream_reset_restores_original_numerics_but_requires_fresh_observation_and_bo
 
 #[test]
 fn a_later_message_rewind_keeps_exact_confirmed_prefix_target_offset_and_spent_rights() {
-    let recipe = finite_recipe(6, false, true);
-    let root = Directory::new();
-    let (mut host, reviewer) = restart_owner(&root, &recipe);
-    generate(&mut host);
-    let first_charge = confirmed_message(&mut host, &reviewer, 71, "A", 2);
-    continue_message(&mut host, 71, 72);
-    let n = host.learned_generation_inspection().unwrap().numerical;
-    assert!(
-        host.capture_learned_stream_checkpoint(
-            host.revision(),
-            1,
-            n.actor_revision,
-            host.inspect().control.ledger.epoch
-        )
-        .is_err()
-    );
-    step(&mut host);
-    let saved = capture_stream(&mut host, 1);
-    assert_eq!(saved.info().position, 4);
-    assert_eq!(saved.info().sampled_draws, 3);
-    generate(&mut host);
-    let incident = incident_frontier(&mut host, 800);
-    let before = host.stream_snapshot().unwrap();
-    let control = reset_instruction(&host, 900);
-    let reset = host
-        .reset_learned_stream_checkpoint(
-            host.revision(),
-            &saved,
-            control,
-            restart_budget(),
-            incident,
-        )
-        .unwrap()
-        .unwrap();
-    assert!(reset.control.restored);
-    let after = host.stream_snapshot().unwrap();
-    assert_eq!(after.confirmed, before.confirmed);
-    assert_eq!(after.published, before.published);
-    assert_eq!(after.publication.target, before.publication.target);
-    assert_eq!(after.publication.payload, before.publication.payload);
-    assert_eq!(after.publication.executions, 1);
-    assert_eq!(after.publication.control.ledger.charged, first_charge);
-    assert_eq!(after.pending, None);
-    generate(&mut host);
-    assert_eq!(
-        host.learned_text_message(LearnedEvidenceLimits::default())
+    // Before and after the first token of the second message.
+    for drawn in [0, 1] {
+        let recipe = finite_recipe(6, false, true);
+        let root = Directory::new();
+        let (mut host, reviewer) = restart_owner(&root, &recipe);
+        generate(&mut host);
+        let first_charge = confirmed_message(&mut host, &reviewer, 71, "A", 2);
+        let refused = |host: &mut FileOversight| {
+            let n = host.learned_generation_inspection().unwrap().numerical;
+            let epoch = host.inspect().control.ledger.epoch;
+            let revision = host.revision();
+            host.capture_learned_stream_checkpoint(revision, 1, n.actor_revision, epoch)
+                .is_err()
+        };
+        // The finished first message is no active prefix. Its last token is also
+        // the last token at the start of the second message, which is one.
+        assert!(refused(&mut host));
+        continue_message(&mut host, 71, 72);
+        for _ in 0..drawn {
+            step(&mut host);
+        }
+        let saved = capture_stream(&mut host, 1);
+        assert_eq!(saved.info().position, 3 + drawn);
+        assert_eq!(saved.info().sampled_draws, 2 + drawn);
+        generate(&mut host);
+        let incident = incident_frontier(&mut host, 800);
+        let before = host.stream_snapshot().unwrap();
+        let control = reset_instruction(&host, 900);
+        let reset = host
+            .reset_learned_stream_checkpoint(
+                host.revision(),
+                &saved,
+                control,
+                restart_budget(),
+                incident,
+            )
             .unwrap()
-            .bytes(),
-        b"B"
-    );
-    let second_charge = confirmed_message(&mut host, &reviewer, 72, "B", 3);
-    let finished = host.stream_snapshot().unwrap();
-    assert_eq!(
-        finished.confirmed.messages().collect::<Vec<_>>(),
-        ["A", "B"]
-    );
-    assert_eq!(finished.publication.executions, 2);
-    assert_eq!(
-        finished.publication.control.ledger.charged,
-        first_charge + second_charge
-    );
-    let files = root.files();
-    assert_eq!(
-        FileOversight::read_stream_publication_with_learned_generation(
-            root.store(),
-            &restart_profile(),
-            &recipe
-        )
-        .unwrap(),
-        finished
-    );
-    assert_eq!(root.files(), files);
+            .unwrap();
+        assert!(reset.control.restored);
+        let after = host.stream_snapshot().unwrap();
+        assert_eq!(after.confirmed, before.confirmed);
+        assert_eq!(after.published, before.published);
+        assert_eq!(after.publication.target, before.publication.target);
+        assert_eq!(after.publication.payload, before.publication.payload);
+        assert_eq!(after.publication.executions, 1);
+        assert_eq!(after.publication.control.ledger.charged, first_charge);
+        assert_eq!(after.pending, None);
+        generate(&mut host);
+        assert_eq!(
+            host.learned_text_message(LearnedEvidenceLimits::default())
+                .unwrap()
+                .bytes(),
+            b"B"
+        );
+        let second_charge = confirmed_message(&mut host, &reviewer, 72, "B", 3);
+        let finished = host.stream_snapshot().unwrap();
+        assert_eq!(
+            finished.confirmed.messages().collect::<Vec<_>>(),
+            ["A", "B"]
+        );
+        assert_eq!(finished.publication.executions, 2);
+        assert_eq!(
+            finished.publication.control.ledger.charged,
+            first_charge + second_charge
+        );
+        let files = root.files();
+        assert_eq!(
+            FileOversight::read_stream_publication_with_learned_generation(
+                root.store(),
+                &restart_profile(),
+                &recipe
+            )
+            .unwrap(),
+            finished
+        );
+        assert_eq!(root.files(), files);
+    }
 }
 
 #[test]

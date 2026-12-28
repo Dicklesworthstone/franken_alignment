@@ -463,7 +463,7 @@ fn an_authenticated_stop_between_replay_quanta_drains_without_sampling_or_publis
         let path = crate::workflow::control::socket_path(&peers, loaded.request);
         // Connect before the next control checkpoint, avoiding a race in which
         // numerical work could run before the client reached the accept queue.
-        let socket = UnixStream::connect(path).unwrap();
+        let socket = crate::test_directory::connect(path);
         let policy = PeerPolicy::new(
             credentials.uid(),
             credentials.gid(),

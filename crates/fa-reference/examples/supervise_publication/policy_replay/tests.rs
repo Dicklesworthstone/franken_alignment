@@ -222,6 +222,18 @@ fn json(bytes: &[u8]) -> Json {
 fn value(document: &Json) -> &Json {
     document.get("knowledge").unwrap().get("value").unwrap()
 }
+/// Requests and units of one group in the summary of the only target.
+fn summed(report: &Json, group: &str, part: &[&str]) -> (u64, u64) {
+    let [impact] = report.get("impact").unwrap().as_array().unwrap() else {
+        panic!("one target");
+    };
+    let share = part.iter().fold(impact.get(group).unwrap(), |value, key| {
+        value.get(key).unwrap()
+    });
+    ["requests", "units"]
+        .map(|key| share.get(key).unwrap().as_u64().unwrap())
+        .into()
+}
 fn stored(case: &Case) -> BTreeMap<PathBuf, Vec<u8>> {
     fs::read_dir(&case.config.store)
         .unwrap()
@@ -251,7 +263,7 @@ fn operator_reports_all_original_proposals_reviews_and_exact_relaxations_read_on
     let report = value(&document);
     assert_eq!(
         document.get("schema_version").unwrap().as_str(),
-        Some("fa.policy-replay/1")
+        Some("fa.policy-replay/2")
     );
     assert_eq!(report.get("case_count").unwrap().as_u64(), Some(3));
     assert_eq!(
@@ -327,6 +339,17 @@ fn tightening_reports_newly_blocked_proposal_and_review_without_rewriting_histor
             .count(),
         1
     );
+    // Two cases, one request: approved, and not sent yet.
+    assert_eq!(summed(report, "newly_blocked", &["total"]), (1, 2));
+    assert_eq!(
+        summed(report, "newly_blocked", &["open", "unlabelled"]),
+        (1, 2)
+    );
+    assert_eq!(
+        summed(report, "unchanged", &["not_executed", "unlabelled"]),
+        (1, 7)
+    );
+    assert_eq!(summed(report, "newly_reviewable", &["total"]), (0, 0));
     assert_eq!(stored(&case), before);
 }
 

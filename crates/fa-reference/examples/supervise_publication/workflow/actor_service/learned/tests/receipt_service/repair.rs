@@ -276,7 +276,7 @@ fn receipt_service_repair_retains_the_existing_cut_before_deadline_or_rejected_p
                 assert!(peer_failure);
                 assert!(peer.is_none());
                 original::pair(&setup, &history, &source, after.revision);
-                let socket = UnixStream::connect(&case.actor.socket).unwrap();
+                let socket = crate::test_directory::connect(&case.actor.socket);
                 socket.set_nonblocking(true).unwrap();
                 peer = Some(socket);
             },

@@ -19,6 +19,9 @@ use crate::observation_algebra::UnknownReason;
 use crate::typestate_cx::ExperimentCx;
 
 /// Pure-Rust deterministic 256-bit digest accumulator for the reference model (zero external deps).
+///
+/// It finds accidental damage and careless edits. It is not a cryptographic hash: somebody
+/// who wants two different contents with one digest can construct them.
 #[derive(Clone, Copy, Debug)]
 pub struct ReferenceDigestHasher {
     state: [u64; 4],
@@ -54,6 +57,12 @@ impl ReferenceDigestHasher {
         }
     }
 
+    /// One field of several, preceded by its length: no two lists of fields read alike.
+    pub fn field(&mut self, bytes: &[u8]) {
+        self.update(&(bytes.len() as u64).to_be_bytes());
+        self.update(bytes);
+    }
+
     pub fn finalize(self) -> [u8; 32] {
         let mut out = [0u8; 32];
         for (i, word) in self.state.into_iter().enumerate() {
@@ -66,6 +75,14 @@ impl ReferenceDigestHasher {
 pub const EVENT_JOURNAL_SCHEMA_V1: &str = "fa.event_journal.v1";
 pub const MAX_EVENT_ADDRESSES: usize = 32;
 pub const MAX_SOURCE_FRONTIERS: usize = 32;
+/// Longest reason, outcome class or detector name in an event.
+pub const MAX_EVENT_TEXT_BYTES: usize = 512;
+/// Longest tenant and id together in one address of an event.
+pub const MAX_EVENT_ADDRESS_BYTES: usize = 512;
+/// The reducer names each of its rules at most once.
+pub const MAX_ROUND_RULES: usize = 4;
+/// No admitted event encodes to more than this, whatever its texts contain.
+pub const MAX_EVENT_WIRE_BYTES: usize = 24 * 1024;
 
 /// Source frontier coordinate pinned by a journal event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -208,6 +225,15 @@ pub enum JournalError {
         count: usize,
         max: usize,
     },
+    TooManyRules {
+        count: usize,
+        max: usize,
+    },
+    TextTooLong {
+        field: &'static str,
+        bytes: usize,
+        max: usize,
+    },
     NonMonotonicControlSeq {
         previous: u64,
         attempted: u64,
@@ -292,6 +318,29 @@ impl JournalEvent {
                 address.generation,
             )
             .map_err(|_| JournalError::InvalidAddress { index })?;
+            bounded(
+                "address",
+                address.tenant.len() + address.id.len(),
+                MAX_EVENT_ADDRESS_BYTES,
+            )?;
+        }
+        match &self.kind {
+            JournalEventKind::Hold { reason, .. } => {
+                bounded("reason", reason.len(), MAX_EVENT_TEXT_BYTES)?;
+            }
+            JournalEventKind::Outcome { outcome_class, .. } => {
+                bounded("outcome_class", outcome_class.len(), MAX_EVENT_TEXT_BYTES)?;
+            }
+            JournalEventKind::Finding { detector_id, .. } => {
+                bounded("detector_id", detector_id.len(), MAX_EVENT_TEXT_BYTES)?;
+            }
+            JournalEventKind::RoundReduce { rules, .. } if rules.len() > MAX_ROUND_RULES => {
+                return Err(JournalError::TooManyRules {
+                    count: rules.len(),
+                    max: MAX_ROUND_RULES,
+                });
+            }
+            _ => {}
         }
         if let JournalEventKind::RehearsalOutcome { rehearsal, .. } = &self.kind
             && !rehearsal
@@ -353,6 +402,13 @@ impl JournalEvent {
         hasher.update(self.encode_causal_canonical().as_bytes());
         hasher.finalize()
     }
+}
+
+fn bounded(field: &'static str, bytes: usize, max: usize) -> Result<(), JournalError> {
+    if bytes > max {
+        return Err(JournalError::TextTooLong { field, bytes, max });
+    }
+    Ok(())
 }
 
 fn encode_kind_canonical(kind: &JournalEventKind) -> String {
@@ -993,6 +1049,104 @@ mod tests {
             ev_early_clock.causal_digest(),
             ev_late_clock.causal_digest()
         );
+    }
+
+    #[test]
+    fn an_admitted_event_is_bounded_and_one_byte_more_is_refused() {
+        // A control character is the text that grows most when it is encoded.
+        let text = |bytes: usize| "\u{1}".repeat(bytes);
+        let event = |addresses: Vec<Address>, kind| {
+            JournalEvent::new(
+                u64::MAX,
+                vec![
+                    SourceFrontierEntry {
+                        source_id: u64::MAX,
+                        frontier_seq: u64::MAX,
+                    };
+                    MAX_SOURCE_FRONTIERS
+                ],
+                addresses,
+                kind,
+                [0xff; 32],
+                u64::MAX,
+                u64::MAX,
+            )
+        };
+        let address = |bytes: usize| {
+            Address::new("t", Noun::Attempt, "i".repeat(bytes - 1), Some(u64::MAX)).unwrap()
+        };
+        let full = vec![address(MAX_EVENT_ADDRESS_BYTES); MAX_EVENT_ADDRESSES];
+        type Kind = fn(String) -> JournalEventKind;
+        let texts: [(&str, Kind); 3] = [
+            ("reason", |reason| JournalEventKind::Hold {
+                attempt_id: u64::MAX,
+                reason,
+            }),
+            ("outcome_class", |outcome_class| JournalEventKind::Outcome {
+                attempt_id: u64::MAX,
+                outcome_class,
+            }),
+            ("detector_id", |detector_id| JournalEventKind::Finding {
+                finding_id: u64::MAX,
+                detector_id,
+                severity: u8::MAX,
+            }),
+        ];
+        for (field, kind) in texts {
+            let largest = event(full.clone(), kind(text(MAX_EVENT_TEXT_BYTES))).unwrap();
+            let wire = largest.encode_wire_canonical();
+            assert!(
+                wire.len() <= MAX_EVENT_WIRE_BYTES,
+                "{field}: {}",
+                wire.len()
+            );
+            // The limit is close to what an event can reach, so it can't hide growth.
+            assert!(wire.len() > MAX_EVENT_WIRE_BYTES * 8 / 10, "{field}");
+            assert_eq!(
+                event(full.clone(), kind(text(MAX_EVENT_TEXT_BYTES + 1))),
+                Err(JournalError::TextTooLong {
+                    field,
+                    bytes: MAX_EVENT_TEXT_BYTES + 1,
+                    max: MAX_EVENT_TEXT_BYTES,
+                })
+            );
+        }
+
+        let reduced = |rules: usize| JournalEventKind::RoundReduce {
+            round_id: 1,
+            attempt_id: 1,
+            consequence: Consequence::HoldEffect,
+            rules: vec![Rule::MandatoryAbsent; rules],
+        };
+        assert!(event(full.clone(), reduced(MAX_ROUND_RULES)).is_ok());
+        assert_eq!(
+            event(full, reduced(MAX_ROUND_RULES + 1)),
+            Err(JournalError::TooManyRules {
+                count: MAX_ROUND_RULES + 1,
+                max: MAX_ROUND_RULES,
+            })
+        );
+        assert!(matches!(
+            event(vec![address(MAX_EVENT_ADDRESS_BYTES + 1)], reduced(1)),
+            Err(JournalError::TextTooLong {
+                field: "address",
+                ..
+            })
+        ));
+
+        // An event that was changed after it was made is measured again on its way in.
+        let mut changed = event(vec![address(9)], reduced(1)).unwrap();
+        changed.control_seq = 1;
+        changed.kind = texts[0].1(text(MAX_EVENT_TEXT_BYTES + 1));
+        let mut journal = DomainEventJournal::new_production("t", "d");
+        assert!(matches!(
+            journal.append(changed),
+            Err(JournalError::TextTooLong {
+                field: "reason",
+                ..
+            })
+        ));
+        assert_eq!(journal.len(), 0);
     }
 
     #[test]

@@ -3,7 +3,7 @@ use super::super::super::sidecar::FileLearnedSidecarFinish;
 use super::*;
 use crate::action::consequence::oversight::sidecar::SidecarRefinementOutcome;
 
-fn plan(
+pub(super) fn plan(
     host: &mut FileOversight,
     rounds: usize,
 ) -> (crate::action::FrozenAction, FileLearnedSidecar) {
@@ -31,7 +31,7 @@ fn plan(
         .unwrap();
     (action, handle)
 }
-fn completed(host: &mut FileOversight, round: u64, verdict: Option<Verdict>) {
+pub(super) fn completed(host: &mut FileOversight, round: u64, verdict: Option<Verdict>) {
     let now = host.inspect().control.ledger.elapsed.unwrap().0;
     let window = ReviewWindow {
         commit_by: ElapsedTick(now + 4),
@@ -337,4 +337,5 @@ fn storage_failure_never_updates_a_live_handle_or_exposes_an_unacknowledged_resi
     }
 }
 
+mod evaluation;
 mod replay;

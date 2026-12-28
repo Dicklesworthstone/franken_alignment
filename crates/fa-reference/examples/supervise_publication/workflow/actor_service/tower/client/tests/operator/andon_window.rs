@@ -525,7 +525,8 @@ fn authenticated_discovery_with_an_omitted_selection_preserves_the_exact_window_
             .unwrap()
             .as_array()
             .unwrap();
-        assert_eq!(entries.len(), 17);
+        // Every kind is listed, installed or not.
+        assert_eq!(entries.len(), 21);
         let entry = entries
             .iter()
             .find(|entry| {

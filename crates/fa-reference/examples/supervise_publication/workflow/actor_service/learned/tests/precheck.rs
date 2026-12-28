@@ -27,7 +27,6 @@ use fa_reference::action::consequence::oversight::{
 use std::{
     collections::BTreeMap,
     io::Write,
-    os::unix::net::UnixStream,
     path::Path,
     sync::{
         Arc,
@@ -82,7 +81,7 @@ fn query(
     epoch: u64,
 ) -> PrecheckWireResponse {
     let mut client = PrecheckPeerClient::connect(
-        UnixStream::connect(socket).unwrap(),
+        crate::test_directory::connect(socket),
         profile.supervisor,
         PrecheckRequest { query: 9, proposal },
         epoch,
@@ -399,7 +398,7 @@ fn run_network(
                 let denied = denied.clone();
                 peer = Some(thread::spawn(move || {
                     if matches!(selected, PeerAction::Truncate) {
-                        let mut broken = UnixStream::connect(&socket).unwrap();
+                        let mut broken = crate::test_directory::connect(&socket);
                         broken.write_all(b"{").unwrap();
                         broken.shutdown(std::net::Shutdown::Write).unwrap();
                         let started = Instant::now();

@@ -9,6 +9,7 @@ use super::{
 };
 use crate::Error;
 use crate::action::consequence::delivery::persistent::observed::driver::evidence::FileEvidenceReport;
+use crate::action::consequence::delivery::persistent::observed::driver::topology::Renewal;
 use crate::action::consequence::oversight::actor_wire::{ActorChannel, ActorWire};
 use crate::action::consequence::oversight::evidence_source::{EvidenceFile, EvidenceIdentity};
 #[cfg(target_os = "linux")]
@@ -68,6 +69,7 @@ fn prepare<P, S, F>(
     source: &mut S,
     clock: &mut F,
     intake: &mut Option<FileEvidenceReport<EvidenceIdentity>>,
+    renewal: &mut Renewal<'_>,
 ) -> Result<(), ActorError>
 where
     P: PolicyPort,
@@ -85,6 +87,7 @@ where
             Err(error) => return Err(redact(error)),
         }
     }
+    renewal.before_submission(supervisor, request)?;
     let report = supervisor.prepare_learned_policy_intake(source, clock);
     // Private source binding failures are not actor idempotency conflicts.
     let result = match &report.result {
@@ -119,6 +122,7 @@ where
             source,
             &mut clock,
             &mut intake,
+            &mut Renewal::none(),
         )
     });
     Ok(FileActorExchange { response, intake })
@@ -147,6 +151,7 @@ where
             source,
             &mut clock,
             &mut intake,
+            &mut Renewal::none(),
         )
     });
     Ok(FileActorFeed { feed, intake })

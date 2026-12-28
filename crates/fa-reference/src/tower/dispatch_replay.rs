@@ -277,7 +277,6 @@ impl ReferenceTower {
             .run(cx, edits, registration.source_basis);
         let outcome = match execution {
             Ok(source) => TowerRehearsalOutcome {
-                rehearsal: true,
                 branch_id,
                 source_address: registration.source_address.clone(),
                 source_basis: registration.source_basis,

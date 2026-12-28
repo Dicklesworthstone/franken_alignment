@@ -301,6 +301,7 @@ fn expected(
             identity: None,
             campaigns: Some(governor.campaign_requirement()),
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: Policy::new(
             2,

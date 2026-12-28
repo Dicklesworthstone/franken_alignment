@@ -157,6 +157,10 @@ struct Peers {
     humans: [Option<JoinHandle<ReviewPacket>>; 3],
     seen_actor: [bool; 3],
     seen_human: [bool; 3],
+    /// One due time for every request of a run on the real clock. A request
+    /// cannot ask for more time than the run has left, however long the
+    /// earlier requests took.
+    due: ElapsedTick,
 }
 impl Peers {
     fn new(root: &Root, config: &Config, entries: &[resident::Entry]) -> Self {
@@ -169,6 +173,7 @@ impl Peers {
             humans: std::array::from_fn(|_| None),
             seen_actor: [false; 3],
             seen_human: [false; 3],
+            due: plus(crate::workflow::clock(), 55_000).unwrap(),
         }
     }
     fn poll(&mut self, actors: [Option<Actor>; 3], decisions: [Option<ReviewDecision>; 3]) {
@@ -228,7 +233,7 @@ fn actor_until_unknown(
     due: ElapsedTick,
 ) -> JoinHandle<Result<WireResponse, ClientError>> {
     thread::spawn(move || {
-        let socket = UnixStream::connect(&profile.socket).unwrap();
+        let socket = crate::test_directory::connect(&profile.socket);
         profile.supervisor.verify(&socket).unwrap();
         let mut client = ActorClientState::new(ClientSessionLimits::default())
             .unwrap()
@@ -386,7 +391,13 @@ fn quote(value: &str) -> String {
 
 /// Each selected helper is the existing real process fixture, using the original
 /// inherited socket protocol and a distinct retained input trace for this round.
-fn process_second(root: &Root, config: &Config, path: &Path, mode: Option<bool>) -> Loaded {
+/// A recipe inside a checked-publication envelope keeps that envelope.
+pub(super) fn process_second(
+    root: &Root,
+    config: &Config,
+    path: &Path,
+    mode: Option<bool>,
+) -> Loaded {
     let executable = quote(std::env::current_exe().unwrap().to_str().unwrap());
     let directory = quote(root.0.to_str().unwrap());
     let child = "workflow::actor_service::learned::tests::processes::process_child";
@@ -411,8 +422,9 @@ fn process_second(root: &Root, config: &Config, path: &Path, mode: Option<bool>)
     if mode.is_none() {
         raw = raw.replacen("\"files\":{", "\"files\":{\"forecast\":null,", 1);
     }
-    let (prefix, _) = raw.split_once(r#","native_review":"#).unwrap();
-    fs::write(path, format!(r#"{prefix},"process_review":{{"rounds":[{rounds}],"polls":4096,"input_bytes":{},"salt_bytes":32,"starts":6}}}}"#,
+    let (prefix, native) = raw.split_once(r#","native_review":"#).unwrap();
+    let (_, rest) = native.split_once('}').unwrap();
+    fs::write(path, format!(r#"{prefix},"process_review":{{"rounds":[{rounds}],"polls":4096,"input_bytes":{},"salt_bytes":32,"starts":6}}{rest}"#,
         HelperLimits::default().input_bytes)).unwrap();
     let loaded = recipe::load(path, config, true).unwrap();
     assert!(loaded.process.is_some() && loaded.native.is_none());
@@ -655,7 +667,7 @@ fn ambiguous_dispatch_preserves_its_charge_and_cannot_open_a_resident_successor(
 fn stopping(profile: Profile, reviewer: PeerProfile) -> JoinHandle<StopControlReceipt> {
     thread::spawn(move || {
         let socket = VerifiedReviewerSocket::verify(
-            UnixStream::connect(socket_path(&reviewer, 1)).unwrap(),
+            crate::test_directory::connect(socket_path(&reviewer, 1)),
             profile.supervisor,
         )
         .unwrap();

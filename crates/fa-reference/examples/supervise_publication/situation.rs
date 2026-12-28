@@ -174,7 +174,7 @@ fn read_config(selected: &Arguments<'_>) -> Result<Config, String> {
     if selected.recipe.is_some() {
         return Config::read_learned_recovery(selected.config);
     }
-    Config::read(selected.config)
+    Config::read_rewinding(selected.config)
 }
 
 fn check_elapsed(elapsed: Duration, wall: Duration) -> Result<(), String> {

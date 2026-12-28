@@ -916,7 +916,7 @@ fn authenticated_stop_finishes_before_any_qualification_file_read() {
     let (identity, _other) = UnixStream::pair().unwrap();
     let id = PeerCredentials::observe(&identity).unwrap();
     let socket = VerifiedReviewerSocket::verify(
-        UnixStream::connect(socket_path(&peers, 2)).unwrap(),
+        crate::test_directory::connect(socket_path(&peers, 2)),
         PeerPolicy::new(id.uid(), id.gid(), Some(id.pid())).unwrap(),
     )
     .unwrap();

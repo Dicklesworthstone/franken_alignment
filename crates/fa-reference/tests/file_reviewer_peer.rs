@@ -315,6 +315,38 @@ fn credential_success_does_not_bypass_logical_reviewer_binding_or_changed_eviden
 }
 
 #[test]
+fn a_withdrawn_offer_admits_one_more_peer_from_the_same_allowance() {
+    let (server, _client) = UnixStream::pair().unwrap();
+    let peer = PeerCredentials::observe(&server).unwrap();
+    let mut gate = ReviewerPeerAdmission::new(exact(peer), 2).unwrap();
+    assert!(!gate.release_admitted(), "nobody was admitted yet");
+    drop(gate.admit(server).unwrap());
+    // Losing the connection does not open the gate. The host has to say so.
+    let (server, mut client) = UnixStream::pair().unwrap();
+    assert_eq!(
+        gate.admit(server).unwrap_err(),
+        ReviewerPeerError::AlreadyAdmitted
+    );
+    no_received_bytes(&mut client);
+    assert!(gate.release_admitted());
+    assert_eq!(gate.status().admitted, None);
+    assert_eq!(gate.status().attempted, 1);
+    let (server, _client) = UnixStream::pair().unwrap();
+    let second = gate.admit(server).unwrap();
+    assert_eq!(gate.status().admitted, Some(second.peer()));
+    assert_eq!(gate.status().attempted, 2);
+    // The allowance is not renewed with the offer.
+    assert!(gate.release_admitted());
+    let (server, mut client) = UnixStream::pair().unwrap();
+    assert_eq!(
+        gate.admit(server).unwrap_err(),
+        ReviewerPeerError::Exhausted
+    );
+    no_received_bytes(&mut client);
+    assert_eq!(gate.policy(), exact(peer));
+}
+
+#[test]
 fn one_success_and_finite_candidate_budget_never_widen_the_peer_rule() {
     let (server, client) = UnixStream::pair().unwrap();
     let peer = PeerCredentials::observe(&server).unwrap();

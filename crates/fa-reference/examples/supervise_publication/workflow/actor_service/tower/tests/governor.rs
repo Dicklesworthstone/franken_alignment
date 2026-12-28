@@ -438,6 +438,7 @@ impl RecoveryCommand {
             identity: None,
             campaigns: Some(governor.campaign_requirement()),
             credential: None,
+            judges: Default::default(),
         };
         let (host, _) = if checked {
             FileOversight::create_guarded_publication_reserved(

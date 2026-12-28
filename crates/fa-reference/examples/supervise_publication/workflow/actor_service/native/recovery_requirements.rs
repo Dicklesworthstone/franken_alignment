@@ -117,6 +117,7 @@ impl Selection {
                 identity: None,
                 campaigns: self.campaigns,
                 credential: None,
+                judges: config.judges(),
             },
             effective_policy: self.policy.clone(),
             credential_epoch: None,

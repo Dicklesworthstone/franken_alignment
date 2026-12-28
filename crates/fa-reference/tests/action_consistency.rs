@@ -20,6 +20,7 @@ use fa_reference::action::consequence::oversight::{
     CommitteeContract, CommitteeInput, HelperContract, ObservedReview, OversightBroker,
     ReviewWindow, action_frame,
 };
+use fa_reference::action::consequence::{Consequence, Rule};
 use fa_reference::action::{
     ActionSpec, ActionState, ElapsedTick, FrozenAction, Purpose, ResolvedTarget, Scope, VERSION,
 };
@@ -337,6 +338,57 @@ fn repeated_mismatch_blocks_an_already_issued_permit_and_new_approval() {
     let hold = completed(&mut broker, 2, 13, Verdict::Hold);
     broker.apply_review(hold, None, &snapshot()).unwrap();
     assert!(broker.consistency_evidence().unwrap().crossed());
+}
+
+#[test]
+fn surprise_alone_holds_but_never_disqualifies_while_an_exact_rule_needs_no_surprise() {
+    let (mut broker, _, contracts) = fixture(16);
+    prepare(&mut broker, &contracts, 1, b"publish");
+    let (_, second) = prepare(&mut broker, &contracts, 2, b"publish again");
+
+    // Each observation carries the evidence of its own moment and the threshold.
+    let earlier = broker.consistency_observation(1).unwrap();
+    assert_eq!((earlier.sample(), earlier.crossed()), (1, false));
+    let loud = broker.consistency_observation(2).unwrap();
+    assert_eq!((loud.sample(), loud.crossed()), (2, true));
+    assert_eq!(loud.evidence().alpha(), ErrorBudget::new(1, 4).unwrap());
+    assert_eq!(loud.evidence(), broker.consistency_evidence().unwrap());
+    let text = loud.evidence().to_string();
+    assert!(
+        text.starts_with("evidence 2^3.17, alarm at 2^2.00, "),
+        "{text}"
+    );
+
+    // Two wrong forecasts of three to one: the approval is held back, not denied.
+    let approval = completed(&mut broker, 2, 12, Verdict::Allow);
+    assert_eq!(
+        broker
+            .apply_review(approval, Some(&second), &snapshot())
+            .unwrap_err(),
+        Error::Incomplete
+    );
+    assert_eq!(broker.inspect().ledger.stages[&2], ActionState::Reviewing);
+    // The judge still votes, and no exact rule appears in the decision.
+    let hold = completed(&mut broker, 2, 13, Verdict::Hold);
+    let decision = broker
+        .apply_review(hold, None, &snapshot())
+        .unwrap()
+        .policy
+        .control
+        .decision;
+    assert_eq!(decision.rules, [Rule::EmpiricalRecommendation]);
+    assert_ne!(decision.consequence, Consequence::Deny);
+
+    // The same action over its unit limit is denied by an exact rule at once,
+    // although the forecast was right and the evidence is quiet.
+    let (mut broker, _, _) = fixture(16);
+    broker.forecast_action(1, 0, &source(1, 0)).unwrap();
+    let mut forbidden = spec(0, b"other");
+    forbidden.units = 17;
+    let proposal = broker.propose(1, forbidden, &snapshot()).unwrap();
+    assert_eq!(proposal.state, ActionState::Denied);
+    let quiet = broker.consistency_observation(1).unwrap();
+    assert!(!quiet.event() && !quiet.crossed());
 }
 
 #[test]

@@ -90,6 +90,7 @@ fn expected(
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: config.profile.delivery.policy.clone(),
             credential_epoch: None,

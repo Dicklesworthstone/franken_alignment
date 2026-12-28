@@ -44,13 +44,16 @@ fn prepared_history_kind(
     predictor: Option<bool>,
 ) -> Historical {
     let mut config = configured(root);
-    let path = fixture::write(
+    // One Hold stops the effect. Two reach the suspension threshold, and a
+    // suspended owner is refused every offline maintenance operation.
+    let path = fixture::write_judges(
         root,
         if hold {
             b"hold".as_slice()
         } else {
             b"allow".as_slice()
         },
+        b"allow",
     );
     if let Some(owned) = predictor {
         crate::workflow::actor_service::learned::tests::forecast::install(
@@ -241,7 +244,7 @@ fn evaluator_process() {
         fs::remove_file(root.join(path)).unwrap();
     }
     if std::env::var(HISTORY_PARTIAL).unwrap() == "yes" {
-        let mut socket = UnixStream::connect(settings.socket_path()).unwrap();
+        let mut socket = crate::test_directory::connect(settings.socket_path());
         settings
             .supervisor
             .policy()
@@ -282,6 +285,11 @@ fn forget_live_inputs(root: &Root) {
         "helper-weights.safetensors",
     ] {
         fs::remove_file(root.0.join(name)).unwrap();
+    }
+    // The second judge has its own files when the two were given different ones.
+    let second = root.0.join("beta-files");
+    if second.exists() {
+        fs::remove_dir_all(second).unwrap();
     }
 }
 
@@ -340,6 +348,7 @@ fn historical_profile(joint: bool) {
             b"historical evaluator retired",
         )
         .unwrap();
+        eprintln!("the service ended with {result:?}");
         child.finish();
         assert!(result.is_ok(), "{result:?}");
         let snapshot = FileOversight::read_publication_with_learned_generation(
@@ -514,9 +523,9 @@ fn historical_selector_rechecks_deadline_and_stop_before_its_sole_fence() {
                 "{error}"
             );
             let receipt = client.unwrap().join().unwrap();
-            assert!(receipt.acknowledged() && !receipt.drained());
             let applied = control.recovery_application().unwrap();
             let history = applied.result.as_ref().unwrap();
+            assert_nothing_to_drain(receipt, history.snapshot());
             assert_eq!(history.appended_events(), 2);
             assert_eq!(history.snapshot().revision, original.before.revision + 2);
             assert_eq!(history.snapshot().executions, 0);
@@ -587,6 +596,7 @@ fn original_stop_retires_a_partial_historical_assessment_without_applying_truth(
         }
         crate::workflow::clock()
     });
+    eprintln!("the service ended with {result:?}");
     child.finish();
     assert!(result.is_ok(), "{result:?}");
     let receipt = stop.join().unwrap();

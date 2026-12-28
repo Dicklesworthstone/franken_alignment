@@ -72,6 +72,8 @@ impl Machine {
                     || self.requests.len() != 0
                     || !self.sessions.is_empty()
                     || self.broker.stop_receipt().is_some()
+                    // See `enable_judge_memory`: the two cannot be combined.
+                    || self.judge_memory().is_some()
                 {
                     return Err(Error::WrongState);
                 }

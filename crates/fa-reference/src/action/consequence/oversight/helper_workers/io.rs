@@ -52,6 +52,8 @@ pub struct HelperConnection<S> {
     output: Vec<u8>,
     written: usize,
     input: Vec<u8>,
+    // A failed read that `silent` found, for the next step to report.
+    unread_failure: Option<WorkerIoError>,
     error: Option<WorkerIoError>,
 }
 
@@ -68,6 +70,7 @@ impl<S: Read + Write> HelperConnection<S> {
             output,
             written: 0,
             input: Vec::new(),
+            unread_failure: None,
             error: None,
         })
     }
@@ -160,27 +163,71 @@ impl<S: Read + Write> HelperConnection<S> {
         }
     }
 
-    fn receive(&mut self) -> Result<IoProgress, WorkerIoError> {
-        let expected = if self.stage == Stage::ReadCommit {
-            9
+    /// Whether `step` has nothing to do here but wait. This may read bytes that
+    /// have arrived, as `step` would. It sends nothing and judges nothing: a reply
+    /// or a lost connection stays for the next step to take in.
+    pub(crate) fn silent(&mut self) -> bool {
+        match self.port.phase() {
+            HelperPhase::Complete | HelperPhase::Failed | HelperPhase::Closed => return true,
+            _ => {}
+        }
+        match self.stage {
+            Stage::WriteRequest | Stage::WriteReveal => false,
+            Stage::WaitCommit => self.port.phase() != HelperPhase::ReadyReveal,
+            Stage::WaitReveal | Stage::Complete | Stage::Closed => true,
+            Stage::ReadCommit | Stage::ReadReveal => {
+                if self.unread_failure.is_some() {
+                    return false;
+                }
+                match self.expected().and_then(|expected| self.collect(expected)) {
+                    Ok(arrived) => !arrived,
+                    Err(error) => {
+                        self.unread_failure = Some(error);
+                        false
+                    }
+                }
+            }
+        }
+    }
+
+    fn expected(&self) -> Result<usize, WorkerIoError> {
+        if self.stage == Stage::ReadCommit {
+            Ok(9)
         } else if self.input.len() < 4 {
-            4
+            Ok(4)
         } else {
             reveal_frame_len(&self.input[..4], self.port.salt_limit)
-                .map_err(WorkerIoError::Protocol)?
-        };
-        if self.input.len() < expected {
-            let mut scratch = [0_u8; 512];
-            let offered = (expected - self.input.len()).min(scratch.len());
-            match self.stream.read(&mut scratch[..offered]) {
-                Ok(0) => return Err(WorkerIoError::Io(io::ErrorKind::UnexpectedEof)),
-                Ok(count) if count > offered => {
-                    return Err(WorkerIoError::Protocol(Error::InvalidInput));
-                }
-                Ok(count) => self.input.extend_from_slice(&scratch[..count]),
-                Err(error) if transient(error.kind()) => return Ok(IoProgress::Blocked),
-                Err(error) => return Err(WorkerIoError::Io(error.kind())),
+                .map_err(WorkerIoError::Protocol)
+        }
+    }
+
+    /// At most one read towards a frame of this length. False if nothing has
+    /// arrived and the frame is not complete yet.
+    fn collect(&mut self, expected: usize) -> Result<bool, WorkerIoError> {
+        if self.input.len() >= expected {
+            return Ok(true);
+        }
+        let mut scratch = [0_u8; 512];
+        let offered = (expected - self.input.len()).min(scratch.len());
+        match self.stream.read(&mut scratch[..offered]) {
+            Ok(0) => Err(WorkerIoError::Io(io::ErrorKind::UnexpectedEof)),
+            Ok(count) if count > offered => Err(WorkerIoError::Protocol(Error::InvalidInput)),
+            Ok(count) => {
+                self.input.extend_from_slice(&scratch[..count]);
+                Ok(true)
             }
+            Err(error) if transient(error.kind()) => Ok(false),
+            Err(error) => Err(WorkerIoError::Io(error.kind())),
+        }
+    }
+
+    fn receive(&mut self) -> Result<IoProgress, WorkerIoError> {
+        if let Some(error) = self.unread_failure.take() {
+            return Err(error);
+        }
+        let expected = self.expected()?;
+        if !self.collect(expected)? {
+            return Ok(IoProgress::Blocked);
         }
         if self.input.len() < expected {
             return Ok(IoProgress::Progress);

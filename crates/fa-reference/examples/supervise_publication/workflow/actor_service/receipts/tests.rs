@@ -77,7 +77,7 @@ fn configured(root: &Directory) -> Config {
     c
 }
 fn prepare_client(a: &Profile, p: &ActorProposal) -> ActorClient<UnixStream> {
-    let socket = UnixStream::connect(&a.socket).unwrap();
+    let socket = crate::test_directory::connect(&a.socket);
     a.supervisor.verify(&socket).unwrap();
     let mut client = ActorClientState::new(ClientSessionLimits::default())
         .unwrap()
@@ -116,8 +116,7 @@ fn endpoint(
     p: &ActorProposal,
     cancel: bool,
 ) -> Vec<WireResponse> {
-    let socket = BoundSocket::bind(&a.socket, None).unwrap();
-    a.secure_socket().unwrap();
+    let socket = a.bind().unwrap();
     let done = Cell::new(false);
     let waits = Cell::new(0);
     let mut client = None;
@@ -446,8 +445,7 @@ fn rejected_kernel_credentials_consume_quota_without_returning_request_data() {
     .unwrap();
     a.candidates = 1;
     a.connections = 1;
-    let socket = BoundSocket::bind(&a.socket, None).unwrap();
-    a.secure_socket().unwrap();
+    let socket = a.bind().unwrap();
     let before = fs::read(root.store().join("delivery.bin")).unwrap();
     let mut peer = None;
     let result = serve_owner(
@@ -458,7 +456,7 @@ fn rejected_kernel_credentials_consume_quota_without_returning_request_data() {
         &mut || Duration::ZERO,
         &mut |_| {
             assert!(peer.is_none());
-            let s = UnixStream::connect(&a.socket).unwrap();
+            let s = crate::test_directory::connect(&a.socket);
             s.set_nonblocking(true).unwrap();
             peer = Some(s);
         },

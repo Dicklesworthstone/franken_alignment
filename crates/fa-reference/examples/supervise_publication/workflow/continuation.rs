@@ -15,7 +15,7 @@ pub(crate) mod creation;
 #[path = "continuation/guarded.rs"]
 pub(crate) mod guarded;
 
-use super::{Deadline, RunResult, cleanup, execute, plus, resume_existing, stop};
+use super::{Deadline, RunResult, cleanup, execute, plus, resume_existing, stop_and_explain};
 use crate::config::{CLOCK_DOMAIN, Config, debug};
 use crate::peers::PeerProfile;
 use crate::publication::PublicationProfile;
@@ -209,6 +209,7 @@ where
                 "stored deployment does not match this mandatory source/recovery profile".into(),
             );
         }
+        config.check_judge_memory(&host)?;
         // Only original Missing admits a new request. Existing keys remain
         // query-only even when their proposal deadline has already elapsed.
         let existing = match host.request_status(request) {
@@ -304,10 +305,7 @@ where
         };
         let failure = match work {
             Ok(()) => None,
-            Err(error) => Some(match stop(&mut driver, request, &mut time) {
-                Ok(()) => error,
-                Err(stopping) => format!("{error}; stop/drain: {stopping}"),
-            }),
+            Err(error) => Some(stop_and_explain(&mut driver, request, &mut time, error)),
         };
         let response = wire.exchange(&encode_command(&Command::Poll { request }).map_err(debug)?);
         Ok::<_, String>((response, failure))

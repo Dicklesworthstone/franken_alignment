@@ -1,6 +1,7 @@
 //! Bounded, lossless presentation of a native human request, never an approval
 //! capability. The original journal's action primitives and view codec are reused.
 //! This is a plaintext reference protocol for a preauthenticated private channel.
+mod objections;
 #[cfg(test)]
 mod tests;
 mod witnesses;
@@ -8,9 +9,10 @@ mod witnesses;
 use super::super::super::codec::shared::{Reader, Writer};
 use super::super::{FileHumanRequest, views};
 use crate::Error;
-use crate::action::consequence::oversight::human::HumanDisposition;
+use crate::action::consequence::oversight::human::{HumanDisposition, Objections};
 use crate::action::{ActionSpec, ElapsedTick, FrozenAction, MAX_PAYLOAD_BYTES};
 use crate::evidence_view::EvidenceViewManifest;
+use crate::round::Verdict;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -20,6 +22,7 @@ pub const DECISION_BYTES: usize = 73;
 pub const RECEIPT_BYTES: usize = 81;
 const OFFER: &[u8; 8] = b"FAHRVW\0\x01";
 const WITNESSED_OFFER: &[u8; 8] = b"FAHRVW\0\x02";
+const OBJECTED_OFFER: &[u8; 8] = b"FAHRVW\0\x03";
 const DECISION: &[u8; 8] = b"FAHRDC\0\x01";
 const RECEIPT: &[u8; 8] = b"FAHRRC\0\x01";
 
@@ -73,12 +76,14 @@ pub struct ReviewPacket {
     disposition: HumanDisposition,
     action: FrozenAction,
     views: BTreeMap<String, EvidenceViewManifest>,
+    objections: Objections,
 }
 impl fmt::Debug for ReviewPacket {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ReviewPacket")
             .field("binding", &self.binding)
             .field("members", &self.views.len())
+            .field("objections", &self.objections.len())
             .field("expires_at", &self.expires_at)
             .finish_non_exhaustive()
     }
@@ -115,6 +120,10 @@ impl ReviewPacket {
     pub fn views(&self) -> &BTreeMap<String, EvidenceViewManifest> {
         &self.views
     }
+    /// The helpers that voted against the action, each with its vote.
+    pub fn objections(&self) -> &Objections {
+        &self.objections
+    }
 
     /// The offer packet for `request`, validated exactly as the server sends it.
     /// Includes the original action's private read witnesses: provision only an
@@ -144,6 +153,7 @@ impl ReviewPacket {
             disposition,
             action: evidence.action().clone(),
             views: evidence.inputs().views().clone(),
+            objections: evidence.objections().clone(),
         };
         packet.validate()?;
         Ok(packet)
@@ -158,6 +168,9 @@ impl ReviewPacket {
             || self.expires_at <= self.created_at
             || self.expires_at > self.action.spec().deadline
             || self.views.is_empty()
+            || self.objections.iter().any(|(member, vote)| {
+                !self.views.contains_key(member) || !matches!(vote, Verdict::Hold | Verdict::Deny)
+            })
         {
             return Err(Error::InvalidInput);
         }
@@ -174,10 +187,16 @@ impl ReviewPacket {
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
         self.validate()?;
         let mut w = Writer::new(MAX_REVIEW_BYTES);
-        let witnessed = !self.action.spec().required_witnesses.is_empty();
+        let objected = !self.objections.is_empty();
+        let witnessed = objected || !self.action.spec().required_witnesses.is_empty();
         // Preserve byte-identical v1 offers for witness-free actions. Older
-        // clients refuse v2 before reading evidence rather than losing fields.
-        w.raw(if witnessed { WITNESSED_OFFER } else { OFFER })?;
+        // clients refuse v2 and v3 before reading evidence rather than losing
+        // fields. v3 always has both lists, and its objections are never empty.
+        w.raw(match (objected, witnessed) {
+            (true, _) => OBJECTED_OFFER,
+            (false, true) => WITNESSED_OFFER,
+            (false, false) => OFFER,
+        })?;
         w.u64(0)?;
         for value in [
             self.binding.request,
@@ -210,6 +229,9 @@ impl ReviewPacket {
             witnesses::write(&mut w, &action.required_witnesses)?;
         }
         views::write(&mut w, &self.views)?;
+        if objected {
+            objections::write(&mut w, &self.objections)?;
+        }
         // The correlation nonce comes AFTER all evidence, never instead of it.
         w.raw(&self.binding.session)?;
         let mut bytes = w.finish();
@@ -222,7 +244,8 @@ impl ReviewPacket {
         if bytes.len() != length {
             return Err(Error::InvalidInput);
         }
-        let witnessed = &bytes[..8] == WITNESSED_OFFER;
+        let objected = &bytes[..8] == OBJECTED_OFFER;
+        let witnessed = objected || &bytes[..8] == WITNESSED_OFFER;
         let mut r = Reader::new(&bytes[OFFER_HEADER_BYTES..]);
         let request = r.u64()?;
         let reviewer = r.u64()?;
@@ -262,6 +285,11 @@ impl ReviewPacket {
             units,
         })?;
         let views = views::read(&mut r)?;
+        let objections = if objected {
+            objections::read(&mut r)?
+        } else {
+            Objections::new()
+        };
         let session = r.take(32)?.try_into().map_err(|_| Error::Incomplete)?;
         r.end()?;
         let packet = Self {
@@ -281,10 +309,12 @@ impl ReviewPacket {
             disposition,
             action,
             views,
+            objections,
         };
         packet.validate()?;
         // Original witness/view ordering and metadata must remain lossless.
-        // In particular, v2 with an empty witness list is not a v1 alias.
+        // In particular, v2 with an empty witness list is not a v1 alias, and v3
+        // without an objection is no alias of either.
         if packet.encode()?.as_slice() != bytes {
             return Err(Error::Binding);
         }
@@ -311,7 +341,9 @@ impl ReviewPacket {
 /// Check before allocating the body. The declared length is the COMPLETE frame.
 pub fn offer_frame_len(header: &[u8]) -> Result<usize, Error> {
     if header.len() != OFFER_HEADER_BYTES
-        || (&header[..8] != OFFER && &header[..8] != WITNESSED_OFFER)
+        || ![OFFER, WITNESSED_OFFER, OBJECTED_OFFER]
+            .iter()
+            .any(|version| header[..8] == version[..])
     {
         return Err(Error::InvalidInput);
     }

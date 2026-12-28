@@ -279,6 +279,7 @@ pub(super) fn owner(
         identity: None,
         campaigns: None,
         credential: None,
+        judges: Default::default(),
     };
     let (mut host, human, observer) = if let Some(prediction) =
         recipe.required_owned_pre_output_forecast()

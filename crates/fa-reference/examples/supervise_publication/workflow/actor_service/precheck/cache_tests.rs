@@ -131,7 +131,8 @@ impl Fixture {
         let data = EvidenceSnapshot::new(
             EvidenceIdentity {
                 source: 51,
-                generation: 1,
+                // Changed content under an old generation is a substitution.
+                generation: epoch,
                 scope: self.config.profile.delivery.scope,
             },
             Snapshot {
@@ -189,7 +190,7 @@ impl Fixture {
     }
     fn connect(&self, service: &mut Service) -> UnixStream {
         service.checkpoint(&self.driver, ElapsedTick(1_000));
-        UnixStream::connect(&self.settings.socket).unwrap()
+        crate::test_directory::connect(&self.settings.socket)
     }
     fn drive<R>(&self, service: &mut Service, mut client: PrecheckPeerClient<R>) -> R {
         for _ in 0..2_048 {
@@ -507,7 +508,7 @@ fn cache_opt_in_does_not_bypass_server_side_peer_authentication() {
     .unwrap();
     let mut service = fixture.start();
     let before = fixture.files();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     service.checkpoint(&fixture.driver, ElapsedTick(1_000));
     crate::test_sockets::assert_closed(&mut socket);
     assert_eq!(service.frames, 0);

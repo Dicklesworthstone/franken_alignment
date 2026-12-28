@@ -200,8 +200,13 @@ impl FileLearnedCheckpointPreparation {
             authority_epoch,
         )?;
         let event = Event::Decoder(DecoderEvent::Learned(LearnedEvent::Checkpoint(capture)));
-        let bytes =
-            journal::encode_appended(&host.profile, host.store.identity(), &host.events, &event)?;
+        let bytes = journal::encode_next(
+            &host.profile,
+            host.store.identity(),
+            &host.events,
+            &event,
+            &host.image,
+        )?;
         host.persist_candidate(event, bytes, candidate, Transition::Unit)?;
         host.learned_checkpoint(checkpoint)
     }

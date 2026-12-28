@@ -207,7 +207,7 @@ fn evaluator_process() {
         "final evaluation is source-free"
     );
     if mode == "partial" {
-        let mut socket = UnixStream::connect(settings.socket_path()).unwrap();
+        let mut socket = crate::test_directory::connect(settings.socket_path());
         settings
             .supervisor
             .policy()
@@ -350,7 +350,7 @@ fn actor_after_final(
             drop(socket);
             // The original one-candidate session cannot attach this second
             // transport. Wait for its actual refusal before waking evaluation.
-            let mut retry = UnixStream::connect(&actor.socket).unwrap();
+            let mut retry = crate::test_directory::connect(&actor.socket);
             retry
                 .set_read_timeout(Some(Duration::from_secs(20)))
                 .unwrap();
@@ -405,10 +405,20 @@ fn fence_request(
     let supervisor = operator.supervisor;
     std::thread::spawn(move || {
         wait_for(&path);
-        let mut socket = UnixStream::connect(&path).unwrap();
+        let mut socket = crate::test_directory::connect(&path);
         supervisor.verify(&socket).unwrap();
         let reply = raw_exchange(&mut socket, &request);
-        let known = super::super::operator::known_operator(&reply, "fence");
+        assert_eq!(at(&reply, &["result", "kind"]).as_str(), Some("fence"));
+        let known = at(&reply, &["result", "value", "knowledge"]);
+        assert_eq!(field(known, "state").as_str(), Some("known"));
+        assert_eq!(
+            number(known, &["basis", "journal_revision"]),
+            before.journal_revision + 1
+        );
+        assert_eq!(
+            number(known, &["basis", "authority_epoch"]),
+            before.authority_epoch + 1
+        );
         assert_eq!(
             at(known, &["value", "progress", "reserved_units"]).as_str(),
             Some("0")

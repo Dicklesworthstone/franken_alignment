@@ -1,7 +1,7 @@
 //! Cooperating Unix owner lock and one canonical replacement. Only this module
 //! performs I/O; journal replay always uses a memory-only publication endpoint.
 use super::{JournalError, JournalFailure, JournalIo, MAX_JOURNAL_BYTES};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
@@ -16,8 +16,9 @@ pub(super) struct Store {
     directory: File,
     owner: File,
     canonical: RefCell<Option<File>>,
+    unacknowledged: Cell<bool>,
     #[cfg(test)]
-    failure: std::cell::Cell<Option<JournalIo>>,
+    failure: Cell<Option<JournalIo>>,
 }
 impl Drop for Store {
     fn drop(&mut self) {
@@ -157,8 +158,9 @@ impl Store {
                     directory,
                     owner: file,
                     canonical: RefCell::new(canonical),
+                    unacknowledged: Cell::new(false),
                     #[cfg(test)]
-                    failure: std::cell::Cell::new(None),
+                    failure: Cell::new(None),
                 };
                 store.check_custody(false)?;
                 Ok(store)
@@ -204,7 +206,20 @@ impl Store {
         Ok(bytes)
     }
 
+    /// A replacement was started and never fully acknowledged, by a failure or
+    /// by an unwind. The file may then hold either image, until a reopening.
+    pub(super) fn replacement_unacknowledged(&self) -> bool {
+        self.unacknowledged.get()
+    }
+
     pub(super) fn replace(&self, bytes: &[u8]) -> Result<(), JournalError> {
+        self.unacknowledged.set(true);
+        self.write_replacement(bytes)?;
+        self.unacknowledged.set(false);
+        Ok(())
+    }
+
+    fn write_replacement(&self, bytes: &[u8]) -> Result<(), JournalError> {
         self.check_custody(false)?;
         let pending = self.root.join(PENDING);
         // Leftover staged bytes block this owner; only verified exclusive reopen

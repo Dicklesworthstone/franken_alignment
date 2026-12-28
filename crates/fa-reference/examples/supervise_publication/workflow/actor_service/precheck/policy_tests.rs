@@ -113,7 +113,8 @@ impl Fixture {
         let data = EvidenceSnapshot::new(
             EvidenceIdentity {
                 source: 51,
-                generation: 1,
+                // Changed content under an old generation is a substitution.
+                generation: epoch,
                 scope: self.config.profile.delivery.scope,
             },
             Snapshot {

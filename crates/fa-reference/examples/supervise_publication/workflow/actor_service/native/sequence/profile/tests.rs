@@ -587,8 +587,8 @@ fn native_resident_admission_resolves_cross_entry_source_store_and_symlink_endpo
         assert!(validate(&config, &entries, &peers).is_err());
     }
     let real = root.0.join("real");
-    std::fs::create_dir(&real).unwrap();
-    std::fs::create_dir(real.join("peers")).unwrap();
+    crate::test_directory::private(&real);
+    crate::test_directory::private(&real.join("peers"));
     let alias = root.0.join("alias");
     std::os::unix::fs::symlink(&real, &alias).unwrap();
     entries[0].actor.socket = real.join("peers/actor.sock");

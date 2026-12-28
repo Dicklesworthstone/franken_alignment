@@ -103,7 +103,7 @@ fn disconnected_exhausted_operator_refuses_delegation_before_its_next_retirement
         fixture.settings.connection_limit = connections;
         let saved = fixture.files();
         let mut service = fixture.start();
-        let socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+        let socket = crate::test_directory::connect(&fixture.settings.socket);
         fixture.settings.supervisor.verify(&socket).unwrap();
         for _ in 0..64 {
             service.checkpoint();
@@ -156,7 +156,7 @@ fn disconnected_exhausted_operator_refuses_delegation_before_its_next_retirement
         assert_eq!(fixture.files(), saved);
 
         if connections == 2 {
-            let socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+            let socket = crate::test_directory::connect(&fixture.settings.socket);
             fixture.settings.supervisor.verify(&socket).unwrap();
             for _ in 0..64 {
                 service.checkpoint();

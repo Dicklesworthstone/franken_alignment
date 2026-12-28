@@ -18,6 +18,8 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+#[path = "client/impact.rs"]
+mod impact;
 #[cfg(test)]
 #[path = "client/tests.rs"]
 mod tests;
@@ -453,7 +455,7 @@ fn validate_report(
     let maximum = maximum.min(candidate.output_bytes);
     let report = parse(text.as_bytes(), maximum, maximum, maximum / 2)?;
     let root = object(&report, &["schema_version", "knowledge"])?;
-    if root["schema_version"].as_str() != Some("fa.policy-replay/1") {
+    if root["schema_version"].as_str() != Some("fa.policy-replay/2") {
         return Err("governor returned an unsupported complete report".into());
     }
     let knowledge = object(&root["knowledge"], &["kind", "basis", "value"])?;
@@ -490,6 +492,7 @@ fn validate_report(
             "requires_shadow",
             "newly_reviewable",
             "newly_blocked",
+            "impact",
             "cases",
         ],
     )?;
@@ -648,7 +651,7 @@ fn validate_report(
             "governor report summary omits or changes its original case dispositions".into(),
         );
     }
-    Ok(())
+    impact::check(cases, get("impact")?)
 }
 
 fn case_id(value: &Json) -> Result<ReplayCaseId, String> {

@@ -356,7 +356,7 @@ impl FileActorSupervisor<FileOversight> {
             .map_or(0, |selected| selected.planned.len());
         let mut round = preferred;
         for _ in 0..=MAX_OBSERVED_ROUNDS + MAX_CONVENE_OPERATIONS + planned {
-            if !owner.host.convene_round_used(round)
+            if owner.host.round_free(round)
                 && owner.convening.as_ref().is_none_or(|selected| {
                     !selected.rounds.contains(&round) && !selected.planned.contains_key(&round)
                 })

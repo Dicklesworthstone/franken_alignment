@@ -376,8 +376,7 @@ where
     let prepared_topology = topology_selection
         .map(|selection| selection.prepare(&config, &mut || deadline.check(time())))
         .transpose()?;
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     let guards = FileGuardSet {
         stream: None,
         decoder: None,
@@ -386,6 +385,7 @@ where
         identity: None,
         campaigns: Some(governor_settings.campaign_requirement()),
         credential: None,
+        judges: config.judges(),
     };
     let (host, roles, source, output) = match prepared_topology {
         Some(mut prepared) => {
@@ -640,8 +640,7 @@ where
         .map(|selection| selection.prepare(&config, &mut || deadline.check(time())))
         .transpose()?;
     // Preflight all schedule/socket bindings before either namespace is changed.
-    let socket = BoundSocket::bind(&actor.socket, None)?;
-    actor.secure_socket()?;
+    let socket = actor.bind()?;
     let (host, reviewer, topology, output) = match prepared_topology {
         Some(mut prepared) => {
             let output = prepared.take_output();
@@ -922,7 +921,11 @@ where
         credibility,
         ..
     } = options;
+    let rewind = config.rewind;
     let result = (|| {
+        if rewind.is_some() {
+            rewind::check(&driver, requests)?;
+        }
         if topology::install(
             &mut driver,
             topology,
@@ -1050,6 +1053,9 @@ where
                         // fallback to unqualified weights. Historical retries skip it.
                         host.check_credibility().map_err(debug)?;
                     }
+                    if rewind.is_some() {
+                        rewind::mark(&mut driver)?;
+                    }
                     if activated_now
                         && driver.topology().is_some()
                         && topology::certify(
@@ -1167,6 +1173,9 @@ where
                         .map_err(debug)?
                         .request_status(request)
                         .map_err(debug)?;
+                    if let FileRequestDisposition::NotAdmitted(reason) = &status.disposition {
+                        eprintln!("Request {request} was not admitted: {reason:?}");
+                    }
                     if matches!(
                         status.disposition,
                         FileRequestDisposition::Admitted {
@@ -1188,6 +1197,18 @@ where
                             wall: deadline.wall,
                         };
                         config.programs = programs.clone();
+                        let odds = config.rewind_without_cause;
+                        let within = config.rewind_twice_within;
+                        let generation = config.profile.delivery.congress.generation;
+                        let later = requests.len() - index - 1;
+                        let mut withdraw = |driver: &mut FileSupervisedDriver| match (rewind, odds)
+                        {
+                            (Some(back), Some(one_in)) => {
+                                let back = (back, within);
+                                rewind::withdraw(driver, generation, one_in, back, request, later)
+                            }
+                            _ => Ok(false),
+                        };
                         let mut pump = |driver: &mut FileSupervisedDriver| {
                             // LiveControl services independent Stop before this pump.
                             if let Some(service) = &mut operator {
@@ -1223,6 +1244,7 @@ where
                             request,
                             &active,
                             ExecuteServices {
+                                withdraw: Some(&mut withdraw),
                                 peers: Some(reviewer_profile),
                                 publication,
                                 ingress: &mut pump,
@@ -1294,6 +1316,12 @@ where
                     }
                     pause(config.timing.poll_ms);
                 }
+                // Also for a recorded request: a supervisor that died between
+                // the refusal and this step left it undone.
+                if let Some(back) = rewind {
+                    let later = requests.len() - index - 1;
+                    rewind::after(&mut driver, &config, back, request, later)?;
+                }
                 if index + 1 != requests.len() {
                     completed.push(request);
                 }
@@ -1361,10 +1389,7 @@ where
                 error
             } else {
                 automatic_cleanup_attempted = true;
-                match stop(&mut driver, ingress.selected(), &mut time) {
-                    Ok(()) => error,
-                    Err(stopping) => format!("{error}; stop/drain: {stopping}"),
-                }
+                stop_and_explain(&mut driver, ingress.selected(), &mut time, error)
             }
         });
         if automatic_cleanup_attempted {

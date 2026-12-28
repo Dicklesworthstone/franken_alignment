@@ -182,7 +182,7 @@ impl FileDelivery {
 /// Decoder/encoder resource accounting, not another authority ledger. This
 /// prevents an archive from accumulating many individually bounded snapshots
 /// before native replay gets a chance to enforce its lifetime evidence bound.
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub(super) struct HistoryBudget {
     activations: usize,
     observations: u64,

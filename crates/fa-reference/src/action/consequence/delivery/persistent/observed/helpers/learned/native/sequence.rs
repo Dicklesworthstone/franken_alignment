@@ -416,6 +416,43 @@ impl FileNativeSidecarSequence {
         now: ElapsedTick,
         snapshot: Snapshot,
     ) -> Result<NativeReviewStatus, JournalError> {
+        self.advance_inner(host, revision, now, Some(snapshot))
+    }
+
+    /// Whether the judges of the current round would only go on computing at this
+    /// time, so that a poll would have nothing to write down. This changes nothing.
+    pub(in super::super::super::super) fn only_thinks(
+        &self,
+        host: &FileOversight,
+        now: ElapsedTick,
+    ) -> bool {
+        self.status == NativeReviewStatus::Running
+            && self.polls < self.limits.polls
+            && self
+                .active
+                .as_ref()
+                .is_some_and(|current| current.only_thinks(host, now))
+    }
+
+    /// The poll that `only_thinks` describes: the same quantum for every judge, out
+    /// of the same budgets, without a journal entry. No answer is accepted here.
+    pub(in super::super::super::super) fn think(
+        &mut self,
+        host: &mut FileOversight,
+        revision: u64,
+        now: ElapsedTick,
+    ) -> Result<NativeReviewStatus, JournalError> {
+        self.advance_inner(host, revision, now, None)
+    }
+
+    // Without a snapshot the judges only think, and no round can end in that poll.
+    fn advance_inner(
+        &mut self,
+        host: &mut FileOversight,
+        revision: u64,
+        now: ElapsedTick,
+        snapshot: Option<Snapshot>,
+    ) -> Result<NativeReviewStatus, JournalError> {
         if !Rc::ptr_eq(&self.issuer, &host.issuer) {
             return Err(Error::Binding.into());
         }
@@ -460,8 +497,12 @@ impl FileNativeSidecarSequence {
             let record = self.records.get_mut(&round).expect("fixed current record");
             record.polls += 1;
             record.interrupted = true;
-            let polled =
-                current.advance_bound(host, current.revision(), now, snapshot.clone(), more);
+            let polled = match &snapshot {
+                Some(snapshot) => {
+                    current.advance_bound(host, current.revision(), now, snapshot.clone(), more)
+                }
+                None => current.think(host, now),
+            };
             record.capture(current);
             record.interrupted = false;
             if polled? == NativeReviewStatus::Running {
@@ -477,6 +518,7 @@ impl FileNativeSidecarSequence {
             // richer receiver/input cannot fit its independently fixed limits.
             self.input = host.current_learned_sidecar(&current.sidecar)?.clone();
             let next = next.ok_or(Error::Binding)?;
+            let snapshot = snapshot.ok_or(Error::Incomplete)?;
             let members = future.remove(&next.round).ok_or(Error::Missing)?;
             let sidecar = active.take().expect("completed original round").sidecar;
             let successor = host.begin_native_sidecar_review_bound(

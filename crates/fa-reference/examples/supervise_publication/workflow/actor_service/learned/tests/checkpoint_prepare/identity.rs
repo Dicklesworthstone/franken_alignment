@@ -86,6 +86,7 @@ fn measured_preparation_retains_the_exact_unsampled_checkpoint_without_helper_as
     let before = case.disk();
     let mut loaded = case.reader();
     loaded.recovery_anchor = Some(custody::load(&case.anchor).unwrap());
+    loaded.anchor_output = Some(root.0.join("capture-retry.anchor"));
     let captured = recovery::stream_checkpoint::execute(
         &case.config,
         &loaded,
@@ -287,6 +288,7 @@ fn original_identity_cannot_be_omitted_or_changed_for_preparation_or_recovery() 
         fs::write(&case.recipe, document).unwrap();
         let mut loaded = case.reader();
         loaded.recovery_anchor = Some(custody::load(&case.anchor).unwrap());
+        loaded.anchor_output = Some(root.0.join("capture-retry.anchor"));
         assert!(
             recovery::stream_checkpoint::execute(
                 &case.config,
@@ -303,6 +305,7 @@ fn original_identity_cannot_be_omitted_or_changed_for_preparation_or_recovery() 
     fs::write(&case.recipe, wrapped).unwrap();
     let mut loaded = case.reader();
     loaded.recovery_anchor = Some(custody::load(&case.anchor).unwrap());
+    loaded.anchor_output = Some(root.0.join("capture-retry.anchor"));
     assert_eq!(
         recovery::stream_checkpoint::execute(
             &case.config,

@@ -109,12 +109,13 @@ where
         &mut self,
         host: &mut FileOversight,
         cut: &mut SourceCut,
+        attempt: u64,
         action: &FrozenAction,
     ) -> Result<Result<DriverEvidence, Error>, JournalError> {
         let result = self
             .provider
             .capture(host, cut, action, &mut self.clock)?
-            .and_then(|evidence| {
+            .and_then(|mut evidence| {
                 if !evidence.snapshot.complete {
                     return Err(Error::Incomplete);
                 }
@@ -135,6 +136,10 @@ where
                 if bytes > super::super::super::super::MAX_SNAPSHOT_BYTES {
                     return Err(Error::Limit);
                 }
+                evidence.inputs = evidence
+                    .inputs
+                    .map(|inputs| host.machine.with_earlier(attempt, inputs))
+                    .transpose()?;
                 Ok(evidence)
             });
         if let Err(error) = &result {
@@ -235,7 +240,7 @@ where
             self.capture_feed(host, &mut cut)?
                 .map_err(|error| JournalError::from(error.contract_error()))?;
         }
-        let first = self.sample(host, &mut cut, &action)??;
+        let first = self.sample(host, &mut cut, attempt, &action)??;
         let first_inputs = first.inputs.as_ref().ok_or(Error::Incomplete)?;
         let committee_revision = cut.current_reference(attempt, first_inputs)?;
         let captured = self
@@ -283,7 +288,7 @@ where
             host,
             Event::PublicationWitness(WitnessEvent::Inputs(attempt, expected, None)),
         )?;
-        let second = self.sample(host, &mut cut, &action)?;
+        let second = self.sample(host, &mut cut, attempt, &action)?;
         let (inputs, snapshot) = match second {
             Ok(evidence) => match self.read_for_cut(host, &mut cut)? {
                 Ok(captured) => {

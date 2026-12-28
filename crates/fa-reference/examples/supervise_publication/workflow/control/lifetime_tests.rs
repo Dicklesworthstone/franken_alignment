@@ -75,7 +75,7 @@ fn expired_accepted_peer_cannot_obtain_a_fresh_offer_or_session_after_handoff() 
             .unwrap();
         let (_port, mut driver) = host.into_supervised_driver();
         let mut control = Control::new(&c, 1, Some(&profile)).unwrap();
-        let mut peer = UnixStream::connect(socket_path(&profile, 1)).unwrap();
+        let mut peer = crate::test_directory::connect(socket_path(&profile, 1));
         assert!(if recovery_admission {
             control.recovery_pending_peer().unwrap()
         } else {
@@ -129,7 +129,7 @@ fn slow_clock_cannot_extend_the_admitted_stop_session_before_its_first_offer() {
         .unwrap();
     let (_port, mut driver) = host.into_supervised_driver();
     let mut control = Control::new(&c, 1, Some(&profile)).unwrap();
-    let mut peer = UnixStream::connect(socket_path(&profile, 1)).unwrap();
+    let mut peer = crate::test_directory::connect(socket_path(&profile, 1));
     assert!(control.pending_peer().unwrap());
     let before = driver.supervisor().host().unwrap().inspect();
     let mut observed_time = false;

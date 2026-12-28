@@ -116,7 +116,7 @@ fn settings(root: &Directory, config: &Config, operations: usize) -> Settings {
 
 fn connect_operator(settings: &Settings) -> UnixStream {
     wait(&settings.socket);
-    let socket = UnixStream::connect(&settings.socket).unwrap();
+    let socket = crate::test_directory::connect(&settings.socket);
     settings.supervisor.verify(&socket).unwrap();
     socket
 }

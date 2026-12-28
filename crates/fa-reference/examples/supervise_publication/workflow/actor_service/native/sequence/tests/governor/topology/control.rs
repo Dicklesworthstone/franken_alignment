@@ -209,7 +209,7 @@ fn independent_governor_is_quiet_until_native_source_certification() {
     wait(&root.join("window-open"));
     let settings = live_governor::Settings::read(&root.join("governor.json")).unwrap();
     let scope = live_governor::protocol::scope_json(settings.scope);
-    let mut socket = UnixStream::connect(&settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&settings.socket);
     settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(25)))
@@ -596,7 +596,9 @@ fn native_topology_stop_or_missing_source_after_rebind_prevents_sampling_and_ret
         assert_eq!(saved.expected().graph().spec().generation, 2);
         assert_eq!(saved.expected().graph().spec().inventory_generation, 2);
         assert_eq!(saved.topology_bytes(), mediation::graph(2).as_bytes());
-        assert!(!saved.available());
+        // A Stop ends the work and leaves the source readable. Only the removed
+        // graph makes it unavailable.
+        assert_eq!(saved.available(), independent_stop);
         assert_eq!(
             saved.work().checks,
             checks.load(Ordering::Acquire) + u64::from(!independent_stop)

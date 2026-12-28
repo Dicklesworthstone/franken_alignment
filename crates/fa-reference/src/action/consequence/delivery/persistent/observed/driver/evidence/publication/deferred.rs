@@ -237,6 +237,19 @@ struct DeferrableProvider<'a, P> {
     captures: &'a mut Vec<FileCaptureObservation>,
 }
 impl<P: EvidenceProvider> EvidenceProvider for DeferrableProvider<'_, P> {
+    // As for `PublicationProvider`. A feed is different: it keeps only its newest
+    // notices, so every look has to read it, or one could be missed.
+    fn unchanged(
+        &mut self,
+        host: &mut FileOversight,
+        action: &FrozenAction,
+        now: ElapsedTick,
+    ) -> bool {
+        self.feed
+            .is_none_or(|feed| host.feed_has_no_news(feed, now))
+            && self.inner.unchanged(host, action, now)
+    }
+
     fn capture<F: FnMut() -> ElapsedTick>(
         &mut self,
         host: &mut FileOversight,

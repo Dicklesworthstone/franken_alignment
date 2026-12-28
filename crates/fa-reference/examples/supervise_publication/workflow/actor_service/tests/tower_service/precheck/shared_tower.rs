@@ -116,7 +116,7 @@ fn capabilities(response: &Json, remaining: usize, cached: bool) {
 
 fn native_capabilities(profile: &Profile, socket: &Path) -> PrecheckCapabilitiesResponse {
     let mut client = PrecheckPeerClient::connect_capabilities(
-        UnixStream::connect(socket).unwrap(),
+        crate::test_directory::connect(socket),
         profile.supervisor,
         PrecheckCapabilitiesRequest {
             query: 9001,
@@ -359,7 +359,7 @@ fn original_precheck_deadline_revokes_tower_without_ending_publication_lifetime(
     let precheck_socket = root.0.join("actors/precheck.sock");
     let settings = Settings::decode(
         settings_document(&precheck_socket, 1, 3)
-            .replace("\"runtime_ms\":15000", "\"runtime_ms\":5000")
+            .replace("\"runtime_ms\":15000", "\"runtime_ms\":4000")
             .as_bytes(),
     )
     .unwrap();
@@ -372,7 +372,9 @@ fn original_precheck_deadline_revokes_tower_without_ending_publication_lifetime(
         wait(&precheck_socket);
         let mut socket = connect(&profile);
         passed(&raw_exchange(&mut socket, &check));
-        peer_tick.store(6001, Ordering::SeqCst);
+        // Past the end of the disclosure (1000 + 4000), and early enough that
+        // the judges' 10,000 still end inside the service's own 15,000.
+        peer_tick.store(5001, Ordering::SeqCst);
         let started = Instant::now();
         while precheck_socket.exists() {
             assert!(started.elapsed() < Duration::from_secs(10));

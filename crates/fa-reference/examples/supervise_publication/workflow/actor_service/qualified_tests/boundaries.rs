@@ -16,7 +16,7 @@ fn stop_client(profile: &PeerProfile, operation: u64) -> StopControlReceipt {
     let (local, _) = UnixStream::pair().unwrap();
     let id = PeerCredentials::observe(&local).unwrap();
     let socket = VerifiedReviewerSocket::verify(
-        UnixStream::connect(path).unwrap(),
+        crate::test_directory::connect(path),
         PeerPolicy::new(id.uid(), id.gid(), Some(id.pid())).unwrap(),
     )
     .unwrap();
@@ -51,7 +51,7 @@ fn independent_stop_preempts_absent_or_partial_actor_without_current_evidence() 
         let controller = thread::spawn(move || {
             wait(&crate::workflow::control::socket_path(&stop_profile, 7));
             let stalled = if fragmented {
-                let mut socket = UnixStream::connect(&actor_policy.socket).unwrap();
+                let mut socket = crate::test_directory::connect(&actor_policy.socket);
                 actor_policy.supervisor.verify(&socket).unwrap();
                 // An incomplete frame header cannot reach the actor command decoder.
                 socket.write_all(&[0]).unwrap();

@@ -165,6 +165,7 @@ fn expected() -> FilePredictiveRequirements {
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: profile().delivery.policy,
             credential_epoch: None,

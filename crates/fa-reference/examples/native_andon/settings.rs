@@ -223,6 +223,7 @@ pub(super) fn guards(config: &Config) -> FileGuardSet {
         identity: None,
         campaigns: None,
         credential: None,
+        judges: config.judges(),
     }
 }
 pub(super) fn object(value: Json) -> Result<BTreeMap<String, Json>, String> {

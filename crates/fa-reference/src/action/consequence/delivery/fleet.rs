@@ -187,7 +187,9 @@ pub enum FleetDeliveryKnowledge {
         /// True only after a known admission stop AND a subsequent domain read.
         /// External outcomes in the retained list may still be unknown.
         post_issue_admissions_complete: bool,
-        post_issue: Vec<FleetDispatchObservation>,
+        /// Sent after the command was issued. An installed fence admits nothing more, so
+        /// each of these was admitted by the domain's lease, before the fence reached it.
+        lease_admitted: Vec<FleetDispatchObservation>,
         unresolved: Vec<FleetDispatchObservation>,
     },
 }
@@ -195,6 +197,9 @@ pub enum FleetDeliveryKnowledge {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DomainFenceReport {
     pub scope: Scope,
+    /// Until then the domain may admit work that the command was meant to stop,
+    /// unless the fence reaches it first.
+    pub lease_until: ElapsedTick,
     pub propagation: FencePropagation,
     pub deliveries: FleetDeliveryKnowledge,
 }
@@ -408,7 +413,7 @@ impl FleetCoordinator {
                         observed_at: observation.observed_at,
                         post_issue_admissions_complete: after_stop
                             && observation.through_order >= command.issued_order,
-                        post_issue: observation
+                        lease_admitted: observation
                             .dispatches
                             .iter()
                             .filter(|d| d.admitted_order > command.issued_order)
@@ -427,6 +432,7 @@ impl FleetCoordinator {
                 *domain,
                 DomainFenceReport {
                     scope: registration.scope,
+                    lease_until: registration.lease_until,
                     propagation,
                     deliveries,
                 },

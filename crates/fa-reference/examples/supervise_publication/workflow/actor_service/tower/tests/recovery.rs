@@ -369,6 +369,8 @@ fn guarded_topology_recovery_cannot_select_other_lifecycles_or_consume_missing_v
                 "topology",
                 "--precheck-profile",
                 "precheck",
+                "--precheck-profile",
+                "second",
             ],
             vec![
                 FLAG,

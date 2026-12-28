@@ -491,6 +491,7 @@ impl FileLearnedProbeReview {
             attempt: self.sidecar.attempt(),
             round: round.round,
             inputs: &self.input,
+            waiting: None,
         };
         active.advance(&mut session, now).map_err(journal_error)?;
         for (member, slot) in slots {

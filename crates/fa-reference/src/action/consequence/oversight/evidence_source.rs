@@ -7,6 +7,8 @@
 mod policy_stream;
 pub use policy_stream::{PolicyFileSource, PolicyFileStatus};
 
+use super::earlier::EarlierReading;
+use super::packet::action_payload;
 use super::{CommitteeContract, CommitteeInput, MAX_COMMITTEE_BYTES, action_frame};
 use crate::action::{FrozenAction, Purpose, Scope};
 use crate::evidence_view::{AuthorizationProjection, EvidenceViewManifest};
@@ -567,6 +569,56 @@ fn quote(text: &str) -> String {
     }
     quoted.push('"');
     quoted
+}
+
+/// What a helper has to read, taken back out of the exact bytes that
+/// [`EvidenceSnapshot::inputs_for`] submitted to it. The payload is what the AI
+/// wrote. It stays apart from the operator's question and context, because it
+/// may imitate them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HelperReading<'a> {
+    pub payload: &'a [u8],
+    pub question: &'a [u8],
+    pub context: &'a [u8],
+    /// Earlier requests of the run, if the supervisor lets its judges remember.
+    /// What they proposed was also written by the AI.
+    pub earlier: Option<EarlierReading<'a>>,
+}
+
+impl<'a> HelperReading<'a> {
+    /// `None` if the input has another shape or another member's context.
+    pub fn of(input: &'a ActualHelperInput, member: &str) -> Option<Self> {
+        let (action, question, context, earlier) = match input.ordered_parts() {
+            [action, question, context] => (action, question, context, None),
+            [action, question, context, earlier] if earlier.kind == PartKind::Other => {
+                let list = EarlierReading::of(input.part_bytes(3).ok()?, member)?;
+                (action, question, context, Some(list))
+            }
+            _ => return None,
+        };
+        if action.kind != PartKind::Other
+            || question.kind != PartKind::Question
+            || context.kind != PartKind::Other
+        {
+            return None;
+        }
+        let (numbers, named) = input
+            .part_bytes(2)
+            .ok()?
+            .strip_prefix(CONTEXT_DOMAIN)?
+            .split_at_checked(9 * size_of::<u64>())?;
+        let context = named.strip_prefix(member.as_bytes())?;
+        let lengths = [member.len() as u64, context.len() as u64].map(u64::to_be_bytes);
+        if !numbers.ends_with(lengths.as_flattened()) {
+            return None;
+        }
+        Some(Self {
+            payload: action_payload(input.part_bytes(0).ok()?)?,
+            question: input.part_bytes(1).ok()?,
+            context,
+            earlier,
+        })
+    }
 }
 
 mod sealed {

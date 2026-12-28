@@ -197,6 +197,7 @@ fn expected(
                 identity: None,
                 campaigns: None,
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: seed.config.profile.delivery.policy.clone(),
             credential_epoch: None,
@@ -878,12 +879,18 @@ fn native_recovery_requirements_cannot_become_a_future_actor_or_evaluator_endpoi
         };
         let mut evaluator = inactive_peer(&root, &entries[0]);
         if alias_parent {
-            evaluator.socket = endpoint;
+            evaluator.socket = endpoint.clone();
         } else {
-            entries[1].actor.socket = endpoint;
+            entries[1].actor.socket = endpoint.clone();
         }
         let history = recovered_history(&root, &seed, &entries);
         let requirements = Recovery::read(&path, &seed.config).unwrap();
+        // The rule itself sees through a link to the folder.
+        let overlap = requirements.check_files(&[&endpoint]).unwrap_err();
+        assert!(
+            overlap.contains("recovery requirements overlap"),
+            "{overlap}"
+        );
         let mut accounting = settings();
         accounting.minimum_evaluation_revision = 2;
         let canonical = fs::read(seed.reader.store.join("delivery.bin")).unwrap();
@@ -904,7 +911,13 @@ fn native_recovery_requirements_cannot_become_a_future_actor_or_evaluator_endpoi
             &mut output,
         )
         .unwrap_err();
-        assert!(error.contains("recovery requirements overlap"), "{error}");
+        let expected = if alias_parent {
+            // Refused earlier: no endpoint may lie in a folder that is a link.
+            "evaluator socket directory must be supervisor-owned"
+        } else {
+            "recovery requirements overlap"
+        };
+        assert!(error.contains(expected), "{error}");
         assert!(output.is_empty());
         assert_eq!(
             fs::read(seed.reader.store.join("delivery.bin")).unwrap(),

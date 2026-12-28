@@ -775,7 +775,7 @@ fn knowledge_json_fields<T: SafetyRelevant>(
 
 /// JSON string quoting is required even for field/type names: a caller-defined
 /// SafetyRelevant type is not an exemption from the wire syntax boundary.
-fn quote_json(value: &str) -> String {
+pub(crate) fn quote_json(value: &str) -> String {
     let mut encoded = String::new();
     encoded.push('"');
     for ch in value.chars() {

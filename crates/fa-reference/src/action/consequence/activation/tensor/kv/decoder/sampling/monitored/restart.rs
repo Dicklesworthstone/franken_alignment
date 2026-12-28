@@ -97,6 +97,7 @@ impl LearnedGeneration {
                 .spec
                 .stop_tokens()
                 .contains(&self.accepted_tokens()[count - 1])
+            && !self.at_continued_message_start()
         {
             GenerationStatus::Finished(GenerationStop::StopToken(self.accepted_tokens()[count - 1]))
         } else if samples == self.spec.max_new_tokens() {

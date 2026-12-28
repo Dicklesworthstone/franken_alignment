@@ -7,7 +7,7 @@ fn recovered_promoted_stream_resets_once_with_original_governor_and_separate_hum
         let root = Root::new();
         let (config, paths, entries, input, before) = prepared(&root, false);
         let original_archive = fs::read(&input).unwrap();
-        let restored_epoch = before.control.ledger.epoch + 3; // Fence, Narrow, Reset.
+        let restored_epoch = before.control.ledger.epoch + 2; // Fence, Reset; narrowing keeps it.
         let mut peers = Peers::new(&root, &config, &entries);
         let mut child = child(&root, restored_epoch);
         let (governor_path, operator_path, _) = settings(&root, &entries[1].actor, child.0.id());
@@ -95,6 +95,7 @@ fn recovered_promoted_stream_resets_once_with_original_governor_and_separate_hum
             );
             ElapsedTick(1000)
         });
+        eprintln!("the service ended with {outcome:?}");
         observer.join().unwrap();
         child.finish();
         let (responses, packets) = peers.join();
@@ -173,10 +174,14 @@ fn recovered_promoted_stream_resets_once_with_original_governor_and_separate_hum
             "recovery and reset cannot invent a new approved campaign"
         );
         let captured = host.learned_stream_checkpoint(CHECKPOINT).unwrap();
-        assert!(
-            captured.info().control_sequence > before.control.sequence,
+        // Recovery's Fence raises the authority epoch and leaves the control
+        // sequence alone; the reset raises the epoch once more.
+        assert_eq!(
+            captured.info().authority_epoch,
+            before.control.ledger.epoch + 1,
             "the reset checkpoint must be freshly captured after the original recovery Fence"
         );
+        assert_eq!(captured.info().control_sequence, before.control.sequence);
         assert_eq!(host.actor_snapshot().unwrap().incident_count, 1);
         let usage = host.learned_recovery_usage().unwrap();
         assert_eq!(usage.restart_attempts, 1);
@@ -197,7 +202,7 @@ fn independent_stop_retains_prior_published_liability_during_recovered_reset_win
         &root.0.join("stop-only"),
         b"Stop must preempt the recovered reset window",
     );
-    let mut child = child(&root, before.control.ledger.epoch + 3);
+    let mut child = child(&root, before.control.ledger.epoch + 2);
     let (_, operator, _) = settings(&root, &entries[1].actor, child.0.id());
     let selected = learned_operator::Selection::read_governed(&operator, GENERATION).unwrap();
     let args = arguments(&root, &config, &paths, &entries, &input);

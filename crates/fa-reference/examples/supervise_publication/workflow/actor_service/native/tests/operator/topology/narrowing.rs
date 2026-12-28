@@ -328,9 +328,10 @@ fn run_boundary(boundary: Boundary) {
         assert_eq!(fresh.policy_generation(), original.policy_generation());
         assert_eq!(fresh.action(), original.action());
         assert_eq!(fresh.views(), original.views());
-        // The fresh original RequestHuman is journaled once. It changes no
-        // completed review, reservation, policy epoch or numerical state.
-        narrowed.revision += 1;
+        // Two events: the evidence source is read again, then the fresh original
+        // RequestHuman is journaled once. Neither changes a completed review,
+        // reservation, policy epoch or numerical state.
+        narrowed.revision += 2;
         assert_eq!(
             FileOversight::read_publication(&peer_store, &peer_bootstrap).unwrap(),
             narrowed,

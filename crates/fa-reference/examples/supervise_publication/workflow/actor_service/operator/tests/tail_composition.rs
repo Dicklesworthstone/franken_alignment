@@ -70,6 +70,12 @@ fn remaining(service: &Service) -> usize {
 }
 
 fn published(fixture: &mut Fixture) -> u64 {
+    {
+        // The checked publication below exists only in a guarded store.
+        let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
+        let revision = host.revision();
+        host.enable_publication_guard(revision).unwrap();
+    }
     fixture.submit(7);
     let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
     let FileRequestDisposition::Admitted { attempt, .. } =
@@ -386,6 +392,20 @@ fn authenticated_reconnect_continues_the_original_review_and_publication_cut_wit
     assert!(!fixture.settings.socket.exists());
 }
 
+/// Submit one request and take its automatic key, so that its units are held.
+fn reserved(fixture: &mut Fixture, request: u64, round: u64) -> u64 {
+    fixture.submit(request);
+    let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
+    let FileRequestDisposition::Admitted { attempt, .. } =
+        host.request_status(request).unwrap().disposition
+    else {
+        panic!("request {request} was not admitted");
+    };
+    let action = host.request_action(request).unwrap().clone();
+    native::reserve_existing(&mut host, attempt, round, &action);
+    attempt
+}
+
 #[test]
 fn tail_and_fence_keep_independent_custody_and_original_cuts_without_refunding_unknown() {
     use fa_reference::action::ActionState;
@@ -421,6 +441,7 @@ fn tail_and_fence_keep_independent_custody_and_original_cuts_without_refunding_u
     // The same real congress, human approval and dispatch used by the Fence
     // fixture precede an actual missing-receipt reconciliation. This produces
     // charged Unknown without fabricating a publication or a nonexecution proof.
+    // A second request holds units under its automatic key in the meantime.
     fixture.submit(7);
     let uncertain = {
         let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
@@ -452,27 +473,18 @@ fn tail_and_fence_keep_independent_custody_and_original_cuts_without_refunding_u
             native::snapshot(),
         )
         .unwrap();
-        let revision = host.revision();
-        host.reconcile(revision, attempt).unwrap();
-        assert_eq!(
-            host.inspect().control.ledger.stages[&attempt],
-            ActionState::Unknown
-        );
         attempt
     };
-    fixture.submit(8);
-    let reserved = match fixture
-        .driver
-        .supervisor()
-        .host()
-        .unwrap()
-        .request_status(8)
-        .unwrap()
-        .disposition
+    let reserved = reserved(&mut fixture, 8, 108);
     {
-        FileRequestDisposition::Admitted { attempt, .. } => attempt,
-        other => panic!("second request was not admitted: {other:?}"),
-    };
+        let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
+        let revision = host.revision();
+        host.reconcile(revision, uncertain).unwrap();
+        assert_eq!(
+            host.inspect().control.ledger.stages[&uncertain],
+            ActionState::Unknown
+        );
+    }
     let before = fixture.driver.supervisor().host().unwrap().inspect();
     assert_eq!(
         before.control.ledger.stages[&uncertain],
@@ -501,8 +513,9 @@ fn tail_and_fence_keep_independent_custody_and_original_cuts_without_refunding_u
     };
     assert_eq!((remaining(&service), fence_remaining(&service)), (3, 1));
 
-    // The final two native records are the real unresolved reconciliation and
-    // the second admission. The first page freezes both before Fence runs.
+    // The final two native records are the second request's automatic key and
+    // the real unresolved reconciliation. The first page freezes both before
+    // Fence runs.
     let first = fixture.query(&mut service, request(&fixture, before.revision - 2));
     let first_page = page(&first);
     let original_basis = field(&first, &["result", "value", "knowledge", "basis"]);
@@ -514,9 +527,9 @@ fn tail_and_fence_keep_independent_custody_and_original_cuts_without_refunding_u
     assert_eq!(first_rows.len(), 1);
     assert_eq!(
         first_rows[0].get("kind").and_then(Json::as_str),
-        Some("reconcile")
+        Some("authorize")
     );
-    assert_eq!(number(first_rows[0].get("attempt").unwrap()), uncertain);
+    assert_eq!(number(first_rows[0].get("attempt").unwrap()), reserved);
     assert_eq!(
         number(first_rows[0].get("revision").unwrap()),
         before.revision - 1
@@ -638,9 +651,9 @@ fn tail_and_fence_keep_independent_custody_and_original_cuts_without_refunding_u
     assert_eq!(rows.len(), 1);
     assert_eq!(
         rows[0].get("kind").and_then(Json::as_str),
-        Some("submit_request")
+        Some("reconcile")
     );
-    assert_eq!(number(rows[0].get("request").unwrap()), 8);
+    assert_eq!(number(rows[0].get("attempt").unwrap()), uncertain);
     assert_eq!((remaining(&service), fence_remaining(&service)), (1, 0));
 
     let fresh = fixture.query(&mut service, request(&fixture, before.revision));

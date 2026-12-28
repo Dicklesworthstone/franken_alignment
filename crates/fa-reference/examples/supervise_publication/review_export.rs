@@ -72,7 +72,7 @@ fn command_with_elapsed(
     let config = match selected.recipe {
         #[cfg(target_os = "linux")]
         Some(_) => Config::read_learned_recovery(selected.config)?,
-        _ => Config::read(selected.config)?,
+        _ => Config::read_rewinding(selected.config)?,
     };
     let wall = Duration::from_millis(config.timing.runtime_ms);
     let mut checkpoint = || {

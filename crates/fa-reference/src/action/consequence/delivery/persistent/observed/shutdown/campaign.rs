@@ -169,9 +169,13 @@ impl FileShutdownCampaign {
         // Bound retained comparison material BEFORE any native mutation. The
         // original encoder also enforces journal capacity and recovery reserves.
         let expected = match &event {
-            Some(event) => {
-                journal::encode_appended(&host.profile, host.store.identity(), &host.events, event)?
-            }
+            Some(event) => journal::encode_next(
+                &host.profile,
+                host.store.identity(),
+                &host.events,
+                event,
+                &host.image,
+            )?,
             None => journal::encode(&host.profile, host.store.identity(), &host.events)?,
         };
         self.check_head_size(index, expected.len())?;

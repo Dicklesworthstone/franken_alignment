@@ -742,7 +742,14 @@ impl DeliveryBroker {
     }
 
     pub fn reset(&mut self, request: ResetRequest) -> Result<ResetReceipt, Error> {
-        self.controller.reset(request)
+        self.put_back(request, true)
+    }
+    pub(crate) fn put_back(
+        &mut self,
+        request: ResetRequest,
+        incident: bool,
+    ) -> Result<ResetReceipt, Error> {
+        self.controller.put_back(request, incident)
     }
 }
 

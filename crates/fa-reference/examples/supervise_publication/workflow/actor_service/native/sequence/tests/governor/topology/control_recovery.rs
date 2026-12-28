@@ -603,7 +603,9 @@ fn recovered_native_rebind_yields_to_stop_or_source_loss_before_new_sampling() {
             after.work().checks,
             before.work().checks + 1 + u64::from(!stop_requested)
         );
-        assert!(!after.available());
+        // A Stop ends the work and leaves the source readable. Only the removed
+        // graph makes it unavailable.
+        assert_eq!(after.available(), stop_requested);
         assert_eq!(after.history_anchor().revision(), now.revision);
         assert_eq!(mediation::checkpoint(&root, 1), before);
         closed(
@@ -616,8 +618,10 @@ fn recovered_native_rebind_yields_to_stop_or_source_loss_before_new_sampling() {
     }
 }
 
+/// Creation and two messages spent four checks. A start needs one more, and the
+/// last one belongs to the release.
 #[test]
-fn recovered_native_source_opportunity_cannot_refill_the_original_lifetime_allowance() {
+fn a_recovered_start_without_a_check_for_the_release_is_refused_before_its_source() {
     let root = Root::new();
     let (config, reader, peers, suffix) = prefix(&root, 5);
     let before = mediation::checkpoint(&root, 1);
@@ -632,9 +636,55 @@ fn recovered_native_source_opportunity_cannot_refill_the_original_lifetime_allow
         Mode::AfterMessage(REQUESTS[1]),
         before.minimum().authority_epoch + 3,
     );
-    let exhausted = Arc::new(AtomicBool::new(false));
+    let mut output = Vec::new();
+    let error =
+        profile::command_with_clock(&args, None, || ElapsedTick(1001), &mut output).unwrap_err();
+    assert!(
+        error.contains("topology budget must cover initial admission and final publication"),
+        "{error}"
+    );
+    assert!(output.is_empty());
+    assert!(!root.0.join("operator.sock").exists());
+    let now = reader.publication();
+    assert_eq!(
+        (now.executions, now.payload, now.control.ledger.charged),
+        (old.executions, old.payload, old.control.ledger.charged)
+    );
+    assert_eq!(reader.progress(8).numerical.numerical, numerical);
+    reader.no_generation(9);
+    let after = mediation::checkpoint(&root, 2);
+    assert_eq!(after.work(), before.work());
+    assert_eq!(after.expected(), before.expected());
+    assert!(!after.available());
+    assert_eq!(mediation::checkpoint(&root, 1), before);
+    closed(
+        &suffix
+            .iter()
+            .map(|entry| entry.actor.clone())
+            .collect::<Vec<_>>(),
+        &peers,
+    );
+}
+
+#[test]
+fn recovered_native_source_opportunity_cannot_refill_the_original_lifetime_allowance() {
+    let root = Root::new();
+    let (config, reader, peers, suffix) = prefix(&root, 6);
+    let before = mediation::checkpoint(&root, 1);
+    assert_eq!(before.work().checks, 4);
+    let old = reader.publication();
+    let numerical = reader.progress(8).numerical.numerical;
+    let _ = recovered_settings(&root, &config, &suffix[0], &before, 4);
+    let args = command_arguments(
+        &root,
+        &config,
+        &suffix,
+        Mode::AfterMessage(REQUESTS[1]),
+        before.minimum().authority_epoch + 3,
+    );
+    let opened = Arc::new(AtomicBool::new(false));
     let finished = Arc::new(AtomicBool::new(false));
-    let (seen, done) = (Arc::clone(&exhausted), Arc::clone(&finished));
+    let (seen, done) = (Arc::clone(&opened), Arc::clone(&finished));
     let directory = root.0.clone();
     let scope = suffix[0].actor.scope;
     let peer = thread::spawn(move || {
@@ -642,11 +692,8 @@ fn recovered_native_source_opportunity_cannot_refill_the_original_lifetime_allow
         let mut socket = operator_tests::connect(&settings);
         let response = await_window(&mut socket, scope, FileTopologyAction::Refresh);
         let value = operator_known(&response, "topology-next");
-        assert_eq!(field(value, "can_apply").as_bool(), Some(false));
-        assert_eq!(
-            field(value, "block_reason").as_str(),
-            Some("source_budget_exhausted")
-        );
+        // One of six is left. A refilled allowance would not show five spent.
+        assert_eq!(field(value, "can_apply").as_bool(), Some(true));
         assert_eq!(number(basis(&response), "source_checks"), 5);
         assert_eq!(
             number(basis(&response), "source_read_bytes"),
@@ -665,18 +712,19 @@ fn recovered_native_source_opportunity_cannot_refill_the_original_lifetime_allow
         &args,
         None,
         || {
-            if stop.is_none() && exhausted.load(Ordering::Acquire) {
+            if stop.is_none() && opened.load(Ordering::Acquire) {
                 stop = Some(stopping_at(&peers, REQUESTS[2]));
             }
             ElapsedTick(1001)
         },
         &mut output,
     );
+    eprintln!("the service ended with {result:?}");
     finished.store(true, Ordering::Release);
     peer.join().unwrap();
     assert!(result.is_err(), "{result:?}");
     let receipt = stop
-        .expect("exhausted original allowance leaves independent Stop live")
+        .expect("the open window leaves the independent Stop live")
         .join()
         .unwrap();
     assert!(receipt.acknowledged() && receipt.drained());

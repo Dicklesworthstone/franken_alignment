@@ -193,6 +193,7 @@ fn expected(
                 identity: None,
                 campaigns: Some(governor.campaign_requirement()),
                 credential: None,
+                judges: Default::default(),
             },
             effective_policy: policy(),
             credential_epoch: None,
@@ -278,11 +279,28 @@ fn start_evaluator(
     (child, evaluator)
 }
 
+/// The two requests of this scene with a deadline on the real clock, which the
+/// live evaluator uses to date its labels.
+fn requests(config: &Config, deadline: u64) -> (String, String) {
+    let until = format!("\"deadline\":\"{deadline}\"");
+    let first = super::super::document(config, 7, 1, "6669727374");
+    let second = super::super::document(config, 8, 2, "7365636f6e64").replace(
+        "\"expected_policy_epoch\":\"0\"",
+        "\"expected_policy_epoch\":\"1\"",
+    );
+    assert!(first.contains("\"deadline\":\"100000\""));
+    (
+        first.replace("\"deadline\":\"100000\"", &until),
+        second.replace("\"deadline\":\"100000\"", &until),
+    )
+}
+
 fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
     let root = Directory::new();
     let config = mediated::governed_config(&root);
     evidence(&root, &config);
-    let publication = checked.then(|| checked::prepare(&root, &config));
+    let deadline = crate::workflow::clock().0 + 100_000;
+    let publication = checked.then(|| checked::prepare_until(&root, &config, deadline));
     let next_capture = publication.as_ref().map(|(_, bytes)| bytes.clone());
     let (mut actor, reviewer) = profiles(&root, &config);
     actor.connections = 1;
@@ -295,11 +313,7 @@ fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
     let mut live_evaluator = (!historical).then(|| start_evaluator(&root, &actor, 1));
     let settings = settings(joint);
     let output = root.0.join("created.anchor");
-    let first = super::super::document(&config, 7, 1, "6669727374");
-    let second = super::super::document(&config, 8, 2, "7365636f6e64").replace(
-        "\"expected_policy_epoch\":\"0\"",
-        "\"expected_policy_epoch\":\"1\"",
-    );
+    let (first, second) = requests(&config, deadline);
     let first_poll = poll(&config, 7);
     let second_poll = poll(&config, 8);
     let selected_scope = config.profile.delivery.scope;
@@ -345,7 +359,7 @@ fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
     let peer = std::thread::spawn(move || {
         let mut actor = connect(&actor_profile);
         wait(&operator_profile.socket);
-        let mut operator = UnixStream::connect(&operator_profile.socket).unwrap();
+        let mut operator = crate::test_directory::connect(&operator_profile.socket);
         assert!(executed(&finish(&mut actor, &first, &first_poll)));
         wait(&next_control);
         let before = FileOversight::read_publication(&store, &profile).unwrap();
@@ -365,7 +379,7 @@ fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
         let denied = raw_exchange(&mut actor, &command);
         assert_eq!(
             field(field(&denied, "envelope"), "reason_code").as_str(),
-            Some("DeniedByPolicy")
+            Some("CapabilityUnsupported")
         );
         assert_eq!(store_files(&store), saved);
         let promoted = raw_exchange(&mut operator, &command);
@@ -435,7 +449,7 @@ fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
             prechecks: None,
             inputs: &[],
         },
-        || ElapsedTick(1000),
+        crate::workflow::clock,
     );
     peer.join().unwrap();
     first_human.join().unwrap();
@@ -484,7 +498,9 @@ fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
             &saved,
         );
     } else if !checked && !joint && !reject {
-        recover(&root, &settings, &governor, &operator, &output, &saved);
+        recover(
+            &root, &settings, &governor, &operator, &output, &saved, deadline,
+        );
     }
 }
 
@@ -542,7 +558,7 @@ fn historical_labels(
                     prechecks: None,
                     inputs: &[],
                 },
-                || ElapsedTick(1001)
+                crate::workflow::clock
             )
             .is_err()
         );
@@ -575,7 +591,7 @@ fn historical_labels(
                 write_complete(&root.0.join("evaluate-7"), b"historical old-policy case");
                 write_complete(&root.0.join("evaluate-8"), b"historical new-policy case");
             }
-            ElapsedTick(1001)
+            crate::workflow::clock()
         },
     )
     .unwrap();
@@ -608,6 +624,7 @@ fn recover(
     operator: &operator::Settings,
     input: &Path,
     before: &FileNativeAndonSnapshot,
+    deadline: u64,
 ) {
     let mut config = configured(root);
     config.programs.clear();
@@ -640,7 +657,7 @@ fn recover(
                 prechecks: None,
                 inputs: &[],
             },
-            || ElapsedTick(1001),
+            crate::workflow::clock,
         )
         .is_err()
     );
@@ -650,11 +667,7 @@ fn recover(
         "mismatched recovery must not Fence"
     );
     assert!(!output.exists());
-    let first = super::super::document(&config, 7, 1, "6669727374");
-    let second = super::super::document(&config, 8, 2, "7365636f6e64").replace(
-        "\"expected_policy_epoch\":\"0\"",
-        "\"expected_policy_epoch\":\"1\"",
-    );
+    let (first, second) = requests(&config, deadline);
     let peer_actor = actor.clone();
     let peer = std::thread::spawn(move || {
         let mut socket = connect(&peer_actor);
@@ -677,7 +690,7 @@ fn recover(
             prechecks: None,
             inputs: &[],
         },
-        || ElapsedTick(1001),
+        crate::workflow::clock,
     )
     .unwrap();
     peer.join().unwrap();

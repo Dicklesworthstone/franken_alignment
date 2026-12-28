@@ -80,6 +80,7 @@ where
             identity: None,
             campaigns: None,
             credential: None,
+            judges: config.judges(),
         },
         effective_policy: config.profile.delivery.policy.clone(),
         credential_epoch: None,

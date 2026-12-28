@@ -35,10 +35,11 @@ fn pending(root: &Root, steps: u64, joint: bool) -> Pending {
         Some(governor.campaign_requirement()),
     )
     .unwrap();
-    host.refresh_file_source(host.revision(), &mut config.source, ElapsedTick(1000))
+    // Independent labels are dated with the real clock, so everything is.
+    let now = crate::workflow::clock();
+    host.refresh_file_source(host.revision(), &mut config.source, now)
         .unwrap();
-    host.observe_time(host.revision(), ElapsedTick(1000))
-        .unwrap();
+    host.observe_time(host.revision(), now).unwrap();
     let numerical = host.decoder_inspection().unwrap().numerical;
     let command = FileTextGenerationCommand::new(
         7,
@@ -70,6 +71,7 @@ fn pending(root: &Root, steps: u64, joint: bool) -> Pending {
             identity: None,
             campaigns: Some(governor.campaign_requirement()),
             credential: None,
+            judges: Default::default(),
         },
         effective_policy: config.profile.delivery.policy.clone(),
         credential_epoch: None,
@@ -215,7 +217,7 @@ fn continued(steps: u64, approve: bool) {
                 assert_eq!(now.numerical.numerical.sampled_draws, 2);
                 saw_original = true;
             }
-            ElapsedTick(1000)
+            crate::workflow::clock()
         },
         &mut output,
     );
@@ -315,7 +317,7 @@ fn both_explicit_recovery_floors_and_effective_policy_bind_before_the_original_f
             },
             Some(&pending.governor),
             Some(&pending.requirements),
-            || ElapsedTick(1000),
+            crate::workflow::clock,
             &mut output,
         );
         assert!(result.is_err(), "{defect}");

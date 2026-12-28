@@ -221,7 +221,7 @@ fn native_recovery_a_connection_without_a_stop_request_never_mutates_or_falls_th
     seed(&root, &mut config, &native, true, 1);
     let (_, peers) = profiles(&root, &config);
     let mut control = Control::new(&config, 91, Some(&peers)).unwrap();
-    let silent = UnixStream::connect(crate::workflow::control::socket_path(&peers, 91)).unwrap();
+    let silent = crate::test_directory::connect(crate::workflow::control::socket_path(&peers, 91));
     let selected = bootstrap::selection(&config, &native, None).unwrap();
     let total = replay_length(&config, &native);
     let canonical = std::fs::read(config.store.join("delivery.bin")).unwrap();

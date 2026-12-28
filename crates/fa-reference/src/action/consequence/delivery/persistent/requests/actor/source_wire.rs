@@ -63,6 +63,9 @@ pub struct FileActorPeerDrive {
 #[derive(Debug)]
 pub enum FileActorPeerDriveError {
     Journal(JournalError),
+    /// New work needed a current topology certificate and the original source
+    /// did not provide one. Nothing was admitted.
+    Topology(JournalError),
     Wire(WireError),
 }
 #[cfg(target_os = "linux")]

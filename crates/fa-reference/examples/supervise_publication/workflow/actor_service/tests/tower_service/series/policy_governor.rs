@@ -347,7 +347,7 @@ fn governed_pair(checked: bool) {
     let peer = std::thread::spawn(move || {
         let mut actor = connect(&actor_profile);
         wait(&operator_profile.socket);
-        let mut operator = UnixStream::connect(&operator_profile.socket).unwrap();
+        let mut operator = crate::test_directory::connect(&operator_profile.socket);
         operator_profile.supervisor.verify(&operator).unwrap();
         let unavailable = raw_exchange(&mut operator, &next(selected_scope));
         assert_eq!(
@@ -398,7 +398,7 @@ fn governed_pair(checked: bool) {
         let denied = raw_exchange(&mut actor, &command);
         assert_eq!(
             field(field(&denied, "envelope"), "reason_code").as_str(),
-            Some("DeniedByPolicy")
+            Some("CapabilityUnsupported")
         );
         assert_eq!(store_files(&store), saved);
         let promoted = raw_exchange(&mut operator, &command);

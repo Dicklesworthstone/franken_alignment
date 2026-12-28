@@ -36,8 +36,12 @@ impl Machine {
         } else {
             self.broker.propose(allocated, spec.clone(), snapshot)
         };
-        if let Some((attempt, action)) = self.requests.finish(prepared, result) {
-            self.actions.insert(attempt, action);
+        match self.requests.finish(prepared, result) {
+            Some((attempt, action)) => {
+                self.actions.insert(attempt, action);
+                self.remember_admitted(attempt)?;
+            }
+            None => self.remember_refused(request),
         }
         self.finish_consistency_request(request, allocated)?;
         Ok(Transition::Unit)

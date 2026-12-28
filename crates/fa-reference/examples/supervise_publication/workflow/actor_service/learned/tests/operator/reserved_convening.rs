@@ -10,7 +10,13 @@ use fa_reference::tower::ReadArguments;
 use std::sync::atomic::AtomicU64;
 
 pub(super) fn recipe_with_successors(root: &Root, verdict: &[u8], operations: usize) -> PathBuf {
-    let path = fixture::write(root, verdict);
+    // Only one judge holds: two would suspend the run, and a suspended run
+    // offers no successor review.
+    let path = if verdict == b"hold" {
+        fixture::write_judges(root, b"hold", b"allow")
+    } else {
+        fixture::write(root, verdict)
+    };
     let total = operations + 1;
     let original = fs::read_to_string(&path).unwrap();
     let prepared = original
@@ -352,11 +358,13 @@ fn learned_reserved_capacity_preserves_admission_and_respects_original_work_and_
             loaded.native = None;
         }
         let admission = selected.check(&config, &loaded, &profile, &peers, None);
-        let supported = !matches!(mode, "process" | "undeclared_native");
+        // Fixed process successors use the same grant. They have no reserved
+        // native capacity, so the native owner offers none of its own.
+        let supported = mode != "undeclared_native";
         assert_eq!(admission.is_ok(), supported, "mode={mode}: {admission:?}");
         if supported {
             let expected = match mode {
-                "unfunded" => 0,
+                "process" | "unfunded" => 0,
                 "rounds" => MAX_SIDECAR_REFINEMENT_ROUNDS - 1,
                 _ => 1,
             };
@@ -423,7 +431,16 @@ fn learned_reserved_capacity_never_refills_work_or_resamples_after_hold() {
         if let Some(observer) = observer {
             observer.join().unwrap();
         }
-        assert!(result.failure.is_none(), "{:?}", result.failure);
+        if result.failure.is_some() {
+            let config = configured(&root);
+            let loaded = recipe::load(&path, &config, false).unwrap();
+            let (host, _, _, _) = recovery::open_selected(&config, &loaded).unwrap();
+            panic!(
+                "{:?}; {}",
+                result.failure,
+                fixture::fullness(&host, &config)
+            );
+        }
         assert!(!matches!(
             peer.unwrap().join().unwrap().result,
             Ok(Knowledge::Known {
@@ -547,12 +564,7 @@ fn held_learned_wait_preserves_fresh_source_stop_and_deadline_boundaries() {
             Some(&selected),
             || {
                 if peer.is_none() && profile.socket.exists() {
-                    peer = Some(actor(
-                        profile.clone(),
-                        LearnedTextRelease::Message,
-                        ElapsedTick(50_000),
-                        Behavior::Observe,
-                    ));
+                    peer = Some(actor_or_closed(profile.clone(), ElapsedTick(50_000)));
                 }
                 ElapsedTick(time.load(Ordering::SeqCst))
             },
@@ -565,12 +577,15 @@ fn held_learned_wait_preserves_fresh_source_stop_and_deadline_boundaries() {
             "mode={mode}: {:?}",
             result.failure
         );
+        let response = peer.unwrap().join().unwrap();
+        // Only the original deadline leaves the actor without a final answer.
+        assert!(mode == "deadline" || response.is_some(), "mode={mode}");
         assert!(!matches!(
-            peer.unwrap().join().unwrap().result,
-            Ok(Knowledge::Known {
+            response.map(|response| response.result),
+            Some(Ok(Knowledge::Known {
                 value: ActorOutcome::Executed,
                 ..
-            })
+            }))
         ));
         assert!(
             FileOversight::read_review_replay_with_learned_generation(

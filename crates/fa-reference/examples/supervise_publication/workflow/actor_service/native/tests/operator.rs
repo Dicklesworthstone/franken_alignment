@@ -127,7 +127,7 @@ fn connect(settings: &Settings) -> UnixStream {
         );
         pause(1);
     }
-    let socket = UnixStream::connect(&settings.socket).unwrap();
+    let socket = crate::test_directory::connect(&settings.socket);
     settings.supervisor.verify(&socket).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(20)))
@@ -882,6 +882,23 @@ fn recorded_native_operator_observes_receipts_without_source_helpers_or_implicit
     }
 }
 
+/// The bytes of a store with its own path blanked. Two stores in two folders
+/// differ there; everything else in them can be compared byte by byte.
+fn without_own_path(store: &std::path::Path) -> Vec<u8> {
+    let mut bytes = std::fs::read(store.join("delivery.bin")).unwrap();
+    let path = store.as_os_str().as_encoded_bytes();
+    let found: Vec<usize> = bytes
+        .windows(path.len())
+        .enumerate()
+        .filter_map(|(start, window)| (window == path).then_some(start))
+        .collect();
+    assert!(!found.is_empty(), "the store does not name its own path");
+    for start in found {
+        bytes[start..start + path.len()].fill(b'_');
+    }
+    bytes
+}
+
 #[test]
 fn native_reference_output_failure_stops_once_without_repeating_cleanup_during_operator_grace() {
     let mut outcomes = Vec::new();
@@ -930,10 +947,7 @@ fn native_reference_output_failure_stops_once_without_repeating_cleanup_during_o
         assert_eq!(after.publication.control.ledger.reserved, 0);
         assert!(after.publication.payload.is_empty());
         assert!(!selection.settings.socket.exists());
-        outcomes.push((
-            after.publication,
-            std::fs::read(store.join("delivery.bin")).unwrap(),
-        ));
+        outcomes.push((after.publication, without_own_path(&store)));
     }
     assert_eq!(
         outcomes[0], outcomes[1],

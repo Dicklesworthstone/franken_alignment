@@ -120,7 +120,9 @@ fn learned_operator_fence_cancels_original_work_without_source_reads_or_new_gene
         (original.executions, original.control.ledger.charged),
         (0, 0)
     );
-    assert!(original.control.ledger.reserved > 0);
+    // Units are reserved only with both keys. The judges' key alone holds none.
+    assert_eq!(original.control.ledger.reserved, 0);
+    assert_eq!(original.control.ledger.stages[&1], ActionState::Reviewing);
     let numerical = driver
         .supervisor()
         .host()

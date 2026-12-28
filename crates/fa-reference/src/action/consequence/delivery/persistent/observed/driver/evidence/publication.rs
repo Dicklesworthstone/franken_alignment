@@ -124,6 +124,17 @@ pub(in super::super) struct PublicationProvider<'a, P> {
     pub(in super::super) reads: &'a mut Vec<Result<FileCaptureIdentity, FileCaptureError>>,
 }
 impl<P: EvidenceProvider> EvidenceProvider for PublicationProvider<'_, P> {
+    // The witness file decides nothing while helpers think. It is read again with
+    // the next reply, and for every key and the publication itself.
+    fn unchanged(
+        &mut self,
+        host: &mut FileOversight,
+        action: &FrozenAction,
+        now: ElapsedTick,
+    ) -> bool {
+        self.inner.unchanged(host, action, now)
+    }
+
     fn capture<F>(
         &mut self,
         host: &mut FileOversight,

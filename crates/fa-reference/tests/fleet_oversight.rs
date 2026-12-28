@@ -115,13 +115,13 @@ fn pending_disclosure_survives_fence_and_monitor_outage_until_its_real_receipt()
         .unwrap();
     match &fleet.report(10).unwrap().domains[&1].deliveries {
         FleetDeliveryKnowledge::Observed {
-            post_issue,
+            lease_admitted,
             unresolved,
             post_issue_admissions_complete,
             ..
         } => {
             assert!(*post_issue_admissions_complete);
-            assert_eq!(post_issue.len(), 1);
+            assert_eq!(lease_admitted.len(), 1);
             assert_eq!(unresolved.len(), 1);
             assert_eq!(unresolved[0].state, ActionState::Unknown);
         }
@@ -318,11 +318,11 @@ fn activation_outage_cannot_block_fencing_or_settlement_of_prior_disclosure() {
         .unwrap();
     match &fleet.report(10).unwrap().domains[&1].deliveries {
         FleetDeliveryKnowledge::Observed {
-            post_issue,
+            lease_admitted,
             unresolved,
             ..
         } => {
-            assert!(post_issue.is_empty());
+            assert!(lease_admitted.is_empty());
             assert!(unresolved.is_empty());
         }
         _ => panic!("observed settlement"),

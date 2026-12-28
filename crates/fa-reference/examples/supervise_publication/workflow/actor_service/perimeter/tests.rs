@@ -1,0 +1,427 @@
+//! A whole deployment on this disk. The actor is an account that does not exist
+//! here; the answers come from the owners and bits of the real files.
+use super::*;
+use fa_reference::action::consequence::oversight::actor_peer::PeerCredentials;
+use fa_reference::strict_json::{self, Json, Limits};
+use std::fs::{self, DirBuilder, Permissions};
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT: AtomicU64 = AtomicU64::new(0);
+
+struct Deployment {
+    root: PathBuf,
+    /// The account of this test, which owns every file, as the service.
+    service: PeerCredentials,
+}
+
+impl Drop for Deployment {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+    }
+}
+
+impl Deployment {
+    fn new() -> Self {
+        let root = crate::test_directory::create(format!(
+            "fa-perimeter-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let (socket, _) = UnixStream::pair().unwrap();
+        let place = Self {
+            root,
+            service: PeerCredentials::observe(&socket).unwrap(),
+        };
+        // Everybody may enter; each part protects itself.
+        place.mode("", 0o755);
+        for (name, mode) in [
+            ("service", 0o755),
+            ("judges", 0o755),
+            ("actors", 0o750),
+            ("reviewers", 0o750),
+            ("runner", 0o755),
+            ("runner/state", 0o700),
+            ("runner/returns", 0o755),
+            ("runner/work", 0o700),
+        ] {
+            DirBuilder::new()
+                .mode(mode)
+                .create(place.root.join(name))
+                .unwrap();
+        }
+        let config = include_str!("../../../../../fixtures/supervised_publication.json")
+            .replace("/operator/publication-store", &place.at("service/store"))
+            .replace(
+                "/operator/evidence.json",
+                &place.at("service/evidence.json"),
+            )
+            .replace("/operator/helpers/alpha", "/bin/cat")
+            .replace("/operator/helpers/beta", "/bin/cat")
+            .replace("/operator/helpers", &place.at("judges"))
+            .replace(
+                "\"arguments\": []",
+                &format!(
+                    "\"arguments\": [\"-u\", \"{}\"]",
+                    place.at("judges/rules.txt")
+                ),
+            );
+        assert!(!config.contains("/operator/"));
+        place.write("service/config.json", &config, 0o600);
+        place.write("service/evidence.json", "{}", 0o600);
+        place.write("judges/rules.txt", "judge", 0o644);
+        place.write(
+            "runner.json",
+            &format!(
+                r#"{{"schema":"fa.command-runner/1","state":"{}","returns":"{}","executor":{{"executable":"/bin/sh","directory":"{}","arguments":["-s"],"environment":{{}}}},"cleanup":null,"surroundings":null,"commands":3,"lifetime_ms":60000,"command_ms":1000,"output_bytes":1024,"poll_ms":10}}"#,
+                place.at("runner/state"),
+                place.at("runner/returns"),
+                place.at("runner/work"),
+            ),
+            0o644,
+        );
+        place.accounts(place.stranger(1), place.stranger(2));
+        place
+    }
+
+    /// A user and group that own nothing here.
+    fn stranger(&self, offset: u32) -> (u32, u32) {
+        (self.service.uid() + offset, self.service.gid() + offset)
+    }
+
+    fn at(&self, name: &str) -> String {
+        self.root.join(name).to_str().unwrap().to_owned()
+    }
+
+    fn mode(&self, name: &str, mode: u32) {
+        fs::set_permissions(self.root.join(name), Permissions::from_mode(mode)).unwrap();
+    }
+
+    fn write(&self, name: &str, text: &str, mode: u32) {
+        fs::write(self.root.join(name), text).unwrap();
+        self.mode(name, mode);
+    }
+
+    fn accounts(&self, actor: (u32, u32), reviewer: (u32, u32)) {
+        let config = Config::read(Path::new(&self.at("service/config.json"))).unwrap();
+        let of = config.profile.delivery.scope;
+        let scope = format!(
+            r#"{{"tenant":{},"principal":{},"run":{},"branch":{},"authority":{}}}"#,
+            of.tenant, of.principal, of.run, of.branch, of.authority
+        );
+        let user = |(uid, gid): (u32, u32)| format!(r#"{{"uid":{uid},"gid":{gid},"pid":null}}"#);
+        let service = user((self.service.uid(), self.service.gid()));
+        self.write(
+            "actor.json",
+            &format!(
+                r#"{{"schema":"fa.actor-service/1","clock":"unix_milliseconds","request":7,"scope":{scope},"socket":"{}","supervisor":{service},"actor":{},"candidate_limit":8,"connection_limit":4,"exchange_limit":64,"runtime_ms":15000,"poll_ms":1,"reply_ms":200}}"#,
+                self.at("actors/actor.sock"),
+                user(actor),
+            ),
+            0o644,
+        );
+        self.write(
+            "reviewer.json",
+            &format!(
+                r#"{{"version":1,"clock":"unix_milliseconds","scope":{scope},"reviewer_id":{},"socket_directory":"{}","supervisor":{service},"reviewer":{},"candidate_limit":8,"runtime_ms":15000,"poll_ms":1}}"#,
+                config.profile.human.reviewer_id,
+                self.at("reviewers"),
+                user(reviewer),
+            ),
+            0o644,
+        );
+    }
+
+    fn args(&self, options: &[&str]) -> Vec<String> {
+        ["service/config.json", "actor.json", "reviewer.json"]
+            .map(|name| self.at(name))
+            .into_iter()
+            .chain(["--runner".to_owned(), self.at("runner.json")])
+            .chain(options.iter().map(|&option| option.to_owned()))
+            .collect()
+    }
+
+    /// `/bin/sh` stands for the service's own program, which belongs to the system.
+    fn ask(&self, options: &[&str]) -> Result<Report, String> {
+        let args = self.args(options);
+        survey(&Disk, &Request::read(&args)?, Path::new("/bin/sh"))
+    }
+}
+
+fn loose(report: &Report) -> Vec<(&'static str, &'static str, State)> {
+    let mut found: Vec<_> = report
+        .findings
+        .iter()
+        .filter(|finding| finding.state != State::Closed)
+        .map(|finding| (finding.route, finding.question, finding.state))
+        .collect();
+    found.dedup();
+    found
+}
+
+fn parse(text: &str) -> Json {
+    strict_json::parse(
+        text.as_bytes(),
+        Limits {
+            max_bytes: 1 << 20,
+            max_depth: 12,
+            max_items: 4096,
+            max_string_bytes: 4096,
+        },
+    )
+    .unwrap()
+}
+
+/// The mediation that the report's inventory states for each route.
+fn mediations(report: &Report) -> Vec<(String, String)> {
+    let document = parse(&report.text);
+    let inventory = &document.as_object().unwrap()["inventory"];
+    let family = &inventory.as_object().unwrap()["families"]
+        .as_array()
+        .unwrap()[0];
+    family.as_object().unwrap()["routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|route| {
+            let route = route.as_object().unwrap();
+            let text = |name: &str| route[name].as_str().unwrap().to_owned();
+            (text("route"), text("mediation"))
+        })
+        .collect()
+}
+
+#[test]
+fn a_separate_account_is_held_and_every_route_is_called_brokered() {
+    let place = Deployment::new();
+    for started in [false, true] {
+        if started {
+            DirBuilder::new()
+                .mode(0o700)
+                .create(place.root.join("service/store"))
+                .unwrap();
+            place.write("service/store/delivery.bin", "record", 0o600);
+        }
+        let report = place.ask(&["--groups", "none"]).unwrap();
+        assert!(loose(&report).is_empty(), "{:?}", loose(&report));
+        report.verdict().unwrap();
+        let routes = mediations(&report);
+        assert_eq!(routes.len(), ROUTES.len());
+        assert!(
+            routes
+                .iter()
+                .all(|(_, mediation)| mediation == "brokered_effects")
+        );
+        let document = parse(&report.text);
+        let fields = document.as_object().unwrap();
+        assert_eq!(fields["result"].as_str(), Some("closed"));
+        assert_eq!(
+            fields["checks"].as_array().unwrap().len(),
+            report.findings.len()
+        );
+    }
+}
+
+#[test]
+fn each_loosened_protection_is_found_and_named_and_undone_again() {
+    let place = Deployment::new();
+    DirBuilder::new()
+        .mode(0o700)
+        .create(place.root.join("service/store"))
+        .unwrap();
+    place.write("service/store/delivery.bin", "record", 0o600);
+    let judge = [(JUDGES, "change", State::Open)];
+    for (name, normal, loosened, found) in [
+        (
+            "service/evidence.json",
+            0o600,
+            0o602,
+            &[(EVIDENCE, "change", State::Open)][..],
+        ),
+        ("judges/rules.txt", 0o644, 0o646, &judge[..]),
+        ("judges", 0o755, 0o757, &judge[..]),
+        (
+            "service/store",
+            0o700,
+            0o701,
+            &[(SECRETS, "read", State::Open)][..],
+        ),
+        (
+            "service/config.json",
+            0o600,
+            0o604,
+            &[(SECRETS, "read", State::Open)][..],
+        ),
+        (
+            "reviewer.json",
+            0o644,
+            0o646,
+            &[(SETTINGS, "change", State::Open)][..],
+        ),
+        (
+            "runner.json",
+            0o644,
+            0o646,
+            &[(SETTINGS, "change", State::Open)][..],
+        ),
+        (
+            "runner/returns",
+            0o755,
+            0o757,
+            &[(COMMANDS, "change", State::Open)][..],
+        ),
+        (
+            "runner/state",
+            0o700,
+            0o701,
+            &[(SECRETS, "read", State::Open)][..],
+        ),
+    ] {
+        place.mode(name, loosened);
+        let report = place.ask(&["--groups", "none"]).unwrap();
+        assert_eq!(loose(&report), found, "{name}");
+        let refusal = report.verdict().unwrap_err();
+        assert!(refusal.contains(&place.at(name)), "{name}: {refusal}");
+        let route = found[0].0;
+        for (name, mediation) in mediations(&report) {
+            let expected = if name == route {
+                "cooperative_gate"
+            } else {
+                "brokered_effects"
+            };
+            assert_eq!(mediation, expected, "{name} after {route}");
+        }
+        place.mode(name, normal);
+        place.ask(&["--groups", "none"]).unwrap().verdict().unwrap();
+    }
+    // A loose file inside a private folder is out of reach, and one step up it is not.
+    place.mode("service/store/delivery.bin", 0o666);
+    let report = place.ask(&["--groups", "none"]).unwrap();
+    assert!(loose(&report).is_empty(), "{:?}", loose(&report));
+    place.mode("service/store", 0o711);
+    let report = place.ask(&["--groups", "none"]).unwrap();
+    assert_eq!(
+        loose(&report),
+        [
+            (PUBLICATION, "change", State::Open),
+            (SECRETS, "read", State::Open)
+        ]
+    );
+}
+
+#[test]
+fn the_account_of_the_service_or_of_the_reviewer_is_never_held() {
+    let place = Deployment::new();
+    let service = (place.service.uid(), place.service.gid());
+    place.accounts(place.stranger(1), place.stranger(1));
+    let report = place.ask(&["--groups", "none"]).unwrap();
+    assert_eq!(loose(&report), [(APPROVAL, "same_user", State::Open)]);
+    assert!(report.verdict().unwrap_err().contains("the reviewer"));
+
+    place.accounts(service, place.stranger(2));
+    let report = place.ask(&["--groups", "none"]).unwrap();
+    let found = loose(&report);
+    assert_eq!(found[0], (SERVICE, "same_user", State::Open));
+    for route in [PUBLICATION, EVIDENCE, JUDGES, SETTINGS, COMMANDS, SECRETS] {
+        assert!(found.iter().any(|(name, ..)| *name == route), "{route}");
+    }
+    assert!(report.verdict().unwrap_err().contains("the service"));
+
+    // The same through the program's own entry, with the report on its output.
+    let mut output = Vec::new();
+    let mut args = place.args(&["--groups", "none"]);
+    args.insert(0, "perimeter".into());
+    let refusal = crate::command_with_output(args, &mut output).unwrap_err();
+    assert!(refusal.contains("does not hold the actor"), "{refusal}");
+    let document = parse(std::str::from_utf8(&output).unwrap());
+    assert_eq!(
+        document.as_object().unwrap()["result"].as_str(),
+        Some("open")
+    );
+}
+
+#[test]
+fn a_group_that_nobody_named_leaves_the_answer_open_to_doubt() {
+    let place = Deployment::new();
+    place.mode("service/evidence.json", 0o660);
+    let shared = place.service.gid().to_string();
+    let report = place.ask(&[]).unwrap();
+    assert!(loose(&report).contains(&(EVIDENCE, "change", State::Unknown)));
+    let refusal = report.verdict().unwrap_err();
+    assert!(refusal.contains("--groups"), "{refusal}");
+    place.ask(&["--groups", "none"]).unwrap().verdict().unwrap();
+    let member = place.ask(&["--groups", &shared]).unwrap();
+    assert!(loose(&member).contains(&(EVIDENCE, "change", State::Open)));
+    assert!(member.verdict().is_err());
+}
+
+#[test]
+fn further_files_are_protected_on_request_and_must_be_there() {
+    let place = Deployment::new();
+    place.write("weights", "w", 0o646);
+    let weights = place.at("weights");
+    let options = ["--groups", "none", "--protect", &weights];
+    let report = place.ask(&options).unwrap();
+    assert_eq!(loose(&report), [(SETTINGS, "change", State::Open)]);
+    place.mode("weights", 0o644);
+    place.ask(&options).unwrap().verdict().unwrap();
+    fs::remove_file(&weights).unwrap();
+    let missing = place.ask(&options).err().unwrap();
+    assert!(missing.contains(&weights), "{missing}");
+}
+
+#[test]
+fn a_file_that_a_judge_will_read_may_be_new_but_not_the_actors() {
+    let place = Deployment::new();
+    fs::remove_file(place.root.join("judges/rules.txt")).unwrap();
+    fs::remove_file(place.root.join("service/evidence.json")).unwrap();
+    place.ask(&["--groups", "none"]).unwrap().verdict().unwrap();
+    place.mode("judges", 0o757);
+    let report = place.ask(&["--groups", "none"]).unwrap();
+    assert_eq!(loose(&report), [(JUDGES, "change", State::Open)]);
+}
+
+#[test]
+fn unclear_requests_are_refused_before_any_file_is_read() {
+    let words = |text: &str| -> Vec<String> { text.split(' ').map(str::to_owned).collect() };
+    for text in [
+        "/c /a",
+        "/c /a --groups none",
+        "/c /a /r --groups",
+        "/c /a /r --groups none --groups none",
+        "/c /a /r --groups 1,x",
+        "/c /a /r --groups -1",
+        "/c /a /r --runner /x --runner /y",
+        "/c /a /r --protect --runner",
+        "/c /a /r --unknown /x",
+        "/c /a /r /x",
+    ] {
+        assert!(Request::read(&words(text)).is_err(), "{text}");
+    }
+    let args = words("/c /a /r --protect /x --groups 7,8,7 --protect /y --runner /z");
+    let request = Request::read(&args).unwrap();
+    assert_eq!(request.groups, Some(BTreeSet::from([7, 8])));
+    assert_eq!(request.runner, Some(Path::new("/z")));
+    assert_eq!(request.protect, [Path::new("/x"), Path::new("/y")]);
+}
+
+#[test]
+fn a_service_warns_about_an_actor_on_its_own_account_and_not_about_another() {
+    let place = Deployment::new();
+    let read = || {
+        (
+            Config::read(Path::new(&place.at("service/config.json"))).unwrap(),
+            Profile::read(Path::new(&place.at("actor.json"))).unwrap(),
+        )
+    };
+    let (config, actor) = read();
+    assert_eq!(plain_way_round(&Disk, &config, &actor), None);
+    place.accounts(
+        (place.service.uid(), place.service.gid()),
+        place.stranger(2),
+    );
+    let (config, actor) = read();
+    let found = plain_way_round(&Disk, &config, &actor).unwrap();
+    assert_eq!((found.route, found.question), (SERVICE, "same_user"));
+}

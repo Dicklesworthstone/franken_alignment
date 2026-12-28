@@ -180,6 +180,26 @@ fn start(
     host.clear_learned_replay_cache();
     (host, original, config, owned_predictor)
 }
+fn reopen(
+    root: &Directory,
+    config: &FileLearnedConfig,
+    owned_predictor: Option<&FileLearnedConsistencyConfig>,
+) -> FileOversight {
+    if let Some(predictor) = owned_predictor {
+        FileOversight::open_with_owned_learned_consistency(
+            root.store(),
+            profile(),
+            config,
+            predictor,
+        )
+        .unwrap()
+        .0
+    } else {
+        FileOversight::open_with_learned_generation(root.store(), profile(), config)
+            .unwrap()
+            .0
+    }
+}
 fn disk(host: &FileOversight) -> Vec<u8> {
     host.store.read(host.profile.delivery.limits.bytes).unwrap()
 }
@@ -409,7 +429,7 @@ fn expiry_between_quanta_cannot_start_or_complete_an_original_sample() {
         for acknowledged_intent in [false, true] {
             for expired in [false, true] {
                 let root = Directory::new();
-                let (mut host, original, _, _) = start(&root, owned, false);
+                let (mut host, original, config, owned_predictor) = start(&root, owned, false);
                 let mut run = original.cooperative();
                 if acknowledged_intent {
                     intent(&mut run, &mut host);
@@ -420,14 +440,24 @@ fn expiry_between_quanta_cannot_start_or_complete_an_original_sample() {
                 host.observe_time(host.revision(), ElapsedTick(if expired { 11 } else { 10 }))
                     .unwrap();
                 let bytes = disk(&host);
+                let evidence = host.action_consistency_snapshot().unwrap();
                 if expired {
-                    assert!(run.poll(&mut host, 1).is_err());
+                    // However often it is tried, a refusal changes nothing.
+                    for _ in 0..2 {
+                        assert_eq!(run.poll(&mut host, 1).err(), Some(Error::Stale.into()));
+                    }
                     assert_eq!(disk(&host), bytes);
                     assert_eq!(
                         host.learned_generation_inspection().unwrap().numerical,
                         prior
                     );
-                    assert!(host.action_consistency_snapshot().unwrap().coverage_lost);
+                    assert_eq!(host.action_consistency_snapshot().unwrap(), evidence);
+                    // Opened again, the unanswered forecast is lost coverage.
+                    drop(host);
+                    host = reopen(&root, &config, owned_predictor.as_ref());
+                    let reopened = host.action_consistency_snapshot().unwrap();
+                    assert!(reopened.coverage_lost);
+                    assert_eq!(reopened.pending_attempt, evidence.pending_attempt);
                 } else {
                     assert!(complete(&mut run, &mut host, 1).unwrap().sample().is_some());
                 }
@@ -563,19 +593,7 @@ fn both_finalizers_preserve_unknown_storage_outcomes_and_never_cold_retry() {
                     Some(JournalError::Unavailable)
                 );
                 drop(host);
-                let (mut recovered, _) = if let Some(predictor) = &owned_predictor {
-                    let (host, reviewer, _) = FileOversight::open_with_owned_learned_consistency(
-                        root.store(),
-                        profile(),
-                        &config,
-                        predictor,
-                    )
-                    .unwrap();
-                    (host, reviewer)
-                } else {
-                    FileOversight::open_with_learned_generation(root.store(), profile(), &config)
-                        .unwrap()
-                };
+                let mut recovered = reopen(&root, &config, owned_predictor.as_ref());
                 assert!(
                     recovered
                         .action_consistency_snapshot()

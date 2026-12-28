@@ -210,7 +210,7 @@ impl Service {
         driver
             .prepare_file_intake(&mut config.source, &mut *time)
             .result
-            .map_err(debug)?;
+            .map_err(|error| format!("precheck source reading failed: {error:?}"))?;
         let now = time();
         deadline.check(now)?;
         if now < start || now >= requested_end || started.elapsed() >= wall {
@@ -233,10 +233,12 @@ impl Service {
             }
             let lease = host
                 .capture_file_policy_state()
-                .map_err(debug)?
+                .map_err(|error| format!("precheck source state is unavailable: {error:?}"))?
                 .lease()
                 .ok_or("precheck requires the original timed source observation")?;
-            lease.validate_at(now).map_err(debug)?;
+            lease
+                .validate_at(now)
+                .map_err(|error| format!("precheck source lease: {error:?}"))?;
             (host.revision(), lease)
         };
         // One owner-bound cache and one native grant for the selected lifetime.
@@ -272,7 +274,7 @@ impl Service {
                     actor.request,
                     intent,
                 )
-                .map_err(debug)?;
+                .map_err(|error| format!("precheck of the generated release: {error:?}"))?;
             (
                 FilePrecheckWire::new(port.clone(), settings.exchange_limit).map_err(debug)?,
                 disclosure,
@@ -331,8 +333,7 @@ impl Service {
             return Err("precheck bootstrap expired before listener creation".into());
         }
         lease.validate_at(before_bind).map_err(debug)?;
-        let socket = BoundSocket::bind(&settings.socket, None)?;
-        settings.socket_profile(actor).secure_socket()?;
+        let socket = settings.socket_profile(actor).bind()?;
         let mut service = Self {
             active: Some(Active {
                 socket,

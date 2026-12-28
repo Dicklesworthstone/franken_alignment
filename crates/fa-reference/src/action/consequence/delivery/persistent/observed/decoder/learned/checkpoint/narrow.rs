@@ -102,11 +102,12 @@ impl FileOversight {
             .learned_stream_narrow_retry(request)?
             .ok_or(Error::Incomplete)?
             .0;
-        let bytes = journal::encode_appended(
+        let bytes = journal::encode_next(
             &self.profile,
             self.store.identity(),
             &self.events,
             &narrowed,
+            &self.image,
         )?;
         self.persist_candidate(narrowed, bytes, candidate, Transition::Unit)?;
         Ok(receipt)

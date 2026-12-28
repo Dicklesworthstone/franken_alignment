@@ -91,12 +91,17 @@ fn profile_bytes(floor: FileRecoveryFloor, anchor: &Path, output: Option<&Path>)
     .into_bytes()
 }
 fn setup(root: &Root) -> Case {
+    setup_with(root, "")
+}
+/// `setting` is one more setting of the configuration, with its comma.
+fn setup_with(root: &Root, setting: &str) -> Case {
     let template = TEMPLATE
         .replace("/operator", root.0.to_str().unwrap())
-        .replacen("\"maximum\": 512", "\"maximum\": 4", 1);
+        .replacen("\"maximum\": 512", "\"maximum\": 4", 1)
+        .replacen('{', &format!("{{{setting}"), 1);
     let config_file = root.0.join("config.json");
     fs::write(&config_file, template).unwrap();
-    let mut config = Config::read(&config_file).unwrap();
+    let mut config = Config::read_rewinding(&config_file).unwrap();
     let data = EvidenceSnapshot::new(
         EvidenceIdentity {
             source: 51,
@@ -117,6 +122,9 @@ fn setup(root: &Root) -> Case {
         .unwrap();
     host.enable_file_source(host.revision(), config.source_policy)
         .unwrap();
+    if let Some(rule) = config.judges_remember {
+        host.enable_judge_memory(host.revision(), rule).unwrap();
+    }
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     host.refresh_file_source(host.revision(), &mut config.source, ElapsedTick(1))
         .unwrap();
@@ -298,6 +306,29 @@ fn actual_command_explains_original_denial_and_payload_repair_without_live_asset
     assert_eq!(case.config.source.status().read_attempts, reads);
     // The actual top-level dispatcher selects this same read-only implementation.
     crate::command(args(&case, 901, None)).unwrap();
+    assert_eq!(files(&case), before);
+}
+
+/// The command takes the judges' rule from the configuration and demands it of
+/// the store.
+#[test]
+fn a_store_whose_judges_remember_is_explained_only_with_the_same_choice() {
+    let root = Root::new();
+    let flagged = r#""judges_remember": "flagged","#;
+    let case = setup_with(&root, flagged);
+    let before = files(&case);
+    let json = output(&run(&case, 901, None));
+    assert_eq!(text(&json, "next_requirement"), "exact_policy_violation");
+    let config = fs::read_to_string(&case.config_file).unwrap();
+    for other in ["", r#""judges_remember": "all","#] {
+        fs::write(&case.config_file, config.replacen(flagged, other, 1)).unwrap();
+        let mut out = Vec::new();
+        let refused =
+            command_with_elapsed(&args(&case, 901, None), &mut || Duration::ZERO, &mut out);
+        assert!(refused.is_err(), "{other}");
+        assert!(out.is_empty());
+    }
+    fs::write(&case.config_file, config).unwrap();
     assert_eq!(files(&case), before);
 }
 

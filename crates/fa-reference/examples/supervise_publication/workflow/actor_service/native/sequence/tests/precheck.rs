@@ -53,7 +53,7 @@ fn query(
 ) -> PrecheckWireResponse {
     let epoch = proposal.expected_policy_epoch;
     let mut client = PrecheckPeerClient::connect(
-        UnixStream::connect(socket).unwrap(),
+        crate::test_directory::connect(socket),
         actor.supervisor,
         PrecheckRequest {
             query: label,
@@ -601,7 +601,7 @@ impl Write for PartialQueryOutput {
         let socket = self.socket.clone();
         let reviewer = self.reviewer.clone();
         self.stop = Some(thread::spawn(move || {
-            let mut partial = UnixStream::connect(socket).unwrap();
+            let mut partial = crate::test_directory::connect(socket);
             partial.write_all(b"{").unwrap();
             let receipt = stopping(reviewer).join().unwrap();
             drop(partial);

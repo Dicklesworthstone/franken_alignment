@@ -161,8 +161,13 @@ impl FileOversight {
         if self.events.len() >= self.profile.delivery.limits.events {
             return Err(Error::Limit.into());
         }
-        let bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
+        let bytes = journal::encode_next(
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &event,
+            &self.image,
+        )?;
         let (mut candidate, retain_replay) = self.replay_control_candidate()?;
         let result = candidate.apply(&event)?;
         match self.persist_control_candidate(event, bytes, candidate, result, retain_replay)? {

@@ -131,6 +131,7 @@ pub(super) fn class(event: &Event) -> Class {
 /// Shared by both canonical encoders. Decoder canonicalization runs this same
 /// PREFIX check, so an imported history cannot use a recovery tail for new work.
 /// The accounting includes bootstrap, record framing and every earlier event.
+#[derive(Clone, Copy)]
 pub(super) struct Admission {
     limits: JournalLimits,
     reserve: Option<RecoveryReserve>,

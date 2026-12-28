@@ -101,6 +101,20 @@ fn remaining(service: &Service) -> (usize, usize) {
     (grant.remaining_queries(), grant.remaining_operations())
 }
 
+/// Submit one request and take its automatic key, so that its units are held.
+fn reserved(fixture: &mut Fixture, request: u64, round: u64) -> u64 {
+    fixture.submit(request);
+    let mut host = fixture.driver.supervisor_mut().host_mut().unwrap();
+    let FileRequestDisposition::Admitted { attempt, .. } =
+        host.request_status(request).unwrap().disposition
+    else {
+        panic!("request {request} was not admitted");
+    };
+    let action = host.request_action(request).unwrap().clone();
+    native::reserve_existing(&mut host, attempt, round, &action);
+    attempt
+}
+
 fn attempt(fixture: &Fixture, request: u64) -> u64 {
     match fixture
         .driver
@@ -202,12 +216,11 @@ fn authenticated_cancellation_leaves_other_requests_active_and_retries_across_pr
         .as_mut()
         .unwrap()
         .numerical_replay_events = Some(1);
-    fixture.submit(7);
-    fixture.submit(8);
+    let cancelled = reserved(&mut fixture, 7, 107);
+    let unrelated = reserved(&mut fixture, 8, 108);
     fixture.snapshot();
-    let cancelled = attempt(&fixture, 7);
-    let unrelated = attempt(&fixture, 8);
     let before = fixture.driver.supervisor().host().unwrap().inspect();
+    assert_eq!(before.control.ledger.reserved, 16);
     let files = fixture.files();
     let mut service = fixture.start();
     let plan = fixture.query(&mut service, next(&fixture, 901));

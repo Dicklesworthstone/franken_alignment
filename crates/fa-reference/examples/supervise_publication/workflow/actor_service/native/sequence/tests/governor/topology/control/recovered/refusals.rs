@@ -44,7 +44,7 @@ fn recovered_topology_requires_exact_draws_and_latest_message_before_source_bind
         fs::remove_file(root.0.join("graph-2.json")).unwrap();
         let args = command_arguments(&root, &config, &remaining, Mode::AfterMessage(after), 3);
         let mut output = Vec::new();
-        let error = profile::command_with_clock(&args, None, || ElapsedTick(1001), &mut output)
+        let error = profile::command_with_clock(&args, None, crate::workflow::clock, &mut output)
             .unwrap_err();
         if after == REQUESTS[1] {
             assert!(
@@ -57,9 +57,11 @@ fn recovered_topology_requires_exact_draws_and_latest_message_before_source_bind
         assert!(output.is_empty());
         let current = reader.publication();
         assert_eq!(current.revision, before.revision + 1);
+        // One recovery Fence: it withdraws the held graph and revokes the epoch.
+        assert!(current.stop.is_none());
         assert_eq!(
             current.control.ledger.epoch,
-            before.control.ledger.epoch + 1
+            before.control.ledger.epoch + 2
         );
         assert_eq!(
             (current.executions, current.payload),
@@ -166,7 +168,7 @@ fn recovered_topology_needs_its_current_inventory_and_confirmed_message_selectio
         };
         let mut output = Vec::new();
         let result = if changed_policy {
-            profile::command_with_clock(&args, None, || ElapsedTick(1001), &mut output)
+            profile::command_with_clock(&args, None, crate::workflow::clock, &mut output)
         } else {
             profile::command_with_clock(
                 &args,
@@ -292,7 +294,7 @@ fn recovered_rebind_preserves_original_spending_when_stop_or_source_loss_precede
                     }
                     interrupted = true;
                 }
-                ElapsedTick(1001)
+                crate::workflow::clock()
             },
             &mut output,
         );
@@ -327,7 +329,9 @@ fn recovered_rebind_preserves_original_spending_when_stop_or_source_loss_precede
         assert_eq!(reader.progress(8).numerical.numerical, numerical);
         reader.no_generation(9);
         let retained = mediation::checkpoint(&root, 2);
-        assert!(!retained.available());
+        // A Stop ends the work and leaves the source readable. Only the removed
+        // graph makes it unavailable.
+        assert_eq!(retained.available(), independent_stop);
         assert_eq!(retained.expected().graph().spec().generation, 3);
         assert_eq!(retained.topology_bytes(), mediation::graph(3).as_bytes());
         assert_eq!(

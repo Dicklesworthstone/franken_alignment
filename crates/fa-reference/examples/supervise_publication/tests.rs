@@ -20,6 +20,7 @@ use fa_reference::action::consequence::oversight::actor::{ActorOutcome, ActorPro
 use fa_reference::action::consequence::oversight::actor_wire::{
     Command, WireError, encode_command,
 };
+use fa_reference::action::consequence::oversight::earlier::EarlierRule;
 use fa_reference::action::consequence::oversight::evidence_source::{
     EvidenceIdentity, EvidenceSnapshot, FileEvidenceSource,
 };
@@ -37,6 +38,7 @@ use std::time::{Duration, Instant};
 const TEMPLATE: &[u8] = include_bytes!("../../fixtures/supervised_publication.json");
 const CHILD: &str = "tests::synthetic_helper_process";
 const MEMBER_ENV: &str = "FA_EXAMPLE_HELPER_MEMBER";
+const THINKING_ENV: &str = "FA_EXAMPLE_HELPER_THINKS_MS";
 static NEXT: AtomicU64 = AtomicU64::new(0);
 struct Directory(PathBuf);
 impl Directory {
@@ -153,6 +155,9 @@ fn synthetic_helper_process() {
                     .windows(own.len())
                     .any(|p| p == own.as_bytes())
             );
+            if let Ok(milliseconds) = std::env::var(THINKING_ENV) {
+                std::thread::sleep(Duration::from_millis(milliseconds.parse().unwrap()));
+            }
             client.respond(Verdict::Allow, member.as_bytes()).unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
@@ -257,6 +262,71 @@ fn original_request_runs_process_helpers_independent_review_and_one_publication(
     assert_eq!(disk.control.ledger.reserved, 0);
 }
 
+/// The other tests pass a clock that stands still. A real one moves on every
+/// millisecond, and a judge that is worth asking needs seconds or minutes.
+#[test]
+fn judges_that_take_seconds_on_a_real_clock_do_not_fill_the_journal() {
+    let root = Directory::new();
+    let mut config = configured(&root);
+    evidence(&root, config.profile.delivery.scope);
+    config.timing.commit_ms = 8_000;
+    config.timing.reveal_ms = 12_000;
+    for (name, program) in &mut config.programs {
+        *program = HelperProgram::new(
+            std::env::current_exe().unwrap(),
+            root.0.clone(),
+            vec!["--exact".into(), CHILD.into(), "--nocapture".into()],
+            BTreeMap::from([
+                (OsString::from(MEMBER_ENV), OsString::from(name)),
+                (OsString::from(THINKING_ENV), OsString::from("3000")),
+            ]),
+        )
+        .unwrap();
+    }
+    let payload = b"slowly judged";
+    let document = encode_command(&Command::Submit {
+        request: 1,
+        proposal: ActorProposal {
+            target: config.profile.delivery.target,
+            payload: payload.to_vec(),
+            units: payload.len() as u64,
+            deadline: ElapsedTick(workflow::clock().0 + 100_000),
+            expected_policy_epoch: 0,
+        },
+    })
+    .unwrap();
+    let human = reviewer(config.socket(1), expected(&config), ReviewDecision::Approve);
+    let started = Instant::now();
+    let mut last = ElapsedTick(0);
+    let mut distinct = 0_u64;
+    let result = workflow::run(config, &document, false, || {
+        // The wall clock may be set back while a test runs; the service would
+        // refuse that, which is not the subject here.
+        let now = workflow::clock().max(last);
+        distinct += u64::from(now != last);
+        last = now;
+        now
+    })
+    .unwrap();
+    let took = started.elapsed();
+    human.join().unwrap();
+    let config = configured(&root);
+    let disk = FileOversight::read_publication(&config.store, &config.profile).unwrap();
+    eprintln!(
+        "{took:?}, {distinct} different readings of the clock, {} journal events",
+        disk.revision
+    );
+    assert!(result.failure.is_none(), "{:?}", result.failure);
+    assert_eq!(disk.executions, 1);
+    assert_eq!(disk.payload, payload);
+    assert!(took >= Duration::from_secs(3));
+    assert!(
+        distinct > 500,
+        "only {distinct} different readings, so this run shows nothing"
+    );
+    assert!(disk.revision < 150, "{} journal events", disk.revision);
+}
+
 #[test]
 fn explicit_rejection_preserves_original_nonexecution_instead_of_default_consent() {
     let root = Directory::new();
@@ -313,6 +383,129 @@ fn exact_resume_needs_no_source_or_helpers_and_changed_request_cannot_republish(
     let disk = FileOversight::read_publication(&config.store, &config.profile).unwrap();
     assert_eq!(disk.executions, 1);
     assert_eq!(disk.payload, b"once");
+}
+
+#[test]
+fn only_a_command_that_can_put_the_actor_back_accepts_a_configuration_that_asks_for_it() {
+    let plain = String::from_utf8(TEMPLATE.to_vec()).unwrap();
+    let functional = plain.replace(
+        "\"grade\": \"audit_only\"",
+        "\"grade\": \"functional_restart\"",
+    );
+    assert_ne!(plain, functional);
+    let asks = |text: &str| text.replacen('{', "{\"rewind\": {\"commands_back\": 2},", 1);
+    // Whether an ordinary command takes it, and what the others read from it.
+    let read = |text: &str| {
+        let able = Config::decode_rewinding(text.as_bytes());
+        (
+            Config::decode(text.as_bytes()).is_ok(),
+            able.ok().map(|config| config.rewind),
+        )
+    };
+    assert_eq!(read(&plain), (true, Some(None)));
+    assert_eq!(read(&asks(&functional)), (false, Some(Some(2))));
+    // Asking for it and declaring that the actor can be restarted go together.
+    assert_eq!(read(&functional), (false, None));
+    assert_eq!(read(&asks(&plain)), (false, None));
+    assert_eq!(
+        read(&asks(&functional).replace("commands_back", "back")),
+        (false, None)
+    );
+    let refusal = Config::decode(asks(&functional).as_bytes()).err().unwrap();
+    assert!(refusal.contains("cannot put the actor back"), "{refusal}");
+
+    // How often it also happens without a cause.
+    let odds = |number: &str| {
+        let more = format!("\"commands_back\": 2, \"without_cause\": {number}");
+        let text = asks(&functional).replace("\"commands_back\": 2", &more);
+        Config::decode_rewinding(text.as_bytes()).map(|config| config.rewind_without_cause)
+    };
+    let without = Config::decode_rewinding(asks(&functional).as_bytes()).unwrap();
+    assert_eq!(without.rewind_without_cause, None);
+    assert_eq!(odds("2"), Ok(Some(2)));
+    assert_eq!(odds("6"), Ok(Some(6)));
+    for never_done in ["0", "1"] {
+        let refusal = odds(never_done).unwrap_err();
+        assert!(refusal.contains("at least 2"), "{refusal}");
+    }
+    assert!(odds("\"6\"").is_err() && odds("null").is_err());
+
+    // How soon a second refusal puts it back twice as far.
+    let within = |number: &str| {
+        let more = format!("\"commands_back\": 2, \"twice_as_far_within\": {number}");
+        let text = asks(&functional).replace("\"commands_back\": 2", &more);
+        Config::decode_rewinding(text.as_bytes()).map(|config| config.rewind_twice_within)
+    };
+    assert_eq!(without.rewind_twice_within, None);
+    assert_eq!(within("1"), Ok(Some(1)));
+    assert_eq!(within("3"), Ok(Some(3)));
+    assert!(within("0").unwrap_err().contains("at least 1"));
+    assert!(within("null").is_err());
+}
+
+#[test]
+fn only_a_command_that_knows_what_the_judges_remember_accepts_such_a_configuration() {
+    let plain = String::from_utf8(TEMPLATE.to_vec()).unwrap();
+    let asks = |rule: &str| plain.replacen('{', &format!("{{\"judges_remember\": {rule},"), 1);
+    let able = |text: &str| Config::decode_rewinding(text.as_bytes());
+    let config = able(&plain).unwrap();
+    assert_eq!(config.judges_remember, None);
+    assert_eq!(config.judges().memory, None);
+    for (rule, expected) in [
+        ("\"flagged\"", EarlierRule::Flagged),
+        ("\"all\"", EarlierRule::All),
+    ] {
+        let config = able(&asks(rule)).unwrap();
+        assert_eq!(config.judges_remember, Some(expected));
+        // A guarded command demands the same rule of the store.
+        assert_eq!(config.judges().memory, Some(expected));
+        let refusal = Config::decode(asks(rule).as_bytes()).err().unwrap();
+        assert!(refusal.contains("judges_remember"), "{refusal}");
+    }
+    for unknown in ["\"everything\"", "\"\"", "true", "null", "1"] {
+        assert!(able(&asks(unknown)).is_err(), "{unknown}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn only_a_learned_command_accepts_a_limit_on_the_evidence_that_judges_may_ask_for() {
+    let plain = String::from_utf8(TEMPLATE.to_vec()).unwrap();
+    let asks =
+        |limits: &str| plain.replacen('{', &format!("{{\"refinement_limits\": {{{limits}}},"), 1);
+    let read = |text: &str| Config::decode_learned_recovery(text.as_bytes());
+    assert_eq!(read(&plain).unwrap().judges().refinements, None);
+    let whole = r#""refinements": 256, "residual_bytes": 4194304, "committee_bytes": 4194304"#;
+    let limits = read(&asks(whole)).unwrap().judges().refinements.unwrap();
+    assert_eq!(
+        (
+            limits.refinements,
+            limits.residual_bytes,
+            limits.committee_bytes
+        ),
+        (256, 4_194_304, 4_194_304)
+    );
+    for refusal in [
+        Config::decode(asks(whole).as_bytes()),
+        Config::decode_rewinding(asks(whole).as_bytes()),
+    ] {
+        let refusal = refusal.err().unwrap();
+        assert!(refusal.contains("refinement_limits"), "{refusal}");
+    }
+    for wrong in [
+        whole.replace("256", "257"),
+        whole.replace("256", "0"),
+        whole.replacen("4194304", "4194305", 1),
+        whole.replace(
+            "\"committee_bytes\": 4194304",
+            "\"committee_bytes\": 4194305",
+        ),
+        whole.replace(", \"committee_bytes\": 4194304", ""),
+        format!("{whole}, \"rounds\": 1"),
+    ] {
+        assert_ne!(wrong, whole);
+        assert!(read(&asks(&wrong)).is_err(), "{wrong}");
+    }
 }
 
 #[test]

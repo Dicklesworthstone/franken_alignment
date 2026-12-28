@@ -258,11 +258,17 @@ fn resident_functional_campaign_and_prompt_checkpoint_retain_each_native_and_hum
             successful == 3
         );
         for request in 1..=2 {
+            // An outcome is kept under its judging round, not its request.
+            let round = if request == 1 {
+                1
+            } else {
+                native::deciding_round(request)
+            };
             let FileLearnedSidecarFinish::Applied {
                 receipt, archive, ..
-            } = host.learned_sidecar_outcome(request).unwrap().result
+            } = host.learned_sidecar_outcome(round).unwrap().result
             else {
-                panic!("missing native review");
+                panic!("missing native review of round {round}");
             };
             assert!(receipt.is_ok());
             assert_eq!(archive.commit_times.len(), 2);

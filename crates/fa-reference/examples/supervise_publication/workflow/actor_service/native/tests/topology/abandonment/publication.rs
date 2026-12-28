@@ -7,7 +7,7 @@ use fa_reference::action::consequence::{
         governance::PolicyUpdate,
         observed::{
             guarded::FileCampaignRequirement,
-            publication::capture::{PublicationInputFile, heartbeat::feed::PublicationFeedFile},
+            publication::capture::heartbeat::feed::PublicationFeedFile,
         },
     },
     policy_campaign::ReplayLimits,
@@ -200,6 +200,7 @@ pub(in super::super) fn retained_unknown(root: &Root, case: Case) -> (Config, In
                 host.refresh_publication_from_file(host.revision(), attempt, &current)
                     .unwrap()
                     .unwrap();
+                Some(current)
             },
         );
         let state = host.inspect();

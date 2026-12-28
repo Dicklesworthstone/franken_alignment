@@ -126,7 +126,7 @@ impl FileOversight {
 
     // Private seam for the sealed readers and causal interruption tests. There
     // is deliberately no public callback API that could substitute cached data.
-    fn refresh_source_with<F>(
+    pub(super) fn refresh_source_with<F>(
         &mut self,
         revision: u64,
         read: F,
@@ -206,6 +206,7 @@ impl FileOversight {
                 | BaseEvent::Stop(_) | BaseEvent::StopProgress(_) | BaseEvent::ReplacePolicy(_)
                 | BaseEvent::Reconcile(_) | BaseEvent::Seal(_) | BaseEvent::Sweep | BaseEvent::AbandonUnknown(_))
             | Event::InputsUnavailable(..) | Event::RevokeHumans | Event::ActorReset(..)
+            | Event::ActorWithdraw(..)
             | Event::NarrowAuthority(_)
             | Event::Human(_, HumanDecision::Reject | HumanDecision::Revoke)
         ) {

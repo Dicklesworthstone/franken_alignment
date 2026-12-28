@@ -735,7 +735,7 @@ fn stop_at_ready(completed_first: bool) {
     use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::{
         PeerCredentials, PeerPolicy, VerifiedReviewerSocket, control::StopClientProgress,
     };
-    use std::{os::unix::net::UnixStream, thread};
+    use std::thread;
     let root = Root::new();
     let case = prepared(&root, false);
     if completed_first {
@@ -775,7 +775,7 @@ fn stop_at_ready(completed_first: bool) {
             if cut == total + 1 {
                 // Establish a real checked peer at the final Ready checkpoint.
                 // No earlier event boundary had a pending transport to latch.
-                let stream = UnixStream::connect(&path).unwrap();
+                let stream = crate::test_directory::connect(&path);
                 client = Some(thread::spawn(move || {
                     let credentials = PeerCredentials::observe(&stream).unwrap();
                     let verified = VerifiedReviewerSocket::verify(

@@ -20,7 +20,7 @@ fn first_actor(root: &Root, profile: &Profile, hold: bool) -> JoinHandle<WireRes
             // connection has ended. A new OS connection exceeds its one
             // original candidate; this is an actual transport failure, not an
             // invented workflow error or a changed publication result.
-            let mut excess = UnixStream::connect(&profile.socket).unwrap();
+            let mut excess = crate::test_directory::connect(&profile.socket);
             profile.supervisor.verify(&excess).unwrap();
             excess
                 .set_read_timeout(Some(Duration::from_secs(15)))

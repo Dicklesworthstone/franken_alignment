@@ -20,6 +20,12 @@ impl FileOversight {
         self.machine.broker.review_round_used(round) || self.worker_rounds.contains(&round)
     }
 
+    /// Whether a new review may take this number: no review, narrowing or reset
+    /// has had it.
+    pub(crate) fn round_free(&self, round: u64) -> bool {
+        !self.machine.broker.round_unavailable(round) && !self.worker_rounds.contains(&round)
+    }
+
     pub(crate) fn native_convene_round_available(&self, round: u64) -> bool {
         self.machine.native_learned_convening_supported()
             && self.worker_rounds.contains(&round)

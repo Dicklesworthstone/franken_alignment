@@ -307,7 +307,7 @@ fn pending_discovery_waits_for_eof_and_original_stop_preempts_an_unfinished_fram
     fixture.review(1);
     let request = PendingRequest::prepare(&fixture.settings, None).unwrap();
     let mut service = fixture.start();
-    let mut socket = UnixStream::connect(&fixture.settings.socket).unwrap();
+    let mut socket = crate::test_directory::connect(&fixture.settings.socket);
     socket.write_all(&request.wire).unwrap();
     socket.set_nonblocking(true).unwrap();
     let before = fixture.image();

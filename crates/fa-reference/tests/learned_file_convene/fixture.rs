@@ -1,7 +1,7 @@
 //! Actual learned actor output, a retained sidecar and fixed original native models.
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    guarded::FileGuardSet, source::FileSourcePolicy,
+    decoder::learned::sidecar::FileLearnedSidecar, guarded::FileGuardSet, source::FileSourcePolicy,
 };
 use fa_reference::action::consequence::gate::containment::{
     ActorState, RestartGrade, RestartProfile,
@@ -90,7 +90,10 @@ pub fn stream() -> StreamProfile {
     StreamProfile::new(1, 1, 4, 64, 128).unwrap()
 }
 
-fn policy_source() -> FileSourcePolicy {
+/// How long one reading of the policy file stays valid where a test does not say.
+pub const LEASE: u64 = 100;
+
+fn policy_source(lease: u64) -> FileSourcePolicy {
     FileSourcePolicy {
         source: StateSource {
             scope: profile().delivery.scope,
@@ -98,11 +101,11 @@ fn policy_source() -> FileSourcePolicy {
             generation: 1,
         },
         limits: StateLimits::default(),
-        freshness: StateFreshness::new(100).unwrap(),
+        freshness: StateFreshness::new(lease).unwrap(),
     }
 }
 
-pub fn recipe() -> FileLearnedConfig {
+pub fn recipe(lease: u64) -> FileLearnedConfig {
     let model = numerical::model(&[u32::from(b'O'), u32::from(b'K'), numerical::END]);
     FileLearnedConfig::new_text_stream(
         model.clone(),
@@ -114,7 +117,7 @@ pub fn recipe() -> FileLearnedConfig {
     .unwrap()
     .with_required_sidecar()
     .unwrap()
-    .with_required_policy_source(policy_source())
+    .with_required_policy_source(policy_source(lease))
     .unwrap()
 }
 
@@ -165,6 +168,121 @@ pub fn blocked(port: &FileSupervisorConvenePort, round: u64) {
     assert!(value.convene_request().is_none());
 }
 
+/// One admitted learned request and the packet for its reviewers, before any of
+/// them starts.
+pub struct Prepared {
+    pub root: legacy::Directory,
+    pub actor: FileLearnedTextStreamActorPort,
+    pub ticket: FileActorTicket<FileOversight>,
+    pub reviewer: FileHumanReviewer,
+    pub driver: FileSupervisedDriver,
+    pub source: FileEvidenceSource,
+    pub path: PathBuf,
+    pub attempt: u64,
+    pub sidecar: FileLearnedSidecar,
+    pub evidence_root: [u8; 32],
+}
+
+pub fn prepare(deadline: ElapsedTick, lease: u64) -> Prepared {
+    let root = legacy::Directory::new();
+    let path = root.0.join("policy-evidence.json");
+    let document = document(1, legacy::snapshot(), &[]);
+    replace(&path, &document);
+    let mut source =
+        FileEvidenceSource::new(&path, 42, profile().delivery.scope, MAX_EVIDENCE_FILE_BYTES)
+            .unwrap();
+    let guards = FileGuardSet {
+        stream: Some(stream()),
+        decoder: None,
+        decoder_stop: None,
+        source: Some(policy_source(lease)),
+        identity: None,
+        campaigns: None,
+        credential: None,
+        judges: Default::default(),
+    };
+    let (mut host, roles) = FileOversight::create_guarded_with_learned_generation_reserved(
+        root.store(),
+        profile(),
+        &guards,
+        None,
+        recipe(lease),
+        RecoveryReserve::terminal(),
+    )
+    .unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+    host.refresh_file_source(host.revision(), &mut source, ElapsedTick(1))
+        .unwrap();
+    for _ in 0..8 {
+        let current = host.learned_generation_inspection().unwrap().numerical;
+        if !current.status.is_active() {
+            break;
+        }
+        host.advance_learned_generation(host.revision(), current.actor_revision, current.position)
+            .unwrap()
+            .unwrap();
+    }
+    assert_eq!(
+        host.learned_text_message(LearnedEvidenceLimits::default())
+            .unwrap()
+            .bytes(),
+        b"OK"
+    );
+    let (actor, mut supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
+    let revision = supervisor.host().unwrap().revision();
+    supervisor
+        .set_snapshot(revision, Some(legacy::snapshot()))
+        .unwrap();
+    let ticket = actor
+        .submit(REQUEST, LearnedTextRelease::Message, deadline)
+        .unwrap();
+    let mut driver = FileSupervisedDriver::new(supervisor);
+    let (attempt, sidecar) = {
+        let mut host = driver.supervisor_mut().host_mut().unwrap();
+        let FileRequestDisposition::Admitted {
+            attempt,
+            stage: ActionState::Reviewing,
+        } = host.request_status(REQUEST).unwrap().disposition
+        else {
+            panic!("original learned text request was not admitted");
+        };
+        let message = host
+            .learned_text_message(LearnedEvidenceLimits::default())
+            .unwrap();
+        let options = LearnedSidecarRequest {
+            identity: SidecarIdentity {
+                object_id: 1001,
+                generation: 1,
+                transform_id: 7,
+            },
+            priority: message.evidence().audit().source().groups().collect(),
+            budget: SidecarCongressBudget::default(),
+        };
+        let actor_revision = host
+            .learned_generation_inspection()
+            .unwrap()
+            .numerical
+            .actor_revision;
+        let revision = host.revision();
+        let sidecar = host
+            .begin_learned_sidecar_plan(revision, attempt, actor_revision, options)
+            .unwrap();
+        (attempt, sidecar)
+    };
+    Prepared {
+        root,
+        actor,
+        ticket,
+        reviewer: roles.human,
+        driver,
+        source,
+        path,
+        attempt,
+        sidecar,
+        evidence_root: document.reference_root(),
+    }
+}
+
 pub struct Case {
     pub root: legacy::Directory,
     pub actor: FileLearnedTextStreamActorPort,
@@ -178,94 +296,25 @@ pub struct Case {
 
 impl Case {
     pub fn new(spellings: &[&[u8]], polls: usize) -> Self {
-        let root = legacy::Directory::new();
-        let path = root.0.join("policy-evidence.json");
-        let document = document(1, legacy::snapshot(), &[]);
-        replace(&path, &document);
-        let mut source =
-            FileEvidenceSource::new(&path, 42, profile().delivery.scope, MAX_EVIDENCE_FILE_BYTES)
-                .unwrap();
-        let guards = FileGuardSet {
-            stream: Some(stream()),
-            decoder: None,
-            decoder_stop: None,
-            source: Some(policy_source()),
-            identity: None,
-            campaigns: None,
-            credential: None,
-        };
-        let (mut host, roles) = FileOversight::create_guarded_with_learned_generation_reserved(
-            root.store(),
-            profile(),
-            &guards,
-            None,
-            recipe(),
-            RecoveryReserve::terminal(),
-        )
-        .unwrap();
-        host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
-        host.refresh_file_source(host.revision(), &mut source, ElapsedTick(1))
-            .unwrap();
-        for _ in 0..8 {
-            let current = host.learned_generation_inspection().unwrap().numerical;
-            if !current.status.is_active() {
-                break;
-            }
-            host.advance_learned_generation(
-                host.revision(),
-                current.actor_revision,
-                current.position,
-            )
-            .unwrap()
-            .unwrap();
-        }
-        assert_eq!(
-            host.learned_text_message(LearnedEvidenceLimits::default())
-                .unwrap()
-                .bytes(),
-            b"OK"
-        );
-        let (actor, mut supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
-        let revision = supervisor.host().unwrap().revision();
-        supervisor
-            .set_snapshot(revision, Some(legacy::snapshot()))
-            .unwrap();
-        let ticket = actor
-            .submit(REQUEST, LearnedTextRelease::Message, ElapsedTick(100))
-            .unwrap();
-        let mut driver = FileSupervisedDriver::new(supervisor);
-        let (attempt, launch) = {
-            let mut host = driver.supervisor_mut().host_mut().unwrap();
-            let FileRequestDisposition::Admitted {
-                attempt,
-                stage: ActionState::Reviewing,
-            } = host.request_status(REQUEST).unwrap().disposition
-            else {
-                panic!("original learned text request was not admitted");
-            };
+        let Prepared {
+            root,
+            actor,
+            ticket,
+            reviewer,
+            driver,
+            source,
+            path,
+            attempt,
+            sidecar,
+            evidence_root,
+        } = prepare(ElapsedTick(100), LEASE);
+        let launch = {
+            let host = driver.supervisor().host().unwrap();
             let message = host
                 .learned_text_message(LearnedEvidenceLimits::default())
                 .unwrap();
             let original_source = message.evidence().audit().source();
             let rows: BTreeSet<_> = original_source.groups().map(|group| group.row).collect();
-            let options = LearnedSidecarRequest {
-                identity: SidecarIdentity {
-                    object_id: 1001,
-                    generation: 1,
-                    transform_id: 7,
-                },
-                priority: original_source.groups().collect(),
-                budget: SidecarCongressBudget::default(),
-            };
-            let actor_revision = host
-                .learned_generation_inspection()
-                .unwrap()
-                .numerical
-                .actor_revision;
-            let revision = host.revision();
-            let sidecar = host
-                .begin_learned_sidecar_plan(revision, attempt, actor_revision, options)
-                .unwrap();
             let input = host.current_learned_sidecar(&sidecar).unwrap();
             let mut rounds = Vec::new();
             let mut rosters = BTreeMap::new();
@@ -309,7 +358,7 @@ impl Case {
                     .collect();
                 rounds.push(LearnedWorkerRound {
                     round,
-                    evidence_root: document.reference_root(),
+                    evidence_root,
                     window: ReviewWindow {
                         commit_by: ElapsedTick(10 + index as u64 * 20),
                         reveal_by: ElapsedTick(15 + index as u64 * 20),
@@ -317,20 +366,17 @@ impl Case {
                 });
                 rosters.insert(round, members);
             }
-            (
-                attempt,
-                FileNativeDriverLaunch {
-                    journal_revision: host.revision(),
-                    request: REQUEST,
-                    sidecar,
-                    rounds,
-                    rosters,
-                    limits: NativeReviewLimits {
-                        polls,
-                        ..NativeReviewLimits::default()
-                    },
+            FileNativeDriverLaunch {
+                journal_revision: host.revision(),
+                request: REQUEST,
+                sidecar,
+                rounds,
+                rosters,
+                limits: NativeReviewLimits {
+                    polls,
+                    ..NativeReviewLimits::default()
                 },
-            )
+            }
         };
         let run = driver
             .start_native_learned_sequence(launch, legacy::snapshot(), ElapsedTick(1))
@@ -339,7 +385,7 @@ impl Case {
             root,
             actor,
             ticket,
-            reviewer: roles.human,
+            reviewer,
             run,
             source,
             path,

@@ -487,6 +487,7 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
     })
 }
 
+#[derive(Clone)]
 struct Writer {
     bytes: Vec<u8>,
     maximum: usize,

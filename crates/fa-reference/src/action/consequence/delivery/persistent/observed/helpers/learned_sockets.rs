@@ -228,6 +228,7 @@ impl FileLearnedSocketRound {
                 attempt: pool.attempt,
                 round: pool.round,
                 inputs: &pool.inputs,
+                waiting: None,
             };
             advance_bound(&mut pool.coordinator, &mut session, &self.sidecar, now)?;
             for (member, connection) in &mut pool.connections {
@@ -258,6 +259,39 @@ impl FileLearnedSocketRound {
                 Err(self.failed_pump(error))
             }
         }
+    }
+    /// Whether a pump at this time would only write down that nothing happened: no
+    /// reply, nothing to send, no deadline passed, no record of the waiting due.
+    /// This may read from the sockets, but a reply stays for the next pump, which
+    /// checks the source again and records its exact time before accepting it.
+    /// Anything unusual answers no, so that the pump finds and reports it.
+    fn only_waits(&mut self, host: &FileOversight, now: ElapsedTick) -> bool {
+        if self.bind(host, self.revision).is_err()
+            || host.current_learned_sidecar(&self.sidecar).is_err()
+        {
+            return false;
+        }
+        let Some(recorded) = host.inspect().control.ledger.elapsed else {
+            return false;
+        };
+        let Some(pool) = &mut self.pool else {
+            return false;
+        };
+        if now < recorded
+            || pool.coordinator.settled()
+            || pool
+                .coordinator
+                .waiting()
+                .sparse()
+                .must_record(recorded, now)
+        {
+            return false;
+        }
+        let mut silent = true;
+        for connection in pool.connections.values_mut() {
+            silent &= connection.silent();
+        }
+        silent && pool.coordinator.keep(now).is_ok()
     }
     /// Complete a single round without buying an unassigned next review. A
     /// schedule owner may enable original refinement only when a next round is

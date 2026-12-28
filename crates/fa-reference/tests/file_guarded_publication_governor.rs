@@ -75,6 +75,7 @@ fn guards() -> FileGuardSet {
             max_campaigns: 8,
         }),
         credential: None,
+        judges: Default::default(),
     }
 }
 

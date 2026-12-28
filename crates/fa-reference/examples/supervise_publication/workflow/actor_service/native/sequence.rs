@@ -772,8 +772,7 @@ where
     // Exclusive transport ownership precedes creation OR cooperative recovery.
     // The same Stop candidate quota must cover replay and every live release.
     // No stale path is removed to make this invocation start.
-    let first_socket = BoundSocket::bind(&first.actor.socket, None)?;
-    first.actor.secure_socket()?;
+    let first_socket = first.actor.bind()?;
     let mut control = Control::new(&config, first.actor.request, Some(reviewer_profile))?;
     let evaluator_peer = accounting
         .map(|selected| selected.evaluator)
@@ -1034,11 +1033,7 @@ where
             }
             let socket = match first_socket.take() {
                 Some(socket) => socket,
-                None => {
-                    let socket = BoundSocket::bind(&entry.actor.socket, None)?;
-                    entry.actor.secure_socket()?;
-                    socket
-                }
+                None => entry.actor.bind()?,
             };
             let inbox = FileActorInbox::new(
                 entry.actor.actor,
@@ -1462,6 +1457,7 @@ where
         entry.actor.request,
         deadline,
         ExecuteServices {
+            withdraw: None,
             peers: Some(peers),
             publication,
             ingress: &mut pump,
@@ -1549,13 +1545,17 @@ fn check_selected_admission(
             .map_err(debug)?
         }
     };
-    if &original != proposal
-        || host
-            .request_action(entry.actor.request)
-            .map_err(debug)?
-            .spec()
-            != expected_action
-    {
+    // Admission adds the evidence that the policy read for its decision. Neither
+    // the actor nor this selection can name any, so it alone is not compared.
+    let admitted = host
+        .request_action(entry.actor.request)
+        .map_err(debug)?
+        .spec();
+    let mut selected = expected_action.clone();
+    selected
+        .required_witnesses
+        .clone_from(&admitted.required_witnesses);
+    if &original != proposal || admitted != &selected {
         return Err(
             "native sequence admitted intent differs from the selected original release".into(),
         );
@@ -1765,8 +1765,5 @@ where
         return error;
     }
     *attempted = true;
-    match stop(driver, operation, &mut *time) {
-        Ok(()) => error,
-        Err(stopping) => format!("{error}; sequence stop/drain: {stopping}"),
-    }
+    stop_and_explain(driver, operation, time, error)
 }

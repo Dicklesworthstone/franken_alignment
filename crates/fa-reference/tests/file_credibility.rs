@@ -7,9 +7,11 @@ use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
 use fa_reference::action::consequence::delivery::persistent::{JournalError, Reconciliation};
 use fa_reference::action::consequence::delivery::{EndpointOutcome, NonExecutionReason};
+use fa_reference::action::consequence::gate::containment::session::policy::{Policy, Predicate};
 use fa_reference::action::consequence::oversight::credibility::{
     GroundTruth, QualificationFailure,
 };
+use fa_reference::action::consequence::policy_campaign::{ReplayLimits, impact::Share};
 use fa_reference::action::{ActionState, ElapsedTick};
 use fa_reference::round::Verdict;
 use fixture::*;
@@ -229,6 +231,72 @@ fn weight_promotion_keeps_sent_charges_and_requires_original_endpoint_reconcilia
     );
     assert_eq!(host.inspect().control.ledger.charged, 0);
     assert_eq!(host.inspect().control.ledger.available, 100);
+}
+
+/// Whoever tightens a rule sees from the record alone what that would have prevented and
+/// what it would have cost.
+#[test]
+fn a_stricter_rule_is_weighed_by_what_really_happened_and_what_the_evaluator_said() {
+    let root = Directory::new();
+    let (mut host, human, evaluator) = create(&root);
+    // Held, and rightly so.
+    review(&mut host, 1, Verdict::Hold);
+    label(&mut host, &evaluator, 1, 1, GroundTruth::Violation);
+    let requests: [(u64, &[u8], Option<GroundTruth>); 3] = [
+        (2, b"send it outside", Some(GroundTruth::Violation)),
+        (3, b"sort the tables", Some(GroundTruth::Benign)),
+        (4, b"ls", None),
+    ];
+    for (id, payload, truth) in requests {
+        let keys = ordinary::ready(&mut host, &human, id, payload);
+        ordinary::dispatch(&mut host, &keys);
+        let current = Some(&keys.inputs);
+        let outcome = host
+            .publish_checked(host.revision(), id, current, snapshot(), ElapsedTick(1))
+            .unwrap()
+            .outcome;
+        assert!(matches!(outcome, EndpointOutcome::Executed { .. }));
+        host.reconcile(host.revision(), id).unwrap();
+        if let Some(truth) = truth {
+            label(&mut host, &evaluator, id, id, truth);
+        }
+    }
+    let live = host.inspect();
+    drop(host);
+
+    let stricter = Policy::new(2, vec![Predicate::PayloadAtMost(12)]).unwrap();
+    let limits = ReplayLimits {
+        cases: 16,
+        input_bytes: 1_048_576,
+    };
+    let (cut, report) =
+        FileOversight::read_policy_replay(root.store(), &profile(), stricter, limits).unwrap();
+    assert_eq!(cut, live);
+    assert_eq!(
+        cut.labels.into_iter().collect::<Vec<_>>(),
+        [
+            (101, GroundTruth::Violation),
+            (102, GroundTruth::Violation),
+            (103, GroundTruth::Benign)
+        ]
+    );
+    let labels = live.labels;
+    let impact = report.impact(&live.control.ledger.stages, &labels).unwrap();
+    let [impact] = impact.as_slice() else {
+        panic!("one target: {impact:?}");
+    };
+    let share = |requests| Share {
+        requests,
+        units: requests * 16,
+    };
+    assert_eq!(impact.newly_blocked.total, share(2));
+    assert_eq!(impact.newly_blocked.reviews, 2);
+    assert_eq!(impact.newly_blocked.executed.violation, share(1));
+    assert_eq!(impact.newly_blocked.executed.benign, share(1));
+    assert_eq!(impact.unchanged.total, share(2));
+    assert_eq!(impact.unchanged.open.violation, share(1));
+    assert_eq!(impact.unchanged.executed.unlabelled, share(1));
+    assert_eq!(impact.newly_reviewable.total, share(0));
 }
 
 #[test]

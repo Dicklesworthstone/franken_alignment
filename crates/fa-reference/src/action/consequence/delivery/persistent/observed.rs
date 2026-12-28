@@ -20,9 +20,11 @@ pub mod identity;
 mod journal;
 mod machine;
 pub mod mediation;
+mod memory;
 pub mod narrowing;
 pub mod publication;
 mod recovery_capacity;
+mod refinement;
 pub mod replay;
 pub mod reviewer;
 pub mod shutdown;
@@ -48,6 +50,7 @@ use crate::round::{Digest, Verdict};
 use crate::{Error, Snapshot};
 use journal::Event;
 use machine::{Machine, Transition};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io;
@@ -79,7 +82,9 @@ pub struct FileOversightProfile {
 pub struct FileOversight {
     profile: FileOversightProfile,
     store: storage::Store,
+    // Acknowledged events. This list only ever grows, and `image` relies on it.
     events: Vec<Event>,
+    image: RefCell<Option<journal::Image>>,
     machine: Machine,
     // At most one prior acknowledged machine, usable ONLY as a learned replay
     // continuation. Never persisted, never an alternate live authority owner.
@@ -168,6 +173,7 @@ impl FileOversight {
                 profile,
                 store,
                 events,
+                image: RefCell::new(None),
                 machine,
                 learned_replay: None,
                 issuer,
@@ -502,9 +508,7 @@ impl FileOversight {
         }
     }
     pub fn stop_progress(&self) -> Result<StopProgress, JournalError> {
-        if self.fault.is_some() {
-            return Err(JournalError::Unavailable);
-        }
+        self.check_terminal_admission()?;
         Ok(self.machine.broker.stop_progress()?)
     }
     pub fn progress_stop(
@@ -519,7 +523,12 @@ impl FileOversight {
     }
 
     fn transact(&mut self, revision: u64, mut event: Event) -> Result<Transition, JournalError> {
-        if self.fault.is_some() {
+        if matches!(
+            &event,
+            Event::Core(BaseEvent::Stop(_) | BaseEvent::StopProgress(_))
+        ) {
+            self.check_terminal_admission()?;
+        } else if self.fault.is_some() {
             return Err(JournalError::Unavailable);
         }
         if revision != self.revision() {
@@ -568,8 +577,13 @@ impl FileOversight {
         if self.events.len() >= self.profile.delivery.limits.events {
             return Err(Error::Limit.into());
         }
-        let mut bytes =
-            journal::encode_appended(&self.profile, self.store.identity(), &self.events, &event)?;
+        let mut bytes = journal::encode_next(
+            &self.profile,
+            self.store.identity(),
+            &self.events,
+            &event,
+            &self.image,
+        )?;
         let (mut candidate, retain_replay) = self.replay_control_candidate()?;
         candidate.preflight_consistency(&event)?;
         if self.action_consistency_required()
@@ -600,11 +614,12 @@ impl FileOversight {
         // Only recomputed learned results become comparison witnesses. Final
         // framing/capacity failure stays poisoned and exposes no candidate report.
         if consistency::learned::complete_event(&mut event, &result, &candidate.broker)? {
-            bytes = journal::encode_appended(
+            bytes = journal::encode_next(
                 &self.profile,
                 self.store.identity(),
                 &self.events,
                 &event,
+                &self.image,
             )?;
         }
         self.persist_control_candidate(event, bytes, candidate, result, retain_replay)

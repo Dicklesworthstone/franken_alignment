@@ -420,6 +420,7 @@ fn run_command(root: &Root, original: &Original, call: Invocation<'_>) -> Comple
         b"original service retired",
     )
     .unwrap();
+    eprintln!("the service ended with {result:?}");
     child.finish();
     if call.decision == ReviewDecision::Approve {
         assert!(result.is_ok(), "{result:?}");
@@ -577,7 +578,7 @@ fn message_then_finish_profile(decision: ReviewDecision, joint: bool) {
             anchor: &original.anchor,
             mode: &["--after-message", "1"],
             minimum: original.evaluation_revision,
-            labels: &[1, 23],
+            labels: &[1, native::deciding_round(2)],
             decision: ReviewDecision::Approve,
             delete_inputs: false,
         },
@@ -606,7 +607,7 @@ fn message_then_finish_profile(decision: ReviewDecision, joint: bool) {
             anchor: &delivered.anchor,
             mode: &["--finish-after-message", "2"],
             minimum: delivered.evaluation_revision,
-            labels: &[33],
+            labels: &[native::deciding_round(3)],
             decision,
             delete_inputs: true,
         },
@@ -963,10 +964,10 @@ fn stopped_profile(joint: bool) {
             "{message}"
         );
         let receipt = client.unwrap().join().unwrap();
-        assert!(receipt.acknowledged() && !receipt.drained());
         let applied = control.recovery_application().unwrap();
         assert_eq!(receipt, applied.receipt);
         let history = applied.result.as_ref().unwrap();
+        assert_nothing_to_drain(receipt, history.snapshot());
         assert_eq!(history.appended_events(), 2);
         assert_eq!(history.snapshot().revision, original.before.revision + 2);
         assert_eq!(history.snapshot().executions, original.before.executions);
@@ -1045,13 +1046,13 @@ fn actual_accounted_continuation_command_accepts_stop_at_ready_before_issuing_li
         .expect("Ready retained original Stop intake")
         .join()
         .unwrap();
-    assert!(receipt.acknowledged() && !receipt.drained());
     let current = FileOversight::read_publication_with_learned_generation(
         &original.config.store,
         &original.config.profile,
         &original.loaded.generation,
     )
     .unwrap();
+    assert_nothing_to_drain(receipt, &current);
     assert_eq!(current.revision, original.before.revision + 2);
     assert_eq!(current.executions, 0);
     assert_eq!(current.payload, Vec::<u8>::new());
