@@ -298,9 +298,13 @@
         "crates/fa-reference/src/round.rs::tests::invalid_reveal_and_duplicate_commit_do_not_mutate_member_slot",
         "crates/fa-reference/src/round.rs::tests::commit_after_reveals_open_is_rejected",
         "crates/fa-reference/src/round.rs::tests::maximum_member_and_field_bounds_are_exact_and_reject_without_mutation",
-        "crates/fa-reference/src/round.rs::tests::the_domain_separator_is_part_of_the_preimage"
+        "crates/fa-reference/src/round.rs::tests::the_domain_separator_is_part_of_the_preimage",
+        "crates/fa-reference/src/round.rs::tests::the_function_that_seals_gives_the_published_sha256_values",
+        "crates/fa-reference/src/round.rs::tests::a_vote_cannot_be_opened_as_another_with_a_salt_made_for_it",
+        "crates/fa-reference/src/round.rs::tests::every_single_changed_bit_of_a_seal_refuses_the_true_vote",
+        "crates/fa-reference/src/round.rs::tests::a_salt_that_could_be_guessed_neither_seals_nor_opens"
       ],
-      "reference_scope": "Bounded in-memory transcript and field-comparison semantics only. FNV is non-cryptographic: no collision resistance, authentication, salt entropy, helper independence, reducer, permit or production-congress claim.",
+      "reference_scope": "Bounded in-memory transcript, with each vote sealed by SHA-256 over framed fields and a salt of at least 16 bytes. No claim about authentication, salt entropy, helper independence, reducer, permit or production congress.",
       "required_negative_campaigns": [
         "Frozen congress commitment binding violation must be rejected without widening authority; real boundary tested at activation."
       ],
