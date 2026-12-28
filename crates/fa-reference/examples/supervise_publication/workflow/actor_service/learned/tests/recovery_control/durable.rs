@@ -438,9 +438,7 @@ fn exchange(
             clock(cut, shared.recovery_application().as_ref())
         },
     );
-    let terminal = result
-        .err()
-        .expect("an authenticated explicit Stop must return no live custody");
+    let terminal = result.expect_err("an authenticated explicit Stop must return no live custody");
     let application = control.recovery_application();
     let client = client
         .expect("selected recovery cut was reached")

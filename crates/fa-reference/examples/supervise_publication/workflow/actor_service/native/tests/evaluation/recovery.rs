@@ -462,8 +462,7 @@ fn mismatched_evaluation_floor_refuses_mediated_recovery_before_fence_or_source_
             &limit(),
             &mut || ElapsedTick(1001),
         )
-        .err()
-        .expect("advanced floor issued roles");
+        .expect_err("advanced floor issued roles");
     assert_eq!(error, debug(JournalError::Contract(Error::Stale)));
     assert_eq!(fs::read(canonical).unwrap(), bytes);
     assert!(!history.output().unwrap().exists());
@@ -611,9 +610,7 @@ fn accounted_native_stop_at_ready_retains_original_work_and_exact_terminal_histo
             ElapsedTick(1001)
         },
     );
-    let error = result
-        .err()
-        .expect("Ready Stop issued a live evaluator or human role");
+    let error = result.expect_err("Ready Stop issued a live evaluator or human role");
     assert!(
         error.starts_with("native admission Stop acknowledged at revision"),
         "{error}"

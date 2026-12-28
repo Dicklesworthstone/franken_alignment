@@ -142,7 +142,7 @@ fn required_raw_and_owned_forecasts_follow_verified_topology_and_keep_both_publi
             let saved = mediated_topology::checkpoint(&root, 1);
             assert_eq!(saved.expected().graph().spec().generation, 2);
             assert_eq!(saved.topology_bytes(), case.successor.as_bytes());
-            assert!(saved.work().checks >= checks.load(Ordering::Acquire) + 1);
+            assert!(saved.work().checks > checks.load(Ordering::Acquire));
             assert_eq!(
                 saved.work().reserved_read_bytes,
                 saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES

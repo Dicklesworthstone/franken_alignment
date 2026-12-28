@@ -424,7 +424,7 @@ fn native_topology_refresh_and_frozen_rebind_publish_only_after_current_source_a
             saved.topology_bytes(),
             mediation::graph(1 + u64::from(rebound)).as_bytes()
         );
-        assert!(saved.work().checks >= checks.load(Ordering::Acquire) + 1);
+        assert!(saved.work().checks > checks.load(Ordering::Acquire));
         assert!(saved.work().checks <= 32);
         assert_eq!(
             saved.last_operation(),

@@ -46,9 +46,7 @@ fn command_failure(args: &[String], credibility: Option<&Path>) -> String {
         output.is_empty(),
         "argument/input refusal wrote output: {args:?}"
     );
-    result
-        .err()
-        .expect("selected grammar or missing original input must refuse")
+    result.expect_err("selected grammar or missing original input must refuse")
 }
 
 #[test]

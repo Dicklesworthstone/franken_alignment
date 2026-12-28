@@ -657,7 +657,7 @@ fn accounted_topology_restarts_preserve_source_work_numerics_and_fresh_finish_ap
             },
         );
         let saved = final_pair.read();
-        assert!(saved.work().checks >= before_finish.work().checks + 1);
+        assert!(saved.work().checks > before_finish.work().checks);
         assert!(saved.last_operation() > before_finish.last_operation());
         assert_eq!(saved.expected().graph().spec().generation, 3);
         assert!(

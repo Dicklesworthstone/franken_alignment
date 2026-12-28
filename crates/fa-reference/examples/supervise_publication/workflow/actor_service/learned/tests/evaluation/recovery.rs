@@ -956,9 +956,7 @@ fn stopped_profile(joint: bool) {
                 ElapsedTick(1000)
             },
         );
-        let message = result
-            .err()
-            .expect("Stop must issue no live owner or evaluator");
+        let message = result.expect_err("Stop must issue no live owner or evaluator");
         assert!(
             message.starts_with("native admission Stop acknowledged at revision"),
             "{message}"

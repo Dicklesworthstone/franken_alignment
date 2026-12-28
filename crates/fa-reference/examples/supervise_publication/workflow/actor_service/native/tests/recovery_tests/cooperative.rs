@@ -169,8 +169,7 @@ fn native_recovery_authenticated_stop_wins_at_first_middle_and_ready_cuts() {
                 ElapsedTick(1001)
             },
         )
-        .err()
-        .expect("authenticated recovery Stop issued live custody");
+        .expect_err("authenticated recovery Stop issued live custody");
         assert!(
             error.starts_with("native admission Stop acknowledged at revision"),
             "{error}"

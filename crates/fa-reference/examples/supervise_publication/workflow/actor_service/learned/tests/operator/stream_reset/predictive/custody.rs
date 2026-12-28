@@ -50,7 +50,7 @@ fn opening_the_prompt_reset_requires_the_original_unacquired_observer_without_sp
                 .unwrap();
         }
         checkpoint()
-            .capture(&mut *driver.supervisor_mut().host_mut().unwrap())
+            .capture(&mut driver.supervisor_mut().host_mut().unwrap())
             .unwrap();
         let mut service = Some(selected.start(&actor, port, &driver, &deadline).unwrap());
         if failure >= 2 {

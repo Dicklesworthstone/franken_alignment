@@ -80,9 +80,7 @@ fn governed_recovery_stop_wins_at_early_middle_and_ready_cuts_and_retains_acknow
                     ElapsedTick(1000)
                 },
             );
-            let error = result
-                .err()
-                .expect("Stop must return no live owner or governor");
+            let error = result.expect_err("Stop must return no live owner or governor");
             assert!(
                 error.starts_with("native admission Stop acknowledged at revision"),
                 "{error}"

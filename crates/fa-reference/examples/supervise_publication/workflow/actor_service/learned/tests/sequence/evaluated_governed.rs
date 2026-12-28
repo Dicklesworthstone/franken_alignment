@@ -903,7 +903,7 @@ fn run_with_forecast(
     } else {
         assert!(snapshot.stop.is_none());
         if outcome == Outcome::SourceLoss {
-            assert!(snapshot.control.ledger.epoch >= base_epoch + 1);
+            assert!(snapshot.control.ledger.epoch > base_epoch);
         } else {
             assert_eq!(snapshot.control.ledger.epoch, base_epoch + 1);
         }

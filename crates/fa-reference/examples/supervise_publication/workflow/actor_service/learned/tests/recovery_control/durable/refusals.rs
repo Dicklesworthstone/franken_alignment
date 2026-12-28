@@ -63,9 +63,8 @@ fn authenticated_nonce_operation_and_partial_frame_failures_never_stop_or_clean_
                     &deadline(),
                     &mut || ElapsedTick(1000),
                 );
-                let error = result
-                    .err()
-                    .expect("malformed request cannot create live custody or Stop");
+                let error =
+                    result.expect_err("malformed request cannot create live custody or Stop");
                 let expected = if matches!(attack, BadRequest::Truncated) {
                     "UnexpectedEof"
                 } else {

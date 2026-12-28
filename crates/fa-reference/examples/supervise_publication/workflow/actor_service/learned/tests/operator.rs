@@ -476,9 +476,8 @@ fn operator_pair_cannot_be_silently_removed_from_offline_or_ambiguous_grammar() 
     receipt[3] = "--resume".into();
     invalid.push(receipt);
     for args in invalid {
-        let expected = live_operator::take_option(&args)
-            .err()
-            .expect("incompatible live selection must refuse");
+        let expected =
+            live_operator::take_option(&args).expect_err("incompatible live selection must refuse");
         assert_eq!(
             command_with_clock(&args, None, || panic!("invalid operator mode reached time"))
                 .unwrap_err(),

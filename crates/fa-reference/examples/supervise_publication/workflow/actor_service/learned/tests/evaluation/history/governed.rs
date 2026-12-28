@@ -684,9 +684,7 @@ fn governed_historical_ready_stop_and_deadline_never_issue_evaluator_or_governor
             },
             None,
         );
-        let error = result
-            .err()
-            .expect("Ready interruption cannot issue historical roles");
+        let error = result.expect_err("Ready interruption cannot issue historical roles");
         if stopping {
             assert!(
                 error.starts_with("native admission Stop acknowledged at revision"),

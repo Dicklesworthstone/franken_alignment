@@ -784,8 +784,7 @@ fn original_recovery_stop_retains_both_archives_even_after_its_acknowledgment_de
                     ElapsedTick(if late && stopped { 20_000 } else { 1001 })
                 },
             )
-            .err()
-            .expect("sealed recovery Stop issues no live owner");
+            .expect_err("sealed recovery Stop issues no live owner");
         assert!(
             error.starts_with("native admission Stop acknowledged"),
             "{error}"

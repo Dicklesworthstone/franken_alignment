@@ -353,8 +353,7 @@ fn native_history_retains_authenticated_stop_even_after_acknowledgment_deadline_
                 ElapsedTick(if late && stopped { 20_000 } else { 1001 })
             },
         )
-        .err()
-        .expect("terminal recovery may not issue live custody");
+        .expect_err("terminal recovery may not issue live custody");
         assert!(
             error.starts_with("native admission Stop acknowledged"),
             "{error}"

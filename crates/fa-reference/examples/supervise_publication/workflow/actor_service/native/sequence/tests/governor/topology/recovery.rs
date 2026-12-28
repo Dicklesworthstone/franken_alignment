@@ -237,7 +237,7 @@ fn native_governed_topology_command_recovers_the_same_messages_and_needs_a_fresh
         let after = mediation::checkpoint(&root, 2);
         assert_eq!(mediation::checkpoint(&root, 1), before);
         assert!(after.history_anchor().revision() > before.history_anchor().revision());
-        assert!(after.work().checks >= before.work().checks + 1);
+        assert!(after.work().checks > before.work().checks);
         let after_publication = reader.publication();
         assert_eq!(after_publication.payload, b"AA");
         assert_eq!(after_publication.executions, 2 + u64::from(approve));

@@ -255,7 +255,7 @@ fn learned_operator_reconciles_real_receipts_with_exact_budget_and_preserves_cha
             &mut service,
             &profile_path,
             "short-next",
-            &[query.clone()],
+            std::slice::from_ref(&query),
         );
         result_value(&plans[0], "resolution-next");
         assert_eq!(
@@ -306,7 +306,7 @@ fn learned_operator_reconciles_real_receipts_with_exact_budget_and_preserves_cha
             &mut service,
             &profile_path,
             "resolve",
-            &[resolve.clone()],
+            std::slice::from_ref(&resolve),
         );
         result_value(&acknowledged[0], "resolution");
         let expected_stage = if publish { "confirmed" } else { "unknown" };

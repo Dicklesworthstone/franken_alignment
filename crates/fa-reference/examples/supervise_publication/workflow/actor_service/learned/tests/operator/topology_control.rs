@@ -369,7 +369,7 @@ fn live_rebind_certifies_original_source_then_still_requires_native_review_and_a
         let saved = mediated_topology::checkpoint(&root, 1);
         assert_eq!(saved.expected().graph().spec().generation, 2);
         assert_eq!(saved.expected().graph().spec().inventory_generation, 2);
-        assert!(saved.work().checks >= checks.load(Ordering::Acquire) + 1);
+        assert!(saved.work().checks > checks.load(Ordering::Acquire));
         assert_eq!(
             saved.work().reserved_read_bytes,
             saved.work().checks * TOPOLOGY_REFRESH_READ_BYTES

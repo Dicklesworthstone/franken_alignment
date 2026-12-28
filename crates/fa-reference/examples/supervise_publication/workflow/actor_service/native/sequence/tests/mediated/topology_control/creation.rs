@@ -92,9 +92,9 @@ fn independent_topology_creation_rebinds_before_exact_precheck_and_preserves_hum
             if cause == "stale_precheck" {
                 return before;
             }
-            for index in 0..count {
+            for (index, expected) in REQUESTS[..count].iter().enumerate() {
                 let (request, packet) = offers.recv_timeout(Duration::from_secs(20)).unwrap();
-                assert_eq!(request, REQUESTS[index]);
+                assert_eq!(request, *expected);
                 assert_eq!(packet.action().spec().policy_epoch, epoch);
                 assert_eq!(
                     packet.policy_generation(),

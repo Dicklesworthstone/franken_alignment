@@ -514,9 +514,7 @@ fn historical_selector_rechecks_deadline_and_stop_before_its_sole_fence() {
             },
             None,
         );
-        let error = result
-            .err()
-            .expect("late Stop/deadline cannot issue historical roles");
+        let error = result.expect_err("late Stop/deadline cannot issue historical roles");
         if stop {
             assert!(
                 error.starts_with("native admission Stop acknowledged at revision"),
