@@ -11,6 +11,9 @@ mod concordance;
 #[cfg(test)]
 mod concordance_tests;
 mod experiments_ledger;
+mod external_rows;
+#[cfg(test)]
+mod external_rows_tests;
 mod json;
 #[cfg(test)]
 mod json_tests;
@@ -19,6 +22,9 @@ mod measurement_tasks;
 mod metadata_collection_tests;
 #[cfg(test)]
 mod metadata_path_tests;
+mod os_reach;
+#[cfg(test)]
+mod os_reach_tests;
 mod prose_consistency;
 #[cfg(test)]
 mod prose_consistency_tests;
@@ -39,6 +45,7 @@ mod verify_command;
 #[cfg(test)]
 mod workspace_root_tests;
 
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io::{Read, Write};
@@ -51,6 +58,49 @@ const APPROVED_LOCK: &str = r#"
 version = 4
 
 [[package]]
+name = "block-buffer"
+version = "0.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "43e7eabd7bc4da18c621ff9b7b3c6709f373bc4894616cdc37a72d4cf98b5e88"
+dependencies = [
+ "hybrid-array",
+]
+
+[[package]]
+name = "cfg-if"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+
+[[package]]
+name = "cpufeatures"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "crypto-common"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
+dependencies = [
+ "hybrid-array",
+]
+
+[[package]]
+name = "digest"
+version = "0.11.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
+dependencies = [
+ "block-buffer",
+ "crypto-common",
+]
+
+[[package]]
 name = "fa-journal"
 version = "0.2.0"
 dependencies = [
@@ -60,6 +110,41 @@ dependencies = [
 [[package]]
 name = "fa-reference"
 version = "0.2.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
+name = "hybrid-array"
+version = "0.4.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89"
+dependencies = [
+ "typenum",
+]
+
+[[package]]
+name = "libc"
+version = "0.2.192"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
+
+[[package]]
+name = "sha2"
+version = "0.11.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
+dependencies = [
+ "cfg-if",
+ "cpufeatures",
+ "digest",
+]
+
+[[package]]
+name = "typenum"
+version = "1.20.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "xtask"
@@ -76,11 +161,9 @@ fn normalized_lines(text: &str) -> Vec<&str> {
 fn check_lock(root: &Path) -> Result<(), String> {
     let content = fs::read_to_string(root.join("Cargo.lock")).map_err(|e| e.to_string())?;
     if normalized_lines(&content) != normalized_lines(APPROVED_LOCK) {
-        return Err("Dependency graph changed. The initial zero-external-package gate must not be weakened; implement and review full source/feature admission before adding foundations.".into());
+        return Err("Cargo.lock differs from the approved one. Review every new package, its features and its build script, and record the owner's decision in registry/dependency_policy.json, before changing the approved text.".into());
     }
-    println!(
-        "PASS reference_lock: exactly fa-journal, fa-reference and xtask; no external packages"
-    );
+    println!("PASS reference_lock: exactly the approved packages, versions, sources and checksums");
     Ok(())
 }
 
@@ -200,6 +283,13 @@ fn check_metadata_paths(
         .and_then(json::Json::as_array)
         .ok_or("Metadata packages missing")?;
     for package in packages {
+        if package
+            .get("source")
+            .is_some_and(|source| source.as_str().is_some())
+        {
+            check_outside_paths(&root, package)?;
+            continue;
+        }
         reviewed_metadata_file(
             &root,
             metadata_root,
@@ -222,6 +312,46 @@ fn check_metadata_paths(
         }
     }
     Ok(())
+}
+
+/// The files of an approved package from outside lie in the package's own folder, which is not in the
+/// workspace. Admission has already compared the form of the path.
+fn check_outside_paths(root: &Path, package: &json::Json) -> Result<(), String> {
+    let resolve = |value: Option<&json::Json>| {
+        let path = value
+            .and_then(json::Json::as_str)
+            .ok_or("Metadata file path must be a string")?;
+        fs::canonicalize(path)
+            .map_err(|error| format!("Cannot resolve metadata file {path}: {error}"))
+    };
+    let manifest = resolve(package.get("manifest_path"))?;
+    let folder = manifest.parent().ok_or("Manifest path has no folder")?;
+    if folder.starts_with(root) || root.starts_with(folder) {
+        return Err(format!(
+            "A package from outside lies in the workspace: {}",
+            manifest.display()
+        ));
+    }
+    let targets = package
+        .get("targets")
+        .and_then(json::Json::as_array)
+        .ok_or("Metadata target list missing")?;
+    for target in targets {
+        let source = resolve(target.get("src_path"))?;
+        if !source.starts_with(folder) {
+            return Err(format!(
+                "A source file lies outside its package: {}",
+                source.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Puts the locked packages into Cargo's local store, so that everything after it runs offline.
+/// Cargo compares each download with the checksum in the approved lockfile.
+fn fetch_packages(root: &Path) -> Result<(), String> {
+    run(root, "cargo", &["fetch", "--locked"])
 }
 
 fn collect_metadata(root: &Path, target: &str) -> Result<Vec<u8>, String> {
@@ -275,6 +405,8 @@ fn check_admission(root: &Path, snapshot: &source_snapshot::Manifest) -> Result<
     let bytes = fs::read(root.join("registry/dependency_policy.json"))
         .map_err(|error| format!("Cannot read dependency policy: {error}"))?;
     let policy = admission::parse_policy(&bytes)?;
+    fetch_packages(root)?;
+    let mut roots = BTreeMap::new();
     for profile in &policy.profiles {
         let target = profile.target.as_str();
         let metadata = collect_metadata(root, target)?;
@@ -284,12 +416,33 @@ fn check_admission(root: &Path, snapshot: &source_snapshot::Manifest) -> Result<
             return Err(format!("Dependency admission refused for {target}"));
         }
         check_metadata_paths(root, &metadata, snapshot)?;
+        roots.extend(os_reach::roots(&metadata)?);
         print!("{}", report.render());
         println!(
-            "PASS collected_metadata_paths[{target}]: workspace manifests and target sources bound to the verified snapshot"
+            "PASS collected_metadata_paths[{target}]: workspace manifests and target sources bound to the verified snapshot, outside sources inside their own packages"
         );
     }
+    let policy = json::parse(&bytes, json::Limits::default())
+        .map_err(|error| format!("Invalid dependency policy: {error}"))?;
+    let reach = os_reach::check(&policy, &roots, &rust_sources(root, snapshot)?)?;
+    println!("PASS code_reach: {reach}");
     Ok(())
+}
+
+/// Every Rust file of the snapshot that was compared with the tree before.
+fn rust_sources<'a>(
+    root: &Path,
+    snapshot: &'a source_snapshot::Manifest,
+) -> Result<BTreeMap<&'a str, String>, String> {
+    snapshot
+        .files()
+        .filter(|file| file.ends_with(".rs"))
+        .map(|file| {
+            fs::read_to_string(root.join(file))
+                .map(|source| (file, source))
+                .map_err(|error| format!("Cannot read {file}: {error}"))
+        })
+        .collect()
 }
 
 fn check_toolchain(root: &Path) -> Result<(), String> {
@@ -363,7 +516,7 @@ fn check_source_snapshot(root: &Path) -> Result<source_snapshot::Manifest, Strin
     let binding = admission_contract::check(&policy)?;
     source_snapshot::verify_manifest_identity(root, &binding.manifest_path, &binding.sha256)?;
     println!(
-        "PASS admission_contract: required local source, target, build/runtime review and future external constraints; snapshot identity matched"
+        "PASS admission_contract: required local source, target and build/runtime review; outside rows match the approved lockfile; snapshot identity matched"
     );
     let limits = source_snapshot::Limits::default();
     let mut bytes = Vec::new();

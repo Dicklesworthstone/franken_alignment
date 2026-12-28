@@ -5,7 +5,10 @@
     "fa-reference",
     "xtask"
   ],
-  "external_exceptions": [],
+  "external_exceptions": [
+    "libc",
+    "sha2"
+  ],
   "foundation_repositories": [
     "Dicklesworthstone/asupersync",
     "Dicklesworthstone/frankensqlite",
@@ -30,25 +33,20 @@
     "packet": "FA-053",
     "checker_packet": "FA-054",
     "invariant": "FA-INV-029",
-    "claim_boundary": "Closed initial inventory only. This block states which local path packages may resolve, for which exact target profiles, with which exact feature sets, under whose ownership and decision. It is not a donor audit: no FrankenSuite or Asupersync package is admitted and `foundation_admissions` remains empty.",
+    "claim_boundary": "This block states which packages may be built: three local ones, and nine from outside that the owner approved on 2026-12-28, each for exact targets, features and dependencies. It is not an audit of the FrankenSuite or Asupersync: none of their packages is admitted, and `foundation_admissions` stays empty.",
     "packet_completion": {
       "fa_053_complete": false,
       "fa_054_complete": false,
-      "reason": "FA-053 and FA-054 are general packets: a freeze of the complete transitive dependency policy, and a general Cargo admission compiler. What exists here qualifies only the closed initial inventory: three local path packages, no external admission path, and one target profile per actually collected metadata. Qualifying the initial inventory does not close either packet, and neither packet may be marked complete on the strength of this block or its checker.",
+      "reason": "FA-053 and FA-054 are general packets: a freeze of the complete transitive dependency policy, and a general Cargo admission compiler. What exists here covers the three local packages, sha2 and what sha2 needs, on two targets. That does not close either packet, and neither may be marked complete on the strength of this block or its checker.",
       "still_required": [
         "Per-target source, feature, build-script and runtime/downloaded-artifact inventories for every foundation considered for admission.",
-        "A reachable external admission path with a positive case, which does not exist today.",
-        "A lockfile-derived (package, source, checksum) mapping, which is a precondition of that path rather than an addition to this one.",
         "A target profile for every target the product claims, each backed by actually collected metadata."
       ]
     },
     "external_admission": {
-      "supported": false,
-      "approved": false,
-      "reason": "Cargo metadata cannot establish a package checksum, what a build script does when executed, or what bytes a loader downloads at run time. Admitting an external package on metadata evidence would be admission on absent evidence. The checker therefore refuses every external package unconditionally, and refuses any policy that carries an external row, so that no boolean or attestation field can stand in for an inspection that has not happened.",
-      "external_rows_must_remain_empty": true,
-      "required_fields_when_implemented": {
-        "note": "The owned contract checker requires every listed identity, scope, closure and governance field name as future rule data. It does not accept external rows: every external package remains refused regardless of fields, flags or attestations. A complete source/build/runtime review is still required before a future implementation may support external admission.",
+      "rule": "A package from outside is built only when the approved lockfile text in xtask/src/main.rs, a complete row in `external_rows` and the graph Cargo reports for the target agree. The owner approves a package; a package it needs has a row of its own. A build script is refused unless xtask/src/external_rows.rs names the package, its version and the target.",
+      "not_established": "Cargo compares a download with the checksum when it unpacks it. A copy that was changed on the build machine after that is not found, and a row does not show that a package is free of faults.",
+      "required_fields": {
         "identity": [
           "name",
           "version",
@@ -76,12 +74,11 @@
           "decision_date",
           "evidence"
         ]
-      },
-      "unblocked_by": "Full per-target source, feature, build-script and runtime/downloaded-artifact inspection, which FA-053 defers and which no field in this file can substitute for."
+      }
     },
     "identity_rules": {
       "local_package_identity": "name + version + manifest_path relative to the metadata document's own workspace_root, compared by path components",
-      "external_package_identity": "name + version + the exact opaque source string, compared verbatim (external is refused regardless)",
+      "external_package_identity": "name + version + the exact opaque source string, compared verbatim; it needs a row in `external_rows` for the target",
       "never_infer_from_directory_name": true,
       "path_containment": "manifest_path must be absolute, free of `.` and `..`, and contained in workspace_root by path components. A byte-prefix comparison would accept a sibling directory such as `/workspacextask` under root `/workspace`.",
       "decision_semantics": "Every row carries an explicit owner and an explicit decision. Only the exact decision value `admitted` admits; any other value, including a pending or provisional one, refuses. A row without an owner or a decision is a policy load error, because an unowned or undecided row is not an admission."
@@ -101,7 +98,9 @@
           "x86_64-unknown-linux-gnu"
         ],
         "build_closure": {
-          "dependencies": [],
+          "dependencies": [
+            "sha2"
+          ],
           "build_dependencies": [],
           "build_scripts": [],
           "proc_macros": [],
@@ -113,8 +112,49 @@
           "dynamic_loading": false,
           "downloaded_artifacts": [],
           "operator_tools": [],
-          "filesystem": "in_memory_only",
-          "test_filesystem": "in_memory_only",
+          "changes_files": [
+            "crates/fa-reference/examples/honeypot.rs",
+            "crates/fa-reference/examples/kv_image_restore.rs",
+            "crates/fa-reference/examples/native_andon/peer.rs",
+            "crates/fa-reference/examples/native_andon/topology.rs",
+            "crates/fa-reference/examples/shutdown_fleet/profile/custody.rs",
+            "crates/fa-reference/examples/supervise_publication/carry.rs",
+            "crates/fa-reference/examples/supervise_publication/demo.rs",
+            "crates/fa-reference/examples/supervise_publication/recover_stop/admission/custody.rs",
+            "crates/fa-reference/examples/supervise_publication/recover_stop/guarded/profile.rs",
+            "crates/fa-reference/examples/supervise_publication/review_export.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/learned/anchors.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/native/sequence/anchors.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/continuation/checkpoint.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/socket.rs",
+            "crates/fa-reference/examples/train_learned_kv_codec_from_checkpoint/assets.rs",
+            "crates/fa-reference/examples/train_learned_kv_probes_from_checkpoint/assets.rs",
+            "crates/fa-reference/src/action/consequence/activation/monitor/decoder/sampled/evaluation/files.rs",
+            "crates/fa-reference/src/action/consequence/activation/probe/training/interchange.rs",
+            "crates/fa-reference/src/action/consequence/activation/tensor/kv/decoder/sampling/replay/archive/file/storage.rs",
+            "crates/fa-reference/src/action/consequence/activation/tensor/kv/decoder/sampling/session/archive/files.rs",
+            "crates/fa-reference/src/action/consequence/delivery/endpoint/filesystem.rs",
+            "crates/fa-reference/src/action/consequence/delivery/persistent/storage.rs"
+          ],
+          "opens_sockets": [
+            "crates/fa-reference/examples/native_andon/peer.rs",
+            "crates/fa-reference/examples/supervise_publication/console.rs",
+            "crates/fa-reference/examples/supervise_publication/peers.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/client.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/durable.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/evaluator/client.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/governor/client.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/precheck/client.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/precheck/client/batch.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/precheck/client/discovery.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/precheck/client/policy.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/actor_service/tower/client.rs",
+            "crates/fa-reference/examples/supervise_publication/workflow/socket.rs"
+          ],
+          "starts_programs": [
+            "crates/fa-reference/examples/supervise_publication/program.rs",
+            "crates/fa-reference/src/action/consequence/oversight/helper_processes.rs"
+          ],
           "trust_boundary": [
             "std",
             "os",
@@ -157,8 +197,12 @@
             "sha256sum",
             "shasum"
           ],
-          "filesystem": "read_workspace_and_run_operator_tools",
-          "test_filesystem": "owned_temporary_sandboxes",
+          "changes_files": [],
+          "opens_sockets": [],
+          "starts_programs": [
+            "xtask/src/main.rs",
+            "xtask/src/source_snapshot.rs"
+          ],
           "trust_boundary": [
             "std",
             "os",
@@ -199,8 +243,14 @@
           "dynamic_loading": false,
           "downloaded_artifacts": [],
           "operator_tools": [],
-          "filesystem": "in_memory_only",
-          "test_filesystem": "in_memory_only",
+          "changes_files": [
+            "crates/fa-journal/src/file.rs",
+            "crates/fa-journal/src/file/andon/recovery.rs",
+            "crates/fa-journal/src/file/batch_recovery/cooperative/recovery.rs",
+            "crates/fa-journal/src/file/recovery.rs"
+          ],
+          "opens_sockets": [],
+          "starts_programs": [],
           "trust_boundary": [
             "std",
             "os",
@@ -213,7 +263,395 @@
         ]
       }
     ],
-    "external_rows": [],
+    "external_rows": [
+      {
+        "name": "block-buffer",
+        "version": "0.12.3",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "revision": "12dd7b667648e2b290140bba3513ca24b0212df4",
+        "checksum": "43e7eabd7bc4da18c621ff9b7b3c6709f373bc4894616cdc37a72d4cf98b5e88",
+        "direct_reason": "Needed by digest: collects input into 64-byte blocks.",
+        "owner": "systems",
+        "decision": "admitted",
+        "decision_date": "2026-12-28",
+        "targets": [
+          {
+            "target": "aarch64-apple-darwin",
+            "features": [],
+            "default_features": false,
+            "dependencies": [
+              "hybrid-array"
+            ]
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "default_features": false,
+            "dependencies": [
+              "hybrid-array"
+            ]
+          }
+        ],
+        "build_dependency_closure": [],
+        "proc_macro_closure": [],
+        "native_link_declarations": [],
+        "build_script_effects": [],
+        "downloaded_artifacts": [],
+        "runtime_closure": {
+          "unsafe_code": true,
+          "network_files_processes": false,
+          "review": "Every unsafe site was read. Lengths are checked before each copy, and the position stays below the block size."
+        },
+        "evidence": [
+          "Cargo.lock",
+          "docs/DEPENDENCY_CONSTITUTION.md"
+        ]
+      },
+      {
+        "name": "cfg-if",
+        "version": "1.0.5",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "revision": "8b0a2b0fc1fa3b3741b9e72895f390cf499fe36f",
+        "checksum": "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600",
+        "direct_reason": "Needed by sha2: a macro that selects code by platform.",
+        "owner": "systems",
+        "decision": "admitted",
+        "decision_date": "2026-12-28",
+        "targets": [
+          {
+            "target": "aarch64-apple-darwin",
+            "features": [],
+            "default_features": false,
+            "dependencies": []
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "default_features": false,
+            "dependencies": []
+          }
+        ],
+        "build_dependency_closure": [],
+        "proc_macro_closure": [],
+        "native_link_declarations": [],
+        "build_script_effects": [],
+        "downloaded_artifacts": [],
+        "runtime_closure": {
+          "unsafe_code": false,
+          "network_files_processes": false,
+          "review": "One macro; it contains no unsafe code."
+        },
+        "evidence": [
+          "Cargo.lock",
+          "docs/DEPENDENCY_CONSTITUTION.md"
+        ]
+      },
+      {
+        "name": "cpufeatures",
+        "version": "0.3.1",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "revision": "e3ac92bfd33051e146025baa2d0ce79891b7fc73",
+        "checksum": "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566",
+        "direct_reason": "Needed by sha2: asks whether the processor has SHA instructions. Kept at 0.3.1, because 0.3.2 adds a build script on every platform.",
+        "owner": "systems",
+        "decision": "admitted",
+        "decision_date": "2026-12-28",
+        "targets": [
+          {
+            "target": "aarch64-apple-darwin",
+            "features": [],
+            "default_features": false,
+            "dependencies": [
+              "libc"
+            ]
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "default_features": false,
+            "dependencies": []
+          }
+        ],
+        "build_dependency_closure": [],
+        "proc_macro_closure": [],
+        "native_link_declarations": [],
+        "build_script_effects": [],
+        "downloaded_artifacts": [],
+        "runtime_closure": {
+          "unsafe_code": true,
+          "network_files_processes": false,
+          "review": "The code for x86-64 and Apple processors was read. It reads the processor's feature flags: by instruction on x86-64, by one sysctlbyname call on Macs."
+        },
+        "evidence": [
+          "Cargo.lock",
+          "docs/DEPENDENCY_CONSTITUTION.md"
+        ]
+      },
+      {
+        "name": "crypto-common",
+        "version": "0.2.2",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "revision": "93dee26c6bde3741a197f1c5f6b7baac277705f3",
+        "checksum": "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453",
+        "direct_reason": "Needed by digest: shared type definitions.",
+        "owner": "systems",
+        "decision": "admitted",
+        "decision_date": "2026-12-28",
+        "targets": [
+          {
+            "target": "aarch64-apple-darwin",
+            "features": [],
+            "default_features": false,
+            "dependencies": [
+              "hybrid-array"
+            ]
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "default_features": false,
+            "dependencies": [
+              "hybrid-array"
+            ]
+          }
+        ],
+        "build_dependency_closure": [],
+        "proc_macro_closure": [],
+        "native_link_declarations": [],
+        "build_script_effects": [],
+        "downloaded_artifacts": [],
+        "runtime_closure": {
+          "unsafe_code": false,
+          "network_files_processes": false,
+          "review": "The crate forbids unsafe code."
+        },
+        "evidence": [
+          "Cargo.lock",
+          "docs/DEPENDENCY_CONSTITUTION.md"
+        ]
+      },
+      {
+        "name": "digest",
+        "version": "0.11.3",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "revision": "2fb9ed8922e244117040bb037a7d141a6a2b8228",
+        "checksum": "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2",
+        "direct_reason": "Needed by sha2: the common interface of hash functions.",
+        "owner": "systems",
+        "decision": "admitted",
+        "decision_date": "2026-12-28",
+        "targets": [
+          {
+            "target": "aarch64-apple-darwin",
+            "features": [
+              "block-api",
+              "default"
+            ],
+            "default_features": true,
+            "dependencies": [
+              "block-buffer",
+              "crypto-common"
+            ]
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [
+              "block-api",
+              "default"
+            ],
+            "default_features": true,
+            "dependencies": [
+              "block-buffer",
+              "crypto-common"
+            ]
+          }
+        ],
+        "build_dependency_closure": [],
+        "proc_macro_closure": [],
+        "native_link_declarations": [],
+        "build_script_effects": [],
+        "downloaded_artifacts": [],
+        "runtime_closure": {
+          "unsafe_code": false,
+          "network_files_processes": false,
+          "review": "The crate forbids unsafe code."
+        },
+        "evidence": [
+          "Cargo.lock",
+          "docs/DEPENDENCY_CONSTITUTION.md"
+        ]
+      },
+      {
+        "name": "hybrid-array",
+        "version": "0.4.16",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "revision": "88165faad1f7e0cc8c27f35498820b04b4522655",
+        "checksum": "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89",
+        "direct_reason": "Needed by block-buffer and crypto-common: arrays whose length is a type.",
+        "owner": "systems",
+        "decision": "admitted",
+        "decision_date": "2026-12-28",
+        "targets": [
+          {
+            "target": "aarch64-apple-darwin",
+            "features": [],
+            "default_features": false,
+            "dependencies": [
+              "typenum"
+            ]
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "default_features": false,
+            "dependencies": [
+              "typenum"
+            ]
+          }
+        ],
+        "build_dependency_closure": [],
+        "proc_macro_closure": [],
+        "native_link_declarations": [],
+        "build_script_effects": [],
+        "downloaded_artifacts": [],
+        "runtime_closure": {
+          "unsafe_code": true,
+          "network_files_processes": false,
+          "review": "The unsafe sites were read. They convert between an array and its wrapper of the same layout, after a length check where the length is not a type."
+        },
+        "evidence": [
+          "Cargo.lock",
+          "docs/DEPENDENCY_CONSTITUTION.md"
+        ]
+      },
+      {
+        "name": "libc",
+        "version": "0.2.192",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "revision": "898887761a5cc756e40aedf055397feb7a77adce",
+        "checksum": "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308",
+        "direct_reason": "Needed by cpufeatures on Macs only: declares the system call that answers whether the processor has SHA instructions.",
+        "owner": "systems",
+        "decision": "admitted",
+        "decision_date": "2026-12-28",
+        "targets": [
+          {
+            "target": "aarch64-apple-darwin",
+            "features": [],
+            "default_features": false,
+            "dependencies": []
+          }
+        ],
+        "build_dependency_closure": [],
+        "proc_macro_closure": [],
+        "native_link_declarations": [],
+        "build_script_effects": [
+          "runs `rustc --version`",
+          "reads environment variables",
+          "prints compiler settings for Cargo"
+        ],
+        "downloaded_artifacts": [],
+        "runtime_closure": {
+          "unsafe_code": true,
+          "network_files_processes": false,
+          "review": "Declarations of the system's C library, which Rust's standard library links as well. The build script was read. The declarations themselves were not; the only one used is sysctlbyname."
+        },
+        "evidence": [
+          "Cargo.lock",
+          "docs/DEPENDENCY_CONSTITUTION.md"
+        ]
+      },
+      {
+        "name": "sha2",
+        "version": "0.11.3",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "revision": "9efc7ca3478f4618751e7ad3391f86e774d753f1",
+        "checksum": "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c",
+        "direct_reason": "SHA-256 for the judges' sealed votes (FI-A14). The project may not write its own cryptography.",
+        "owner": "systems",
+        "decision": "admitted",
+        "decision_date": "2026-12-28",
+        "targets": [
+          {
+            "target": "aarch64-apple-darwin",
+            "features": [],
+            "default_features": false,
+            "dependencies": [
+              "cfg-if",
+              "cpufeatures",
+              "digest"
+            ]
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "default_features": false,
+            "dependencies": [
+              "cfg-if",
+              "cpufeatures",
+              "digest"
+            ]
+          }
+        ],
+        "build_dependency_closure": [],
+        "proc_macro_closure": [],
+        "native_link_declarations": [],
+        "build_script_effects": [],
+        "downloaded_artifacts": [],
+        "runtime_closure": {
+          "unsafe_code": true,
+          "network_files_processes": false,
+          "review": "The SHA-256 code for x86-64 and Apple processors and the plain version were read. Unsafe code loads and stores whole blocks of fixed size, reads the constant table inside its bounds, and calls the processor's SHA instructions only after cpufeatures has found them. SHA-512 and the code for other processors were not read; this project does not call them."
+        },
+        "evidence": [
+          "Cargo.lock",
+          "docs/DEPENDENCY_CONSTITUTION.md"
+        ]
+      },
+      {
+        "name": "typenum",
+        "version": "1.20.1",
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "revision": "0db9a0f731981f29266b63586c29fa07e4477b1a",
+        "checksum": "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20",
+        "direct_reason": "Needed by hybrid-array: numbers as types, computed by the compiler.",
+        "owner": "systems",
+        "decision": "admitted",
+        "decision_date": "2026-12-28",
+        "targets": [
+          {
+            "target": "aarch64-apple-darwin",
+            "features": [
+              "const-generics"
+            ],
+            "default_features": false,
+            "dependencies": []
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [
+              "const-generics"
+            ],
+            "default_features": false,
+            "dependencies": []
+          }
+        ],
+        "build_dependency_closure": [],
+        "proc_macro_closure": [],
+        "native_link_declarations": [],
+        "build_script_effects": [],
+        "downloaded_artifacts": [],
+        "runtime_closure": {
+          "unsafe_code": false,
+          "network_files_processes": false,
+          "review": "The crate forbids unsafe code."
+        },
+        "evidence": [
+          "Cargo.lock",
+          "docs/DEPENDENCY_CONSTITUTION.md"
+        ]
+      }
+    ],
     "target_profiles": [
       {
         "target": "aarch64-apple-darwin",
@@ -260,14 +698,14 @@
         "--manifest-path",
         "<workspace>/Cargo.toml"
       ],
-      "why_locked_and_offline": "cargo metadata without --locked may rewrite Cargo.lock, which would trip the exact lockfile guard from inside the gate that enforces it. --offline additionally prevents a network fetch during a check.",
+      "why_locked_and_offline": "cargo metadata without --locked may rewrite Cargo.lock, which would trip the exact lockfile guard from inside the gate that enforces it. --offline keeps this step off the network; `cargo fetch --locked` runs once before it, and Cargo compares every download with the checksum in the lockfile.",
       "why_not_no_deps": "--no-deps omits the resolve section entirely. docs/DEPENDENCY_CONSTITUTION.md forbids treating it as a transitive audit, so metadata whose resolve is null is refused rather than read as an empty passing graph.",
       "why_filter_platform": "A dependency can be activated only on one target. Without --filter-platform the document is not a per-target graph. Cargo metadata does not record which platform filter produced it, so the target is an explicit input to the checker and the report states that the binding rests on the invocation, not on the document."
     },
     "not_established_by_this_checker": [
       "What a build script would do when executed.",
       "What bytes a loader or model runtime would download at run time.",
-      "Whether an admitted upstream package contains unsafe code.",
+      "Whether what a reviewer wrote about a package's unsafe code is right.",
       "That the metadata was in fact produced with the declared --filter-platform target.",
       "That any target other than a listed profile is admissible.",
       "That the toolchain, std or operating system are themselves trustworthy."
@@ -276,7 +714,7 @@
       "id": "initial-reviewed-workspace",
       "schema": "fa.source_snapshot/1",
       "manifest_path": "registry/source_snapshot.json",
-      "sha256": "d7275ead2c31e57fecfe1a51d1eb1ce748147f38248c75fb16b878ff5f67d4e0",
+      "sha256": "c5749d5eef0c54610a86a0146d6f3c2d39601847fcd9257179eca5b165ab58cd",
       "source_url": "https://github.com/Dicklesworthstone/franken_alignment.git",
       "identity_scope": "reviewed_snapshot_bytes"
     },
