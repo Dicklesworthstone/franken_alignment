@@ -68,14 +68,14 @@ unsupported for this live read. Operator capability discovery reports the
 mounted grant and its remaining allowance without spending that allowance.
 
 The response retains the canonical sixteen-field Tower envelope and uses result
-kind `governance-ledger`, schema `fa.governance-ledger/1`, and disclosure
+kind `governance-ledger`, schema `fa.governance-ledger/2`, and disclosure
 `recorded_governance_accounting`. A sealed linked result binds the original
 registration, exact query address, operation ID and idempotency key. Editing
 public envelope fields cannot relabel the native observation during encoding.
 
 ## Interpret the original acknowledged cut
 
-The outer Known result and both subsystem sections share one basis: complete
+The outer Known result and its three sections share one basis: complete
 scope, journal revision, control sequence, authority epoch and recorded time.
 Those coordinates retain different meanings. Recorded time is historical; the
 read does not claim a fresh clock, source frontier or current effect eligibility.
@@ -98,6 +98,13 @@ cost, charged false stops, total cost and any calibration incident's original
 opening round and contributing-round count. Costs retain their full `u128`
 range. Every integer, including costs and fraction components, is encoded as a
 canonical decimal string rather than a potentially lossy JSON number.
+
+The influence section says how much each helper has to say. It gives the limits per helper
+and per family (`member_cap`, `cohort_cap`), for each helper its family, the weight it earned and the
+part of it that counts, and for each family the sums and what the caps cut off (`uncounted`). Every
+committee has weights, so this section is Known even without an evaluator. Version 2 of the schema
+added it. [What the caps cut off](HELPER_CREDIBILITY_REFERENCE.md#what-the-caps-cut-off) explains
+the numbers. They assume that every helper votes; a missing vote never raises the others.
 
 An uninstalled subsystem returns Absent over its named original-owner domain
 and acknowledged basis. A configured ledger with no cases is Known with zero
@@ -150,7 +157,9 @@ their half-open occurrence intervals must be disjoint. Adjacent windows may
 have IDs in either chronological order. Each incident has its own opening
 round, and the combined stop count must fit both native confirmation capacity
 and the accompanying lifetime false-stop count. Failure comparisons use the
-original zero-denominator semantics and `u128` fraction products. An erased
+original zero-denominator semantics and `u128` fraction products. From the earned
+weights and the limits the client works out by itself what counts, and accepts no other numbers. The
+helpers have to be the same as in the credibility section. An erased
 failure or internally inconsistent report stops the client before output or
 another supplied request. This validates consistency of the declared native
 report; it does not independently verify labels or establish calibration.
