@@ -1,0 +1,10 @@
+name = "FrankenAlignment"
+defaultTargets = ["FrankenAlignment", "walk"]
+
+[[lean_lib]]
+name = "FrankenAlignment"
+leanOptions = { autoImplicit = false }
+
+[[lean_exe]]
+name = "walk"
+root = "Walk"
