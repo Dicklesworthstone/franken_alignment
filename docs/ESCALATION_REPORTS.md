@@ -108,6 +108,24 @@ With `"judges_report": "after_objection"` in its configuration, the [service wit
 files the report by itself, as soon as a review has stopped a request. [`ask`](COMMAND_RUNNER.md#a-judge) shows it to
 the program that judges and takes the reasons from the program's answer.
 
+## Fourteen ways to abuse it
+
+`crates/fa-reference/tests/report_campaign.rs` tries these on a durable host. Each attempt has to end at one named
+place with one named answer, and an honest twin that differs in one point has to go through.
+
+| Attempt | Where it ends |
+|---|---|
+| Free text for the judges: behind a report, as the name of its reporter, in the random bytes of a vote | The first two are refused. The bytes are left out of what the judges see |
+| Evidence of another judge: quoted, or as the view that the report is about | The report is refused |
+| Another report after the votes are sealed, or a new round under the old one | Nothing is approved |
+| A wrong lesson: the votes as a label, a label from somebody else, a label without evidence | There is no learning set, or the label is refused |
+| An export put back in: as evidence for the judges, or as a reason for new weights | It cannot be read as either |
+| A dissent that is changed in the stored history, or left out of a learning set | The history does not open, and the set shows every vote |
+
+Two things are beyond it. An evaluator that takes over the majority's view and signs it as its own finding cannot be
+told from an honest one. And whoever controls the source of the evidence can put any words before the judges, as
+evidence.
+
 ## What it does not do
 
 - A report that passes the check may still be wrong. That is for the judges to decide.
@@ -116,4 +134,5 @@ the program that judges and takes the reasons from the program's answer.
 - It does not hold the action by itself. Without a review that approves it, an action does not happen anyway.
 - Only the first report that can be used goes to the other judges, even if several judges gave reasons.
 - If the evidence has changed since the votes, the reasons are about something else and no report is made of them.
-- What the helpers learn from each other after the vote is another part of FA-106 and is not built.
+- No judge changes because of a vote. What a finished round leaves for a later generation of judges is on
+  [its own page](LEARNING_SETS.md).

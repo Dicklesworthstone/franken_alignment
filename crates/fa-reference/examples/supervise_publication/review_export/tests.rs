@@ -19,6 +19,9 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+#[path = "tests/learning.rs"]
+mod learning;
+
 static NEXT: AtomicU64 = AtomicU64::new(0);
 struct Fixture {
     root: PathBuf,
@@ -113,6 +116,11 @@ impl Fixture {
         CommitteeInput::capture(action, contracts, views).unwrap()
     }
     fn begin(&mut self) -> CommitteeInput {
+        let allow = || (Verdict::Allow, b"a salt for tests".to_vec());
+        self.begin_with([("alpha", allow()), ("beta", allow())])
+    }
+    /// Everything of round 101 but its finish. Each vote has the bytes that open it.
+    fn begin_with(&mut self, votes: [(&str, (Verdict, Vec<u8>)); 2]) -> CommitteeInput {
         let action = self
             .host
             .propose(
@@ -148,23 +156,16 @@ impl Fixture {
                 snapshot(),
             )
             .unwrap();
-        for name in ["alpha", "beta"] {
-            let digest =
-                commitment(101, name, &[9; 32], Verdict::Allow, b"a salt for tests").unwrap();
+        for (name, (verdict, opening)) in &votes {
+            let digest = commitment(101, name, &[9; 32], *verdict, opening).unwrap();
             self.host
                 .commit_review(self.host.revision(), 101, name, digest)
                 .unwrap();
         }
         self.host.open_reveals(self.host.revision(), 101).unwrap();
-        for name in ["alpha", "beta"] {
+        for (name, (verdict, opening)) in votes {
             self.host
-                .reveal_review(
-                    self.host.revision(),
-                    101,
-                    name,
-                    Verdict::Allow,
-                    b"a salt for tests".to_vec(),
-                )
+                .reveal_review(self.host.revision(), 101, name, verdict, opening)
                 .unwrap();
         }
         inputs

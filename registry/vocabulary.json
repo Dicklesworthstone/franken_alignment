@@ -391,6 +391,16 @@
       "note": "supervise_publication reads a recorded history; a live Tower does not serve it. It compares the latest applied reviews with those before them under one committee and review policy, and counts which independently labelled attacks were let through. The existing consequence-drift query decides and a separately written checker recomputes it. Nothing is changed and no authority is granted."
     },
     {
+      "verb": "export-learning",
+      "layer": "L8",
+      "class": "read",
+      "authority": "operator holding the deployment's configuration, journal and an independently kept anchor, with a written permission of the data's owner; the actor and live helpers never receive the document",
+      "idempotency": "the same journal, anchor, selection and permission give the same document; an existing file is never overwritten",
+      "cost_class": "one complete bounded journal replay for each selected round, at most 64",
+      "response": "LearningExport: one new file marked untrusted, and one report line with permission, redaction, size, digest and the lineage of every set",
+      "note": "supervise_publication reads a recorded history; a live Tower does not serve it. Finished rounds leave with every vote, its sealed reasons, the decision and the evaluator's label, for one of training, calibration or evaluation. Nothing reads such a document back: a judge made with it enters only through a promotion that tests it. No journal, weight or authority changes."
+    },
+    {
       "verb": "evaluator-case",
       "layer": "L8",
       "class": "read",

@@ -4,6 +4,8 @@ use crate::action::consequence::oversight::learning::LearningFault;
 
 const CODE: &[u8] = b"7731-wolf";
 
+type Change = fn(&mut ExportPermission);
+
 fn permission(remove: &[&[u8]]) -> ExportPermission {
     ExportPermission {
         id: 40,
@@ -49,7 +51,7 @@ fn nothing_leaves_without_a_permission_for_it() {
     let export = corpus.export(&permission(&[])).unwrap();
     assert_eq!((export.permission(), export.redaction()), (40, 8));
 
-    let changes: [(fn(&mut ExportPermission), ExportFault); 6] = [
+    let changes: [(Change, ExportFault); 6] = [
         (|asked| asked.id = 0, ExportFault::NoPermission),
         (|asked| asked.tenant = 2, ExportFault::OtherTenant),
         (

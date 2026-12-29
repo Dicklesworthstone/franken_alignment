@@ -50,6 +50,7 @@
         "register-andon-window",
         "findings",
         "reviewer-drift",
+        "export-learning",
         "policy-replay",
         "promote",
         "rotate",

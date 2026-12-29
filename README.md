@@ -205,6 +205,7 @@ Each of these is an example program in `crates/fa-reference`, started with
 | Let an attacker hunt for the helper that counts most, and see what limits on its influence do about it | `helper_hunting` | [Helper hunting](docs/HELPER_HUNTING.md) |
 | See what each helper has got right and wrong, how much it counts, and which changes of helpers were refused | `supervise_publication helpers CONFIG` | [Helper record](docs/HELPER_CREDIBILITY_REFERENCE.md#ask-a-recorded-history-about-its-helpers) |
 | Ask a real history whether the reviewers have gone soft: allowing more than before, with known attacks among it | `supervise_publication reviewer-drift CONFIG POLICY` | [Reviewer drift](docs/REVIEWER_DRIFT.md) |
+| Take votes and their reasons out of a real history to train or test later judges, with a permission and without named secrets | `supervise_publication export-learning` | [Learning sets](docs/LEARNING_SETS.md) |
 | Ask whether the control system itself is drifting | `risk_theater HISTORY.json` | [Risk theater](docs/RISK_THEATER_RUNNER.md) |
 | Keep fleet-wide questions answered as evidence arrives and is withdrawn | `standing_oversight REPLAY.json` | [Standing oversight](docs/STANDING_OVERSIGHT_REFERENCE.md) |
 | Stop a whole fleet and get a report for every member | `shutdown_fleet create` | [Fleet shutdown](docs/FLEET_SHUTDOWN_OPERATOR.md) |

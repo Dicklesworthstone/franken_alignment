@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-28 · What a vote leaves for later judges
+
+In the first essay the helpers compare their votes and reasons after a vote, in order to learn. A finished round
+now leaves a set for that: what the AI proposed, how every judge voted and why, what it was shown, what was decided,
+and what the independent evaluator found out later. An outvoted judge is never called wrong. A plan divides the
+original tasks once and for all, so nobody can be tested with what it was trained with.
+
+`supervise_publication export-learning` takes such sets out of a recorded history. It needs a permission from the
+owner of the data, takes out the secrets that the permission names, and marks the file as untrusted, because an AI
+under watch wrote some of it. Nothing can put such a file into a judge that is at work.
+[The page about learning sets](docs/LEARNING_SETS.md) describes it.
+
+A new test tries [fourteen ways to abuse reports, votes and these files](docs/ESCALATION_REPORTS.md#fourteen-ways-to-abuse-it),
+from a message to the judges hidden in the random bytes of a vote to a dissent that quietly goes missing.
+
 ## 2026-12-28 · A helper that raises the alarm has to show its evidence
 
 The first essay lets a helper call on the congress with a report that supplies "the hard evidence". Such a

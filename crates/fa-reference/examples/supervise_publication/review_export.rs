@@ -1,5 +1,7 @@
 //! Export original full-input and policy replay capsules after anchored replay.
 //! This never recovers an owner, refreshes evidence, or creates execution authority.
+#[path = "review_export/learning.rs"]
+pub(crate) mod learning;
 use crate::config::{Config, debug, read_regular};
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileOversight,
@@ -65,15 +67,7 @@ fn command_with_elapsed(
     elapsed: &mut impl FnMut() -> Duration,
 ) -> Result<(), String> {
     let selected = Arguments::parse(args)?;
-    #[cfg(not(target_os = "linux"))]
-    if selected.recipe.is_some() {
-        return Err("learned review export requires the Linux operator profile".into());
-    }
-    let config = match selected.recipe {
-        #[cfg(target_os = "linux")]
-        Some(_) => Config::read_learned_recovery(selected.config)?,
-        _ => Config::read_rewinding(selected.config)?,
-    };
+    let config = read_config(selected.config, selected.recipe)?;
     let wall = Duration::from_millis(config.timing.runtime_ms);
     let mut checkpoint = || {
         if elapsed() >= wall {
@@ -83,45 +77,18 @@ fn command_with_elapsed(
         }
     };
     checkpoint()?;
-    let store = fs::canonicalize(&config.store).map_err(debug)?;
-    let anchor_path = fs::canonicalize(selected.anchor).map_err(debug)?;
-    if anchor_path.starts_with(&store) {
-        return Err(
-            "review export needs an independently retained anchor outside the authority store"
-                .into(),
-        );
-    }
+    let (store, anchor) = read_anchor(&config, selected.anchor)?;
     let destination = destination(selected.destination, &store)?;
-    let bytes = read_regular(selected.anchor, MAX_HISTORY_ANCHOR_BYTES)?;
-    let anchor = FileHistoryAnchor::read_trusted(&mut bytes.as_slice(), MAX_HISTORY_ANCHOR_BYTES)
-        .map_err(debug)?;
     checkpoint()?;
-    let cursor = match selected.recipe {
-        None => FileOversight::begin_read_review_replay_anchored(
-            &config.store,
-            &config.profile,
-            selected.round,
-            &anchor,
-        )
-        .map_err(debug)?,
-        Some(recipe) => {
-            #[cfg(target_os = "linux")]
-            {
-                config.begin_learned_review_export(
-                    recipe,
-                    selected.round,
-                    &anchor,
-                    &mut checkpoint,
-                )?
-            }
-            #[cfg(not(target_os = "linux"))]
-            {
-                let _ = recipe;
-                return Err(USAGE.into());
-            }
-        }
-    };
-    let review = complete(cursor, &mut checkpoint)?;
+    let review = replay(
+        &config,
+        selected.recipe,
+        selected.round,
+        &anchor,
+        &mut checkpoint,
+    )?
+    .finish_completion()
+    .map_err(debug)?;
     let bundle = Bundle::encode(&review, anchor.revision())?;
     checkpoint()?;
     // Every original event and every output byte is checked before filesystem
@@ -137,12 +104,40 @@ fn command_with_elapsed(
     })
 }
 
+fn read_config(path: &Path, recipe: Option<&Path>) -> Result<Config, String> {
+    if recipe.is_none() {
+        return Config::read_rewinding(path);
+    }
+    #[cfg(target_os = "linux")]
+    {
+        Config::read_learned_recovery(path)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Err("the export of a learned history requires the Linux operator profile".into())
+    }
+}
+
+/// The resolved store, and the anchor that was kept outside it.
+fn read_anchor(config: &Config, path: &Path) -> Result<(PathBuf, FileHistoryAnchor), String> {
+    let store = fs::canonicalize(&config.store).map_err(debug)?;
+    if fs::canonicalize(path).map_err(debug)?.starts_with(&store) {
+        return Err(
+            "an export needs an independently retained anchor outside the authority store".into(),
+        );
+    }
+    let bytes = read_regular(path, MAX_HISTORY_ANCHOR_BYTES)?;
+    let anchor = FileHistoryAnchor::read_trusted(&mut bytes.as_slice(), MAX_HISTORY_ANCHOR_BYTES)
+        .map_err(debug)?;
+    Ok((store, anchor))
+}
+
 fn destination(path: &Path, store: &Path) -> Result<PathBuf, String> {
     let name = path
         .file_name()
-        .ok_or("export directory must have a new final name")?;
+        .ok_or("an export must have a new final name")?;
     if !matches!(path.components().next_back(), Some(Component::Normal(_))) {
-        return Err("export directory must have a new final name".into());
+        return Err("an export must have a new final name".into());
     }
     let parent = path
         .parent()
@@ -151,20 +146,38 @@ fn destination(path: &Path, store: &Path) -> Result<PathBuf, String> {
     let parent = fs::canonicalize(parent).map_err(debug)?;
     let path = parent.join(name);
     if path.starts_with(store) {
-        return Err("review export directory must be outside the authority store".into());
+        return Err("an export must be outside the authority store".into());
     }
     match fs::symlink_metadata(&path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(path),
-        Ok(_) => Err("review export directory already exists; it will not be overwritten".into()),
+        Ok(_) => Err("the export already exists; it will not be overwritten".into()),
         Err(error) => Err(debug(error)),
     }
 }
 
-fn complete(
-    mut cursor: FileReviewReplayCursor,
+/// The whole history, replayed for one round. Whoever finishes it checks that it is all
+/// there.
+fn replay(
+    config: &Config,
+    recipe: Option<&Path>,
+    round: u64,
+    anchor: &FileHistoryAnchor,
     checkpoint: &mut impl FnMut() -> Result<(), String>,
-) -> Result<FileReviewCompletion, String> {
-    cursor = cursor.include_refinements().map_err(debug)?;
+) -> Result<FileReviewReplayCursor, String> {
+    let cursor = match recipe {
+        None => FileOversight::begin_read_review_replay_anchored(
+            &config.store,
+            &config.profile,
+            round,
+            anchor,
+        )
+        .map_err(debug)?,
+        #[cfg(target_os = "linux")]
+        Some(recipe) => config.begin_learned_review_export(recipe, round, anchor, checkpoint)?,
+        #[cfg(not(target_os = "linux"))]
+        Some(_) => return Err("a learned history requires the Linux operator profile".into()),
+    };
+    let mut cursor = cursor.include_refinements().map_err(debug)?;
     while cursor.progress().status == FileReviewReplayStatus::Replaying {
         checkpoint()?;
         cursor
@@ -172,7 +185,7 @@ fn complete(
             .map_err(debug)?;
     }
     checkpoint()?;
-    cursor.finish_completion().map_err(debug)
+    Ok(cursor)
 }
 
 struct Bundle {

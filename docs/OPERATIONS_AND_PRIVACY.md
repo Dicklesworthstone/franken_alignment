@@ -22,6 +22,10 @@ Run shutdown closes admission, handles undispatched reservations, and reconciles
 | Research dataset | Approved, lineage-tracked traces or summaries | Separate permission, poisoning checks, held-out partition controls |
 | Public capsule | Redacted reproducer and non-sensitive metadata | Export review before publication; no raw secret default |
 
+Votes and the reasons behind them leave a deployment as a research dataset only through
+[`export-learning`](LEARNING_SETS.md): with a written permission, a redaction, one stated use, and a mark that says
+that the texts are untrusted.
+
 Do not retain everything forever merely because storage is available. State the purpose and the replay grade that the retained objects can actually support. Deletion may weaken a replay promise; record that fact explicitly.
 
 ## Key and object lifecycle

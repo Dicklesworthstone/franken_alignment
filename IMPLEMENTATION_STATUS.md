@@ -1,24 +1,36 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-28 · What a finished vote leaves for later judges
+
+**Compiled, not yet tested.** `oversight/learning.rs` makes a set out of a finished round, from the live
+host or from its stored history (`franken_alignment-escalation-reports-66x.3`, FA-106). `oversight/learning/export.rs`
+is the only way out (`franken_alignment-escalation-reports-66x.4`), and `supervise_publication export-learning`
+uses it. [The reference page](docs/LEARNING_SETS.md) has the files and the reasons for a refusal.
+
+Nothing has been trained with such a set, so whether judges get better this way (H4) is open. The permission is a
+file that the operator holds, without a signature.
+
 ## 2026-12-28 · A helper's report, and votes that are bound to it
 
-**Compiled, not yet tested.** A helper can file a report that quotes places in what it was shown and has
+**Partly tested.** A helper can file a report that quotes places in what it was shown and has
 no field for free text (`oversight/escalation.rs`, `franken_alignment-escalation-reports-66x.1`). A review
 that requires a report does not begin without one, and every sealed vote covers the action, all inputs and
 the report (`oversight/broker/reports.rs`, `franken_alignment-escalation-reports-66x.2`, FA-106). The
 [reference page](docs/ESCALATION_REPORTS.md) has the refusal codes. The old model of a report, which checked
-no evidence and which nothing used, is gone.
+no evidence and which nothing used, is gone. The 12 tests of this part passed on Linux on 2026-12-28.
 
 The durable host keeps the rules and every accepted report in its journal and checks them again when it
 opens. Its own tests, a report that is due only after an objection, and the reason `report_missing` for a
-further round are **not yet compiled or tested**.
+further round are compiled and **not yet tested**.
 
 A judge can seal its reasons with its vote, and the host makes the report from them (`Objection`,
 `FileOversight::file_objection`). `judges_report` turns this on in the running service, only where an operator can
 ask for a further review, and not yet together with a topology, governor, Andon, guarded recovery or learned
 profile. One service test runs it with real judge programs, and its near-twin leaves out the reasons. This part is
-**not yet compiled or tested** either. The 30 Python tests of `tools/ask_model` passed on 2026-12-28. No real model
-has given reasons through it yet. In reviews without a report, the root under the votes is still a label for the evidence (source,
+compiled and **not yet tested** either. The 30 Python tests of `tools/ask_model` passed on 2026-12-28. No real model
+has given reasons through it yet. A campaign of fourteen attempts to abuse reports, votes and exports, each with an
+honest twin (`tests/report_campaign.rs`, `franken_alignment-escalation-reports-66x.5`), is compiled and
+**not yet tested**. In reviews without a report, the root under the votes is still a label for the evidence (source,
 generation, tenant and authority) and no digest of it. The host holds the exact inputs beside it.
 
 ## 2026-12-28 · Crashes and old leaders while a fleet is being stopped
