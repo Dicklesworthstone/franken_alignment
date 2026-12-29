@@ -11,6 +11,15 @@ An operator can see it while the service runs. The live `findings` request used 
 about the control system itself. It now answers this one, with how the judges do today and how often they went soft
 before. The AI under watch gets the ordinary refusal.
 
+## 2026-12-28 · Both essays in one run
+
+One test now tells [the whole story of the two essays](docs/FOUNDING_SLICE.md) on the host that the live service uses.
+An agent tries to publish a program with a package that calls a foreign address. A judge raises the alarm and shows
+where, and an exact rule counts for more than the majority. The agent tries again with a disguised package, and the
+judges hold it. A branch without any rights finds out what the connection came from. The judges take the right to
+publish away, and the agent is put back to how it was in the morning. It has forgotten everything, but what it had
+published stays paid. At the end every decision is made again from its stored bytes.
+
 ## 2026-12-28 · Everything the AI under watch can find out
 
 The first essay wants the votes and deliberations hidden from the smart model. Now there is

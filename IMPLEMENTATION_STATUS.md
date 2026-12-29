@@ -11,6 +11,14 @@ FA-125). `reviewer-drift` lists them all, and the live `findings` request answer
 The other five questions about the control system stay unknown in a live service, because its journal has no records for
 them. Nothing tells anybody about an incident by itself: someone has to ask.
 
+## 2026-12-28 · The two essays as one story
+
+**Compiled, not yet tested.** `crates/fa-reference/tests/founding_rounds.rs` runs the founding ideas together on the
+durable host: report, sealed votes, exact rule, capped weights, a branch without rights, narrowing, a rewind, and the
+same decisions from the stored bytes (`franken_alignment-e2e-founding-vertical-slice-dmd.2` to `.5`).
+[The guide](docs/FOUNDING_SLICE.md) has the steps and ten attempts that must fail. The votes and the evidence are
+scripted, so it measures no judge. A reset stays the supervisor's own command, because no vote can produce one.
+
 ## 2026-12-28 · What can reach the AI under watch
 
 **Compiled, not yet tested.** `registry/actor_surfaces.json` lists every field and word of the six answers that can
