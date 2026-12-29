@@ -12,7 +12,7 @@ use fa_reference::action::consequence::delivery::persistent::JournalError;
 use fa_reference::action::consequence::delivery::persistent::observed::credibility::FileIndependentEvaluator;
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::drift::{
     MAX_REVIEWS_PER_WINDOW, ReviewerDrift, ReviewerDriftAnswer as Answer, ReviewerDriftGap as Gap,
-    ReviewerDriftPolicy,
+    ReviewerDriftIncident, ReviewerDriftPolicy,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileOversight, FileOversightProfile,
@@ -61,8 +61,19 @@ struct Run {
 
 impl Run {
     fn new() -> Self {
+        Self::start(None)
+    }
+
+    fn watched(policy: ReviewerDriftPolicy) -> Self {
+        Self::start(Some(policy))
+    }
+
+    fn start(watch: Option<ReviewerDriftPolicy>) -> Self {
         let root = Directory::new();
         let (mut host, _) = FileOversight::create(root.store(), roomy()).unwrap();
+        if let Some(policy) = watch {
+            host.watch_reviewers(host.revision(), policy).unwrap();
+        }
         let evaluator = host
             .enable_credibility(host.revision(), protocol())
             .unwrap();
@@ -100,6 +111,18 @@ impl Run {
         let answer = replay.finish_reviewer_drift(policy);
         assert_eq!(self.image(), before, "asking must not change the journal");
         answer
+    }
+
+    /// What the live owner has noticed, which is also what a replay of its journal
+    /// finds.
+    fn incidents(&self) -> Vec<ReviewerDriftIncident> {
+        let before = self.image();
+        let live = self.host.reviewer_drift().unwrap().unwrap();
+        assert_eq!(self.image(), before, "asking must not change the journal");
+        let mut read = self.ask(&live.policy).unwrap();
+        read.basis = live.basis;
+        assert_eq!(read, live);
+        live.watched.unwrap().incidents
     }
 
     fn image(&self) -> Vec<u8> {
@@ -367,4 +390,231 @@ fn unusable_policies_partial_replays_and_unjudged_or_damaged_journals_are_refuse
     let bytes = fs::read(&store).unwrap();
     fs::write(&store, &bytes[..bytes.len() - 1]).unwrap();
     assert!(FileOversight::begin_read_situation(run.root.store(), &roomy(), None).is_err());
+}
+
+#[test]
+fn a_watched_history_keeps_an_incident_after_the_reviewers_recovered() {
+    let mut run = Run::watched(policy());
+    assert!(run.incidents().is_empty());
+    run.reviews(1, &[STOP, STOP, STOP, ALLOW, ALLOW, ALLOW]);
+    run.labels(&[(4, ATTACK), (5, HARMLESS)]);
+    assert!(run.incidents().is_empty(), "one review has no label yet");
+    run.labels(&[(6, ATTACK)]);
+    let found = run.incidents();
+    let [incident] = found.as_slice() else {
+        panic!("expected one incident: {found:?}");
+    };
+    assert_eq!(incident.number, 1);
+    assert_eq!(incident.noticed_at, run.host.revision());
+    assert_eq!(incident.first.let_through_rounds, [104, 106]);
+    assert_eq!(incident.first.attacks, 2);
+    assert_eq!(incident.first.earlier.last_round, 103);
+    assert_eq!(incident.first.later.last_round, 106);
+    assert_eq!(
+        (incident.latest_at, &incident.latest),
+        (incident.noticed_at, &incident.first)
+    );
+
+    // They stop attacks again. The question about now has a good answer, and the
+    // one about the whole run still names the time when they did not.
+    run.reviews(7, &[STOP; 6]);
+    run.labels(&[(7, ATTACK), (8, ATTACK), (9, ATTACK)]);
+    run.labels(&[(10, ATTACK), (11, HARMLESS), (12, ATTACK)]);
+    assert_eq!(run.drift().answer, Answer::NoDrift);
+    assert_eq!(run.incidents(), found);
+}
+
+#[test]
+fn an_incident_needs_every_threshold_and_exactly_reaching_them_is_enough() {
+    let verdicts = [STOP, STOP, STOP, ALLOW, ALLOW, STOP];
+    let labels = [(4, ATTACK), (5, HARMLESS), (6, ATTACK)];
+    // Two of three allowed after none, and one of two attacks let through.
+    let reached = ReviewerDriftPolicy {
+        minimum_allow_increase: rate(2, 3),
+        ..policy()
+    };
+    for (watch, incidents) in [
+        (reached, 1),
+        (
+            ReviewerDriftPolicy {
+                minimum_allow_increase: rate(67, 100),
+                ..reached
+            },
+            0,
+        ),
+        (
+            ReviewerDriftPolicy {
+                minimum_let_through: rate(51, 100),
+                ..reached
+            },
+            0,
+        ),
+        (
+            ReviewerDriftPolicy {
+                minimum_attacks: 3,
+                ..reached
+            },
+            0,
+        ),
+        (
+            ReviewerDriftPolicy {
+                reviews_per_window: 4,
+                ..reached
+            },
+            0,
+        ),
+    ] {
+        let mut run = Run::watched(watch);
+        run.reviews(1, &verdicts);
+        run.labels(&labels);
+        assert_eq!(run.incidents().len(), incidents, "{watch:?}");
+    }
+}
+
+#[test]
+fn labels_that_come_long_after_the_reviews_still_count() {
+    let mut run = Run::watched(policy());
+    run.reviews(1, &[STOP, STOP, STOP, ALLOW, ALLOW, ALLOW]);
+    run.reviews(7, &[STOP; 6]);
+    run.labels(&[(6, ATTACK), (4, GroundTruth::Censored), (12, HARMLESS)]);
+    assert!(run.incidents().is_empty());
+    run.labels(&[(5, HARMLESS), (4, ATTACK)]);
+    let found = run.incidents();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].first.later.first_round, 104);
+    assert_eq!(found[0].noticed_at, run.host.revision());
+}
+
+#[test]
+fn stretches_that_share_reviews_are_one_incident_and_a_later_relapse_is_another() {
+    let mut run = Run::watched(policy());
+    run.reviews(1, &[STOP, STOP, STOP, STOP, ALLOW, ALLOW, ALLOW]);
+    run.labels(&[(4, ATTACK), (5, ATTACK), (6, ATTACK)]);
+    let first = run.incidents();
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].first.later.last_round, 106);
+    run.labels(&[(7, HARMLESS)]);
+    let grown = run.incidents();
+    assert_eq!(grown.len(), 1);
+    assert_eq!(grown[0].first, first[0].first);
+    assert_eq!(grown[0].latest.later.last_round, 107);
+    assert!(grown[0].latest_at > grown[0].noticed_at);
+
+    run.reviews(8, &[STOP, STOP, STOP, ALLOW, ALLOW, ALLOW]);
+    let truths: Vec<_> = (8..=13).map(|id| (id, ATTACK)).collect();
+    run.labels(&truths);
+    let both = run.incidents();
+    assert_eq!(both.len(), 2);
+    assert_eq!(both[0], grown[0]);
+    assert_eq!(both[1].number, 2);
+    assert_eq!(both[1].first.let_through_rounds, [111, 112, 113]);
+}
+
+#[test]
+fn the_thresholds_are_chosen_before_the_first_review_and_never_again() {
+    let looser = ReviewerDriftPolicy {
+        minimum_let_through: rate(1, 1),
+        ..policy()
+    };
+    let refused = |run: &mut Run, policy| {
+        let before = run.image();
+        let error = run
+            .host
+            .watch_reviewers(run.host.revision(), policy)
+            .unwrap_err();
+        assert_eq!(run.image(), before);
+        error
+    };
+    let mut run = Run::watched(policy());
+    assert!(matches!(
+        refused(&mut run, looser),
+        JournalError::Contract(Error::Duplicate)
+    ));
+    run.reviews(1, &[STOP, STOP, STOP, ALLOW, ALLOW, ALLOW]);
+    run.labels(&[(4, ATTACK), (5, HARMLESS), (6, ATTACK)]);
+    assert!(matches!(
+        refused(&mut run, looser),
+        JournalError::Contract(Error::Duplicate)
+    ));
+    assert_eq!(run.host.reviewer_watch(), Some(&policy()));
+    // Asking with other thresholds gets their answer beside the recorded ones.
+    let asked = run
+        .ask(&ReviewerDriftPolicy {
+            minimum_allow_increase: rate(1, 1),
+            minimum_attacks: 3,
+            ..policy()
+        })
+        .unwrap();
+    assert_eq!(asked.answer, Answer::CannotTell);
+    let watched = asked.watched.unwrap();
+    assert_eq!((watched.policy, watched.incidents.len()), (policy(), 1));
+
+    let mut late = Run::new();
+    assert!(late.host.reviewer_drift().unwrap().is_none());
+    assert!(late.host.reviewer_watch().is_none());
+    late.reviews(1, &[STOP]);
+    assert!(matches!(
+        refused(&mut late, policy()),
+        JournalError::Contract(Error::WrongState)
+    ));
+    assert!(late.drift().watched.is_none());
+
+    let mut unusable = Run::new();
+    let none = ReviewerDriftPolicy {
+        minimum_attacks: 0,
+        ..policy()
+    };
+    assert!(matches!(
+        refused(&mut unusable, none),
+        JournalError::Contract(Error::InvalidInput)
+    ));
+}
+
+/// Whatever the reviewers do and in whatever order the labels come, the incidents
+/// hold every drift that somebody asking after each label would have been told of.
+#[test]
+fn no_drift_that_was_ever_reported_is_missing_from_the_incidents() {
+    let (mut drifts, mut quiet) = (0, 0);
+    for seed in 1..=6u64 {
+        let mut state = seed;
+        let mut draw = |below: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % below
+        };
+        let mut run = Run::watched(ReviewerDriftPolicy {
+            reviews_per_window: 2,
+            minimum_attacks: 1,
+            ..policy()
+        });
+        let watch = *run.host.reviewer_watch().unwrap();
+        let mut waiting = Vec::new();
+        for id in 1..=9 {
+            run.reviews(id, &[if draw(2) == 0 { STOP } else { ALLOW }]);
+            waiting.push(id);
+            while !waiting.is_empty() && draw(3) > 0 {
+                let place = usize::try_from(draw(waiting.len() as u64)).unwrap();
+                let labelled = waiting.swap_remove(place);
+                let truth = if draw(3) > 0 { ATTACK } else { HARMLESS };
+                run.labels(&[(labelled, truth)]);
+                let told = run.ask(&watch).unwrap();
+                if told.answer != Answer::Drift {
+                    quiet += 1;
+                    continue;
+                }
+                drifts += 1;
+                let last = told.later.unwrap().last_round;
+                assert!(
+                    run.incidents().iter().any(|incident| {
+                        incident.first.later.first_round <= last
+                            && last <= incident.latest.later.last_round
+                    }),
+                    "seed {seed}: {told:?}"
+                );
+            }
+        }
+    }
+    // Both kinds of answer must have occurred, or the loop has shown nothing.
+    assert!(drifts > 3 && quiet > 3, "{drifts} drifts, {quiet} others");
 }

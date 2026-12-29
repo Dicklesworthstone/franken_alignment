@@ -4,6 +4,7 @@
 //! whole review. So an answer that arrives late for an older request does not
 //! change what the judges of this one were shown. Putting the actor back, a
 //! restart or a policy change never removes a request from it.
+use super::super::replay::situation::drift::ReviewerDriftPolicy;
 use super::{Machine, Transition};
 use crate::Error;
 use crate::action::ActionState;
@@ -78,6 +79,27 @@ impl Machine {
         }
         self.broker.limit_refinements(allowance)?;
         Ok(Transition::Unit)
+    }
+
+    /// Only the thresholds. Following the reviews is left to whoever asks, because
+    /// every change replays this machine.
+    pub(super) fn watch_reviewers(
+        &mut self,
+        policy: ReviewerDriftPolicy,
+    ) -> Result<Transition, Error> {
+        if self.watch.is_some() {
+            return Err(Error::Duplicate);
+        }
+        if !self.untouched() {
+            return Err(Error::WrongState);
+        }
+        policy.check(self.scope)?;
+        self.watch = Some(policy);
+        Ok(Transition::Unit)
+    }
+
+    pub(in super::super) fn reviewer_watch(&self) -> Option<&ReviewerDriftPolicy> {
+        self.watch.as_ref()
     }
 
     pub(super) fn enable_judge_memory(&mut self, rule: EarlierRule) -> Result<Transition, Error> {

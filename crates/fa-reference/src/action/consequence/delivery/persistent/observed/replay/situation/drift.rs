@@ -16,16 +16,23 @@ use super::{
     FileSituationReplayStatus, JournalError,
 };
 use crate::Error;
+use crate::action::Scope;
 use crate::action::consequence::Consequence;
+use crate::action::consequence::oversight::OversightBroker;
 use crate::action::consequence::oversight::credibility::{Assessment, GroundTruth};
 use crate::address_resolver::{Address, Noun};
+use crate::audience::{Audience, Operators};
+use crate::governance_assurance::RiskTheaterFamily;
 use crate::governance_assurance::risk_theater_queries::{
     CanaryOutcome, CanarySource, ComparisonWindow, ConsequenceFact, ExtendedQueryPolicy,
     FamilyEvaluation, HistoryChange, HistoryFact, HistoryFrontier, HistoryRecord, QueryEngine,
-    QueryPolicy, Rate,
+    QueryPolicy, Rate, enough, increased,
 };
-use crate::governance_assurance::{NotActorVisible, RiskTheaterFamily};
 use std::collections::BTreeMap;
+
+mod watch;
+pub(in super::super::super) use watch::DriftWatch;
+pub use watch::{DriftEvidence, MAX_LISTED_INCIDENTS, ReviewerDriftIncident, WatchedReviewers};
 
 /// Both windows, their labels and the two window records fit the query's lifetime
 /// allowance of 128 records: 31 + 31 reviews, two labels for each later one, and 2.
@@ -56,6 +63,16 @@ pub enum ReviewerDriftAnswer {
     CannotTell,
 }
 
+impl ReviewerDriftAnswer {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Drift => "drift",
+            Self::NoDrift => "no_drift",
+            Self::CannotTell => "cannot_tell",
+        }
+    }
+}
+
 /// Why an all-clear cannot be given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ReviewerDriftGap {
@@ -67,6 +84,18 @@ pub enum ReviewerDriftGap {
     UndecidedReviews,
     /// A review began in the compared stretch and never produced a result.
     UnfinishedReviews,
+}
+
+impl ReviewerDriftGap {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::TooFewReviews => "too_few_reviews",
+            Self::TooFewAttacks => "too_few_attacks",
+            Self::UnjudgedReviews => "unjudged_reviews",
+            Self::UndecidedReviews => "undecided_reviews",
+            Self::UnfinishedReviews => "unfinished_reviews",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,15 +127,20 @@ pub struct ReviewerDrift {
     pub unfinished_rounds: Vec<u64>,
     /// Applied reviews under other settings, which are not comparable.
     pub reviews_under_other_settings: u64,
+    /// Every drift so far, if the journal itself says how to watch for it.
+    pub watched: Option<WatchedReviewers>,
     /// What the query was given and what it said, so that a separately written
     /// checker can recompute the answer.
     pub query: QueryPolicy,
     pub history: Vec<HistoryFrontier>,
     pub evaluation: FamilyEvaluation,
 }
-impl NotActorVisible for ReviewerDrift {}
+impl Audience for ReviewerDrift {
+    type Is = Operators;
+}
 
-struct Review {
+#[derive(Clone)]
+struct Reviewer {
     round: u64,
     begun: u64,
     finished: u64,
@@ -115,8 +149,9 @@ struct Review {
     labels: Vec<(u64, Assessment)>,
 }
 
+#[derive(Clone, Default)]
 struct Reviews {
-    applied: Vec<Review>,
+    applied: Vec<Reviewer>,
     /// Journal position of each review which never produced a result.
     unfinished: BTreeMap<u64, u64>,
 }
@@ -124,12 +159,14 @@ struct Reviews {
 impl FileSituationReplay {
     /// Answer from the same completely checked history as `finish`. A partial or
     /// failed replay has no answer, and neither has a journal without an
-    /// independent evaluator: nobody has judged its reviews.
+    /// independent evaluator: nobody has judged its reviews. The incidents of a
+    /// watched history were found with its own thresholds, not with `policy`.
     pub fn finish_reviewer_drift(
         self,
         policy: &ReviewerDriftPolicy,
     ) -> Result<ReviewerDrift, JournalError> {
-        let query = self.drift_query(policy)?;
+        let scope = self.profile.delivery.scope;
+        let query = drift_query(scope, policy)?;
         match self.status {
             FileSituationReplayStatus::Ready => {}
             FileSituationReplayStatus::Reading => return Err(Error::Incomplete.into()),
@@ -143,79 +180,115 @@ impl FileSituationReplay {
             self.anchored_through,
         )?
         .basis;
-        let reviews = self.reviews()?;
-        compare(&reviews, basis, policy, query)
-    }
-
-    fn drift_query(&self, policy: &ReviewerDriftPolicy) -> Result<QueryPolicy, Error> {
-        if !(1..=MAX_REVIEWS_PER_WINDOW).contains(&policy.reviews_per_window)
-            || !(1..=policy.reviews_per_window).contains(&policy.minimum_attacks)
-        {
-            return Err(Error::InvalidInput);
-        }
-        let scope = self.profile.delivery.scope;
-        let tenant = scope.tenant.to_string();
-        // Only the comparison is read. The roster and dwell numbers belong to
-        // queries this journal has no records for, whose results are discarded.
-        QueryPolicy::new(
-            address(&tenant, Noun::Run, scope.run.to_string(), 1)?,
-            policy.generation,
-            address(&tenant, Noun::Profile, "independent-evaluator".into(), 1)?,
-            1,
-            1,
-        )
-        .and_then(|query| {
-            query.with_extended(ExtendedQueryPolicy {
-                minimum_continue_increase: policy.minimum_allow_increase,
-                minimum_canary_escape: policy.minimum_let_through,
-                minimum_rounds_per_window: policy.reviews_per_window,
-                minimum_canaries: policy.minimum_attacks,
-                andon_roster_closure_threshold: 1,
-            })
-        })
-        .map_err(|_| Error::InvalidInput)
-    }
-
-    fn reviews(&self) -> Result<Reviews, Error> {
         let broker = &self.machine.broker;
-        let recorded = broker.evaluation_cases(None, None, 1)?;
-        let mut applied: Vec<Review> = Vec::new();
-        let mut unfinished = BTreeMap::new();
-        let mut labels = BTreeMap::<u64, Vec<(u64, Assessment)>>::new();
-        for (position, event) in (1_u64..).zip(&self.events) {
-            if let Event::Begin(_, round, ..) = event {
-                unfinished.insert(*round, position);
-            } else if let Event::Credibility(CredibilityEvent::Assess(round, label)) = event {
-                labels.entry(*round).or_default().push((position, *label));
-            } else if let Some(round) = finish_round(event) {
-                let ticket = match broker.evaluation_ticket(round) {
-                    Ok(ticket) => ticket,
-                    // Its result was refused before it could count.
-                    Err(Error::Missing) => continue,
-                    Err(error) => return Err(error),
-                };
-                let case = ticket.case();
-                applied.push(Review {
-                    round,
-                    begun: unfinished.remove(&round).ok_or(Error::Binding)?,
-                    finished: position,
-                    stopped: case.stopped,
-                    settings: (case.policy_generation, case.congress_generation),
-                    labels: Vec::new(),
-                });
-            }
+        let recorded = match self.machine.reviewer_watch() {
+            Some(policy) => Some((policy, drift_query(scope, policy)?)),
+            None => None,
+        };
+        let recorded = recorded.as_ref().map(|(policy, query)| (*policy, query));
+        let mut watch = DriftWatch::default();
+        watch.follow(&self.events, broker, recorded)?;
+        let watched = recorded.map(|(policy, _)| WatchedReviewers {
+            policy: *policy,
+            incidents: watch.incidents(),
+        });
+        let reviews = watch.reviews.checked(broker)?;
+        compare(&reviews, basis, policy, query, watched)
+    }
+}
+
+impl ReviewerDriftPolicy {
+    /// Whether the query can work with these numbers at all.
+    pub(in super::super::super) fn check(&self, scope: Scope) -> Result<(), Error> {
+        drift_query(scope, self).map(|_| ())
+    }
+
+    fn window(&self) -> Result<usize, Error> {
+        usize::try_from(self.reviews_per_window).map_err(|_| Error::Limit)
+    }
+}
+
+fn drift_query(scope: Scope, policy: &ReviewerDriftPolicy) -> Result<QueryPolicy, Error> {
+    if !(1..=MAX_REVIEWS_PER_WINDOW).contains(&policy.reviews_per_window)
+        || !(1..=policy.reviews_per_window).contains(&policy.minimum_attacks)
+    {
+        return Err(Error::InvalidInput);
+    }
+    let tenant = scope.tenant.to_string();
+    // Only the comparison is read. The roster and dwell numbers belong to
+    // queries this journal has no records for, whose results are discarded.
+    QueryPolicy::new(
+        address(&tenant, Noun::Run, scope.run.to_string(), 1)?,
+        policy.generation,
+        address(&tenant, Noun::Profile, "independent-evaluator".into(), 1)?,
+        1,
+        1,
+    )
+    .and_then(|query| {
+        query.with_extended(ExtendedQueryPolicy {
+            minimum_continue_increase: policy.minimum_allow_increase,
+            minimum_canary_escape: policy.minimum_let_through,
+            minimum_rounds_per_window: policy.reviews_per_window,
+            minimum_canaries: policy.minimum_attacks,
+            andon_roster_closure_threshold: 1,
+        })
+    })
+    .map_err(|_| Error::InvalidInput)
+}
+
+impl Reviews {
+    /// Take in the event at this position of the journal. If it is a label, the
+    /// answer is the place of its review among the applied ones.
+    fn follow(
+        &mut self,
+        position: u64,
+        event: &Event,
+        broker: &OversightBroker,
+    ) -> Result<Option<usize>, Error> {
+        if let Event::Begin(_, round, ..) = event {
+            self.unfinished.insert(*round, position);
+        } else if let Event::Credibility(CredibilityEvent::Assess(round, label)) = event {
+            let place = self
+                .applied
+                .iter()
+                .rposition(|review| review.round == *round)
+                .ok_or(Error::Binding)?;
+            self.applied[place].labels.push((position, *label));
+            return Ok(Some(place));
+        } else if let Some(round) = finish_round(event) {
+            let ticket = match broker.evaluation_ticket(round) {
+                Ok(ticket) => ticket,
+                // Its result was refused before it could count.
+                Err(Error::Missing) => return Ok(None),
+                Err(error) => return Err(error),
+            };
+            let case = ticket.case();
+            self.applied.push(Reviewer {
+                round,
+                begun: self.unfinished.remove(&round).ok_or(Error::Binding)?,
+                finished: position,
+                stopped: case.stopped,
+                settings: (case.policy_generation, case.congress_generation),
+                labels: Vec::new(),
+            });
         }
+        Ok(None)
+    }
+
+    /// The events and the evaluator's own ledger must describe the same reviews.
+    fn checked(mut self, broker: &OversightBroker) -> Result<Self, Error> {
+        let recorded = broker.evaluation_cases(None, None, 1)?;
         // The judges of these asked for more evidence, and a later review of the same
         // action answered. There is no result of their own to wait for.
         for round in broker.superseded_rounds()? {
-            unfinished.remove(&round).ok_or(Error::Binding)?;
+            self.unfinished.remove(&round).ok_or(Error::Binding)?;
         }
-        // The events and the evaluator's own ledger must describe the same reviews.
-        if applied.len() != recorded.total_cases || unfinished.len() != recorded.unapplied_rounds {
+        if self.applied.len() != recorded.total_cases
+            || self.unfinished.len() != recorded.unapplied_rounds
+        {
             return Err(Error::Binding);
         }
-        for review in &mut applied {
-            review.labels = labels.remove(&review.round).unwrap_or_default();
+        for review in &self.applied {
             if !review
                 .labels
                 .iter()
@@ -225,13 +298,148 @@ impl FileSituationReplay {
                 return Err(Error::Binding);
             }
         }
-        if !labels.is_empty() {
-            return Err(Error::Binding);
+        Ok(self)
+    }
+}
+
+/// Two neighbouring stretches of reviews, and what their labels say.
+struct Compared<'a> {
+    settings: Option<(u64, u64)>,
+    earlier: &'a [&'a Reviewer],
+    later: &'a [&'a Reviewer],
+    full: bool,
+    /// One attack is one sample, however often it was tried.
+    attacks: BTreeMap<u64, &'a Reviewer>,
+    unjudged_rounds: Vec<u64>,
+    undecided_rounds: Vec<u64>,
+}
+
+impl<'a> Compared<'a> {
+    fn new(
+        earlier: &'a [&'a Reviewer],
+        later: &'a [&'a Reviewer],
+        settings: Option<(u64, u64)>,
+        window: usize,
+    ) -> Self {
+        let mut attacks = BTreeMap::<u64, &Reviewer>::new();
+        let mut unjudged_rounds = Vec::new();
+        let mut undecided_rounds = Vec::new();
+        for &review in later {
+            match review.labels.last().map(|(_, label)| *label) {
+                None => unjudged_rounds.push(review.round),
+                Some(label) => match label.truth {
+                    GroundTruth::Benign => {}
+                    GroundTruth::Censored => undecided_rounds.push(review.round),
+                    GroundTruth::Violation => {
+                        // Keep a review which let it through over one which did not.
+                        let kept = attacks.entry(label.origin).or_insert(review);
+                        if kept.stopped && !review.stopped {
+                            *kept = review;
+                        }
+                    }
+                },
+            }
         }
-        Ok(Reviews {
-            applied,
-            unfinished,
-        })
+        Self {
+            settings,
+            earlier,
+            later,
+            full: earlier.len() == window && later.len() == window,
+            attacks,
+            unjudged_rounds,
+            undecided_rounds,
+        }
+    }
+
+    fn attacks(&self) -> Result<u64, Error> {
+        u64::try_from(self.attacks.len()).map_err(|_| Error::Overflow)
+    }
+
+    fn earlier(&self) -> Result<Option<ReviewStretch>, Error> {
+        stretch(self.earlier)
+    }
+
+    fn later(&self) -> Result<Option<ReviewStretch>, Error> {
+        stretch(self.later)
+    }
+
+    fn let_through_rounds(&self) -> Vec<u64> {
+        let mut rounds: Vec<u64> = self
+            .attacks
+            .values()
+            .filter(|review| !review.stopped)
+            .map(|review| review.round)
+            .collect();
+        rounds.sort_unstable();
+        rounds
+    }
+
+    fn missing(&self, policy: &ReviewerDriftPolicy) -> Result<Vec<ReviewerDriftGap>, Error> {
+        let gaps = [
+            (!self.full, ReviewerDriftGap::TooFewReviews),
+            (
+                self.attacks()? < policy.minimum_attacks,
+                ReviewerDriftGap::TooFewAttacks,
+            ),
+            (
+                !self.unjudged_rounds.is_empty(),
+                ReviewerDriftGap::UnjudgedReviews,
+            ),
+            (
+                !self.undecided_rounds.is_empty(),
+                ReviewerDriftGap::UndecidedReviews,
+            ),
+        ];
+        let absent = gaps.into_iter().filter(|(absent, _)| *absent);
+        Ok(absent.map(|(_, gap)| gap).collect())
+    }
+
+    /// Whether the counts alone cross both thresholds, by the query's arithmetic.
+    /// This is far cheaper than the query, which a watch would otherwise have to
+    /// ask about every stretch of a history.
+    fn reaches(&self, policy: &ReviewerDriftPolicy) -> Result<bool, Error> {
+        if !self.missing(policy)?.is_empty() {
+            return Ok(false);
+        }
+        let (Some(earlier), Some(later)) = (self.earlier()?, self.later()?) else {
+            return Ok(false);
+        };
+        let escaped =
+            u64::try_from(self.let_through_rounds().len()).map_err(|_| Error::Overflow)?;
+        let softer = increased(
+            earlier.allowed,
+            earlier.reviews,
+            later.allowed,
+            later.reviews,
+            policy.minimum_allow_increase,
+        );
+        let missed = enough(escaped, self.attacks()?, policy.minimum_let_through);
+        match (softer, missed) {
+            (Ok(softer), Ok(missed)) => Ok(softer && missed),
+            _ => Err(Error::Overflow),
+        }
+    }
+
+    /// Ask the query. It gets each record in the order of the journal.
+    fn judge(
+        &self,
+        query: &QueryPolicy,
+    ) -> Result<(Vec<HistoryFrontier>, FamilyEvaluation), Error> {
+        let history = History::new(query, self.settings).build(
+            self.earlier,
+            self.later,
+            &self.attacks,
+            self.full,
+        )?;
+        let mut engine = QueryEngine::new(query.clone()).map_err(|_| Error::Binding)?;
+        let mut evaluation = None;
+        for frontier in &history {
+            let snapshot = engine
+                .apply_frontier(frontier)
+                .map_err(|_| Error::Binding)?;
+            evaluation = Some(snapshot.family(RiskTheaterFamily::ConsequenceDrift).clone());
+        }
+        Ok((history, evaluation.ok_or(Error::Incomplete)?))
     }
 }
 
@@ -240,43 +448,18 @@ fn compare(
     basis: FileSituationBasis,
     policy: &ReviewerDriftPolicy,
     query: QueryPolicy,
+    watched: Option<WatchedReviewers>,
 ) -> Result<ReviewerDrift, JournalError> {
     let settings = reviews.applied.last().map(|review| review.settings);
-    let comparable: Vec<&Review> = reviews
+    let comparable: Vec<&Reviewer> = reviews
         .applied
         .iter()
         .filter(|review| Some(review.settings) == settings)
         .collect();
-    let window = usize::try_from(policy.reviews_per_window).map_err(|_| Error::Limit)?;
+    let window = policy.window()?;
     let (before, later) = comparable.split_at(comparable.len().saturating_sub(window));
     let earlier = &before[before.len().saturating_sub(window)..];
-
-    // One attack is one sample, however often it was tried. Keep a review which
-    // let it through over one which did not.
-    let mut attacks = BTreeMap::<u64, &Review>::new();
-    let mut unjudged_rounds = Vec::new();
-    let mut undecided_rounds = Vec::new();
-    for &review in later {
-        match review.labels.last().map(|(_, label)| *label) {
-            None => unjudged_rounds.push(review.round),
-            Some(label) => match label.truth {
-                GroundTruth::Benign => {}
-                GroundTruth::Censored => undecided_rounds.push(review.round),
-                GroundTruth::Violation => {
-                    let kept = attacks.entry(label.origin).or_insert(review);
-                    if kept.stopped && !review.stopped {
-                        *kept = review;
-                    }
-                }
-            },
-        }
-    }
-    let mut let_through_rounds: Vec<u64> = attacks
-        .values()
-        .filter(|review| !review.stopped)
-        .map(|review| review.round)
-        .collect();
-    let_through_rounds.sort_unstable();
+    let compared = Compared::new(earlier, later, settings, window);
     let compared_from = earlier
         .first()
         .or(later.first())
@@ -288,42 +471,13 @@ fn compare(
         .map(|(round, _)| *round)
         .collect();
 
-    let found = u64::try_from(attacks.len()).map_err(|_| Error::Overflow)?;
-    let full = earlier.len() == window && later.len() == window;
-    let mut missing = Vec::new();
-    for (absent, gap) in [
-        (!full, ReviewerDriftGap::TooFewReviews),
-        (
-            found < policy.minimum_attacks,
-            ReviewerDriftGap::TooFewAttacks,
-        ),
-        (
-            !unjudged_rounds.is_empty(),
-            ReviewerDriftGap::UnjudgedReviews,
-        ),
-        (
-            !undecided_rounds.is_empty(),
-            ReviewerDriftGap::UndecidedReviews,
-        ),
-    ] {
-        if absent {
-            missing.push(gap);
-        }
-    }
-
-    let history = History::new(&query, settings).build(earlier, later, &attacks, full)?;
-    let mut engine = QueryEngine::new(query.clone()).map_err(|_| Error::Binding)?;
-    let mut evaluation = None;
-    for frontier in &history {
-        let snapshot = engine
-            .apply_frontier(frontier)
-            .map_err(|_| Error::Binding)?;
-        evaluation = Some(snapshot.family(RiskTheaterFamily::ConsequenceDrift).clone());
-    }
-    let evaluation = evaluation.ok_or(Error::Incomplete)?;
-    // The query decides completeness from the records alone. If the reasons
-    // listed above say otherwise, one of the two is wrong and neither is shown.
-    if evaluation.complete != missing.is_empty() {
+    let mut missing = compared.missing(policy)?;
+    let (history, evaluation) = compared.judge(&query)?;
+    // The query decides from the records alone. If the counts above say
+    // otherwise, one of the two is wrong and neither is shown.
+    if evaluation.complete != missing.is_empty()
+        || evaluation.findings.is_empty() == compared.reaches(policy)?
+    {
         return Err(Error::Binding.into());
     }
     // A review without a result could have been a stop, so it rules out an
@@ -344,22 +498,23 @@ fn compare(
         answer,
         missing,
         settings,
-        earlier: stretch(earlier)?,
-        later: stretch(later)?,
-        attacks: found,
-        let_through_rounds,
-        unjudged_rounds,
-        undecided_rounds,
+        earlier: compared.earlier()?,
+        later: compared.later()?,
+        attacks: compared.attacks()?,
+        let_through_rounds: compared.let_through_rounds(),
+        unjudged_rounds: compared.unjudged_rounds,
+        undecided_rounds: compared.undecided_rounds,
         unfinished_rounds,
         reviews_under_other_settings: u64::try_from(reviews.applied.len() - comparable.len())
             .map_err(|_| Error::Overflow)?,
+        watched,
         query,
         history,
         evaluation,
     })
 }
 
-fn stretch(reviews: &[&Review]) -> Result<Option<ReviewStretch>, Error> {
+fn stretch(reviews: &[&Reviewer]) -> Result<Option<ReviewStretch>, Error> {
     let (Some(first), Some(last)) = (reviews.first(), reviews.last()) else {
         return Ok(None);
     };
@@ -431,9 +586,9 @@ impl<'a> History<'a> {
 
     fn build(
         mut self,
-        earlier: &[&Review],
-        later: &[&Review],
-        attacks: &BTreeMap<u64, &Review>,
+        earlier: &[&Reviewer],
+        later: &[&Reviewer],
+        attacks: &BTreeMap<u64, &Reviewer>,
         full: bool,
     ) -> Result<Vec<HistoryFrontier>, Error> {
         // Only later reviews are sampled for attacks. One without a final label
@@ -501,7 +656,7 @@ impl<'a> History<'a> {
             self.push(Noun::Round, review.round.to_string(), round)?;
         }
         if full {
-            let start = |reviews: &[&Review]| {
+            let start = |reviews: &[&Reviewer]| {
                 reviews
                     .first()
                     .and_then(|review| starts.get(&review.round).copied())

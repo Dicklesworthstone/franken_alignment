@@ -20,8 +20,10 @@ impl Selection {
         // Ordinary source-only requirements omit the original learned stream,
         // computed identity and credential guards. Bind the complete recipe's
         // expectations, including required absence, to the supplied inventory.
+        let mut base = learned_recovery::requirements(config, loaded);
+        base.guards.judges.watch = self.settings.watch;
         let mut expected = FileAndonRecoveryRequirements::new(
-            learned_recovery::requirements(config, loaded),
+            base,
             self.settings.config.clone(),
             self.settings.windows.clone(),
             self.settings.minimum_evaluation_revision,

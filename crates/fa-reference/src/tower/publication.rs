@@ -7,7 +7,9 @@
 //! provenance is preserved rather than converted into global Tower clocks.
 
 mod abandonment;
+mod actor_filter;
 pub use abandonment::{LinkedAbandonment, LinkedAbandonmentNext};
+pub use actor_filter::Withdrawn;
 mod cancellation;
 mod capabilities;
 mod operator_capabilities;
@@ -245,6 +247,7 @@ pub struct PublicationTower {
     credibility_promotion: Option<FileSupervisorCredibilityPromotionPort>,
     policy_replay_cursors: BTreeMap<u64, FilePolicyReplayCursor>,
     limits: PublicationLimits,
+    withdrawn: Withdrawn,
 }
 
 impl PublicationTower {
@@ -302,6 +305,7 @@ impl PublicationTower {
             credibility_promotion: None,
             policy_replay_cursors: BTreeMap::new(),
             limits,
+            withdrawn: Withdrawn::default(),
         })
     }
 
@@ -465,7 +469,7 @@ impl PublicationTower {
                     false,
                 );
                 response.envelope.retry_safe = false;
-                response
+                self.leave(access.operator, response)
             }
         }
     }
@@ -485,6 +489,19 @@ impl PublicationTower {
     /// original actor's complete proposal validation and ticket-capacity check.
     /// This hook is never exposed to actors or invoked by a read operation.
     pub(crate) fn dispatch_with_admission<A>(
+        &mut self,
+        access: &TowerAccess,
+        request: TowerRequest,
+        admission: A,
+    ) -> PublicationResponse
+    where
+        A: FnOnce(&FileActorPort<FileOversight>, u64, &ActorProposal) -> Result<(), ActorError>,
+    {
+        let response = self.answer(access, request, admission);
+        self.leave(access.operator, response)
+    }
+
+    fn answer<A>(
         &mut self,
         access: &TowerAccess,
         mut request: TowerRequest,

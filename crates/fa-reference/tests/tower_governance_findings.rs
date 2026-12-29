@@ -11,6 +11,7 @@ mod support;
 use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
 use fa_reference::action::consequence::delivery::persistent::observed::credibility::andon::FileAndonConfig;
+use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::drift::ReviewerDriftPolicy;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileGovernanceFindingsSnapshot, FileSupervisorGovernanceLedgerGrant,
 };
@@ -20,6 +21,7 @@ use fa_reference::action::consequence::oversight::actor::{
 use fa_reference::action::consequence::oversight::credibility::GroundTruth;
 use fa_reference::address_resolver::{Address, CallerScope, Noun};
 use fa_reference::governance_assurance::RiskTheaterFamily;
+use fa_reference::governance_assurance::risk_theater_queries::Rate;
 use fa_reference::knowledge_surface::KNOWLEDGE_JSON_LIMITS;
 use fa_reference::observation_algebra::{Knowledge, UnknownReason};
 use fa_reference::round::Verdict;
@@ -335,4 +337,89 @@ fn findings_receipts_cannot_be_relabelled_or_truncated_into_a_different_claim() 
     too_small.envelope.limits.max_response_bytes = 64;
     assert_eq!(too_small.to_json(), Err(TowerEncodingError::OutputLimit));
     assert_eq!(grant.remaining_queries(), 0);
+}
+
+/// One review against one: an attack let through right after a stop is drift.
+fn one_each() -> ReviewerDriftPolicy {
+    let half = Rate {
+        numerator: 1,
+        denominator: 2,
+    };
+    ReviewerDriftPolicy {
+        generation: 4,
+        reviews_per_window: 1,
+        minimum_attacks: 1,
+        minimum_allow_increase: half,
+        minimum_let_through: half,
+    }
+}
+
+#[test]
+fn an_operator_reads_of_every_drift_and_the_agent_of_none() {
+    let directory = Directory::new();
+    let (mut host, _) = FileOversight::create(directory.store(), fixture::profile()).unwrap();
+    host.watch_reviewers(host.revision(), one_each()).unwrap();
+    let evaluator = host
+        .enable_credibility(host.revision(), fixture::protocol())
+        .unwrap();
+    host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+    for (id, verdict) in [(1, Verdict::Hold), (2, Verdict::Allow), (3, Verdict::Hold)] {
+        fixture::review(&mut host, id, verdict);
+        assert!(fixture::label(
+            &mut host,
+            &evaluator,
+            id,
+            id,
+            GroundTruth::Violation
+        ));
+    }
+    let noticed = host.reviewer_drift().unwrap().unwrap().watched.unwrap();
+    let noticed = noticed.incidents[0].noticed_at.to_string();
+    let (actor, supervisor) = host.into_actor_gateway();
+    let (mut tower, grant) = install(actor, &supervisor, 1);
+
+    let refused = tower.dispatch(&access(false), query(Verb::Findings));
+    assert!(matches!(
+        refused.result,
+        PublicationResult::Refused(Knowledge::Withheld { .. })
+    ));
+    let refused = refused.to_json().unwrap();
+    for word in ["drift", "incident", "let_through", "102"] {
+        assert!(!refused.contains(word), "{refused}");
+    }
+    assert_eq!(grant.remaining_queries(), 1);
+
+    let document = json(&tower.dispatch(&access(true), query(Verb::Findings)));
+    let families = field(
+        &document,
+        &["result", "value", "knowledge", "value", "risk_theater"],
+    );
+    for (name, status) in families.as_object().unwrap() {
+        let expected = if name == "consequence_drift" {
+            "known"
+        } else {
+            "unknown"
+        };
+        assert_eq!(field(status, &["state"]).as_str(), Some(expected), "{name}");
+    }
+    let drift = field(families, &["consequence_drift", "value"]);
+    assert_eq!(field(drift, &["answer"]).as_str(), Some("no_drift"));
+    assert_eq!(field(drift, &["missing"]), &Json::Array(Vec::new()));
+    assert_eq!(field(drift, &["incidents_total"]).as_str(), Some("1"));
+    assert_eq!(
+        field(drift, &["policy", "minimum_let_through", "denominator"]).as_str(),
+        Some("2")
+    );
+    let incident = &field(drift, &["incidents"]).as_array().unwrap()[0];
+    for (name, expected) in [
+        ("number", "1"),
+        ("noticed_at", noticed.as_str()),
+        ("latest_at", noticed.as_str()),
+        ("first_round", "102"),
+        ("last_round", "102"),
+        ("attacks", "1"),
+        ("let_through", "1"),
+    ] {
+        assert_eq!(field(incident, &[name]).as_str(), Some(expected), "{name}");
+    }
 }

@@ -9,7 +9,7 @@
 mod channel;
 mod connection;
 
-use super::PublicationTower;
+use super::{PublicationTower, Withdrawn};
 use crate::Error;
 use crate::action::consequence::delivery::persistent::observed::FileOversight;
 use crate::action::consequence::delivery::persistent::requests::actor::{
@@ -212,6 +212,11 @@ impl PublicationPeerSession {
         self.connection = Some(Connection::new(socket));
         self.active = Some(admission);
         Ok(admission)
+    }
+
+    /// What was for operators and was taken out of the answers of this session.
+    pub fn withdrawn(&self) -> Withdrawn {
+        self.tower.withdrawn()
     }
 
     /// Use only when the host separately supplies one-use admission snapshots.

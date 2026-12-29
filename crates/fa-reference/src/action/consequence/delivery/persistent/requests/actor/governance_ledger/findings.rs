@@ -4,13 +4,15 @@
 //! and Andon contracts, not caller-authored risk scores or a second detector.
 //! Reading them spends the SAME finite disclosure grant as ledger, performs
 //! no journal write and cannot change a helper, policy, budget or incident.
-//! Full FA-125 standing queries remain explicitly unknown until their native
-//! sources and predicates are implemented; no empty list stands in for them.
+//! Of the six FA-125 standing queries, consequence drift is answered where the
+//! history was created with a reviewer watch. The others remain explicitly unknown
+//! until their native sources are implemented; no empty list stands in for them.
 
 use super::{
     ActorError, FileGovernanceLedgerBasis, FileGovernanceLedgerSnapshot,
     FileSupervisorGovernanceLedgerPort, Knowledge,
 };
+use crate::action::consequence::delivery::persistent::observed::replay::situation::drift::ReviewerDrift;
 use crate::action::consequence::oversight::credibility::EvaluationProtocol;
 use crate::governance_assurance::{RiskTheaterFamily, RiskTheaterFinding};
 use crate::observation_algebra::{
@@ -87,17 +89,18 @@ impl FileAndonCalibrationFindings {
 /// the corresponding source is not installed in that acknowledged owner; a
 /// consumer must expose that query as unknown, never an empty clean finding.
 ///
-/// The risk_theater map explicitly covers all six FULL FA-125 queries. They
-/// remain unknown, including Andon closure modes, even when the separate native
+/// The risk_theater map names every FULL FA-125 query that has no answer here.
+/// They are unknown, including Andon closure modes, even when the separate native
 /// budget-exhaustion predicate is observable. This prevents a useful partial
 /// integration from silently becoming a complete governance assurance claim.
+/// Consequence drift leaves the map only when `reviewer_drift` answers it.
 ///
 /// ```compile_fail,E0451
 /// use fa_reference::action::consequence::delivery::persistent::requests::actor::FileGovernanceFindingsSnapshot;
 /// fn forge(original: &FileGovernanceFindingsSnapshot) -> FileGovernanceFindingsSnapshot {
 ///     FileGovernanceFindingsSnapshot {
 ///         basis: original.basis(), credibility: None, andon: None,
-///         risk_theater: Default::default(),
+///         reviewer_drift: None, risk_theater: Default::default(),
 ///     }
 /// }
 /// ```
@@ -113,6 +116,7 @@ pub struct FileGovernanceFindingsSnapshot {
     basis: FileGovernanceLedgerBasis,
     credibility: Option<FileCredibilityCalibrationSnapshot>,
     andon: Option<FileAndonCalibrationFindings>,
+    reviewer_drift: Option<ReviewerDrift>,
     risk_theater: BTreeMap<RiskTheaterFamily, QueryKnowledge<Vec<RiskTheaterFinding>>>,
 }
 
@@ -126,13 +130,18 @@ impl FileGovernanceFindingsSnapshot {
     pub fn andon(&self) -> Option<&FileAndonCalibrationFindings> {
         self.andon.as_ref()
     }
+    /// Whether the reviewers have gone soft, and every time they had. None means
+    /// that this history was not created with a watch, never that all is well.
+    pub fn reviewer_drift(&self) -> Option<&ReviewerDrift> {
+        self.reviewer_drift.as_ref()
+    }
     pub fn risk_theater(
         &self,
     ) -> &BTreeMap<RiskTheaterFamily, QueryKnowledge<Vec<RiskTheaterFinding>>> {
         &self.risk_theater
     }
 
-    fn from_ledger(snapshot: FileGovernanceLedgerSnapshot) -> Self {
+    fn new(snapshot: FileGovernanceLedgerSnapshot, reviewer_drift: Option<ReviewerDrift>) -> Self {
         let credibility = snapshot
             .credibility
             .map(|ledger| FileCredibilityCalibrationSnapshot {
@@ -157,6 +166,9 @@ impl FileGovernanceFindingsSnapshot {
             andon,
             risk_theater: RiskTheaterFamily::ALL
                 .into_iter()
+                .filter(|family| {
+                    *family != RiskTheaterFamily::ConsequenceDrift || reviewer_drift.is_none()
+                })
                 .map(|family| {
                     (
                         family,
@@ -166,6 +178,7 @@ impl FileGovernanceFindingsSnapshot {
                     )
                 })
                 .collect(),
+            reviewer_drift,
         }
     }
 }
@@ -187,30 +200,14 @@ impl FileSupervisorGovernanceLedgerPort {
     /// fn no_actor_query(actor: FileActorPort<FileOversight>) { actor.findings(); }
     /// ```
     pub fn findings(&self) -> FileGovernanceFindingsResult {
-        Ok(match self.ledger()? {
-            Knowledge::Known { value, basis } => Knowledge::Known {
-                value: FileGovernanceFindingsSnapshot::from_ledger(value),
-                basis,
-            },
-            Knowledge::Pending { request } => Knowledge::Pending { request },
-            Knowledge::Unknown { reason } => Knowledge::Unknown { reason },
-            Knowledge::Withheld { authority_required } => {
-                Knowledge::Withheld { authority_required }
-            }
-            Knowledge::Stale {
-                generation,
-                current,
-            } => Knowledge::Stale {
-                generation,
-                current,
-            },
-            Knowledge::Absent {
-                closed_domain,
-                frontier,
-            } => Knowledge::Absent {
-                closed_domain,
-                frontier,
-            },
+        self.observe(|host, ledger| {
+            // Without an evaluator nobody has judged the reviews, so there is no
+            // answer. One that cannot be worked out is unknown, never a clean one.
+            let drift = match ledger.credibility {
+                Some(_) => host.reviewer_drift().ok()?,
+                None => None,
+            };
+            Some(FileGovernanceFindingsSnapshot::new(ledger, drift))
         })
     }
 }

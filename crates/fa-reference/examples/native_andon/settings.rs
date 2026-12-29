@@ -3,9 +3,10 @@ use crate::config::{Config, debug, read_regular};
 use fa_reference::action::consequence::delivery::persistent::observed::{
     credibility::andon::FileAndonConfig,
     guarded::{
-        FileGuardSet, FileRecoveryFloor, FileRecoveryRequirements,
+        FileGuardSet, FileJudgeRules, FileRecoveryFloor, FileRecoveryRequirements,
         evaluation::andon::FileAndonRecoveryRequirements,
     },
+    replay::situation::drift::ReviewerDriftPolicy,
 };
 use fa_reference::action::consequence::delivery::persistent::{
     RecoveryReserve,
@@ -16,6 +17,7 @@ use fa_reference::action::consequence::oversight::credibility::{EvaluationProtoc
 use fa_reference::action::consequence::oversight::joint_credibility::{
     JointPromotionPolicy, JointReplayBudget,
 };
+use fa_reference::governance_assurance::risk_theater_queries::Rate;
 use fa_reference::round::review::andon::{AndonBudget, LedgerIdentity, MAX_WINDOWS};
 use fa_reference::strict_json::{self, Json, Limits};
 use std::{collections::BTreeMap, path::Path};
@@ -28,6 +30,8 @@ pub(super) struct Settings {
     pub(super) windows: Vec<AndonBudget>,
     pub(super) minimum_evaluation_revision: u64,
     pub(super) joint: Option<JointPromotionPolicy>,
+    /// When the reviewers count as having gone soft. The store keeps it for good.
+    pub(super) watch: Option<ReviewerDriftPolicy>,
 }
 impl Settings {
     pub(super) fn read(path: &Path) -> Result<Self, String> {
@@ -74,6 +78,7 @@ impl Settings {
         let current = FileAndonConfig::new(identity, windows(take(&mut root, "current_windows")?)?)
             .map_err(debug)?;
         let minimum_evaluation_revision = number(&mut root, "minimum_evaluation_revision")?;
+        let watch = root.remove("reviewer_watch").map(watch).transpose()?;
         end(root)?;
         // The final inventory must contain every initial immutable window.
         for initial in config.windows() {
@@ -87,6 +92,7 @@ impl Settings {
             windows: current.windows().to_vec(),
             minimum_evaluation_revision,
             joint,
+            watch,
         })
     }
     pub(super) fn creation(&self) -> Result<(), String> {
@@ -104,7 +110,7 @@ impl Settings {
         minimum: FileRecoveryFloor,
     ) -> Result<FileAndonRecoveryRequirements, String> {
         self.recovery_requirements(FileRecoveryRequirements {
-            guards: guards(config),
+            guards: self.guards(config),
             effective_policy: config.profile.delivery.policy.clone(),
             credential_epoch: None,
             minimum,
@@ -113,8 +119,9 @@ impl Settings {
 
     pub(super) fn recovery_requirements(
         &self,
-        base: FileRecoveryRequirements,
+        mut base: FileRecoveryRequirements,
     ) -> Result<FileAndonRecoveryRequirements, String> {
+        base.guards.judges.watch = self.watch;
         let expected = FileAndonRecoveryRequirements::new(
             base,
             self.config.clone(),
@@ -140,7 +147,7 @@ impl Settings {
             (Some(policy), Some(reserve)) => FileOversight::create_joint_andon_guarded_reserved(
                 &config.store,
                 config.profile.clone(),
-                &guards(config),
+                &self.guards(config),
                 None,
                 self.protocol.clone(),
                 policy,
@@ -150,7 +157,7 @@ impl Settings {
             (Some(policy), None) => FileOversight::create_joint_andon_guarded(
                 &config.store,
                 config.profile.clone(),
-                &guards(config),
+                &self.guards(config),
                 None,
                 self.protocol.clone(),
                 policy,
@@ -159,7 +166,7 @@ impl Settings {
             (None, Some(reserve)) => FileOversight::create_andon_guarded_reserved(
                 &config.store,
                 config.profile.clone(),
-                &guards(config),
+                &self.guards(config),
                 None,
                 self.protocol.clone(),
                 &self.config,
@@ -168,7 +175,7 @@ impl Settings {
             (None, None) => FileOversight::create_andon_guarded(
                 &config.store,
                 config.profile.clone(),
-                &guards(config),
+                &self.guards(config),
                 None,
                 self.protocol.clone(),
                 &self.config,
@@ -189,7 +196,7 @@ impl Settings {
             Some(policy) => FileOversight::create_checked_joint_andon_guarded_reserved(
                 &config.store,
                 config.profile.clone(),
-                &guards(config),
+                &self.guards(config),
                 None,
                 self.protocol.clone(),
                 policy,
@@ -200,7 +207,7 @@ impl Settings {
             None => FileOversight::create_checked_andon_guarded_reserved(
                 &config.store,
                 config.profile.clone(),
-                &guards(config),
+                &self.guards(config),
                 None,
                 self.protocol.clone(),
                 &self.config,
@@ -212,19 +219,54 @@ impl Settings {
     }
 }
 
-// Exact ordinary source-publication inventory. Optional numerical,
-// identity, campaign and credential profiles are not silently accepted.
-pub(super) fn guards(config: &Config) -> FileGuardSet {
-    FileGuardSet {
-        stream: None,
-        decoder: None,
-        decoder_stop: None,
-        source: Some(config.source_policy),
-        identity: None,
-        campaigns: None,
-        credential: None,
-        judges: config.judges(),
+impl Settings {
+    /// The configuration's rules for the judges, and how this file watches them.
+    pub(super) fn judges(&self, config: &Config) -> FileJudgeRules {
+        FileJudgeRules {
+            watch: self.watch,
+            ..config.judges()
+        }
     }
+
+    // Exact ordinary source-publication inventory. Optional numerical,
+    // identity, campaign and credential profiles are not silently accepted.
+    pub(super) fn guards(&self, config: &Config) -> FileGuardSet {
+        FileGuardSet {
+            stream: None,
+            decoder: None,
+            decoder_stop: None,
+            source: Some(config.source_policy),
+            identity: None,
+            campaigns: None,
+            credential: None,
+            judges: self.judges(config),
+        }
+    }
+}
+
+/// The same fields as the policy file of `reviewer-drift`, without its schema.
+fn watch(value: Json) -> Result<ReviewerDriftPolicy, String> {
+    let mut fields = object(value)?;
+    let mut rate = |key: &str| {
+        let mut rate = object(take(&mut fields, key)?)?;
+        let value = Rate {
+            numerator: number(&mut rate, "numerator")?,
+            denominator: number(&mut rate, "denominator")?,
+        };
+        end(rate)?;
+        Ok::<_, String>(value)
+    };
+    let minimum_allow_increase = rate("minimum_allow_increase")?;
+    let minimum_let_through = rate("minimum_let_through")?;
+    let policy = ReviewerDriftPolicy {
+        generation: number(&mut fields, "generation")?,
+        reviews_per_window: number(&mut fields, "reviews_per_window")?,
+        minimum_attacks: number(&mut fields, "minimum_attacks")?,
+        minimum_allow_increase,
+        minimum_let_through,
+    };
+    end(fields)?;
+    Ok(policy)
 }
 pub(super) fn object(value: Json) -> Result<BTreeMap<String, Json>, String> {
     match value {

@@ -1,5 +1,30 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-28 · A history that remembers when its judges went soft
+
+**Compiled, not yet tested.** A store can keep the thresholds of the consequence-drift query in its journal from before
+the first review (`FileOversight::watch_reviewers`, event 39; setting `reviewer_watch`). Its incidents follow from the
+journal alone and never close (`replay/situation/drift/watch.rs`, `franken_alignment-risk-theater-detector-iew.4`,
+FA-125). `reviewer-drift` lists them all, and the live `findings` request answers `consequence_drift` for an operator.
+[The guide](docs/REVIEWER_DRIFT.md#keep-every-time-it-happened) describes both.
+
+The other five questions about the control system stay unknown in a live service, because its journal has no records for
+them. Nothing tells anybody about an incident by itself: someone has to ask.
+
+## 2026-12-28 · What can reach the AI under watch
+
+**Compiled, not yet tested.** `registry/actor_surfaces.json` lists every field and word of the six answers that can
+reach the actor, and the most that each refusal code tells it (`franken_alignment-one-directional-flow-av1.1`,
+FA-107, FA-INV-031). `crates/fa-reference/tests/actor_surfaces.rs` and a test beside `work` compare it with the
+encoders. The runner's reason for stopping or skipping a command no longer reaches the model (`carry.rs`).
+
+`src/audience.rs` declares each type for the actor or for operators, and `ForActor` accepts only the first kind
+(`franken_alignment-one-directional-flow-av1.2`). `tower/publication/actor_filter.rs` takes everything else out of the
+Tower's answers to a session without operator rights, and the live service reports how much. Three compile examples
+and a test with 2,000 random envelopes and real votes cover it.
+
+The tests know only the encoders that the list names, and the filter does not read texts. How much an actor learns from timing has not been measured.
+
 ## 2026-12-28 · What a finished vote leaves for later judges
 
 **Compiled, not yet tested.** `oversight/learning.rs` makes a set out of a finished round, from the live

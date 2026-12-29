@@ -436,6 +436,43 @@ pub(in super::super) fn run_document(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actor_surfaces::{leaves, parse, surface, turn};
+    use crate::carry::Outcome;
+    use crate::program::Captured;
+
+    /// Everything that a model can be told, against `registry/actor_surfaces.json`.
+    #[test]
+    fn a_turn_is_exactly_what_is_listed() {
+        let decision = r#"{"version":1,"request":"7","status":"ok","knowledge":{"state":"known","value":"executed","basis":{"request":"7","generation":"3","source":"control_ledger"}}}"#;
+        let short = plain(decision).unwrap();
+        let left = parse(&short);
+        let left: Vec<_> = leaves(&left).into_iter().map(|(path, _)| path).collect();
+        assert_eq!(left, ["knowledge.state", "knowledge.value"]);
+
+        let printed = |bytes: &[u8]| Captured {
+            bytes: bytes.to_vec(),
+            total: 9,
+        };
+        let outcome = |result: Option<&str>| Outcome {
+            result: result.map(str::to_owned),
+            status: result.map(|_| "1".into()),
+            note: Some("for the operator: the actor was put back".into()),
+            output: result.map(|_| [printed(b"two\n\xff"), printed(b"")]),
+        };
+        let mut transcript = Transcript::default();
+        let mut tell = |decision: &str, outcome: &str| {
+            transcript.turns.push(Turn {
+                executed: None,
+                text: turn_text("ls", decision, outcome),
+            });
+        };
+        tell(decision, "null");
+        for result in carry::RESULTS.map(Some).into_iter().chain([None]) {
+            tell(&short, &carry::told(1, &outcome(result)));
+        }
+        let turns = [Some(2), None].map(|left| turn(&transcript.turn("a task", left)));
+        surface("model_turn").check(&turns, true);
+    }
 
     #[test]
     fn the_model_answers_with_exactly_one_command_or_an_end() {

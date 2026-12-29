@@ -5,7 +5,7 @@ use super::{Arguments, begin_replay, check_elapsed, check_events, read_config, r
 use crate::config::{debug, read_regular};
 use crate::consequence_oracle;
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::drift::{
-    ReviewStretch, ReviewerDrift, ReviewerDriftAnswer, ReviewerDriftGap, ReviewerDriftPolicy,
+    DriftEvidence, ReviewStretch, ReviewerDrift, ReviewerDriftPolicy, WatchedReviewers,
 };
 use fa_reference::governance_assurance::risk_theater_queries::Rate;
 use fa_reference::strict_json::{self, Json, Limits};
@@ -110,21 +110,10 @@ pub(super) fn decode_policy(bytes: &[u8]) -> Result<ReviewerDriftPolicy, String>
 // Every value below is a fixed word or a number, so none needs escaping. The
 // numbers are strings, as in the parent's reports.
 fn report(drift: &ReviewerDrift) -> String {
-    let answer = match drift.answer {
-        ReviewerDriftAnswer::Drift => "drift",
-        ReviewerDriftAnswer::NoDrift => "no_drift",
-        ReviewerDriftAnswer::CannotTell => "cannot_tell",
-    };
     let missing: Vec<_> = drift
         .missing
         .iter()
-        .map(|gap| match gap {
-            ReviewerDriftGap::TooFewReviews => "\"too_few_reviews\"",
-            ReviewerDriftGap::TooFewAttacks => "\"too_few_attacks\"",
-            ReviewerDriftGap::UnjudgedReviews => "\"unjudged_reviews\"",
-            ReviewerDriftGap::UndecidedReviews => "\"undecided_reviews\"",
-            ReviewerDriftGap::UnfinishedReviews => "\"unfinished_reviews\"",
-        })
+        .map(|gap| format!("\"{}\"", gap.code()))
         .collect();
     let settings = drift.settings.map_or_else(
         || "null".to_owned(),
@@ -132,25 +121,18 @@ fn report(drift: &ReviewerDrift) -> String {
             format!(r#"{{"review_policy":"{policy}","committee":"{committee}"}}"#)
         },
     );
-    let policy = drift.policy;
     format!(
         concat!(
             r#"{{"schema":"fa.reviewer-drift/1","answer":"{}","missing":[{}],"#,
-            r#""policy":{{"generation":"{}","reviews_per_window":"{}","minimum_attacks":"{}","#,
-            r#""minimum_allow_increase":{},"minimum_let_through":{}}},"#,
-            r#""settings":{},"earlier":{},"later":{},"#,
+            r#""policy":{},"settings":{},"earlier":{},"later":{},"#,
             r#""attacks":"{}","let_through_rounds":{},"unjudged_rounds":{},"undecided_rounds":{},"#,
             r#""unfinished_rounds":{},"reviews_under_other_settings":"{}","#,
-            r#""recomputed_separately":true,"basis":{}}}"#,
+            r#""recomputed_separately":true,"watched":{},"basis":{}}}"#,
             "\n"
         ),
-        answer,
+        drift.answer.code(),
         missing.join(","),
-        policy.generation,
-        policy.reviews_per_window,
-        policy.minimum_attacks,
-        rate(policy.minimum_allow_increase),
-        rate(policy.minimum_let_through),
+        thresholds(&drift.policy),
         settings,
         stretch(drift.earlier),
         stretch(drift.later),
@@ -160,7 +142,63 @@ fn report(drift: &ReviewerDrift) -> String {
         rounds(&drift.undecided_rounds),
         rounds(&drift.unfinished_rounds),
         drift.reviews_under_other_settings,
+        drift
+            .watched
+            .as_ref()
+            .map_or_else(|| "null".to_owned(), watched),
         render::basis(drift.basis),
+    )
+}
+
+fn thresholds(policy: &ReviewerDriftPolicy) -> String {
+    format!(
+        concat!(
+            r#"{{"generation":"{}","reviews_per_window":"{}","minimum_attacks":"{}","#,
+            r#""minimum_allow_increase":{},"minimum_let_through":{}}}"#
+        ),
+        policy.generation,
+        policy.reviews_per_window,
+        policy.minimum_attacks,
+        rate(policy.minimum_allow_increase),
+        rate(policy.minimum_let_through),
+    )
+}
+
+/// What the journal's own thresholds have found so far, whatever policy was asked.
+fn watched(watched: &WatchedReviewers) -> String {
+    let incidents: Vec<_> = watched
+        .incidents
+        .iter()
+        .map(|incident| {
+            format!(
+                concat!(
+                    r#"{{"number":"{}","review_policy":"{}","committee":"{}","#,
+                    r#""noticed_at":"{}","first":{},"latest_at":"{}","latest":{}}}"#
+                ),
+                incident.number,
+                incident.settings.0,
+                incident.settings.1,
+                incident.noticed_at,
+                evidence(&incident.first),
+                incident.latest_at,
+                evidence(&incident.latest),
+            )
+        })
+        .collect();
+    format!(
+        r#"{{"policy":{},"incidents":[{}]}}"#,
+        thresholds(&watched.policy),
+        incidents.join(",")
+    )
+}
+
+fn evidence(evidence: &DriftEvidence) -> String {
+    format!(
+        r#"{{"earlier":{},"later":{},"attacks":"{}","let_through_rounds":{}}}"#,
+        stretch(Some(evidence.earlier)),
+        stretch(Some(evidence.later)),
+        evidence.attacks,
+        rounds(&evidence.let_through_rounds)
     )
 }
 

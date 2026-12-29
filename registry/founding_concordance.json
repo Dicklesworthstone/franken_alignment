@@ -364,6 +364,7 @@
       "idea": "Hide votes and deliberations from the Smart model; security-by-obscurity caveat",
       "plan_sections": [
         "§9.3",
+        "§17.3",
         "§14.4",
         "§23"
       ],

@@ -5,6 +5,7 @@ use super::governance_ledger::{ReportedWindows, read_basis, refused_matches};
 use super::hold_diagnosis::{decimal, decimal_text, exact};
 use super::{Json, ReadArguments, Scope, TowerRequest, Verb};
 use fa_reference::action::Purpose;
+use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::drift::MAX_LISTED_INCIDENTS;
 use fa_reference::action::consequence::oversight::credibility::MAX_EVALUATION_CASES;
 use fa_reference::address_resolver::Noun;
 use fa_reference::round::review::andon::MAX_WINDOWS;
@@ -150,7 +151,7 @@ fn validate(value: &Json, request: &TowerRequest) -> Option<(Option<Scope>, Opti
                 })
                 || (report.get("andon_incidents")?.get("state")?.as_str()? == "known"
                     && report.get("credibility_incident")?.get("state")?.as_str()? != "known")
-                || !coverage(report.get("risk_theater")?)
+                || !coverage(report.get("risk_theater")?, basis)
             {
                 return None;
             }
@@ -199,15 +200,129 @@ const FAMILIES: [&str; 6] = [
     "audit_floor_starvation",
 ];
 
-fn coverage(value: &Json) -> bool {
+fn coverage(value: &Json, basis: &Json) -> bool {
+    let unanswered = |status: &Json| {
+        exact(status, &["state", "reason"])
+            && status.get("state").and_then(Json::as_str) == Some("unknown")
+            && status.get("reason").and_then(Json::as_str) == Some("lower_layer_unverified")
+    };
+    // Only this family has a source, and only in a store that watches its reviewers.
+    let watched = |name: &str, status: &Json| {
+        name == "consequence_drift"
+            && status.get("state").and_then(Json::as_str) == Some("known")
+            && section(status, basis, |value| drift(value, basis))
+    };
     exact(value, &FAMILIES)
         && FAMILIES.iter().all(|name| {
-            value.get(name).is_some_and(|status| {
-                exact(status, &["state", "reason"])
-                    && status.get("state").and_then(Json::as_str) == Some("unknown")
-                    && status.get("reason").and_then(Json::as_str) == Some("lower_layer_unverified")
-            })
+            value
+                .get(name)
+                .is_some_and(|status| unanswered(status) || watched(name, status))
         })
+}
+
+/// An answer of "no drift" with something missing, a drift without an incident or
+/// a list that hides how many there are would be good news nobody has checked.
+fn drift(value: &Json, basis: &Json) -> Option<()> {
+    if !exact(
+        value,
+        &[
+            "policy",
+            "answer",
+            "missing",
+            "incidents_total",
+            "incidents",
+        ],
+    ) {
+        return None;
+    }
+    let policy = value.get("policy")?;
+    if !exact(
+        policy,
+        &[
+            "generation",
+            "reviews_per_window",
+            "minimum_attacks",
+            "minimum_allow_increase",
+            "minimum_let_through",
+        ],
+    ) {
+        return None;
+    }
+    let minimum_attacks = decimal(policy.get("minimum_attacks")?)?;
+    for name in ["generation", "reviews_per_window", "minimum_attacks"] {
+        decimal(policy.get(name)?).filter(|number| *number != 0)?;
+    }
+    for name in ["minimum_allow_increase", "minimum_let_through"] {
+        let rate = policy.get(name)?;
+        if !exact(rate, &["numerator", "denominator"])
+            || decimal(rate.get("numerator")?)? > decimal(rate.get("denominator")?)?
+        {
+            return None;
+        }
+    }
+    let gaps = value.get("missing")?.as_array()?;
+    let known = [
+        "too_few_reviews",
+        "too_few_attacks",
+        "unjudged_reviews",
+        "undecided_reviews",
+        "unfinished_reviews",
+    ];
+    let place = |gap: &Json| {
+        let gap = gap.as_str()?;
+        known.iter().position(|name| *name == gap)
+    };
+    let places = gaps.iter().map(place).collect::<Option<Vec<_>>>()?;
+    if places.windows(2).any(|pair| pair[0] >= pair[1]) {
+        return None;
+    }
+    let total = decimal(value.get("incidents_total")?)?;
+    let plausible = match value.get("answer")?.as_str()? {
+        // Drift is reported beside a review that never ended, and beside no other gap.
+        "drift" => total > 0 && places.iter().all(|place| *place == known.len() - 1),
+        "no_drift" => places.is_empty(),
+        "cannot_tell" => !places.is_empty(),
+        _ => false,
+    };
+    let incidents = value.get("incidents")?.as_array()?;
+    let listed = u64::try_from(incidents.len()).ok()?;
+    if !plausible || listed != total.min(MAX_LISTED_INCIDENTS as u64) {
+        return None;
+    }
+    let revision = decimal(basis.get("journal_revision")?)?;
+    let mut before = 0;
+    for (number, incident) in (total - listed + 1..).zip(incidents) {
+        if !exact(
+            incident,
+            &[
+                "number",
+                "noticed_at",
+                "latest_at",
+                "first_round",
+                "last_round",
+                "attacks",
+                "let_through",
+            ],
+        ) {
+            return None;
+        }
+        let read = |name: &str| decimal(incident.get(name)?);
+        let (noticed, latest) = (read("noticed_at")?, read("latest_at")?);
+        let attacks = read("attacks")?;
+        read("first_round")?;
+        read("last_round")?;
+        if read("number")? != number
+            || noticed <= before
+            || latest < noticed
+            || latest > revision
+            || attacks < minimum_attacks
+            || read("let_through")? > attacks
+        {
+            return None;
+        }
+        before = noticed;
+    }
+    Some(())
 }
 
 fn credibility(value: &Json) -> Option<()> {

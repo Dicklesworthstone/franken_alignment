@@ -23,8 +23,9 @@ incidents lose current support and reopen with the same address and a new episod
 This is a **caller-declared reference history**. It is useful for evaluating
 exported control decisions and integrating a typed mutation feed. It does not
 authenticate exports, install governed query thresholds, deliver native journals,
-or grant incident-closing or effect authority. The existing live Tower Findings
-capability continues to mark unsupported full native families unknown. Do not
+or grant incident-closing or effect authority. The live Tower Findings capability
+answers consequence drift for a store that watches its reviewers, and marks the
+other five families unknown. Do not
 supply this report to an actor; it is a governance/evaluator surface.
 
 One of the six questions can also be put to a real publication journal, with no

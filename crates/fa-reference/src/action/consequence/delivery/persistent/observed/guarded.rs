@@ -20,6 +20,7 @@ use super::credential::FileCredentialPolicy;
 use super::decoder::{DecoderEvent, FileDecoderConfig};
 use super::governance::campaigns::{CampaignEvent, FilePolicyGovernor};
 use super::identity::FileIdentityObserver;
+use super::replay::situation::drift::ReviewerDriftPolicy;
 use super::source::FileSourcePolicy;
 use super::{
     BaseEvent, Event, FileHumanReviewer, FileOversight, FileOversightProfile, JournalError,
@@ -80,6 +81,8 @@ pub struct FileJudgeRules {
     pub refinements: Option<RunRefinements>,
     /// Which reviews need a report, and who may write one.
     pub reports: Option<ReportRules>,
+    /// When the reviewers count as having gone soft.
+    pub watch: Option<ReviewerDriftPolicy>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -225,6 +228,7 @@ impl FileGuardSet {
             || machine.judge_memory() != self.judges.memory
             || machine.broker.refinement_allowance() != self.judges.refinements
             || machine.broker.report_rules() != self.judges.reports.as_ref()
+            || machine.reviewer_watch() != self.judges.watch.as_ref()
         {
             return Err(Error::Binding);
         }

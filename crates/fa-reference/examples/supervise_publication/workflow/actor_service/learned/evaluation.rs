@@ -672,7 +672,8 @@ impl Selection {
         if predictive::required(loaded) {
             return self.create_predictive(config, loaded);
         }
-        let guards = learned_recovery::requirements(config, loaded).guards;
+        let mut guards = learned_recovery::requirements(config, loaded).guards;
+        guards.judges.watch = self.settings.watch;
         let registration = super::credential::registration(loaded)?;
         // The independently selected joint policy is part of the FIRST image.
         // A /2 failure cannot fall back to marginal evaluation, and this role

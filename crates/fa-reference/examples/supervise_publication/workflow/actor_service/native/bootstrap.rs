@@ -121,6 +121,9 @@ pub(super) fn prepare_andon_selected(
     if let Some(policy) = settings.joint {
         evaluation = evaluation.with_joint(policy).map_err(debug)?;
     }
+    if let Some(watch) = settings.watch {
+        evaluation = evaluation.with_reviewer_watch(watch).map_err(debug)?;
+    }
     let mut evaluation = evaluation
         .with_andon(settings.config.clone())
         .map_err(debug)?;

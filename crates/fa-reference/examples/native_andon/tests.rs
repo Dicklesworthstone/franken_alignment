@@ -184,6 +184,100 @@ fn wrong_source_profile_and_inspection_output_request_leave_all_bytes_untouched(
     assert_eq!(fs::read(root.anchor()).unwrap(), anchor);
 }
 
+const WATCH: &str = r#""reviewer_watch": {
+  "generation": 4, "reviews_per_window": 10, "minimum_attacks": 3,
+  "minimum_allow_increase": {"numerator": 1, "denominator": 4},
+  "minimum_let_through": {"numerator": 1, "denominator": 3}
+},"#;
+
+/// The ordinary settings with something put in front of the first field.
+fn with(extra: &str) -> Result<Settings, String> {
+    let text = std::str::from_utf8(SETTINGS).unwrap();
+    Settings::decode(text.replacen('{', &format!("{{{extra}"), 1).as_bytes())
+}
+
+#[test]
+fn a_store_keeps_the_watch_it_was_created_with_and_opens_with_no_other() {
+    let read = |root: &Directory, settings: &Settings| {
+        let resume = root.resume(None);
+        inspect(
+            &root.config(),
+            settings,
+            &resume,
+            &mut || Ok(()),
+            &mut Vec::new(),
+        )
+    };
+    let plain = with("").unwrap();
+    let watched = with(WATCH).unwrap();
+    let stricter = with(&WATCH.replace(r#""denominator": 3"#, r#""denominator": 4"#)).unwrap();
+    assert!(plain.watch.is_none());
+    assert_eq!(watched.watch.unwrap().minimum_let_through.denominator, 3);
+
+    for (own, others) in [
+        (&watched, [&plain, &stricter]),
+        (&plain, [&watched, &stricter]),
+    ] {
+        let root = Directory::new();
+        create(
+            &root.config(),
+            own,
+            &root.anchor(),
+            &mut || Ok(()),
+            &mut Vec::new(),
+        )
+        .unwrap();
+        let before = root.bytes();
+        read(&root, own).unwrap();
+        for other in others {
+            assert!(read(&root, other).is_err());
+        }
+        assert_eq!(root.bytes(), before);
+    }
+}
+
+#[test]
+fn a_watch_with_a_missing_or_unknown_field_or_a_senseless_number_is_refused() {
+    assert!(with(WATCH).is_ok());
+    for (from, to) in [
+        (r#""minimum_attacks": 3,"#, ""),
+        (r#""minimum_attacks": 3"#, r#""minimum_attacks": "3""#),
+        (r#""generation": 4"#, r#""generation": 4, "note": 1"#),
+        (r#""denominator": 4"#, r#""denominator": 4, "note": 1"#),
+        (r#""generation": 4"#, r#""generation": 4, "generation": 5"#),
+    ] {
+        let changed = WATCH.replacen(from, to, 1);
+        assert_ne!(changed, WATCH);
+        assert!(with(&changed).is_err(), "accepted {changed}");
+    }
+    assert!(with(r#""reviewer_watch": null,"#).is_err());
+
+    // The numbers are the store's to judge, before it writes anything.
+    for (from, to) in [
+        (r#""reviews_per_window": 10"#, r#""reviews_per_window": 0"#),
+        (r#""reviews_per_window": 10"#, r#""reviews_per_window": 32"#),
+        (r#""denominator": 3"#, r#""denominator": 0"#),
+    ] {
+        let changed = WATCH.replacen(from, to, 1);
+        assert_ne!(changed, WATCH);
+        let root = Directory::new();
+        let config = root.config();
+        assert!(
+            create(
+                &config,
+                &with(&changed).unwrap(),
+                &root.anchor(),
+                &mut || Ok(()),
+                &mut Vec::new(),
+            )
+            .is_err(),
+            "accepted {changed}"
+        );
+        assert!(!config.store.exists());
+        assert!(!root.anchor().exists());
+    }
+}
+
 struct BrokenOutput {
     flush_only: bool,
 }

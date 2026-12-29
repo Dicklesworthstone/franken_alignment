@@ -52,6 +52,11 @@ window, including windows without charges. `minimum_evaluation_revision` is an
 independently retained floor. Creation requires identical initial/current windows
 and revision zero; it cannot import an old deployment's accounting as a new one.
 
+The optional `reviewer_watch` says when the reviewers count as having gone soft. The
+store then keeps every time that it happened, as an incident that nobody can close
+([how to set it](REVIEWER_DRIFT.md#keep-every-time-it-happened)). It is written before
+the first review. A store does not open with another `reviewer_watch`, or without its own.
+
 RECOVERY_PROFILE uses the existing `fa.guarded-resume/1` custody schema:
 
 ```json

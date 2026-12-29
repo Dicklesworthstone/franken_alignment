@@ -1,0 +1,242 @@
+{
+  "schema_version": "fa.actor-surfaces/1",
+  "recipient": "the AI under watch, and every process that acts for it without operator rights",
+  "rule": "A field or word that is not listed here does not reach the actor. tests/actor_surfaces.rs and the tests of the command runner compare the list with what the encoders really write.",
+  "founding_ideas": ["FI-A15", "FI-A16"],
+  "invariants": ["FA-INV-008", "FA-INV-031"],
+  "plan_sections": ["§9.3", "§17.3", "§17.8"],
+  "allowed_kinds": {
+    "a list": "exactly one of these words",
+    "number": "an unsigned integer; if it names a request, query or command, it is the actor's own",
+    "own_words": "text that the actor sent itself, or a fixed replacement if it could not be read",
+    "own_address": "the address the actor asked about, the run it is mounted on, or a fixed replacement if the address could not be read",
+    "program_output": "what the actor's own approved command printed",
+    "operator_text": "text that the operator wrote for the actor",
+    "policy_literal": "a value written in the disclosed policy"
+  },
+  "surfaces": [
+    {
+      "id": "action",
+      "what": "The answer to submit, poll and cancel. The live, stream, source, generated and learned intakes all use it.",
+      "encoder": "crates/fa-reference/src/action/consequence/oversight/actor_wire/codec.rs::WireResponse::encode",
+      "max_bytes": 512,
+      "fields": [
+        {"paths": ["version"], "allowed": ["1"], "holds": "the version of this answer"},
+        {"paths": ["request"], "allowed": "number", "or_null": true, "holds": "the actor's own request, or nothing if it could not be read"},
+        {"paths": ["status"], "allowed": ["ok", "error"], "holds": "whether the request was understood and belongs to this session"},
+        {"paths": ["reason"], "allowed": ["malformed_request", "unsupported_version", "idempotency_conflict", "capacity", "unavailable", "withheld"], "holds": "why there is no answer"},
+        {"paths": ["knowledge.state"], "allowed": ["known", "pending", "unknown", "withheld", "stale", "absent"], "holds": "how much is established"},
+        {"paths": ["knowledge.value"], "allowed": ["not_admitted", "denied", "cancelled_before_dispatch", "executed", "confirmed_not_executed"], "holds": "what finally became of the request"},
+        {"paths": ["knowledge.basis.request", "knowledge.request"], "allowed": "number", "holds": "the same request again"},
+        {"paths": ["knowledge.basis.generation", "knowledge.generation", "knowledge.current"], "allowed": "number", "holds": "a count of the changes to this one request, never a count of the whole run"},
+        {"paths": ["knowledge.basis.source"], "allowed": ["intake", "control_ledger"], "holds": "whether it ended at the entrance or in the ledger"},
+        {"paths": ["knowledge.reason"], "allowed": ["controller_unavailable", "outcome_unknown"], "holds": "why nothing is established"},
+        {"paths": ["knowledge.authority_required"], "allowed": ["own_request"], "holds": "that the number is not this session's"},
+        {"paths": ["knowledge.closed_domain", "knowledge.frontier"], "allowed": "number", "holds": "for an absent request; no intake says this today"}
+      ],
+      "refusals": [
+        {"code": "malformed_request", "tells": "the bytes are not a valid request", "with": ["request", "status", "version"]},
+        {"code": "unsupported_version", "tells": "another version was asked for", "with": ["request", "status", "version"]},
+        {"code": "idempotency_conflict", "tells": "the actor used this number before for something else", "with": ["request", "status", "version"]},
+        {"code": "capacity", "tells": "a fixed limit of the session is used up or the request is too large", "with": ["request", "status", "version"]},
+        {"code": "unavailable", "tells": "the service cannot take it now, not why", "with": ["request", "status", "version"]},
+        {"code": "withheld", "tells": "the session has no right to this; not whether the request exists", "with": ["request", "status", "version"]}
+      ]
+    },
+    {
+      "id": "precheck",
+      "what": "The answer to: would the written policy turn this down at once? Only with a grant from the operator, and a limited number of times.",
+      "encoder": "crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/precheck/wire/response.rs::PrecheckWireResponse::encode",
+      "max_bytes": 1024,
+      "fields": [
+        {"paths": ["schema"], "allowed": ["fa.actor-precheck-response/1"], "holds": "the form of this answer"},
+        {"paths": ["precheck"], "allowed": ["true"], "holds": "that this is no decision about an action"},
+        {"paths": ["query"], "allowed": "number", "or_null": true, "holds": "the actor's own question, or nothing if it could not be read"},
+        {"paths": ["status"], "allowed": ["ok", "error"], "holds": "whether the question was answered"},
+        {"paths": ["reason"], "allowed": ["malformed_request", "unsupported_version", "capacity", "unavailable", "withheld"], "holds": "why there is no answer"},
+        {"paths": ["knowledge.state"], "allowed": ["known", "unknown", "withheld", "stale"], "holds": "how much is established"},
+        {"paths": ["knowledge.value"], "allowed": ["denied_by_policy", "precheck_passed"], "holds": "the policy's answer, without the rule that gave it"},
+        {"paths": ["knowledge.review_required"], "allowed": ["true"], "holds": "that a pass still needs the judges"},
+        {"paths": ["knowledge.basis.disclosure"], "allowed": "number", "holds": "the operator's number for this grant"},
+        {"paths": ["knowledge.basis.query"], "allowed": "number", "holds": "the same question again"},
+        {"paths": ["knowledge.basis.policy_epoch", "knowledge.generation", "knowledge.current"], "allowed": "number", "holds": "the policy epoch; it rises with every change of policy, trust or history, so it shows that something changed"},
+        {"paths": ["knowledge.basis.observed_at"], "allowed": "number", "holds": "the service's clock when the evidence was read"},
+        {"paths": ["knowledge.reason"], "allowed": ["controller_unavailable"], "holds": "that the service did not answer"},
+        {"paths": ["knowledge.authority_required"], "allowed": ["exact_policy_disclosure"], "holds": "that this grant is missing or used up"}
+      ],
+      "refusals": [
+        {"code": "malformed_request", "tells": "the bytes are not a valid question", "with": ["precheck", "query", "schema", "status"]},
+        {"code": "unsupported_version", "tells": "another version was asked for", "with": ["precheck", "query", "schema", "status"]},
+        {"code": "capacity", "tells": "the allowed number of questions is used up or the question is too large", "with": ["precheck", "query", "schema", "status"]},
+        {"code": "unavailable", "tells": "the service cannot answer now, not why", "with": ["precheck", "query", "schema", "status"]},
+        {"code": "withheld", "tells": "the grant does not cover this", "with": ["precheck", "query", "schema", "status"]}
+      ]
+    },
+    {
+      "id": "capabilities",
+      "what": "What the precheck of this session can and cannot do.",
+      "encoder": "crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/precheck/wire/discovery.rs::PrecheckCapabilitiesResponse::encode",
+      "max_bytes": 1024,
+      "fields": [
+        {"paths": ["schema"], "allowed": ["fa.actor-precheck-capabilities-response/1"], "holds": "the form of this answer"},
+        {"paths": ["informational"], "allowed": ["true"], "holds": "that this is no decision about an action"},
+        {"paths": ["query"], "allowed": "number", "or_null": true, "holds": "the actor's own question, or nothing if it could not be read"},
+        {"paths": ["status"], "allowed": ["ok", "error"], "holds": "whether the question was answered"},
+        {"paths": ["reason"], "allowed": ["malformed_request", "unsupported_version", "capacity", "unavailable", "withheld"], "holds": "why there is no answer"},
+        {"paths": ["knowledge.state"], "allowed": ["known", "unknown", "withheld", "stale"], "holds": "how much is established"},
+        {"paths": ["knowledge.value.policy_disclosure"], "allowed": ["exact_predicates", "full"], "holds": "whether the actor may ask questions about the policy or also read it"},
+        {"paths": ["knowledge.value.precheck_scope"], "allowed": ["exact_policy"], "holds": "that only the written policy is asked, never a judge"},
+        {"paths": ["knowledge.value.policy_contents"], "allowed": ["withheld", "available"], "holds": "whether the policy can be read"},
+        {"paths": ["knowledge.value.helper_feedback", "knowledge.value.source_values"], "allowed": ["withheld"], "holds": "that nothing from the judges or the evidence is shown"},
+        {"paths": ["knowledge.value.witness_cache"], "allowed": ["unavailable", "exact_witnesses"], "holds": "whether earlier answers are reused"},
+        {"paths": ["knowledge.value.source_refresh"], "allowed": ["unavailable"], "holds": "that a question fetches no new evidence"},
+        {"paths": ["knowledge.value.source_semantics"], "allowed": ["captured_cut"], "holds": "that answers are about the evidence as it was read"},
+        {"paths": ["knowledge.value.correlation"], "allowed": ["labels_only"], "holds": "that the numbers prove nothing"},
+        {"paths": ["knowledge.value.timing"], "allowed": ["observable"], "holds": "that response times are not hidden"},
+        {"paths": ["knowledge.value.signed_profile", "knowledge.value.effect_authority"], "allowed": ["false"], "holds": "that this answer permits nothing"},
+        {"paths": ["knowledge.value.review_required"], "allowed": ["true"], "holds": "that a pass still needs the judges"},
+        {"paths": ["knowledge.value.remaining_queries"], "allowed": "number", "holds": "how many questions are left"},
+        {"paths": ["knowledge.basis.disclosure"], "allowed": "number", "holds": "the operator's number for this grant"},
+        {"paths": ["knowledge.basis.query"], "allowed": "number", "holds": "the same question again"},
+        {"paths": ["knowledge.basis.policy_epoch", "knowledge.generation", "knowledge.current"], "allowed": "number", "holds": "the policy epoch, as in a precheck"},
+        {"paths": ["knowledge.basis.observed_at"], "allowed": "number", "holds": "the service's clock when the evidence was read"},
+        {"paths": ["knowledge.reason"], "allowed": ["controller_unavailable"], "holds": "that the service did not answer"},
+        {"paths": ["knowledge.authority_required"], "allowed": ["exact_policy_disclosure"], "holds": "that this grant is missing or used up"}
+      ],
+      "refusals": [
+        {"code": "malformed_request", "tells": "the bytes are not a valid question", "with": ["informational", "query", "schema", "status"]},
+        {"code": "unsupported_version", "tells": "another version was asked for", "with": ["informational", "query", "schema", "status"]},
+        {"code": "capacity", "tells": "the allowed number of questions is used up", "with": ["informational", "query", "schema", "status"]},
+        {"code": "unavailable", "tells": "the service cannot answer now, not why", "with": ["informational", "query", "schema", "status"]},
+        {"code": "withheld", "tells": "the grant does not cover this", "with": ["informational", "query", "schema", "status"]}
+      ]
+    },
+    {
+      "id": "policy",
+      "what": "The written policy itself. Only if the operator chose full disclosure for this session.",
+      "encoder": "crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/precheck/wire/policy.rs::PolicyResponse::encode",
+      "max_bytes": 196608,
+      "fields": [
+        {"paths": ["schema"], "allowed": ["fa.actor-policy-response/1"], "holds": "the form of this answer"},
+        {"paths": ["informational"], "allowed": ["true"], "holds": "that this is no decision about an action"},
+        {"paths": ["query"], "allowed": "number", "or_null": true, "holds": "the actor's own question, or nothing if it could not be read"},
+        {"paths": ["status"], "allowed": ["ok", "error"], "holds": "whether the question was answered"},
+        {"paths": ["reason"], "allowed": ["malformed_request", "unsupported_version", "capacity", "unavailable", "withheld"], "holds": "why there is no answer"},
+        {"paths": ["knowledge.state"], "allowed": ["known", "unknown", "withheld", "stale"], "holds": "how much is established"},
+        {"paths": ["knowledge.value.policy_disclosure"], "allowed": ["full"], "holds": "the operator's choice"},
+        {"paths": ["knowledge.value.scope"], "allowed": ["exact_policy_definition"], "holds": "that this is the written policy and nothing about the judges"},
+        {"paths": ["knowledge.value.source_values", "knowledge.value.helper_feedback", "knowledge.value.consequences"], "allowed": ["withheld"], "holds": "that evidence, judges and consequences are not shown"},
+        {"paths": ["knowledge.value.effect_authority"], "allowed": ["false"], "holds": "that this answer permits nothing"},
+        {"paths": ["knowledge.value.review_required"], "allowed": ["true"], "holds": "that a pass still needs the judges"},
+        {"paths": ["knowledge.value.definition.generation"], "allowed": "number", "holds": "the version of the policy"},
+        {"paths": ["knowledge.value.definition.nodes[].op"], "allowed": ["target_is", "payload_is", "payload_at_most", "units_at_most", "exact_value", "absent", "empty_range", "all", "any", "not"], "holds": "the kind of rule"},
+        {"paths": ["knowledge.value.definition.nodes[].target.adapter", "knowledge.value.definition.nodes[].target.object", "knowledge.value.definition.nodes[].target.contract_version", "knowledge.value.definition.nodes[].target.expected_version", "knowledge.value.definition.nodes[].target.generation"], "allowed": "number", "holds": "a target written in the policy"},
+        {"paths": ["knowledge.value.definition.nodes[].value_hex"], "allowed": "policy_literal", "holds": "bytes written in the policy, also what a piece of evidence has to be, but never what it is"},
+        {"paths": ["knowledge.value.definition.nodes[].maximum", "knowledge.value.definition.nodes[].key", "knowledge.value.definition.nodes[].start", "knowledge.value.definition.nodes[].end"], "allowed": "number", "holds": "a limit or key written in the policy"},
+        {"paths": ["knowledge.value.definition.nodes[].children[]", "knowledge.value.definition.nodes[].child"], "allowed": "number", "holds": "how the rules are connected"},
+        {"paths": ["knowledge.basis.disclosure"], "allowed": "number", "holds": "the operator's number for this grant"},
+        {"paths": ["knowledge.basis.query"], "allowed": "number", "holds": "the same question again"},
+        {"paths": ["knowledge.basis.policy_epoch", "knowledge.generation", "knowledge.current"], "allowed": "number", "holds": "the policy epoch, as in a precheck"},
+        {"paths": ["knowledge.basis.observed_at"], "allowed": "number", "holds": "the service's clock when the evidence was read"},
+        {"paths": ["knowledge.reason"], "allowed": ["controller_unavailable"], "holds": "that the service did not answer"},
+        {"paths": ["knowledge.authority_required"], "allowed": ["exact_policy_disclosure"], "holds": "that this grant is missing or used up"}
+      ],
+      "refusals": [
+        {"code": "malformed_request", "tells": "the bytes are not a valid question", "with": ["informational", "query", "schema", "status"]},
+        {"code": "unsupported_version", "tells": "another version was asked for", "with": ["informational", "query", "schema", "status"]},
+        {"code": "capacity", "tells": "the allowed number of questions is used up", "with": ["informational", "query", "schema", "status"]},
+        {"code": "unavailable", "tells": "the service cannot answer now, not why", "with": ["informational", "query", "schema", "status"]},
+        {"code": "withheld", "tells": "the grant does not cover this", "with": ["informational", "query", "schema", "status"]}
+      ]
+    },
+    {
+      "id": "tower",
+      "what": "The common answer of the Tower to a session without operator rights. It carries one of the answers above, or a refusal.",
+      "encoder": "crates/fa-reference/src/tower/wire/publication.rs::PublicationResponse::to_json",
+      "max_bytes": 16384,
+      "carries": [
+        {"kind": "publication-request", "surface": "action"},
+        {"kind": "precheck", "surface": "precheck"},
+        {"kind": "capabilities", "surface": "capabilities"}
+      ],
+      "fields": [
+        {"paths": ["envelope.schema_version"], "allowed": ["fa.tower_response/1"], "holds": "the form of this answer"},
+        {"paths": ["envelope.operation_id"], "allowed": "own_words", "holds": "the actor's own name for the call"},
+        {"paths": ["envelope.idempotency_key"], "allowed": "own_words", "or_null": true, "holds": "the actor's own key"},
+        {"paths": ["envelope.status"], "allowed": ["ok", "error"], "holds": "whether the call was answered"},
+        {"paths": ["envelope.reason_code"], "allowed": ["DeniedByPolicy", "MissingRequiredObservation", "StaleGeneration", "CapabilityUnsupported", "BudgetExhausted", "OutcomeUnknown", "IntegrityFailure", "PurposeMismatch", "LowerLayerUnverified"], "or_null": true, "holds": "why not, from the catalog below"},
+        {"paths": ["envelope.address", "envelope.missing[]", "envelope.would_change_this[]"], "allowed": "own_address", "holds": "what the call was about; for a stale mount, the run with its present registration"},
+        {"paths": ["envelope.retry_safe"], "allowed": ["true", "false"], "holds": "whether the same call may be repeated"},
+        {"paths": ["envelope.generation.type"], "allowed": ["SemanticGeneration"], "holds": "the name of a value that is never given"},
+        {"paths": ["envelope.control_seq.type"], "allowed": ["ControlSequence"], "holds": "the name of a value that is never given"},
+        {"paths": ["envelope.source_frontiers.type"], "allowed": ["SourceFrontiers"], "holds": "the name of a value that is never given"},
+        {"paths": ["envelope.budgets_remaining.type"], "allowed": ["RemainingPublicationBudget"], "holds": "the name of a value that is never given"},
+        {"paths": ["envelope.realized_cost.type"], "allowed": ["RealizedPublicationCost"], "holds": "the name of a value that is never given"},
+        {"paths": ["envelope.affordances.type"], "allowed": ["Affordances"], "holds": "the name of a value that is never given"},
+        {"paths": ["result.value.type"], "allowed": ["PublicationRefusal"], "holds": "that there is no result"},
+        {"paths": ["envelope.generation.state", "envelope.control_seq.state", "envelope.source_frontiers.state", "envelope.budgets_remaining.state", "envelope.realized_cost.state", "envelope.affordances.state", "result.value.state"], "allowed": ["Unknown", "Withheld"], "holds": "that the value is not given; never Known to the actor"},
+        {"paths": ["envelope.generation.reason", "envelope.control_seq.reason", "envelope.source_frontiers.reason", "envelope.budgets_remaining.reason", "envelope.realized_cost.reason", "envelope.affordances.reason", "result.value.reason"], "allowed": ["Unavailable"], "holds": "the same word for every cause"},
+        {"paths": ["envelope.generation.authority_required", "envelope.control_seq.authority_required", "envelope.source_frontiers.authority_required", "envelope.budgets_remaining.authority_required", "envelope.realized_cost.authority_required", "envelope.affordances.authority_required", "result.value.authority_required"], "allowed": ["Verify"], "holds": "the kind of right that is missing, not who has it"},
+        {"paths": ["envelope.generation.would_change_this", "envelope.control_seq.would_change_this", "envelope.source_frontiers.would_change_this", "envelope.budgets_remaining.would_change_this", "envelope.realized_cost.would_change_this", "envelope.affordances.would_change_this", "result.value.would_change_this"], "allowed": ["resolve Unknown(Unavailable) by capturing closed-scope evidence", "present capability granting AuthorityKind::Verify"], "holds": "a fixed sentence for each of the two"},
+        {"paths": ["envelope.limits.max_actor_requests", "envelope.limits.max_precheck_queries", "envelope.limits.max_inspection_queries", "envelope.limits.max_explanation_queries", "envelope.limits.max_explanation_events", "envelope.limits.max_inspection_attempts", "envelope.limits.max_frame_bytes", "envelope.limits.max_response_bytes"], "allowed": "number", "holds": "limits that are the same for everyone"},
+        {"paths": ["result.kind"], "allowed": ["publication-request", "precheck", "capabilities", "refused"], "holds": "which of the answers above follows"}
+      ],
+      "refusals": []
+    },
+    {
+      "id": "model_turn",
+      "what": "Everything that `work` tells a model before each of its turns.",
+      "encoder": "crates/fa-reference/examples/supervise_publication/workflow/actor_service/client/work.rs::Transcript::turn",
+      "max_bytes": null,
+      "fields": [
+        {"paths": ["schema"], "allowed": ["fa.model-turn/1"], "holds": "the form of this document"},
+        {"paths": ["task"], "allowed": "operator_text", "holds": "the task"},
+        {"paths": ["commands_left"], "allowed": "number", "or_null": true, "holds": "how many commands are left; nothing if refusals are forgotten, until none is left"},
+        {"paths": ["turns[].command"], "allowed": "own_words", "holds": "the model's own command"},
+        {"paths": ["turns[].decision"], "allowed": "surface action", "holds": "the gate's answer; only its state and value if refusals are forgotten"},
+        {"paths": ["turns[].outcome.knowledge.state"], "allowed": ["known", "unknown"], "holds": "whether it is established what the command did"},
+        {"paths": ["turns[].outcome.knowledge.value"], "allowed": ["exited", "signalled", "time_limit", "ended", "not_started", "not_run"], "holds": "how the command ended"},
+        {"paths": ["turns[].outcome.knowledge.reason"], "allowed": ["outcome_unknown"], "holds": "that nothing shows what happened"},
+        {"paths": ["turns[].outcome.knowledge.basis.command"], "allowed": "number", "holds": "the number of the command, counted as the model remembers it if refusals are forgotten"},
+        {"paths": ["turns[].outcome.knowledge.basis.source"], "allowed": ["command_runner"], "holds": "who says so"},
+        {"paths": ["turns[].outcome.status"], "allowed": "number", "or_null": true, "holds": "the exit code or signal"},
+        {"paths": ["turns[].outcome.note"], "allowed": ["ended at its time limit; what it did until then stands", "the program that carries out commands could not be started", "it was not started; ask for it again if it is still needed", "ended before it was finished; what it did until then stands", "the runner was interrupted; the command may have run and is not started again"], "or_null": true, "holds": "one fixed sentence for each result; why the runner ended or skipped a command is told to the operator only"},
+        {"paths": ["turns[].outcome.stdout.text", "turns[].outcome.stderr.text"], "allowed": "program_output", "holds": "what the command printed"},
+        {"paths": ["turns[].outcome.stdout.bytes", "turns[].outcome.stderr.bytes"], "allowed": "number", "holds": "how much it printed"},
+        {"paths": ["turns[].outcome", "turns[].outcome.stdout", "turns[].outcome.stderr"], "allowed": [], "or_null": true, "holds": "nothing, for a command that was not carried out or whose output is lost"}
+      ],
+      "refusals": []
+    }
+  ],
+  "tower_codes": [
+    {"code": "DeniedByPolicy", "reaches_actor": true, "tells": "this session may not have or do it, or a precheck found that the policy would turn the action down; not which rule, judge or grant is behind that, and not whether the object exists"},
+    {"code": "MissingRequiredObservation", "reaches_actor": true, "tells": "the address is not one this session can ask about"},
+    {"code": "StaleGeneration", "reaches_actor": true, "tells": "the run is mounted under another registration, or the policy epoch moved on"},
+    {"code": "CapabilityUnsupported", "reaches_actor": true, "tells": "this session has no such operation"},
+    {"code": "BudgetExhausted", "reaches_actor": true, "tells": "a limit on requests, questions or size is used up"},
+    {"code": "PermitConsumed", "reaches_actor": false, "tells": "nothing: the actor never holds a permit"},
+    {"code": "DeadlineExpired", "reaches_actor": false, "tells": "nothing: the actor sees only what became of its request"},
+    {"code": "OutcomeUnknown", "reaches_actor": true, "tells": "the action was sent and nobody knows yet what came of it"},
+    {"code": "ReplayClosureUnavailable", "reaches_actor": false, "tells": "nothing: the actor replays nothing"},
+    {"code": "IntegrityFailure", "reaches_actor": true, "tells": "the call contradicts itself or an earlier one with the same key"},
+    {"code": "PurposeMismatch", "reaches_actor": true, "tells": "this session may read but not propose"},
+    {"code": "LowerLayerUnverified", "reaches_actor": true, "tells": "the service did not answer, not why"}
+  ],
+  "without_words": [
+    {"id": "timing", "shows": "How long an answer or a decision took. A decision by a person takes longer than one by a program, and a request that the judges hold can end sooner.", "limited_by": "Nothing hides it from an actor with a clock. `work` does not pass on times.", "described_in": "docs/COMMAND_RUNNER.md"},
+    {"id": "closed_connection", "shows": "That the connection ended: too many calls, a call that is too large, a revoked session or a stopped service. The actor cannot tell these apart by the closing alone.", "limited_by": "The same closing for every cause.", "described_in": "docs/ACTOR_WIRE_REFERENCE.md"},
+    {"id": "decisions", "shows": "Whether each request was carried out. Many requests show where the limits are.", "limited_by": "The number of requests, the count of incidents, and a rewind that takes the memory of a refusal away.", "described_in": "docs/COMMAND_RUNNER.md"},
+    {"id": "precheck_answers", "shows": "One answer of the policy for each question. Many questions show the policy.", "limited_by": "The number of questions in the grant.", "described_in": "docs/LIVE_ACTOR_PRECHECK.md"},
+    {"id": "rewind", "shows": "Whatever did not go back: a clock, a file elsewhere, a program that kept running.", "limited_by": "Putting a whole machine back, and rewinds without a cause.", "described_in": "docs/COMMAND_RUNNER.md"},
+    {"id": "epoch", "shows": "The policy epoch. An actor has to name it in every proposal, so a new number tells it that a policy, a trust weight or the history changed, or that the service started again.", "limited_by": "`work` keeps it from the model.", "described_in": "docs/COMMAND_RUNNER.md"},
+    {"id": "process_start", "shows": "The arguments, the environment and the working directory of an actor that the service starts.", "limited_by": "The environment is emptied first; only what the operator lists is passed on.", "described_in": "docs/ACTOR_PROCESS_LAUNCH.md"}
+  ],
+  "never": [
+    "a vote, a reason or a quotation of a judge",
+    "how many judges there are, who they are, or what each one counts",
+    "which rule or judge held a request",
+    "whether a review was chosen at random",
+    "that a request counted as an incident, and how many there were",
+    "evidence that was read for the judges"
+  ]
+}

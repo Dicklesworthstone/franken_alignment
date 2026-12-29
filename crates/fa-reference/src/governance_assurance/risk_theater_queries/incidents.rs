@@ -9,7 +9,8 @@
 
 use super::{HistoryFrontier, QueryEngine, QueryError, QueryFinding, QueryPolicy, QuerySnapshot};
 use crate::address_resolver::{Address, Noun};
-use crate::governance_assurance::{NotActorVisible, RiskTheaterFamily};
+use crate::audience::{Audience, Operators};
+use crate::governance_assurance::RiskTheaterFamily;
 use std::collections::BTreeMap;
 
 pub const MAX_RISK_INCIDENTS: usize = 512;
@@ -51,7 +52,9 @@ pub struct RiskIncident {
     pub last_supported_findings: Vec<QueryFinding>,
 }
 
-impl NotActorVisible for RiskIncident {}
+impl Audience for RiskIncident {
+    type Is = Operators;
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IncidentEvent {
@@ -61,7 +64,9 @@ pub struct IncidentEvent {
     pub incident: RiskIncident,
 }
 
-impl NotActorVisible for IncidentEvent {}
+impl Audience for IncidentEvent {
+    type Is = Operators;
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IncidentUpdate {
@@ -69,7 +74,9 @@ pub struct IncidentUpdate {
     pub events: Vec<IncidentEvent>,
 }
 
-impl NotActorVisible for IncidentUpdate {}
+impl Audience for IncidentUpdate {
+    type Is = Operators;
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Key {

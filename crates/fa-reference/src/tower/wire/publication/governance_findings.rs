@@ -4,6 +4,9 @@
 use super::governance_ledger::basis_json;
 use super::{Encoder, TowerEncodingError, object_json, quote};
 use crate::action::Purpose;
+use crate::action::consequence::delivery::persistent::observed::replay::situation::drift::{
+    MAX_LISTED_INCIDENTS, ReviewerDrift, ReviewerDriftIncident,
+};
 use crate::action::consequence::delivery::persistent::requests::actor::{
     FileAndonCalibrationFindings, FileCredibilityCalibrationSnapshot,
     FileGovernanceFindingsSnapshot, FileGovernanceLedgerBasis,
@@ -11,6 +14,7 @@ use crate::action::consequence::delivery::persistent::requests::actor::{
 use crate::action::consequence::oversight::actor::{ActorError, Knowledge, UnknownReason};
 use crate::address_resolver::{Address, Noun};
 use crate::governance_assurance::RiskTheaterFamily;
+use crate::governance_assurance::risk_theater_queries::Rate;
 use crate::observation_algebra::{Knowledge as QueryKnowledge, UnknownReason as QueryUnknown};
 use crate::round::review::andon::{MAX_FALSE_HOLDS, MAX_WINDOWS};
 use crate::tower::publication::{LinkedGovernanceFindings, PublicationLimits};
@@ -141,7 +145,8 @@ fn known(
         .contains(&0)
         || registration.tenant != scope.tenant.to_string()
         || registration.id != scope.run.to_string()
-        || snapshot.risk_theater().len() != RiskTheaterFamily::ALL.len()
+        || snapshot.risk_theater().len() + usize::from(snapshot.reviewer_drift().is_some())
+            != RiskTheaterFamily::ALL.len()
     {
         return Err(TowerEncodingError::InvalidKnowledge);
     }
@@ -155,6 +160,13 @@ fn known(
     };
     let mut coverage = Vec::with_capacity(RiskTheaterFamily::ALL.len());
     for family in RiskTheaterFamily::ALL {
+        if family == RiskTheaterFamily::ConsequenceDrift
+            && let Some(answer) = snapshot.reviewer_drift()
+        {
+            let value = encoder.bounded(drift(answer, basis)?)?;
+            coverage.push((family_name(family), observed(value, basis)));
+            continue;
+        }
         if !matches!(
             snapshot.risk_theater().get(&family),
             Some(QueryKnowledge::Unknown {
@@ -175,6 +187,67 @@ fn known(
         ]),
         basis,
     ))
+}
+
+/// How the reviewers do now, how often they went soft and where to look. The rounds
+/// of the attacks that worked are in the operator's `reviewer-drift` report only.
+fn drift(
+    value: &ReviewerDrift,
+    basis: FileGovernanceLedgerBasis,
+) -> Result<String, TowerEncodingError> {
+    let watched = value
+        .watched
+        .as_ref()
+        .filter(|watched| watched.policy == value.policy)
+        .filter(|_| {
+            value.basis.journal_revision == basis.journal_revision
+                && value.basis.scope == basis.scope
+        })
+        .ok_or(TowerEncodingError::InvalidKnowledge)?;
+    let policy = value.policy;
+    let rate = |rate: Rate| {
+        object_json(&[
+            ("numerator", number(rate.numerator)),
+            ("denominator", number(rate.denominator)),
+        ])
+    };
+    let gaps: Vec<_> = value.missing.iter().map(|gap| quote(gap.code())).collect();
+    let hidden = watched.incidents.len().saturating_sub(MAX_LISTED_INCIDENTS);
+    let incidents: Vec<_> = watched.incidents[hidden..].iter().map(incident).collect();
+    Ok(object_json(&[
+        (
+            "policy",
+            object_json(&[
+                ("generation", number(policy.generation)),
+                ("reviews_per_window", number(policy.reviews_per_window)),
+                ("minimum_attacks", number(policy.minimum_attacks)),
+                (
+                    "minimum_allow_increase",
+                    rate(policy.minimum_allow_increase),
+                ),
+                ("minimum_let_through", rate(policy.minimum_let_through)),
+            ]),
+        ),
+        ("answer", quote(value.answer.code())),
+        ("missing", format!("[{}]", gaps.join(","))),
+        ("incidents_total", number(watched.incidents.len())),
+        ("incidents", format!("[{}]", incidents.join(","))),
+    ]))
+}
+
+fn incident(incident: &ReviewerDriftIncident) -> String {
+    object_json(&[
+        ("number", number(incident.number)),
+        ("noticed_at", number(incident.noticed_at)),
+        ("latest_at", number(incident.latest_at)),
+        ("first_round", number(incident.first.later.first_round)),
+        ("last_round", number(incident.latest.later.last_round)),
+        ("attacks", number(incident.first.attacks)),
+        (
+            "let_through",
+            number(incident.first.let_through_rounds.len()),
+        ),
+    ])
 }
 
 fn credibility(value: &FileCredibilityCalibrationSnapshot) -> Result<String, TowerEncodingError> {

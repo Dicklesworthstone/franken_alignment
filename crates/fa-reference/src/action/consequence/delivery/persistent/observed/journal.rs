@@ -12,6 +12,7 @@ use super::governance::campaigns::CampaignEvent;
 use super::identity::IdentityEvent;
 use super::mediation::MediationEvent;
 use super::publication::witness_gate::{self, WitnessEvent};
+use super::replay::situation::drift::ReviewerDriftPolicy;
 use super::stream::generated;
 use super::views::{self, Views};
 use super::{FileOversightProfile, ReviewWindow};
@@ -25,6 +26,7 @@ use crate::action::consequence::oversight::escalation::{EscalationReport, Report
 use crate::action::consequence::oversight::refinement::{
     MAX_RUN_REFINED_BYTES, MAX_RUN_REFINEMENTS, RunRefinements,
 };
+use crate::governance_assurance::risk_theater_queries::Rate;
 use crate::perimeter::MAX_TEXT_BYTES;
 use crate::round::{Digest, MAX_FIELD_LEN, Verdict};
 use crate::{Error, Snapshot};
@@ -72,6 +74,7 @@ pub(super) enum Event {
     JudgeMemory(EarlierRule),
     LimitRefinements(RunRefinements),
     RequireReports(ReportRules),
+    WatchReviewers(ReviewerDriftPolicy),
     /// About the inputs that an attempt has at this revision of them.
     Report(u64, u64, EscalationReport),
     PublishChecked(u64, Option<Views>, Snapshot, ElapsedTick),
@@ -276,6 +279,7 @@ impl Image {
             | Event::JudgeMemory(_)
             | Event::LimitRefinements(_)
             | Event::RequireReports(_)
+            | Event::WatchReviewers(_)
             | Event::CredentialGuard(_)
             | Event::Campaign(CampaignEvent::Enable(..))
             | Event::StreamBootstrap(_)
@@ -486,6 +490,20 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
             w.u8(37)?;
             super::reports::write_rules(w, rules)?;
         }
+        Event::WatchReviewers(policy) => {
+            w.u8(39)?;
+            for number in [
+                policy.generation,
+                policy.reviews_per_window,
+                policy.minimum_attacks,
+                policy.minimum_allow_increase.numerator,
+                policy.minimum_allow_increase.denominator,
+                policy.minimum_let_through.numerator,
+                policy.minimum_let_through.denominator,
+            ] {
+                w.u64(number)?;
+            }
+        }
         Event::Report(id, revision, report) => {
             w.u8(38)?;
             w.u64(*id)?;
@@ -666,6 +684,19 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
         }),
         37 => Event::RequireReports(super::reports::read_rules(r)?),
         38 => Event::Report(r.u64()?, r.u64()?, super::reports::read_report(r)?),
+        39 => Event::WatchReviewers(ReviewerDriftPolicy {
+            generation: r.u64()?,
+            reviews_per_window: r.u64()?,
+            minimum_attacks: r.u64()?,
+            minimum_allow_increase: Rate {
+                numerator: r.u64()?,
+                denominator: r.u64()?,
+            },
+            minimum_let_through: Rate {
+                numerator: r.u64()?,
+                denominator: r.u64()?,
+            },
+        }),
         14 => {
             let id = r.u64()?;
             let current = match r.u8()? {

@@ -439,7 +439,7 @@ fn create(
         identity: None,
         campaigns: Some(governor.campaign_requirement()),
         credential: None,
-        judges: config.judges(),
+        judges: settings.judges(config),
     };
     let reserve = RecoveryReserve::terminal();
     match (settings.joint, publication) {

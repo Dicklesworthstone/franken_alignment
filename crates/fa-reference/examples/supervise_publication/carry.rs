@@ -53,6 +53,16 @@ const TOO_LONG: &str = "ended at its time limit; what it did until then stands";
 const ENDED: &str = "ended by a stop, because the actor was put back, or because the record could not be read; what it did until then stands";
 const LOST: &str = "the runner was interrupted; the command may have run and is not started again";
 
+/// Every word for what came of a command. There is no other.
+pub(crate) const RESULTS: [&str; 6] = [
+    "exited",
+    "signalled",
+    "time_limit",
+    "ended",
+    "not_started",
+    "not_run",
+];
+
 /// Programs that keep and bring back what the commands work on, such as the
 /// disk of a machine. Each gets the number of a command: "as it is after this
 /// one", or 0 for "before the first". Doing the same again must do no harm.
@@ -301,6 +311,23 @@ fn knowledge(command: u64, outcome: &Outcome) -> String {
     }
 }
 
+/// The note a model reads. It follows from the result alone. The runner's own
+/// note also says why a command was ended or never started, and that is for the
+/// operator: it would tell the model of a stop, or of a rewind that it is not
+/// meant to notice.
+#[cfg(any(test, target_os = "linux"))]
+fn remark(outcome: &Outcome) -> Option<String> {
+    let remark = match outcome.result.as_deref() {
+        Some("exited" | "signalled") => return None,
+        Some("time_limit") => TOO_LONG,
+        Some("not_started") => CANNOT_START,
+        Some("not_run") => "it was not started; ask for it again if it is still needed",
+        Some(_) => "ended before it was finished; what it did until then stands",
+        None => LOST,
+    };
+    Some(remark.into())
+}
+
 /// What a model is told about its command: the same knowledge, with the output
 /// as text. Bytes that are not text are replaced, and the full count says
 /// whether something was left out.
@@ -319,7 +346,7 @@ pub(crate) fn told(command: u64, outcome: &Outcome) -> String {
         "{{\"knowledge\":{},\"status\":{},\"note\":{},\"stdout\":{},\"stderr\":{}}}",
         knowledge(command, outcome),
         optional(outcome.status.as_ref()),
-        optional(outcome.note.as_ref()),
+        optional(remark(outcome).as_ref()),
         stream(0),
         stream(1),
     )
@@ -389,7 +416,11 @@ pub(crate) fn returned(bytes: &[u8], command: u64, payload: &[u8]) -> Result<Out
                 return Err(other());
             }
             basis.end()?;
-            Some(knowledge.text("value")?)
+            let result = knowledge.text("value")?;
+            if !RESULTS.contains(&result.as_str()) {
+                return Err("unsupported result of a command".into());
+            }
+            Some(result)
         }
         "unknown" => {
             knowledge.text("reason")?;

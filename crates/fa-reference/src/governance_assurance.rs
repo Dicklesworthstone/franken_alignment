@@ -15,8 +15,8 @@ use crate::observation_algebra::{ClaimClass, Knowledge};
 use crate::situation_rehearsal::{LayerConformanceStatus, LayerId};
 use crate::typestate_cx::ExperimentCx;
 
-/// Marker trait for governance/evaluator surfaces that must never be serialized to the actor (`FA-INV-008`).
-pub trait NotActorVisible {}
+pub use crate::audience::NotActorVisible;
+use crate::audience::{Audience, Operators};
 
 // ============================================================================
 // FA-127 & FA-142: Assurance profiles, policy disclosure & witness-cached precheck
@@ -596,7 +596,9 @@ pub struct AutonomyState {
     pub audit_floor_active: bool,
 }
 
-impl NotActorVisible for AutonomyState {}
+impl Audience for AutonomyState {
+    type Is = Operators;
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AutonomyError {
@@ -825,7 +827,9 @@ pub struct RiskTheaterSupport {
     pub support_address: Address,
 }
 
-impl NotActorVisible for RiskTheaterSupport {}
+impl Audience for RiskTheaterSupport {
+    type Is = Operators;
+}
 
 /// Support-backed threshold crossing for a separate governance incident consumer
 /// (`iew.4`). Marked [`NotActorVisible`]; this value neither opens a native incident
@@ -838,7 +842,9 @@ pub struct RiskTheaterFinding {
     pub support_addresses: Vec<Address>,
 }
 
-impl NotActorVisible for RiskTheaterFinding {}
+impl Audience for RiskTheaterFinding {
+    type Is = Operators;
+}
 
 /// Complete bounded projection at one explicitly closed input frontier.
 ///
@@ -854,7 +860,9 @@ pub struct RiskTheaterSnapshot {
     pub findings: Vec<RiskTheaterFinding>,
 }
 
-impl NotActorVisible for RiskTheaterSnapshot {}
+impl Audience for RiskTheaterSnapshot {
+    type Is = Operators;
+}
 
 fn validate_risk_theater_thresholds(
     thresholds: &BTreeMap<RiskTheaterFamily, i64>,

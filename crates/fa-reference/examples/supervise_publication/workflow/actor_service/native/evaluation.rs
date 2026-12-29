@@ -467,6 +467,9 @@ impl Selection {
         if let Some(joint) = self.settings.joint {
             evaluation = evaluation.with_joint(joint).map_err(debug)?;
         }
+        if let Some(watch) = self.settings.watch {
+            evaluation = evaluation.with_reviewer_watch(watch).map_err(debug)?;
+        }
         evaluation
             .with_andon(self.settings.config.clone())
             .map_err(debug)

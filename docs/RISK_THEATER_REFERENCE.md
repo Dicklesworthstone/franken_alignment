@@ -106,7 +106,9 @@ FA-125 remains in progress. The reference kernel does not implement the six nati
 query predicates, authenticated journal ingestion/closure, governed threshold
 changes, durable incident opening, or enforcement of evaluator/governance-only
 access for its caller-supplied projections. The live native calibration read
-has an operator authorization boundary; `NotActorVisible` in this reference
-kernel is only a marker. Neither a
+has an operator authorization boundary. `NotActorVisible` keeps these types out
+of every answer to the actor at compile time
+([how](ACTOR_SURFACES.md#what-stops-everything-else)); it does not decide who is
+an operator. Neither a
 reference finding nor successful oracle agreement grants policy authority.
 The existing acceptance conditions and execution gate remain unchanged.

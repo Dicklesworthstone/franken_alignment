@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-28 · Judges who went soft leave a mark
+
+The check for judges who wave more and more through compared only the latest reviews. If they had recovered by the
+time somebody asked, nothing showed. A store can now be created with [a watch on its judges](docs/REVIEWER_DRIFT.md#keep-every-time-it-happened).
+What counts as going soft is fixed before the first review, and every time it happens stays on record. No call closes
+such an incident, and labels that come late still count.
+
+An operator can see it while the service runs. The live `findings` request used to answer "unknown" to all six questions
+about the control system itself. It now answers this one, with how the judges do today and how often they went soft
+before. The AI under watch gets the ordinary refusal.
+
+## 2026-12-28 · Everything the AI under watch can find out
+
+The first essay wants the votes and deliberations hidden from the smart model. Now there is
+[a list of every answer that the AI can get](docs/ACTOR_SURFACES.md), with each field, each word that can stand in
+it, and what every refusal gives away at most. Tests compare the list with what the program really writes, in both
+directions. The list also names what the AI can notice without being told, such as how long a decision took.
+
+Making the list turned up a leak, which is closed. When the runner stopped or skipped a command, a model behind
+`work` was told the runner's own reason. A model that is meant to forget a refusal could read there that it had been
+put back. It now gets one fixed sentence for each way a command can end, and only the operator sees the reason.
+
+The program enforces this as well. Every type about the judges is declared for operators, and an answer to the AI that
+contains one does not compile. The Tower answers people and the AI, so a filter checks each answer to the AI while the
+program runs. If a fault ever puts a vote in there, the AI gets the ordinary refusal, and the operator is told that
+something was taken out.
+
 ## 2026-12-28 · What a vote leaves for later judges
 
 In the first essay the helpers compare their votes and reasons after a vote, in order to learn. A finished round

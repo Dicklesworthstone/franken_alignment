@@ -86,6 +86,8 @@ pub struct FileOversight {
     // Acknowledged events. This list only ever grows, and `image` relies on it.
     events: Vec<Event>,
     image: RefCell<Option<journal::Image>>,
+    // How far `events` has been followed for `reviewer_drift`. Nothing depends on it.
+    watch: RefCell<replay::situation::drift::DriftWatch>,
     machine: Machine,
     // At most one prior acknowledged machine, usable ONLY as a learned replay
     // continuation. Never persisted, never an alternate live authority owner.
@@ -175,6 +177,7 @@ impl FileOversight {
                 store,
                 events,
                 image: RefCell::new(None),
+                watch: RefCell::default(),
                 machine,
                 learned_replay: None,
                 issuer,

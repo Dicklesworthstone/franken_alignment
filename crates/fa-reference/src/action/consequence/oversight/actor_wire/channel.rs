@@ -5,6 +5,7 @@ use super::{
     ActorError, ActorPort, ActorProposal, ActorRequestPort, ActorWire, MAX_FRAME_BYTES,
     MAX_RESPONSE_BYTES, WireError,
 };
+use crate::audience::ForActor;
 use std::fmt;
 use std::io::{self, BufRead, Write};
 
@@ -126,10 +127,8 @@ impl<P: ActorRequestPort> ActorChannel<P> {
         }
         for (index, &byte) in bytes.iter().enumerate() {
             if byte == b'\n' {
-                self.output = self
-                    .wire
-                    .exchange_with_admission(&self.input, admission)
-                    .encode();
+                let answer = self.wire.exchange_with_admission(&self.input, admission);
+                self.output = ForActor::new(answer).into_inner().encode();
                 self.output.push(b'\n');
                 debug_assert!(self.output.len() <= MAX_RESPONSE_BYTES + 1);
                 self.input.clear();

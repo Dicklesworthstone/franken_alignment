@@ -54,6 +54,7 @@ pub enum FileJournalEventKind {
     JudgeMemory,
     LimitRefinements,
     RequireReports,
+    WatchReviewers,
     Report,
     PublishChecked,
     SourceEnabled,
@@ -134,6 +135,7 @@ impl FileJournalEventKind {
             "judge_memory" => Self::JudgeMemory,
             "limit_refinements" => Self::LimitRefinements,
             "require_reports" => Self::RequireReports,
+            "watch_reviewers" => Self::WatchReviewers,
             "report" => Self::Report,
             "publish_checked" => Self::PublishChecked,
             "source_enabled" => Self::SourceEnabled,
@@ -214,6 +216,7 @@ impl FileJournalEventKind {
             Self::JudgeMemory => "judge_memory",
             Self::LimitRefinements => "limit_refinements",
             Self::RequireReports => "require_reports",
+            Self::WatchReviewers => "watch_reviewers",
             Self::Report => "report",
             Self::PublishChecked => "publish_checked",
             Self::SourceEnabled => "source_enabled",
@@ -456,6 +459,7 @@ fn project(revision: u64, event: &Event) -> Result<FileJournalTailEvent, Error> 
         Event::JudgeMemory(_) => Kind::JudgeMemory,
         Event::LimitRefinements(_) => Kind::LimitRefinements,
         Event::RequireReports(_) => Kind::RequireReports,
+        Event::WatchReviewers(_) => Kind::WatchReviewers,
         Event::Report(attempt, ..) => {
             row.attempt = Some(*attempt);
             Kind::Report

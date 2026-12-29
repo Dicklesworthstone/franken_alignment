@@ -153,7 +153,9 @@ For every turn the program is started anew and gets one line:
 It answers with `{"command":"…"}` or, when it is finished, `{"done":"…"}`, and nothing
 else. `decision` is the gate's own answer. `outcome` is `null` for a command that was not
 carried out. Output is given as text; if `bytes` is larger than the text, some of it was
-left out.
+left out. `note` is one fixed sentence for each way a command can end. Why the runner
+stopped or skipped one, such as a rewind, is only in the operator's file and never told
+to the model. [The list of everything a model can be told](ACTOR_SURFACES.md) has all of it.
 
 At the end `work` prints everything as one `fa.actor-work-result/1` document, also when it
 ends with an error. `answer` is `null` unless the model said that it was done. `forgotten`

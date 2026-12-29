@@ -121,6 +121,7 @@ pub(super) struct Machine {
     campaigns: Option<campaigns::CampaignState>,
     file_source: Option<source::SourceState>,
     memory: Option<memory::JudgeMemory>,
+    watch: Option<super::replay::situation::drift::ReviewerDriftPolicy>,
     written: objections::WrittenObjections,
     scope: Scope,
     clock_domain: u64,
@@ -194,6 +195,7 @@ impl Machine {
             campaigns: None,
             file_source: None,
             memory: None,
+            watch: None,
             written: objections::WrittenObjections::default(),
             credibility: None,
             consistency: None,
@@ -386,6 +388,7 @@ impl Machine {
                 | Event::JudgeMemory(_)
                 | Event::LimitRefinements(_)
                 | Event::RequireReports(_)
+                | Event::WatchReviewers(_)
                 | Event::PublishChecked(..)
                 | Event::PublishCredentialed(..)
                 | Event::PublicationWitness(_)
@@ -441,6 +444,7 @@ impl Machine {
             Event::JudgeMemory(rule) => return self.enable_judge_memory(*rule),
             Event::LimitRefinements(allowance) => return self.limit_refinements(*allowance),
             Event::RequireReports(rules) => return self.require_reports(rules),
+            Event::WatchReviewers(policy) => return self.watch_reviewers(*policy),
             Event::Report(id, revision, report) => {
                 return self.file_report(*id, *revision, report);
             }

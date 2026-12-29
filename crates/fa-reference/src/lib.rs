@@ -28,6 +28,7 @@ pub mod action;
 pub mod address;
 pub mod address_resolver;
 pub mod adversarial_vertical_slice;
+pub mod audience;
 pub mod canonical_json;
 pub mod elicitation_signatures_manifold;
 pub mod event_journal;

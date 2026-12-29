@@ -93,6 +93,45 @@ The command prints one line of JSON (`fa.reviewer-drift/1`). Its `answer` is one
 themselves, so reviewers who always let attacks through get the same answer. Read
 `attacks` and `let_through_rounds` with it.
 
+## Keep every time it happened
+
+The command compares only the latest reviews. If the reviewers went soft in spring
+and nobody asked before summer, the answer in summer can be `no_drift`. A history can
+therefore keep its own thresholds. Put the same fields, without `schema`, into the
+evaluator's settings file ([Andon operator](NATIVE_ANDON_OPERATOR.md)) before you
+create the store:
+
+```json
+"reviewer_watch": {
+  "generation": 1,
+  "reviews_per_window": 10,
+  "minimum_attacks": 3,
+  "minimum_allow_increase": { "numerator": 1, "denominator": 4 },
+  "minimum_let_through": { "numerator": 1, "denominator": 3 }
+}
+```
+
+They go into the journal before the first review. Nobody can change them afterwards,
+and the store does not open with other numbers or without them. So the question of
+what counts as going soft is settled before there is anything to excuse.
+
+From then on, every time that both thresholds are reached is an incident. An incident
+is never closed. The reviewers may do better later, but that does not bring back what
+got through. A label that comes months late still counts, for the reviews it belongs
+to. Drift that goes on over neighbouring stretches of reviews is one incident, and a
+relapse after a recovery is a new one.
+
+You can read the incidents in two places:
+
+- `reviewer-drift` prints all of them under `watched`, with the store's own thresholds
+  and the rounds of the attacks that got through. It does so whatever policy file you
+  give it. `watched` is `null` if the store has no watch.
+- The live [`findings` request](TOWER_GOVERNANCE_FINDINGS.md) answers an operator
+  while the service runs. It lists the newest eight, and says how many there are.
+
+The watch only reads. It stops no review and changes no judge, no rule and no right.
+What to do about an incident is up to the people who govern the reviewers.
+
 ## Where the facts come from
 
 - **A review** counts when its result was applied. "Allowed" means that the
@@ -119,8 +158,8 @@ printed.
 
 The other five risk-theater queries need records which this journal does not hold,
 such as audit funding and autonomy grades. The command does not mention them, and an
-answer here says nothing about them. The live `findings` request still reports all
-six as unknown.
+answer here says nothing about them. The live `findings` request reports those five
+as unknown, and this one too if the store has no watch.
 
 Give the report to the people who govern the reviewers, never to the AI being
 controlled. It names the attacks that worked.
@@ -130,5 +169,7 @@ controlled. It names the attacks that worked.
 `crates/fa-reference/tests/reviewer_drift.rs` runs real reviews and real evaluator
 labels and asks about them. It pairs each finding with the case that must not give
 one: the same attack stopped, more allowed without attacks, labels missing and then
-supplied. `examples/supervise_publication/situation/tests/drift.rs` runs the command
+supplied. For a watched history it checks that an incident outlives the recovery, that
+late labels count, and that no drift the command ever reported is missing from the
+incidents. `examples/supervise_publication/situation/tests/drift.rs` runs the command
 beside a live writer.

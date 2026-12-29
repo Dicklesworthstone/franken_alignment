@@ -8,6 +8,7 @@ use crate::Error;
 use crate::action::consequence::delivery::persistent::observed::{
     credibility::andon::FileAndonConfig,
     guarded::{FileCampaignRequirement, evaluation::FileEvaluatedOversightRoles},
+    replay::situation::drift::ReviewerDriftPolicy,
 };
 use crate::action::consequence::delivery::persistent::recovery_capacity::{Admission, Class};
 use crate::action::consequence::oversight::{
@@ -24,6 +25,7 @@ pub struct FileGeneratedEvaluationConfig {
     joint: Option<JointPromotionPolicy>,
     andon: Option<FileAndonConfig>,
     campaigns: Option<FileCampaignRequirement>,
+    watch: Option<ReviewerDriftPolicy>,
 }
 
 impl FileGeneratedEvaluationConfig {
@@ -33,6 +35,7 @@ impl FileGeneratedEvaluationConfig {
             joint: None,
             andon: None,
             campaigns: None,
+            watch: None,
         }
     }
 
@@ -69,6 +72,16 @@ impl FileGeneratedEvaluationConfig {
         Ok(self)
     }
 
+    /// Record when the reviewers count as having gone soft. See
+    /// `FileOversight::watch_reviewers`.
+    pub fn with_reviewer_watch(mut self, policy: ReviewerDriftPolicy) -> Result<Self, Error> {
+        if self.watch.is_some() {
+            return Err(Error::Duplicate);
+        }
+        self.watch = Some(policy);
+        Ok(self)
+    }
+
     pub fn campaign_requirement(&self) -> Option<FileCampaignRequirement> {
         self.campaigns
     }
@@ -101,7 +114,9 @@ impl Prepared {
         let count = self
             .events
             .len()
-            .checked_add(1 + usize::from(config.andon.is_some()))
+            .checked_add(
+                1 + usize::from(config.andon.is_some()) + usize::from(config.watch.is_some()),
+            )
             .ok_or(Error::Overflow)?;
         if count > self.profile.delivery.limits.events {
             return Err(Error::Limit.into());
@@ -127,6 +142,11 @@ impl Prepared {
         self.events.push(event);
         if let Some(andon) = &config.andon {
             let event = Event::Credibility(CredibilityEvent::EnableAndon(andon.clone()));
+            self.machine.apply(&event)?;
+            self.events.push(event);
+        }
+        if let Some(policy) = config.watch {
+            let event = Event::WatchReviewers(policy);
             self.machine.apply(&event)?;
             self.events.push(event);
         }

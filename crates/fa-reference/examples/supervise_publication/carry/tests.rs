@@ -616,6 +616,35 @@ fn a_command_that_cannot_be_started_had_no_effect_and_output_is_cut_openly() {
 }
 
 #[test]
+fn the_model_reads_what_happened_and_not_why_it_was_stopped() {
+    let read = |result, note| {
+        let outcome = Outcome::without_effect(result, note);
+        // The operator's file keeps the cause.
+        assert!(document(1, None, &outcome).contains(&quote(note)));
+        told(1, &outcome)
+    };
+    let not_run = read("not_run", UNWATCHED);
+    assert!(not_run.contains("ask for it again"));
+    for note in [REPLACED, HALTED, REWOUND] {
+        assert_eq!(read("not_run", note), not_run);
+    }
+    let ended = read("ended", ENDED);
+    assert!(ended.contains("what it did until then stands"));
+    for cause in ["put back", "by a stop", "suspended", "the record"] {
+        assert!(!not_run.contains(cause) && !ended.contains(cause));
+    }
+    // Its own command's limit is no secret.
+    assert!(read("time_limit", TOO_LONG).contains(TOO_LONG));
+
+    let sent = |result| {
+        let outcome = Outcome::without_effect(result, ENDED);
+        returned(document(1, Some(b"ls"), &outcome).as_bytes(), 1, b"ls")
+    };
+    assert!(sent("ended").is_ok());
+    assert!(sent("paused by the operator").is_err());
+}
+
+#[test]
 fn a_state_belongs_to_one_runner_and_one_record_and_is_private() {
     let place = Place::new();
     let profile = place.profile(1);

@@ -201,6 +201,7 @@ impl Requirements {
                     .max(self.minimum.authority_epoch),
             };
         }
+        base.guards.judges.watch = settings.watch;
         let mut expected = FileAndonRecoveryRequirements::new(
             base,
             settings.config.clone(),

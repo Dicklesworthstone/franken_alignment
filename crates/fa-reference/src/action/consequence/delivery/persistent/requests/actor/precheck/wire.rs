@@ -17,6 +17,7 @@ pub use super::cache;
 use super::{FileActorPrecheckPort, MAX_PRECHECK_QUERIES};
 use crate::action::MAX_PAYLOAD_BYTES;
 use crate::action::consequence::oversight::actor::ActorError;
+use crate::audience::ForActor;
 pub use channel::FilePrecheckChannel;
 pub use codec::{PrecheckRequest, decode_precheck_request, encode_precheck_request};
 #[cfg(target_os = "linux")]
@@ -138,12 +139,14 @@ impl FilePrecheckWire {
     /// precheck error envelope; discovery clients must fail closed on it.
     pub fn exchange_frame(&mut self, document: &[u8]) -> Result<Vec<u8>, PrecheckResponseError> {
         if let Err(error) = self.enter() {
-            return Self::refusal(error).encode();
+            return ForActor::new(Self::refusal(error)).into_inner().encode();
         }
         match codec::decode_wire_request(document) {
-            Ok(codec::WireRequest::Precheck(request)) => self.evaluate(request).encode(),
+            Ok(codec::WireRequest::Precheck(request)) => {
+                ForActor::new(self.evaluate(request)).into_inner().encode()
+            }
             Ok(codec::WireRequest::Capabilities(request)) => {
-                discovery::PrecheckCapabilitiesResponse {
+                ForActor::new(discovery::PrecheckCapabilitiesResponse {
                     query: Some(request.query),
                     result: match &self.policy {
                         Some(port) => {
@@ -154,10 +157,11 @@ impl FilePrecheckWire {
                             .capabilities(request.query, request.expected_policy_epoch),
                     }
                     .map_err(PrecheckWireError::from),
-                }
+                })
+                .into_inner()
                 .encode()
             }
-            Ok(codec::WireRequest::Policy(request)) => policy::PolicyResponse {
+            Ok(codec::WireRequest::Policy(request)) => ForActor::new(policy::PolicyResponse {
                 query: Some(request.query),
                 result: match &self.policy {
                     Some(port) => port.policy(request.query, request.expected_policy_epoch),
@@ -170,9 +174,10 @@ impl FilePrecheckWire {
                     }),
                 }
                 .map_err(PrecheckWireError::from),
-            }
+            })
+            .into_inner()
             .encode(),
-            Err(error) => Self::refusal(error).encode(),
+            Err(error) => ForActor::new(Self::refusal(error)).into_inner().encode(),
         }
     }
 

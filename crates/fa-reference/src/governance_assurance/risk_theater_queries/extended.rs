@@ -531,7 +531,11 @@ fn multiply(left: u128, right: u128) -> Result<u128, QueryError> {
         .ok_or(QueryError::ArithmeticOverflow)
 }
 
-fn enough(numerator: u64, denominator: u64, threshold: Rate) -> Result<bool, QueryError> {
+pub(crate) fn enough(
+    numerator: u64,
+    denominator: u64,
+    threshold: Rate,
+) -> Result<bool, QueryError> {
     if denominator == 0 {
         return Err(QueryError::IncompleteHistory);
     }
@@ -541,7 +545,7 @@ fn enough(numerator: u64, denominator: u64, threshold: Rate) -> Result<bool, Que
     )
 }
 
-fn increased(
+pub(crate) fn increased(
     prior_yes: u64,
     prior_all: u64,
     current_yes: u64,

@@ -139,7 +139,7 @@ impl Case {
                 value_bytes: 4096,
             },
         });
-        let mut guards = settings::guards(&config);
+        let mut guards = settings.guards(&config);
         if governed {
             guards.campaigns = Some(fa_reference::action::consequence::delivery::persistent::observed::guarded::FileCampaignRequirement {
                 limits: fa_reference::action::consequence::policy_campaign::ReplayLimits { cases: 16, input_bytes: 65_536 },

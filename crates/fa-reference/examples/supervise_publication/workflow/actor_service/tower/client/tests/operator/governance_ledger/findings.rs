@@ -2,6 +2,23 @@
 //! a selected Findings query consumes the same original allowance as Ledger.
 use super::super::super::super::governance_findings as findings_validation;
 use super::*;
+use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::drift::ReviewerDriftPolicy;
+use fa_reference::governance_assurance::risk_theater_queries::Rate;
+
+/// One review against one: an attack let through right after a stop is drift.
+pub(super) fn one_each() -> ReviewerDriftPolicy {
+    let half = Rate {
+        numerator: 1,
+        denominator: 2,
+    };
+    ReviewerDriftPolicy {
+        generation: 4,
+        reviews_per_window: 1,
+        minimum_attacks: 1,
+        minimum_allow_increase: half,
+        minimum_let_through: half,
+    }
+}
 
 fn findings_request() -> TowerRequest {
     let mut query = request();
@@ -333,6 +350,65 @@ fn findings_enforces_global_support_across_incidents_without_charging_unshown_wi
         assert!(
             parse_response(changed.as_bytes(), &query).is_err(),
             "accepted {to}"
+        );
+    }
+}
+
+#[test]
+fn client_accepts_the_watch_on_the_reviewers_and_no_better_news_than_it_gave() {
+    let mut native = NativeLedger::new(1, Fixture::Watched);
+    let query = findings_request();
+    let original = native.response(&query, true);
+    let parsed = accepted_findings(&original, &query);
+    let coverage = field(ledger(&parsed), &["risk_theater"]);
+    let drift = field(coverage, &["consequence_drift", "value"]);
+    assert_eq!(field(drift, &["answer"]).as_str(), Some("drift"));
+    // The newest eight are listed, and the ninth is not kept secret.
+    assert_eq!(field(drift, &["incidents_total"]).as_str(), Some("9"));
+    let listed = field(drift, &["incidents"]).as_array().unwrap();
+    assert_eq!(listed.len(), 8);
+    assert_eq!(field(&listed[0], &["number"]).as_str(), Some("2"));
+    assert_eq!(field(&listed[7], &["number"]).as_str(), Some("9"));
+
+    let from = original.find("\"incidents_total\"").unwrap();
+    let until = from + original[from..].find(']').unwrap() + 1;
+    let none = r#""incidents_total":"0","incidents":[]"#;
+    let moved = original
+        .replace("\"consequence_drift\":", "\"moved\":")
+        .replace("\"coverage_erosion\":", "\"consequence_drift\":")
+        .replace("\"moved\":", "\"coverage_erosion\":");
+    let forged = [
+        format!("{}{none}{}", &original[..from], &original[until..]),
+        moved,
+    ];
+    let edits = [
+        (r#""answer":"drift""#, r#""answer":"clean""#),
+        (r#""answer":"drift""#, r#""answer":"cannot_tell""#),
+        (
+            r#""missing":[],"incidents_total""#,
+            r#""missing":["too_few_attacks"],"incidents_total""#,
+        ),
+        (r#""incidents_total":"9""#, r#""incidents_total":"8""#),
+        (r#""number":"2""#, r#""number":"1""#),
+        (r#""let_through":"1""#, r#""let_through":"2""#),
+        (r#""attacks":"1""#, r#""attacks":"0""#),
+        (r#""latest_at":""#, r#""latest_at":"99999"#),
+        (r#""minimum_attacks":"1""#, r#""minimum_attacks":"0""#),
+        (
+            r#""minimum_let_through":{"numerator":"1""#,
+            r#""minimum_let_through":{"numerator":"3""#,
+        ),
+        (
+            r#""consequence_drift":{"state":"known""#,
+            r#""consequence_drift":{"state":"unknown""#,
+        ),
+    ];
+    let edited = edits.map(|(from, to)| original.replacen(from, to, 1));
+    for changed in forged.iter().chain(&edited) {
+        assert_ne!(*changed, original);
+        assert!(
+            validate_response(changed.as_bytes(), &query).is_err(),
+            "accepted {changed}"
         );
     }
 }

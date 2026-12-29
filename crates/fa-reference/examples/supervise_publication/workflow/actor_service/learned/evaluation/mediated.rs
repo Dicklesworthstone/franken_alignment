@@ -132,7 +132,8 @@ impl Selection {
         let mut prepared = selection.clone().prepare(config, &mut checkpoint)?;
         let output = prepared.take_output();
         let graph = prepared.loaded().graph().clone();
-        let guards = learned_recovery::requirements(config, loaded).guards;
+        let mut guards = learned_recovery::requirements(config, loaded).guards;
+        guards.judges.watch = self.settings.watch;
         let (host, roles) = if super::predictive::required(loaded) {
             FileOversight::create_predictive_mediated_andon_guarded_with_learned_generation_reserved(
                 &config.store,

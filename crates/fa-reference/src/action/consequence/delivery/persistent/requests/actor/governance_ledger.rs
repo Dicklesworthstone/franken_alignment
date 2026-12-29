@@ -325,6 +325,15 @@ impl FileSupervisorGovernanceLedgerPort {
     /// it. Revocation, a lost/replaced/faulted owner or a conflicting borrow enters
     /// no query and never falls back to an earlier captured result.
     pub fn ledger(&self) -> FileGovernanceLedgerResult {
+        self.observe(|_, ledger| Some(ledger))
+    }
+
+    /// One query. `read` gets the captured accounting and the same borrowed owner,
+    /// so both describe one moment. If it has no answer, the result is unknown.
+    fn observe<T>(
+        &self,
+        read: impl FnOnce(&FileOversight, FileGovernanceLedgerSnapshot) -> Option<T>,
+    ) -> Result<Knowledge<T, FileGovernanceLedgerBasis>, ActorError> {
         let Some(grant) = self.grant.upgrade() else {
             return Ok(Knowledge::Withheld {
                 authority_required: "supervisor_governance_ledger",
@@ -409,14 +418,15 @@ impl FileSupervisorGovernanceLedgerPort {
         let Ok(influence) = host.influence() else {
             return unknown();
         };
-        Ok(Knowledge::Known {
-            value: FileGovernanceLedgerSnapshot {
-                basis,
-                credibility,
-                andon,
-                influence,
-            },
+        let ledger = FileGovernanceLedgerSnapshot {
             basis,
-        })
+            credibility,
+            andon,
+            influence,
+        };
+        match read(host, ledger) {
+            Some(value) => Ok(Knowledge::Known { value, basis }),
+            None => unknown(),
+        }
     }
 }

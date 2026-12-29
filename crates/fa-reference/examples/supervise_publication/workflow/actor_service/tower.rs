@@ -19,7 +19,7 @@ use fa_reference::action::consequence::oversight::evidence_source::EvidenceFile;
 use fa_reference::address_resolver::{Address, CallerScope, Noun, ResolverPlane};
 use fa_reference::observation_algebra::AuthorityKind;
 use fa_reference::tower::publication::peer::PublicationPeerSession;
-use fa_reference::tower::publication::{PublicationLimits, PublicationTower};
+use fa_reference::tower::publication::{PublicationLimits, PublicationTower, Withdrawn};
 use fa_reference::tower::{MAX_REQUEST_BYTES, TowerAccess};
 use fa_reference::typestate_cx::PurposeTag;
 use std::collections::BTreeSet;
@@ -721,6 +721,8 @@ impl SelectedIngress {
                 selected: actor.request,
                 attempted: 0,
                 maximum: actor.candidates,
+                principal: actor.scope.principal,
+                withdrawn: Withdrawn::default(),
             })
         } else {
             let session = PeerSession::new(
@@ -965,10 +967,22 @@ struct TowerIntake {
     selected: u64,
     attempted: u64,
     maximum: u64,
+    principal: u64,
+    withdrawn: Withdrawn,
 }
 
 impl TowerIntake {
     fn accept(&mut self) -> Result<(), String> {
+        // Called before each step. Such an answer never left, but whatever
+        // produced it has a fault, so the operator hears of it.
+        let withdrawn = self.session.withdrawn();
+        if withdrawn != self.withdrawn {
+            self.withdrawn = withdrawn;
+            eprintln!(
+                "Tower answers to actor principal {}: {} results and {} fields that are for operators were taken out so far",
+                self.principal, withdrawn.results, withdrawn.fields
+            );
+        }
         if self.session.status().active.is_some() {
             return Ok(());
         }

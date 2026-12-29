@@ -254,9 +254,10 @@ changes that do not cross an alarm threshold. Removing a causal input retracts
 the dependent result instead of leaving an unsupported score.
 
 Queries perform no I/O, model inference, effect dispatch, credential operation,
-policy promotion or native incident closure. The `NotActorVisible` marker is a
-reference type marker; deployment access control must still be enforced by an
-independent native integration.
+policy promotion or native incident closure. The `NotActorVisible` marker keeps
+their results out of every answer to the actor
+([how](ACTOR_SURFACES.md#what-stops-everything-else)). It says nothing about who
+is an operator; a deployment must still enforce that separately.
 
 ## Finite work and read-only snapshots
 

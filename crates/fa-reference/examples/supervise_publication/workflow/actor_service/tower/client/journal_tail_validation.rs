@@ -288,6 +288,7 @@ fn kind_links(
         | Kind::JudgeMemory
         | Kind::LimitRefinements
         | Kind::RequireReports
+        | Kind::WatchReviewers
         | Kind::SourceEnabled
         | Kind::SourceObserved
         | Kind::SourceWithdrawn

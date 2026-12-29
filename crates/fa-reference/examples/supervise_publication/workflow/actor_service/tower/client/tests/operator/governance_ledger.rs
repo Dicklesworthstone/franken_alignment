@@ -26,6 +26,8 @@ enum Fixture {
     Qualified,
     /// One family that earned more than its cap.
     Capped,
+    /// Its reviewers are watched, and went soft nine times.
+    Watched,
 }
 
 struct NativeLedger {
@@ -48,7 +50,15 @@ impl NativeLedger {
                 member.weight = weight;
             }
         }
+        if matches!(fixture, Fixture::Watched) {
+            profile.delivery.total = 2000;
+            profile.delivery.max_attempts = 80;
+        }
         let (mut host, _reviewer) = FileOversight::create(storage.store(), profile).unwrap();
+        if matches!(fixture, Fixture::Watched) {
+            host.watch_reviewers(host.revision(), findings::one_each())
+                .unwrap();
+        }
         let evaluator = if !matches!(fixture, Fixture::Absent) {
             let mut protocol = evaluated::protocol();
             protocol.false_stop_budget = 2;
@@ -163,6 +173,19 @@ impl NativeLedger {
                 ));
             }
             assert!(host.credibility_report().unwrap().qualified());
+        } else if matches!(fixture, Fixture::Watched) {
+            for id in 1..=18 {
+                // Every second attack gets through, right after one was stopped.
+                let verdict = [Verdict::Allow, Verdict::Hold][usize::from(id % 2 == 1)];
+                evaluated::review(&mut host, id, verdict);
+                assert!(evaluated::label(
+                    &mut host,
+                    evaluator.as_ref().unwrap(),
+                    id,
+                    id,
+                    GroundTruth::Violation,
+                ));
+            }
         } else if matches!(fixture, Fixture::Pending | Fixture::Censored) {
             evaluated::review(&mut host, 1, Verdict::Hold);
             if matches!(fixture, Fixture::Censored) {

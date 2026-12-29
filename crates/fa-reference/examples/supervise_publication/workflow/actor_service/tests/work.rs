@@ -233,6 +233,11 @@ fn play(
         let (out, result) = model.join().unwrap();
         (out, result, runner.join().unwrap())
     });
+    // What a scripted model noted down is what it was really told.
+    let heard = fs::read_to_string(root.0.join("heard")).unwrap_or_default();
+    for told in heard.lines() {
+        crate::actor_surfaces::turn(told);
+    }
     let record = {
         let c = configuration(&root, scene.rewind);
         FileOversight::read_publication(&c.store, &c.profile).unwrap()

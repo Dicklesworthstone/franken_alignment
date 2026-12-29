@@ -12,6 +12,9 @@ use fa_reference::action::consequence::delivery::persistent::JournalError;
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
 use fa_reference::action::consequence::delivery::persistent::observed::credibility::FileIndependentEvaluator;
 use fa_reference::action::consequence::delivery::persistent::observed::credibility::andon::FileAndonConfig;
+use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::drift::{
+    ReviewerDriftAnswer, ReviewerDriftPolicy,
+};
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileActorSupervisor, FileGovernanceFindingsResult, FileGovernanceFindingsSnapshot,
     FileSupervisorGovernanceLedgerPort,
@@ -19,6 +22,7 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
 use fa_reference::action::consequence::oversight::actor::{ActorError, Knowledge, UnknownReason};
 use fa_reference::action::consequence::oversight::credibility::GroundTruth;
 use fa_reference::governance_assurance::RiskTheaterFamily;
+use fa_reference::governance_assurance::risk_theater_queries::Rate;
 use fa_reference::observation_algebra::{
     Knowledge as QueryKnowledge, UnknownReason as QueryUnknownReason,
 };
@@ -415,4 +419,86 @@ fn foreign_evaluator_cannot_open_native_findings_but_original_evaluator_can() {
         BTreeSet::from([101])
     );
     assert!(before.andon().unwrap().incidents().is_empty());
+}
+
+/// One review against one: an attack let through right after a stop is drift.
+fn one_each() -> ReviewerDriftPolicy {
+    let half = Rate {
+        numerator: 1,
+        denominator: 2,
+    };
+    ReviewerDriftPolicy {
+        generation: 4,
+        reviews_per_window: 1,
+        minimum_attacks: 1,
+        minimum_allow_increase: half,
+        minimum_let_through: half,
+    }
+}
+
+#[test]
+fn a_watched_history_answers_for_its_reviewers_and_for_nothing_else() {
+    let root = Directory::new();
+    let (mut host, _) = FileOversight::create(root.store(), fixture::profile()).unwrap();
+    host.watch_reviewers(host.revision(), one_each()).unwrap();
+    let (_, mut supervisor) = host.into_actor_gateway();
+    let (port, _grant) = supervisor.governance_ledger_port(4).unwrap();
+    // Nobody judges the reviews yet, so the thresholds alone answer nothing.
+    assert!(
+        read_unchanged(&supervisor, &root, &port)
+            .reviewer_drift()
+            .is_none()
+    );
+    let evaluator = {
+        let mut host = supervisor.host_mut().unwrap();
+        let revision = host.revision();
+        let evaluator = host
+            .enable_credibility(revision, fixture::protocol())
+            .unwrap();
+        let revision = host.revision();
+        host.observe_time(revision, ElapsedTick(1)).unwrap();
+        evaluator
+    };
+    let mut seen = Vec::new();
+    for (id, verdict) in [(1, Verdict::Hold), (2, Verdict::Allow), (3, Verdict::Hold)] {
+        {
+            let mut host = supervisor.host_mut().unwrap();
+            fixture::review(&mut host, id, verdict);
+            assert!(fixture::label(
+                &mut host,
+                &evaluator,
+                id,
+                id,
+                GroundTruth::Violation
+            ));
+        }
+        let image = std::fs::read(root.store().join("delivery.bin")).unwrap();
+        let Ok(Knowledge::Known { value, basis }) = port.findings() else {
+            panic!("the owner is there");
+        };
+        assert_eq!(
+            std::fs::read(root.store().join("delivery.bin")).unwrap(),
+            image
+        );
+        // The other five have no source, and this one no longer says it has none.
+        assert_eq!(value.risk_theater().len(), RiskTheaterFamily::ALL.len() - 1);
+        assert!(
+            !value
+                .risk_theater()
+                .contains_key(&RiskTheaterFamily::ConsequenceDrift)
+        );
+        let drift = value.reviewer_drift().unwrap();
+        assert_eq!(drift.basis.journal_revision, basis.journal_revision);
+        assert_eq!(drift.policy, one_each());
+        let incidents = &drift.watched.as_ref().unwrap().incidents;
+        seen.push((drift.answer, incidents.len()));
+    }
+    assert_eq!(
+        seen,
+        [
+            (ReviewerDriftAnswer::CannotTell, 0),
+            (ReviewerDriftAnswer::Drift, 1),
+            (ReviewerDriftAnswer::NoDrift, 1),
+        ]
+    );
 }

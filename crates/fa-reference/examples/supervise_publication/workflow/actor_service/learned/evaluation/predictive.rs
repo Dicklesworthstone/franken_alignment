@@ -103,7 +103,8 @@ impl Selection {
         loaded: &Loaded,
     ) -> Result<Recovered, String> {
         self.settings.creation()?;
-        let guards = learned_recovery::requirements(config, loaded).guards;
+        let mut guards = learned_recovery::requirements(config, loaded).guards;
+        guards.judges.watch = self.settings.watch;
         let registration = super::super::credential::registration(loaded)?;
         let (host, roles) =
             FileOversight::create_predictive_andon_guarded_with_learned_generation_reserved(

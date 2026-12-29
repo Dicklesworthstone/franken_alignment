@@ -52,9 +52,19 @@ both native sections:
   windows, plus every incident-bearing window with its occurrence interval,
   original allowance, full `u128` cost, opening round and complete ordered set
   of supporting rounds. Crossing into another window cannot erase an incident.
-- `risk_theater` contains all six registered FA-125 families, each explicitly
+- `risk_theater` contains all six registered FA-125 families. Five are explicitly
   Unknown with `lower_layer_unverified`. Even the full Andon closure-mode query
   needs evidence beyond the separately observed native budget incident.
+- `consequence_drift`, the sixth, asks whether the reviewers have gone soft. It is
+  Known if the store was created with a [watch on its reviewers](REVIEWER_DRIFT.md#keep-every-time-it-happened)
+  and has an independent evaluator, and Unknown like the others if not. Its value has
+  the store's own thresholds (`policy`), how the latest reviews compare (`answer`, and
+  `missing` if it is `cannot_tell`), the number of incidents (`incidents_total`) and
+  the newest eight of them. Each incident names the journal position of the label that
+  showed it, the first and last review round, and how many attacks there were and got
+  through when it was noticed. Which rounds those attacks were is in the
+  `reviewer-drift` report. `no_drift` beside an incident means that the reviewers do
+  better now, not that nothing happened.
 
 An uninstalled native source is Unknown with `source_not_installed`. An installed
 Andon source with no selected incidents is Known empty only for that exact
@@ -88,8 +98,8 @@ subsequent supplied request. No automatic follow-up or effect is dispatched.
 
 ## Verification boundary
 
-Fifteen dedicated regression functions use actual native review and independent
-assessment paths: six native, four Tower and five client tests. They cover
+Eighteen dedicated regression functions use actual native review and independent
+assessment paths: seven native, five Tower and six client tests. They cover
 incident opening and retention, foreign/censored/violation labels, wide costs,
 read-only custody, revocation, shared exhaustion, missing sources, full response
 limits, sealed provenance and causal mutations over an authenticated Unix client.
@@ -98,5 +108,5 @@ Compile-fail examples separately express the absence of actor and effect roles.
 Qualified `nightly-2026-09-08` parsing/format checks, whitespace checks and
 independent source review passed. RCH is unavailable, so compilation, Clippy,
 runtime tests and the canonical qualification gate remain unexecuted. FA-125
-remains in progress: the six native standing queries, authenticated complete
+remains in progress: five of the six native standing queries, authenticated complete
 ingestion, governed thresholds and full incident lifecycle are still outstanding.

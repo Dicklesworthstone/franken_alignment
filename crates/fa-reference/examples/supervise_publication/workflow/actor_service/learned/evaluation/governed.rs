@@ -282,7 +282,8 @@ impl Selection {
             return Ok((custody, governor, evaluator));
         }
         self.settings.creation()?;
-        let guards = learned_recovery::requirements(config, loaded).guards;
+        let mut guards = learned_recovery::requirements(config, loaded).guards;
+        guards.judges.watch = self.settings.watch;
         let registration = credential::registration(loaded)?;
         // The original joint policy, accounting and campaign guard belong to
         // the SAME first image. Selecting /2 cannot degrade to marginal

@@ -558,6 +558,8 @@ impl Config {
             memory: self.judges_remember,
             refinements: self.refinements,
             reports: self.judges_report.clone(),
+            // Only a store with an independent evaluator can: see its settings.
+            watch: None,
         }
     }
 

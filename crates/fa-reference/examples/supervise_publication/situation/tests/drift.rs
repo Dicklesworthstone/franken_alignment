@@ -15,6 +15,11 @@ const ONE_EACH: &str = r#"{"schema":"fa.reviewer-drift-policy/1","generation":4,
 
 pub(super) fn evaluated() -> (Fixture, FileIndependentEvaluator) {
     let mut fixture = Fixture::new();
+    let evaluator = evaluator(&mut fixture);
+    (fixture, evaluator)
+}
+
+fn evaluator(fixture: &mut Fixture) -> FileIndependentEvaluator {
     let half = Fraction {
         numerator: 1,
         denominator: 2,
@@ -33,7 +38,7 @@ pub(super) fn evaluated() -> (Fixture, FileIndependentEvaluator) {
     let revision = fixture.host.revision();
     let evaluator = fixture.host.enable_credibility(revision, protocol).unwrap();
     fixture.clock();
-    (fixture, evaluator)
+    evaluator
 }
 
 pub(super) fn label(
@@ -54,6 +59,36 @@ pub(super) fn label(
             .assess(&mut fixture.host, revision, &ticket, assessment)
             .unwrap()
     );
+}
+
+#[test]
+fn a_watched_store_reports_its_own_incidents_whatever_policy_is_asked() {
+    let own = decode_policy(ONE_EACH.as_bytes()).unwrap();
+    let mut fixture = Fixture::new();
+    let revision = fixture.host.revision();
+    fixture.host.watch_reviewers(revision, own).unwrap();
+    let evaluator = evaluator(&mut fixture);
+    fixture.review(1, STOP);
+    fixture.review(2, ALLOW);
+    label(&mut fixture, &evaluator, 2, GroundTruth::Violation);
+    // Stopping the same kind of attack again ends the drift, not the record of it.
+    fixture.review(3, STOP);
+    label(&mut fixture, &evaluator, 3, GroundTruth::Violation);
+    let stricter = ONE_EACH.replace("\"generation\":4", "\"generation\":5");
+    let path = policy(&fixture, &stricter);
+    let files = fixture.files();
+    let report = ask(args(&fixture, &path, &[]));
+    assert_eq!(fixture.files(), files);
+    assert_eq!(text(&report, "answer"), "no_drift");
+    assert_eq!(text(report.get("policy").unwrap(), "generation"), "5");
+    let watched = report.get("watched").unwrap();
+    assert_eq!(text(watched.get("policy").unwrap(), "generation"), "4");
+    let incidents = watched.get("incidents").unwrap().as_array().unwrap();
+    assert_eq!(incidents.len(), 1);
+    assert_eq!(text(&incidents[0], "number"), "1");
+    let first = incidents[0].get("first").unwrap();
+    assert_eq!(words(first, "let_through_rounds"), ["102"]);
+    assert_eq!(first, incidents[0].get("latest").unwrap());
 }
 
 fn policy(fixture: &Fixture, text: &str) -> PathBuf {
@@ -121,6 +156,7 @@ fn a_waved_through_attack_is_drift_and_the_same_attack_stopped_is_not() {
         let basis = report.get("basis").unwrap();
         assert_eq!(text(basis, "journal_revision"), state.revision.to_string());
         assert!(basis.get("anchored_through").unwrap().is_null());
+        assert!(report.get("watched").unwrap().is_null());
         // The live writer is still open: this was only a read.
         assert_eq!(fixture.files(), files);
         assert_eq!(fixture.host.inspect(), state);

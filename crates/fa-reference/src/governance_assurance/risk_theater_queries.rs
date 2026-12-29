@@ -23,12 +23,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::address_resolver::{Address, Noun};
+use crate::audience::{Audience, Operators};
 
 use super::{
     ControlPlaneDelta, ControlPlaneFrontier, MAX_RISK_THEATER_FRONTIER_DELTAS,
-    MAX_RISK_THEATER_HISTORY_DELTAS, MAX_RISK_THEATER_SUPPORTS, NotActorVisible,
-    RiskTheaterDetector, RiskTheaterError, RiskTheaterFamily, RiskTheaterSnapshot,
-    RiskTheaterSupport,
+    MAX_RISK_THEATER_HISTORY_DELTAS, MAX_RISK_THEATER_SUPPORTS, RiskTheaterDetector,
+    RiskTheaterError, RiskTheaterFamily, RiskTheaterSnapshot, RiskTheaterSupport,
 };
 
 mod basic;
@@ -39,6 +39,8 @@ pub use extended::{
     AndonFact, CanaryOutcome, CanarySource, ComparisonWindow, ConsequenceFact, CoverageFact,
     ExtendedQueryPolicy, IncidentClosureMode, IncidentDisposition, MediationLevel, Rate,
 };
+
+pub(crate) use extended::{enough, increased};
 
 pub const MAX_QUERY_RECORDS: usize = 128;
 pub const MAX_QUERY_FRONTIER_CHANGES: usize = 32;
@@ -184,7 +186,9 @@ pub struct QueryFinding {
     pub reason: &'static str,
 }
 
-impl NotActorVisible for QueryFinding {}
+impl Audience for QueryFinding {
+    type Is = Operators;
+}
 
 /// Complete means the selected reference predicate has all its required source
 /// facts at this cut. When false, positive findings remain useful but an empty
@@ -198,7 +202,9 @@ pub struct FamilyEvaluation {
     pub findings: Vec<QueryFinding>,
 }
 
-impl NotActorVisible for FamilyEvaluation {}
+impl Audience for FamilyEvaluation {
+    type Is = Operators;
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QuerySnapshot {
@@ -240,7 +246,9 @@ impl QuerySnapshot {
     }
 }
 
-impl NotActorVisible for QuerySnapshot {}
+impl Audience for QuerySnapshot {
+    type Is = Operators;
+}
 
 type Relation = BTreeMap<(RiskTheaterFamily, String), RiskTheaterSupport>;
 

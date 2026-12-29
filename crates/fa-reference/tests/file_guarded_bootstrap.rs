@@ -9,6 +9,7 @@ use fa_reference::action::consequence::activation::identity::ModelPassport;
 use fa_reference::action::consequence::delivery::EndpointOutcome;
 use fa_reference::action::consequence::delivery::persistent::governance::PolicyUpdate;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::*;
+use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::drift::ReviewerDriftPolicy;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileOversight, FileOversightProfile,
 };
@@ -23,6 +24,7 @@ use fa_reference::action::consequence::oversight::evidence_source::{
 };
 use fa_reference::action::consequence::oversight::identity::IdentityStatus;
 use fa_reference::action::consequence::oversight::refinement::RunRefinements;
+use fa_reference::governance_assurance::risk_theater_queries::Rate;
 use fixture::{identity, ordinary, *};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -531,8 +533,26 @@ fn a_guarded_store_is_accepted_only_with_the_rules_of_its_judges() {
             ..Default::default()
         }
     };
+    let watch = |reviews_per_window| FileJudgeRules {
+        watch: Some(ReviewerDriftPolicy {
+            generation: 1,
+            reviews_per_window,
+            minimum_attacks: 1,
+            minimum_allow_increase: Rate {
+                numerator: 1,
+                denominator: 4,
+            },
+            minimum_let_through: Rate {
+                numerator: 1,
+                denominator: 3,
+            },
+        }),
+        ..Default::default()
+    };
     let rules = [
         FileJudgeRules::default(),
+        watch(5),
+        watch(6),
         remember(EarlierRule::Flagged),
         remember(EarlierRule::All),
         limit(3),
@@ -545,6 +565,7 @@ fn a_guarded_store_is_accepted_only_with_the_rules_of_its_judges() {
         memory: host.judge_memory(),
         refinements: host.refinement_allowance(),
         reports: host.report_rules().cloned(),
+        watch: host.reviewer_watch().copied(),
     };
     for rule in rules.clone() {
         let root = Directory::new();
