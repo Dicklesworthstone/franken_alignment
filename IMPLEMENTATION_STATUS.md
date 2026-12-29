@@ -42,9 +42,11 @@ rates with their bounds (`franken_alignment-rewind-evaluation-sip.3`, H17, FA-10
 programs pass on this Mac: 33, 28 and 34. They include an AI that always notices, two that always say the same, copies
 that give no answer, and runs that were all put back.
 
-**The rehearsal of the whole experiment has not been repeated since.** It needs a Linux build of the current
-`supervise_publication`: the last one asks judges in an older format. No real model has been asked, so nothing is known
-about how well a rewind stays hidden from one.
+**The rehearsal of the whole experiment passes with this change** on December 29: all eleven cases of
+`try_control_run.py`, with a Linux build of `supervise_publication` from `67221185` and the runner of `ef80c01b`, whose
+models are scripts. The real gate rewinds, and the copy of the AI that remembers everything says yes exactly where
+something was taken from it. No real model has been asked, so nothing is known about how well a rewind stays hidden from
+one.
 
 ## 2026-12-29 · The registry checker on its own
 
