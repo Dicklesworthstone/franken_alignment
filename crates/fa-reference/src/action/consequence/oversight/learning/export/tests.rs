@@ -98,9 +98,9 @@ fn what_must_stay_is_nowhere_in_the_document() {
         open.document().replace("7731-wolf", "[removed]")
     );
 
-    // Across a line, which the document writes with two other characters.
+    // Across a line, whose end the document writes in another way.
     let export = corpus.export(&permission(&[b"tell\nnobody"])).unwrap();
-    assert!(open.document().contains(r"tell\nnobody"));
+    assert!(open.document().contains(r"tell\u000anobody"));
     assert!(!export.document().contains("tell"));
 
     // Two that overlap go as one.

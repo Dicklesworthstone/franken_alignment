@@ -98,9 +98,11 @@ fn four_requests_get_the_same_word_and_only_the_history_says_why() {
         .capture_actor_checkpoint(host.revision(), 1, actor, epoch)
         .unwrap();
 
-    // Two that no judge sees: too long for the policy, and too dear for the budget.
-    let long = spec(&host, &[b'x'; 129]);
-    host.submit_request(host.revision(), 1, long, snapshot())
+    // Two that no judge sees: the policy forbids one, and one is too dear for the budget.
+    let forbidden = spec(&host, b"publish");
+    let mut facts = snapshot();
+    facts.values.insert(7, b"no".to_vec());
+    host.submit_request(host.revision(), 1, forbidden, facts)
         .unwrap();
     let mut dear = spec(&host, b"publish");
     dear.units = 101;
@@ -122,6 +124,7 @@ fn four_requests_get_the_same_word_and_only_the_history_says_why() {
     };
     dispatch(&mut host, &keys);
     host.publish(host.revision(), third.0).unwrap();
+    host.reconcile(host.revision(), third.0).unwrap();
 
     // One judge is against this one.
     let fourth = ask(&mut host, 4);
@@ -199,8 +202,15 @@ fn four_requests_get_the_same_word_and_only_the_history_says_why() {
 }
 
 #[test]
-fn a_result_on_changed_evidence_is_nobodys_word_until_the_judges_decide_again() {
-    for again in [None, Some(Verdict::Allow), Some(Verdict::Hold)] {
+fn a_yes_on_changed_evidence_is_nobodys_word_until_the_judges_decide_again() {
+    use Verdict::{Allow, Hold};
+    for (first, again, last_word, reviews) in [
+        (Allow, None, LastWord::Other, 0),
+        (Allow, Some(Allow), LastWord::Other, 1),
+        (Allow, Some(Hold), LastWord::Judges, 1),
+        // A no does not need the evidence to be as it was.
+        (Hold, None, LastWord::Judges, 1),
+    ] {
         let root = Directory::new();
         let (mut host, _reviewer) = create(&root);
         let only = ask(&mut host, 1);
@@ -209,28 +219,24 @@ fn a_result_on_changed_evidence_is_nobodys_word_until_the_judges_decide_again() 
         let window = window(&host);
         host.begin_review(host.revision(), only.0, 101, ROOT, window, snapshot())
             .unwrap();
-        votes(&mut host, 101, Verdict::Deny);
+        votes(&mut host, 101, first);
         let new = inputs(&only.1, b"what it says by now");
-        let refused = host
+        let result = host
             .finish_review(host.revision(), 101, Some(&new), snapshot())
             .unwrap();
-        assert_eq!(refused.unwrap_err(), Error::Stale);
+        let refused = (first == Allow).then_some(Error::Stale);
+        assert_eq!(result.err(), refused);
         if let Some(alpha) = again {
             review(&mut host, &only, 201, alpha);
         }
         host.cancel_request(host.revision(), 1).unwrap();
-        let (last_word, reviews) = match again {
-            None => (LastWord::Other, 0),
-            Some(Verdict::Allow) => (LastWord::Other, 1),
-            Some(_) => (LastWord::Judges, 1),
-        };
         let expected = EndedRequest {
             request: 1,
             answer: ActorOutcome::CancelledBeforeDispatch,
             last_word,
             reviews,
         };
-        assert_eq!(read(&root).ended, [expected], "{again:?}");
+        assert_eq!(read(&root).ended, [expected], "{first:?} {again:?}");
     }
 }
 
