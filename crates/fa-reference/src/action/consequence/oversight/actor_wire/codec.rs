@@ -292,13 +292,7 @@ fn unhex(text: &str) -> Result<Vec<u8>, WireError> {
 fn knowledge_json(knowledge: &Knowledge<ActorOutcome>) -> String {
     match knowledge {
         Knowledge::Known { value, basis } => {
-            let outcome = match value {
-                ActorOutcome::NotAdmitted => "not_admitted",
-                ActorOutcome::Denied => "denied",
-                ActorOutcome::CancelledBeforeDispatch => "cancelled_before_dispatch",
-                ActorOutcome::Executed => "executed",
-                ActorOutcome::ConfirmedNotExecuted => "confirmed_not_executed",
-            };
+            let outcome = value.code();
             let source = match basis.source {
                 BasisSource::Intake => "intake",
                 BasisSource::ControlLedger => "control_ledger",

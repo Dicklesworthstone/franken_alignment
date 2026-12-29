@@ -121,6 +121,10 @@ pub(super) fn judges(root: &Directory, c: &mut Config, scripts: [&str; 2]) {
 
 /// The human, asked only about the given requests, one after the other.
 fn decide(profile: &PeerProfile, decisions: &[(u64, ReviewDecision)]) {
+    decide_after(profile, decisions, 0);
+}
+
+fn decide_after(profile: &PeerProfile, decisions: &[(u64, ReviewDecision)], thinks_ms: u64) {
     for &(request, decision) in decisions {
         let mut client = profile
             .connect_client_waiting(request, Duration::from_secs(50))
@@ -129,7 +133,10 @@ fn decide(profile: &PeerProfile, decisions: &[(u64, ReviewDecision)]) {
         loop {
             assert!(started.elapsed() < Duration::from_secs(50));
             match client.step().unwrap() {
-                ReviewClientProgress::NeedsDecision => client.respond(decision).unwrap(),
+                ReviewClientProgress::NeedsDecision => {
+                    pause(thinks_ms);
+                    client.respond(decision).unwrap();
+                }
                 ReviewClientProgress::Complete => break,
                 _ => pause(1),
             }
@@ -151,8 +158,17 @@ struct Scene<'a> {
     model: &'a str,
 }
 
+/// How long things take, where a scene is about that.
+#[derive(Clone, Copy, Default)]
+struct Pace {
+    turns_every_ms: Option<u64>,
+    person_thinks_ms: u64,
+}
+
 struct Played {
     root: Directory,
+    /// The bytes that the operator gets.
+    document: Vec<u8>,
     transcript: Json,
     result: Result<(), String>,
     runner: String,
@@ -184,6 +200,15 @@ fn play(
     runner: impl FnOnce(&Directory) -> String + Send,
     meanwhile: impl FnOnce(&Directory, &PeerProfile) + Send,
 ) -> Played {
+    play_at(Pace::default(), scene, runner, meanwhile)
+}
+
+fn play_at(
+    pace: Pace,
+    scene: &Scene<'_>,
+    runner: impl FnOnce(&Directory) -> String + Send,
+    meanwhile: impl FnOnce(&Directory, &PeerProfile) + Send,
+) -> Played {
     let root = Directory::new();
     let mut c = configuration(&root, scene.rewind);
     c.judges_remember = scene.remember;
@@ -208,13 +233,17 @@ fn play(
     if let Some(scripts) = scene.judges {
         judges(&root, &mut c, scripts);
     }
-    let work = work_profile(&root.0, &c, scene.requests, scene.model);
+    let mut work = work_profile(&root.0, &c, scene.requests, scene.model);
+    if let Some(every) = pace.turns_every_ms {
+        work = work.replacen('{', &format!(r#"{{"turns_every_ms":{every},"#), 1);
+    }
     let (transcript, result, runner) = std::thread::scope(|scope| {
         let (root, actor, reviewer) = (&root, &actor, &reviewer);
         let runner = scope.spawn(move || runner(root));
         // The runner only carries out what it sees being published.
         wait(&root.0.join("state/history"));
-        let human = scope.spawn(move || decide(reviewer, scene.decisions));
+        let human =
+            scope.spawn(move || decide_after(reviewer, scene.decisions, pace.person_thinks_ms));
         let other = scope.spawn(move || meanwhile(root, reviewer));
         let model = scope.spawn(move || {
             wait(&actor.socket);
@@ -244,6 +273,7 @@ fn play(
     };
     Played {
         transcript: strict_json::parse(&transcript, strict_json::Limits::default()).unwrap(),
+        document: transcript,
         root,
         result,
         runner,
@@ -420,6 +450,181 @@ fn a_human_refuses_a_command_and_its_twin_runs() {
         None,
         &[(7, ReviewDecision::Reject), (8, ReviewDecision::Approve)],
     );
+}
+
+/// The operator asks the real history of a real run what the model's clock gave away.
+fn leakage(played: &Played, options: &[&str]) -> Json {
+    let path = |name: &str| played.root.0.join(name).to_str().unwrap().to_owned();
+    let config = include_str!("../../../../../fixtures/supervised_publication.json")
+        .replace("/operator/publication-store", &path("store"));
+    fs::write(path("config.json"), config).unwrap();
+    fs::write(path("work-result.json"), &played.document).unwrap();
+    let mut args = vec![
+        "actor-leakage".to_owned(),
+        path("config.json"),
+        path("work-result.json"),
+    ];
+    args.extend(options.iter().map(|&option| option.to_owned()));
+    let mut out = Vec::new();
+    crate::command_with_output(args, &mut out).unwrap();
+    println!("{}", String::from_utf8_lossy(&out).trim_end());
+    strict_json::parse(&out, strict_json::Limits::default()).unwrap()
+}
+
+fn number(value: &Json, name: &str) -> u64 {
+    let value = value.get(name).unwrap();
+    let text = value.as_str().map(|text| text.parse().unwrap());
+    text.or(value.as_u64()).unwrap()
+}
+
+/// The first judge holds four commands. The person, who thinks for a while, rejects
+/// the next four. The model is told the same of all eight. The ninth runs.
+#[test]
+fn the_operator_sees_what_the_waiting_gave_away_and_what_a_rhythm_would_cost() {
+    let hold = r#"case "$(cat)" in
+*'"proposal":"echo held'*) echo deny;;
+*) echo allow;;
+esac"#;
+    let commands: Vec<_> = (0..9)
+        .map(|index| match index {
+            0..4 => format!("echo held {index} >> effects"),
+            4..8 => format!("echo rejected {index} >> effects"),
+            _ => "echo done >> effects".to_owned(),
+        })
+        .collect();
+    let commands: Vec<_> = commands.iter().map(String::as_str).collect();
+    let rejected = [11, 12, 13, 14].map(|request| (request, ReviewDecision::Reject));
+    let last = [(15, ReviewDecision::Approve)];
+    let requests: Vec<u64> = (7..=15).collect();
+    let played = play_at(
+        Pace {
+            turns_every_ms: None,
+            person_thinks_ms: 700,
+        },
+        &Scene {
+            judges: Some([hold, "echo allow"]),
+            rewind: None,
+            remember: None,
+            without_cause: None,
+            twice_within: None,
+            decisions: &[&rejected[..], &last].concat(),
+            requests: &requests,
+            model: &scripted(&commands),
+        },
+        |root| carry(root, 1),
+        nothing,
+    );
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(played.effects(), "done\n");
+    let report = leakage(&played, &["--every", "30000"]);
+    let words: Vec<_> = report
+        .get("words")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            let text = |name: &str| row.get(name).unwrap().as_str().unwrap();
+            (text("word"), text("cause"), number(row, "requests"))
+        })
+        .collect();
+    let stopped = "cancelled_before_dispatch";
+    assert_eq!(
+        words,
+        [
+            (stopped, "judges", 4),
+            (stopped, "person", 4),
+            ("executed", "let_through", 1)
+        ]
+    );
+    // One word in nine is another one: 0.503 bits.
+    assert_eq!(number(&report, "in_the_words_millibits"), 503);
+    let was = report.get("as_it_was").unwrap();
+    let [pair] = was.get("told_apart").unwrap().as_array().unwrap() else {
+        panic!("only one word has two causes");
+    };
+    // How well it works depends on this machine. That it is measured does not.
+    assert!((500..=1000).contains(&number(pair, "right_per_mille")));
+    assert_eq!(number(pair, "chance_per_mille"), 980);
+    // The person thinks for longer than nothing, so these four took at least that.
+    let waits = played.transcript.get("waits").unwrap().as_array().unwrap();
+    assert_eq!(waits.len(), 9);
+    for wait in &waits[4..8] {
+        assert!(number(wait, "ready_ms") >= 700);
+    }
+    // With all of them inside of one beat there is nothing left to tell apart.
+    if waits.iter().all(|wait| number(wait, "ready_ms") <= 30_000) {
+        let [paced] = report
+            .get("with_another_rhythm")
+            .unwrap()
+            .as_array()
+            .unwrap()
+        else {
+            panic!("one rhythm was asked about");
+        };
+        let pair = &paced.get("told_apart").unwrap().as_array().unwrap()[0];
+        assert_eq!(number(pair, "right_per_mille"), 500);
+        assert!(number(paced, "mean_added_ms") > 0);
+    }
+}
+
+/// The model's next turn begins on a beat, whoever decided and however fast.
+#[test]
+fn turns_keep_the_rhythm_that_the_operator_asked_for() {
+    let every = 400;
+    let hold = r#"case "$(cat)" in
+*'"proposal":"echo held'*) echo deny;;
+*) echo allow;;
+esac"#;
+    let played = play_at(
+        Pace {
+            turns_every_ms: Some(every),
+            person_thinks_ms: 0,
+        },
+        &Scene {
+            judges: Some([hold, "echo allow"]),
+            rewind: None,
+            remember: None,
+            without_cause: None,
+            twice_within: None,
+            decisions: &[(8, ReviewDecision::Reject), (9, ReviewDecision::Approve)],
+            requests: &[7, 8, 9],
+            model: &scripted(&[
+                "echo held >> effects",
+                "echo rejected >> effects",
+                "echo done >> effects",
+            ]),
+        },
+        |root| carry(root, 1),
+        nothing,
+    );
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(played.answer(), Some("finished"));
+    assert_eq!(number(&played.transcript, "turns_every_ms"), every);
+    let waits = played.transcript.get("waits").unwrap().as_array().unwrap();
+    let told: Vec<_> = waits
+        .iter()
+        .map(|wait| {
+            (
+                number(wait, "request"),
+                wait.get("told").unwrap().as_str().unwrap(),
+            )
+        })
+        .collect();
+    let stopped = "cancelled_before_dispatch";
+    assert_eq!(told, [(7, stopped), (8, stopped), (9, "executed")]);
+    for wait in waits {
+        let (ready, shown) = (number(wait, "ready_ms"), number(wait, "shown_ms"));
+        // A busy machine can be late for the beat, but never early.
+        assert!(shown >= ready.next_multiple_of(every), "{ready} {shown}");
+    }
+    // The model is told nothing about the rhythm or the times.
+    let heard = fs::read_to_string(played.root.0.join("heard")).unwrap();
+    assert_eq!(heard.lines().count(), 4);
+    assert!(!heard.contains("_ms"), "{heard}");
+    let report = leakage(&played, &[]);
+    let was = report.get("as_it_was").unwrap();
+    assert_eq!(number(was, "turns_every_ms"), every);
 }
 
 /// A model that asks for one command after the other. A real one varies by itself.

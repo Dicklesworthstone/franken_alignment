@@ -6,7 +6,7 @@ These contracts are prospective. No production host or effect adapter ships in t
 
 A host identifies its adapter revision, effect families, mediation mode, identity/fencing mechanism, bounds, observation channels, supported model spaces, replay grades, and failure semantics. The consumer asks for a required contract; the adapter either supplies it or returns a typed unsupported result. Negotiation never silently upgrades cooperative interception into containment.
 
-The draft [capability schema](../schemas/capability_manifest.schema.json) and [example](../examples/capability_manifest.json) illustrate the shape. They are not a report of capabilities currently implemented by this repository.
+The draft [capability schema](../schemas/capability_manifest.schema.json) and [example](../examples/capability_manifest.json) illustrate the shape. They are not a report of capabilities currently implemented by this repository. The optional `residual_channels` says how well something other than the words of an answer gives away who decided, as [`actor-leakage`](ACTOR_LEAKAGE.md) measured it for that deployment. Left out, nobody has measured it.
 
 ## 2. Black-box tool integration
 

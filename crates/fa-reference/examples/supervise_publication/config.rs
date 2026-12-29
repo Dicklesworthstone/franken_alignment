@@ -761,6 +761,13 @@ impl Fields {
             .as_u64()
             .ok_or_else(|| format!("{}.{} must be an unsigned integer", self.at, name))
     }
+    /// A number that may be left out, but not be null.
+    pub(crate) fn optional_u64(&mut self, name: &str) -> Result<Option<u64>, String> {
+        self.values
+            .contains_key(name)
+            .then(|| self.u64(name))
+            .transpose()
+    }
     pub(crate) fn usize(&mut self, name: &str) -> Result<usize, String> {
         usize::try_from(self.u64(name)?).map_err(debug)
     }

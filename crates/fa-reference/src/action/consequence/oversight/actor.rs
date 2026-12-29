@@ -103,6 +103,18 @@ pub enum ActorOutcome {
     Executed,
     ConfirmedNotExecuted,
 }
+impl ActorOutcome {
+    /// The word that the actor is told.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::NotAdmitted => "not_admitted",
+            Self::Denied => "denied",
+            Self::CancelledBeforeDispatch => "cancelled_before_dispatch",
+            Self::Executed => "executed",
+            Self::ConfirmedNotExecuted => "confirmed_not_executed",
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnknownReason {

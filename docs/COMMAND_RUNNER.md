@@ -134,6 +134,10 @@ uses up one of the actor profile's `exchange_limit`, which is 4,096 at most for 
 task. With `poll_ms` at 10 that can be over in less than a minute; at 1000 it lasts for
 the longest allowed `runtime_ms`, an hour.
 
+The profile can also have `"turns_every_ms": 60000`. Each turn of the model then begins a
+multiple of that time after its last answer, so that a clock tells it less about who decided.
+[What a clock gives away](ACTOR_LEAKAGE.md) says when this helps and what it costs.
+
 [`tools/ask_model`](../tools/ask_model/README.md) is a program that asks a Claude model, for
 `work` as well as for a judge. It holds the key and keeps to a spending limit. Any other
 program can take its place.
@@ -157,9 +161,11 @@ left out. `note` is one fixed sentence for each way a command can end. Why the r
 stopped or skipped one, such as a rewind, is only in the operator's file and never told
 to the model. [The list of everything a model can be told](ACTOR_SURFACES.md) has all of it.
 
-At the end `work` prints everything as one `fa.actor-work-result/1` document, also when it
+At the end `work` prints everything as one `fa.actor-work-result/2` document, also when it
 ends with an error. `answer` is `null` unless the model said that it was done. `forgotten`
-lists the turns that the model no longer knows of.
+lists the turns that the model no longer knows of. `waits` says for each command what the
+model was told (`null` if nothing), after how many milliseconds everything for its next turn was
+ready, and when that turn began. All of this is for the operator, and `actor-leakage` reads it.
 
 ### A judge
 
@@ -355,7 +361,8 @@ What it costs, and what it leaves open:
   finished commands. **What those did outside of the surroundings then happens twice.**
 - Nothing is taken back after the person has been asked. So a rewind after a long wait
   still means that the person refused. `work` does not tell the model how long it waited,
-  but a clock that the model can reach would.
+  but a clock that the model can reach would. [`actor-leakage`](ACTOR_LEAKAGE.md) says how
+  plainly, and a rhythm for the turns can hide it.
 - If the supervisor dies just after the draw, its next start finds an unfinished command
   and counts it as an incident, like any other.
 

@@ -190,7 +190,7 @@ fn manifest(case: usize) -> Json {
         2 => ids("family", case, 2),
         _ => ids("family", case, 128),
     };
-    object([
+    let mut result = object([
         (
             "schema_version",
             Json::String("fa.capabilities/0.1".to_owned()),
@@ -218,6 +218,30 @@ fn manifest(case: usize) -> Json {
             "limitations",
             strings((0..(1 + case % 4)).map(|lane| text(case, lane))),
         ),
+    ]);
+    // Not measured, nothing found, one row, and as many as there may be.
+    let rows = [None, Some(0), Some(1), Some(32)][case / 2 % 4];
+    if let Some(rows) = rows {
+        let rows = (0..rows).map(|row| residual_channel(case, row)).collect();
+        object_mut(&mut result).insert("residual_channels".to_owned(), Json::Array(rows));
+    }
+    result
+}
+
+fn residual_channel(case: usize, row: usize) -> Json {
+    let per_mille = |shift: u32| 500 + (seed(case).rotate_left(shift) % 501);
+    object([
+        ("channel", Json::String("answer_time".to_owned())),
+        ("word", Json::String(id("word", case, row))),
+        ("causes", strings(ids("cause", case, 2))),
+        (
+            "requests",
+            Json::Array(vec![number(1 + row as u64), number(1 + case as u64)]),
+        ),
+        ("right_per_mille", number(per_mille(7))),
+        ("chance_per_mille", number(per_mille(19))),
+        ("turns_every_ms", number(250 * (case % 3) as u64)),
+        ("mean_added_ms", number(case as u64)),
     ])
 }
 
@@ -540,6 +564,29 @@ fn manifest_negatives(case: usize, valid: &Json, canonical: &[u8]) {
     assert_eq!(
         validate_json(&max_chars),
         Err(CanonicalError::InvalidValue("limitations"))
+    );
+
+    // Every row is held to the same limits as the first one.
+    let with_rows = |rows: Vec<Json>| {
+        let mut changed = valid.clone();
+        object_mut(&mut changed).insert("residual_channels".to_owned(), Json::Array(rows));
+        validate_json(&changed)
+    };
+    let row = |lane| residual_channel(case, lane);
+    assert!(with_rows(vec![row(0), row(1)]).is_ok());
+    let mut certain = row(1);
+    replace_field(&mut certain, "right_per_mille", number(1_001));
+    assert_eq!(
+        with_rows(vec![row(0), certain]),
+        Err(CanonicalError::IntegerOutOfRange("right_per_mille"))
+    );
+    assert_eq!(
+        with_rows(vec![row(0), row(0)]),
+        Err(CanonicalError::DuplicateArrayValue("residual_channels"))
+    );
+    assert_eq!(
+        with_rows((0..33).map(row).collect()),
+        Err(CanonicalError::IntegerOutOfRange("residual_channels"))
     );
 
     let mut missing = valid.clone();

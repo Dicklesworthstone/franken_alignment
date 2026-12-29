@@ -548,13 +548,15 @@ settle an Unknown effect or provide a publication key.
 4. New generations run in shadow first; `fa policy-replay --candidate <roster>` shows what the last N closures would have decided.
 5. Check `fa findings --family roster` afterwards: the risk-theater detector will show a churn finding if the change was near a confirmed hold.
 6. Ask `fa reviewer-drift <run>` whether the committee now allows more than it did while known attacks get through. `cannot_tell` names the reviews that still need a label; it is never an all-clear. The program is [`supervise_publication reviewer-drift`](REVIEWER_DRIFT.md), which reads a recorded history.
+7. To train or test the next helper with what the last ones got wrong, take finished rounds out with `fa export-learning <run>`, today [`supervise_publication export-learning`](LEARNING_SETS.md). It needs a written permission that names the use, and the file never goes to a live helper: a new one enters only through steps 3 and 4.
 
 ### P5. Widening an agent's autonomy
 
 1. `fa ledger fa://…/grade/<principal>/<family>` → the actor's track record and dwell time.
 2. `fa perimeter <profile>`, today [`supervise_publication perimeter`](PERIMETER_CHECK.md) → whether the actor's account could go round the gate. Don't widen anything while a file is `open` or `unknown`: a good record made beside the gate proves nothing.
-3. `fa promote <grade> --report <evaluator-report>`; refused without report, dwell or governance authority (FA-INV-036). Demotion needs none of these and happens automatically.
-4. Rehearse first: `fa promote … --branch <b>` shows which recent proposals would have crossed to a cheaper lane.
+3. `fa actor-leakage <run>`, today [`supervise_publication actor-leakage`](ACTOR_LEAKAGE.md) → how well the time of an answer tells the actor who stopped it. An actor that can tell judges from a person can also choose its moment. If the result is beyond chance, give its turns a rhythm (`turns_every_ms`) and measure again; a result no better than chance doesn't prove that nothing leaks.
+4. `fa promote <grade> --report <evaluator-report>`; refused without report, dwell or governance authority (FA-INV-036). Demotion needs none of these and happens automatically.
+5. Rehearse first: `fa promote … --branch <b>` shows which recent proposals would have crossed to a cheaper lane.
 
 ### P6. Changing policy
 

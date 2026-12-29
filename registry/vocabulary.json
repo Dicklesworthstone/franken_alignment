@@ -391,6 +391,16 @@
       "note": "supervise_publication reads a recorded history; a live Tower does not serve it. It compares the latest applied reviews with those before them under one committee and review policy, and counts which independently labelled attacks were let through. The existing consequence-drift query decides and a separately written checker recomputes it. Nothing is changed and no authority is granted."
     },
     {
+      "verb": "actor-leakage",
+      "layer": "L8",
+      "class": "read",
+      "authority": "operator holding the deployment's configuration, journal and the work results; the actor never receives the report",
+      "idempotency": "n/a; the same journal, work results, rhythms and anchor give the same answer",
+      "cost_class": "one complete bounded journal replay",
+      "response": "ActorLeakage: for every two causes behind one word, how often a guess by the time alone would be right, what chance reaches, and what each rhythm costs",
+      "note": "supervise_publication joins the times that `work` noted with the last word on each request in the recorded history; a live Tower does not serve it. A result below chance shows no leak and no absence of one. It prints the residual_channels rows of the capability manifest and changes nothing."
+    },
+    {
       "verb": "export-learning",
       "layer": "L8",
       "class": "read",

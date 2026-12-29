@@ -1,6 +1,7 @@
 //! Bounded, supervisor-only situation pages from one ORIGINAL publication cut.
 //! Inspection never obtains a live owner, refreshes evidence, fences or sends.
 pub mod changes;
+pub mod decisions;
 pub mod drift;
 pub mod fleet;
 mod forecast;
@@ -307,6 +308,7 @@ pub struct FileSituationReplay {
     position: usize,
     status: FileSituationReplayStatus,
     anchored_through: Option<u64>,
+    voices: decisions::Voices,
 }
 impl fmt::Debug for FileSituationReplay {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -334,6 +336,7 @@ impl FileSituationReplay {
             position: 0,
             status,
             anchored_through,
+            voices: decisions::Voices::default(),
         })
     }
     pub fn progress(&self) -> FileSituationReplayProgress {
@@ -358,7 +361,9 @@ impl FileSituationReplay {
         self.status = FileSituationReplayStatus::Failed;
         let end = self.position.saturating_add(events).min(self.events.len());
         while self.position < end {
-            self.machine.apply(&self.events[self.position])?;
+            let event = &self.events[self.position];
+            let done = self.machine.apply(event)?;
+            self.voices.follow(event, &done, &self.machine.requests)?;
             self.position += 1;
         }
         self.status = if self.position == self.events.len() {

@@ -7,6 +7,16 @@ each file and the time that one pass took (`franken_alignment-fa-003-full-mhk2`,
 runs the built program on a copy of the real registry and plants one fault at a time: an ID that is gone, a dependency
 on nothing, a test in a file that is not there, and files that are cut off, too long or missing.
 
+## 2026-12-29 · What the time of an answer gives away
+
+**Compiled, not yet tested.** `supervise_publication actor-leakage` joins the times that `work` noted with the last word on each
+request in the recorded history (`src/leakage.rs`, `replay/situation/decisions.rs`,
+`franken_alignment-one-directional-flow-av1.4`, FA-107, FA-INV-031). `turns_every_ms` gives the model's turns a rhythm,
+and the report has its cost for each one asked about. `residual_channels` is an optional field of
+`fa.capabilities/0.1`. [The guide](docs/ACTOR_LEAKAGE.md) has the numbers for made-up times and what is not covered.
+
+No run with a real model or a real person has been measured, so nothing is known about how much either gives away.
+
 ## 2026-12-28 · A history that remembers when its judges went soft
 
 **Compiled, not yet tested.** A store can keep the thresholds of the consequence-drift query in its journal from before

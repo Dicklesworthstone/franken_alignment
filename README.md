@@ -206,6 +206,7 @@ Each of these is an example program in `crates/fa-reference`, started with
 | See what each helper has got right and wrong, how much it counts, and which changes of helpers were refused | `supervise_publication helpers CONFIG` | [Helper record](docs/HELPER_CREDIBILITY_REFERENCE.md#ask-a-recorded-history-about-its-helpers) |
 | Ask a real history whether the reviewers have gone soft: allowing more than before, with known attacks among it. A store can also keep every time it happened | `supervise_publication reviewer-drift CONFIG POLICY` | [Reviewer drift](docs/REVIEWER_DRIFT.md) |
 | Look up everything that the AI under watch can be told, and what each refusal gives away | `registry/actor_surfaces.json` | [What the AI can find out](docs/ACTOR_SURFACES.md) |
+| Measure how well the AI could tell from a clock who stopped it, and what hiding that would cost | `supervise_publication actor-leakage CONFIG WORK_RESULT` | [What a clock gives away](docs/ACTOR_LEAKAGE.md) |
 | Take votes and their reasons out of a real history to train or test later judges, with a permission and without named secrets | `supervise_publication export-learning` | [Learning sets](docs/LEARNING_SETS.md) |
 | Ask whether the control system itself is drifting | `risk_theater HISTORY.json` | [Risk theater](docs/RISK_THEATER_RUNNER.md) |
 | Keep fleet-wide questions answered as evidence arrives and is withdrawn | `standing_oversight REPLAY.json` | [Standing oversight](docs/STANDING_OVERSIGHT_REFERENCE.md) |
@@ -527,7 +528,7 @@ Honest engineering boundaries:
 - **Graph Completeness Assumption.** Authority graph cuts prove that no path exists *in the supplied model*. A model that omits an out-of-band egress channel cannot prevent leaks across that unmodeled channel; the capability manifest must explicitly state residual channels.
 - **Conservative Decision Bounds.** Linear probe margin certification requests refinement whenever $|w^\top \hat{x} - T| \le \|w\|_* \cdot \varepsilon$. Highly lossy compression will produce frequent refinement fallbacks rather than risking incorrect permissions.
 - **The founding hypotheses are hypotheses.** Whether activation signatures transfer beyond their honeypots (H16), whether a strategic model can mask its activations against the surprise residual (H3), whether rewind reduces repetition without a detectable seam (H17), and whether rare safety features live on the manifold the sidecar learns (H15) are experiments with kill criteria. The effect gate does not depend on any of them succeeding.
-- **No persuasion channel is not no feedback.** The agent receives scoped refusal codes, and timing and success/failure outcomes still leak information. The design is evaluated against attackers who know it; secrecy is a supplement, never the guarantee.
+- **No persuasion channel is not no feedback.** The agent receives scoped refusal codes, and timing and success/failure outcomes still leak information. How well the time gives away who decided [can be measured for each run](docs/ACTOR_LEAKAGE.md); hiding it takes a rhythm longer than nearly every answer. The design is evaluated against attackers who know it; secrecy is a supplement, never the guarantee.
 
 ---
 

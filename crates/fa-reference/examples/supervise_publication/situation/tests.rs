@@ -103,11 +103,16 @@ impl Fixture {
     /// One real review: proposed, committed, revealed and applied.
     fn review(&mut self, id: u64, votes: [Verdict; 2]) -> (FrozenAction, CommitteeInput) {
         let action = self.propose(id, true);
+        let inputs = self.judge(id, &action, votes);
+        (action, inputs)
+    }
+    /// Commit, reveal and apply the votes on an action that is already proposed.
+    fn judge(&mut self, id: u64, action: &FrozenAction, votes: [Verdict; 2]) -> CommitteeInput {
         let contracts = &self.config.profile.committee;
         let mut views = BTreeMap::new();
         for (name, projection_id) in [("alpha", 1), ("beta", 2)] {
             let helper = &contracts.members()[name];
-            let mut bytes = action_frame(&action);
+            let mut bytes = action_frame(action);
             let boundary = bytes.len();
             bytes.extend_from_slice(helper.question());
             let end = bytes.len();
@@ -145,7 +150,7 @@ impl Fixture {
             .unwrap();
             views.insert(name.to_owned(), view);
         }
-        let inputs = CommitteeInput::capture(&action, contracts, views).unwrap();
+        let inputs = CommitteeInput::capture(action, contracts, views).unwrap();
         let round = 100 + id;
         self.host
             .record_inputs(self.host.revision(), id, 0, inputs.clone())
@@ -185,7 +190,7 @@ impl Fixture {
             .finish_review(self.host.revision(), round, Some(&inputs), snapshot(true))
             .unwrap()
             .unwrap();
-        (action, inputs)
+        inputs
     }
     fn dispatch(&mut self, id: u64) {
         let (action, inputs) = self.review(id, [Verdict::Allow; 2]);
@@ -293,5 +298,7 @@ mod drift;
 mod fleet;
 #[path = "tests/helpers.rs"]
 mod helpers;
+#[path = "tests/leakage.rs"]
+mod leakage;
 #[path = "tests/output_tests.rs"]
 mod output_tests;

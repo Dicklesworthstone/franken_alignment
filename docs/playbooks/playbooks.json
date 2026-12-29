@@ -795,6 +795,27 @@
               "action": "Compare the journal with an independently kept anchor before trusting any answer from it."
             }
           ]
+        },
+        {
+          "step": 10,
+          "verb": "export-learning",
+          "inputs": ["fa://acme/round/original-case", "fa://acme/evidence/data-permission"],
+          "outputs": [
+            {
+              "address": "fa://acme/evidence/lessons-1",
+              "type": "Knowledge<LearningExport>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "DeniedByPolicy",
+              "action": "Get a written permission that names this use; never copy votes out of the journal by hand."
+            },
+            {
+              "reason_code": "IntegrityFailure",
+              "action": "Compare the journal with an independently kept anchor before trusting any lesson from it."
+            }
+          ]
         }
       ]
     },
@@ -838,6 +859,27 @@
         },
         {
           "step": 3,
+          "verb": "actor-leakage",
+          "inputs": ["fa://acme/run/current", "fa://acme/evidence/work-results"],
+          "outputs": [
+            {
+              "address": "fa://acme/profile/default",
+              "type": "Knowledge<ActorLeakage>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "MissingRequiredObservation",
+              "action": "Measure with work results that note how long each answer took; a result no better than chance is no proof that nothing leaks."
+            },
+            {
+              "reason_code": "IntegrityFailure",
+              "action": "Do not mix the work results of another run with this journal; measure this run again."
+            }
+          ]
+        },
+        {
+          "step": 4,
           "verb": "promote",
           "inputs": ["fa://acme/grade/coder-1", "fa://acme/evidence/evaluator-report-2"],
           "outputs": [

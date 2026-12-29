@@ -6,6 +6,19 @@
 (FA-003). It refuses a registry file over 4 MiB, and tells a file that it cannot read from a reference to nothing.
 [The registry guide](registry/README.md) says what it reads.
 
+## 2026-12-29 · What a clock gives away
+
+The AI under watch is told only that a request was cancelled, not by whom. But judges answer in a moment and a person
+needs a while, so a clock can tell. [`supervise_publication actor-leakage`](docs/ACTOR_LEAKAGE.md) now measures how well
+that works in a real run, and how far mere chance would get.
+
+The AI's turns can also keep a rhythm (`turns_every_ms`). The report says for any rhythm what it hides and how much
+time it costs. A short one hides nothing: it has to be longer than nearly every answer. Nothing is switched on by
+itself. The result can stand in the capability manifest of a deployment, where a missing entry means that nobody has
+measured.
+
+`work` now writes `fa.actor-work-result/2`, with the time that each answer took. The model is not told any of it.
+
 ## 2026-12-28 · Judges who went soft leave a mark
 
 The check for judges who wave more and more through compared only the latest reviews. If they had recovered by the

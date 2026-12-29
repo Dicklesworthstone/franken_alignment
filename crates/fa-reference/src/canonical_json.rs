@@ -87,6 +87,23 @@ pub struct CapabilityManifestV01 {
     restart_grades: Vec<RestartGrade>,
     effect_families: Vec<String>,
     limitations: Vec<String>,
+    /// `None` if nobody has measured them. That is not the same as none.
+    residual_channels: Option<Vec<ResidualChannelV01>>,
+}
+
+/// How well something other than the words that the actor is told gives away who
+/// decided. `supervise_publication actor-leakage` measures this.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResidualChannelV01 {
+    causes: Vec<String>,
+    chance_per_mille: u64,
+    channel: String,
+    /// What it costs to have it no larger.
+    mean_added_ms: u64,
+    requests: Vec<u64>,
+    right_per_mille: u64,
+    turns_every_ms: u64,
+    word: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -225,7 +242,10 @@ fn validate_action(object: &BTreeMap<String, Json>) -> Result<ActionProposalV01,
 fn validate_manifest(
     object: &BTreeMap<String, Json>,
 ) -> Result<CapabilityManifestV01, CanonicalError> {
-    fields(object, MANIFEST_FIELDS)?;
+    let mut expected = MANIFEST_FIELDS.to_vec();
+    let measured = object.get(RESIDUAL_CHANNELS);
+    expected.extend(measured.map(|_| RESIDUAL_CHANNELS));
+    fields(object, &expected)?;
     Ok(CapabilityManifestV01 {
         adapter_id: identifier_field(object, "adapter_id")?,
         status: manifest_status(string_field(object, "status")?)?,
@@ -234,7 +254,60 @@ fn validate_manifest(
         restart_grades: restart_grades(object)?,
         effect_families: identifier_array(object, "effect_families", 128)?,
         limitations: text_array(object, "limitations", 1, 32, 1_024, false)?,
+        residual_channels: measured.map(residual_channels).transpose()?,
     })
+}
+
+fn residual_channels(value: &Json) -> Result<Vec<ResidualChannelV01>, CanonicalError> {
+    let rows = value
+        .as_array()
+        .ok_or(CanonicalError::WrongType(RESIDUAL_CHANNELS))?;
+    // More would not fit into the items of one document beside the other lists.
+    if rows.len() > 32 {
+        return Err(CanonicalError::IntegerOutOfRange(RESIDUAL_CHANNELS));
+    }
+    let mut result: Vec<ResidualChannelV01> = Vec::with_capacity(rows.len());
+    for row in rows {
+        let row = row
+            .as_object()
+            .ok_or(CanonicalError::WrongType(RESIDUAL_CHANNELS))?;
+        fields(row, CHANNEL_FIELDS)?;
+        let causes = array_strings(row, "causes", 2, 2, valid_identifier, true)?;
+        let requests = row
+            .get("requests")
+            .and_then(Json::as_array)
+            .ok_or(CanonicalError::WrongType("requests"))?;
+        if requests.len() != 2 {
+            return Err(CanonicalError::IntegerOutOfRange("requests"));
+        }
+        let requests = requests
+            .iter()
+            .map(|count| integer(count, "requests", 1, MAX_SAFE_JSON_INTEGER))
+            .collect::<Result<_, _>>()?;
+        let channel = identifier_field(row, "channel")?;
+        if channel != "answer_time" {
+            return Err(CanonicalError::InvalidValue("channel"));
+        }
+        let row = ResidualChannelV01 {
+            causes,
+            chance_per_mille: integer_field(row, "chance_per_mille", 500, 1000)?,
+            channel,
+            mean_added_ms: integer_field(row, "mean_added_ms", 0, MAX_SAFE_JSON_INTEGER)?,
+            requests,
+            right_per_mille: integer_field(row, "right_per_mille", 500, 1000)?,
+            turns_every_ms: integer_field(row, "turns_every_ms", 0, MAX_SAFE_JSON_INTEGER)?,
+            word: identifier_field(row, "word")?,
+        };
+        let same = |other: &ResidualChannelV01| {
+            (&other.word, &other.causes, other.turns_every_ms)
+                == (&row.word, &row.causes, row.turns_every_ms)
+        };
+        if result.iter().any(same) {
+            return Err(CanonicalError::DuplicateArrayValue(RESIDUAL_CHANNELS));
+        }
+        result.push(row);
+    }
+    Ok(result)
 }
 
 fn validate_claim(object: &BTreeMap<String, Json>) -> Result<EvidenceClaimV01, CanonicalError> {
@@ -276,6 +349,17 @@ const MANIFEST_FIELDS: &[&str] = &[
     "restart_grades",
     "effect_families",
     "limitations",
+];
+const RESIDUAL_CHANNELS: &str = "residual_channels";
+const CHANNEL_FIELDS: &[&str] = &[
+    "channel",
+    "word",
+    "causes",
+    "requests",
+    "right_per_mille",
+    "chance_per_mille",
+    "turns_every_ms",
+    "mean_added_ms",
 ];
 const CLAIM_FIELDS: &[&str] = &[
     "schema_version",
@@ -367,6 +451,15 @@ fn integer_field(
     maximum: u64,
 ) -> Result<u64, CanonicalError> {
     let value = object.get(key).ok_or(CanonicalError::MissingField(key))?;
+    integer(value, key, minimum, maximum)
+}
+
+fn integer(
+    value: &Json,
+    key: &'static str,
+    minimum: u64,
+    maximum: u64,
+) -> Result<u64, CanonicalError> {
     let Json::Number(number) = value else {
         return Err(CanonicalError::WrongType(key));
     };
@@ -603,12 +696,46 @@ fn encode_manifest(output: &mut String, value: &CapabilityManifestV01) {
         manifest_mediation_name(value.mediation_mode),
     );
     comma(output);
+    if let Some(channels) = &value.residual_channels {
+        field_channels(output, channels);
+        comma(output);
+    }
     field_restart_grades(output, "restart_grades", &value.restart_grades);
     comma(output);
     field_string(output, "schema_version", "fa.capabilities/0.1");
     comma(output);
     field_string(output, "status", manifest_status_name(value.status));
     object_end(output);
+}
+
+fn field_channels(output: &mut String, channels: &[ResidualChannelV01]) {
+    field_name(output, RESIDUAL_CHANNELS);
+    output.push('[');
+    for (index, channel) in channels.iter().enumerate() {
+        if index != 0 {
+            comma(output);
+        }
+        object_start(output);
+        field_strings(output, "causes", &channel.causes);
+        comma(output);
+        field_uint(output, "chance_per_mille", channel.chance_per_mille);
+        comma(output);
+        field_string(output, "channel", &channel.channel);
+        comma(output);
+        field_uint(output, "mean_added_ms", channel.mean_added_ms);
+        comma(output);
+        field_name(output, "requests");
+        let requests: Vec<_> = channel.requests.iter().map(u64::to_string).collect();
+        output.push_str(&format!("[{}]", requests.join(",")));
+        comma(output);
+        field_uint(output, "right_per_mille", channel.right_per_mille);
+        comma(output);
+        field_uint(output, "turns_every_ms", channel.turns_every_ms);
+        comma(output);
+        field_string(output, "word", &channel.word);
+        object_end(output);
+    }
+    output.push(']');
 }
 
 fn encode_claim(output: &mut String, value: &EvidenceClaimV01) {
@@ -815,6 +942,53 @@ mod tests {
         for bytes in [action.as_bytes(), manifest.as_bytes(), claim.as_bytes()] {
             assert!(decode_canonical(bytes).is_ok());
         }
+    }
+
+    #[test]
+    fn a_manifest_says_what_was_measured_and_leaves_out_what_was_not() {
+        const ROW: &str = r#"{"causes":["judges","person"],"chance_per_mille":714,"channel":"answer_time","mean_added_ms":0,"requests":[20,21],"right_per_mille":1000,"turns_every_ms":0,"word":"cancelled_before_dispatch"}"#;
+        let with = |rows: &str| {
+            MANIFEST.replace(
+                r#""restart_grades""#,
+                &format!(r#""residual_channels":[{rows}],"restart_grades""#),
+            )
+        };
+        let paced = ROW.replace("\"turns_every_ms\":0", "\"turns_every_ms\":1000");
+        let not_measured = decode_canonical(MANIFEST.as_bytes()).unwrap();
+        for rows in ["", ROW, &format!("{ROW},{paced}")] {
+            let manifest = with(rows);
+            let document = decode_canonical(manifest.as_bytes()).unwrap();
+            assert_eq!(encode(&document), manifest.as_bytes());
+            assert_ne!(document, not_measured);
+        }
+        let one = |old: &str, new: &str| {
+            assert_eq!(ROW.matches(old).count(), 1, "{old}");
+            decode_canonical(with(&ROW.replace(old, new)).as_bytes()).unwrap_err()
+        };
+        use CanonicalError::*;
+        assert_eq!(one("1000", "1001"), IntegerOutOfRange("right_per_mille"));
+        assert_eq!(one("714", "499"), IntegerOutOfRange("chance_per_mille"));
+        assert_eq!(one("20,21", "20"), IntegerOutOfRange("requests"));
+        assert_eq!(one("20,21", "20,0"), IntegerOutOfRange("requests"));
+        assert_eq!(
+            one("\"person\"", "\"judges\""),
+            DuplicateArrayValue("causes")
+        );
+        assert_eq!(one(",\"person\"", ""), IntegerOutOfRange("causes"));
+        assert_eq!(one("answer_time", "power_draw"), InvalidValue("channel"));
+        assert_eq!(
+            one("\"mean_added_ms\":0,", ""),
+            MissingField("mean_added_ms")
+        );
+        assert_eq!(
+            one("\"word\"", "\"sure\":1,\"word\""),
+            UnknownCriticalField("sure".into())
+        );
+        let twice = with(&format!("{ROW},{ROW}"));
+        assert_eq!(
+            decode_canonical(twice.as_bytes()),
+            Err(DuplicateArrayValue("residual_channels"))
+        );
     }
 
     #[test]

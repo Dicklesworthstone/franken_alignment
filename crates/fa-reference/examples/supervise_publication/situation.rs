@@ -7,6 +7,8 @@ pub(crate) mod drift;
 mod fleet;
 #[path = "situation/helpers.rs"]
 pub(crate) mod helpers;
+#[path = "situation/leakage.rs"]
+pub(crate) mod leakage;
 #[path = "situation/render.rs"]
 mod render;
 use crate::config::{Config, debug, read_regular};
@@ -38,9 +40,12 @@ struct Arguments<'a> {
 impl<'a> Arguments<'a> {
     /// The options that every question about one recorded history takes.
     fn historical(config: &'a str, options: &'a [String]) -> Option<Self> {
-        if options.len() % 2 != 0 {
-            return None;
-        }
+        (options.len() % 2 == 0)
+            .then(|| Self::of_pairs(config, options.chunks_exact(2)))
+            .flatten()
+    }
+
+    fn of_pairs(config: &'a str, pairs: impl Iterator<Item = &'a [String]>) -> Option<Self> {
         let mut selected = Self {
             config: Path::new(config),
             anchor: None,
@@ -48,7 +53,7 @@ impl<'a> Arguments<'a> {
             recipe: None,
             page_size: 1,
         };
-        for pair in options.chunks_exact(2) {
+        for pair in pairs {
             if pair[1].is_empty() || pair[1].starts_with("--") {
                 return None;
             }

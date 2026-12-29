@@ -223,7 +223,7 @@
     {"code": "LowerLayerUnverified", "reaches_actor": true, "tells": "the service did not answer, not why"}
   ],
   "without_words": [
-    {"id": "timing", "shows": "How long an answer or a decision took. A decision by a person takes longer than one by a program, and a request that the judges hold can end sooner.", "limited_by": "Nothing hides it from an actor with a clock. `work` does not pass on times.", "described_in": "docs/COMMAND_RUNNER.md"},
+    {"id": "timing", "shows": "How long an answer or a decision took. A decision by a person takes longer than one by a program, and a request that the judges hold can end sooner.", "limited_by": "`work` does not pass on times. An actor with a clock sees them, unless `turns_every_ms` gives its turns a rhythm that is longer than nearly every answer. `actor-leakage` measures how much shows and what the rhythm costs.", "described_in": "docs/ACTOR_LEAKAGE.md"},
     {"id": "closed_connection", "shows": "That the connection ended: too many calls, a call that is too large, a revoked session or a stopped service. The actor cannot tell these apart by the closing alone.", "limited_by": "The same closing for every cause.", "described_in": "docs/ACTOR_WIRE_REFERENCE.md"},
     {"id": "decisions", "shows": "Whether each request was carried out. Many requests show where the limits are.", "limited_by": "The number of requests, the count of incidents, and a rewind that takes the memory of a refusal away.", "described_in": "docs/COMMAND_RUNNER.md"},
     {"id": "precheck_answers", "shows": "One answer of the policy for each question. Many questions show the policy.", "limited_by": "The number of questions in the grant.", "described_in": "docs/LIVE_ACTOR_PRECHECK.md"},

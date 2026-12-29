@@ -38,6 +38,7 @@ pub mod full_input;
 pub mod governance_assurance;
 pub mod history;
 pub mod knowledge_surface;
+pub mod leakage;
 pub mod observation_algebra;
 pub mod perimeter;
 pub mod perimeter_inventory;

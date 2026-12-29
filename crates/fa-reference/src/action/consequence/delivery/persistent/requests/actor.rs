@@ -475,7 +475,7 @@ fn redact(error: JournalError) -> ActorError {
         _ => ActorError::Unavailable,
     }
 }
-fn projection(status: FileRequestStatus) -> Knowledge<ActorOutcome> {
+pub(in super::super) fn projection(status: FileRequestStatus) -> Knowledge<ActorOutcome> {
     let (value, source) = match status.disposition {
         FileRequestDisposition::NotAdmitted(_) => (ActorOutcome::NotAdmitted, BasisSource::Intake),
         FileRequestDisposition::Admitted { stage, .. } => {

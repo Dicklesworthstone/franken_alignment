@@ -75,6 +75,9 @@ impl RequestBook {
             .spec
             .payload)
     }
+    pub(super) fn statuses(&self) -> impl Iterator<Item = FileRequestStatus> + '_ {
+        self.records.values().map(|record| record.status)
+    }
     pub(super) fn status(&self, request: u64) -> Result<FileRequestStatus, Error> {
         Ok(self.records.get(&request).ok_or(Error::Missing)?.status)
     }

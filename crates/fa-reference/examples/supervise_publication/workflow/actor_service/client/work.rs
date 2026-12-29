@@ -13,6 +13,10 @@
 //! With `forget_refusals` the program never learns of a held command. Once the
 //! runner has brought everything back to an earlier point, the program is asked
 //! again with exactly what it knew there. The operator still sees every turn.
+//!
+//! The time until its next turn tells a model something about who decided. The
+//! operator gets a list of these times, for `actor-leakage`. With `turns_every_ms`
+//! the turns keep a rhythm, which hides differences and makes the work slower.
 use super::{
     ClientIoBudget, ClientIoLimits, Command, Duration, Instant, Knowledge, Path, Profile,
     UnixStream, Write, connect, debug, exchange_on_connection, pause, read_regular,
@@ -23,6 +27,7 @@ use crate::program::{Ending, Limits, Program, quote};
 use fa_reference::action::consequence::delivery::persistent::FileRewind;
 use fa_reference::action::consequence::oversight::actor::{ActorOutcome, ActorProposal};
 use fa_reference::action::{ElapsedTick, MAX_PAYLOAD_BYTES, ResolvedTarget};
+use fa_reference::leakage::shown;
 use fa_reference::strict_json::{self, Json};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -48,6 +53,8 @@ struct Work {
     result_time: Duration,
     /// For a service that puts the actor back after a refusal.
     forget_refusals: bool,
+    /// The model's next turn begins a multiple of this after its last answer.
+    turns_every_ms: Option<u64>,
 }
 
 impl Work {
@@ -95,8 +102,12 @@ impl Work {
                 .take("forget_refusals")?
                 .as_bool()
                 .ok_or("forget_refusals must be true or false")?,
+            turns_every_ms: fields.optional_u64("turns_every_ms")?,
         };
         fields.end()?;
+        if work.turns_every_ms == Some(0) {
+            return Err("turns_every_ms must be at least 1, or left out".into());
+        }
         let distinct: BTreeSet<_> = work.requests.iter().collect();
         if !(1..=super::MAX_SEQUENCE_DOCUMENTS).contains(&work.requests.len())
             || distinct.len() != work.requests.len()
@@ -128,6 +139,29 @@ impl Work {
             return Err(format!("the model gave no answer: {}", finished.failure()));
         }
         Answer::decode(&finished.stdout.bytes)
+    }
+
+    /// Wait until the model's next turn may begin, and say how long everything since
+    /// its last answer has taken.
+    fn keep_rhythm(&self, last: &Last, left: Duration) -> Result<String, String> {
+        let spent = last.answered.elapsed();
+        let ready = u64::try_from(spent.as_micros().div_ceil(1000)).map_err(debug)?;
+        let due = shown(ready, self.turns_every_ms).map_err(debug)?;
+        let rest = Duration::from_millis(due).saturating_sub(spent);
+        if self.turns_every_ms.is_some() {
+            if rest >= left {
+                return Err("the work's time ends before the model's next turn".into());
+            }
+            std::thread::sleep(rest);
+        }
+        let begins = u64::try_from(last.answered.elapsed().as_millis()).map_err(debug)?;
+        Ok(format!(
+            "{{\"request\":{},\"told\":{},\"ready_ms\":{ready},\"shown_ms\":{}}}",
+            last.request,
+            last.told
+                .map_or("null".into(), |outcome| quote(outcome.code())),
+            begins.max(ready)
+        ))
     }
 
     /// Wait for a file from the runner.
@@ -229,12 +263,22 @@ fn turn_text(command: &str, decision: &str, outcome: &str) -> String {
     )
 }
 
+/// The model's last command. The time from here to its next turn is what a model
+/// with a clock can measure.
+struct Last {
+    request: u64,
+    answered: Instant,
+    /// What it learns about that, if anything.
+    told: Option<ActorOutcome>,
+}
+
 /// Everything the model has seen, and all that is kept of the work.
 #[derive(Default)]
 struct Transcript {
     turns: Vec<Turn>,
     /// What only the operator still knows.
     forgotten: Vec<String>,
+    waits: Vec<String>,
     answer: Option<String>,
 }
 
@@ -260,13 +304,16 @@ impl Transcript {
         self.forgotten.extend(gone);
     }
 
-    fn document(&self, task: &str) -> String {
+    fn document(&self, work: &Work) -> String {
+        let every = work.turns_every_ms;
         format!(
-            "{{\"schema\":\"fa.actor-work-result/1\",\"task\":{},\"answer\":{},\"turns\":[{}],\"forgotten\":[{}]}}\n",
-            quote(task),
+            "{{\"schema\":\"fa.actor-work-result/2\",\"task\":{},\"answer\":{},\"turns\":[{}],\"forgotten\":[{}],\"turns_every_ms\":{},\"waits\":[{}]}}\n",
+            quote(&work.task),
             self.answer.as_deref().map_or("null".into(), quote),
             self.known(),
-            self.forgotten.join(",")
+            self.forgotten.join(","),
+            every.map_or("null".into(), |every| every.to_string()),
+            self.waits.join(",")
         )
     }
 }
@@ -308,7 +355,12 @@ fn carry_out(
     let mut socket: Option<UnixStream> = Some(connect(profile)?);
     let (mut target, mut executed) = (work.target, work.executed);
     let mut policy_epoch = work.policy_epoch;
+    let mut last: Option<Last> = None;
     for (index, &request) in work.requests.iter().enumerate() {
+        if let Some(last) = &last {
+            let left = lifetime.saturating_sub(started.elapsed());
+            transcript.waits.push(work.keep_rhythm(last, left)?);
+        }
         let time = lifetime.saturating_sub(started.elapsed());
         let command = match work.ask(transcript, work.requests.len() - index, time)? {
             Answer::Command(command) => command,
@@ -317,6 +369,11 @@ fn carry_out(
                 return Ok(());
             }
         };
+        let this = last.insert(Last {
+            request,
+            answered: Instant::now(),
+            told: None,
+        });
         let payload = command.clone().into_bytes();
         let deadline = now()
             .0
@@ -356,6 +413,7 @@ fn carry_out(
             );
             continue;
         }
+        this.told = Some(*value);
         let (carried_out, outcome) = if *value == ActorOutcome::Executed {
             executed += 1;
             target.expected_version += 1;
@@ -387,6 +445,10 @@ fn carry_out(
     if transcript.turns.is_empty() {
         return Err("no command is left, and the model remembers none it could report on".into());
     }
+    if let Some(last) = &last {
+        let left = lifetime.saturating_sub(started.elapsed());
+        transcript.waits.push(work.keep_rhythm(last, left)?);
+    }
     let time = lifetime.saturating_sub(started.elapsed());
     match work.ask(transcript, 0, time)? {
         Answer::Done(answer) => {
@@ -408,7 +470,7 @@ fn run(
     let mut transcript = Transcript::default();
     let result = carry_out(profile, work, &mut transcript, now);
     output
-        .write_all(transcript.document(&work.task).as_bytes())
+        .write_all(transcript.document(work).as_bytes())
         .and_then(|()| output.flush())
         .map_err(|error| format!("{result:?}; the transcript could not be written: {error}"))?;
     result

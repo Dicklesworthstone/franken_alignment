@@ -47,7 +47,7 @@ each of them:
 
 | | What it shows |
 |---|---|
-| Time | How long a decision took. A person takes longer than a program |
+| Time | How long a decision took. A person takes longer than a program. [This can be measured](ACTOR_LEAKAGE.md) |
 | A closed connection | That it is over, but not for which of several causes |
 | The decisions themselves | Many requests show where the limits are |
 | The prechecks | Many questions show the policy |
@@ -55,8 +55,9 @@ each of them:
 | The policy epoch | That a policy, a trust weight or the history changed, or that the service started again |
 | Its own start | Its arguments, environment and working directory |
 
-None of these is closed completely. An AI with a clock can measure, and how much it learns that way has not been
-measured with a real model. The design therefore assumes that the AI knows how all of this works.
+None of these is closed completely. For the time, `actor-leakage` says [how well it gives away who
+decided](ACTOR_LEAKAGE.md) in a recorded run, and what a rhythm that hides it would cost. Whether a real model uses
+any of this has not been tried. The design therefore assumes that the AI knows how all of this works.
 
 ## What stops everything else
 
