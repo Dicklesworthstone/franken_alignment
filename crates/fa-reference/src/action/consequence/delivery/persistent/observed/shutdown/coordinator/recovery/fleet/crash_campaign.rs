@@ -182,7 +182,8 @@ fn die_during_visit(
 struct World {
     random: Random,
     at: u64,
-    /// The endpoint has forgotten what was sent, so its outcome stays unknown.
+    /// The endpoint has forgotten what was sent. Nobody can learn its outcome any more,
+    /// also if it was executed: that is settled only when somebody asks the endpoint.
     late: bool,
     domains: Vec<Domain>,
     leaders: [Leader; 2],
@@ -506,11 +507,12 @@ impl World {
             assert_eq!(self.falsehoods(), Vec::<String>::new());
             for (member, domain) in pass.members().iter().zip(&self.domains) {
                 let by = domain.stop.as_ref().unwrap().request().operation;
-                let lost = self.late && domain.work == Work::Sent;
+                let lost = self.late && domain.work != Work::Approved;
                 match &member.result {
                     FileShutdownPassResult::Observed(observation) => {
                         assert_eq!(by, OPERATIONS[leader]);
-                        assert_eq!(observation.stop.as_ref().unwrap().drained(), !lost);
+                        let drained = observation.stop.as_ref().unwrap().drained();
+                        assert_eq!(drained, !lost, "{:?}, late: {}", domain.work, self.late);
                     }
                     FileShutdownPassResult::Refused(_) => assert_ne!(by, OPERATIONS[leader]),
                     other => panic!("nothing was in the way: {other:?}"),
@@ -521,7 +523,7 @@ impl World {
             let by = domain.stop.as_ref().unwrap().request().operation;
             let journal =
                 FileOversight::read_publication(domain.root.store(), &domain.profile).unwrap();
-            let lost = self.late && domain.work == Work::Sent;
+            let lost = self.late && domain.work != Work::Approved;
             let charged = lost || domain.work == Work::Executed;
             // An effect whose outcome is lost stays charged. All others are settled.
             assert_eq!(

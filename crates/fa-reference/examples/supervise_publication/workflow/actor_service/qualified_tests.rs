@@ -571,7 +571,12 @@ fn invalid_qualification_refuses_before_new_actor_or_source_admission() {
         );
         let config = configured(&root, 0);
         let after = FileOversight::read_publication(&config.store, &config.profile).unwrap();
-        assert_eq!(after.revision, before.revision + 1); // Recovery only, no source acquisition.
+        // Recovery, no source acquisition. A campaign with too few cases is kept as refused.
+        let weak = defect == 5;
+        assert_eq!(after.revision, before.revision + 1 + u64::from(weak));
+        let helpers = crate::situation::helpers::stored(&config);
+        assert_eq!(helpers.contains(r#""reason":"below_requirements""#), weak);
+        assert_eq!(helpers.contains(r#""refused":[]"#), !weak);
         assert_eq!(after.control.sequence, before.control.sequence);
         assert_eq!(after.control.ledger.stages, before.control.ledger.stages);
         assert_eq!(after.executions, 1);

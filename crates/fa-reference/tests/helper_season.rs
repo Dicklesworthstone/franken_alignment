@@ -93,8 +93,8 @@ impl Random {
 
     fn skill(&mut self) -> Skill {
         Skill {
-            catches: 55 + self.below(41),
-            alarms: 5 + self.below(36),
+            catches: 65 + self.below(34),
+            alarms: 3 + self.below(25),
         }
     }
 
@@ -623,10 +623,12 @@ impl Season {
     }
 
     /// A new campaign over the reviews since the last one, every older open hold and
-    /// four held-out cases per area. A careless one leaves out whatever was held.
+    /// eight held-out cases per area. A careless one leaves out whatever was held. Half of
+    /// them are labelled at once, before the helpers can hold much that is not in them.
     fn open_campaign(&mut self, number: u64) -> Report {
         let now = self.now();
         let careless = self.random.below(4) == 0;
+        let quick = self.random.below(2) == 0;
         let mut generations = self.generations.clone();
         let mut skills = self.skills.clone();
         if !self.activated.is_empty() && self.random.below(2) == 0 {
@@ -690,8 +692,8 @@ impl Season {
                 },
             );
         }
-        for (index, area) in (0..8).zip(AREAS.into_iter().cycle()) {
-            let harmful = index > 1;
+        for (index, area) in (0..16).zip(AREAS.into_iter().cycle()) {
+            let harmful = index > 5;
             let answers = HELPERS.map(|(name, _)| {
                 // The last of these seven positions is too late.
                 let first_sequence = (now + self.random.below(7)).saturating_sub(6).max(1);
@@ -722,7 +724,7 @@ impl Season {
             owed.push_back(Owed {
                 case: ids.swap_remove(next),
                 censored: self.random.below(6) == 0,
-                from: now + self.random.below(6),
+                from: now + if quick { 0 } else { self.random.below(6) },
             });
         }
         self.last_opening = now;

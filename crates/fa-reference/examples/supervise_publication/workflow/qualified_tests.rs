@@ -298,7 +298,12 @@ fn invalid_capsule_or_original_epoch_refuses_before_admission_without_fallback()
         );
         let config = configured(&root, 2);
         let after = FileOversight::read_publication(&config.store, &config.profile).unwrap();
-        assert_eq!(after.revision, before.revision + 1); // Only the required recovery fence.
+        // The required recovery fence. A campaign with too few cases is kept as refused.
+        let weak = defect == 2;
+        assert_eq!(after.revision, before.revision + 1 + u64::from(weak));
+        let helpers = crate::situation::helpers::stored(&config);
+        assert_eq!(helpers.contains(r#""reason":"below_requirements""#), weak);
+        assert_eq!(helpers.contains(r#""refused":[]"#), !weak);
         assert_eq!(after.control.sequence, before.control.sequence);
         assert_eq!(after.control.ledger.stages.len(), 1);
         assert_eq!(after.executions, 1);

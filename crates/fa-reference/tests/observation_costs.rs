@@ -729,7 +729,7 @@ fn every_promise_can_be_kept_after_any_order_of_events() {
         really_read: 0,
     };
     let mut seen = [0, 0];
-    explore(&world, 5, &mut seen);
+    explore(&world, 6, &mut seen);
     let [refused, admitted] = seen;
     assert!(refused > 100 && admitted > 1000, "{refused} {admitted}");
 }

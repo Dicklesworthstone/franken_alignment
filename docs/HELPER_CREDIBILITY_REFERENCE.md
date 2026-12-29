@@ -239,6 +239,11 @@ What this does not do:
   evaluator says about the helper.
 - It knows the votes of reviews that were applied. A review that somebody started and dropped leaves
   no vote behind.
+- It does not overtake a busy service. Reviews that go on while a campaign is being labelled bring new
+  holds. A helper that held one of them keeps its influence and its seat until a campaign contains that
+  hold too, so a helper that keeps holding can put off its own replacement. To replace it, let no
+  review happen between the last case of the campaign and the change: stop the service, label, and
+  start it again with `--credibility-activation`.
 
 The live ledger needs no such list, because nobody hands it a report. It counts every one of the
 service's own reviews and changes no weight while one of them has no label.

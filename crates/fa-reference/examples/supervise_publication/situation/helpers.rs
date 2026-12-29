@@ -37,6 +37,16 @@ pub(crate) fn command(args: &[String], out: &mut impl Write) -> Result<(), Strin
         .map_err(|error| format!("helpers output failed: {error}; nothing was changed"))
 }
 
+/// The authority's part of the report, for tests of whatever writes the history.
+#[cfg(test)]
+pub(crate) fn stored(config: &crate::config::Config) -> String {
+    use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
+    let mut replay =
+        FileOversight::begin_read_situation(&config.store, &config.profile, None).unwrap();
+    check_events(&mut replay, &mut || Ok(())).unwrap();
+    replay.finish_helpers().unwrap().report
+}
+
 pub(super) fn parse(args: &[String]) -> Result<Arguments<'_>, String> {
     let [command, config, options @ ..] = args else {
         return Err(USAGE.to_owned());
