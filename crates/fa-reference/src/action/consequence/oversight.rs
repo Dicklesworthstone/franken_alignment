@@ -20,6 +20,7 @@ pub mod helper_client_drive;
 pub mod helper_processes;
 pub mod helper_workers;
 pub mod learned_source;
+pub mod learning;
 mod packet;
 pub mod policy_state;
 pub mod publication;

@@ -449,6 +449,7 @@ mod tests {
                     question: b"approve?",
                     context: &context,
                     earlier: None,
+                    report: None,
                 })
             );
             // Another member, even one whose name begins the same way.

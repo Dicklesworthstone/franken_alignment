@@ -61,7 +61,7 @@ fn weight(verdict: Verdict) -> u8 {
 
 impl Machine {
     /// Whether a rule for the whole history can still be chosen.
-    fn untouched(&self) -> bool {
+    pub(super) fn untouched(&self) -> bool {
         self.actions.is_empty()
             && self.requests.len() == 0
             && self.sessions.is_empty()
@@ -196,7 +196,7 @@ impl Machine {
 
     /// The input a judge must get for this attempt: with its list if the history
     /// has a memory, and unchanged if it has none.
-    pub(in super::super) fn with_earlier(
+    pub(super) fn with_earlier(
         &self,
         attempt: u64,
         inputs: CommitteeInput,

@@ -292,7 +292,7 @@ impl Machine {
             }
             return Ok(());
         }
-        let expected = self.with_earlier(
+        let expected = self.for_judges(
             attempt,
             capture.inputs_for(inputs.action(), self.broker.contracts())?,
         )?;

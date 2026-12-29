@@ -10,6 +10,7 @@ use super::{
 };
 use super::{DecoderEvent, FileLearnedSidecarFinish, LearnedEvent, SidecarEvent, finish_round};
 use super::{FileReviewEffectReplay, effect::EffectTrace};
+use crate::action::consequence::oversight::learning::{LearningFault, LearningSet, SplitPlan};
 use std::cell::OnceCell;
 use std::fmt;
 use std::rc::Rc;
@@ -120,6 +121,19 @@ impl FileOversight {
             round,
             Some(self.inspect()),
         )
+    }
+
+    /// What a finished round leaves for later judges to learn from, without a change to
+    /// anything here. See [`FileReviewReplayCursor::finish_learning_set`].
+    pub fn learning_set(
+        &self,
+        round: u64,
+        origin: Option<u64>,
+        plan: &SplitPlan,
+    ) -> Result<Result<LearningSet, LearningFault>, JournalError> {
+        self.begin_review_replay(round)?
+            .replay_completion()?
+            .finish_learning_set(origin, plan)
     }
 
     /// Inspect the complete canonical image beside a live writer or after a
@@ -500,17 +514,57 @@ impl FileReviewReplayCursor {
         Ok(FileReviewCompletionAudit { review, effect })
     }
 
+    /// What the finished round leaves for later judges to learn from, once the whole
+    /// history is verified. The evaluator's label is the latest one in this history.
+    /// `origin` says which original task it was, for a case without a label.
+    pub fn finish_learning_set(
+        self,
+        origin: Option<u64>,
+        plan: &SplitPlan,
+    ) -> Result<Result<LearningSet, LearningFault>, JournalError> {
+        let label = match self.machine.broker.evaluation_history(self.round) {
+            Ok(history) => history.last().copied(),
+            // Nobody evaluates this history, or not this round.
+            Err(Error::Incomplete | Error::Missing) => None,
+            Err(error) => return Err(error.into()),
+        };
+        let Event::Begin(attempt, ..) = &self.events[self.begin] else {
+            return Err(Error::Binding.into());
+        };
+        let earlier = self.events[..self.begin]
+            .iter()
+            .filter_map(|event| match event {
+                Event::Begin(other, round, ..) if other == attempt => Some(*round),
+                _ => None,
+            })
+            .collect();
+        let review = self.finish_completion()?;
+        LearningSet::of(
+            review.anchor(),
+            review.archive(),
+            earlier,
+            origin,
+            label,
+            plan,
+        )
+        .map_err(Into::into)
+    }
+
     /// Synchronously select completed-outcome inspection and verify the full
     /// original image. A previously started cursor must already have opted in;
     /// this never changes a legacy cursor's behavior after any work occurred.
-    pub fn complete_completion(mut self) -> Result<FileReviewCompletion, JournalError> {
+    pub fn complete_completion(self) -> Result<FileReviewCompletion, JournalError> {
+        self.replay_completion()?.finish_completion()
+    }
+
+    fn replay_completion(mut self) -> Result<Self, JournalError> {
         if !self.include_refinements {
             self = self.include_refinements()?;
         }
         while self.status == FileReviewReplayStatus::Replaying {
             self.advance(self.replayed, MAX_JOURNAL_EVENTS)?;
         }
-        self.finish_completion()
+        Ok(self)
     }
 
     /// Discard private reconstruction and report its work, not a refund. A prior

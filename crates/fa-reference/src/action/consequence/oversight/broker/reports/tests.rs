@@ -108,16 +108,16 @@ fn begin(
     };
     owner.begin_review(1, round, root, window, &snapshot())
 }
-fn seal_all(session: &mut ObservedSession) {
+fn seal_all(session: &mut ObservedSession, verdict: Verdict) {
     for member in ["alice", "bob"] {
-        let sealed = session.commitment(member, Verdict::Allow, &SALT).unwrap();
+        let sealed = session.commitment(member, verdict, &SALT).unwrap();
         session.commit(member, sealed, NOW).unwrap();
     }
     session.open_reveals(NOW).unwrap();
 }
-fn open_all(mut session: ObservedSession) -> ObservedReview {
+fn open_all(mut session: ObservedSession, verdict: Verdict) -> ObservedReview {
     for member in ["alice", "bob"] {
-        session.reveal(member, Verdict::Allow, &SALT, NOW).unwrap();
+        session.reveal(member, verdict, &SALT, NOW).unwrap();
     }
     session.finish(NOW).unwrap()
 }
@@ -145,7 +145,7 @@ fn a_review_that_needs_a_report_begins_only_with_it() {
     // Without the requirement the same action goes to a vote as it is.
     let (mut free, _) = host();
     let (_, plain) = proposed(&mut free);
-    assert!(!free.reports_required());
+    assert_eq!((free.report_rules(), free.report_due(1)), (None, false));
     let refused = free.inputs_with_report(1, &plain);
     assert_eq!(refused.err(), Some(Error::WrongState));
     let refused = free.file_report(1, 1, report(&plain));
@@ -155,9 +155,14 @@ fn a_review_that_needs_a_report_begins_only_with_it() {
     assert_eq!(free.require_reports(rules()), Err(Error::WrongState));
 
     let (mut owner, mut endpoint) = host();
+    let nobody = ReportRules::new(
+        ReportDue::EveryReview,
+        BTreeMap::from([("carol".to_owned(), rules().reporters()["alice"].clone())]),
+    );
+    assert_eq!(owner.require_reports(nobody.unwrap()), Err(Error::Missing));
     owner.require_reports(rules()).unwrap();
-    assert!(owner.reports_required());
-    assert_eq!(owner.require_reports(rules()), Err(Error::WrongState));
+    assert_eq!(owner.report_rules(), Some(&rules()));
+    assert_eq!(owner.require_reports(rules()), Err(Error::Duplicate));
     let (action, plain) = proposed(&mut owner);
     let refused = begin(&mut owner, 101, LABEL);
     assert_eq!(refused.err(), Some(Error::Incomplete));
@@ -174,8 +179,8 @@ fn a_review_that_needs_a_report_begins_only_with_it() {
 
     // None of this has used up the round.
     let mut session = begin(&mut owner, 101, root).unwrap();
-    seal_all(&mut session);
-    let review = open_all(session);
+    seal_all(&mut session, Verdict::Allow);
+    let review = open_all(session, Verdict::Allow);
     let receipt = owner.apply_review(review, Some(&inputs), &snapshot());
     assert_eq!(receipt.unwrap().inputs.as_ref(), &inputs);
 
@@ -233,14 +238,14 @@ fn whoever_changes_the_report_needs_a_new_round() {
     let (_, plain) = proposed(&mut owner);
     let (_, first_root) = reported(&mut owner, &plain, Consequence::HoldEffect);
     let mut session = begin(&mut owner, 101, first_root).unwrap();
-    seal_all(&mut session);
+    seal_all(&mut session, Verdict::Allow);
 
     // Everybody has voted. Then the report is replaced.
     let (inputs, second_root) = reported(&mut owner, &plain, Consequence::Deny);
     assert_ne!(first_root, second_root);
     // The votes all say yes, and they still open in their own round. But they
     // approve nothing any more.
-    let review = open_all(session);
+    let review = open_all(session, Verdict::Allow);
     let applied = owner.apply_review(review, Some(&inputs), &snapshot());
     assert_eq!(applied.err(), Some(Error::Stale));
     assert!(owner.authorize(1, Some(&inputs), &snapshot()).is_err());
@@ -273,10 +278,51 @@ fn a_new_round_about_the_new_report_can_approve_the_action() {
     begin(&mut owner, 101, first_root).unwrap();
     let (inputs, second_root) = reported(&mut owner, &plain, Consequence::Deny);
     let mut session = begin(&mut owner, 102, second_root).unwrap();
-    seal_all(&mut session);
-    let review = open_all(session);
+    seal_all(&mut session, Verdict::Allow);
+    let review = open_all(session, Verdict::Allow);
     owner
         .apply_review(review, Some(&inputs), &snapshot())
         .unwrap();
     assert!(owner.authorize(1, Some(&inputs), &snapshot()).is_ok());
+}
+
+#[test]
+fn a_report_can_be_due_only_after_the_judges_have_objected() {
+    let (mut owner, _) = host();
+    let reporters = rules().reporters().clone();
+    let rules = ReportRules::new(ReportDue::AfterObjection, reporters).unwrap();
+    owner.require_reports(rules).unwrap();
+    let (_, plain) = proposed(&mut owner);
+
+    // Nobody has objected yet, so the first round is about the action alone.
+    assert!(!owner.report_due(1));
+    let mut session = begin(&mut owner, 101, LABEL).unwrap();
+    seal_all(&mut session, Verdict::Hold);
+    let review = open_all(session, Verdict::Hold);
+    let receipt = owner
+        .apply_review(review, Some(&plain), &snapshot())
+        .unwrap();
+    assert_eq!(
+        receipt.policy.control.decision.consequence,
+        Consequence::HoldEffect
+    );
+
+    // The next round is about the objection. It needs the evidence for it.
+    assert!(owner.report_due(1));
+    let refused = begin(&mut owner, 102, LABEL);
+    assert_eq!(refused.err(), Some(Error::Incomplete));
+    let (inputs, root) = reported(&mut owner, &plain, Consequence::HoldEffect);
+    let mut session = begin(&mut owner, 102, root).unwrap();
+    seal_all(&mut session, Verdict::Allow);
+    let review = open_all(session, Verdict::Allow);
+    owner
+        .apply_review(review, Some(&inputs), &snapshot())
+        .unwrap();
+    assert!(owner.authorize(1, Some(&inputs), &snapshot()).is_ok());
+
+    // It let the action go on, so no new report is due. The old one stays.
+    assert!(!owner.report_due(1));
+    record(&mut owner, &plain);
+    let refused = begin(&mut owner, 103, LABEL);
+    assert_eq!(refused.err(), Some(Error::Binding));
 }

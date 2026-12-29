@@ -42,7 +42,7 @@ fn drained(stream: &mut UnixStream) -> Vec<u8> {
     let mut out = Vec::new();
     let mut scratch = [0; 4096];
     for _ in 0..64 {
-        match stream.read(&mut scratch) {
+        match crate::test_sockets::read_or_close(stream, &mut scratch) {
             Ok(0) => return out,
             Ok(n) => out.extend_from_slice(&scratch[..n]),
             other => panic!("expected a closed socket after admitted failure: {other:?}"),

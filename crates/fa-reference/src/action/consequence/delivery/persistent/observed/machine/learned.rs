@@ -128,6 +128,8 @@ impl Machine {
                     || !self.containment.updates.is_empty()
                     || !self.containment.checkpoints.is_empty()
                     || self.broker.stop_receipt().is_some()
+                    // See `require_reports`: the two cannot be combined.
+                    || self.broker.report_rules().is_some()
                 {
                     return Err(Error::WrongState);
                 }

@@ -15,7 +15,7 @@ use crate::action::consequence::delivery::persistent::requests::actor::{
 };
 use crate::action::consequence::gate::containment::session::transcript::CommitRecord;
 use crate::action::consequence::oversight::actor::{ActorError, Knowledge, UnknownReason};
-use crate::action::consequence::{Consequence, Decision, Restriction, Rule};
+use crate::action::consequence::{Decision, Restriction, Rule};
 use crate::action::{ElapsedTick, Purpose};
 use crate::address_resolver::{Address, Noun};
 use crate::reducer::{Outcome, Reduction};
@@ -321,7 +321,7 @@ fn congress<'a>(
 fn decision(decision: &Decision, encoder: &Encoder) -> Result<String, TowerEncodingError> {
     let requires = decision.consequence.requires();
     encoder.bounded(object_json(&[
-        ("consequence", quote(consequence(decision.consequence))),
+        ("consequence", quote(decision.consequence.name())),
         (
             "authority_floor",
             quote(match requires.authority_floor {
@@ -359,23 +359,12 @@ fn application(value: &FileReviewExplanation) -> String {
             ("state", quote("applied")),
             ("control_sequence", number(applied.control_sequence)),
             ("input_revision", number(applied.input_revision)),
-            ("consequence", quote(consequence(applied.consequence))),
+            ("consequence", quote(applied.consequence.name())),
         ]),
         Err(error) => object_json(&[
             ("state", quote("refused")),
             ("code", quote(error_code(error))),
         ]),
-    }
-}
-
-fn consequence(value: Consequence) -> &'static str {
-    match value {
-        Consequence::Continue => "continue",
-        Consequence::HoldEffect => "hold_effect",
-        Consequence::Deny => "deny",
-        Consequence::NarrowAuthority => "narrow_authority",
-        Consequence::SuspendRun => "suspend_run",
-        Consequence::ResetToCheckpoint => "reset_to_checkpoint",
     }
 }
 

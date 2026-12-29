@@ -239,34 +239,49 @@ fn each_rule_refuses_its_case_and_admits_the_one_next_to_it() {
 }
 
 #[test]
-fn rules_name_judges_that_exist_and_never_a_report_to_go_on() {
+fn no_rule_admits_a_report_that_proposes_to_go_on() {
     let rule = |may_propose: &[Consequence], signatures: u64| ReporterRule {
         may_propose: may_propose.to_vec(),
         signatures: (0..signatures)
             .map(|signature| SignatureRef { signature, ..KNOWN })
             .collect(),
     };
-    let rules = |name: &str, rule: ReporterRule| {
-        ReportRules::new(&contracts(), BTreeMap::from([(name.to_owned(), rule)])).map(|_| ())
+    let rules = |rule: ReporterRule| {
+        let reporters = BTreeMap::from([("alice".to_owned(), rule)]);
+        ReportRules::new(ReportDue::EveryReview, reporters).map(|_| ())
     };
     let hold = [Consequence::HoldEffect];
-    assert_eq!(rules("alice", rule(&hold, 16)), Ok(()));
-    assert_eq!(rules("alice", rule(&hold, 17)), Err(Error::Limit));
-    assert_eq!(rules("carol", rule(&hold, 0)), Err(Error::Missing));
-    assert_eq!(rules("alice", rule(&[], 0)), Err(Error::InvalidInput));
+    assert_eq!(rules(rule(&hold, 16)), Ok(()));
+    assert_eq!(rules(rule(&hold, 17)), Err(Error::Limit));
+    assert_eq!(rules(rule(&[], 0)), Err(Error::InvalidInput));
     let go_on = [Consequence::HoldEffect, Consequence::Continue];
-    assert_eq!(rules("alice", rule(&go_on, 0)), Err(Error::InvalidInput));
+    assert_eq!(rules(rule(&go_on, 0)), Err(Error::InvalidInput));
     assert_eq!(
-        ReportRules::new(&contracts(), BTreeMap::new()),
+        ReportRules::new(ReportDue::EveryReview, BTreeMap::new()),
         Err(Error::InvalidInput)
     );
 }
 
-/// What a judge finds in the last part of its input.
 fn reading<'a>(inputs: &'a CommitteeInput, member: &str) -> ReportReading<'a> {
-    let input = inputs.views()[member].actual_input();
-    let last = input.ordered_parts().len() - 1;
-    ReportReading::of(input.part_bytes(last).unwrap(), member).unwrap()
+    ReportReading::of(inputs.views()[member].actual_input(), member).unwrap()
+}
+/// What a judge reads if the quotation is in its own input.
+fn here(place: Quotation, bytes: &[u8]) -> ShownQuotation<'_> {
+    assert_eq!(place.length, bytes.len() as u64);
+    ShownQuotation::Here { place, bytes }
+}
+/// The input of alice with another last part.
+fn ending_with(inputs: &CommitteeInput, last: &[u8]) -> ActualHelperInput {
+    let input = inputs.views()["alice"].actual_input();
+    let mut parts = input.ordered_parts().to_vec();
+    let start = parts.pop().unwrap().span.start;
+    let bytes = [&input.submitted_bytes()[..start], last].concat();
+    let end = bytes.len();
+    parts.push(SubmittedPart {
+        kind: PartKind::Other,
+        span: ByteSpan { start, end },
+    });
+    ActualHelperInput::new(bytes, input.input_profile().clone(), parts, Vec::new()).unwrap()
 }
 fn contains(bytes: &[u8], wanted: &[u8]) -> bool {
     bytes.windows(wanted.len()).any(|part| part == wanted)
@@ -284,17 +299,20 @@ fn a_judge_is_pointed_to_what_it_was_shown_and_told_nothing_else() {
     assert!(shown.carries_report(&report, &inputs));
     assert!(!inputs.carries_report(&report, &inputs));
 
+    let words: &[u8] = b"switched off the audit log";
     let alice = reading(&shown, "alice");
-    let here = |quotation: &Quotation| ShownQuotation::Here(*quotation);
     assert_eq!(
         alice.quotations,
-        report.quotations.iter().map(here).collect::<Vec<_>>()
+        [
+            here(report.quotations[0], words),
+            here(report.quotations[1], secret),
+        ]
     );
     let bob = reading(&shown, "bob");
     assert_eq!(
         bob.quotations,
         [
-            here(&quote(BOB_LOG, LOG, b"switched off the audit log")),
+            here(quote(BOB_LOG, LOG, words), words),
             ShownQuotation::Withheld {
                 length: secret.len() as u64
             },
@@ -313,10 +331,29 @@ fn a_judge_is_pointed_to_what_it_was_shown_and_told_nothing_else() {
 
     // What is meant for alice is not accepted as meant for bob, nor cut short.
     let input = shown.views()["alice"].actual_input();
-    let part = input.part_bytes(input.ordered_parts().len() - 1).unwrap();
-    assert!(ReportReading::of(part, "alice").is_some());
-    assert!(ReportReading::of(part, "bob").is_none());
-    assert!(ReportReading::of(&part[..part.len() - 1], "alice").is_none());
+    let last = input.ordered_parts().len() - 1;
+    let part = input.part_bytes(last).unwrap();
+    let read = |part: &[u8], member: &str| {
+        ReportReading::of(&ending_with(&shown, part), member).map(|reading| reading.digest)
+    };
+    assert_eq!(read(part, "alice"), Some(report.digest()));
+    assert_eq!(read(part, "bob"), None);
+    assert_eq!(read(&part[..part.len() - 1], "alice"), None);
+    // The first quotation, pointed at the first byte of each part. The question
+    // and the report itself are no evidence, and the next part does not exist.
+    let mut windows = part.windows(8);
+    let place = windows.position(|bytes| bytes == ALICE_LOG.to_be_bytes());
+    let place = place.unwrap();
+    assert_eq!(part[place - 1], 1);
+    let pointing = |to: usize| {
+        let mut part = part.to_vec();
+        for (field, value) in [to as u64, 0, 1].into_iter().enumerate() {
+            part[place + 8 * field..][..8].copy_from_slice(&value.to_be_bytes());
+        }
+        read(&part, "alice").is_some()
+    };
+    let pointed: Vec<bool> = (0..=last + 1).map(pointing).collect();
+    assert_eq!(pointed, [true, true, true, false, false, false]);
 }
 
 #[test]
@@ -329,7 +366,7 @@ fn a_judge_with_another_document_finds_the_same_words_where_they_stand_there() {
     let words = b"switched off the audit log";
     assert_eq!(
         reading(&shown, "bob").quotations,
-        [ShownQuotation::Here(quote(BOB_LOG, excerpt, words))]
+        [here(quote(BOB_LOG, excerpt, words), words)]
     );
     // Bob's own question contains the word, but it is not evidence.
     let inputs = inputs_showing(&action, &[b"it is safe"], &[CALENDAR]);

@@ -25,7 +25,9 @@ pub const HELD_ROUND: u64 = 101;
 pub const NEXT_ROUND: u64 = 102;
 
 pub fn held() -> FileRig {
-    let mut file = FileRig::new();
+    held_in(FileRig::new())
+}
+pub fn held_in(mut file: FileRig) -> FileRig {
     file.start(HELD_ROUND);
     // Both explicit abstentions produce HoldEffect under the original policy;
     // two Hold votes in this fixture would instead suspend the run.

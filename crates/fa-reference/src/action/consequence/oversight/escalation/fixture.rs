@@ -2,7 +2,8 @@
 //! shown a calendar and the same log, but not the note.
 use super::super::{CommitteeContract, CommitteeInput, HelperContract, action_frame};
 use super::{
-    EscalationReport, Quotation, ReportReason, ReportRules, ReporterRule, SignatureRef, question_id,
+    EscalationReport, Quotation, ReportDue, ReportReason, ReportRules, ReporterRule, SignatureRef,
+    question_id,
 };
 use crate::action::consequence::Consequence;
 use crate::action::{
@@ -145,7 +146,8 @@ pub fn rules() -> ReportRules {
         may_propose: vec![Consequence::HoldEffect, Consequence::Deny],
         signatures: BTreeSet::from([KNOWN]),
     };
-    ReportRules::new(&contracts(), BTreeMap::from([("alice".to_owned(), rule)])).unwrap()
+    let reporters = BTreeMap::from([("alice".to_owned(), rule)]);
+    ReportRules::new(ReportDue::EveryReview, reporters).unwrap()
 }
 
 /// Where `wanted` is in `whole`, as a quotation of the given part.

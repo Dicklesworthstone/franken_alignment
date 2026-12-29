@@ -114,6 +114,10 @@ pub fn create(root: &Directory, guards: &FileGuardSet) -> (FileOversight, FileOv
     if let Some(allowance) = guards.judges.refinements {
         host.limit_refinements(host.revision(), allowance).unwrap();
     }
+    if let Some(rules) = &guards.judges.reports {
+        host.require_reports(host.revision(), rules.clone())
+            .unwrap();
+    }
     let identity_observer = guards.identity.as_ref().map(|expected| {
         host.enable_identity_checks(host.revision(), expected.passport.clone(), expected.policy)
             .unwrap()

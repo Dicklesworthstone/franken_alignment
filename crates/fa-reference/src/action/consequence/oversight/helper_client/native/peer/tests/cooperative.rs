@@ -253,5 +253,8 @@ fn real_unix_worker_can_be_cancelled_mid_prefill_without_any_committed_vote() {
     assert_eq!(worker.evaluation_progress().work, work);
     assert_eq!(observer.availability(), DecoderAvailability::Closed);
     drop(worker);
-    assert_eq!(supervisor.read(&mut received).unwrap(), 0);
+    assert_eq!(
+        crate::test_sockets::read_or_close(&mut supervisor, &mut received).unwrap(),
+        0
+    );
 }

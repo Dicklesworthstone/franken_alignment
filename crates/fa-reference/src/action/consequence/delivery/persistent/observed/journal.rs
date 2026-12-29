@@ -21,6 +21,7 @@ use crate::action::consequence::delivery::credential_broker::{
 };
 use crate::action::consequence::delivery::stream::StreamProfile;
 use crate::action::consequence::oversight::earlier::EarlierRule;
+use crate::action::consequence::oversight::escalation::{EscalationReport, ReportRules};
 use crate::action::consequence::oversight::refinement::{
     MAX_RUN_REFINED_BYTES, MAX_RUN_REFINEMENTS, RunRefinements,
 };
@@ -70,6 +71,9 @@ pub(super) enum Event {
     PublicationGuard,
     JudgeMemory(EarlierRule),
     LimitRefinements(RunRefinements),
+    RequireReports(ReportRules),
+    /// About the inputs that an attempt has at this revision of them.
+    Report(u64, u64, EscalationReport),
     PublishChecked(u64, Option<Views>, Snapshot, ElapsedTick),
     Source(super::source::SourceEvent),
     CredentialGuard(FileCredentialPolicy),
@@ -271,6 +275,7 @@ impl Image {
             Event::PublicationGuard
             | Event::JudgeMemory(_)
             | Event::LimitRefinements(_)
+            | Event::RequireReports(_)
             | Event::CredentialGuard(_)
             | Event::Campaign(CampaignEvent::Enable(..))
             | Event::StreamBootstrap(_)
@@ -477,6 +482,16 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
             w.count(allowance.residual_bytes)?;
             w.count(allowance.committee_bytes)?;
         }
+        Event::RequireReports(rules) => {
+            w.u8(37)?;
+            super::reports::write_rules(w, rules)?;
+        }
+        Event::Report(id, revision, report) => {
+            w.u8(38)?;
+            w.u64(*id)?;
+            w.u64(*revision)?;
+            w.blob(&report.encode())?;
+        }
         Event::PublishChecked(id, current, snapshot, tick) => {
             w.u8(14)?;
             w.u64(*id)?;
@@ -649,6 +664,8 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
             residual_bytes: r.count(MAX_RUN_REFINED_BYTES)?,
             committee_bytes: r.count(MAX_RUN_REFINED_BYTES)?,
         }),
+        37 => Event::RequireReports(super::reports::read_rules(r)?),
+        38 => Event::Report(r.u64()?, r.u64()?, super::reports::read_report(r)?),
         14 => {
             let id = r.u64()?;
             let current = match r.u8()? {

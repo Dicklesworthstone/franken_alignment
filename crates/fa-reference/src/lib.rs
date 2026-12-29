@@ -53,6 +53,9 @@ pub mod witness;
 
 include!("logical_core.rs");
 
+#[cfg(all(test, unix))]
+mod test_sockets;
+
 #[cfg(test)]
 mod tests {
     use super::*;

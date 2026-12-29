@@ -53,6 +53,8 @@ pub enum FileJournalEventKind {
     PublicationGuard,
     JudgeMemory,
     LimitRefinements,
+    RequireReports,
+    Report,
     PublishChecked,
     SourceEnabled,
     SourceObserved,
@@ -131,6 +133,8 @@ impl FileJournalEventKind {
             "publication_guard" => Self::PublicationGuard,
             "judge_memory" => Self::JudgeMemory,
             "limit_refinements" => Self::LimitRefinements,
+            "require_reports" => Self::RequireReports,
+            "report" => Self::Report,
             "publish_checked" => Self::PublishChecked,
             "source_enabled" => Self::SourceEnabled,
             "source_observed" => Self::SourceObserved,
@@ -209,6 +213,8 @@ impl FileJournalEventKind {
             Self::PublicationGuard => "publication_guard",
             Self::JudgeMemory => "judge_memory",
             Self::LimitRefinements => "limit_refinements",
+            Self::RequireReports => "require_reports",
+            Self::Report => "report",
             Self::PublishChecked => "publish_checked",
             Self::SourceEnabled => "source_enabled",
             Self::SourceObserved => "source_observed",
@@ -449,6 +455,11 @@ fn project(revision: u64, event: &Event) -> Result<FileJournalTailEvent, Error> 
         Event::PublicationGuard => Kind::PublicationGuard,
         Event::JudgeMemory(_) => Kind::JudgeMemory,
         Event::LimitRefinements(_) => Kind::LimitRefinements,
+        Event::RequireReports(_) => Kind::RequireReports,
+        Event::Report(attempt, ..) => {
+            row.attempt = Some(*attempt);
+            Kind::Report
+        }
         Event::PublishChecked(attempt, ..) => {
             row.attempt = Some(*attempt);
             Kind::PublishChecked

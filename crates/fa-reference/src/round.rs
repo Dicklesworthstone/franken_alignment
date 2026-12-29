@@ -244,7 +244,7 @@ fn frame(preimage: &mut Vec<u8>, field: &[u8]) {
     preimage.extend_from_slice(field);
 }
 
-fn sha256(bytes: &[u8]) -> Digest {
+pub(crate) fn sha256(bytes: &[u8]) -> Digest {
     Sha256::digest(bytes).into()
 }
 

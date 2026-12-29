@@ -44,6 +44,8 @@ pub enum FileConveneBlockReason {
     OperationLimit,
     PendingOperation,
     DeadlineElapsed,
+    /// The next round needs a report, and nobody has filed one.
+    ReportMissing,
 }
 
 /// One exact acknowledged original-owner cut. The clock is historical and the

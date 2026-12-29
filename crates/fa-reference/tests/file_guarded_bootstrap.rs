@@ -4,6 +4,7 @@
 mod fixture;
 use fa_reference::Error;
 use fa_reference::action::ElapsedTick;
+use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::activation::identity::ModelPassport;
 use fa_reference::action::consequence::delivery::EndpointOutcome;
 use fa_reference::action::consequence::delivery::persistent::governance::PolicyUpdate;
@@ -14,12 +15,16 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
 use fa_reference::action::consequence::delivery::persistent::{JournalError, Reconciliation};
 use fa_reference::action::consequence::gate::containment::session::policy::Policy;
 use fa_reference::action::consequence::oversight::earlier::EarlierRule;
+use fa_reference::action::consequence::oversight::escalation::{
+    ReportDue, ReportRules, ReporterRule,
+};
 use fa_reference::action::consequence::oversight::evidence_source::{
     EvidenceIdentity, EvidenceSnapshot, FileEvidenceSource, MAX_EVIDENCE_FILE_BYTES,
 };
 use fa_reference::action::consequence::oversight::identity::IdentityStatus;
 use fa_reference::action::consequence::oversight::refinement::RunRefinements;
 use fixture::{identity, ordinary, *};
+use std::collections::{BTreeMap, BTreeSet};
 
 fn source(root: &Directory, profile: &FileOversightProfile) -> FileEvidenceSource {
     let observation = EvidenceSnapshot::new(
@@ -493,8 +498,8 @@ fn recovered_roles_cannot_resume_a_numerically_held_run() {
     assert_eq!(host.inspect().executions, 0);
 }
 
-/// What the judges remember and how much evidence they may ask for is part of the
-/// contract. A store that differs in one of these is refused and stays as it is.
+/// What the judges remember, how much evidence they may ask for and who has to
+/// report is part of the contract. A store that differs in one of these is refused and stays as it is.
 #[test]
 fn a_guarded_store_is_accepted_only_with_the_rules_of_its_judges() {
     let with = |judges| {
@@ -515,25 +520,42 @@ fn a_guarded_store_is_accepted_only_with_the_rules_of_its_judges() {
         }),
         ..Default::default()
     };
+    let report = |due, reporter: &str| {
+        let rule = ReporterRule {
+            may_propose: vec![Consequence::Deny],
+            signatures: BTreeSet::new(),
+        };
+        let reporters = BTreeMap::from([(reporter.to_owned(), rule)]);
+        FileJudgeRules {
+            reports: Some(ReportRules::new(due, reporters).unwrap()),
+            ..Default::default()
+        }
+    };
     let rules = [
         FileJudgeRules::default(),
         remember(EarlierRule::Flagged),
         remember(EarlierRule::All),
         limit(3),
         limit(4),
+        report(ReportDue::EveryReview, "alpha"),
+        report(ReportDue::AfterObjection, "alpha"),
+        report(ReportDue::AfterObjection, "beta"),
     ];
     let actual = |host: &FileOversight| FileJudgeRules {
         memory: host.judge_memory(),
         refinements: host.refinement_allowance(),
+        reports: host.report_rules().cloned(),
     };
-    for rule in rules {
+    for rule in rules.clone() {
         let root = Directory::new();
-        let declared = with(rule);
+        let declared = with(rule.clone());
         let p = profile_for(&declared);
         let (host, _) =
             FileOversight::create_guarded(root.store(), p.clone(), &declared, None).unwrap();
         assert_eq!(actual(&host), rule);
-        let contracts = rules.map(|other| (other, requirements(&host, with(other))));
+        let contracts = rules
+            .clone()
+            .map(|other| (other.clone(), requirements(&host, with(other))));
         drop(host);
         let path = root.store().join("delivery.bin");
         let stored = std::fs::read(&path).unwrap();

@@ -138,7 +138,7 @@ where
                 }
                 evidence.inputs = evidence
                     .inputs
-                    .map(|inputs| host.machine.with_earlier(attempt, inputs))
+                    .map(|inputs| host.machine.for_judges(attempt, inputs))
                     .transpose()?;
                 Ok(evidence)
             });

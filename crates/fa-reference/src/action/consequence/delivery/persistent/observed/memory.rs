@@ -26,7 +26,8 @@ impl FileOversight {
     }
 
     /// What the judges of this attempt must be given for one observation of the
-    /// source. The list is part of it if the judges remember.
+    /// source. The list is part of it if the judges remember, and so is a report
+    /// about this action.
     pub fn judge_inputs(
         &self,
         attempt: u64,
@@ -34,6 +35,6 @@ impl FileOversight {
     ) -> Result<CommitteeInput, Error> {
         let action = self.machine.actions.get(&attempt).ok_or(Error::Missing)?;
         let inputs = capture.inputs_for(action, &self.profile.committee)?;
-        self.machine.with_earlier(attempt, inputs)
+        self.machine.for_judges(attempt, inputs)
     }
 }

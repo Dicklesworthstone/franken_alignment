@@ -41,7 +41,9 @@ mod learned;
 mod mediation;
 mod memory;
 mod narrowing;
+mod objections;
 mod publication;
+mod reports;
 mod requests;
 mod source;
 mod stream;
@@ -78,6 +80,7 @@ pub(super) enum Transition {
     DecoderSampled(Box<Result<crate::action::consequence::activation::monitor::decoder::sampled::MonitoredSampledStep, Error>>),
     Abandoned(FileAbandonReceipt),
     AuthorityNarrowed(super::narrowing::FileAuthorityNarrowReceipt),
+    Reported([u8; 32]),
 }
 
 pub(super) struct Machine {
@@ -118,6 +121,7 @@ pub(super) struct Machine {
     campaigns: Option<campaigns::CampaignState>,
     file_source: Option<source::SourceState>,
     memory: Option<memory::JudgeMemory>,
+    written: objections::WrittenObjections,
     scope: Scope,
     clock_domain: u64,
     endpoint: PublicationEndpoint,
@@ -190,6 +194,7 @@ impl Machine {
             campaigns: None,
             file_source: None,
             memory: None,
+            written: objections::WrittenObjections::default(),
             credibility: None,
             consistency: None,
             learned_consistency: None,
@@ -380,6 +385,7 @@ impl Machine {
                 | Event::PublicationGuard
                 | Event::JudgeMemory(_)
                 | Event::LimitRefinements(_)
+                | Event::RequireReports(_)
                 | Event::PublishChecked(..)
                 | Event::PublishCredentialed(..)
                 | Event::PublicationWitness(_)
@@ -434,6 +440,10 @@ impl Machine {
             Event::PublicationGuard => return self.enable_publication_guard(),
             Event::JudgeMemory(rule) => return self.enable_judge_memory(*rule),
             Event::LimitRefinements(allowance) => return self.limit_refinements(*allowance),
+            Event::RequireReports(rules) => return self.require_reports(rules),
+            Event::Report(id, revision, report) => {
+                return self.file_report(*id, *revision, report);
+            }
             Event::PublishChecked(id, views, snapshot, tick) => {
                 return self.publish_checked(*id, views.as_ref(), snapshot, *tick, false);
             }
@@ -458,6 +468,7 @@ impl Machine {
                     .broker
                     .begin_review(*id, *round, *root, *window, snapshot)?;
                 self.sessions.insert(*round, (*id, session));
+                self.written.begin(*id);
             }
             Event::Commit(round, member, digest) => {
                 let now = self.now()?;
@@ -480,6 +491,12 @@ impl Machine {
                 let (attempt, session) = self.sessions.get_mut(round).ok_or(Error::Missing)?;
                 session.reveal(member, *verdict, salt, now)?;
                 let attempt = *attempt;
+                if self.broker.report_rules().is_some() {
+                    let contracts = self.broker.contracts();
+                    let shown = session.inputs();
+                    self.written
+                        .keep(contracts, shown, *round, member, *verdict, salt);
+                }
                 self.remember_vote(attempt, member, *verdict);
             }
             Event::Finish(round, supplied, snapshot) => {
@@ -496,11 +513,9 @@ impl Machine {
                     .1
                     .finish(now)?;
                 self.sessions.remove(round);
-                return Ok(Transition::Reviewed(
-                    self.broker
-                        .apply_review(review, current.as_ref(), snapshot)
-                        .map(Box::new),
-                ));
+                let applied = self.broker.apply_review(review, current.as_ref(), snapshot);
+                self.written.end(id, *round, applied.as_ref().ok());
+                return Ok(Transition::Reviewed(applied.map(Box::new)));
             }
             Event::Authorize(id, revision, snapshot) => {
                 let current = self.current(*id, *revision)?;

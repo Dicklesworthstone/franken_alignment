@@ -3,12 +3,14 @@
 pub mod driver;
 use driver::Rig;
 use fa_reference::action::ElapsedTick;
-use fa_reference::action::consequence::delivery::persistent::observed::FileHumanPermit;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::evidence::{
     FileEvidenceReport, FileReviewLaunch,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::driver::{
     FileDriverEvent, FileDriverPhase,
+};
+use fa_reference::action::consequence::delivery::persistent::observed::{
+    FileHumanPermit, FileOversight,
 };
 use fa_reference::action::consequence::oversight::evidence_source::{
     EvidenceIdentity, EvidenceSnapshot, FileEvidenceSource, MAX_EVIDENCE_FILE_BYTES,
@@ -64,9 +66,14 @@ pub struct FileRig {
 }
 impl FileRig {
     pub fn new() -> Self {
+        Self::prepared(|_| {})
+    }
+    /// `prepare` chooses rules for the whole history, before the first request.
+    pub fn prepared(prepare: impl FnOnce(&mut FileOversight)) -> Self {
         let mut rig = Rig::new();
         {
             let mut host = rig.driver.supervisor_mut().host_mut().unwrap();
+            prepare(&mut host);
             let revision = host.revision();
             host.enable_publication_guard(revision).unwrap();
         }

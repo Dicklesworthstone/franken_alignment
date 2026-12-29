@@ -8,6 +8,7 @@ mod policy_stream;
 pub use policy_stream::{PolicyFileSource, PolicyFileStatus};
 
 use super::earlier::EarlierReading;
+use super::escalation::ReportReading;
 use super::packet::action_payload;
 use super::{CommitteeContract, CommitteeInput, MAX_COMMITTEE_BYTES, action_frame};
 use crate::action::{FrozenAction, Purpose, Scope};
@@ -548,7 +549,7 @@ fn unhex(json: &Json, max: usize) -> Result<Vec<u8>, Error> {
         .map(|p| Ok((digit(p[0])? << 4) | digit(p[1])?))
         .collect()
 }
-fn hex(bytes: &[u8]) -> String {
+pub(super) fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut text = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
@@ -557,7 +558,7 @@ fn hex(bytes: &[u8]) -> String {
     }
     text
 }
-fn quote(text: &str) -> String {
+pub(super) fn quote(text: &str) -> String {
     let mut quoted = String::from("\"");
     for c in text.chars() {
         match c {
@@ -583,25 +584,32 @@ pub struct HelperReading<'a> {
     /// Earlier requests of the run, if the supervisor lets its judges remember.
     /// What they proposed was also written by the AI.
     pub earlier: Option<EarlierReading<'a>>,
+    /// What another helper reported about this action, if there is a report.
+    pub report: Option<ReportReading<'a>>,
 }
 
 impl<'a> HelperReading<'a> {
     /// `None` if the input has another shape or another member's context.
     pub fn of(input: &'a ActualHelperInput, member: &str) -> Option<Self> {
-        let (action, question, context, earlier) = match input.ordered_parts() {
-            [action, question, context] => (action, question, context, None),
-            [action, question, context, earlier] if earlier.kind == PartKind::Other => {
-                let list = EarlierReading::of(input.part_bytes(3).ok()?, member)?;
-                (action, question, context, Some(list))
-            }
-            _ => return None,
+        let [action, question, context, more @ ..] = input.ordered_parts() else {
+            return None;
         };
         if action.kind != PartKind::Other
             || question.kind != PartKind::Question
             || context.kind != PartKind::Other
+            || more.iter().any(|part| part.kind != PartKind::Other)
         {
             return None;
         }
+        // A report always comes last.
+        let list = || EarlierReading::of(input.part_bytes(3).ok()?, member);
+        let (earlier, report) = match (more.len(), ReportReading::of(input, member)) {
+            (0, None) => (None, None),
+            (1, None) => (Some(list()?), None),
+            (1, Some(report)) => (None, Some(report)),
+            (2, Some(report)) => (Some(list()?), Some(report)),
+            _ => return None,
+        };
         let (numbers, named) = input
             .part_bytes(2)
             .ok()?
@@ -617,6 +625,7 @@ impl<'a> HelperReading<'a> {
             question: input.part_bytes(1).ok()?,
             context,
             earlier,
+            report,
         })
     }
 }

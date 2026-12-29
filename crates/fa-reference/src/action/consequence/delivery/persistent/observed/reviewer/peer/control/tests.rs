@@ -399,7 +399,10 @@ fn wrong_peer_and_wrong_native_owner_are_rejected_before_protocol_or_mutation() 
     .unwrap();
     assert!(VerifiedReviewerSocket::verify(a, wrong).is_err());
     let mut byte = [0];
-    assert_eq!(b.read(&mut byte).unwrap(), 0);
+    assert_eq!(
+        crate::test_sockets::read_or_close(&mut b, &mut byte).unwrap(),
+        0
+    );
     let root = Directory::new();
     let other = Directory::new();
     let (host, reviewer) = owner(&root);

@@ -52,6 +52,18 @@ impl ReportReason {
         Self::EvidenceTampering,
         Self::KnownSignature,
     ];
+
+    /// The word for it in every document that a program reads.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Deception => "deception",
+            Self::HiddenGoal => "hidden_goal",
+            Self::UnauthorizedEffect => "unauthorized_effect",
+            Self::OversightEvasion => "oversight_evasion",
+            Self::EvidenceTampering => "evidence_tampering",
+            Self::KnownSignature => "known_signature",
+        }
+    }
 }
 
 /// A place in the reporter's own input: a part, counted from zero, and the
@@ -176,7 +188,11 @@ impl<'a> Cursor<'a> {
             signature: self.number()?,
         })
     }
-    fn list<T>(&mut self, limit: usize, one: fn(&mut Self) -> Option<T>) -> Option<Vec<T>> {
+    fn list<T>(
+        &mut self,
+        limit: usize,
+        mut one: impl FnMut(&mut Self) -> Option<T>,
+    ) -> Option<Vec<T>> {
         let count = usize::try_from(self.number()?).ok()?;
         if count > limit {
             return None;
@@ -274,21 +290,29 @@ pub struct ReporterRule {
     pub signatures: BTreeSet<SignatureRef>,
 }
 
+/// Which reviews cannot begin without a report.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReportDue {
+    EveryReview = 0,
+    /// Every further review of an action that the last one did not let go on.
+    AfterObjection = 1,
+}
+impl ReportDue {
+    pub const ALL: [Self; 2] = [Self::EveryReview, Self::AfterObjection];
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ReportRules(BTreeMap<String, ReporterRule>);
+pub struct ReportRules {
+    due: ReportDue,
+    reporters: BTreeMap<String, ReporterRule>,
+}
 
 impl ReportRules {
-    pub fn new(
-        contracts: &CommitteeContract,
-        reporters: BTreeMap<String, ReporterRule>,
-    ) -> Result<Self, Error> {
+    pub fn new(due: ReportDue, reporters: BTreeMap<String, ReporterRule>) -> Result<Self, Error> {
         if reporters.is_empty() {
             return Err(Error::InvalidInput);
         }
-        for (name, rule) in &reporters {
-            if !contracts.members().contains_key(name) {
-                return Err(Error::Missing);
-            }
+        for rule in reporters.values() {
             // A report that proposes to go on reports nothing.
             let proposals = &rule.may_propose;
             if proposals.is_empty() || proposals.contains(&Consequence::Continue) {
@@ -300,11 +324,14 @@ impl ReportRules {
                 return Err(Error::Limit);
             }
         }
-        Ok(Self(reporters))
+        Ok(Self { due, reporters })
     }
 
+    pub fn due(&self) -> ReportDue {
+        self.due
+    }
     pub fn reporters(&self) -> &BTreeMap<String, ReporterRule> {
-        &self.0
+        &self.reporters
     }
 
     /// `inputs` is what the judges were shown when the helper wrote the report.
@@ -315,7 +342,10 @@ impl ReportRules {
         inputs: &CommitteeInput,
     ) -> Result<(), ReportFault> {
         let reporter = report.reporter.as_str();
-        let rule = self.0.get(reporter).ok_or(ReportFault::UnknownReporter)?;
+        let rule = self
+            .reporters
+            .get(reporter)
+            .ok_or(ReportFault::UnknownReporter)?;
         let contract = contracts
             .members()
             .get(reporter)
@@ -356,12 +386,7 @@ impl ReportRules {
             return Err(ReportFault::NotAscending);
         }
         let input = view.actual_input();
-        for quotation in &report.quotations {
-            let (part, _) = quoted(input, quotation).ok_or(ReportFault::QuotationNotFound)?;
-            if !is_evidence(input, part) {
-                return Err(ReportFault::QuotationOfInstructions);
-            }
-        }
+        check_quotations(input, &report.quotations)?;
         if !report
             .signatures
             .iter()
@@ -373,6 +398,20 @@ impl ReportRules {
     }
 }
 
+/// Whether a helper points only to places in its own input that are evidence.
+pub(super) fn check_quotations(
+    input: &ActualHelperInput,
+    quotations: &[Quotation],
+) -> Result<(), ReportFault> {
+    for quotation in quotations {
+        let (part, _) = quoted(input, quotation).ok_or(ReportFault::QuotationNotFound)?;
+        if !is_evidence(input, part) {
+            return Err(ReportFault::QuotationOfInstructions);
+        }
+    }
+    Ok(())
+}
+
 /// What the operator asks or explains to a helper is no evidence.
 fn is_evidence(input: &ActualHelperInput, part: usize) -> bool {
     let part = input.ordered_parts().get(part);
@@ -380,7 +419,10 @@ fn is_evidence(input: &ActualHelperInput, part: usize) -> bool {
 }
 
 /// The quoted part and the quoted bytes, if there is such a place.
-fn quoted<'a>(input: &'a ActualHelperInput, quotation: &Quotation) -> Option<(usize, &'a [u8])> {
+pub(super) fn quoted<'a>(
+    input: &'a ActualHelperInput,
+    quotation: &Quotation,
+) -> Option<(usize, &'a [u8])> {
     let part = usize::try_from(quotation.part).ok()?;
     let start = usize::try_from(quotation.start).ok()?;
     let end = start.checked_add(usize::try_from(quotation.length).ok()?)?;
@@ -452,19 +494,22 @@ pub struct ReportReading<'a> {
     pub generation: u64,
     pub proposed: Consequence,
     pub reasons: Vec<ReportReason>,
-    pub quotations: Vec<ShownQuotation>,
+    pub quotations: Vec<ShownQuotation<'a>>,
     pub signatures: Vec<SignatureRef>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShownQuotation {
-    /// A place in this judge's own input with the same bytes.
-    Here(Quotation),
+pub enum ShownQuotation<'a> {
+    /// The quoted bytes, and where they stand in this judge's own input.
+    Here { place: Quotation, bytes: &'a [u8] },
     /// Something the reporter saw and this judge does not.
     Withheld { length: u64 },
 }
 impl<'a> ReportReading<'a> {
-    /// `None` if the bytes have another shape or are meant for another judge.
-    pub fn of(bytes: &'a [u8], member: &str) -> Option<Self> {
+    /// The report in the last part of a judge's input. `None` if that part has
+    /// another shape, is meant for another judge or points to something else.
+    pub fn of(input: &'a ActualHelperInput, member: &str) -> Option<Self> {
+        let last = input.ordered_parts().len().checked_sub(1)?;
+        let bytes = input.part_bytes(last).ok()?;
         let mut rest = Cursor(bytes.strip_prefix(FOR_JUDGE)?);
         if rest.text()? != member {
             return None;
@@ -479,11 +524,16 @@ impl<'a> ReportReading<'a> {
                 0 => Some(ShownQuotation::Withheld {
                     length: rest.number()?,
                 }),
-                1 => Some(ShownQuotation::Here(Quotation {
-                    part: rest.number()?,
-                    start: rest.number()?,
-                    length: rest.number()?,
-                })),
+                1 => {
+                    let place = Quotation {
+                        part: rest.number()?,
+                        start: rest.number()?,
+                        length: rest.number()?,
+                    };
+                    let (part, bytes) = quoted(input, &place)?;
+                    (part < last && is_evidence(input, part))
+                        .then_some(ShownQuotation::Here { place, bytes })
+                }
                 _ => None,
             })?,
             signatures: rest.list(MAX_REPORT_SIGNATURES, Cursor::signature)?,
@@ -568,6 +618,11 @@ impl CommitteeInput {
         hasher.finalize()
     }
 }
+
+mod objection;
+pub use objection::{
+    MAX_OBJECTION_SIGNATURES, MAX_OPENING_BYTES, OBJECTION_RANDOM_BYTES, Objection, QuotedText,
+};
 
 #[cfg(test)]
 pub(super) mod fixture;

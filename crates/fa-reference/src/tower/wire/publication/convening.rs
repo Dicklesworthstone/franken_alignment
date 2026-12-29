@@ -274,6 +274,7 @@ fn block_reason(reason: FileConveneBlockReason) -> &'static str {
         FileConveneBlockReason::OperationLimit => "operation_limit",
         FileConveneBlockReason::PendingOperation => "pending_operation",
         FileConveneBlockReason::DeadlineElapsed => "deadline_elapsed",
+        FileConveneBlockReason::ReportMissing => "report_missing",
     }
 }
 fn outcome(outcome: FileConveneOutcome) -> &'static str {

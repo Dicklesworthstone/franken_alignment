@@ -3,7 +3,6 @@
 //! source witness values are omitted. No result is a live promotion capability.
 
 use super::{Encoder, TowerEncodingError, object_json, quote};
-use crate::action::consequence::Consequence;
 use crate::action::consequence::delivery::persistent::requests::actor::{
     FilePolicyReplay, FilePolicyReplayBasis,
 };
@@ -279,19 +278,8 @@ fn case_json(
         ("candidate", candidate_result),
         (
             "original_consequence",
-            case.original_consequence().map_or_else(
-                || "null".to_owned(),
-                |value| {
-                    quote(match value {
-                        Consequence::Continue => "continue",
-                        Consequence::HoldEffect => "hold_effect",
-                        Consequence::Deny => "deny",
-                        Consequence::NarrowAuthority => "narrow_authority",
-                        Consequence::SuspendRun => "suspend_run",
-                        Consequence::ResetToCheckpoint => "reset_to_checkpoint",
-                    })
-                },
-            ),
+            case.original_consequence()
+                .map_or_else(|| "null".to_owned(), |value| quote(value.name())),
         ),
     ]))
 }
