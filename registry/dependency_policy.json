@@ -197,10 +197,14 @@
             "sha256sum",
             "shasum"
           ],
-          "changes_files": [],
+          "changes_files": [
+            "xtask/src/races.rs"
+          ],
           "opens_sockets": [],
           "starts_programs": [
+            "xtask/src/formal.rs",
             "xtask/src/main.rs",
+            "xtask/src/races.rs",
             "xtask/src/source_snapshot.rs"
           ],
           "trust_boundary": [
@@ -714,7 +718,7 @@
       "id": "initial-reviewed-workspace",
       "schema": "fa.source_snapshot/1",
       "manifest_path": "registry/source_snapshot.json",
-      "sha256": "b4bb1803c1baf802c6a78ff03f3fdabff7cb97d796b3067c7e74d7d1bc3f27ae",
+      "sha256": "04fdec1cb8821c3c3fc31ff2a5e5a21350c1a447e30b84a986f1e3daac23bab2",
       "source_url": "https://github.com/Dicklesworthstone/franken_alignment.git",
       "identity_scope": "reviewed_snapshot_bytes"
     },

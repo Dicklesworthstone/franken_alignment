@@ -346,10 +346,10 @@ fn the_real_code_matches_the_real_policy_and_one_change_does_not() {
         check(&policy, &roots, &sources)
     };
     let programs = roots.values().filter(|program| **program).count();
-    assert_eq!(programs, 22, "{roots:?}");
+    assert_eq!(programs, 23, "{roots:?}");
     let summary = verdict(LIBRARY, "").expect("the policy names what the code reaches");
     assert!(
-        summary.ends_with("changes_files 26, opens_sockets 13, starts_programs 4"),
+        summary.ends_with("changes_files 27, opens_sockets 13, starts_programs 6"),
         "{summary}"
     );
 

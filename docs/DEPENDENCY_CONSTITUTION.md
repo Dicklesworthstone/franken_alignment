@@ -94,16 +94,16 @@ The first review, at `5e947702bb68c1852d1237895ebd069d88e58c1e`, covered seven `
 | Unsafe code, foreign functions, inline assembly, build scripts | None in any package, tests included |
 | TCP, UDP, name lookup | None. `std::net` appears only for `Shutdown`, the argument that closes a Unix socket |
 | Unix sockets | The library uses sockets the host hands it, and checks the peer's user and process on Linux. It never binds or connects one. The example programs do, at paths given in their profiles |
-| Other programs | One place in the library: `helper_processes.rs` starts a reviewed helper by absolute path, with a cleared environment and one end of a socket pair as input. The examples start programs only through it. `xtask` runs Cargo, rustc and the host's SHA-256 tool |
-| File writes | Four `fa-journal` files, which hold the append-only journal, and six in `fa-reference`: the publication endpoint, the publication journal, two generation archives, probe training output and evaluation output |
-| Environment variables | None read by either library. The helper program and `xtask` read their command lines |
+| Other programs | One place in the library: `helper_processes.rs` starts a reviewed helper by absolute path, with a cleared environment and one end of a socket pair as input. The examples start programs only through it. `xtask` runs Cargo, rustc and the host's SHA-256 tool. For the formal checks it also runs Lean's `lake` and Java with TLC, where they are installed |
+| File writes | Four `fa-journal` files, which hold the append-only journal, and six in `fa-reference`: the publication endpoint, the publication journal, two generation archives, probe training output and evaluation output. `xtask` writes TLC's settings into a temporary folder of its own and removes the folder afterwards |
+| Environment variables | None read by either library. The helper program and `xtask` read their command lines. `xtask` also reads where Lean and TLC are installed: `ELAN_HOME`, `HOME`, `PATH` and `TLA2TOOLS_JAR` |
 | Clock | One place in the library, the deadline of a native helper process. Every other time is supplied by the host |
 | Randomness | None in either library; seeds and salts are supplied by the host. The example programs read `/dev/urandom` for review codes and salts |
 | Files compiled in from outside the scanned folders | Seven, exactly those the gate names in `EMBEDDED_INPUTS` |
 
 The official check compares four of these rows with the code: the internet, sockets, other programs and
-file changes. The policy names every file that opens a socket, starts a program or changes files, 13, 4
-and 26 of them, examples included. A file that is missing from a list is refused, and so is one that no
+file changes. The policy names every file that opens a socket, starts a program or changes files, 13, 6
+and 27 of them, examples included. A file that is missing from a list is refused, and so is one that no
 longer belongs there. The check ([`os_reach.rs`](../xtask/src/os_reach.rs)) begins at the targets that
 Cargo reports and follows every `mod`, as the compiler does, so a file's name does not decide whether it
 counts as a test. It also refuses a Rust file that nothing compiles, because tests in it would never
