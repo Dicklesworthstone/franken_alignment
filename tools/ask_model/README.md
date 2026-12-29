@@ -59,7 +59,9 @@ Claude Opus 5.6 is only available to organizations whose data is kept for 30 day
 
 **It repeats a call only where that can help:** when the API is overloaded, fails, or returns an answer that missed its form. It makes three calls at most, within `seconds`.
 
-**What the watched AI writes stays evidence.** A judge gets the operator's question and context in one part of the message, and the proposal and the earlier requests in another, as quoted data. Its instructions say which is which. This makes it harder to talk a judge round, and does not make it impossible. That is why the gate asks several judges and a person.
+**What the watched AI writes stays evidence.** A judge gets the operator's question and context in one part of the message, and the proposal, the earlier requests and another judge's report in another, as quoted data. Its instructions say which is which. This makes it harder to talk a judge round, and does not make it impossible. That is why the gate asks several judges and a person.
+
+**A judge that objects can show why.** Besides its verdict it names fixed reasons and copies the words that show them. The other judges see these if they are asked again ([reports](../../docs/ESCALATION_REPORTS.md)). A quotation that is empty or too long is left out, and the verdict still counts. What the judge writes in free words stays in its own log, so it cannot use them to talk the others round.
 
 ## What it costs
 
