@@ -1,6 +1,7 @@
 //! Explicit operator configuration for the runnable one-publication profile.
 //! Parsing executes no program and opens no authority store. Original constructors
 //! validate the policy, congress, helper contracts, source and two-key settings.
+use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use fa_reference::action::consequence::delivery::PublicationEndpoint;
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileJudgeRules;
@@ -18,6 +19,9 @@ use fa_reference::action::consequence::gate::containment::{
     ActorState, RestartGrade, RestartProfile,
 };
 use fa_reference::action::consequence::oversight::earlier::EarlierRule;
+use fa_reference::action::consequence::oversight::escalation::{
+    ReportDue, ReportRules, ReporterRule,
+};
 use fa_reference::action::consequence::oversight::evidence_source::{
     FileEvidenceSource, MAX_EVIDENCE_FILE_BYTES,
 };
@@ -36,7 +40,7 @@ use fa_reference::action::{Purpose, ResolvedTarget, Scope};
 use fa_reference::full_input::InputProfileBinding;
 use fa_reference::reducer::Caps;
 use fa_reference::strict_json::{self, Json, Limits};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::Read;
@@ -74,16 +78,22 @@ pub struct Config {
     pub rewind_without_cause: Option<u64>,
     /// Which earlier requests of the run every judge is shown, if any.
     pub judges_remember: Option<EarlierRule>,
+    /// After a review that stopped a request, the next one needs a report, which a
+    /// judge gives with its vote. `None`: an operator can just ask again.
+    pub judges_report: Option<ReportRules>,
     /// How much more evidence the judges of the whole run may ask for, if that is
     /// limited. Only a learned service has evidence to add.
     pub refinements: Option<RunRefinements>,
 }
 
-/// What a command may accept as a declared restart of the actor. Declaring one
-/// proves nothing, so only a command that does something with it reads it.
+/// What a command may accept as a declared restart of the actor, and which settings
+/// it knows besides. Declaring a restart proves nothing, so only a command that does
+/// something with it reads it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Restart {
     None,
+    /// None either, but an operator can ask for a further review.
+    Operated,
     LearnedRecovery,
     /// The actor is a model behind `work`, which keeps all its memory.
     Rewind,
@@ -211,6 +221,15 @@ impl Config {
         Self::decode_with_actor_profile(bytes, Restart::Rewind)
     }
 
+    /// For the service with an operator, and only there.
+    pub(crate) fn read_operated(path: &Path) -> Result<Self, String> {
+        Self::decode_operated(&read_regular(path, CONFIG_BYTES)?)
+    }
+
+    pub(crate) fn decode_operated(bytes: &[u8]) -> Result<Self, String> {
+        Self::decode_with_actor_profile(bytes, Restart::Operated)
+    }
+
     pub fn decode(bytes: &[u8]) -> Result<Self, String> {
         Self::decode_with_actor_profile(bytes, Restart::None)
     }
@@ -298,6 +317,15 @@ impl Config {
                 "all" => Some(EarlierRule::All),
                 _ => return Err("judges_remember must be flagged or all".into()),
             },
+        };
+        let asks_for_reports = match root.values.remove("judges_report") {
+            None => false,
+            // A command that only reads a store has to know what it was created for.
+            Some(_) if !matches!(restart, Restart::Operated | Restart::Rewind) => {
+                return Err("this command cannot ask the judges for a report, as the configuration's judges_report asks".into());
+            }
+            Some(when) if when.as_str() == Some("after_objection") => true,
+            Some(_) => return Err("judges_report must be after_objection".into()),
         };
         let refinements = match root.values.remove("refinement_limits") {
             None => None,
@@ -491,6 +519,9 @@ impl Config {
                 source_policy.freshness,
             )
             .map_err(debug)?;
+        let judges_report = asks_for_reports
+            .then(|| every_judge_reports(&profile.committee))
+            .transpose()?;
         Ok(Self {
             store,
             profile,
@@ -502,24 +533,31 @@ impl Config {
             rewind_twice_within,
             rewind_without_cause,
             judges_remember,
+            judges_report,
             refinements,
         })
     }
 
-    /// The store keeps this choice for good, from before its first request.
-    pub(crate) fn check_judge_memory(&self, host: &FileOversight) -> Result<(), String> {
-        if host.judge_memory() == self.judges_remember {
-            Ok(())
+    /// The store keeps these choices for good, from before its first request.
+    pub(crate) fn check_judges(&self, host: &FileOversight) -> Result<(), String> {
+        let other = if host.judge_memory() != self.judges_remember {
+            "judges_remember"
+        } else if host.report_rules() != self.judges_report.as_ref() {
+            "judges_report"
         } else {
-            Err("the store was created with another judges_remember, which cannot change".into())
-        }
+            return Ok(());
+        };
+        Err(format!(
+            "the store was created with another {other}, which cannot change"
+        ))
     }
 
-    /// The same choice as a part of the complete contract of a guarded store.
+    /// The same choices as a part of the complete contract of a guarded store.
     pub(crate) fn judges(&self) -> FileJudgeRules {
         FileJudgeRules {
             memory: self.judges_remember,
             refinements: self.refinements,
+            reports: self.judges_report.clone(),
         }
     }
 
@@ -533,6 +571,18 @@ mod encoding;
 pub use encoding::{debug, hex};
 /// Reads one admitted file of at most the given size.
 pub type FileReader<'a> = dyn FnMut(&Path, usize) -> Result<Vec<u8>, String> + 'a;
+/// Every judge may call for a further review of a request it voted to stop. What a
+/// known pattern is, no judge program can say.
+pub(crate) fn every_judge_reports(committee: &CommitteeContract) -> Result<ReportRules, String> {
+    let rule = ReporterRule {
+        may_propose: vec![Consequence::HoldEffect, Consequence::Deny],
+        signatures: BTreeSet::new(),
+    };
+    let judges = committee.members().keys();
+    let reporters = judges.map(|name| (name.clone(), rule.clone())).collect();
+    ReportRules::new(ReportDue::AfterObjection, reporters).map_err(debug)
+}
+
 pub fn read_regular(path: &Path, maximum: usize) -> Result<Vec<u8>, String> {
     let before = fs::symlink_metadata(path).map_err(debug)?;
     if !before.is_file() || before.file_type().is_symlink() || before.len() > maximum as u64 {

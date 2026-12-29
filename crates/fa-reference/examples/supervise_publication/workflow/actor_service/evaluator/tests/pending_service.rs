@@ -334,7 +334,7 @@ fn pending_discovery_waits_for_eof_and_original_stop_preempts_an_unfinished_fram
     assert!(service.retired);
     assert_eq!(fixture.image(), stopped);
     assert_eq!(service.candidates, 1);
-    match socket.read(&mut bytes) {
+    match crate::test_sockets::read_or_close(&mut socket, &mut bytes) {
         Ok(0) => {}
         Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
         result => panic!("stopped pending reader disclosed a response: {result:?}"),

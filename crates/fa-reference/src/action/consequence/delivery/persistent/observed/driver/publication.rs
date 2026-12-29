@@ -1,7 +1,7 @@
 //! First-publication orchestration over the ORIGINAL durable guard.
 //! Observation failure is input to sealing, not permission to skip the guard.
 use super::super::credential::FileCredentialPermit;
-use super::provider::{EvidenceProvider, validate, with_earlier};
+use super::provider::{EvidenceProvider, for_judges, validate};
 use super::{FileDriverEvent, FileOversight, Job, JournalError, Phase};
 use crate::action::ElapsedTick;
 use crate::{Error, Snapshot};
@@ -46,7 +46,7 @@ where
             let captured = provider
                 .capture_for_publication(host, &job.action, clock)?
                 .and_then(|evidence| validate(evidence, &job.action, &host.profile.committee))
-                .and_then(|evidence| with_earlier(host, job.attempt, evidence));
+                .and_then(|evidence| for_judges(host, job.attempt, evidence));
             match captured {
                 Ok(evidence) => (evidence.inputs, evidence.snapshot, None),
                 Err(error) => (None, Snapshot::default(), Some(error)),

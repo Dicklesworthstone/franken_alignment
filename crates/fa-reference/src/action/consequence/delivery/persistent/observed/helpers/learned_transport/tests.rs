@@ -119,7 +119,12 @@ fn complete(
 }
 fn empty_read(stream: &mut UnixStream, closed: bool) {
     let mut byte = [0];
-    match stream.read(&mut byte) {
+    let answer = if closed {
+        crate::test_sockets::read_or_close(stream, &mut byte)
+    } else {
+        stream.read(&mut byte)
+    };
+    match answer {
         Ok(0) => assert!(closed, "unexpectedly closed uncontacted peer"),
         Err(error) if error.kind() == io::ErrorKind::WouldBlock => assert!(!closed),
         result => panic!("unexpected disclosure/transport result: {result:?}"),

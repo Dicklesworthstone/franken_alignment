@@ -133,6 +133,8 @@ impl FileOversight {
                 && self.check_convened_native_text(request).is_err())
         {
             Some(StaleReview)
+        } else if self.report_due(attempt) && self.filed_report(attempt).is_none() {
+            Some(ReportMissing)
         } else {
             None
         };

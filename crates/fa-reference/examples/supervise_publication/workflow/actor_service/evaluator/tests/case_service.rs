@@ -242,7 +242,7 @@ fn a_running_service_cannot_read_or_timestamp_a_same_scope_replacement_owner() {
         assert_eq!(foreign.image(), replacement);
         assert_eq!(service.candidates, 1);
         let mut bytes = [0_u8; 64];
-        match socket.read(&mut bytes) {
+        match crate::test_sockets::read_or_close(&mut socket, &mut bytes) {
             Ok(0) => {}
             Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
             result => panic!("replacement owner disclosed a case or label receipt: {result:?}"),
@@ -329,7 +329,7 @@ fn a_partial_case_frame_discloses_nothing_and_yields_to_original_stop() {
     );
     // Unconsumed prefix bytes can cause a reset rather than orderly EOF; both
     // terminal outcomes must carry no response payload.
-    match socket.read(&mut bytes) {
+    match crate::test_sockets::read_or_close(&mut socket, &mut bytes) {
         Ok(0) => {}
         Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
         result => panic!("stopped case reader disclosed or retained a connection: {result:?}"),

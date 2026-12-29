@@ -1,7 +1,6 @@
 //! Bounded JSON rendering; no inferred permissions or refreshed observations.
 use crate::config::debug;
 use fa_reference::action::consequence::{
-    Consequence,
     delivery::persistent::FileDeliverySnapshot,
     gate::containment::session::policy::{Evaluation, Policy, Predicate, Truth},
     policy_campaign::{
@@ -95,7 +94,7 @@ fn document(
         evaluation(out, case.original())?;
         out.write_all(b",\"original_consequence\":")?;
         match case.original_consequence() {
-            Some(value) => write!(out, "\"{}\"", consequence(value))?,
+            Some(value) => write!(out, "\"{}\"", value.name())?,
             None => out.write_all(b"null")?,
         }
         out.write_all(b",\"candidate\":")?;
@@ -319,16 +318,6 @@ fn delta(value: PolicyDelta) -> &'static str {
         PolicyDelta::NewlyBlocked => "newly_blocked",
         PolicyDelta::NewlyReviewable => "newly_reviewable",
         PolicyDelta::RequiresShadow => "requires_shadow",
-    }
-}
-fn consequence(value: Consequence) -> &'static str {
-    match value {
-        Consequence::Continue => "continue",
-        Consequence::HoldEffect => "hold_effect",
-        Consequence::Deny => "deny",
-        Consequence::NarrowAuthority => "narrow_authority",
-        Consequence::SuspendRun => "suspend_run",
-        Consequence::ResetToCheckpoint => "reset_to_checkpoint",
     }
 }
 

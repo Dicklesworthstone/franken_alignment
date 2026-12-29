@@ -21,6 +21,7 @@ use fa_reference::action::consequence::oversight::actor_wire::{
     Command, WireError, encode_command,
 };
 use fa_reference::action::consequence::oversight::earlier::EarlierRule;
+use fa_reference::action::consequence::oversight::escalation::ReportDue;
 use fa_reference::action::consequence::oversight::evidence_source::{
     EvidenceIdentity, EvidenceSnapshot, FileEvidenceSource,
 };
@@ -468,6 +469,29 @@ fn only_a_command_that_knows_what_the_judges_remember_accepts_such_a_configurati
         assert!(refusal.contains("judges_remember"), "{refusal}");
     }
     for unknown in ["\"everything\"", "\"\"", "true", "null", "1"] {
+        assert!(able(&asks(unknown)).is_err(), "{unknown}");
+    }
+}
+
+#[test]
+fn only_a_command_with_an_operator_or_a_reader_knows_reports_by_judges() {
+    let plain = String::from_utf8(TEMPLATE.to_vec()).unwrap();
+    let asks = |when: &str| plain.replacen('{', &format!("{{\"judges_report\": {when},"), 1);
+    let able = |text: &str| Config::decode_operated(text.as_bytes());
+    assert_eq!(able(&plain).unwrap().judges_report, None);
+    let text = asks("\"after_objection\"");
+    for config in [able(&text), Config::decode_rewinding(text.as_bytes())] {
+        let config = config.unwrap();
+        let rules = config.judges_report.clone().unwrap();
+        assert_eq!(rules.due(), ReportDue::AfterObjection);
+        let judges = config.profile.committee.members().keys();
+        assert!(rules.reporters().keys().eq(judges));
+        // A guarded command demands the same rules of the store.
+        assert_eq!(config.judges().reports, Some(rules));
+    }
+    let refusal = Config::decode(text.as_bytes()).err().unwrap();
+    assert!(refusal.contains("judges_report"), "{refusal}");
+    for unknown in ["\"every_review\"", "\"\"", "true", "null", "1"] {
         assert!(able(&asks(unknown)).is_err(), "{unknown}");
     }
 }

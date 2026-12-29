@@ -33,6 +33,7 @@ use crate::action::consequence::mediation::AuthorityGraph;
 use crate::action::consequence::oversight::credibility::EvaluationProtocol;
 use crate::action::consequence::oversight::decoder_host::HostedStopPolicy;
 use crate::action::consequence::oversight::earlier::EarlierRule;
+use crate::action::consequence::oversight::escalation::ReportRules;
 use crate::action::consequence::oversight::identity::IdentityPolicy;
 use crate::action::consequence::oversight::policy_governance::MAX_POLICY_CAMPAIGNS;
 use crate::action::consequence::oversight::refinement::RunRefinements;
@@ -71,12 +72,14 @@ pub struct FileGuardSet {
 
 /// Rules for the judges that a whole history is created with. The default is
 /// that there are none, and like every None above it demands their absence.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileJudgeRules {
     /// Which earlier requests every judge is shown.
     pub memory: Option<EarlierRule>,
     /// How much more evidence the judges of the whole run may ask for.
     pub refinements: Option<RunRefinements>,
+    /// Which reviews need a report, and who may write one.
+    pub reports: Option<ReportRules>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -221,6 +224,7 @@ impl FileGuardSet {
             || machine.consistency.as_deref() != prediction
             || machine.judge_memory() != self.judges.memory
             || machine.broker.refinement_allowance() != self.judges.refinements
+            || machine.broker.report_rules() != self.judges.reports.as_ref()
         {
             return Err(Error::Binding);
         }

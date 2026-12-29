@@ -68,15 +68,16 @@ where
     }
 }
 
-/// Give each judge its list of earlier requests, if this history has one.
-pub(super) fn with_earlier(
+/// Add what the history has for the judges: their list of earlier requests, and a
+/// report about this action.
+pub(super) fn for_judges(
     host: &FileOversight,
     attempt: u64,
     mut evidence: DriverEvidence,
 ) -> Result<DriverEvidence, Error> {
     evidence.inputs = evidence
         .inputs
-        .map(|inputs| host.machine.with_earlier(attempt, inputs))
+        .map(|inputs| host.machine.for_judges(attempt, inputs))
         .transpose()?;
     Ok(evidence)
 }

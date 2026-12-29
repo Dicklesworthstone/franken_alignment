@@ -26,6 +26,7 @@ pub mod publication;
 mod recovery_capacity;
 mod refinement;
 pub mod replay;
+mod reports;
 pub mod reviewer;
 pub mod shutdown;
 pub mod source;

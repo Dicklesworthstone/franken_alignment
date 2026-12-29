@@ -308,6 +308,9 @@ pub(crate) fn command(args: &[String], credibility: Option<&Path>) -> Result<(),
         return Err("live credibility activation requires an existing journal".into());
     }
     let config = Config::read_rewinding(Path::new(&args[1]))?;
+    if config.judges_report.is_some() {
+        return Err("judges_report is for a service with --operator-profile, because only an operator can ask for a further review".into());
+    }
     if (config.rewind.is_some() || config.judges_remember.is_some())
         && (requests.is_none() || precheck_path.is_some() || credibility.is_some())
     {
@@ -1196,6 +1199,10 @@ fn prepare_host(
             host.enable_judge_memory(host.revision(), rule)
                 .map_err(debug)?;
         }
+        if let Some(rules) = &config.judges_report {
+            host.require_reports(host.revision(), rules.clone())
+                .map_err(debug)?;
+        }
     }
     check_deployment(config, &host, publication)?;
     Ok((host, reviewer))
@@ -1216,5 +1223,5 @@ fn check_deployment(
     {
         return Err("stored deployment does not match the explicit live service profile".into());
     }
-    config.check_judge_memory(host)
+    config.check_judges(host)
 }

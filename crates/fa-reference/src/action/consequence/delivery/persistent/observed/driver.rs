@@ -558,7 +558,7 @@ where
     let result = provider
         .capture(host, &job.action, clock)?
         .and_then(|evidence| provider::validate(evidence, &job.action, &host.profile.committee))
-        .and_then(|evidence| provider::with_earlier(host, job.attempt, evidence));
+        .and_then(|evidence| provider::for_judges(host, job.attempt, evidence));
     let changed = result.as_ref().map_or(true, |evidence| {
         evidence.inputs.as_ref() != job.inputs.as_ref()
     });

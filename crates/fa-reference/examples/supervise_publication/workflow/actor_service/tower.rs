@@ -245,6 +245,25 @@ pub(super) fn command(args: &[String], credibility: Option<&Path>) -> Result<(),
     command_with_clock(args, credibility, super::super::clock)
 }
 
+/// Judges can only be asked for a report where somebody can ask for the review that
+/// it is for.
+pub(super) fn check_reports(
+    config: &Config,
+    others: [Option<&Path>; 4],
+    operator: Option<&super::operator::Settings>,
+) -> Result<(), String> {
+    if config.judges_report.is_none() {
+        return Ok(());
+    }
+    if others.iter().any(Option::is_some) {
+        return Err("a service with a topology, governor, Andon or guarded recovery profile cannot use judges_report yet".into());
+    }
+    if operator.is_none_or(|settings| settings.convening.is_none()) {
+        return Err("judges_report needs an operator profile that allows convening, because only an operator can ask for a further review".into());
+    }
+    Ok(())
+}
+
 pub(super) fn command_with_clock<F>(
     args: &[String],
     credibility: Option<&Path>,
@@ -262,7 +281,7 @@ where
     if !selected.open && credibility.is_some() {
         return Err("live credibility activation requires an existing journal".into());
     }
-    let config = Config::read(selected.config)?;
+    let config = Config::read_operated(selected.config)?;
     let actor = Profile::read(selected.actor)?;
     let reviewer = PeerProfile::read(selected.reviewer)?;
     let publication = selected
@@ -284,6 +303,13 @@ where
     {
         return Err("live policy promotion requires both an independent governor profile and an explicit operator promotion allowance".into());
     }
+    let others = [
+        selected.topology,
+        selected.governor,
+        selected.andon,
+        selected.guarded,
+    ];
+    check_reports(&config, others, operator.as_ref())?;
     if let Some(path) = selected.andon {
         let settings = super::andon_settings::Settings::read(path)?;
         let recovery = selected.guarded.map(SubmitProfile::read).transpose()?;

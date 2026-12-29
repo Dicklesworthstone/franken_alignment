@@ -87,7 +87,7 @@ fn work_profile(root: &Path, c: &Config, requests: &[u64], model: &str) -> Strin
 }
 
 /// The two helpers, each asking a judge of its own through the shipped `ask`.
-fn judges(root: &Directory, c: &mut Config, scripts: [&str; 2]) {
+pub(super) fn judges(root: &Directory, c: &mut Config, scripts: [&str; 2]) {
     let names = ["alpha", "beta"];
     c.programs = names
         .into_iter()

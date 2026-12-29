@@ -209,7 +209,7 @@ where
                 "stored deployment does not match this mandatory source/recovery profile".into(),
             );
         }
-        config.check_judge_memory(&host)?;
+        config.check_judges(&host)?;
         // Only original Missing admits a new request. Existing keys remain
         // query-only even when their proposal deadline has already elapsed.
         let existing = match host.request_status(request) {

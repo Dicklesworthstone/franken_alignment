@@ -198,7 +198,11 @@ impl Fixture {
                 match socket.read(&mut buffer) {
                     Ok(0) => return output,
                     Ok(count) => output.extend_from_slice(&buffer[..count]),
-                    Err(error) if transient(&error) => break,
+                    // The close can take a moment to arrive: see `test_sockets`.
+                    Err(error) if transient(&error) => {
+                        std::thread::sleep(Duration::from_millis(1));
+                        break;
+                    }
                     Err(error) if error.kind() == io::ErrorKind::ConnectionReset => return output,
                     Err(error) => panic!("read evaluator fixture: {error}"),
                 }

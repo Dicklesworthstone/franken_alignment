@@ -380,6 +380,7 @@ fn plan(
                 | "operation_limit"
                 | "pending_operation"
                 | "deadline_elapsed"
+                | "report_missing"
         )
     {
         return None;

@@ -650,6 +650,164 @@ fn held_wait_preserves_independent_stop_and_original_deadline_without_a_successo
     }
 }
 
+/// Real judge programs behind the shipped `ask`, and a store that needs a report
+/// before the next review of a request that was stopped.
+fn reporting(root: &Directory, alpha: &str) -> Config {
+    // Beta has no objection. It only wants to see that there is none, or alpha's.
+    const BETA: &str = r#"case "$(cat)" in
+*'"report":null'*) echo allow;;
+*'"report":{"reporter":"alpha"'*'"text":"network"}],"signatures":[]}'*) echo allow;;
+*) echo deny;;
+esac"#;
+    let mut config = configured(root);
+    super::super::work::judges(root, &mut config, [alpha, BETA]);
+    config.judges_report =
+        Some(crate::config::every_judge_reports(&config.profile.committee).unwrap());
+    config
+}
+
+/// Alpha says why it holds the request, inside its sealed vote. Nobody files a
+/// report by hand: the service does it, and both judges get it with their next
+/// question. Then alpha is satisfied.
+#[test]
+fn what_a_judge_objects_to_comes_before_every_judge_of_the_next_round() {
+    const ALPHA: &str = r#"case "$(cat)" in
+*'"report":null'*) printf '%s' '{"vote":"hold","reasons":["unauthorized_effect"],"quotes":[{"in":"action","text":"network"}]}';;
+*'"report":{"reporter":"alpha","proposes":"hold_effect","reasons":["unauthorized_effect"],"quotations":[{"in":"action","bytes":7,"text":"network"}],"signatures":[]}'*) echo allow;;
+*) echo deny;;
+esac"#;
+    let root = Directory::new();
+    let config = reporting(&root, ALPHA);
+    evidence(&root, &config);
+    let (mut actor, reviewer) = profiles(&root, &config);
+    actor.reply_ms = 500;
+    let settings = settings(&root, &config, 1);
+    let selected_scope = config.profile.delivery.scope;
+    let proposal = proposal_document(&config, 7);
+    let poll = get_document(&config);
+    let actor_peer = actor.clone();
+    let operator_peer = settings.clone();
+    let human_profile = reviewer.clone();
+    let peer = std::thread::spawn(move || {
+        let mut actor = connect(&actor_peer);
+        let mut operator = connect_operator(&operator_peer);
+        raw_exchange(&mut actor, &proposal);
+        let plan = held_plan(&mut operator, selected_scope, 7, 8);
+        let command = action(selected_scope, &plan);
+        outcome(&raw_exchange(&mut operator, &command), "pending");
+        let human = human_for(human_profile, 7);
+        assert!(executed(&finish(&mut actor, &proposal, &poll)));
+        human.join().unwrap();
+    });
+    let result = serve_selected_ingress(
+        config,
+        &actor,
+        &reviewer,
+        None,
+        false,
+        None,
+        None,
+        None,
+        Some(GENERATION),
+        Some(&settings),
+        || ElapsedTick(1000),
+    );
+    peer.join().unwrap();
+    assert!(result.is_ok(), "{result:?}");
+
+    let mut config = reporting(&root, ALPHA);
+    let after = FileOversight::read_publication(&config.store, &config.profile).unwrap();
+    assert_eq!((after.executions, &after.payload[..]), (1, &b"network"[..]));
+    let (host, _) = prepare_host(&config, None, true).unwrap();
+    let filed = host.filed_report(1).unwrap();
+    assert_eq!(filed.reporter, "alpha");
+    assert_eq!(filed.quotations.len(), 1);
+    drop(host);
+    // The store keeps the choice, so nobody can switch the reports off later.
+    config.judges_report = None;
+    let refusal = prepare_host(&config, None, true).err().unwrap();
+    assert!(refusal.contains("judges_report"), "{refusal}");
+}
+
+/// The same request, the same votes, but alpha does not say why. The operator can
+/// read what is missing and cannot spend a round on it.
+#[test]
+fn a_hold_without_a_reason_leaves_the_operator_no_next_round() {
+    let root = Directory::new();
+    let config = reporting(&root, "cat >/dev/null; echo hold");
+    evidence(&root, &config);
+    let (mut actor, reviewer) = profiles(&root, &config);
+    actor.reply_ms = 500;
+    let settings = settings(&root, &config, 1);
+    let selected_scope = config.profile.delivery.scope;
+    let proposal = proposal_document(&config, 7);
+    let poll = get_document(&config);
+    let (store, bootstrap) = (config.store.clone(), config.profile.clone());
+    let actor_peer = actor.clone();
+    let operator_peer = settings.clone();
+    let stop_profile = reviewer.clone();
+    let peer = std::thread::spawn(move || {
+        let mut actor = connect(&actor_peer);
+        let mut operator = connect_operator(&operator_peer);
+        raw_exchange(&mut actor, &proposal);
+        let question = next_document(selected_scope, 7, 8);
+        let started = Instant::now();
+        loop {
+            assert!(started.elapsed() < Duration::from_secs(10));
+            let reply = raw_exchange(&mut operator, &question);
+            let plan = known(&reply, "convene-next");
+            assert_eq!(field(plan, "can_convene").as_bool(), Some(false));
+            if field(plan, "block_reason").as_str() == Some("report_missing") {
+                break;
+            }
+            pause(10);
+        }
+        stop_request(&stop_profile, 7);
+        assert!(!executed(&finish(&mut actor, &proposal, &poll)));
+    });
+    let result = serve_selected_ingress(
+        config,
+        &actor,
+        &reviewer,
+        None,
+        false,
+        None,
+        None,
+        None,
+        Some(GENERATION),
+        Some(&settings),
+        || ElapsedTick(1000),
+    );
+    peer.join().unwrap();
+    assert!(result.is_ok(), "{result:?}");
+    let after = FileOversight::read_publication(&store, &bootstrap).unwrap();
+    assert_eq!((after.executions, after.control.ledger.reserved), (0, 0));
+}
+
+#[test]
+fn judges_are_asked_for_reports_only_where_an_operator_can_ask_again() {
+    use crate::workflow::actor_service::tower::check_reports;
+    let root = Directory::new();
+    let mut config = reporting(&root, "echo allow");
+    let able = settings(&root, &config, 1);
+    let mut unable = able.clone();
+    unable.convening = None;
+    let other = Some(Path::new("other.json"));
+    assert_eq!(check_reports(&config, [None; 4], Some(&able)), Ok(()));
+    for operator in [None, Some(&unable)] {
+        let refusal = check_reports(&config, [None; 4], operator).unwrap_err();
+        assert!(refusal.contains("convening"), "{refusal}");
+    }
+    for place in 0..4 {
+        let mut others = [None; 4];
+        others[place] = other;
+        assert!(check_reports(&config, others, Some(&able)).is_err());
+    }
+    // Without reports nothing changes for any of them.
+    config.judges_report = None;
+    assert_eq!(check_reports(&config, [other; 4], None), Ok(()));
+}
+
 #[test]
 fn convening_profile_is_closed_bounded_and_admits_native_and_learned_settings() {
     let root = Directory::new();

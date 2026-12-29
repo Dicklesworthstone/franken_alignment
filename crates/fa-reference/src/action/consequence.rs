@@ -72,6 +72,18 @@ impl Consequence {
         Self::ResetToCheckpoint,
     ];
 
+    /// The word for it in every document that a program reads.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Continue => "continue",
+            Self::HoldEffect => "hold_effect",
+            Self::Deny => "deny",
+            Self::NarrowAuthority => "narrow_authority",
+            Self::SuspendRun => "suspend_run",
+            Self::ResetToCheckpoint => "reset_to_checkpoint",
+        }
+    }
+
     pub fn requires(self) -> Requirements {
         Requirements {
             authority_floor: match self {

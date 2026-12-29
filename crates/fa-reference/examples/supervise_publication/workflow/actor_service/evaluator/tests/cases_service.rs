@@ -246,7 +246,7 @@ fn an_unsealed_listing_discloses_nothing_and_yields_to_original_stop() {
     assert!(service.retired);
     assert_eq!(fixture.image(), stopped);
     assert_eq!(service.candidates, 1);
-    match socket.read(&mut bytes) {
+    match crate::test_sockets::read_or_close(&mut socket, &mut bytes) {
         Ok(0) => {}
         Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
         result => panic!("stopped listing disclosed or retained a connection: {result:?}"),

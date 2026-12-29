@@ -16,6 +16,7 @@ use std::rc::Rc;
 struct PreparedInput {
     capture: Rc<EvidenceSnapshot>,
     inputs: CommitteeInput,
+    root: [u8; 32],
     input_revision: u64,
 }
 
@@ -58,7 +59,7 @@ impl FileSupervisedDriver {
             FileDriverLaunch {
                 request: launch.request,
                 round: launch.round,
-                evidence_root: prepared.capture.reference_root(),
+                evidence_root: prepared.root,
                 window: launch.window,
                 expected_input_revision: prepared.input_revision,
                 inputs: prepared.inputs,
@@ -108,7 +109,7 @@ impl FileSupervisedDriver {
             FileDriverLaunch {
                 request: launch.request,
                 round: launch.round,
-                evidence_root: prepared.capture.reference_root(),
+                evidence_root: prepared.root,
                 window: launch.window,
                 expected_input_revision: prepared.input_revision,
                 inputs: prepared.inputs,
@@ -180,6 +181,9 @@ impl FileSupervisedDriver {
         });
         match captured {
             Ok((capture, inputs)) => Ok(PreparedInput {
+                root: host
+                    .report_root(attempt, &inputs)
+                    .unwrap_or_else(|| capture.reference_root()),
                 capture,
                 inputs,
                 input_revision: host.input_revision(attempt)?,

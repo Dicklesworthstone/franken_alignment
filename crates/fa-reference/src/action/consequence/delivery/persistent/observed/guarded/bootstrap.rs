@@ -137,6 +137,9 @@ impl PreparedGuardedBootstrap {
         if let Some(allowance) = guards.judges.refinements {
             events.push(Event::LimitRefinements(allowance));
         }
+        if let Some(rules) = &guards.judges.reports {
+            events.push(Event::RequireReports(rules.clone()));
+        }
         if let Some(identity) = &guards.identity {
             events.push(Event::Identity(IdentityEvent::Enable(
                 Rc::new(identity.passport.clone()),

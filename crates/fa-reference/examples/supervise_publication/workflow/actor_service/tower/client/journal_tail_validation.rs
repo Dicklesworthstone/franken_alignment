@@ -257,6 +257,7 @@ fn kind_links(
         Kind::Propose
         | Kind::Inputs
         | Kind::InputsUnavailable
+        | Kind::Report
         | Kind::Authorize
         | Kind::RequestHuman
         | Kind::Dispatch
@@ -286,6 +287,7 @@ fn kind_links(
         | Kind::PublicationGuard
         | Kind::JudgeMemory
         | Kind::LimitRefinements
+        | Kind::RequireReports
         | Kind::SourceEnabled
         | Kind::SourceObserved
         | Kind::SourceWithdrawn

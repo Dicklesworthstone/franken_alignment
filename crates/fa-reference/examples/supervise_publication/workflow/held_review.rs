@@ -5,11 +5,16 @@ use super::{
     Config, Deadline, ElapsedTick, FileHumanReviewer, FileReviewLaunch, FileSupervisedDriver,
     HelperLimits, LiveControl, ReviewWindow, debug, pause, plus,
 };
+use crate::program::quote;
+use fa_reference::Error;
+use fa_reference::action::consequence::delivery::persistent::JournalError;
+use fa_reference::action::consequence::oversight::escalation::ReportFault;
 use fa_reference::action::consequence::oversight::helper_processes::HelperProgram;
 use std::collections::BTreeMap;
 
 pub(super) struct Continuation {
     request: u64,
+    attempt: u64,
     programs: BTreeMap<String, HelperProgram>,
 }
 
@@ -20,6 +25,7 @@ impl Continuation {
     pub(super) fn new(
         driver: &FileSupervisedDriver,
         request: u64,
+        attempt: u64,
         programs: &BTreeMap<String, HelperProgram>,
     ) -> Result<Option<Self>, String> {
         Ok(driver
@@ -28,8 +34,46 @@ impl Continuation {
             .map_err(debug)?
             .then(|| Self {
                 request,
+                attempt,
                 programs: programs.clone(),
             }))
+    }
+
+    /// If the next review needs a report, take it from the reasons that the judges
+    /// sealed with their votes. If none of them can be used, the request stays held
+    /// and the operator's plan says `report_missing`.
+    fn report(&self, driver: &mut FileSupervisedDriver) -> Result<(), String> {
+        let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
+        if !host.report_due(self.attempt) {
+            return Ok(());
+        }
+        let revision = host.revision();
+        let examined = match host.file_objection(revision, self.attempt) {
+            Ok(examined) => examined,
+            // The evidence has changed since the votes, so they are about other inputs.
+            Err(JournalError::Contract(Error::Incomplete)) => {
+                eprintln!(
+                    "Request {}: no report, because the evidence has changed",
+                    self.request
+                );
+                return Ok(());
+            }
+            Err(error) => return Err(debug(error)),
+        };
+        for (report, fault) in examined {
+            let view: String = report.view.iter().map(|b| format!("{b:02x}")).collect();
+            eprintln!(
+                "Request {}: report by judge {} of generation {} about view {view}, with {} reasons, {} quotations and {} signatures: {}",
+                self.request,
+                quote(&report.reporter),
+                report.generation,
+                report.reasons.len(),
+                report.quotations.len(),
+                report.signatures.len(),
+                fault.map_or("filed", ReportFault::code),
+            );
+        }
+        Ok(())
     }
 
     /// Wait only within the original action/service lifetime. The original
@@ -47,6 +91,7 @@ impl Continuation {
     where
         F: FnMut() -> ElapsedTick,
     {
+        self.report(driver)?;
         loop {
             deadline.check(time())?;
             if control.checkpoint(driver, reviewer, deadline, time)? {

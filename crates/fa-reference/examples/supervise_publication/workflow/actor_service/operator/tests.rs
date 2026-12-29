@@ -750,7 +750,7 @@ fn rejected_kernel_peer_spends_only_candidate_allowance_and_receives_no_response
     );
     socket.set_nonblocking(true).unwrap();
     let mut byte = [0];
-    match socket.read(&mut byte) {
+    match crate::test_sockets::read_or_close(&mut socket, &mut byte) {
         Ok(0) => {}
         Err(error)
             if matches!(

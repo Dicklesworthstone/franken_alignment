@@ -185,7 +185,7 @@ where
             "stored deployment does not match this mandatory source/recovery profile".into(),
         );
     }
-    config.check_judge_memory(&host)?;
+    config.check_judges(&host)?;
     let admission = if resume {
         None
     } else {
@@ -420,7 +420,7 @@ where
         .supervisor()
         .next_review_round(request)
         .map_err(debug)?;
-    let held_review = held_review::Continuation::new(driver, request, &config.programs)?;
+    let held_review = held_review::Continuation::new(driver, request, attempt, &config.programs)?;
     let launch = FileReviewLaunch {
         request,
         round,

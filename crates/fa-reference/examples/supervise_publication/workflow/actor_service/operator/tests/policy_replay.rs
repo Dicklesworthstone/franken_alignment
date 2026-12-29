@@ -372,7 +372,7 @@ fn rejected_kernel_identity_cannot_spend_or_observe_policy_replay() {
         0
     );
     socket.set_nonblocking(true).unwrap();
-    match socket.read(&mut [0_u8]) {
+    match crate::test_sockets::read_or_close(&mut socket, &mut [0_u8]) {
         Ok(0) => {}
         Err(error)
             if matches!(
