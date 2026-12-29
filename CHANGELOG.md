@@ -9,7 +9,17 @@ refused, and a judge learns nothing through a report that it may not see.
 
 A review can require a report. It then does not begin without one, and every sealed vote covers the action,
 what each judge was shown and the report. Whoever changes the report afterwards needs a new round.
-[The reference page](docs/ESCALATION_REPORTS.md) describes both. The durable service does not use it yet.
+
+It is also possible to ask for a report only after an objection. Then nobody can put the same action to the vote
+again before a helper has shown why it was held. The durable host keeps the reports across a restart, and a history
+with an altered report does not open. A judge that is a program of your own now gets the document
+`fa.judge-question/2`, with the report in the new field `report`.
+
+A judge now gives its reasons together with its vote, sealed until all votes are in. So no judge can fit its reasons
+to what the others say. The running service has a setting for it, `"judges_report": "after_objection"`: if a judge
+stops a request, the others see its reasons and the words it points to before they vote again. A judge that is a
+program of your own can answer with JSON instead of one word, and `tools/ask_model` does so for a Claude model.
+[The reference page](docs/ESCALATION_REPORTS.md) describes all of it.
 
 ## 2026-12-28 · A fleet stop has to survive crashes and old leaders
 

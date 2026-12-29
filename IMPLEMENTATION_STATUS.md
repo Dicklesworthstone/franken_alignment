@@ -9,8 +9,16 @@ the report (`oversight/broker/reports.rs`, `franken_alignment-escalation-reports
 [reference page](docs/ESCALATION_REPORTS.md) has the refusal codes. The old model of a report, which checked
 no evidence and which nothing used, is gone.
 
-This works in the host in memory. The durable service, its commands and the helpers' protocol do not use
-reports yet. In reviews without a report, the root under the votes is still a label for the evidence (source,
+The durable host keeps the rules and every accepted report in its journal and checks them again when it
+opens. Its own tests, a report that is due only after an objection, and the reason `report_missing` for a
+further round are **not yet compiled or tested**.
+
+A judge can seal its reasons with its vote, and the host makes the report from them (`Objection`,
+`FileOversight::file_objection`). `judges_report` turns this on in the running service, only where an operator can
+ask for a further review, and not yet together with a topology, governor, Andon, guarded recovery or learned
+profile. One service test runs it with real judge programs, and its near-twin leaves out the reasons. This part is
+**not yet compiled or tested** either. The 30 Python tests of `tools/ask_model` passed on 2026-12-28. No real model
+has given reasons through it yet. In reviews without a report, the root under the votes is still a label for the evidence (source,
 generation, tenant and authority) and no digest of it. The host holds the exact inputs beside it.
 
 ## 2026-12-28 · Crashes and old leaders while a fleet is being stopped
