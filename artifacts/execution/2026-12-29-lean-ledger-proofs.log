@@ -1,0 +1,19 @@
+Clean copy of revision ca521d1e76578e22fcf63894b7e6eebaa4d34503
+
+$ lean --version
+Lean (version 4.37.1, arm64-apple-darwin24.6.0, commit 6be762c4573d467cf3159beda61a8e74cc269a36, Release)
+exit 0
+
+$ lake build
+✔ [3/15] Built FrankenAlignment.Consequence (9.1s)
+✔ [5/15] Built FrankenAlignment.Ledger (11s)
+✔ [7/15] Built FrankenAlignment.Conservation (13s)
+✔ [9/15] Built FrankenAlignment.Permit (12s)
+✔ [11/15] Built FrankenAlignment.Axioms (15s)
+✔ [13/15] Built FrankenAlignment (4.0s)
+Build completed successfully (15 jobs).
+exit 0
+
+$ lake env lean --run Walk.lean
+2460 lines, SHA-256 7897a8c75a5dc775f512a77ba952a34c605164c888af22098a1b8f98df248b87, the same as the saved walk
+exit 0

@@ -1,0 +1,1853 @@
+Clean copy of revision ca521d1e76578e22fcf63894b7e6eebaa4d34503
+tla2tools.jar SHA-256 660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8
+16 of 16 runs as expected
+
+=== Crash: must find nothing; as expected, exit 0
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 67 and seed -8968217505988555091 with 4 workers on 36 cores with 1150MB heap and 64MB offheap memory [pid: 16535] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:13)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:15.
+Progress(17) at 2026-12-28 23:36:18: 79,256 states generated (79,256 s/min), 20,155 distinct states found (20,155 ds/min), 3,006 states left on queue.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 1.3E-10
+  based on the actual fingerprints:  val = 1.7E-11
+117190 states generated, 25854 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 22.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 7 and the 95th percentile is 4).
+Finished in 07s at (2026-12-28 23:36:19)
+
+=== CrashStop: must find nothing; as expected, exit 0
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 126 and seed -5226821617626889129 with 4 workers on 36 cores with 1150MB heap and 64MB offheap memory [pid: 16548] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:14)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:15.
+Progress(13) at 2026-12-28 23:36:18: 85,754 states generated (85,754 s/min), 28,949 distinct states found (28,949 ds/min), 11,949 states left on queue.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 1.9E-9
+  based on the actual fingerprints:  val = 9.2E-10
+459477 states generated, 98998 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 20.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 9 and the 95th percentile is 3).
+Finished in 13s at (2026-12-28 23:36:25)
+
+=== Stop: must find nothing; as expected, exit 0
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 119 and seed -4260209550858635756 with 4 workers on 36 cores with 1150MB heap and 64MB offheap memory [pid: 16558] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:13)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:16.
+Progress(10) at 2026-12-28 23:36:19: 70,199 states generated (70,199 s/min), 27,662 distinct states found (27,662 ds/min), 18,803 states left on queue.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 7.0E-9
+  based on the actual fingerprints:  val = 5.5E-10
+989673 states generated, 155352 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 15.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 10 and the 95th percentile is 3).
+Finished in 25s at (2026-12-28 23:36:37)
+
+=== Crash, NothingSettles: must find NothingSettles violated; as expected, exit 12
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 119 and seed 2513826945118677494 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 16561] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:13)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:15.
+Error: Invariant NothingSettles is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 4: <Send(a,x) line 113, col 3 to line 118, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 5: <Deliver(a,x) line 209, col 3 to line 214, col 70 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 6: <TakeReceipt(a,x) line 148, col 3 to line 158, col 84 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "spent" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 1)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 7: <Reserve(a,y) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "spent" @@ y :> "reserved" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 1)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 8: <Dispatch(a,y) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {y})
+/\ issued = 0
+/\ book = (a :> (x :> "spent" @@ y :> "dispatched" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 1)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 2 @@ z :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+State 9: <Seal(a,y) line 218, col 3 to line 227, col 93 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "sealed" @@ z :> "none"))
+/\ outbox = (a :> {y})
+/\ issued = 0
+/\ book = (a :> (x :> "spent" @@ y :> "dispatched" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 1)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 2 @@ z :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+State 10: <TakeReceipt(a,y) line 148, col 3 to line 158, col 84 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "sealed" @@ z :> "none"))
+/\ outbox = (a :> {y})
+/\ issued = 0
+/\ book = (a :> (x :> "spent" @@ y :> "returned" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 1)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 2 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+State 11: <Crash(a) line 183, col 3 to line 188, col 67 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> FALSE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "sealed" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "spent" @@ y :> "returned" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 1
+/\ rewinds = 0
+/\ spent = (a :> 1)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 2 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+7073 states generated, 2628 distinct states found, 1113 states left on queue.
+The depth of the complete state graph search is 11.
+Finished in 06s at (2026-12-28 23:36:17)
+
+=== Stop, NothingCompletes: must find NothingCompletes violated; as expected, exit 12
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 97 and seed -1158067134355386443 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 22051] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:22)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:23.
+Progress(9) at 2026-12-28 23:36:26: 31,555 states generated (31,555 s/min), 13,690 distinct states found (13,690 ds/min), 9,673 states left on queue.
+Error: Invariant NothingCompletes is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {} @@ b :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 0)
+/\ admitted = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ avail = (a :> 1 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {} @@ b :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 0)
+/\ admitted = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ order = 0
+
+State 3: <IssueStop line 233, col 3 to line 237, col 80 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {} @@ b :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "reserved") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 0)
+/\ admitted = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ order = 1
+
+State 4: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {x} @@ b :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 0)
+/\ admitted = (a :> (x :> 2) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ order = 2
+
+State 5: <InstallStop(b) line 240, col 3 to line 246, col 75 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 3)
+/\ now = 0
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {x} @@ b :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 0)
+/\ admitted = (a :> (x :> 2) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ order = 3
+
+State 6: <TakeAck(b) line 249, col 3 to line 252, col 88 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 3)
+/\ now = 0
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {x} @@ b :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 3)
+/\ admitted = (a :> (x :> 2) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ order = 3
+
+State 7: <Observe(b) line 258, col 3 to line 264, col 78 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 3)
+/\ now = 0
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {x} @@ b :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 4, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 3)
+/\ admitted = (a :> (x :> 2) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 0, at |-> 0, sent |-> {}] )
+/\ order = 4
+
+State 8: <TakeReport(b) line 267, col 3 to line 269, col 89 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 3)
+/\ now = 0
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {x} @@ b :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 4, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 3)
+/\ admitted = (a :> (x :> 2) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 4, at |-> 0, sent |-> {}] )
+/\ order = 4
+
+State 9: <Tick line 272, col 3 to line 274, col 69 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 3)
+/\ now = 1
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {x} @@ b :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 4, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 3)
+/\ admitted = (a :> (x :> 2) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 4, at |-> 0, sent |-> {}] )
+/\ order = 4
+
+State 10: <Observe(a) line 258, col 3 to line 264, col 78 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 3)
+/\ now = 1
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {x} @@ b :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 5, at |-> 1, sent |-> {x}] @@
+  b :> [through |-> 4, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 3)
+/\ admitted = (a :> (x :> 2) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 0, at |-> 0, sent |-> {}] @@
+  b :> [through |-> 4, at |-> 0, sent |-> {}] )
+/\ order = 5
+
+State 11: <TakeReport(a) line 267, col 3 to line 269, col 89 of module Authority>
+/\ runs = (a :> (x :> 0) @@ b :> (x :> 0))
+/\ wire = (a :> {} @@ b :> {})
+/\ running = (a :> TRUE @@ b :> TRUE)
+/\ stopped = (a :> 0 @@ b :> 3)
+/\ now = 1
+/\ receipt = (a :> (x :> "none") @@ b :> (x :> "none"))
+/\ outbox = (a :> {x} @@ b :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched") @@ b :> (x :> "free"))
+/\ inFlight = ( a :> [through |-> 5, at |-> 1, sent |-> {x}] @@
+  b :> [through |-> 4, at |-> 0, sent |-> {}] )
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0 @@ b :> 0)
+/\ acked = (a :> 0 @@ b :> 3)
+/\ admitted = (a :> (x :> 2) @@ b :> (x :> 0))
+/\ avail = (a :> 0 @@ b :> 1)
+/\ seen = ( a :> [through |-> 5, at |-> 1, sent |-> {x}] @@
+  b :> [through |-> 4, at |-> 0, sent |-> {}] )
+/\ order = 5
+
+376672 states generated, 94428 distinct states found, 43373 states left on queue.
+The depth of the complete state graph search is 11.
+Finished in 30s at (2026-12-28 23:36:49)
+
+=== Crash, silence is a refund: must find ExecutedIsCharged violated; as expected, exit 12
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 58 and seed -2718843465362273042 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 23178] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:23)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:25.
+Error: Invariant ExecutedIsCharged is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 4: <Send(a,x) line 113, col 3 to line 118, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 5: <GiveUpWaiting(a,x) line 138, col 3 to line 145, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "returned" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 6: <Deliver(a,x) line 209, col 3 to line 214, col 70 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "returned" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+118 states generated, 74 distinct states found, 43 states left on queue.
+The depth of the complete state graph search is 6.
+Finished in 03s at (2026-12-28 23:36:25)
+
+=== Crash, the ledger is rewound too: must find NoResurrection violated; as expected, exit 13
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 127 and seed -7779493796564161674 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 27043] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:30)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:32.
+Error: Action property NoResurrection is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 4: <Rewind(a) line 168, col 3 to line 177, col 85 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 1
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+21 states generated, 16 distinct states found, 10 states left on queue.
+The depth of the complete state graph search is 4.
+Finished in 03s at (2026-12-28 23:36:32)
+
+=== Crash, the endpoint forgets: must find ExecutedOnce violated; as expected, exit 12
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 72 and seed -2123311439398306170 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 27136] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:30)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:31.
+Error: Invariant ExecutedOnce is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 4: <Send(a,x) line 113, col 3 to line 118, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 5: <Deliver(a,x) line 209, col 3 to line 214, col 70 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 6: <Deliver(a,x) line 209, col 3 to line 214, col 70 of module Authority>
+/\ runs = (a :> (x :> 2 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+130 states generated, 82 distinct states found, 50 states left on queue.
+The depth of the complete state graph search is 6.
+Finished in 03s at (2026-12-28 23:36:31)
+
+=== Crash, sent before it is written: must find ExecutedIsCharged violated; as expected, exit 12
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 43 and seed -3590139234318008571 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 31100] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:36)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:38.
+Error: Invariant ExecutedIsCharged is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <SendFirst(a,x) line 121, col 3 to line 125, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 4: <Deliver(a,x) line 209, col 3 to line 214, col 70 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+18 states generated, 13 distinct states found, 7 states left on queue.
+The depth of the complete state graph search is 4.
+Finished in 04s at (2026-12-28 23:36:38)
+
+=== Crash, an old permit still works: must find Conserved violated; as expected, exit 12
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 97 and seed 8704329449211176267 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 31186] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:36)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:38.
+Error: Invariant Conserved is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <Rewind(a) line 168, col 3 to line 177, col 85 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "returned" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 1
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 4: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 1
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+30 states generated, 22 distinct states found, 14 states left on queue.
+The depth of the complete state graph search is 4.
+Finished in 04s at (2026-12-28 23:36:38)
+
+=== Crash, a restart gives back what was sent: must find ExecutedIsCharged violated; as expected, exit 12
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 99 and seed -660999728451806547 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 36137] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:43)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:44.
+Error: Invariant ExecutedIsCharged is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 4: <Send(a,x) line 113, col 3 to line 118, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 5: <Deliver(a,x) line 209, col 3 to line 214, col 70 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 6: <Crash(a) line 183, col 3 to line 188, col 67 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> FALSE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 1
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 7: <Restart(a) line 193, col 3 to line 203, col 91 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "returned" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 1
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+366 states generated, 204 distinct states found, 119 states left on queue.
+The depth of the complete state graph search is 7.
+Finished in 04s at (2026-12-28 23:36:45)
+
+=== Crash, a missing record is a proof: must find ExecutedIsCharged violated; as expected, exit 12
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 81 and seed 8776274977949028247 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 36696] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:43)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:44.
+Error: Invariant ExecutedIsCharged is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 4: <Send(a,x) line 113, col 3 to line 118, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "dispatched" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 5: <Seal(a,x) line 218, col 3 to line 227, col 93 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "returned" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 6: <Deliver(a,x) line 209, col 3 to line 214, col 70 of module Authority>
+/\ runs = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ wire = (a :> {x})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "executed" @@ y :> "none" @@ z :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "returned" @@ y :> "free" @@ z :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 1 @@ y :> 0 @@ z :> 0))
+/\ avail = (a :> 2)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+131 states generated, 83 distinct states found, 50 states left on queue.
+The depth of the complete state graph search is 6.
+Finished in 03s at (2026-12-28 23:36:44)
+
+=== CrashStop, the lease is not checked: must find StoppedStaysStopped violated; as expected, exit 13
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 95 and seed 8749641669275786313 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 36703] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:42)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:44.
+Error: Action property StoppedStaysStopped is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <IssueStop line 233, col 3 to line 237, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 4: <Tick line 272, col 3 to line 274, col 69 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 1
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 5: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 1
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 2 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+174 states generated, 106 distinct states found, 72 states left on queue.
+The depth of the complete state graph search is 5.
+Finished in 04s at (2026-12-28 23:36:44)
+
+=== CrashStop, a stopped domain goes on: must find StoppedStaysStopped violated; as expected, exit 13
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 116 and seed -1962036998547885382 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 41002] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:49)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:51.
+Error: Action property StoppedStaysStopped is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <IssueStop line 233, col 3 to line 237, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "free" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 3: <InstallStop(a) line 240, col 3 to line 246, col 75 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 2)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "free" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+State 4: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 2)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+State 5: <TakeAck(a) line 249, col 3 to line 252, col 88 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 2)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 2)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+State 6: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 2)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 2)
+/\ admitted = (a :> (x :> 3 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 3
+
+614 states generated, 359 distinct states found, 241 states left on queue.
+The depth of the complete state graph search is 6.
+Finished in 05s at (2026-12-28 23:36:52)
+
+=== CrashStop, told to stop is stopped: must find StoppedStaysStopped violated; as expected, exit 13
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 75 and seed 8096840931480360085 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 41136] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:49)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:51.
+Error: Action property StoppedStaysStopped is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <IssueStop line 233, col 3 to line 237, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 4: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 2 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+37 states generated, 31 distinct states found, 21 states left on queue.
+The depth of the complete state graph search is 4.
+Finished in 04s at (2026-12-28 23:36:52)
+
+=== CrashStop, an early list is complete: must find NothingUnreported violated; as expected, exit 12
+TLC2 Version 2026.12.27.014309 (rev: 52a6ba2)
+Running breadth-first search Model-Checking with fp 88 and seed -9112580465912050095 with 1 worker on 36 cores with 1150MB heap and 64MB offheap memory [pid: 41405] (Mac OS X 27.0.1 aarch64, Homebrew 21.0.12.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Starting... (2026-12-28 23:36:50)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-28 23:36:52.
+Error: Invariant NothingUnreported is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "free" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 1)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 2: <Reserve(a,x) line 87, col 3 to line 92, col 91 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 0
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 0
+
+State 3: <IssueStop line 233, col 3 to line 237, col 80 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 1
+
+State 4: <Observe(a) line 258, col 3 to line 264, col 78 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {})
+/\ issued = 1
+/\ book = (a :> (x :> "reserved" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 2, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 0 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 2
+
+State 5: <Dispatch(a,x) line 106, col 3 to line 110, col 82 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 2, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 3 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 0, at |-> 0, sent |-> {}])
+/\ order = 3
+
+State 6: <TakeReport(a) line 267, col 3 to line 269, col 89 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 0
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 2, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 3 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 2, at |-> 0, sent |-> {}])
+/\ order = 3
+
+State 7: <Tick line 272, col 3 to line 274, col 69 of module Authority>
+/\ runs = (a :> (x :> 0 @@ y :> 0))
+/\ wire = (a :> {})
+/\ running = (a :> TRUE)
+/\ stopped = (a :> 0)
+/\ now = 1
+/\ receipt = (a :> (x :> "none" @@ y :> "none"))
+/\ outbox = (a :> {x})
+/\ issued = 1
+/\ book = (a :> (x :> "dispatched" @@ y :> "free"))
+/\ inFlight = (a :> [through |-> 2, at |-> 0, sent |-> {}])
+/\ crashes = 0
+/\ rewinds = 0
+/\ spent = (a :> 0)
+/\ acked = (a :> 0)
+/\ admitted = (a :> (x :> 3 @@ y :> 0))
+/\ avail = (a :> 0)
+/\ seen = (a :> [through |-> 2, at |-> 0, sent |-> {}])
+/\ order = 3
+
+1483 states generated, 824 distinct states found, 527 states left on queue.
+The depth of the complete state graph search is 7.
+Finished in 06s at (2026-12-28 23:36:53)
