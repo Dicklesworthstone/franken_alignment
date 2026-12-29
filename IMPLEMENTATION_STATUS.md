@@ -1,5 +1,12 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-29 · The registry checker on its own
+
+**Compiled, not yet tested.** `xtask registry-check` runs the registry part of the complete check alone, with a limit of 4 MiB for
+each file and the time that one pass took (`franken_alignment-fa-003-full-mhk2`, FA-003). `xtask/tests/registry_check.rs`
+runs the built program on a copy of the real registry and plants one fault at a time: an ID that is gone, a dependency
+on nothing, a test in a file that is not there, and files that are cut off, too long or missing.
+
 ## 2026-12-28 · A history that remembers when its judges went soft
 
 **Compiled, not yet tested.** A store can keep the thresholds of the consequence-drift query in its journal from before
@@ -31,7 +38,7 @@ encoders. The runner's reason for stopping or skipping a command no longer reach
 Tower's answers to a session without operator rights, and the live service reports how much. Three compile examples
 and a test with 2,000 random envelopes and real votes cover it.
 
-The tests know only the encoders that the list names, and the filter does not read texts. How much an actor learns from timing has not been measured.
+The tests know only the encoders that the list names, and the filter does not read texts.
 
 ## 2026-12-28 · What a finished vote leaves for later judges
 
@@ -80,7 +87,7 @@ disk, so the campaign does not cover it.
 
 ## 2026-12-28 · An attacker that looks for the most influential helper
 
-**Compiled and run, not yet tested.** `examples/helper_hunting.rs` measures how often an attacker with
+**Its 13 tests passed on Linux on 2026-12-28, the official check not yet.** `examples/helper_hunting.rs` measures how often an attacker with
 a fixed budget names the helper or family that counts most, and what it gains by aiming at it
 (`franken_alignment-helper-hunting-ywo.1` to `.4`, FA-114). Weights, caps and votes come from the
 credibility ledger, the promotion and the reducer. The helpers are random numbers with a given skill, and

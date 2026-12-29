@@ -16,6 +16,9 @@ const ROADMAP: &str = "registry/roadmap.json";
 const CLAIMS: &str = "registry/claims.json";
 const SOURCES: &str = "registry/sources.json";
 const FOUNDING: &str = "registry/founding_concordance.json";
+/// Everything that a registry pass reads before it follows a reference.
+pub const INPUTS: [&str; 5] = [INVARIANTS, ROADMAP, CLAIMS, SOURCES, FOUNDING];
+const MAX_INPUT_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_ROADMAP_NODES: usize = 1_000;
 const MAX_DEPENDENCIES_PER_PACKET: usize = 1_000;
 const MAX_REFERENCE_SOURCE_BYTES: usize = 1_048_576;
@@ -154,20 +157,22 @@ pub fn check_inputs(root: &Path, inputs: RegistryInputs<'_>) -> Report {
 
 fn read_json(root: &Path, file: &'static str, findings: &mut Vec<Finding>) -> Option<Json> {
     let path = root.join(file);
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            findings.push(Finding::new(
-                file,
-                None,
-                "read_failed",
-                "$",
-                format!("cannot read {}: {error}", path.display()),
-            ));
-            return None;
-        }
+    let mut bytes = Vec::new();
+    let read = fs::File::open(&path)
+        .and_then(|input| input.take(MAX_INPUT_BYTES + 1).read_to_end(&mut bytes));
+    let (code, detail) = match read {
+        Err(error) => (
+            "read_failed",
+            format!("cannot read {}: {error}", path.display()),
+        ),
+        Ok(_) if bytes.len() as u64 > MAX_INPUT_BYTES => (
+            "input_too_large",
+            format!("{} has more than {MAX_INPUT_BYTES} bytes", path.display()),
+        ),
+        Ok(_) => return parse_document(&bytes, file, findings),
     };
-    parse_document(&bytes, file, findings)
+    findings.push(Finding::new(file, None, code, "$", detail));
+    None
 }
 
 fn parse_document(bytes: &[u8], file: &'static str, findings: &mut Vec<Finding>) -> Option<Json> {

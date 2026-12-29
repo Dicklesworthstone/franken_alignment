@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-29 · The registry can be checked by itself
+
+`xtask registry-check` runs the check of IDs, dependencies and references alone, also while sources are being edited
+(FA-003). It refuses a registry file over 4 MiB, and tells a file that it cannot read from a reference to nothing.
+[The registry guide](registry/README.md) says what it reads.
+
 ## 2026-12-28 · Judges who went soft leave a mark
 
 The check for judges who wave more and more through compared only the latest reviews. If they had recovered by the
