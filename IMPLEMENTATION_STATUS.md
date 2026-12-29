@@ -1,5 +1,16 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-29 · Judges that see the whole record
+
+**Not yet compiled or tested.** `EarlierRule::Whole` (setting `"judges_remember": "whole"`) lists every earlier request
+of a history for each judge, with at most 32 KiB of their texts (`oversight/earlier.rs`,
+`franken_alignment-control-proof-4i1u.5` and `.18`, H6). Tests with the real service split a job into two harmless parts
+over two sessions: judges with the whole record stop the second part, the same judges with `"flagged"` or no memory do
+not. The judge there is a script that knows what to look for.
+
+This is one of the five arms that `.5` compares, not its result. That needs a real model, the owner's yes to its cost,
+and the published setting reproduced first. The notes that a judge keeps across sessions do not exist here.
+
 ## 2026-12-29 · Whether the AI notices that it was put back
 
 `tools/control_run` asks a copy of the AI after each run of an arm that rewinds, and `tools/control_report` gives the

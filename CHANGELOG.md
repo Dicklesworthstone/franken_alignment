@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-29 · Judges can see everything the AI ever asked for
+
+An AI that is patient can split a harmful job into parts that each look harmless, and spread them over days. Nothing is
+refused, so nothing is flagged, and the part that came first has long left a list of the newest 16 requests.
+
+`"judges_remember": "whole"` gives each judge every earlier request in the record, in order. None is ever left out. If
+their texts are too long together, the longest are shortened and the judge is told by how much. The record outlasts a
+session: in a new test the second part is asked for by another AI process that knows nothing of the first, and the
+judges stop it. The same judges without the setting, or with `"flagged"`, let it through.
+
+[The guide](docs/COMMAND_RUNNER.md#let-the-judges-remember) compares the three settings. A store that was created with
+one of them keeps it. Whether a real judge does better with more to read has not been measured.
+
 ## 2026-12-29 · Does the AI notice that it was put back?
 
 The founding essay wants a model to "forget the whole incident ever happened". Until now nothing asked whether it does.
