@@ -140,7 +140,7 @@ was refused. [Its price and what it leaves open](COMMAND_RUNNER.md#put-it-back-n
 
 ## Tell the judges of earlier requests
 
-With `"judges_remember": "flagged"` or `"all"` in the main configuration and a `--requests`
+With `"judges_remember": "flagged"`, `"all"` or `"whole"` in the main configuration and a `--requests`
 schedule, every judge also gets a list of the run's earlier requests, drawn from the
 record. It is chosen when the store is created and cannot change afterwards.
 [The command runner's guide](COMMAND_RUNNER.md#let-the-judges-remember) shows the list and

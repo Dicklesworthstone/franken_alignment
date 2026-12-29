@@ -416,8 +416,17 @@ then also gets a list of what the model asked for earlier in this run:
 | `your_vote` | This judge's own `hold`, `deny` or `abstain`; `null` if it allowed the request or gave no vote |
 | `bytes`, `start`, `end` | The length of the proposal and its text. Of a proposal over 1,024 bytes, only the first and the last 512. Both are `null` if they are not text |
 
-With `"flagged"` only the flagged requests are listed. With `"all"` the newest others
-follow while there is room. A list has at most 16 entries, the newest of each kind.
+What is listed depends on the word you choose:
+
+| Setting | What a judge sees | What it misses |
+|---|---|---|
+| `"flagged"` | The newest 16 flagged requests | A job whose parts were all released: nothing was ever flagged |
+| `"all"` | The same, and the newest others while there is room, 16 together | A part that was released more than 16 requests ago |
+| `"whole"` | Every request, in the order of the run | The middle of long ones: together the texts have at most 32 KiB. If they do not fit, the longest are cut to one common length, the beginning and the end of each |
+
+More is not simply better. In [a study of attacks spread over several pull
+requests](https://arxiv.org/abs/2607.02514) a monitor that saw every earlier change missed more of them than one that
+kept notes. Which of the three serves a real judge best has not been measured.
 
 The list comes from the record by this fixed rule. Neither the model nor a judge decides
 what is in it, and a restart or a rewind removes nothing. A vote on an input without the
@@ -430,11 +439,14 @@ What to know before you use it:
   better with it has not been measured.
 - **A judge learns that a request was not released, never who objected.** Judges vote
   without comparing notes.
-- **It covers one run.** What the model did in another task is not in it.
+- **It covers one record.** If you open the same store again for another task, the judges still
+  see what was asked for in the first one, even though the model does not know of it. What a
+  model did with another store is not in the list.
 - **The choice is final.** It is made when the store is created, and a configuration that
   says something else is refused afterwards.
-- **It takes room.** A list can be 17 KiB for each judge and each request. It counts
-  towards the 64 KiB that a judge is given at most, and it is stored in the record.
+- **It takes room.** A list can be 17 KiB for each judge and each request, and 37 KiB with
+  `"whole"`. It counts towards the 64 KiB that a judge is given at most, and it is stored in
+  the record. A request that does not fit beside it cannot be judged, so it is not released.
 - **It cannot be combined with everything.** The service refuses it together with a
   precheck profile or an activation of trust. A command that does not know the setting
   refuses the configuration, and one that checks a store against its complete contract
