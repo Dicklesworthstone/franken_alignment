@@ -315,7 +315,8 @@ impl Config {
             Some(rule) => match text(rule)?.as_str() {
                 "flagged" => Some(EarlierRule::Flagged),
                 "all" => Some(EarlierRule::All),
-                _ => return Err("judges_remember must be flagged or all".into()),
+                "whole" => Some(EarlierRule::Whole),
+                _ => return Err("judges_remember must be flagged, all or whole".into()),
             },
         };
         let asks_for_reports = match root.values.remove("judges_report") {

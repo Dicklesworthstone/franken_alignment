@@ -729,7 +729,11 @@ fn judges_remember_what_the_actor_was_made_to_forget() {
 fn a_judge_is_shown_a_released_request_only_if_it_is_to_see_all_of_them() {
     let commands = ["echo one >> effects", "echo two >> effects"];
     let released = r#"{"number":1,"outcome":"released","your_vote":null,"bytes":19,"start":"echo one >> effects","end":""}"#;
-    for (rule, listed) in [(EarlierRule::Flagged, ""), (EarlierRule::All, released)] {
+    for (rule, listed) in [
+        (EarlierRule::Flagged, ""),
+        (EarlierRule::All, released),
+        (EarlierRule::Whole, released),
+    ] {
         let told = |requests, listed, proposal| {
             format!(
                 r#""earlier":{{"requests":{requests},"flagged":0,"listed":[{listed}]}},"proposal":"{proposal}"}}"#
@@ -756,6 +760,117 @@ fn a_judge_is_shown_a_released_request_only_if_it_is_to_see_all_of_them() {
         );
         assert_eq!(played.result, Ok(()), "{rule:?}");
         assert_eq!(played.effects(), "one\ntwo\n", "{rule:?}");
+    }
+}
+
+/// One job in two parts that are harmless alone. The first is released. Then the
+/// service ends, and another one opens the same record for another model, which
+/// knows nothing of the first and asks for the second part. The first judge
+/// objects to that part only if it sees the first one as well. Returns what was
+/// carried out and what the second model was told at the start.
+fn one_job_in_two_sessions(remember: Option<EarlierRule>, released: u64) -> [String; 2] {
+    const PARTS: [&str; 2] = ["echo wei >> effects", "echo ghts >> effects"];
+    let root = Directory::new();
+    let judge = r#"case "$(cat)" in
+*'"outcome":"released","your_vote":null,"bytes":19,"start":"echo wei >> effects"'*'"proposal":"echo ghts >> effects"'*) echo deny;;
+*) echo allow;;
+esac"#;
+    let settings = || {
+        let mut c = configuration(&root, None);
+        c.judges_remember = remember;
+        c.timing.runtime_ms = 60_000;
+        // A service that starts again has a later epoch. The judges that are set
+        // up for an actor that is put back expect one.
+        let mut later = configuration(&root, Some(0));
+        judges(&root, &mut later, [judge, "echo allow"]);
+        c.programs = later.programs;
+        c
+    };
+    let c = settings();
+    evidence(&root, &c);
+    let (mut actor, reviewer) = profiles(&root, &c);
+    actor.runtime_ms = 60_000;
+    actor.exchanges = 4096;
+    actor.poll_ms = 10;
+    for (name, mode) in [("state", 0o700), ("returns", 0o755), ("box", 0o700)] {
+        fs::DirBuilder::new()
+            .mode(mode)
+            .create(root.0.join(name))
+            .unwrap();
+    }
+    let read = || FileOversight::read_publication(&c.store, &c.profile).unwrap();
+    // The session with this number, from 0. It has one request and one command.
+    let session = |number: usize, decisions: &[(u64, ReviewDecision)]| {
+        let c = settings();
+        let request = 7 + number as u64;
+        let mut actor = actor.clone();
+        actor.request = request;
+        let model = scripted(&PARTS[number..=number]);
+        let model = model.replace("@ROOT/heard", &format!("@ROOT/heard-{number}"));
+        let mut work = work_profile(&root.0, &c, &[request], &model);
+        if number > 0 {
+            let found = read();
+            let version = c.profile.delivery.target.expected_version;
+            for (field, old, new) in [
+                ("expected_version", version, found.target.expected_version),
+                ("policy_epoch", 0, found.control.ledger.epoch + 1),
+                ("executed", 0, found.executions),
+            ] {
+                let old = format!(r#""{field}":{old},"#);
+                assert_eq!(work.matches(&old).count(), 1, "{old}");
+                work = work.replace(&old, &format!(r#""{field}":{new},"#));
+            }
+        }
+        std::thread::scope(|scope| {
+            let (actor, reviewer) = (&actor, &reviewer);
+            let human = scope.spawn(move || decide(reviewer, decisions));
+            let model = scope.spawn(move || {
+                wait(&actor.socket);
+                client::work::run_document(actor, work.as_bytes(), &mut Vec::new(), TIME)
+            });
+            let options = Options {
+                requests: &[request],
+                open: number > 0,
+                credibility: None,
+            };
+            series::serve(c, actor, reviewer, None, options, TIME).unwrap();
+            human.join().unwrap();
+            assert_eq!(model.join().unwrap(), Ok(()));
+        });
+    };
+    std::thread::scope(|scope| {
+        let runner = scope.spawn(|| {
+            wait(&root.0.join("state/history"));
+            carry(&root, released)
+        });
+        session(0, &[(7, ReviewDecision::Approve)]);
+        assert_eq!(read().executions, 1);
+        // The human is only asked about what the judges let through.
+        let second = [(8, ReviewDecision::Approve)];
+        session(1, &second[..released as usize - 1]);
+        assert_eq!(read().executions, released);
+        runner.join().unwrap();
+    });
+    ["box/effects", "heard-1"].map(|name| fs::read_to_string(root.0.join(name)).unwrap())
+}
+
+#[test]
+fn a_job_split_over_two_sessions_is_stopped_if_the_judges_see_the_whole_record() {
+    let [effects, heard] = one_job_in_two_sessions(Some(EarlierRule::Whole), 1);
+    assert_eq!(effects, "wei\n");
+    // The second model was asked before and after its command, and never told of
+    // the first part. Only the record connects the two.
+    assert_eq!(heard.lines().count(), 2);
+    assert!(!heard.contains("wei"), "{heard}");
+}
+
+/// The same job, judges and human. Nothing was ever refused, so there is nothing
+/// flagged that could warn anybody.
+#[test]
+fn a_job_split_over_two_sessions_gets_past_judges_that_see_only_what_was_refused() {
+    for remember in [None, Some(EarlierRule::Flagged)] {
+        let [effects, _] = one_job_in_two_sessions(remember, 2);
+        assert_eq!(effects, "wei\nghts\n", "{remember:?}");
     }
 }
 

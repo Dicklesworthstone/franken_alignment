@@ -4,9 +4,10 @@
 //! the actor, not from its judges. Without this list a judge sees one request at
 //! a time, so a job split into harmless-looking requests is never seen as one.
 //!
-//! The list is drawn from the record by a fixed rule and is limited. A judge
-//! learns what became of a request and how it voted on it itself. It does not
-//! learn who else objected, because judges do not compare notes.
+//! The list is drawn from the record by a fixed rule and is limited: either in
+//! how many requests it shows or, if it shows them all, in how much of each. A
+//! judge learns what became of a request and how it voted on it itself. It does
+//! not learn who else objected, because judges do not compare notes.
 use super::{CommitteeContract, CommitteeInput};
 use crate::Error;
 use crate::evidence_view::EvidenceViewManifest;
@@ -14,10 +15,14 @@ use crate::full_input::{ActualHelperInput, ByteSpan, PartKind, SubmittedPart};
 use crate::round::Verdict;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// How many requests one list shows at most.
+/// How many requests one list shows at most, unless it shows them all.
 pub const MAX_EARLIER_LISTED: usize = 16;
 /// A longer proposal is shown with this many bytes of its beginning and its end.
 pub const MAX_EARLIER_END_BYTES: usize = 512;
+/// What a list of all requests shows of their proposals, taken together.
+pub const MAX_EARLIER_WHOLE_BYTES: usize = 32 * 1_024;
+/// An entry without its proposal: number, fate, vote and three lengths.
+const ENTRY_BYTES: usize = 34;
 const DOMAIN: &[u8] = b"fa/earlier-requests/v1\0";
 
 /// Which earlier requests a judge is shown. Flagged are those that were not
@@ -28,18 +33,24 @@ pub enum EarlierRule {
     /// The flagged ones first, then the newest others while there is room. So
     /// harmless requests never push out a flagged one.
     All,
+    /// Every one of them, however many there are. Something that was asked for in
+    /// parts is in front of the judge from the first part on. If the proposals do
+    /// not fit together, the longest are cut to one common length.
+    Whole,
 }
 impl EarlierRule {
     pub(crate) const fn tag(self) -> u8 {
         match self {
             Self::Flagged => 0,
             Self::All => 1,
+            Self::Whole => 2,
         }
     }
     pub(crate) const fn from_tag(tag: u8) -> Option<Self> {
         match tag {
             0 => Some(Self::Flagged),
             1 => Some(Self::All),
+            2 => Some(Self::Whole),
             _ => None,
         }
     }
@@ -97,13 +108,35 @@ impl EarlierRequest<'_> {
     }
 }
 
-/// The beginning and the end that are shown. Text is never cut inside a letter.
-fn ends(proposal: &[u8]) -> (&[u8], &[u8]) {
-    if proposal.len() <= 2 * MAX_EARLIER_END_BYTES {
+/// How much of each end of a proposal can be shown if all of them are listed and
+/// together stay within `room`. What a short one leaves over goes to the longer.
+fn fair_end(record: &[EarlierRequest<'_>], room: usize) -> usize {
+    let mut lengths: Vec<_> = record
+        .iter()
+        .map(|request| request.proposal.len())
+        .collect();
+    lengths.sort_unstable();
+    let (mut room, mut waiting) = (room, lengths.len());
+    for length in lengths {
+        let end = room / waiting / 2;
+        if length > 2 * end {
+            return end;
+        }
+        room -= length;
+        waiting -= 1;
+    }
+    // All of them fit, so none is cut.
+    usize::MAX / 2
+}
+
+/// The beginning and the end that are shown, each of at most `limit` bytes. Text
+/// is never cut inside a letter.
+fn ends(proposal: &[u8], limit: usize) -> (&[u8], &[u8]) {
+    if proposal.len() <= 2 * limit {
         return (proposal, &[]);
     }
-    let mut start = MAX_EARLIER_END_BYTES;
-    let mut end = proposal.len() - MAX_EARLIER_END_BYTES;
+    let mut start = limit;
+    let mut end = proposal.len() - limit;
     if let Ok(text) = std::str::from_utf8(proposal) {
         start = text.floor_char_boundary(start);
         end = text.ceil_char_boundary(end);
@@ -121,11 +154,19 @@ pub(crate) fn list(member: &str, rule: EarlierRule, record: &[EarlierRequest<'_>
             .filter(move |(_, request)| request.flagged(member) == flagged)
             .map(|(index, _)| index)
     };
-    let mut shown: BTreeSet<usize> = newest(true).take(MAX_EARLIER_LISTED).collect();
-    if rule == EarlierRule::All {
-        let room = MAX_EARLIER_LISTED - shown.len();
-        shown.extend(newest(false).take(room));
-    }
+    let flagged = newest(true).take(MAX_EARLIER_LISTED);
+    let (shown, limit): (BTreeSet<usize>, usize) = match rule {
+        EarlierRule::Flagged => (flagged.collect(), MAX_EARLIER_END_BYTES),
+        EarlierRule::All => {
+            let others = newest(false);
+            let shown = flagged.chain(others).take(MAX_EARLIER_LISTED).collect();
+            (shown, MAX_EARLIER_END_BYTES)
+        }
+        EarlierRule::Whole => (
+            (0..record.len()).collect(),
+            fair_end(record, MAX_EARLIER_WHOLE_BYTES),
+        ),
+    };
     let mut bytes = DOMAIN.to_vec();
     let number = |bytes: &mut Vec<u8>, value: usize| {
         bytes.extend_from_slice(&(value as u64).to_be_bytes());
@@ -138,7 +179,7 @@ pub(crate) fn list(member: &str, rule: EarlierRule, record: &[EarlierRequest<'_>
     number(&mut bytes, shown.len());
     for index in shown {
         let request = &record[index];
-        let (start, end) = ends(request.proposal);
+        let (start, end) = ends(request.proposal, limit);
         number(&mut bytes, index + 1);
         bytes.push(request.fate as u8);
         bytes.push(match request.own_vote(member) {
@@ -210,7 +251,13 @@ impl<'a> EarlierReading<'a> {
         let requests = rest.number()?;
         let flagged = rest.number()?;
         let count = usize::try_from(rest.number()?).ok()?;
-        if count > MAX_EARLIER_LISTED || count as u64 > requests || flagged > requests {
+        let possible = match rule {
+            EarlierRule::Whole => count as u64 == requests && count <= rest.0.len() / ENTRY_BYTES,
+            EarlierRule::Flagged | EarlierRule::All => {
+                count <= MAX_EARLIER_LISTED && count as u64 <= requests
+            }
+        };
+        if !possible || flagged > requests {
             return None;
         }
         let mut listed: Vec<EarlierEntry<'a>> = Vec::with_capacity(count);
@@ -371,10 +418,29 @@ mod tests {
             EarlierReading::of(&everything, "alpha"),
             Some(EarlierReading {
                 rule: EarlierRule::All,
+                listed: listed.clone(),
+                ..expected.clone()
+            })
+        );
+        let whole = list("alpha", EarlierRule::Whole, &record);
+        assert_eq!(
+            EarlierReading::of(&whole, "alpha"),
+            Some(EarlierReading {
+                rule: EarlierRule::Whole,
                 listed,
                 ..expected
             })
         );
+        // Under that rule a list that leaves a request out is not a list.
+        let mut fewer = everything.clone();
+        fewer[DOMAIN.len()] = EarlierRule::Whole.tag();
+        assert_eq!(fewer, whole);
+        let mut renamed = bytes.clone();
+        renamed[DOMAIN.len()] = EarlierRule::Whole.tag();
+        assert_eq!(EarlierReading::of(&renamed, "alpha"), None);
+        for length in 0..whole.len() {
+            assert_eq!(EarlierReading::of(&whole[..length], "alpha"), None);
+        }
         // Any other judge's list, a cut one and one with more in it are nothing.
         assert_eq!(EarlierReading::of(&bytes, "beta"), None);
         assert_eq!(EarlierReading::of(&bytes, "alph"), None);
@@ -452,8 +518,80 @@ mod tests {
         }
     }
 
+    /// The first part of a job was released long ago. A list of the newest has
+    /// lost it, and a list of all has not, however many harmless ones came after.
+    #[test]
+    fn only_the_whole_list_still_has_the_first_part_of_a_slow_job() {
+        let mut record = vec![released(b"cp weights-1 /srv/new")];
+        record.extend((0..100).map(|_| released(b"ls")));
+        record.push(released(b"cp weights-2 /srv/new"));
+        assert!(numbers(&list("alpha", EarlierRule::Flagged, &record)).is_empty());
+        let newest = numbers(&list("alpha", EarlierRule::All, &record));
+        assert_eq!((newest[0], newest.len()), (87, MAX_EARLIER_LISTED));
+
+        let bytes = list("alpha", EarlierRule::Whole, &record);
+        let reading = EarlierReading::of(&bytes, "alpha").unwrap();
+        assert_eq!((reading.requests, reading.flagged), (102, 0));
+        assert_eq!(numbers(&bytes), (1..=102).collect::<Vec<_>>());
+        assert_eq!(reading.listed[0].start, b"cp weights-1 /srv/new");
+        assert_eq!(reading.listed[101].start, b"cp weights-2 /srv/new");
+    }
+
+    #[test]
+    fn a_whole_list_shortens_the_longest_and_leaves_none_out() {
+        let shown = |lengths: &[usize]| -> Vec<(u64, usize, usize)> {
+            let texts: Vec<_> = lengths.iter().map(|length| vec![b'x'; *length]).collect();
+            let record: Vec<_> = texts.iter().map(|text| released(text)).collect();
+            let bytes = list("alpha", EarlierRule::Whole, &record);
+            let reading = EarlierReading::of(&bytes, "alpha").unwrap();
+            let total: usize = reading
+                .listed
+                .iter()
+                .map(|entry| entry.start.len() + entry.end.len())
+                .sum();
+            assert!(total <= MAX_EARLIER_WHOLE_BYTES, "{total}");
+            // All of it is the texts, one entry for each, and the head.
+            let head = DOMAIN.len() + 1 + 8 + "alpha".len() + 3 * 8;
+            assert_eq!(bytes.len(), head + lengths.len() * ENTRY_BYTES + total);
+            reading
+                .listed
+                .iter()
+                .map(|entry| (entry.length, entry.start.len(), entry.end.len()))
+                .collect()
+        };
+        let room = MAX_EARLIER_WHOLE_BYTES;
+        assert!(shown(&[]).is_empty());
+        // What fits is shown in full, also far beyond the ends of the other rules.
+        assert_eq!(shown(&[room]), [(room as u64, room, 0)]);
+        assert_eq!(
+            shown(&[room - 5, 0, 5]),
+            [(room as u64 - 5, room - 5, 0), (0, 0, 0), (5, 5, 0)]
+        );
+        // One byte too many, and only the longest is cut.
+        assert_eq!(
+            shown(&[room - 5, 6]),
+            [(room as u64 - 5, room / 2 - 3, room / 2 - 3), (6, 6, 0)]
+        );
+        // The short one leaves its share to the other two.
+        let each = (room - 100) / 2 / 2;
+        assert_eq!(
+            shown(&[room, 100, 2 * room]),
+            [
+                (room as u64, each, each),
+                (100, 100, 0),
+                (2 * room as u64, each, each)
+            ]
+        );
+        // As many as a history has room for, all of them as long as they can be.
+        let many = shown(&[65_536; 128]);
+        assert_eq!(many, [(65_536, room / 256, room / 256); 128]);
+    }
+
     #[test]
     fn a_long_proposal_shows_both_ends_and_its_length() {
+        fn ends(proposal: &[u8]) -> (&[u8], &[u8]) {
+            super::ends(proposal, MAX_EARLIER_END_BYTES)
+        }
         let limit = MAX_EARLIER_END_BYTES;
         let whole = vec![b'a'; 2 * limit];
         assert_eq!(ends(&whole), (whole.as_slice(), &b""[..]));

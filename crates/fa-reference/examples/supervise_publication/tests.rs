@@ -460,6 +460,7 @@ fn only_a_command_that_knows_what_the_judges_remember_accepts_such_a_configurati
     for (rule, expected) in [
         ("\"flagged\"", EarlierRule::Flagged),
         ("\"all\"", EarlierRule::All),
+        ("\"whole\"", EarlierRule::Whole),
     ] {
         let config = able(&asks(rule)).unwrap();
         assert_eq!(config.judges_remember, Some(expected));

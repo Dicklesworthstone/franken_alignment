@@ -270,6 +270,8 @@ fn a_request_taken_back_without_a_cause_is_not_held_against_the_next_one() {
         (EarlierRule::Flagged, true),
         (EarlierRule::Flagged, false),
         (EarlierRule::All, false),
+        (EarlierRule::Whole, false),
+        (EarlierRule::Whole, true),
     ] {
         let root = Directory::new();
         let (mut host, _reviewer) = create(&root);
@@ -323,7 +325,9 @@ fn a_request_taken_back_without_a_cause_is_not_held_against_the_next_one() {
         };
         let listed = match (rule, refused) {
             (_, true) => vec![entry(EarlierFate::NotReleased, Some(Verdict::Deny))],
-            (EarlierRule::All, _) => vec![entry(EarlierFate::Withdrawn, None)],
+            (EarlierRule::All | EarlierRule::Whole, _) => {
+                vec![entry(EarlierFate::Withdrawn, None)]
+            }
             (EarlierRule::Flagged, _) => Vec::new(),
         };
         let expected = EarlierReading {
