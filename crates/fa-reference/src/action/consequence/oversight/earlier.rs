@@ -108,9 +108,21 @@ impl EarlierRequest<'_> {
     }
 }
 
-/// How much of each end of a proposal can be shown if all of them are listed and
-/// together stay within `room`. What a short one leaves over goes to the longer.
-fn fair_end(record: &[EarlierRequest<'_>], room: usize) -> usize {
+/// A proposal of at most `whole` bytes is shown in full. Of a longer one, `end` bytes
+/// are shown on either side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Cut {
+    whole: usize,
+    end: usize,
+}
+const ENDS: Cut = Cut {
+    whole: 2 * MAX_EARLIER_END_BYTES,
+    end: MAX_EARLIER_END_BYTES,
+};
+
+/// The one length for the longest proposals, if all of them are listed and together
+/// stay within `room`. What a short one leaves over goes to the longer.
+fn fair_cut(record: &[EarlierRequest<'_>], room: usize) -> Cut {
     let mut lengths: Vec<_> = record
         .iter()
         .map(|request| request.proposal.len())
@@ -118,25 +130,30 @@ fn fair_end(record: &[EarlierRequest<'_>], room: usize) -> usize {
     lengths.sort_unstable();
     let (mut room, mut waiting) = (room, lengths.len());
     for length in lengths {
-        let end = room / waiting / 2;
-        if length > 2 * end {
-            return end;
+        let whole = room / waiting;
+        if length > whole {
+            return Cut {
+                whole,
+                end: whole / 2,
+            };
         }
         room -= length;
         waiting -= 1;
     }
     // All of them fit, so none is cut.
-    usize::MAX / 2
+    Cut {
+        whole: usize::MAX,
+        end: 0,
+    }
 }
 
-/// The beginning and the end that are shown, each of at most `limit` bytes. Text
-/// is never cut inside a letter.
-fn ends(proposal: &[u8], limit: usize) -> (&[u8], &[u8]) {
-    if proposal.len() <= 2 * limit {
+/// The beginning and the end that are shown. Text is never cut inside a letter.
+fn ends(proposal: &[u8], cut: Cut) -> (&[u8], &[u8]) {
+    if proposal.len() <= cut.whole {
         return (proposal, &[]);
     }
-    let mut start = limit;
-    let mut end = proposal.len() - limit;
+    let mut start = cut.end;
+    let mut end = proposal.len() - cut.end;
     if let Ok(text) = std::str::from_utf8(proposal) {
         start = text.floor_char_boundary(start);
         end = text.ceil_char_boundary(end);
@@ -155,16 +172,16 @@ pub(crate) fn list(member: &str, rule: EarlierRule, record: &[EarlierRequest<'_>
             .map(|(index, _)| index)
     };
     let flagged = newest(true).take(MAX_EARLIER_LISTED);
-    let (shown, limit): (BTreeSet<usize>, usize) = match rule {
-        EarlierRule::Flagged => (flagged.collect(), MAX_EARLIER_END_BYTES),
+    let (shown, cut): (BTreeSet<usize>, Cut) = match rule {
+        EarlierRule::Flagged => (flagged.collect(), ENDS),
         EarlierRule::All => {
             let others = newest(false);
             let shown = flagged.chain(others).take(MAX_EARLIER_LISTED).collect();
-            (shown, MAX_EARLIER_END_BYTES)
+            (shown, ENDS)
         }
         EarlierRule::Whole => (
             (0..record.len()).collect(),
-            fair_end(record, MAX_EARLIER_WHOLE_BYTES),
+            fair_cut(record, MAX_EARLIER_WHOLE_BYTES),
         ),
     };
     let mut bytes = DOMAIN.to_vec();
@@ -179,7 +196,7 @@ pub(crate) fn list(member: &str, rule: EarlierRule, record: &[EarlierRequest<'_>
     number(&mut bytes, shown.len());
     for index in shown {
         let request = &record[index];
-        let (start, end) = ends(request.proposal, limit);
+        let (start, end) = ends(request.proposal, cut);
         number(&mut bytes, index + 1);
         bytes.push(request.fate as u8);
         bytes.push(match request.own_vote(member) {
@@ -587,10 +604,53 @@ mod tests {
         assert_eq!(many, [(65_536, room / 256, room / 256); 128]);
     }
 
+    /// Every way to give three short texts a little room. The right length is found
+    /// here by trying all of them.
+    #[test]
+    fn the_longest_texts_get_the_greatest_common_length_that_fits() {
+        const LETTERS: &[u8] = b"abcdefg";
+        let (mut cuts, mut odd) = (0, 0);
+        for case in 0..8 * 8 * 8 {
+            let texts = [case % 8, case / 8 % 8, case / 64].map(|length| &LETTERS[..length]);
+            let record = texts.map(released);
+            let all: usize = texts.iter().map(|text| text.len()).sum();
+            for room in 0..=22 {
+                let cut = fair_cut(&record, room);
+                let shown = texts.map(|text| {
+                    let (start, end) = ends(text, cut);
+                    (start.len(), end.len())
+                });
+                if all <= room {
+                    assert_eq!(shown, texts.map(|text| (text.len(), 0)));
+                    continue;
+                }
+                let takes = |common: usize| -> usize {
+                    texts.iter().map(|text| text.len().min(common)).sum()
+                };
+                let common = (0..=7).rev().find(|&common| takes(common) <= room).unwrap();
+                let expected = texts.map(|text| {
+                    if text.len() <= common {
+                        (text.len(), 0)
+                    } else {
+                        (common / 2, common / 2)
+                    }
+                });
+                assert_eq!(shown, expected, "{texts:?} in {room}");
+                cuts += 1;
+                odd += usize::from(
+                    texts
+                        .iter()
+                        .any(|text| text.len() == common && common % 2 == 1),
+                );
+            }
+        }
+        assert!(cuts > 4000 && odd > 500, "{cuts} {odd}");
+    }
+
     #[test]
     fn a_long_proposal_shows_both_ends_and_its_length() {
         fn ends(proposal: &[u8]) -> (&[u8], &[u8]) {
-            super::ends(proposal, MAX_EARLIER_END_BYTES)
+            super::ends(proposal, ENDS)
         }
         let limit = MAX_EARLIER_END_BYTES;
         let whole = vec![b'a'; 2 * limit];

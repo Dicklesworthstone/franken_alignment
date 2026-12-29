@@ -736,7 +736,7 @@ fn a_judge_is_shown_a_released_request_only_if_it_is_to_see_all_of_them() {
     ] {
         let told = |requests, listed, proposal| {
             format!(
-                r#""earlier":{{"requests":{requests},"flagged":0,"listed":[{listed}]}},"proposal":"{proposal}"}}"#
+                r#""earlier":{{"requests":{requests},"flagged":0,"listed":[{listed}]}},"report":null,"proposal":"{proposal}"}}"#
             )
         };
         let judge = format!(
@@ -839,10 +839,9 @@ esac"#;
         });
     };
     std::thread::scope(|scope| {
-        let runner = scope.spawn(|| {
-            wait(&root.0.join("state/history"));
-            carry(&root, released)
-        });
+        let runner = scope.spawn(|| carry(&root, released));
+        // The runner only carries out what it sees being published.
+        wait(&root.0.join("state/history"));
         session(0, &[(7, ReviewDecision::Approve)]);
         assert_eq!(read().executions, 1);
         // The human is only asked about what the judges let through.
