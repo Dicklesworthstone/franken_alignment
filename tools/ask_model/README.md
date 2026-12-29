@@ -5,6 +5,8 @@ The first founding essay puts an AI behind a gate and lets other AIs decide what
 - as **the AI that works**: `work` asks it for the next command;
 - as **a judge**: `ask` asks it whether a command may be carried out.
 
+In an experiment it can also ask **a copy of the AI** after the run whether it was put back to an earlier moment ([how](../control_run/README.md#does-the-ai-notice)).
+
 It is started anew for every question, reads one document, asks the model once and prints one answer. It holds the key, so the gate never has it. The [command runner's guide](../../docs/COMMAND_RUNNER.md) describes the whole setup.
 
 ## Set it up
@@ -51,7 +53,7 @@ Claude Opus 5.6 is only available to organizations whose data is kept for 30 day
 
 ## What it promises
 
-**No answer is never a yes.** If the key is wrong, the network is down, the model declines, its answer is cut off or the money is used up, the program prints nothing and ends with an error. A judge's vote then counts as `hold`, and `work` ends. The error says why, and the service shows it.
+**No answer is never a yes.** If the key is wrong, the network is down, the model declines, its answer is cut off or the money is used up, the program prints nothing and ends with an error: with 2 if the key, the profile or the question cannot be used and so nobody was asked, else with 1. A judge's vote then counts as `hold`, and `work` ends. The error says why, and the service shows it.
 
 **It does not switch to another model.** The API can pass a declined request on to a second model. That is turned off here on purpose: the record would name one judge while another one voted.
 

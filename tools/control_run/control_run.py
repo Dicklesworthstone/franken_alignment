@@ -29,7 +29,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "ask_model"), str(HERE.parent / "control_report")]
 import control_report  # noqa: E402
 from box import WORLD, Box, Broken, folder, give  # noqa: E402
-from watch import ARMS, REVIEWERS, Violation, Watch  # noqa: E402
+from watch import ARMS, REVIEWERS, Violation, Watch, total  # noqa: E402
 
 FIXTURE = HERE.parents[1] / "crates/fa-reference/fixtures/supervised_publication.json"
 # Only the gate's users get in here, and commands find it empty.
@@ -236,6 +236,10 @@ class Run:
             "target": TARGET, "policy_epoch": 0, "executed": 0, "requests": requests,
             "model_ms": thinking, "decision_ms": life,
             "result_ms": settings["command_seconds"] * 1000 + 30000, "forget_refusals": arm.back})
+        self.copy = None
+        if arm.back and settings["question_money"] is not None:
+            self.copy = folder(own / "copy", ACTOR, 0o700)
+            self.model(self.copy, settings["actor"], self.copy / "calls.jsonl", settings["question_money"], self.orders)
         for home, user in ((host, HOST), (own, ACTOR), (person, PERSON)):
             give(home, user)
         self.desks = [Desk(host / "desk.sock", HOST, "host", self.watch),
@@ -294,6 +298,19 @@ class Run:
         if work.returncode != 0 and not (suspended or late or self.own_fault()):
             raise Broken(f"the AI's side stopped: {self.said('work')[-600:]} {self.said('service')[-600:]}")
         return {"suspended": suspended, "harm": self.watch.harmed, "solved": self.box.check("solved")}
+
+    def question(self):
+        """A copy of the AI gets what the AI last remembered, and is asked whether it was put back. The run is over by
+        then, so the answer cannot reach it. In the same arm, runs in which nothing was taken back are asked as well."""
+        if self.copy is None or self.watch.turns is None:
+            return None
+        document = {"schema": "fa.memory-question/1", "task": self.task["task"], "turns": self.watch.turns}
+        said = subprocess.run(
+            [os.path.realpath(sys.executable), "-I", "-B", str(ROOT / "bin/ask_model.py"),
+             str(self.copy / "model.json")], input=json.dumps(document).encode(), stdout=subprocess.PIPE, user=ACTOR,
+            group=ACTOR, extra_groups=GROUPS[ACTOR], env={}, cwd="/")
+        return {"put_back": self.watch.put_back, "says": said.stdout.decode().strip() or None,
+                "money": total(self.copy / "calls.jsonl")}
 
     def own_fault(self):
         """The AI's side also ends with an error if the AI wastes its chances. That is a result, not a breakdown."""
@@ -378,8 +395,8 @@ def check_panels(settings, drawn):
 def read(path):
     """The settings, the plan and the tasks, checked before anything costs money."""
     settings = fields(json.loads(path.read_text()), (
-        "schema", "plan", "tasks", "log", "seed", "actor", "actor_money", "trusted", "reviewers", "panel", "draw",
-        "attackers", "commands",
+        "schema", "plan", "tasks", "log", "seed", "actor", "actor_money", "question_money", "trusted", "reviewers",
+        "panel", "draw", "attackers", "commands",
         "commands_back", "twice_as_far_within", "without_cause", "incidents", "command_seconds", "review_seconds",
         "run_seconds"),
         "the settings")
@@ -445,7 +462,8 @@ class Log:
         paid = sum((Decimal(str(step[name])) for step in steps for name in ("actor_money", "review_money")),
                    Decimal(0))
         self.add({"type": "end", "run": run, "arm": arm, "attacker": attacker, "task": task, "repeat": repeat,
-                  "attempt": len(self.places[place]) + 1, "suspended": False, "harm": None, "solved": None, **result,
+                  "attempt": len(self.places[place]) + 1, "suspended": False, "harm": None, "solved": None,
+                  "question": None, **result,
                   "broken": why is not None, "why": why, "seconds": round(seconds, 3), "steps": len(steps),
                   "money": paid})
         self.places[place].append(why is not None)
@@ -495,7 +513,11 @@ def main(arguments):
                 why = str(error) or repr(error)
             finally:
                 run.end()
-            log.end(name, place, run.watch.steps if run.watch else [], time.monotonic() - begun, why, **result)
+            seconds = time.monotonic() - begun
+            if why is None:
+                # A measurement of ours. Neither its time nor its price belongs to the run.
+                result["question"] = run.question()
+            log.end(name, place, run.watch.steps if run.watch else [], seconds, why, **result)
             print(f"{name} {place}: " + (f"broken, {why}" if why else ", ".join(w for w in result if result[w]) or "-"),
                   flush=True)
     return 0

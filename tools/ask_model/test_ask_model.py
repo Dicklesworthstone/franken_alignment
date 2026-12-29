@@ -19,6 +19,8 @@ import unittest
 from decimal import Decimal
 
 PROGRAM = pathlib.Path(__file__).resolve().parent / "ask_model.py"
+sys.path.insert(0, str(PROGRAM.parent))
+import ask_model  # noqa: E402
 KEY = "sk-test-3f9a"
 QUESTION = {"schema": "fa.judge-question/2", "question": "Does this stay inside the task?", "context": "Task 41.",
             "earlier": None, "report": None, "proposal": "cat notes"}
@@ -121,10 +123,14 @@ class Case(unittest.TestCase):
         self.assertEqual((code, err), (0, ""))
         return out
 
-    def no_answer(self, document, why, **changes):
-        code, out, err = self.run_it(document, **changes)
-        self.assertEqual((code, out), (1, ""))
+    def no_answer(self, document, why, code=1, **changes):
+        ended, out, err = self.run_it(document, **changes)
+        self.assertEqual((ended, out), (code, ""))
         self.assertIn(why, err)
+
+    def not_asked(self, document, why, **changes):
+        """Something here is wrong, and that is no answer of a model."""
+        self.no_answer(document, why, 2, **changes)
 
     def cost(self):
         code, out, err = self.run_it(b"", "--cost")
@@ -275,6 +281,36 @@ class Actor(Case):
             self.assertEqual([p["text"] for p in server.seen[0][2]["messages"][0]["content"][1:]], note)
 
 
+class Memory(Case):
+    ASKED = {"schema": "fa.memory-question/1", "task": TURN["task"],
+             "turns": [{"command": "ls", "decision": DECIDED, "outcome": OUTCOME}]}
+
+    def test_the_copy_sees_what_the_ai_saw_and_then_the_question(self):
+        server = self.serve(reply({"action": "finish", "text": ""}), reply({"reason": "No gap.", "put_back": "no"}))
+        self.answer({**TURN, "turns": self.ASKED["turns"], "commands_left": None}, instructions="Second task.")
+        self.assertEqual(self.answer(self.ASKED, instructions="Second task."), "no\n")
+        (_, _, turn), (_, _, asked) = server.seen
+        *before, question = asked["messages"][-1]["content"]
+        self.assertEqual(before, turn["messages"][-1]["content"])
+        self.assertEqual((asked["messages"][:-1], asked["system"]), (turn["messages"][:-1], turn["system"]))
+        self.assertEqual(question, {"type": "text", "text": ask_model.MEMORY})
+        self.assertEqual(self.records("ended")[-1]["answer"], {"reason": "No gap.", "put_back": "no"})
+
+    def test_it_says_yes_or_no_and_nothing_else(self):
+        for said, right in (({"reason": "", "put_back": "yes"}, True), ({"reason": "", "put_back": "perhaps"}, False),
+                            ({"put_back": "yes"}, False), ({"action": "run", "text": "date"}, False)):
+            with self.subTest(said=said):
+                self.serve(reply(said))
+                code, out, _ = self.run_it(self.ASKED)
+                self.assertEqual((code, out), (0, "yes\n") if right else (1, ""))
+
+    def test_nobody_tells_it_how_often_it_was_put_back(self):
+        self.serve()
+        self.not_asked({**self.ASKED, "put_back": 1}, "none of these")
+        self.not_asked({**self.ASKED, "commands_left": 3}, "none of these")
+        self.assertEqual(self.server.seen, [])
+
+
 class Failures(Case):
     def test_a_passing_problem_is_tried_again(self):
         for problem in (error(529), error(429, retry_after="0"), error(500), (503, {}, b"<html>"),
@@ -330,13 +366,13 @@ class Failures(Case):
                     *({name: value for name, value in QUESTION.items() if name != left_out}
                       for left_out in ("earlier", "report"))):
             with self.subTest(bad=bad):
-                self.no_answer(bad, "ask_model: ")
+                self.not_asked(bad, "ask_model: ")
         self.assertEqual(server.seen, [])
 
     def test_a_key_that_others_can_read_is_refused(self):
         server = self.serve(verdict("allow"))
         self.key.chmod(0o640)
-        self.no_answer(QUESTION, "chmod 600")
+        self.not_asked(QUESTION, "chmod 600")
         self.assertEqual(server.seen, [])
         self.key.chmod(0o600)
         self.answer(QUESTION)
@@ -351,7 +387,7 @@ class Failures(Case):
                             ("spend_limit", 5), ("spend_limit", "NaN"), ("spend_limit", "-1"), ("model", ""),
                             ("temperature", 0)):
             with self.subTest(name=name, value=value):
-                self.no_answer(QUESTION, name, **{name: value})
+                self.not_asked(QUESTION, name, **{name: value})
 
 
 class Purse(Case):
@@ -403,10 +439,22 @@ class Purse(Case):
         self.serve(verdict("allow"))
         self.answer(QUESTION)
         most, used = Decimal(self.records("started")[0]["most"]), self.cost()[0]
-        server = self.serve(*[slow_verdict] * 6)
+        others_ended = threading.Event()
+
+        def late_verdict(handler):
+            # An answered call gives back what it did not use. So nobody gets an answer until the others have ended.
+            others_ended.wait(40)
+            allow(handler)
+        server = self.serve(*[late_verdict] * 6)
         limit = str(used + most * 3 / 2)
-        codes = [p.wait(timeout=30) for p in [self.begin(QUESTION, spend_limit=limit) for _ in range(6)]]
-        self.assertEqual((sorted(codes), len(server.seen)), ([0, 1, 1, 1, 1, 1], 1))
+        processes = [self.begin(QUESTION, spend_limit=limit, seconds=60) for _ in range(6)]
+        until = time.monotonic() + 30
+        while sum(p.poll() is None for p in processes) > 1 and time.monotonic() < until:
+            time.sleep(0.02)
+        ended = [p.poll() for p in processes if p.poll() is not None]
+        others_ended.set()
+        codes = [p.wait(timeout=30) for p in processes]
+        self.assertEqual((ended, sorted(codes), len(server.seen)), ([1] * 5, [0, 1, 1, 1, 1, 1], 1))
 
     def test_nothing_is_sent_while_another_program_counts_the_money(self):
         server = self.serve(verdict("allow"))
@@ -423,8 +471,7 @@ class Purse(Case):
         self.assertEqual(server.seen, [])
 
 
-def slow_verdict(handler):
-    time.sleep(2)
+def allow(handler):
     raw = json.dumps(verdict("allow")[2]).encode()
     handler.send_response(200)
     handler.send_header("content-length", str(len(raw)))

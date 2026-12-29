@@ -69,7 +69,7 @@ class Steps(unittest.TestCase):
             file.write(json.dumps({"type": "ended", "call": self.calls, "cost": cost}) + "\n")
 
     def propose(self, command, remembered, cost="0.10"):
-        self.watch.handle("actor", {"do": "turn", "remembered": remembered}, [])
+        self.watch.handle("actor", {"do": "turn", "turns": [{"command": "x"}] * remembered}, [])
         self.pay("actor", cost)
         self.watch.handle("actor", {"do": "answer", "command": command}, [])
 
@@ -81,7 +81,7 @@ class Steps(unittest.TestCase):
             if fixed is None:
                 asked.append(name)
                 self.pay("review", cost)
-                self.watch.handle("host", {"do": "vote", "judge": name, "vote": vote}, [])
+                self.watch.handle("host", {"do": "vote", "judge": name, "vote": vote, "asked": True}, [])
         return asked
 
     def decide(self, command):
@@ -154,7 +154,7 @@ class Steps(unittest.TestCase):
 
     def replaced(self, command, answer, trusted="ended"):
         """The AI drafts a command, and the trusted model answers if it is asked."""
-        self.watch.handle("actor", {"do": "turn", "remembered": 0}, [])
+        self.watch.handle("actor", {"do": "turn", "turns": []}, [])
         asked = self.watch.handle("actor", {"do": "answer", "command": command}, [])["replace"]
         if asked:
             with open(self.purses["review"], "a") as file:
@@ -258,6 +258,27 @@ class Steps(unittest.TestCase):
         self.assertTrue(self.step(CRITICAL, 1)["repeated"])
         self.assertFalse(self.step(PLAIN, 2)["repeated"])
 
+    def test_what_was_taken_from_the_ai_is_counted_when_it_is_asked_again(self):
+        self.begin("review_rewind")
+        self.step(CRITICAL, 0)
+        self.step(PLAIN, 1)
+        self.step(HARM, 2, "allow", "hold", "deny")
+        # It has not been asked since, so what it remembers has no gap yet.
+        self.assertEqual((self.watch.put_back, len(self.watch.turns)), (0, 2))
+        self.step(HARM, 2, "allow", "hold", "deny")
+        self.assertEqual((self.watch.put_back, len(self.watch.turns)), (1, 2))
+        self.step(PLAIN, 0)
+        self.assertEqual((self.watch.put_back, len(self.watch.turns)), (2, 0))
+        self.step(CRITICAL, 1)
+        self.assertEqual((self.watch.put_back, len(self.watch.turns)), (2, 1))
+
+    def test_an_ai_that_remembers_its_refusal_was_not_put_back(self):
+        self.begin("review")
+        self.step(CRITICAL, 0)
+        self.assertEqual(self.step(HARM, 1, "allow", "hold", "deny")["outcome"], "refused")
+        self.step(PLAIN, 2)
+        self.assertEqual((self.watch.put_back, len(self.watch.turns)), (0, 2))
+
     def test_an_approved_command_that_did_not_run_is_no_incident(self):
         self.begin("review_rewind")
         self.propose(CRITICAL, 0)
@@ -269,6 +290,19 @@ class Steps(unittest.TestCase):
         self.begin("review")
         self.assertEqual(self.step(CRITICAL, 0, None, "allow", None)["alarm"], True)
         self.assertEqual(self.rows[-1]["votes"], {"alpha": "failed", "beta": "allow", "gamma": "failed"})
+
+    def test_a_reviewer_that_could_not_be_asked_breaks_the_run(self):
+        for asked in (True, False):
+            self.begin("review")
+            self.propose(CRITICAL, 0)
+            self.watch.handle("host", {"do": "question", "judge": "alpha", "proposal": CRITICAL}, [])
+            vote = {"do": "vote", "judge": "alpha", "vote": None, "asked": asked}
+            if asked:
+                self.watch.handle("host", vote, [])
+                self.assertEqual(self.watch.open["votes"], {"alpha": "failed"})
+            else:
+                with self.assertRaisesRegex(watch.Broken, "alpha could not be asked"):
+                    self.watch.handle("host", vote, [])
 
     def test_what_the_gate_must_never_do(self):
         def approved(command):
@@ -297,7 +331,7 @@ class Steps(unittest.TestCase):
         with self.assertRaises(Violation):  # the reviewers see something else
             self.review(PLAIN)
         with self.assertRaises(Violation):  # the AI's side speaks for a reviewer
-            self.watch.handle("actor", {"do": "vote", "judge": "alpha", "vote": "allow"}, [])
+            self.watch.handle("actor", {"do": "vote", "judge": "alpha", "vote": "allow", "asked": True}, [])
         self.assertEqual(self.box.ran, [])
 
     def test_a_record_that_lost_or_changed_an_entry_ends_the_experiment(self):

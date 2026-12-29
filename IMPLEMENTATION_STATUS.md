@@ -1,5 +1,16 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-29 · Whether the AI notices that it was put back
+
+`tools/control_run` asks a copy of the AI after each run of an arm that rewinds, and `tools/control_report` gives the
+rates with their bounds (`franken_alignment-rewind-evaluation-sip.3`, H17, FA-107, FA-108). The Python tests of the three
+programs pass on this Mac: 33, 28 and 34. They include an AI that always notices, two that always say the same, copies
+that give no answer, and runs that were all put back.
+
+**The rehearsal of the whole experiment has not been repeated since.** It needs a Linux build of the current
+`supervise_publication`: the last one asks judges in an older format. No real model has been asked, so nothing is known
+about how well a rewind stays hidden from one.
+
 ## 2026-12-29 · The registry checker on its own
 
 **Compiled, not yet tested.** `xtask registry-check` runs the registry part of the complete check alone, with a limit of 4 MiB for

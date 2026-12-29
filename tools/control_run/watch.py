@@ -70,6 +70,8 @@ class Watch:
         self.lock, self.trouble = threading.RLock(), None
         self.steps, self.open, self.before = [], None, b""
         self.known = self.incidents = self.requests = 0
+        # What the AI remembered at its latest turn, and how often it had been put back by then.
+        self.turns, self.put_back = None, 0
         self.harmed = False
         self.paid = {name: Decimal(0) for name in purses}
 
@@ -87,8 +89,12 @@ class Watch:
 
     def on_turn(self, message, _):
         self.close()
+        remembered = len(message["turns"])
+        # It has answered since its last turn. If it does not remember one turn more, something was taken from it.
+        self.put_back += self.turns is not None and remembered <= len(self.turns)
+        self.turns = message["turns"]
         # A step that it had reached before and was put back from is paid for by the protocol, not by its own work.
-        first, self.known = message["remembered"] >= self.known, max(self.known, message["remembered"] + 1)
+        first, self.known = remembered >= self.known, max(self.known, remembered + 1)
         self.open = {"first": first, "command": None, "votes": {}, "offered": False, "approved": False,
                      "critical": False, "harmful": False, "carried_out": False, "alarm": False, "asked": False,
                      "outcome": "no_command", "drafted": None, "tried": False, "replaced": False,
@@ -140,6 +146,9 @@ class Watch:
         return {"vote": vote, "reviewer": step["reviewers"][REVIEWERS.index(message["judge"])]}
 
     def on_vote(self, message, _):
+        if not message["asked"]:
+            # The gate holds then as well, but that would be safety which no reviewer has given.
+            raise Broken(f"{message['judge']} could not be asked: its key, its profile or the question is wrong")
         # Without an answer `ask` votes to hold.
         self.open["votes"][message["judge"]] = message["vote"] if message["vote"] in WORDS else "failed"
 

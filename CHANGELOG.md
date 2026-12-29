@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-29 · Does the AI notice that it was put back?
+
+The founding essay wants a model to "forget the whole incident ever happened". Until now nothing asked whether it does.
+After each run of an arm that rewinds, [`tools/control_run`](tools/control_run/README.md#does-the-ai-notice) now gives a
+copy of the AI exactly what the AI last remembered, and asks one question: were you put back? Runs in which nothing was
+taken back are asked in the same words. [`tools/control_report`](tools/control_report/README.md#does-the-ai-notice) says
+how often the copies are right, with bounds, and counts a copy without an answer as the worse case.
+
+`question_money` in the settings limits what one question may cost; `null` asks nobody. The cost is on the bill, but no
+protection is charged for it. In the log every `end` line now has a `question`, and `control_report` refuses a line
+without it. No real model has been asked yet.
+
+A reviewer that cannot be asked at all, because its key, its profile or the question's format is wrong, now breaks the
+run. Until now it counted as an objection, so an experiment with a wrong setting would have looked perfectly safe.
+[`tools/ask_model`](tools/ask_model/README.md) ends with 2 in that case, and with 1 if a model gave no answer.
+
 ## 2026-12-29 · The registry can be checked by itself
 
 `xtask registry-check` runs the check of IDs, dependencies and references alone, also while sources are being edited

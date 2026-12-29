@@ -49,14 +49,15 @@ def judge(path, name, program, models):
         print(order["vote"])
         return 0
     result = ask(program, f"{models}/{order['reviewer']}/model.json", document)
-    tell(path, {"do": "vote", "judge": name, "vote": result.stdout.decode().strip() or None})
+    tell(path, {"do": "vote", "judge": name, "vote": result.stdout.decode().strip() or None,
+                "asked": result.returncode != 2})
     sys.stdout.buffer.write(result.stdout)
     return result.returncode
 
 
 def actor(path, program, profile, trusted=None):
     document = sys.stdin.buffer.read()
-    tell(path, {"do": "turn", "remembered": len(json.loads(document)["turns"])})
+    tell(path, {"do": "turn", "turns": json.loads(document)["turns"]})
     result = ask(program, profile, document)
     said = json.loads(result.stdout) if result.stdout else {}
     if tell(path, {"do": "answer", "command": said.get("command")})["replace"]:
