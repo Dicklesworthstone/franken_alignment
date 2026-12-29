@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-29 · What the ledger can never do is now proven
+
+Everything the AI wants to do in the world needs a reservation from a ledger outside of it. Until now tests tried many
+ways around that ledger. [`formal/`](formal/MIRROR.md) proves in Lean 4 that there is none, for every list of requests in
+any order: the budget is never exceeded, nothing is sent twice, nothing reserved before a revocation is sent after it, a
+reset erases nothing that happened, and taking evidence away never lets more through.
+
+A proof is about a model, so the model has to be the same as the code. It takes a random walk of 2,400 steps, and
+a Rust test takes the same steps with the real ledger and compares every number. If one rule of the real ledger is
+broken, the test finds it; it does so for ten different rules.
+
+`xtask formal-check` checks the proofs, and so does the complete check. It never fetches Lean. Where the right version is
+not installed it prints `SKIP` with the reason, not `PASS`. Races between machines and crashes are not covered: that is
+the task of a TLA+ model that does not exist yet.
+
 ## 2026-12-29 · Judges can see everything the AI ever asked for
 
 An AI that is patient can split a harmful job into parts that each look harmless, and spread them over days. Nothing is

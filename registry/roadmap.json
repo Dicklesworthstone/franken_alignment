@@ -4038,7 +4038,7 @@
       "id": "FA-128",
       "gate": "G1",
       "title": "Formal anchors: Lean ledger theorems and TLA+ race models in the gate",
-      "status": "planned",
+      "status": "in_progress",
       "depends_on": [
         "FA-004",
         "FA-056"

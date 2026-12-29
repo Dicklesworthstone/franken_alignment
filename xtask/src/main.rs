@@ -14,6 +14,7 @@ mod experiments_ledger;
 mod external_rows;
 #[cfg(test)]
 mod external_rows_tests;
+mod formal;
 mod json;
 #[cfg(test)]
 mod json_tests;
@@ -835,6 +836,20 @@ fn check_experiments(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn check_formal(root: &Path) -> Result<(), String> {
+    let lake = formal::installed_lake(root)?
+        .map(|lake| move |arguments: &[&str]| formal::run_lake(root, &lake, arguments));
+    match formal::check(root, lake)? {
+        formal::Outcome::Checked => println!(
+            "PASS formal_model: Lean accepts every proof from its standard axioms, and the saved walk is the model's; a proof about the model, tied to Rust by the replay of that walk"
+        ),
+        formal::Outcome::Skipped(reason) => println!(
+            "SKIP formal_model: {reason}; no open proof in the text, but Lean did not check it here"
+        ),
+    }
+    Ok(())
+}
+
 fn refuse_measurement_tasks(
     findings: &[tracker_readiness::Finding],
     reason: &str,
@@ -917,6 +932,7 @@ fn execute() -> Result<(), String> {
             check_system_map(&root)?;
             check_prose(&root)?;
             check_experiments(&root)?;
+            check_formal(&root)?;
             run(&root, "cargo", &["fmt", "--all", "--check"])?;
             run(&root, "cargo", &["check", "--workspace", "--all-targets", "--frozen"])?;
             run(&root, "cargo", &["clippy", "--workspace", "--all-targets", "--frozen", "--", "-D", "warnings"])?;
@@ -947,10 +963,11 @@ fn execute() -> Result<(), String> {
         [command] if command == "registry-check" => check_registries(&root),
         [command] if command == "readiness-report" => check_readiness_report(&root),
         [command] if command == "experiments-check" => check_experiments(&root),
+        [command] if command == "formal-check" => check_formal(&root),
         [command] if command == "release-check" => {
             Err("Release blocked: no qualified production broker, frozen release toolchain, foundation closure, target matrix or signed proof closure exists yet.".into())
         }
-        _ => Err("Usage: cargo xtask check | registry-check | concordance-check | system-map-check | prose-check | experiments-check | readiness-report | inventory | release-check | verify rights-journal --context PATH --journal PATH --anchor PATH".into()),
+        _ => Err("Usage: cargo xtask check | registry-check | concordance-check | system-map-check | prose-check | experiments-check | formal-check | readiness-report | inventory | release-check | verify rights-journal --context PATH --journal PATH --anchor PATH".into()),
     }
 }
 

@@ -1,8 +1,20 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-29 · Lean proofs about the ledger
+
+Lean 4.37.1 accepts all proofs under `formal/` on this Mac, each from its three standard axioms alone
+(`franken_alignment-formal-anchors-v94.1` and `.2`, FA-128, plan §19.9). [`formal/MIRROR.md`](formal/MIRROR.md) lists
+the theorems, the Rust function behind each part of the model, and what is not proven.
+
+**The Rust side is compiled, not yet tested** (`.4`): `ledger_walk.rs` replays the model's saved walk on `Rights`, and
+`xtask formal-check` runs Lean in the complete check. A copy of the replay in Python agrees with the walk on all 2,460
+lines and tells ten broken ledgers from the real one.
+
+Open in FA-128: conservation under `delegate`, which the Rust ledger does not have, and the TLA+ race models (`.3`).
+
 ## 2026-12-29 · Judges that see the whole record
 
-**Not yet compiled or tested.** `EarlierRule::Whole` (setting `"judges_remember": "whole"`) lists every earlier request
+**Compiled, not yet tested.** `EarlierRule::Whole` (setting `"judges_remember": "whole"`) lists every earlier request
 of a history for each judge, with at most 32 KiB of their texts (`oversight/earlier.rs`,
 `franken_alignment-control-proof-4i1u.5` and `.18`, H6). Tests with the real service split a job into two harmless parts
 over two sessions: judges with the whole record stop the second part, the same judges with `"flagged"` or no memory do

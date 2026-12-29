@@ -55,6 +55,8 @@ pub mod witness;
 
 include!("logical_core.rs");
 
+#[cfg(test)]
+mod ledger_walk;
 #[cfg(all(test, unix))]
 mod test_sockets;
 

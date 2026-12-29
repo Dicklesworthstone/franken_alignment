@@ -1,10 +1,6 @@
 name = "FrankenAlignment"
-defaultTargets = ["FrankenAlignment", "walk"]
+defaultTargets = ["FrankenAlignment"]
 
 [[lean_lib]]
 name = "FrankenAlignment"
 leanOptions = { autoImplicit = false }
-
-[[lean_exe]]
-name = "walk"
-root = "Walk"
