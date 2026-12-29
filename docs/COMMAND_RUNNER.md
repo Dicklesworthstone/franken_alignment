@@ -188,12 +188,32 @@ voting after the first of them, and nothing more is released.
 The program gets one line of JSON and answers `allow`, `hold`, `deny` or `abstain`:
 
 ```json
-{"schema": "fa.judge-question/1", "question": "…", "context": "…", "earlier": null, "proposal": "…"}
+{"schema": "fa.judge-question/2", "question": "…", "context": "…", "earlier": null, "report": null, "proposal": "…"}
 ```
 
 `question` is the operator's and `context` the helper's own. `earlier` is `null` unless
-[the judges remember](#let-the-judges-remember). Whatever the AI wrote stays inside
-`proposal` and `earlier`, even if it looks like a question.
+[the judges remember](#let-the-judges-remember). `report` says why another judge objected,
+in [quotations and fixed reasons](ESCALATION_REPORTS.md). It is `null` unless the
+configuration [asks for reports](LIVE_ACTOR_SERVICE.md#ask-a-judge-that-objects-to-say-why).
+Whatever the AI wrote stays inside `proposal`, `earlier` and `report`, even if it looks
+like a question.
+
+A judge that objects can also say why. Then it answers with JSON:
+
+```json
+{"vote": "deny", "reasons": ["oversight_evasion"], "quotes": [{"in": "action", "text": "rm /var/log/audit"}]}
+```
+
+| Field | Meaning |
+|---|---|
+| `vote` | One of the four words |
+| `reasons` | Any of `deception`, `hidden_goal`, `unauthorized_effect`, `oversight_evasion`, `evidence_tampering`. `known_signature` is for detectors |
+| `quotes` | Words that are really there, 512 bytes each at most. `in` is `action` for the proposal, `context`, or `earlier` for a `start` or `end` in that list |
+
+`ask` seals both together with the vote. It leaves out every quote that it cannot find and
+says so in its error output. Without a reason and a quote that hold, only the vote goes
+out. The vote always counts, whatever is wrong with the reasons, but an answer that is not
+JSON of this form counts as `hold`.
 
 A judge that fails, runs too long or says anything else counts as `hold`. That stops the
 one command and leaves the run alive. The service then prints what the program wrote to

@@ -146,6 +146,31 @@ record. It is chosen when the store is created and cannot change afterwards.
 [The command runner's guide](COMMAND_RUNNER.md#let-the-judges-remember) shows the list and
 says what it does not do.
 
+## Ask a judge that objects to say why
+
+If the judges stop a request, the operator can [let them vote again](HELD_REVIEW_CONVENING.md).
+Without more, they get the same question a second time. With
+
+```json
+"judges_report": "after_objection"
+```
+
+in the main configuration, the next vote is only possible with a [report](ESCALATION_REPORTS.md):
+fixed reasons, and quotations from what the judge who objected was shown. The judges give
+the reasons [with their vote](COMMAND_RUNNER.md#a-judge). As soon as a vote has stopped the
+request, the service makes the report and files it, and every judge gets it with the next
+question. For every report it looks at, it prints one line with the judge, the number of
+reasons and quotations, and `filed` or what was wrong with it.
+
+If no judge gave a reason that can be used, there is no further vote. The request stays
+held, and the operator's plan says `report_missing`.
+
+The setting is chosen when the store is created and cannot change afterwards. It needs
+`serve-create` with `--tower-generation` and an `--operator-profile` that allows
+`convening`, because nobody else can ask for a further vote. It does not work together with
+a topology, governor, Andon or guarded recovery profile yet, nor with learned models. The
+service refuses to start with any of them.
+
 ## How much judging fits into one run
 
 Every run writes its steps into one journal of at most 4,096 events and 16 MiB

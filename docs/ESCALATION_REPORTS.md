@@ -5,7 +5,8 @@ deems to be the troubling behavior or pattern detected and supply the hard evide
 helpers then judge that evidence. This page describes the report (plan §9.10, packet FA-106) and how a round of
 votes is bound to it.
 
-The code is `oversight/escalation.rs` for the report and `oversight/broker/reports.rs` for the round.
+The code is `oversight/escalation.rs` for the report, `oversight/escalation/objection.rs` for the reasons inside a
+vote and `oversight/broker/reports.rs` for the round.
 
 ## What a report contains
 
@@ -23,8 +24,8 @@ There is no field for free text. A helper that wants to convince the others has 
 
 ## When a report is refused
 
-`ReportRules` says which helpers may report, what each may propose and which patterns each may name. The operator
-sets it before the first review. A report is checked against the inputs that the judges were shown. The first rule
+`ReportRules` says which helpers may report, what each may propose, which patterns each may name and which reviews
+need a report. The operator sets it before the first review. A report is checked against the inputs that the judges were shown. The first rule
 that fails gives the answer, and its code never changes:
 
 | Code | Why |
@@ -52,7 +53,12 @@ evidence through a report that they are not allowed to see.
 
 ## How the votes are bound to it
 
-After `require_reports`, a review goes like this:
+There are two choices of when a report is due. With `EveryReview` no review begins without one. With
+`AfterObjection` the first review of an action needs none. If it does not let the action go on, every further
+review of that action does: a helper that objected has to show why before the same question is put to the vote
+again. Once there is a report about an action, no later review can leave it out.
+
+After `require_reports`, a review that needs a report goes like this:
 
 1. `record_inputs` records what the judges are shown.
 2. `file_report` checks a helper's report against it and keeps the report. The recorded inputs are withdrawn.
@@ -65,11 +71,49 @@ After `require_reports`, a review goes like this:
 Whoever replaces the report withdraws the inputs again. A round that has already begun can still end, but it can no
 longer approve the action. A new round is needed.
 
+## How a judge gives its reasons
+
+A judge seals its reasons together with its vote. When it commits, nobody can read either. So no judge can fit its
+reasons to what the others said, or add some once it has seen that it stands alone.
+
+No new message is needed for that. A vote is opened with up to 256 bytes that nobody could have guessed. A judge that
+objects puts its reasons, quotations and patterns behind 32 random ones (`Objection::opening`). There is room for all
+six reasons, 16 quotations and 4 patterns. Bytes that do not say anything like this are only random bytes, and the
+vote counts all the same.
+
+When the votes are open, the host reads the reasons (`Objection::read`) and makes the report from them. It fills in
+who voted, on which question and what this judge was shown from its own record, so a judge cannot get these wrong.
+`FileOversight::objections` lists the reports, the gravest vote first, and `file_objection` files the first one that
+the rules admit. The other judges get it with the next review.
+
+## What the durable host keeps
+
+`FileOversight::require_reports` chooses the rules for a whole history, before its first request. They cannot be
+changed later, and they are a part of the contract that a guarded store is opened with. `file_report` stores the
+whole report in the journal, before the round that is about it. A refused report is not stored, so a helper cannot
+fill the journal with them.
+
+Opening a store replays every report through the same checks. If someone alters a stored report after the judges
+were asked, the inputs recorded for them no longer fit it, and the store does not open. If a report is altered
+before anything was recorded about it, or the whole end of the history is replaced, only an anchor kept outside
+the store shows it. That is so for every kind of event.
+
+A plan for a further round gives `report_missing` as the reason why it cannot begin, so that no round is spent on
+it. Reports cannot be combined with learned releases: there the judges' input comes from the model's own recording,
+and nothing could add a report to it.
+
+## In the running service
+
+With `"judges_report": "after_objection"` in its configuration, the [service with an operator](LIVE_ACTOR_SERVICE.md#ask-a-judge-that-objects-to-say-why)
+files the report by itself, as soon as a review has stopped a request. [`ask`](COMMAND_RUNNER.md#a-judge) shows it to
+the program that judges and takes the reasons from the program's answer.
+
 ## What it does not do
 
 - A report that passes the check may still be wrong. That is for the judges to decide.
 - Nothing shows that the report really came from the helper it names. The process that runs the helpers is trusted
   with that, as it is with their votes.
 - It does not hold the action by itself. Without a review that approves it, an action does not happen anyway.
-- The durable service and its commands do not use reports yet. The helpers' protocol has no message for one.
+- Only the first report that can be used goes to the other judges, even if several judges gave reasons.
+- If the evidence has changed since the votes, the reasons are about something else and no report is made of them.
 - What the helpers learn from each other after the vote is another part of FA-106 and is not built.
