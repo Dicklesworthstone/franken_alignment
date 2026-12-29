@@ -20,7 +20,8 @@ cargo run --locked -p xtask -- formal-check  # both, and compares the walk with 
 ```
 
 It needs Lean 4.37.1 and no packages. The complete check of the project runs `formal-check` too. Where that version is
-not installed it prints `SKIP` with the reason, and never `PASS`.
+not installed it prints `SKIP` with the reason, and never `PASS`. The same command also checks the
+[race model](#races-crashes-and-lost-messages).
 
 After a change to the model, save its walk again as `crates/fa-reference/tests/fixtures/ledger_walk.txt`. If the Rust
 test then fails, one of the two is wrong. Find out which before changing either.
@@ -74,12 +75,48 @@ test then fails, one of the two is wrong. Find out which before changing either.
 [`Axioms.lean`](FrankenAlignment/Axioms.lean) lists the same theorems. The build fails if one of them is left open or
 rests on more than Lean's three standard axioms.
 
+## Races, crashes and lost messages
+
+The proofs above look at one ledger that does one thing after the other. Real machines crash halfway, messages get
+lost or arrive twice, and an order to stop everything reaches one machine at once and another never.
+[`tla/Authority.tla`](tla/Authority.tla) is a second model, in TLA+, of what can go wrong between them: domains with
+a journal, the endpoints that carry out what they send, and the operator who stops the fleet and wants to know what
+still happened.
+
+A program, TLC, goes through every order in which those things can happen. In each of them:
+
+| Property | In words |
+|---|---|
+| `Conserved` | What is available, held and spent adds up to the budget, also after a crash. |
+| `ExecutedOnce` | Nothing is carried out twice, however often its message arrives. |
+| `ExecutedIsCharged` | What was carried out is never given back, also if no answer ever came. |
+| `NoResurrection` | A reservation that was used or given back never comes to life again. |
+| `StoppedStaysStopped` | A domain that the operator is told has stopped sends nothing more. |
+| `NothingUnreported` | A report that is called complete leaves out nothing that was sent after the stop was ordered. |
+
+This is a search and not a proof. It covers small cases completely and says nothing about larger ones: one domain with
+three actions, a budget of two, two crashes and a rewind; one domain with two actions that crashes and is rewound
+while the stop is on its way; and two domains with one action each and a stop, one of which may crash.
+
+To show that the search would notice a fault, it is repeated with one rule left out, eleven times: a restart gives back
+what was sent, a message leaves before the journal has it, silence counts as "did not happen", and so on. Each time TLC
+must find the property that breaks. It must also find that the interesting cases occur at all.
+
+```
+export TLA2TOOLS_JAR=/path/to/tla2tools.jar      # https://github.com/tlaplus/tlaplus, 1.8.0 was used
+cargo run --locked -p xtask -- formal-check
+```
+
+This needs Java. Without `TLA2TOOLS_JAR` it prints `SKIP` with the reason. Unlike the Lean model, this one is tied to the
+Rust code only by having been read against it. The crash campaign and the fleet tests try the code itself.
+
 ## What is not proven
 
 - **The world outside.** The model takes the caller's word for what happened to a remote effect, for the clock, and for
   what a judge saw. It knows nothing of the operating system, the network or another machine.
-- **Crashes and two things at once.** One operation runs after the other, and each runs to its end. The journal and the
-  fleet have tests of their own; races between machines are the task of a TLA+ model that does not exist yet.
+- **Crashes and two things at once.** In Lean one operation runs after the other, and each runs to its end. The race model
+  covers the rest for small cases. It takes for granted that a written journal entry lasts, that an endpoint does not
+  forget what it did, and that all domains share one clock.
 - **That a permit cannot be forged.** Rust's private fields see to that. The model does not mention it, and no theorem
   relies on it.
 - **Delegation.** The plan asks for conservation under `delegate` too. The Rust ledger has no such operation, and a

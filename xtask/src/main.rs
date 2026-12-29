@@ -31,6 +31,7 @@ mod prose_consistency;
 mod prose_consistency_tests;
 #[cfg(test)]
 mod prose_input_tests;
+mod races;
 mod registry_checks;
 #[cfg(test)]
 mod registry_negative_tests;
@@ -846,6 +847,16 @@ fn check_formal(root: &Path) -> Result<(), String> {
         formal::Outcome::Skipped(reason) => println!(
             "SKIP formal_model: {reason}; no open proof in the text, but Lean did not check it here"
         ),
+    }
+    let tlc = races::installed_tlc(env::var_os(races::JAR).map(PathBuf::from))?
+        .map(|jar| move |run: &races::Run| races::run_tlc(root, &jar, run));
+    match races::check(root, tlc)? {
+        races::Outcome::Checked { version, states } => println!(
+            "PASS race_model: {version} finds no fault in the protocol and one in each broken copy of it, over {states} states; a check of the sizes in formal/tla, not a proof for larger ones"
+        ),
+        races::Outcome::Skipped(reason) => {
+            println!("SKIP race_model: {reason}; TLC did not check it here");
+        }
     }
     Ok(())
 }

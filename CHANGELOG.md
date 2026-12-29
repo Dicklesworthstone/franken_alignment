@@ -12,8 +12,13 @@ a Rust test takes the same steps with the real ledger and compares every number.
 broken, the test finds it; it does so for ten different rules.
 
 `xtask formal-check` checks the proofs, and so does the complete check. It never fetches Lean. Where the right version is
-not installed it prints `SKIP` with the reason, not `PASS`. Races between machines and crashes are not covered: that is
-the task of a TLA+ model that does not exist yet.
+not installed it prints `SKIP` with the reason, not `PASS`.
+
+A second model, in TLA+, covers what the proofs leave out: machines that crash halfway, messages that get lost or arrive
+twice, and an order to stop everything that reaches one machine and not another. TLC goes through every order of events
+in three small cases and finds none in which something is carried out twice, given back although it happened, or missing
+from a report that is called complete. With one rule of the protocol left out it finds the fault, for eleven different
+rules. This is a search of small cases, not a proof.
 
 ## 2026-12-29 · Judges can see everything the AI ever asked for
 

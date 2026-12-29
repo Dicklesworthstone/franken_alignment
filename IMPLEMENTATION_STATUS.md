@@ -1,5 +1,15 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-29 · A model of races, crashes and lost messages
+
+TLC 1.8.0 finds no fault in `formal/tla/Authority.tla` on this Mac, over all 280,204 states of three small cases, and
+finds the expected one in each of eleven copies with one rule left out
+(`franken_alignment-formal-anchors-v94.3`, FA-128, plan §19.9). [`formal/MIRROR.md`](formal/MIRROR.md) says what it
+covers and what it takes for granted. Nothing but reading ties this model to the Rust code.
+
+**The gate step is compiled, not yet tested**: `xtask formal-check` runs TLC where `TLA2TOOLS_JAR` names it, and says
+`SKIP` elsewhere (`xtask/src/races.rs`). The sixteen runs above were started by a script with the same configurations.
+
 ## 2026-12-29 · Lean proofs about the ledger
 
 Lean 4.37.1 accepts all proofs under `formal/` on this Mac, each from its three standard axioms alone
@@ -10,7 +20,7 @@ the theorems, the Rust function behind each part of the model, and what is not p
 `xtask formal-check` runs Lean in the complete check. A copy of the replay in Python agrees with the walk on all 2,460
 lines and tells ten broken ledgers from the real one.
 
-Open in FA-128: conservation under `delegate`, which the Rust ledger does not have, and the TLA+ race models (`.3`).
+Open in FA-128: conservation under `delegate`, which the Rust ledger does not have.
 
 ## 2026-12-29 · Judges that see the whole record
 
