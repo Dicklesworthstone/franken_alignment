@@ -108,6 +108,13 @@ impl Continuation {
                     if ticket.request() != self.request {
                         return Err("held-review handoff belongs to a different request".into());
                     }
+                    while super::still_silent(config) {
+                        deadline.check(time())?;
+                        if control.checkpoint(driver, reviewer, deadline, time)? {
+                            return Ok(false);
+                        }
+                        pause(config.timing.poll_ms);
+                    }
                     let now = time();
                     deadline.check(now)?;
                     let window = ReviewWindow {

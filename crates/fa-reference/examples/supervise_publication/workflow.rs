@@ -38,7 +38,9 @@ use fa_reference::action::consequence::oversight::ReviewWindow;
 use fa_reference::action::consequence::oversight::actor_wire::{
     ActorWire, Command, WireResponse, decode_command, encode_command,
 };
-use fa_reference::action::consequence::oversight::evidence_source::EvidenceIdentity;
+use fa_reference::action::consequence::oversight::evidence_source::{
+    EvidenceError, EvidenceIdentity,
+};
 use fa_reference::action::consequence::oversight::helper_workers::HelperLimits;
 use fa_reference::action::{ActionState, ElapsedTick};
 use socket::BoundSocket;
@@ -347,20 +349,33 @@ impl LiveControl<'_> {
 }
 
 /// How often the judges look at one request. Every further look needs a world that has
-/// changed since the last one, and it starts from nothing.
+/// changed or was out of sight since the last one, and it starts from nothing.
 const LOOKS: u32 = 4;
 
-/// Whether there is a picture of the world that is newer than the judged one. Evidence
-/// that is gone is not a newer picture.
-fn has_changed(config: &Config, judged: EvidenceIdentity) -> bool {
+/// Whether the program that writes the evidence has been silent for too long at this
+/// moment. Only this kind of loss can be waited for: somebody is expected to write again.
+/// Reads the file and nothing else, so a long wait leaves nothing in the history.
+fn still_silent(config: &mut Config) -> bool {
+    config.source.max_silence().is_some()
+        && matches!(config.source.read(), Err(EvidenceError::Silent))
+}
+
+/// Whether the last reading failed because the writer has been silent for too long.
+fn fell_silent(config: &Config) -> bool {
+    config.source.status().failure == Some(EvidenceError::Silent)
+}
+
+/// Whether the last reading found a newer picture of the world than the judged one, or
+/// none because its writer is silent. Evidence that is missing or wrong is neither.
+fn no_longer_holds(config: &Config, judged: EvidenceIdentity) -> bool {
     let present = config.source.current();
-    present.is_some_and(|present| present.identity() != judged)
+    present.is_some_and(|present| present.identity() != judged) || fell_silent(config)
 }
 
 /// After an error at a review that the judges had finished. True: the world has changed
-/// since they looked. The old review has been let go of, and they may look again. False:
-/// it changed at the very moment of the release, and the request has been cancelled.
-/// Any other error stays an error.
+/// or is out of sight since they looked. The old review has been let go of, and they may
+/// look again. False: that happened at the very moment of the release, and the request has
+/// been cancelled. Any other error stays an error.
 fn outdated(
     driver: &mut FileSupervisedDriver,
     config: &Config,
@@ -368,7 +383,7 @@ fn outdated(
     judged: EvidenceIdentity,
     error: String,
 ) -> Result<bool, String> {
-    if !has_changed(config, judged) {
+    if !no_longer_holds(config, judged) {
         return Err(error);
     }
     if driver.release_outdated_review(request).is_ok() {
@@ -452,33 +467,47 @@ where
     let mut looks = 0;
     'look: loop {
         looks += 1;
-        while looks > 1 && !driver.helpers_reaped() {
-            deadline.check(time())?;
-            if control.checkpoint(driver, reviewer, deadline, time)? {
-                return Ok(());
+        let mut waited = looks > 1;
+        let mut told = false;
+        let window = loop {
+            let now = time();
+            deadline.check(now)?;
+            let window = ReviewWindow {
+                commit_by: plus(now, config.timing.commit_ms)?,
+                reveal_by: plus(now, config.timing.reveal_ms)?,
+            };
+            let too_late = window.reveal_by >= deadline.logical;
+            if waited {
+                if too_late || looks > LOOKS {
+                    eprintln!(
+                        "Request {request}: no picture of the world lasted long enough to judge it, so it is cancelled"
+                    );
+                    return cancel_unspent(driver, request);
+                }
+                if control.checkpoint(driver, reviewer, deadline, time)? {
+                    return Ok(());
+                }
+                driver.reap_helpers();
+            } else if too_late {
+                return Err("insufficient original action lifetime for configured review".into());
             }
-            driver.reap_helpers();
-            pause(config.timing.poll_ms);
-        }
-        let now = time();
-        deadline.check(now)?;
-        let window = ReviewWindow {
-            commit_by: plus(now, config.timing.commit_ms)?,
-            reveal_by: plus(now, config.timing.reveal_ms)?,
-        };
-        let too_late = window.reveal_by >= deadline.logical;
-        if looks > 1 {
-            if too_late || looks > LOOKS {
+            let silent = still_silent(config);
+            if !silent && (looks == 1 || driver.helpers_reaped()) {
+                break window;
+            }
+            if silent && !told {
                 eprintln!(
-                    "Request {request}: the world kept changing while it was judged, so it is cancelled"
+                    "Request {request}: the program that writes the evidence is silent. Nothing is judged or sent until it writes again"
                 );
-                return cancel_unspent(driver, request);
+                told = true;
             }
+            waited = true;
+            pause(config.timing.poll_ms);
+        };
+        if looks > 1 {
             eprintln!(
-                "Request {request}: the world has changed since the judges looked, so they look again"
+                "Request {request}: the world has changed or was out of sight since the judges looked, so they look again"
             );
-        } else if too_late {
-            return Err("insufficient original action lifetime for configured review".into());
         }
         let input_revision = driver
             .supervisor()
@@ -504,9 +533,13 @@ where
         if control.checkpoint(driver, reviewer, deadline, time)? {
             return Ok(());
         }
-        let mut judged = driver
-            .start_file_process_review(&mut config.source, launch, &mut *time)
-            .map_err(debug)?;
+        let started = driver.start_file_process_review(&mut config.source, launch, &mut *time);
+        let mut judged = match started {
+            Ok(judged) => judged,
+            // The limit passed between the check above and this reading.
+            Err(_) if fell_silent(config) => continue 'look,
+            Err(error) => return Err(debug(error)),
+        };
         loop {
             deadline.check(time())?;
             if control.checkpoint(driver, reviewer, deadline, time)? {
@@ -548,7 +581,7 @@ where
                 FileDriverEvent::ReviewRejected {
                     error: fa_reference::Error::Stale,
                     ..
-                } if has_changed(config, judged) => continue 'look,
+                } if no_longer_holds(config, judged) => continue 'look,
                 FileDriverEvent::ReviewApplied { .. }
                 | FileDriverEvent::ReviewRejected { .. }
                 | FileDriverEvent::Stopped { .. } => {

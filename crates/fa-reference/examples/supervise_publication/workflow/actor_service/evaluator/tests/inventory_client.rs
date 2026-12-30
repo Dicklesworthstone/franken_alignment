@@ -500,7 +500,7 @@ fn original_stop_between_flushed_pages_ends_the_walk_without_claiming_absence() 
 }
 
 #[test]
-fn every_reconnect_reauthenticates_the_evaluator_and_spends_the_original_candidate() {
+fn every_reconnect_reauthenticates_the_evaluator_and_a_stranger_uses_up_no_attempt() {
     let mut fixture = Fixture::new();
     fixture.review(1);
     fixture.review(2);
@@ -519,7 +519,7 @@ fn every_reconnect_reauthenticates_the_evaluator_and_spends_the_original_candida
     );
     assert!(result.unwrap_err().contains("incomplete"));
     assert_eq!(rounds(&pages(&output)), vec![101]);
-    assert_eq!(service.candidates, 2);
+    assert_eq!((service.candidates, service.turned_away), (1, 1));
     assert_read_only(&fixture, &before, 2);
 }
 

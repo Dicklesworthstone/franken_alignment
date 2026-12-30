@@ -43,6 +43,9 @@ one that has already reserved its units: that request can only be cancelled.
 
 ## A producer that has died
 
+In the live service this makes a request [wait](WORLD_OBSERVER.md#when-the-observer-is-silent)
+until the producer is heard again. The rest of this section is about the library.
+
 (If you need a producer, [`observe`](WORLD_OBSERVER.md) is one: it runs a program of yours and gives the signs of life.)
 
 A file that nobody writes any more can be read for ever, and each reading renews the lease. So a

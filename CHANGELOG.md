@@ -4,7 +4,7 @@
 
 The judges of an AI's request also look at the world around it: what runs, what has changed. So far an operator wrote that
 picture down by hand, usually once, and the judges went on looking at it. Now a program of the operator can watch the world
-and keep the picture up to date. If the program dies, nothing goes out until it is back.
+and keep the picture up to date. If the program dies, nothing goes out until it is back, and then the judges look again.
 
 The world may also change while a request is being judged. That used to stop the AI's whole run. Now the judges look again
 and the person is asked again, because what they said was about the old world. After four looks the request is dropped.

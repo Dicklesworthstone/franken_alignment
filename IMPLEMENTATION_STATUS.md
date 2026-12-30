@@ -1,5 +1,16 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · The service waits for a silent observer
+
+**Written, not yet tested.** When the program that writes the evidence was silent for longer than `source.max_silence_ms`,
+nothing went out, but the whole run was over too. A stop is final, so a restart of the observer could cost the operator the
+history with all earlier refusals and incidents (`franken_alignment-control-proof-4i1u.34`,
+[guide](docs/WORLD_OBSERVER.md#when-the-observer-is-silent), FA-017).
+
+Now the service waits, writes nothing into the history meanwhile, and still hears a stop. Votes and approvals from before the
+silence are lost, and the judges look again. A request whose time runs out is cancelled. Evidence that is missing, damaged,
+older than before or about something else still ends the run. The service for a learned policy does not wait yet.
+
 ## 2026-12-30 · A changed world no longer ends the run
 
 **Written, not yet tested.** Evidence that changed while the judges voted cancelled the request. Evidence that changed after

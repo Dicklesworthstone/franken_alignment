@@ -653,6 +653,7 @@ fn a_service_that_expects_signs_of_life_sends_nothing_once_the_producer_is_dead(
             }
         };
         let (evidence_file, give_sign, client) = (file.clone(), sign.clone(), reviewer.clone());
+        let stop = reviewer.clone();
         let person = std::thread::spawn(move || {
             wait(&client.socket(7));
             let mut client = client
@@ -669,9 +670,13 @@ fn a_service_that_expects_signs_of_life_sends_nothing_once_the_producer_is_dead(
                         }
                         client.respond(ReviewDecision::Approve).unwrap();
                     }
-                    Ok(ReviewClientProgress::Complete) | Err(_) => return,
+                    Ok(ReviewClientProgress::Complete) | Err(_) => break,
                     Ok(_) => pause(1),
                 }
+            }
+            // The service now waits for a sign of life that never comes. It hears a stop.
+            if producer == Producer::DiesBeforeThePersonAnswers {
+                assert!(sequential::stop_client(&stop, 7).acknowledged());
             }
         });
         let store = c.store.clone();
@@ -710,11 +715,13 @@ fn a_service_that_expects_signs_of_life_sends_nothing_once_the_producer_is_dead(
         );
         if producer == Producer::Alive {
             result.unwrap();
-        } else if producer == Producer::DiesBeforeThePersonAnswers {
-            assert!(result.unwrap_err().contains("Stale"));
         }
         let disk = FileOversight::read_publication(&store, &bootstrap).unwrap();
         let alive = producer == Producer::Alive;
+        if producer == Producer::DiesBeforeThePersonAnswers {
+            // The person's stop, and not one that the service gave itself.
+            assert_eq!(disk.stop.unwrap().request().operation, 7);
+        }
         assert_eq!(disk.executions, u64::from(alive), "{producer:?}");
         assert_eq!(disk.control.ledger.reserved, 0, "{producer:?}");
         assert_eq!(

@@ -16,7 +16,7 @@ let it run as long as the service does.
 |---|---|
 | reports something new | gets the next version. The judges [look again](#when-the-world-changes-during-a-review) |
 | reports the same as before | stays, and is written once more as a sign of life. Running reviews go on |
-| fails, is too slow, or says something malformed | stays without a sign of life. After `max_silence_ms` the service trusts it no longer and sends nothing |
+| fails, is too slow, or says something malformed | stays without a sign of life. After `max_silence_ms` the service trusts it no longer and [waits](#when-the-observer-is-silent) |
 
 So a dead observer never looks like a quiet world.
 
@@ -28,12 +28,23 @@ approved is asked again, on a new connection. A "no" about the old version stays
 
 Judges look at one request at most four times. If the world has changed each time, or if the
 time left is too short for another review, the request is cancelled and the AI's next one
-gets its turn. Evidence that is missing or too old is something else: then the service stops
-the run, as before.
+gets its turn.
 
-This holds for the services that work with `CONFIG` and its judges. The service for a learned
-policy ([guide](LIVE_LEARNED_OPERATOR.md)) does not look again. There a change after the
-review still ends the run.
+## When the observer is silent
+
+If the evidence is older than `max_silence_ms`, nothing is judged, asked or sent. The service
+says so, writes nothing into its history, and waits. A stop still works. When the observer is
+heard again, the judges look, even if the evidence is the same as before: votes and approvals
+from before the silence are lost. A request whose time runs out meanwhile is cancelled.
+
+Only silence can be waited for. If the file is gone, damaged, older than before or about
+something else, the service stops the run, because then something is wrong that no sign of
+life repairs. Without `max_silence_ms` the service expects no signs of life and cannot notice
+that they are missing.
+
+Both sections hold for the services that work with `CONFIG` and its judges. The service for a
+learned policy ([guide](LIVE_LEARNED_OPERATOR.md)) neither looks again nor waits. There both
+events still end the run.
 
 ## Settings
 
@@ -130,7 +141,8 @@ $changed" '{schema: "fa.observation/1", complete: true, values: {"7": $state},
 - An observer that is alive and wrong is not found by this, and what happens and is undone
   between two looks is not seen.
 
-You can stop the observer and start it again at any time. It goes on with the same version.
+You can stop the observer and start it again at any time. It goes on with the same version,
+and the service waits for it if it takes longer than `max_silence_ms`.
 A second one for the same folder does not start.
 
 It prints `version N` when the evidence changed or can be seen again, and `nothing seen:`
