@@ -169,8 +169,8 @@ What to look out for:
 - The policy still decides first. If it refuses the text by itself, the command says so and nobody is
   asked.
 - The screen is that of the first request of a new history. The control sequence and the revision are
-  small, and nothing was stopped before. In the middle of a long operation an attentive person can
-  notice that.
+  small, nothing was stopped before, and with `judges_remember` the judges' list of earlier requests
+  is there and empty. In the middle of a long operation an attentive person can notice that.
 - One drill is one answer. It does not say how the same person will decide next time.
 
 ## Keep every time it happened
