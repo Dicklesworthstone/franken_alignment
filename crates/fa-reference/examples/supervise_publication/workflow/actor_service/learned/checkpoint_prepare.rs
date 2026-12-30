@@ -2,7 +2,7 @@
 //! This is a supervisor maintenance result, never a completed actor message.
 use super::{
     Config, Control, Deadline, Duration, ElapsedTick, FileOversight, FileSupervisedDriver,
-    GenerationGoal, GenerationOutcome, Instant, Loaded, anchors, campaigns, checked,
+    GenerationGoal, GenerationOutcome, Instant, Loaded, PeerProfile, anchors, campaigns, checked,
     checkpoint_on_generation::Selection, cleanup, debug, drive_generation, fields, identity, plus,
     prediction, qualification, recipe, stop_and_explain, topology,
 };
@@ -17,13 +17,18 @@ use fa_reference::action::consequence::delivery::persistent::{
 use fa_reference::action::consequence::oversight::learned_host::{
     HostedLearnedInspection, checkpoint::HostedLearnedRecoveryUsage,
 };
-use std::{collections::BTreeSet, io::Write, path::Path};
+use std::{
+    collections::BTreeSet,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
-const USAGE: &str = "create-learned-generated CONFIG LEARNED_RECIPE --prepare-stream-checkpoint CHECKPOINT_PROFILE --retain-history-anchor NEW_OUTPUT [--campaign-profile PATH] [--topology-profile CREATE_PROFILE]";
+const USAGE: &str = "create-learned-generated CONFIG LEARNED_RECIPE --prepare-stream-checkpoint CHECKPOINT_PROFILE --retain-history-anchor NEW_OUTPUT [--campaign-profile PATH] [--topology-profile CREATE_PROFILE] [--stop-profile PEER_PROFILE]";
 
 /// Own the complete grammar before any shared option stripper runs. There is no
-/// recovery, actor, reviewer or automatic reset selection in this mode.
-fn arguments(args: &[String]) -> Result<(), String> {
+/// recovery, actor, reviewer or automatic reset selection in this mode. A peer
+/// profile lets the person stop the work, and gives nobody anything to approve.
+fn arguments(args: &[String]) -> Result<(Vec<String>, Option<PathBuf>), String> {
     if args.len() < 7
         || args.first().map(String::as_str) != Some("create-learned-generated")
         || args.get(3).map(String::as_str) != Some("--prepare-stream-checkpoint")
@@ -34,23 +39,34 @@ fn arguments(args: &[String]) -> Result<(), String> {
         fields::path(&args[at])?;
     }
     let mut seen = BTreeSet::new();
+    let mut remaining = args[..5].to_vec();
+    let mut stop_profile = None;
     let mut at = 5;
     while at < args.len() {
         let flag = args[at].as_str();
         if !matches!(
             flag,
-            "--retain-history-anchor" | "--campaign-profile" | "--topology-profile"
+            "--retain-history-anchor"
+                | "--campaign-profile"
+                | "--topology-profile"
+                | "--stop-profile"
         ) || !seen.insert(flag)
         {
             return Err(USAGE.into());
         }
-        fields::path(args.get(at + 1).ok_or(USAGE)?)?;
+        let value = args.get(at + 1).ok_or(USAGE)?;
+        let path = fields::path(value)?;
+        if flag == "--stop-profile" {
+            stop_profile = Some(path);
+        } else {
+            remaining.extend([args[at].clone(), value.clone()]);
+        }
         at += 2;
     }
     if !seen.contains("--retain-history-anchor") {
         return Err(USAGE.into());
     }
-    Ok(())
+    Ok((remaining, stop_profile))
 }
 
 pub(super) fn command<F>(
@@ -66,8 +82,8 @@ where
     if credibility.is_some() {
         return Err("prompt checkpoint preparation cannot activate credibility".into());
     }
-    arguments(args)?;
-    let (args, campaign) = campaigns::take_option(args)?;
+    let (args, stop_profile) = arguments(args)?;
+    let (args, campaign) = campaigns::take_option(&args)?;
     let (args, topology_profile) = topology::take_option(&args)?;
     let (args, custody) = anchors::take_options(&args)?;
     let mut config = Config::read_learned_generation(Path::new(&args[1]))?;
@@ -84,6 +100,10 @@ where
         topology::Mode::Create,
     )?;
     check_selection(&config, &loaded, selected)?;
+    let peers = stop_profile.as_deref().map(PeerProfile::read).transpose()?;
+    if let Some(peers) = &peers {
+        peers.check_host(&config)?;
+    }
     let start = time();
     let lifetime = loaded.ttl_ms.min(config.timing.runtime_ms);
     let deadline = Deadline {
@@ -92,7 +112,7 @@ where
         wall: Duration::from_millis(lifetime),
     };
     deadline.check(start)?;
-    let mut control = Control::new(&config, loaded.request, None)?;
+    let mut control = Control::new(&config, loaded.request, peers.as_ref())?;
     let topology::Started {
         custody: (host, reviewer, observer, identity_observer),
         source,
@@ -175,11 +195,16 @@ where
             let error = match result {
                 Err(error) => error,
                 Ok(GenerationOutcome::Stopped) => {
-                    "prompt preparation interrupted by the original Stop".into()
+                    "prompt preparation was stopped; no checkpoint was captured".into()
                 }
                 Ok(_) => "prompt preparation ended without its selected checkpoint".into(),
             };
-            let error = stop_and_explain(&mut driver, loaded.request, &mut time, error);
+            // A person's Stop is recorded already, with the outcome its receipt names.
+            let error = if control.native_cleanup_started() {
+                error
+            } else {
+                stop_and_explain(&mut driver, loaded.request, &mut time, error)
+            };
             let error = anchors::retain(&loaded, &driver, Some(error))
                 .expect("incoming preparation failure is retained");
             let error = topology::retain(source_output.as_ref(), &driver, Some(error))

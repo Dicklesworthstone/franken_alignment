@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30 · Stop also works while a prompt is being prepared
+
+A model can read a long prompt ahead of time, so that later runs start from the saved state. A person can now stop that too. Until
+now it ran to its end or its time limit.
+
 ## 2026-12-30 · A stranger can no longer end a run
 
 Every try to connect to one of the AI's sockets used to count against the AI, even one by somebody else. A few of them could end a

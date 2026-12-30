@@ -1,5 +1,19 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · A person can stop the preparation of a saved prompt
+
+`--prepare-stream-checkpoint` lets a model read a long prompt once and saves the state it is then in. Nobody could stop that
+while it ran; only its time limit or ending the program did. It takes `--stop-profile` now, as the reset command does. The
+person uses the ordinary `stop-peer` command, and the program looks for a Stop before every step of the model. A stopped
+preparation saves no state to continue from, and keeps its history. This was one of the two tasks the last reading could not
+decide (`xbn.8.1`).
+
+Tests (`learned/tests/checkpoint_prepare/stop.rs`): a person connects at different moments between the opening of the socket and
+the end of the program, and the receipt always agrees with the stored history; an offered Stop that nobody uses changes nothing;
+a profile for another reviewer is refused before anything is created.
+
+The code compiles and passes Clippy with warnings denied on Linux. The tests have been submitted and have not run yet.
+
 ## 2026-12-30 · Strangers, a slow start and missing evidence no longer end a run
 
 Four more readers held 44 tasks that counted as finished against their acceptance conditions, at `48e318b0`: 25 are shown, 17 had

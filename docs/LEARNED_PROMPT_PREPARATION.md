@@ -31,7 +31,8 @@ supervise_publication create-learned-generated CONFIG LEARNED_RECIPE \
   --prepare-stream-checkpoint CHECKPOINT_PROFILE \
   --retain-history-anchor NEW_OUTPUT \
   [--campaign-profile CAMPAIGN_PROFILE] \
-  [--topology-profile CREATE_TOPOLOGY_PROFILE]
+  [--topology-profile CREATE_TOPOLOGY_PROFILE] \
+  [--stop-profile REVIEWER_JSON]
 ```
 
 The command is fresh creation only. `CONFIG` must explicitly declare
@@ -81,6 +82,21 @@ Admission resolves directory aliases before the checkpoint or reset operation.
 For example, offline capture can run while the selected next topology document
 is missing, provided that both archives have separate destinations.
 
+With `--stop-profile`, the person can stop the preparation while it runs:
+
+```text
+supervise_publication stop-peer REVIEWER_JSON REQUEST_ID
+```
+
+The file is the reviewer's ordinary profile, and `REQUEST_ID` is the request of
+the recipe. The socket opens before the owner is created, and the program looks
+for a Stop before every numerical step. The Stop is recorded with the space kept
+for it, the history goes to `NEW_OUTPUT`, and no checkpoint is captured. Without
+the option only the time limit, or ending the program, stops a long preparation.
+A person who connects after the capture gets no confirmation. Nothing has been
+released then, and the saved prompt needs its own command, with fresh checks,
+before anything continues from it.
+
 An optional campaign profile uses the existing
 [first-image campaign contract](LEARNED_CAMPAIGN_CREATION.md). Its full inventory
 is installed before prompt work. Later recovery must independently select that
@@ -100,7 +116,7 @@ source checkpoint output cannot supply this custody.
 ## Supported scope
 
 The complete grammar accepts only the checkpoint profile, new history output,
-and optional campaign and topology creation profiles. Recovery flags, an input
+and optional campaign, topology creation and Stop profiles. Recovery flags, an input
 history anchor, actor or reviewer service selection, live prechecks, Finish, simultaneous live
 checkpoint capture, duplicate flags and held-out activation are refused before
 creation.
@@ -115,7 +131,8 @@ their unchanged no-predictor contract, including when topology is selected.
 An existing store is never reopened or replaced by preparation, including after
 a previous preparation's report was lost.
 
-No actor/reviewer socket or helper process is started. The original native
+No actor or reviewer socket is opened, only the Stop socket if one was selected,
+and no helper process is started. The original native
 helper execution assets are loaded by the later live release command; they are
 not needed to prepare a prompt. The complete numerical and predictor contracts
 and all selected first-image guards are still admitted before creation.

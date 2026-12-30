@@ -28,6 +28,8 @@ mod guarded;
 mod identity_lifecycle;
 #[path = "checkpoint_prepare/identity.rs"]
 mod identity_tests;
+#[path = "checkpoint_prepare/stop.rs"]
+mod stop;
 
 struct Case {
     config: Config,
