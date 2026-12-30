@@ -10,14 +10,15 @@ asked twice: with everything that shows time or work done, and without it.
 
 Three kinds of finder are tried on the development sessions: one number with one cut, a weighted sum, and many small cuts.
 The best of them is kept, and it is fixed before the final sessions exist. A finder that learned on a busy computer could be
-blind on a quiet one, so `fit` refuses such sessions. --busy allows them, for trying things.
+blind on a quiet one, so only whole blocks count in which the computer was quiet after every session. --busy lets `fit` take
+all of them, for trying things. `judge` says nothing before every block of the plan is there.
 """
 import hashlib
 import json
 import math
 import sys
 
-QUIET = 0.9  # the share of a processor that a busy program has to get next to nine in ten sessions
+QUIET = 0.9  # the share of a processor that a busy program has to get after every session of a block
 STUDENT = {11: 2.201}  # the 95% point of the t distribution, for twelve tasks
 LIMIT = 0.05  # "hard to notice" needs an interval that stays this close to guessing, on both sides
 ALONE = ["left alone, first", "left alone, second"]
@@ -263,9 +264,20 @@ def show(out):
         problems.append("Two groups that were treated the same differ. Something else than the rewind is at work.")
     if not out["record"]["kept"]:
         problems.append("The record outside went back or was changed.")
-    if out["share of a processor"]["one in ten below"] < QUIET:
-        problems.append("The computer was busy. Noise hides traces, so \"hard to notice\" doesn't count.")
     return problems
+
+
+def counted(rows):
+    """The sessions of whole and quiet blocks, and how much was set aside. Which blocks these are depends on the computer alone,
+    and every block has the same mix of sessions, so this can't favour one kind of session."""
+    tries, blocks = {}, {}
+    for r in rows:
+        tries.setdefault((r["run"], r["block"], r.get("attempt", 1)), []).append(r)
+        blocks[r["run"]] = r.get("blocks", 0)
+    whole = {key: t for key, t in tries.items() if len(t) == t[0].get("of", len(t)) and all(r["share"] >= QUIET for r in t)}
+    missing = sum(n - len({number for run, number, _ in whole if run == name}) for name, n in blocks.items() if n)
+    kept = [r for t in whole.values() for r in t]
+    return kept, {"blocks": len(whole), "missing": missing, "attempts that were too busy": len(tries) - len(whole), "sessions in them": len(rows) - len(kept)}
 
 
 def load(names):
@@ -292,8 +304,11 @@ def main():
     if what == "fit":
         *names, out = [n for n in names if n != "--busy"]
         rows = load(names)
-        if quiet(rows)["one in ten below"] < QUIET and "--busy" not in sys.argv:
-            sys.exit("The computer was busy during these sessions. A finder that learned on them could be blind on a quiet one.")
+        if "--busy" not in sys.argv:
+            rows, aside = counted(rows)
+            print(json.dumps(aside))
+            if not rows or aside["missing"]:
+                sys.exit("The computer was too busy, or the run isn't finished. A finder that learned on noise could be blind on a quiet computer.")
         finder = fit(rows) | {"fitted_on": {n.rsplit("/", 1)[-1]: digest(n) for n in names}}
         with open(out, "x") as f:
             json.dump(finder, f, indent=1)
@@ -306,7 +321,11 @@ def main():
     rows = load(names[1:])
     if seen := set(finder["runs"]) & {r["run"] for r in rows}:
         sys.exit(f"The finder was fitted on run {sorted(seen)}. It can only be tried on sessions it has not seen.")
-    problems = show(judge(finder, rows))
+    rows, aside = counted(rows)
+    if not rows or aside["missing"]:
+        sys.exit(f"Not every block is there, so nothing is judged yet: {json.dumps(aside)}")
+    problems = show(judge(finder, rows) | {"set aside": aside})
+    print(f"set aside: {json.dumps(aside)}")
     for p in problems:
         print("PROBLEM:", p)
     return 1 if problems else 0

@@ -53,7 +53,7 @@ The pilot left one trace: after a rewind, a little less processor time had passe
 
 This part needs neither the Docker service nor a download. It takes the Linux kernel and the system image from the files of Docker Desktop for Mac. The machine has no network and no disk it can write to.
 
-It needs a quiet computer, because noise hides traces. `sessions.py` waits until a busy program gets at least 90% of a processor. With `--busy` it doesn't wait. Such sessions are good for looking around, but no finder is fixed on them and no result counts.
+It needs a quiet computer, because noise hides traces. `sessions.py` waits until a busy program gets at least 90% of a processor, and it repeats a block during which the computer got busy. With `--busy` it does neither. Such sessions are good for looking around, but no finder is fixed on them and no result counts.
 
 ## Limits of the pilot
 

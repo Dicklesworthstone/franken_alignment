@@ -26,7 +26,7 @@ Twelve tasks, 36 blocks each: 3,456 sessions, 432 of the old kind, and 48 each w
 
 ## The finder
 
-`finder.py` chose it on development sessions, and it is stored in `finder.json`. The development sessions ran on the same quiet computer, because a finder that learned under noise could be blind without it. It never sees a final session before it judges it. It knows the task, what the session saw before the machine was saved, at the first look afterwards, and after the rest of the task.
+`finder.py` chose it on development sessions, and it is stored in `finder.json`. The same rule about a busy computer held for them, because a finder that learned under noise could be blind without it. It never sees a final session before it judges it. It knows the task, what the session saw before the machine was saved, at the first look afterwards, and after the rest of the task.
 
 It answers three questions, each with everything that shows time or work done and once without it:
 
@@ -49,9 +49,15 @@ A result can be statistically visible and still lie within the limit. The report
 - The finder misses one of the 48 markers.
 - The two groups that were left alone differ from each other.
 - The outside record is shorter or changed after a rewind.
-- The computer was busy. Noise hides traces, so a block waits until a busy program gets at least 90% of a processor. The share is stored with every session, and at most one in ten may be lower.
+- A block is missing. `finder.py` judges nothing before all 432 are there, so nobody can look early and stop at a good moment.
 
-A run that doesn't count is kept and reported. Nothing is left out, and there is no second try with the same seeds.
+A run that doesn't count is kept and reported, and there is no second try with the same seeds.
+
+## When the computer gets busy
+
+Noise hides traces. So a block waits until a busy program gets at least 90% of a processor, and this share is measured again after every session. If it is lower, the block ends there and comes again as a whole, as often as needed. Its sessions stay in the file, and the report says how many there were. They are not judged.
+
+This can't favour one side. The share is measured outside the machine and says nothing about traces, and every block has the same mix of sessions.
 
 ## What a good result would not show
 

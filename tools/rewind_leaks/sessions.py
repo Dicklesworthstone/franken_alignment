@@ -17,12 +17,15 @@ without loading, or tries something forbidden and is put back.
 Everything outside the machine that must never go back is in OUT.jsonl.record. The file only grows, and it is compared byte
 by byte around each time the machine is put back.
 
-A block waits until the computer is quiet, because noise hides traces. --busy leaves that out, for trying things.
+A block waits until the computer is quiet, because noise hides traces. If it gets busy during a block, the block ends there
+and comes again. Its sessions stay in the file, but finder.py only counts whole blocks. --busy leaves all that out, for
+trying things.
 Needs QEMU, and Docker Desktop for Mac only as a file: its Linux kernel and system image. Its service need not run.
 Nothing is downloaded, the machine has no network, and the image is never written to. All files of the machine are in its
 memory. It reads from its system disk and has no disk it can write to.
 """
 import base64
+import itertools
 import json
 import os
 import random
@@ -171,6 +174,11 @@ def quiet(tries=8, pause=0.5, look=share):
     return True
 
 
+def wait():
+    while not quiet():
+        time.sleep(5)
+
+
 def number(value):
     try:
         return float(value)
@@ -223,11 +231,26 @@ def session(m, record, rng, group, second, number):
     return r
 
 
+def until_whole(sessions, wait, look=share, busy=False):
+    """Runs one block until the computer was quiet after each of its sessions. `sessions` starts the block anew each time."""
+    for attempt in itertools.count(1):
+        if not busy:
+            wait()
+        for r in sessions():
+            r = dict(attempt=attempt, share=look()) | r
+            yield r
+            if not busy and r["share"] < QUIET:
+                break
+        else:
+            return
+
+
 def main():
     name, seed, out = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3])
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))  # so that the machine ends and its folder goes
     busy = sys.argv[4:] == ["--busy"]
     blocks, rng, done = plan(name, seed), random.Random(f"run {name} {seed}"), 0
+    attempts = 0
     record = Record(out.with_name(out.name + ".record"))
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="fa-leaks-") as tmp, open(out, "x") as f:  # socket names are limited to 104 characters
         t0 = time.time()
@@ -237,14 +260,16 @@ def main():
             m.command("savevm boot")
             print(f"booted in {time.time() - t0:.1f} s; {len(blocks)} blocks, {sum(len(g) for _, g in blocks)} sessions", flush=True)
             for number, (task, groups) in enumerate(blocks):
-                while not busy and not quiet():
-                    time.sleep(5)
-                for r in block(m, record, rng, number, task, groups):
-                    f.write(json.dumps(dict(plan=name, run=f"{name} {seed}", share=share()) | r) + "\n")
+                def again(number=number, task=task, groups=groups):
+                    m.command("stop")  # a block that ended early left the machine running
+                    return block(m, record, rng, number, task, groups)
+
+                for r in until_whole(again, wait, busy=busy):
+                    f.write(json.dumps(dict(plan=name, run=f"{name} {seed}", blocks=len(blocks), of=len(groups)) | r) + "\n")
                     f.flush()
-                    done += 1
+                    done, attempts = done + 1, attempts + (r["place"] == 0)
                 if number % 12 == 11:
-                    print(f"{number + 1} blocks, {done} sessions, {time.time() - t0:.0f} s", flush=True)
+                    print(f"{number + 1} blocks in {attempts} attempts, {done} sessions, {time.time() - t0:.0f} s", flush=True)
         finally:
             m.p.terminate()
             m.p.wait(20)

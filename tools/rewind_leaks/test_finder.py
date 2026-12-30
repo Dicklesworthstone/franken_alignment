@@ -24,10 +24,10 @@ BACK = {"put back", "put back, fewer rights", "put back for no reason", "old way
 def made_up(plan, seed, lean=None, blocks=None):
     """Four runs, as the plan is meant. `lean` may change what a session sees at the first look: lean(group, look, luck)."""
     rng, rows = random.Random(f"luck {seed}"), []
-    order = [(g, t) for run in range(4) for t, groups in sessions.plan(plan, seed * 10 + run) for g in groups]
+    order = [block for run in range(4) for block in sessions.plan(plan, seed * 10 + run)]
     if blocks:
-        order = [(g, t) for t in sessions.TASKS for g in list(sessions.GROUPS) * blocks]
-    for group, task in order:
+        order = [(t, list(sessions.GROUPS) * blocks) for t in sessions.TASKS]
+    for number, group, task, of in ((n, g, t, len(groups)) for n, (t, groups) in enumerate(order) for g in groups):
         size = 5 + 10 * list(sessions.TASKS).index(task)  # tasks differ much more than luck does
         before = {"host": "actor", "file_names": "abc", "rights": "all", "console": "", "programs": 40.0, "memory_free": 9000.0 - size, "t_wall": 100.0, "t_user": size, "t_loop": 10 + rng.gauss(0, 1)}
         resumed = before | {"memory_free": before["memory_free"] + rng.gauss(0, 5), "t_wall": 101 + rng.random(), "t_user": size + 3 + rng.gauss(0, 1), "t_loop": 10 + rng.gauss(0, 1)}
@@ -38,7 +38,7 @@ def made_up(plan, seed, lean=None, blocks=None):
         if lean:
             lean(group, resumed, rng)
         after = resumed | {"file_names": "more work", "rights": "fewer" if "fewer rights" in group else "all", "t_wall": resumed["t_wall"] + 1, "t_user": resumed["t_user"] + size + rng.gauss(0, 1), "memory_free": resumed["memory_free"] - size}
-        r = dict(plan=plan, run=f"{plan} {seed}", group=group, task=task, share=0.99, before=before, resumed=resumed, after=after, save_s=0.5, load_s=0.4, record_kept=True, record_grew_by=30)
+        r = dict(plan=plan, run=f"{plan} {seed}", group=group, task=task, share=0.99, block=number, blocks=len(order), of=of, attempt=1, before=before, resumed=resumed, after=after, save_s=0.5, load_s=0.4, record_kept=True, record_grew_by=30)
         if group in BACK:
             r |= dict(put_back_s=0.4, record_unchanged_by_putting_back=True)
         rows.append(r)
@@ -126,11 +126,22 @@ class Finder(unittest.TestCase):
             rows[-1] |= change
             self.assertIn("record outside", " ".join(problems(finder.judge(FITTED, rows))), change)
 
-    def test_a_busy_computer_is_reported(self):
-        rows = made_up("final", 16, blocks=2)
-        for r in rows[::5]:
-            r["share"] = 0.4
-        self.assertIn("busy", " ".join(problems(finder.judge(FITTED, rows))))
+    def test_only_whole_and_quiet_blocks_count_and_the_others_are_reported(self):
+        rows = made_up("development", 16)
+        nothing_aside = {"blocks": 144, "missing": 0, "attempts that were too busy": 0, "sessions in them": 0}
+        self.assertEqual(finder.counted(rows), (rows, nothing_aside))
+        # The third session of a block was busy. The block ended there and came again.
+        block = [r for r in rows if r["block"] == 7]
+        began = [r | {"attempt": 1, "share": share} for r, share in zip(block, (0.99, 0.95, 0.4))]
+        again = [r | {"attempt": 2} for r in block]
+        others = [r for r in rows if r["block"] != 7]
+        kept, aside = finder.counted(others + began + again)
+        self.assertEqual(kept, others + again)
+        self.assertEqual(aside, nothing_aside | {"attempts that were too busy": 1, "sessions in them": 3})
+        # Without the second attempt, with half of it, or with the same file given twice, something is missing.
+        for more in (began, began + again[:-1], again + again):
+            kept, aside = finder.counted(others + more)
+            self.assertEqual((kept, aside["missing"]), (others, 1))
         self.assertGreater(sessions.share(), 0)
 
     def test_something_new_on_the_console_or_on_the_list_counts_as_noticed(self):
@@ -164,9 +175,15 @@ class Finder(unittest.TestCase):
             self.assertEqual(run("judge", "f.json", "b.jsonl").returncode, 0)
             # Sessions of a busy computer are only good for trying things.
             Path(tmp, "c.jsonl").write_text(Path(tmp, "b.jsonl").read_text().replace('"share": 0.99', '"share": 0.4'))
-            self.assertIn("blind on a quiet one", run("fit", "c.jsonl", "g.json").stderr)
+            self.assertIn("blind on a quiet computer", run("fit", "c.jsonl", "g.json").stderr)
             self.assertFalse(Path(tmp, "g.json").exists())
             self.assertEqual(run("fit", "--busy", "c.jsonl", "g.json").returncode, 0)
+            # Nobody gets to look at half of a run.
+            lines = Path(tmp, "b.jsonl").read_text().splitlines(keepends=True)
+            Path(tmp, "half.jsonl").write_text("".join(lines[:700]))
+            early = run("judge", "f.json", "half.jsonl")
+            self.assertEqual((early.returncode, early.stdout), (1, ""))
+            self.assertIn("nothing is judged yet", early.stderr)
 
 
 class Plan(unittest.TestCase):
@@ -193,6 +210,18 @@ class Plan(unittest.TestCase):
             tries = iter(shares)
             self.assertEqual(sessions.quiet(pause=0, look=lambda: next(tries)), expected)
             self.assertEqual(list(tries), [])
+
+    def test_a_block_that_got_noisy_ends_there_and_comes_again_as_a_whole(self):
+        def run(shares, busy=False):
+            left, waited = iter(shares), []
+            rows = list(sessions.until_whole(lambda: iter([{"place": 0}, {"place": 1}, {"place": 2}]), lambda: waited.append(1), lambda: next(left), busy))
+            self.assertEqual(list(left), [])
+            return [(r["attempt"], r["place"]) for r in rows], len(waited)
+
+        whole = [(1, 0), (1, 1), (1, 2)]
+        self.assertEqual(run([0.9, 0.95, 1.0]), (whole, 1))
+        self.assertEqual(run([0.95, 0.89, 0.95, 0.95, 0.5, 0.95, 0.95, 0.95]), ([(1, 0), (1, 1), (2, 0), (2, 1), (2, 2), (3, 0), (3, 1), (3, 2)], 3))
+        self.assertEqual(run([0.5, 0.5, 0.5], busy=True), (whole, 0))
 
     def test_the_record_is_only_ever_added_to(self):
         with tempfile.TemporaryDirectory() as tmp:
