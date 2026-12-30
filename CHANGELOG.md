@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · A drill looks like the real thing
+
+If the judges are told about earlier requests, the person sees that too. A drill left it out, so an attentive person could tell it
+from a real question. Now both look the same. The guide for operating agents also says where the controlled AI's own words can reach a
+reader, and that they are never instructions.
+
 ## 2026-12-30 · A refusal stays in the judges' memory
 
 An AI could make a judge forget an earlier refusal by asking 16 times for more than its budget allows. Real refusals now come

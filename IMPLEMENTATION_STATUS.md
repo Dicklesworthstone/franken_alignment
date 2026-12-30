@@ -1,5 +1,27 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · A drill looks like the real thing, and an operator is only told codes
+
+A reader who had not written the code held seven more tasks against their conditions. One task is closed
+(`4i1u.19`, telling the person which judges objected). The others keep the gaps that are named here or in the tracker.
+
+- **The drill's screen** (`drill.rs`, `workflow.rs`). If the settings say `judges_remember`, every judge is shown a list of
+  earlier requests, even at the first request, when it is empty. The person sees what the judges were shown. A drill left that
+  part out, so an attentive person could tell it from a real question. The drill's judges now get the same list.
+- **What an operator is told.** Nothing the controlled AI wrote is in an answer of the live service to an operator, who may be an
+  AI as well. That was so already, and nothing guarded it. The tests of the live service now check every such answer: a string
+  may only hold words of the programs, numbers, addresses, hex and chosen names. `docs/AGENT_GUIDE.md` says where the AI's own
+  words do reach a reader.
+- **Guides.** `docs/TOWER_REFERENCE.md` and `docs/SCOPED_REQUEST_CANCELLATION.md` gave old numbers of verbs, and
+  `docs/FILE_REVIEWER_TRANSPORT.md` said that read witnesses are refused. `docs/POLICY_CAMPAIGN_REFERENCE.md` called parts missing that
+  other modules have had for a while. `docs/AGENT_GUIDE.md` called every `fa` command a plan. In `registry/invariants.json` the scope
+  of FA-INV-031 and FA-INV-034 said less than their own tests show.
+
+New tests: the first request of the real service and a drill put the same inputs before the person, for each of the four settings;
+the whole `drill` command fails after a yes, succeeds after a no and changes no file outside its folder; a governor's approval of
+a rule is refused after one more message by the AI and works again after a new comparison (native owner); the operator's
+`ledger` of a running service shows an evaluator's label as soon as it is given. None of them has run yet.
+
 ## 2026-12-30 · The AI cannot push a refusal out of the judges' list, and the perimeter check looks at everybody who watches
 
 Two more readers held seven tasks and `docs/RELATED_WORK.md` against their conditions. This fixes two defects they found.
