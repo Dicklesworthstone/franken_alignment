@@ -358,6 +358,57 @@ fn explicit_rejection_preserves_original_nonexecution_instead_of_default_consent
     assert_eq!(disk.control.ledger.available, config.profile.delivery.total);
 }
 
+/// The operator's rule wants value 7 to be "ok". The request, the judges and the person
+/// are the same in both runs. Only the world is not.
+#[test]
+fn what_the_observer_sees_decides_whether_a_request_goes_out() {
+    for (state, goes_out) in [("ok", true), ("on fire", false)] {
+        let root = Directory::new();
+        let mut config = configured(&root);
+        config.source = FileEvidenceSource::new(
+            root.0.join("evidence/delivery.bin"),
+            51,
+            config.profile.delivery.scope,
+            1048576,
+        )
+        .unwrap()
+        .with_max_silence(Duration::from_secs(120))
+        .unwrap();
+        let world = format!(
+            r#"{{"schema":"fa.observation/1","complete":true,"values":{{"7":"{state}"}},"contexts":{{"alpha":"review this fixture: alpha","beta":"review this fixture: beta"}}}}"#
+        );
+        std::fs::write(root.0.join("world"), world).unwrap();
+        let observer = format!(
+            r#"{{"schema":"fa.observer/1","program":{{"executable":"/bin/cat","directory":"{}","arguments":["world"],"environment":{{}}}},"semantic_epoch":1,"minimum_generation":1,"every_ms":20000,"program_ms":20000,"output_bytes":4096,"lifetime_ms":20000}}"#,
+            root.0.display()
+        );
+        let mut said = Vec::new();
+        crate::observe::run(&config, observer.as_bytes(), &mut said).unwrap();
+        assert_eq!(said, b"version 1\nfinished\n");
+
+        let document = proposal(&config, 1, b"hello");
+        let human = goes_out
+            .then(|| reviewer(config.socket(1), expected(&config), ReviewDecision::Approve));
+        let result = workflow::run(config, &document, false, || ElapsedTick(1000)).unwrap();
+        let shown = human.map(|human| human.join().unwrap());
+        assert_eq!(result.failure, None);
+        let Ok(Knowledge::Known { value, .. }) = result.response.result else {
+            panic!("{state}: {:?}", result.response);
+        };
+        let config = configured(&root);
+        let disk = FileOversight::read_publication(&config.store, &config.profile).unwrap();
+        if goes_out {
+            assert_eq!(value, ActorOutcome::Executed);
+            assert_eq!(disk.payload, b"hello");
+            assert!(shown.is_some());
+        } else {
+            assert_eq!(value, ActorOutcome::Denied);
+            assert_eq!(disk.payload, b"initial");
+        }
+        assert_eq!(disk.executions, u64::from(goes_out));
+    }
+}
+
 #[test]
 fn exact_resume_needs_no_source_or_helpers_and_changed_request_cannot_republish() {
     let root = Directory::new();

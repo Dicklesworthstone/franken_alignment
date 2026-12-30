@@ -8,7 +8,8 @@ outside its reach, for one deployment of the [live service](LIVE_ACTOR_SERVICE.m
 
 ```sh
 supervise_publication perimeter CONFIG ACTOR_PROFILE REVIEWER_PROFILE \
-  --groups none --runner RUNNER_PROFILE --protect /srv/fa/weights.safetensors
+  --groups none --runner RUNNER_PROFILE --observer OBSERVER_PROFILE \
+  --protect /srv/fa/weights.safetensors
 ```
 
 Run it as the operator, on the machine of the service, before you start the service and
@@ -26,9 +27,9 @@ supervise_publication perimeter … && supervise_publication serve-create …
 |---|---|
 | `publication` | Changing the record, or anything in its folder |
 | `approval` | Being the reviewer's user; replacing the reviewer's socket |
-| `evidence` | Changing the evidence the policy and the judges read |
+| `evidence` | Changing the evidence the policy and the judges read, or the program of the [observer](WORLD_OBSERVER.md) that writes it |
 | `judges` | Changing a judge's program, its folder or a file named in its arguments |
-| `settings` | Changing the three profiles, the runner's profile or a file given with `--protect` |
+| `settings` | Changing the three profiles, the runner's or the observer's profile or a file given with `--protect` |
 | `service` | Being the service's user; changing the service's program |
 | `commands` | Changing the runner's state, its returned results or the programs it starts |
 | `secrets` | Reading the configuration, the record or the runner's state, which show the policy and the judges' questions |

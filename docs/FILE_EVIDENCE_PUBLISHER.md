@@ -1,5 +1,7 @@
 # Recoverable evidence-source publication
 
+This is the library part. The command that uses it is [`observe`](WORLD_OBSERVER.md).
+
 `FileEvidencePublisher` adds the producer half of the registered file-evidence path. It writes the existing `EvidenceSnapshot` interchange format and returns the existing sealed `FileEvidenceSource`, which feeds `FileOversight::refresh_file_source` and the supervised driver's file-source methods. It does not introduce a second effect ledger, replacement reader, model runtime or new dependency.
 
 The API lives at `fa_reference::action::consequence::delivery::persistent::observed::source::publisher`. `create(directory, profile, initial)` owns a new private source directory; `publish(expected_generation, next)` publishes the exact next immutable generation; `reader()` returns a concrete reader that opens the canonical file anew; `open(directory, profile)` recovers an exclusively locked producer. The directory's canonical filename is the existing storage implementation's `delivery.bin`, containing the unchanged JSON evidence format. It is a separate evidence directory, not an effect journal directory.

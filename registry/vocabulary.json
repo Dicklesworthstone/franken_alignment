@@ -81,6 +81,16 @@
       "note": "append-only; never rewrites history"
     },
     {
+      "verb": "observe",
+      "layer": "L1",
+      "class": "mutation",
+      "authority": "independently configured operator holding the deployment's configuration and the evidence folder; it holds no key, and neither the actor nor the observing program chooses the source, the scope or the version",
+      "idempotency": "the version of the evidence; the same observation is written once more under the same version, a changed one under the next",
+      "cost_class": "one bounded program run per interval",
+      "response": "The evidence version now in force, or the reason why nothing was seen",
+      "note": "supervise_publication runs one program the operator chose and publishes what it prints as evidence for the policy and the judges. A program that fails, is too slow or says something malformed gives no sign of life, and after the configured silence the service withdraws the evidence. It refuses to start where nobody would notice its death. It does not show that the program looks at the right things or that the actor cannot influence what it reads."
+    },
+    {
       "verb": "explain",
       "layer": "L3/L6",
       "class": "read",

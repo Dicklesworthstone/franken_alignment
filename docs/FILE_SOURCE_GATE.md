@@ -37,6 +37,8 @@ full-input/congress and human two-key checks remain mandatory.
 
 ## A producer that has died
 
+(If you need a producer, [`observe`](WORLD_OBSERVER.md) is one: it runs a program of yours and gives the signs of life.)
+
 A file that nobody writes any more can be read for ever, and each reading renews the lease. So a
 quiet world and a dead observer look the same. `FileEvidenceSource::with_max_silence(longest)`
 (`source.max_silence_ms` in the service config) asks the producer for signs of life. The sign is

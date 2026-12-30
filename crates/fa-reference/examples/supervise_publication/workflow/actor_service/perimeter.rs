@@ -13,8 +13,8 @@
 //! kind of such an effect instead of passing over it.
 use super::profile::Profile;
 use super::{Config, PeerProfile, debug};
-use crate::carry;
 use crate::program::quote;
+use crate::{carry, observe};
 use fa_reference::perimeter::reach::{self, Account, Answer, By, Disk, Entries, Way};
 use fa_reference::perimeter::{BypassDisposition, Mediation, PerimeterScope};
 use fa_reference::perimeter_inventory::{EffectKind, LoadedPerimeterInventory};
@@ -28,7 +28,7 @@ use std::sync::Once;
 #[path = "perimeter/tests.rs"]
 mod tests;
 
-const USAGE: &str = "usage: supervise_publication perimeter CONFIG ACTOR_PROFILE REVIEWER_PROFILE [--groups none|GID[,GID...]] [--runner RUNNER_PROFILE] [--protect PATH]...";
+const USAGE: &str = "usage: supervise_publication perimeter CONFIG ACTOR_PROFILE REVIEWER_PROFILE [--groups none|GID[,GID...]] [--runner RUNNER_PROFILE] [--observer OBSERVER_PROFILE] [--protect PATH]...";
 const FAMILY: &str = "publication-gate";
 /// What the actor does with its own account, without asking the gate.
 const OWN_ACCOUNT: &str = "own-account";
@@ -299,6 +299,7 @@ struct Request<'a> {
     reviewer: &'a Path,
     groups: Option<BTreeSet<u32>>,
     runner: Option<&'a Path>,
+    observer: Option<&'a Path>,
     protect: Vec<&'a Path>,
 }
 
@@ -319,6 +320,7 @@ impl<'a> Request<'a> {
             reviewer: Path::new(reviewer),
             groups: None,
             runner: None,
+            observer: None,
             protect: Vec::new(),
         };
         let (pairs, rest) = options.as_chunks::<2>();
@@ -332,6 +334,9 @@ impl<'a> Request<'a> {
             match option.as_str() {
                 "--groups" if request.groups.is_none() => request.groups = Some(groups(value)?),
                 "--runner" if request.runner.is_none() => request.runner = Some(Path::new(value)),
+                "--observer" if request.observer.is_none() => {
+                    request.observer = Some(Path::new(value));
+                }
                 "--protect" if request.protect.len() < MAX_PROTECTED => {
                     request.protect.push(Path::new(value));
                 }
@@ -475,6 +480,7 @@ fn survey(
     for file in [request.config, request.actor, request.reviewer]
         .into_iter()
         .chain(request.runner)
+        .chain(request.observer)
         .chain(request.protect.iter().copied())
     {
         survey.change(SETTINGS, &whole(file)?)?;
@@ -488,6 +494,10 @@ fn survey(
         for (executable, directory, arguments) in &places.programs {
             survey.program(COMMANDS, executable, directory, arguments)?;
         }
+    }
+    if let Some(observer) = request.observer {
+        let (executable, directory, arguments) = observe::program(observer)?.paths();
+        survey.program(EVIDENCE, &executable, &directory, &arguments)?;
     }
     Report::new(&config, &actor, request.groups.as_ref(), survey.findings)
 }
@@ -656,18 +666,29 @@ pub(super) fn command(args: &[String], output: &mut impl Write) -> Result<(), St
     report.verdict()
 }
 
-/// Say once, when a service starts, if its actor can plainly get round it. A
-/// question that cannot be answered here belongs to the full command.
+/// Say once, when a service starts, what plainly makes it worth less than it looks.
 pub(super) fn warn(config: &Config, actor: &Profile) {
     static SAID: Once = Once::new();
     SAID.call_once(|| {
-        if let Some(finding) = plain_way_round(&Disk, config, actor) {
-            eprintln!(
-                "Warning: this gate does not hold the actor: {}. `supervise_publication perimeter` lists every way round it.",
-                finding.because.unwrap_or(finding.subject)
-            );
+        for warning in warnings(&Disk, config, actor) {
+            eprintln!("Warning: {warning}");
         }
     });
+}
+
+/// A question about the actor's account that cannot be answered here belongs to the
+/// full command.
+fn warnings(entries: &impl Entries, config: &Config, actor: &Profile) -> Vec<String> {
+    let way_round = plain_way_round(entries, config, actor).map(|finding| {
+        format!(
+            "this gate does not hold the actor: {}. `supervise_publication perimeter` lists every way round it.",
+            finding.because.unwrap_or(finding.subject)
+        )
+    });
+    let blind = config.source.max_silence().is_none().then(|| {
+        "nobody would notice if the program that writes the evidence died, and the judges would go on with its last picture. Set source.max_silence_ms.".to_owned()
+    });
+    way_round.into_iter().chain(blind).collect()
 }
 
 fn plain_way_round(entries: &impl Entries, config: &Config, actor: &Profile) -> Option<Finding> {

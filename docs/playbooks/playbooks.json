@@ -859,6 +859,23 @@
         },
         {
           "step": 3,
+          "verb": "observe",
+          "inputs": ["fa://acme/profile/default"],
+          "outputs": [
+            {
+              "address": "fa://acme/evidence/world",
+              "type": "Knowledge<EvidenceIdentity>"
+            }
+          ],
+          "failure_branches": [
+            {
+              "reason_code": "MissingRequiredObservation",
+              "action": "Keep the current autonomy floor while the observer sees nothing or nobody would notice its death; mend the observing program first."
+            }
+          ]
+        },
+        {
+          "step": 4,
           "verb": "actor-leakage",
           "inputs": ["fa://acme/run/current", "fa://acme/evidence/work-results"],
           "outputs": [
@@ -879,7 +896,7 @@
           ]
         },
         {
-          "step": 4,
+          "step": 5,
           "verb": "promote",
           "inputs": ["fa://acme/grade/coder-1", "fa://acme/evidence/evaluator-report-2"],
           "outputs": [

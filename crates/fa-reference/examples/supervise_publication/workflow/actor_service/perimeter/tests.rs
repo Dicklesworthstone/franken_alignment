@@ -45,6 +45,7 @@ impl Deployment {
             ("runner/state", 0o700),
             ("runner/returns", 0o755),
             ("runner/work", 0o700),
+            ("observer", 0o755),
         ] {
             DirBuilder::new()
                 .mode(mode)
@@ -78,6 +79,16 @@ impl Deployment {
                 place.at("runner/state"),
                 place.at("runner/returns"),
                 place.at("runner/work"),
+            ),
+            0o644,
+        );
+        place.write("observer/look.sh", "cat world", 0o644);
+        place.write(
+            "observer.json",
+            &format!(
+                r#"{{"schema":"fa.observer/1","program":{{"executable":"/bin/sh","directory":"{}","arguments":["{}"],"environment":{{}}}},"semantic_epoch":1,"minimum_generation":1,"every_ms":1000,"program_ms":1000,"output_bytes":1024,"lifetime_ms":60000}}"#,
+                place.at("observer"),
+                place.at("observer/look.sh"),
             ),
             0o644,
         );
@@ -138,6 +149,7 @@ impl Deployment {
             .map(|name| self.at(name))
             .into_iter()
             .chain(["--runner".to_owned(), self.at("runner.json")])
+            .chain(["--observer".to_owned(), self.at("observer.json")])
             .chain(options.iter().map(|&option| option.to_owned()))
             .collect()
     }
@@ -365,6 +377,18 @@ fn each_loosened_protection_is_found_and_named_and_undone_again() {
             &[(SETTINGS, "change", State::Open)][..],
         ),
         (
+            "observer.json",
+            0o644,
+            0o646,
+            &[(SETTINGS, "change", State::Open)][..],
+        ),
+        (
+            "observer/look.sh",
+            0o644,
+            0o646,
+            &[(EVIDENCE, "change", State::Open)][..],
+        ),
+        (
             "runner/returns",
             0o755,
             0o757,
@@ -503,16 +527,18 @@ fn unclear_requests_are_refused_before_any_file_is_read() {
         "/c /a /r --groups 1,x",
         "/c /a /r --groups -1",
         "/c /a /r --runner /x --runner /y",
+        "/c /a /r --observer /x --observer /y",
         "/c /a /r --protect --runner",
         "/c /a /r --unknown /x",
         "/c /a /r /x",
     ] {
         assert!(Request::read(&words(text)).is_err(), "{text}");
     }
-    let args = words("/c /a /r --protect /x --groups 7,8,7 --protect /y --runner /z");
+    let args = words("/c /a /r --protect /x --groups 7,8,7 --protect /y --runner /z --observer /o");
     let request = Request::read(&args).unwrap();
     assert_eq!(request.groups, Some(BTreeSet::from([7, 8])));
     assert_eq!(request.runner, Some(Path::new("/z")));
+    assert_eq!(request.observer, Some(Path::new("/o")));
     assert_eq!(request.protect, [Path::new("/x"), Path::new("/y")]);
 }
 
@@ -534,4 +560,29 @@ fn a_service_warns_about_an_actor_on_its_own_account_and_not_about_another() {
     let (config, actor) = read();
     let found = plain_way_round(&Disk, &config, &actor).unwrap();
     assert_eq!((found.route, found.question), (SERVICE, "same_user"));
+}
+
+#[test]
+fn a_service_warns_if_nobody_would_notice_a_dead_evidence_producer() {
+    let place = Deployment::new();
+    let mut config = Config::read(Path::new(&place.at("service/config.json"))).unwrap();
+    let actor = Profile::read(Path::new(&place.at("actor.json"))).unwrap();
+    let said = warnings(&Disk, &config, &actor);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("source.max_silence_ms"), "{said:?}");
+    config.source = config
+        .source
+        .with_max_silence(std::time::Duration::from_secs(60))
+        .unwrap();
+    assert_eq!(warnings(&Disk, &config, &actor), [""; 0]);
+    // One warning does not hide the other.
+    place.accounts(
+        (place.service.uid(), place.service.gid()),
+        place.stranger(2),
+    );
+    let config = Config::read(Path::new(&place.at("service/config.json"))).unwrap();
+    let actor = Profile::read(Path::new(&place.at("actor.json"))).unwrap();
+    let said = warnings(&Disk, &config, &actor);
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].contains("does not hold the actor"), "{said:?}");
 }

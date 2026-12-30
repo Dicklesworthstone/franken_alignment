@@ -341,7 +341,8 @@
       ],
       "verbs": [
         "capabilities",
-        "get"
+        "get",
+        "observe"
       ],
       "packets": [
         "FA-017",

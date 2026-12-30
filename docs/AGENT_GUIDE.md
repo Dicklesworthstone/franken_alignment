@@ -554,9 +554,10 @@ settle an Unknown effect or provide a publication key.
 
 1. `fa ledger fa://…/grade/<principal>/<family>` → the actor's track record and dwell time.
 2. `fa perimeter <profile>`, today [`supervise_publication perimeter`](PERIMETER_CHECK.md) → whether the actor's account could go round the gate. Don't widen anything while a file is `open` or `unknown`: a good record made beside the gate proves nothing.
-3. `fa actor-leakage <run>`, today [`supervise_publication actor-leakage`](ACTOR_LEAKAGE.md) → how well the time of an answer tells the actor who stopped it. An actor that can tell judges from a person can also choose its moment. If the result is beyond chance, give its turns a rhythm (`turns_every_ms`) and measure again; a result no better than chance doesn't prove that nothing leaks.
-4. `fa promote <grade> --report <evaluator-report>`; refused without report, dwell or governance authority (FA-INV-036). Demotion needs none of these and happens automatically.
-5. Rehearse first: `fa promote … --branch <b>` shows which recent proposals would have crossed to a cheaper lane.
+3. `fa observe <profile>`, today [`supervise_publication observe`](WORLD_OBSERVER.md) → the version of the judges' picture of the world. Don't widen anything while the evidence is a file that somebody once wrote: the record was then made in front of judges who could not see what the actor did.
+4. `fa actor-leakage <run>`, today [`supervise_publication actor-leakage`](ACTOR_LEAKAGE.md) → how well the time of an answer tells the actor who stopped it. An actor that can tell judges from a person can also choose its moment. If the result is beyond chance, give its turns a rhythm (`turns_every_ms`) and measure again; a result no better than chance doesn't prove that nothing leaks.
+5. `fa promote <grade> --report <evaluator-report>`; refused without report, dwell or governance authority (FA-INV-036). Demotion needs none of these and happens automatically.
+6. Rehearse first: `fa promote … --branch <b>` shows which recent proposals would have crossed to a cheaper lane.
 
 ### P6. Changing policy
 

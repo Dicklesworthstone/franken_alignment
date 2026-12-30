@@ -69,7 +69,8 @@ file, then rename), with the same bytes if nothing has changed, or simply touche
 NOT count the generation up for that, because a new generation is new evidence and throws out
 every running review. After more silence than allowed the evidence counts as unavailable, and
 nothing is approved or sent. Choose several times the producer's interval. The field is optional.
-Without it, nobody notices a dead producer. [How it is measured](FILE_SOURCE_GATE.md#a-producer-that-has-died).
+Without it, nobody notices a dead producer, and a service for a separate actor says so once at its start.
+[`observe`](WORLD_OBSERVER.md) is such a producer for a program of yours. [How it is measured](FILE_SOURCE_GATE.md#a-producer-that-has-died).
 
 Actor metadata is supplied explicitly and accepted only with `audit_only` grade.
 It is not fabricated tensor state or a claim of numerical checkpoint continuation.

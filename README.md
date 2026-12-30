@@ -197,6 +197,7 @@ Each of these is an example program in `crates/fa-reference`, started with
 | Hold an agent's publication until independent helpers and a person have both approved it | `supervise_publication create` | [Supervised publication](docs/SUPERVISED_PUBLICATION_COMMAND.md) |
 | Let the agent submit over its own authenticated socket, while a reviewer and a Stop operator each hold theirs | `supervise_publication serve-create` (Linux) | [Live service](docs/LIVE_ACTOR_SERVICE.md) |
 | Let an AI act one approved command at a time, and take it back to before a refused one | `supervise_publication carry` with `work` and `ask` (Linux) | [Command runner](docs/COMMAND_RUNNER.md) |
+| Let a program of yours watch the world, so that the judges don't decide on an old picture | `supervise_publication observe` | [World observer](docs/WORLD_OBSERVER.md) |
 | Find out whether the AI's own account could get round the gate, before you start it | `supervise_publication perimeter` (Linux) | [Perimeter check](docs/PERIMETER_CHECK.md) |
 | Ask a live service what is held, why, and what could change it | `supervise_publication fa why-held ADDRESS` | [Typing a request](docs/TOWER_REQUEST.md#typing-a-request) |
 | Publish text a local model writes, with probes reading its activations before each release | `supervise_publication create-learned-generated` | [Learned publication](docs/LEARNED_OPERATOR_PUBLICATION.md) |

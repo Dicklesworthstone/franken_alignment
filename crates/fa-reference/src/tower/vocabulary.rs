@@ -14,6 +14,7 @@ pub enum Verb {
     Capabilities,
     When,
     Invalidate,
+    Observe,
     Explain,
     Cost,
     Convene,
@@ -59,12 +60,13 @@ pub enum Verb {
 }
 
 impl Verb {
-    pub const ALL: [Self; 47] = [
+    pub const ALL: [Self; 48] = [
         Self::Get,
         Self::Related,
         Self::Capabilities,
         Self::When,
         Self::Invalidate,
+        Self::Observe,
         Self::Explain,
         Self::Cost,
         Self::Convene,
@@ -116,6 +118,7 @@ impl Verb {
             Self::Capabilities => "capabilities",
             Self::When => "when",
             Self::Invalidate => "invalidate",
+            Self::Observe => "observe",
             Self::Explain => "explain",
             Self::Cost => "cost",
             Self::Convene => "convene",
@@ -191,6 +194,7 @@ impl Verb {
             | Self::PolicyReplay
             | Self::CompareLearnedPrompt => VerbClass::Rehearsal,
             Self::Invalidate
+            | Self::Observe
             | Self::Convene
             | Self::Annotate
             | Self::Propose

@@ -11,7 +11,7 @@ use crate::action::consequence::oversight::evidence_source::{
 };
 use crate::action::{Purpose, Scope};
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Independently supplied operator contract. The minimum generation must come
 /// from outside this directory to detect rollback of an otherwise valid image.
@@ -25,6 +25,16 @@ pub struct EvidencePublisherProfile {
 }
 
 impl EvidencePublisherProfile {
+    /// The producer's side of what `reader` expects, so that the two cannot differ.
+    pub fn for_reader(reader: &FileEvidenceSource, minimum_generation: u64) -> Self {
+        Self {
+            source: reader.source(),
+            scope: reader.scope(),
+            minimum_generation,
+            max_bytes: reader.max_bytes(),
+        }
+    }
+
     fn check(self) -> Result<(), Error> {
         self.scope.validate()?;
         if self.scope.purpose != Purpose::Effect {
@@ -109,6 +119,11 @@ impl fmt::Debug for FileEvidencePublisher {
 }
 
 impl FileEvidencePublisher {
+    /// The file that a publisher in this folder writes and a reader has to be given.
+    pub fn file_in(directory: &Path) -> PathBuf {
+        directory.join(storage::CANONICAL)
+    }
+
     /// Validate the entire initial image before creating anything. The directory
     /// must not exist; this cannot overwrite or adopt an existing producer.
     pub fn create(
@@ -168,7 +183,7 @@ impl FileEvidencePublisher {
     pub fn reader(&self) -> Result<FileEvidenceSource, JournalError> {
         self.ensure_live()?;
         Ok(FileEvidenceSource::new(
-            self.store.identity().join(storage::CANONICAL),
+            Self::file_in(self.store.identity()),
             self.profile.source,
             self.profile.scope,
             self.profile.max_bytes,

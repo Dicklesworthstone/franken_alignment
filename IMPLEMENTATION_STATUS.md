@@ -1,5 +1,19 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · The judges get an up-to-date picture of the world
+
+**Written, not yet tested.** Judges and rules decide on an evidence file, but nothing in the product wrote it. The operator
+did it by hand, usually once, and even the complete control run wrote it a single time at the start. The library had a safe
+writer (`FileEvidencePublisher`) that no command used (`franken_alignment-control-proof-4i1u.32`,
+[guide](docs/WORLD_OBSERVER.md), FA-017, FA-081).
+
+`supervise_publication observe` runs a program of the operator at a fixed interval. A new report becomes the next version of
+the evidence. The same report is a sign of life, so running reviews go on. A failed, slow or malformed report is neither, and
+after the allowed silence the service sends nothing. The command refuses to start where nobody would notice its death.
+`perimeter --observer` checks that the AI's account cannot change the program. The 48th registered verb.
+
+It does not show that the program looks at the right things. The control run in `tools/control_run` does not use it yet.
+
 ## 2026-12-30 · A dead scan no longer goes on proving that nothing gets round the gate
 
 **Written, not yet tested.** The service takes the ways out and their gates from two files, and reads them again before every

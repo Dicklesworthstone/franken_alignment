@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · The judges see the world as it is now
+
+The judges of an AI's request also look at the world around it: what runs, what has changed. So far an operator wrote that
+picture down by hand, usually once, and the judges went on looking at it. Now a program of the operator can watch the world
+and keep the picture up to date. If the program dies, nothing goes out until it is back.
+
 ## 2026-12-30 · A dead observer no longer looks like a quiet world
 
 The judges decide with evidence that another program collects. If that program died, its last file stayed where it was,

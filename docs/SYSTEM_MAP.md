@@ -42,7 +42,7 @@ Knowledge<T> = Known   { value: T, basis: { claim_class, authentic_origin, compl
 
 | Layer | Read | Rehearsal / experiment | Mutation |
 |---|---|---|---|
-| L0–L2 | `get`, `related`, `capabilities`, `when` | | `invalidate` |
+| L0–L2 | `get`, `related`, `capabilities`, `when` | | `invalidate`, `observe` |
 | L3 | `explain`, `cost` | `convene --branch` | `convene` |
 | L4–L5 | `situation`, `why-held`, `next`, `tail`, `perimeter` | `propose --branch`, `precheck` | `propose`, `hold`, `narrow`, `suspend`, `reset`, `fence`, `resolve`, `reconcile-receipts`, `carry` |
 | L6 | `explain`, `verify` | `annotate --branch`, `handoff --branch` | `annotate`, `handoff` |

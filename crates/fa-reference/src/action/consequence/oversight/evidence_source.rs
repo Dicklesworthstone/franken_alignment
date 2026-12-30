@@ -431,8 +431,14 @@ impl FileEvidenceSource {
     pub fn path(&self) -> &Path {
         &self.path
     }
+    pub fn source(&self) -> u64 {
+        self.source
+    }
     pub fn scope(&self) -> Scope {
         self.scope
+    }
+    pub fn max_bytes(&self) -> usize {
+        self.max_bytes
     }
     pub fn status(&self) -> EvidenceSourceStatus {
         self.status
