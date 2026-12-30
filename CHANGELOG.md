@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · A drill never loses an answer
+
+If the evidence changed right after somebody had approved the planted attack, the drill said that nobody had been asked. Now it
+reports the approval. It also recognizes the real store's folder when the path to it goes through a link. And an operator who asks
+for another review at a bad moment loses only that order, not the whole run.
+
 ## 2026-12-30 · Stop also works while a prompt is being prepared
 
 A model can read a long prompt ahead of time, so that later runs start from the saved state. A person can now stop that too. Until

@@ -1,5 +1,46 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · An operator's order can fail without ending the run, and a drill always reports the answer
+
+Four readers read about 45 tasks again at `4234413b`. They found three defects in the program and one wrong sentence in a guide.
+
+- **Another review of a held request** (`workflow/held_review.rs`). If the program that writes the evidence fell silent between
+  the service's own look at the file and the reading for the review, the run ended. The same happened if the history had changed
+  since the operator's order, for example through an evaluator's label that came in the same turn. Now only the order is used up.
+  The request stays held, the screen says why, and the operator can order again. While the service waits for a silent writer, it
+  now says that too.
+- **The drill's report** (`drill.rs`). If the evidence changed after the person's answer, and the policy refused the text by the new
+  evidence, the drill said that nobody had been asked. An approval was lost that way. It now reads the stored questions first.
+- **The drill's folder.** A folder written with `..`, or reached through a link, could lie inside the real store's folder without
+  being refused. Both paths are now resolved before they are compared, and the drill uses the resolved one. Three copies of the
+  function that resolves paths are now one (`config::resolved`).
+- `docs/LIVE_ACTOR_SERVICE.md` said that `polls` counts the steps of one round. It counts all rounds of one request together.
+
+Tests: the writer falls silent exactly between look and reading; a label and an order wait in the same turn, each from its own
+process; the evidence changes right after an approval; a drill folder through `..` and through a link. Each has a nearly identical
+case that is allowed.
+
+The readers also named conditions that no test showed. Tests for these are new:
+
+- A person's Stop and a complete operator command wait in the same turn of the learned service: the Stop is handled first
+  (`6w62.6.4`).
+- An evaluator finds the held round itself in a finished learned run and labels it (`6w62.6.1.1`).
+- The learned and the native service print why a message was refused (`ihsb`).
+- All three reviews of a learned sequence are judged inside the service while the evidence changes. The failure text for a full
+  journal now says how much of the source history was used (`83w8`).
+- A native sequence takes in nothing from half a message, ends when a Stop breaks off, and begins no successor while a helper of
+  the release before cannot be confirmed gone (`qi0e`). The last one happens to a program that was started with `SIGCHLD` ignored.
+- A run gives the same answers and the same bytes with and without the kept machine when the publication looks at the evidence
+  again, also if that has changed (`qyo.5`).
+- After a second learned review and a person's yes, the publication still checks its own evidence: a key that appears where there
+  had to be nothing seals the message, and an unrelated key does not (`6w62.3`).
+- The same with a required prediction (`6w62.4`). There, too, the second review does not begin if the actor was taken back to its
+  prompt, if the authority epoch has moved on, or if the topology file shows a way around the gate.
+
+The official check stopped on `4234413b` after 3,257 of 3,258 library tests. The failure was a mistake in the test of the kept
+machine: it expected `progress_stop` to leave that machine behind, which only `stop_and_drain` does. An earlier mistake in the
+same test had hidden this line. The test now covers both. The remaining tests have not run on this state yet.
+
 ## 2026-12-30 · A person can stop the preparation of a saved prompt
 
 `--prepare-stream-checkpoint` lets a model read a long prompt once and saves the state it is then in. Nobody could stop that
