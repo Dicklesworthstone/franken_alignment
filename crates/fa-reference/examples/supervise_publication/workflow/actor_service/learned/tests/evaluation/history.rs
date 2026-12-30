@@ -4,6 +4,7 @@
 mod governed_tests;
 #[path = "history/maintenance.rs"]
 mod maintenance_tests;
+use super::super::pending_tests::{cases, pending};
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::{
     observed::decoder::learned::FileLearnedInspection, requests::FileRequestStatus,
@@ -11,7 +12,7 @@ use fa_reference::action::consequence::delivery::persistent::{
 
 const HISTORY_CHILD: &str = "workflow::actor_service::learned::tests::evaluation_tests::recovery_tests::history_tests::evaluator_process";
 const HISTORY_ROOT: &str = "FA_ACCOUNTED_LEARNED_HISTORY_ROOT";
-const HISTORY_PARTIAL: &str = "FA_ACCOUNTED_LEARNED_HISTORY_PARTIAL";
+const HISTORY_MODE: &str = "FA_ACCOUNTED_LEARNED_HISTORY_MODE";
 
 struct Historical {
     original: Original,
@@ -214,12 +215,13 @@ fn prepared_history_kind(
     }
 }
 
-fn historical_child(root: &Root, partial: bool) -> RecoveryEvaluator {
+/// `label` is told the round, `find` has to look for it, `partial` never finishes a request.
+fn historical_child(root: &Root, mode: &str) -> RecoveryEvaluator {
     RecoveryEvaluator(
         ProcessCommand::new(std::env::current_exe().unwrap())
             .args(["--exact", HISTORY_CHILD, "--nocapture"])
             .env(HISTORY_ROOT, &root.0)
-            .env(HISTORY_PARTIAL, if partial { "yes" } else { "no" })
+            .env(HISTORY_MODE, mode)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())
@@ -243,7 +245,8 @@ fn evaluator_process() {
     for path in ["model.json", "weights.safetensors"] {
         fs::remove_file(root.join(path)).unwrap();
     }
-    if std::env::var(HISTORY_PARTIAL).unwrap() == "yes" {
+    let mode = std::env::var(HISTORY_MODE).unwrap();
+    if mode == "partial" {
         let mut socket = crate::test_directory::connect(settings.socket_path());
         settings
             .supervisor
@@ -272,7 +275,21 @@ fn evaluator_process() {
         )
         .unwrap();
     } else {
-        label(&root, 1);
+        if mode == "find" {
+            let profile = root.join("evaluator.json");
+            let found = pending(&profile);
+            assert_eq!(number(&found, &["knowledge", "value", "total_pending"]), 1);
+            let [case] = cases(&found) else {
+                panic!("one round of the finished run must wait for a label: {found:?}")
+            };
+            assert_eq!(field(case, &["status"]).as_str(), Some("unassessed"));
+            label(&root, number(case, &["round"]));
+            // The list is empty then, and the finished run has no other round.
+            assert!(cases(&pending(&profile)).is_empty());
+        } else {
+            assert_eq!(mode, "label");
+            label(&root, 1);
+        }
         wait_for(&root.join("service-1.finished"));
         assert!(UnixStream::connect(settings.socket_path()).is_err());
     }
@@ -310,8 +327,16 @@ fn historical_profile(joint: bool) {
         let original = &historical.original;
         let actor = peers::actor_profile(&root, &original.config, 1);
         let reviewer = fixture::peers(&root, &original.config);
-        let mut child = historical_child(&root, false);
+        let mut child = historical_child(&root, "find");
         let peer = peer_file(&root, &actor, child.0.id());
+        // Two looks at the list, and two exchanges for the label between them.
+        let text = fs::read_to_string(&peer).unwrap();
+        assert!(text.contains("\"candidate_limit\":2"));
+        fs::write(
+            &peer,
+            text.replace("\"candidate_limit\":2", "\"candidate_limit\":4"),
+        )
+        .unwrap();
         let accounting = accounting_for(original, &root, 1, "historical");
         let output = root.0.join("historical.anchor");
         let args = arguments(
@@ -549,7 +574,7 @@ fn original_stop_retires_a_partial_historical_assessment_without_applying_truth(
     let original = &historical.original;
     let actor = peers::actor_profile(&root, &original.config, 1);
     let reviewer = fixture::peers(&root, &original.config);
-    let mut child = historical_child(&root, true);
+    let mut child = historical_child(&root, "partial");
     let peer = peer_file(&root, &actor, child.0.id());
     let accounting = accounting_for(original, &root, 1, "partial");
     let output = root.0.join("stopped-historical.anchor");

@@ -1,8 +1,10 @@
 //! A held learned message may depend on more than its reviewers: on a topology file, a
-//! credential, the identity of its model, one exact generation. Asking for a second
+//! credential, the identity of its model, its evidence, one exact generation. Asking for a second
 //! roster opens none of these gates.
 use super::fixture::{
-    LEASE, Place, Prepared, advance, guards, model, profile, recipe, start, stream, submit,
+    LEASE, Place, Prepared, advance, bind_evidence, bind_topology, evidence_required, guards,
+    model, observe_evidence, profile, published_or_sealed, recipe, restartable, start, stream,
+    submit, topology, topology_files,
 };
 use super::*;
 use fa_reference::Error;
@@ -25,31 +27,19 @@ use fa_reference::action::consequence::delivery::{
                 FILE_OVERSIGHT_CREDENTIAL_PROFILE, FileCredentialPermit, FileCredentialPolicy,
             },
             decoder::learned::checkpoint::FileLearnedStreamCheckpoint,
-            driver::topology::FileDriverTopology,
             guarded::{
                 FileCredentialRegistration, FileGuardSet, FileIdentityRequirement,
                 FileOversightRoles,
             },
-            mediation::source::{TOPOLOGY_REFRESH_READ_BYTES, TopologySourceRefusal},
+            mediation::source::TopologySourceRefusal,
         },
         requests::actor::FileConveneTicket,
     },
 };
-use fa_reference::action::consequence::gate::{
-    ReviewBinding,
-    containment::{ActorState, RestartGrade},
-};
-use fa_reference::action::consequence::mediation::MAX_CHECK_EDGE_VISITS;
+use fa_reference::action::consequence::gate::ReviewBinding;
 use fa_reference::action::consequence::oversight::identity::IdentityPolicy;
-use fa_reference::perimeter_inventory::{
-    LoadedPerimeterInventory, topology::LoadedAuthorityTopology,
-};
+use fa_reference::perimeter_inventory::LoadedPerimeterInventory;
 use std::path::PathBuf;
-
-const TOPOLOGY_INVENTORY: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/authority_topology_inventory.json"
-));
 
 /// The first roster holds the message, the second one would allow it.
 fn hold(
@@ -197,43 +187,12 @@ fn owner(
     (host, roles)
 }
 
-/// Every way from the actor to the audience passes the gate, or, with `bypass`, one does
-/// not.
-fn topology(bypass: bool) -> String {
-    const CHECKS: u64 = 8;
-    let extra = if bypass {
-        r#",{"id":3,"from":1,"to":4,"channel":"dispatch","route":"publication","provenance":103}"#
-    } else {
-        ""
-    };
-    let read_bytes = CHECKS * TOPOLOGY_REFRESH_READ_BYTES;
-    format!(
-        r#"{{"schema":"fa.authority-topology/1","generation":1,
-        "inventory_generation":1,"complete_inventory_generation":1,
-        "scope":{{"tenant":1,"principal":2,"run":3,"branch":4,"authority":5,"purpose":"effect"}},
-        "target":{{"adapter":10,"object":11,"contract_version":1,"expected_version":1,"generation":1}},
-        "inventory_scope":{{"tenant":1,"principal":2,"purpose":1}},"family":"file-publication",
-        "nodes":[{{"id":1,"kind":"actor"}},{{"id":2,"kind":"enforcer"}},{{"id":4,"kind":"sink"}}],
-        "edges":[{{"id":1,"from":1,"to":2,"channel":"dispatch","route":"publication","provenance":101}},
-        {{"id":2,"from":2,"to":4,"channel":"dispatch","route":"publication","provenance":102}}{extra}],
-        "enforcers":[{{"node":2,"adapter":10,"contract_version":1,"generation":1,"provenance":102}}],
-        "gates":[2],"check_edge_budget":{MAX_CHECK_EDGE_VISITS},
-        "source_limits":{{"checks":{CHECKS},"read_bytes":{read_bytes}}}}}"#
-    )
-}
-
 /// An owner whose driver compares its topology file again before each second roster and
 /// each publication, and the path of that file.
 fn with_topology() -> (Prepared, PathBuf) {
     let mut place = Place::fresh();
-    let path = place.root.0.join("topology.json");
-    let inventory = place.root.0.join("inventory.json");
-    let text = topology(false);
-    std::fs::write(&path, &text).unwrap();
-    std::fs::write(&inventory, TOPOLOGY_INVENTORY).unwrap();
-    let expected =
-        LoadedAuthorityTopology::from_json_bytes(text.as_bytes(), TOPOLOGY_INVENTORY.as_bytes())
-            .unwrap();
+    let folder = place.root.0.clone();
+    let expected = topology_files(&folder);
     let (mut host, roles) =
         FileOversight::create_mediated_guarded_with_learned_generation_reserved(
             place.root.store(),
@@ -247,20 +206,11 @@ fn with_topology() -> (Prepared, PathBuf) {
         )
         .unwrap();
     start(&mut host, &mut place.source);
-    let revision = host.revision();
-    let mut files = roles
-        .topology_observer
-        .bind_topology_source(&host, revision, path.clone(), inventory, expected)
-        .unwrap();
-    let first = files.refresh(&mut host, revision, 1).unwrap();
-    assert!(first.refusal.is_none());
+    let files = bind_topology(&mut host, roles.topology_observer, &folder, expected);
     let mut prepared = submit(place, host, roles.oversight.human, ElapsedTick(100));
     let revision = prepared.driver.supervisor().host().unwrap().revision();
-    prepared
-        .driver
-        .require_topology(revision, FileDriverTopology::new(files))
-        .unwrap();
-    (prepared, path)
+    prepared.driver.require_topology(revision, files).unwrap();
+    (prepared, folder.join("topology.json"))
 }
 
 #[test]
@@ -464,6 +414,50 @@ fn a_second_review_and_a_human_yes_do_not_replace_the_credential_at_publication(
         let stream = host.stream_snapshot().unwrap();
         assert_eq!(stream.confirmed.message_count(), 0);
         assert_eq!(stream.published.message_count(), 0);
+    }
+}
+
+fn with_evidence() -> Prepared {
+    let recipe = recipe(LEASE)
+        .with_required_publication_validation(evidence_required())
+        .unwrap();
+    let mut place = Place::fresh();
+    let (host, roles) = owner(&mut place, profile(), &guards(LEASE), recipe);
+    let mut prepared = submit(place, host, roles.human, ElapsedTick(100));
+    bind_evidence(&mut prepared.driver);
+    prepared
+}
+
+/// The second roster and the person agreed to the message as it was. Something appears
+/// where there had to be nothing after that: the message is sealed, and its units come
+/// back. A key that nobody asked for changes nothing.
+#[test]
+fn a_second_review_and_a_human_yes_do_not_outlive_the_evidence_they_were_given_on() {
+    for (appears, stale) in [(99, false), (7, true)] {
+        let (mut case, port, _grant) = hold(with_evidence(), false);
+        let (selected, ticket) = taken(&case, &port);
+        convene(&mut case, ticket, false, || ElapsedTick(1)).unwrap();
+        assert_eq!(
+            receipt(&port, selected).outcome(),
+            FileConveneOutcome::Opened
+        );
+        case.complete(Consequence::Continue);
+        let human = case.approve();
+        assert!(matches!(
+            case.tick(Some(&human)),
+            FileDriverEvent::Dispatched {
+                request: REQUEST,
+                ..
+            }
+        ));
+        observe_evidence(&mut case.run, case.attempt, &[0, 2, appears]);
+        let checked = case.tick(None);
+        published_or_sealed(checked, case.tick(None), stale);
+        if stale {
+            untouched(&case);
+        } else {
+            published_once(&case);
+        }
     }
 }
 
@@ -693,18 +687,7 @@ fn a_model_identity_withdrawn_during_the_hold_ends_the_held_request() {
 /// An owner that may take its model back to a saved state, and that state: after the
 /// first token of the message.
 fn with_checkpoint() -> (Prepared, FileLearnedStreamCheckpoint) {
-    let mut profile = profile();
-    let actor = &profile.delivery.actor;
-    let mut restartable = actor.profile();
-    restartable.grade = RestartGrade::FunctionalRestart;
-    profile.delivery.actor = ActorState::new(
-        restartable,
-        actor.tokens().to_vec(),
-        actor.cache().to_vec(),
-        actor.sampler().to_vec(),
-        actor.next_position(),
-    )
-    .unwrap();
+    let profile = restartable(profile());
     let mut place = Place::fresh();
     let (mut host, roles) = owner(&mut place, profile, &guards(LEASE), recipe(LEASE));
     assert!(advance(&mut host));

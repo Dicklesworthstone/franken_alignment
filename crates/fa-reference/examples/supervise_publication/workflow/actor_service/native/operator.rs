@@ -6,6 +6,7 @@ use super::super::operator as shared;
 use super::{
     Config, Deadline, FileGeneratedTextActorPort, FileSupervisedDriver, PeerProfile, Profile,
 };
+pub(super) use crate::config::resolved as resolve;
 use crate::workflow::actor_service::operator::OperatorOption;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -391,36 +392,6 @@ impl Selection {
                 self.generation,
                 deadline,
             )
-        }
-    }
-}
-
-/// Resolve existing ancestors without opening a source or authority store.
-/// Missing output/socket suffixes retain their exact filesystem identity.
-pub(super) fn resolve(path: &Path) -> Result<PathBuf, String> {
-    let mut ancestor = std::path::absolute(path).map_err(super::debug)?;
-    let mut suffix = Vec::new();
-    loop {
-        match std::fs::symlink_metadata(&ancestor) {
-            Ok(_) => {
-                let mut canonical = std::fs::canonicalize(&ancestor).map_err(super::debug)?;
-                for component in suffix.into_iter().rev() {
-                    canonical.push(component);
-                }
-                return Ok(canonical);
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                suffix.push(
-                    ancestor
-                        .file_name()
-                        .ok_or("missing native path ancestor")?
-                        .to_os_string(),
-                );
-                if !ancestor.pop() {
-                    return Err("missing native path ancestor".into());
-                }
-            }
-            Err(error) => return Err(super::debug(error)),
         }
     }
 }

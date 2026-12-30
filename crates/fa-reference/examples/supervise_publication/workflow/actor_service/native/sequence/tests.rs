@@ -54,6 +54,8 @@ mod andon_tests;
 mod checked;
 #[path = "tests/continuation.rs"]
 mod continuation_tests;
+#[path = "tests/frames.rs"]
+mod frames;
 #[path = "tests/governor.rs"]
 mod governor_tests;
 #[path = "tests/mediated.rs"]

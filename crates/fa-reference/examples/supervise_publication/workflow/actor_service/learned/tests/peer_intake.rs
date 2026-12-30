@@ -457,6 +457,71 @@ fn strangers_do_not_use_up_the_learned_actors_connections() {
     assert!(state.stop.is_none());
 }
 
+/// The run may spend one unit, and the computed message costs more.
+#[test]
+fn an_unfunded_message_ends_the_learned_service_without_a_review() {
+    let root = Root::new();
+    let (mut config, path, _) = setup(&root, Model::Plain);
+    config.profile.delivery.total = 1;
+    let loaded = recipe::load(&path, &config, true).unwrap();
+    let (store, bootstrap) = (config.store.clone(), config.profile.clone());
+    let generation = loaded.generation.clone();
+    let peers = fixture::peers(&root, &config);
+    let profile = actor_profile(&root, &config, loaded.request);
+    let mut peer = None;
+    let result = run_with_actor(
+        config,
+        loaded,
+        &peers,
+        false,
+        None,
+        None,
+        None,
+        Some(&profile),
+        || {
+            assert!(!peers.socket(profile.request).exists());
+            if peer.is_none() && profile.socket.exists() {
+                peer = Some(actor(
+                    profile.clone(),
+                    LearnedTextRelease::Message,
+                    ElapsedTick(50_000),
+                    Behavior::Observe,
+                ));
+            }
+            ElapsedTick(1000)
+        },
+    )
+    .unwrap();
+    assert!(result.failure.is_none(), "{:?}", result.failure);
+    assert!(matches!(
+        peer.expect("actor endpoint bound").join().unwrap().result,
+        Ok(Knowledge::Known {
+            value: ActorOutcome::NotAdmitted,
+            ..
+        })
+    ));
+    let state =
+        FileOversight::read_publication_with_learned_generation(&store, &bootstrap, &generation)
+            .unwrap();
+    assert_eq!(state.executions, 0);
+    assert_eq!(state.control.ledger.charged, 0);
+}
+
+#[test]
+fn the_learned_services_screen_says_why_the_message_was_refused() {
+    let screen = crate::tests::screen_of(
+        module_path!(),
+        "an_unfunded_message_ends_the_learned_service_without_a_review",
+    );
+    let told = |words: &str| screen.matches(words).count();
+    assert_eq!(told("Request 1 was not admitted: Limit"), 1, "{screen}");
+    let screen = crate::tests::screen_of(
+        module_path!(),
+        "strangers_do_not_use_up_the_learned_actors_connections",
+    );
+    assert!(!screen.contains("was not admitted"), "{screen}");
+}
+
 #[test]
 fn rejected_envelopes_and_reconnects_do_not_regenerate_or_create_another_effect() {
     for behavior in [Behavior::InvalidThenValid, Behavior::Reconnect] {

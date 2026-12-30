@@ -48,7 +48,17 @@ impl Run {
     }
 }
 
-fn whole_run(cold: bool) -> Vec<(String, Vec<u8>, FileDeliverySnapshot)> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Publishing {
+    /// Under the two approvals alone.
+    Plain,
+    /// The judges' input and the evidence are looked at once more.
+    Checked,
+    /// The same, but the evidence is no longer what the policy asks for.
+    CheckedAfterAChange,
+}
+
+fn whole_run(cold: bool, publishing: Publishing) -> Vec<(String, Vec<u8>, FileDeliverySnapshot)> {
     let root = Directory::new();
     let (host, reviewer) = create(&root);
     let mut run = Run {
@@ -56,6 +66,10 @@ fn whole_run(cold: bool) -> Vec<(String, Vec<u8>, FileDeliverySnapshot)> {
         cold,
         seen: Vec::new(),
     };
+    if publishing != Publishing::Plain {
+        run.step(|host| host.enable_publication_guard(host.revision()))
+            .unwrap();
+    }
     run.step(|host| host.record_actor_state(host.revision(), changed(host)))
         .unwrap();
     let checkpoint = run
@@ -91,11 +105,28 @@ fn whole_run(cold: bool) -> Vec<(String, Vec<u8>, FileDeliverySnapshot)> {
         )
     })
     .unwrap();
-    run.step(|host| host.publish(host.revision(), 1)).unwrap();
+    if publishing == Publishing::Plain {
+        run.step(|host| host.publish(host.revision(), 1)).unwrap();
+    } else {
+        // The guarded owner has no way round the second look.
+        run.step(|host| host.publish(host.revision(), 1))
+            .unwrap_err();
+        let mut now = snapshot();
+        if publishing == Publishing::CheckedAfterAChange {
+            now.values.insert(7, b"no".to_vec());
+        }
+        run.step(|host| {
+            host.publish_checked(host.revision(), 1, Some(&inputs), now, ElapsedTick(2))
+        })
+        .unwrap();
+    }
     // Two events in one step.
     run.step(|host| host.reconcile_attempt_at(host.revision(), 1, ElapsedTick(2)))
         .unwrap();
-    assert_eq!(run.host.inspect().executions, 1);
+    assert_eq!(
+        run.host.inspect().executions,
+        u64::from(publishing != Publishing::CheckedAfterAChange)
+    );
     run.step(|host| {
         let again = ActionSpec {
             target: Some(host.inspect().target),
@@ -112,32 +143,37 @@ fn whole_run(cold: bool) -> Vec<(String, Vec<u8>, FileDeliverySnapshot)> {
         host.reset_actor(host.revision(), &checkpoint, request)
     })
     .unwrap();
-    run.step(|host| {
-        let control = host.inspect().control;
-        host.request_stop(
-            host.revision(),
-            StopRequest {
-                operation: 9,
-                expected_control_sequence: control.sequence,
-                expected_authority_epoch: control.ledger.epoch,
-            },
-        )
-    })
-    .unwrap();
-    run.step(|host| host.observe_time(host.revision(), ElapsedTick(3)))
-        .unwrap();
-    // The end of a stop replays everything and leaves the kept machine where it was. The
-    // step after it must catch up over all that happened since.
-    let older = kept(&run.host);
-    let end = run
-        .host
-        .progress_stop(run.host.revision(), ElapsedTick(4))
-        .unwrap();
-    assert!(end.progress.drained());
-    run.look(format!("{end:?}"));
-    if !cold {
-        assert_eq!(kept(&run.host), older);
-        assert!(older.unwrap() + 1 < run.host.events.len());
+    let control = run.host.inspect().control;
+    let request = StopRequest {
+        operation: 9,
+        expected_control_sequence: control.sequence,
+        expected_authority_epoch: control.ledger.epoch,
+    };
+    if publishing == Publishing::Plain {
+        // The stop and its end, one step each.
+        run.step(|host| host.request_stop(host.revision(), request))
+            .unwrap();
+        run.step(|host| host.observe_time(host.revision(), ElapsedTick(3)))
+            .unwrap();
+        let end = run
+            .step(|host| host.progress_stop(host.revision(), ElapsedTick(4)))
+            .unwrap();
+        assert!(end.progress.drained());
+    } else {
+        // Both at once, as a running service does it. This replays everything and leaves
+        // the kept machine where it was, so that the step after it must catch up over all
+        // that happened since.
+        let older = kept(&run.host);
+        let end = run
+            .host
+            .stop_and_drain(run.host.revision(), request, ElapsedTick(4))
+            .unwrap();
+        assert!(end.progress.drained());
+        run.look(format!("{end:?}"));
+        if !cold {
+            assert_eq!(kept(&run.host), older);
+            assert!(older.unwrap() + 1 < run.host.events.len());
+        }
     }
     run.step(|host| host.observe_time(host.revision(), ElapsedTick(5)))
         .unwrap();
@@ -146,13 +182,22 @@ fn whole_run(cold: bool) -> Vec<(String, Vec<u8>, FileDeliverySnapshot)> {
 
 #[test]
 fn a_run_is_the_same_with_and_without_the_kept_machine() {
-    let warm = whole_run(false);
-    let cold = whole_run(true);
-    assert_eq!(warm.len(), cold.len());
-    for (step, (warm, cold)) in warm.iter().zip(&cold).enumerate() {
-        assert_eq!(warm.0, cold.0, "answer of step {step}");
-        assert!(warm.1 == cold.1, "stored bytes after step {step}");
-        assert_eq!(warm.2, cold.2, "state after step {step}");
+    for publishing in [
+        Publishing::Plain,
+        Publishing::Checked,
+        Publishing::CheckedAfterAChange,
+    ] {
+        let warm = whole_run(false, publishing);
+        let cold = whole_run(true, publishing);
+        assert_eq!(warm.len(), cold.len());
+        for (step, (warm, cold)) in warm.iter().zip(&cold).enumerate() {
+            assert_eq!(warm.0, cold.0, "{publishing:?}: answer of step {step}");
+            assert!(
+                warm.1 == cold.1,
+                "{publishing:?}: stored bytes after step {step}"
+            );
+            assert_eq!(warm.2, cold.2, "{publishing:?}: state after step {step}");
+        }
     }
 }
 

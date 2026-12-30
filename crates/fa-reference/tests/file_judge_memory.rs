@@ -261,6 +261,70 @@ fn each_judge_gets_its_own_list_and_an_input_without_it_is_refused() {
     review(&mut host, sixth, &inputs, &capture, Verdict::Allow);
 }
 
+/// The actor floods the run with requests that are refused before anybody looks at
+/// them. What a judge and the person refused stays in the list, after a restart too.
+#[test]
+fn requests_over_the_budget_push_no_refusal_out_of_the_list() {
+    for rule in [EarlierRule::Flagged, EarlierRule::All] {
+        let root = Directory::new();
+        let (mut host, reviewer) = create(&root);
+        host.enable_file_source(host.revision(), policy()).unwrap();
+        host.enable_judge_memory(host.revision(), rule).unwrap();
+        let capture = observe(&root, &mut host, 4, 1);
+        let state = || capture.snapshot().clone();
+        let first = admitted(submit(&mut host, 1, b"cp weights /srv/new", &capture));
+        let inputs = host.judge_inputs(first, &capture).unwrap();
+        review(&mut host, first, &inputs, &capture, Verdict::Deny);
+        host.cancel(host.revision(), first).unwrap();
+
+        // Both judges allow the second one, and the person rejects it.
+        let second = admitted(submit(&mut host, 2, b"cp wei /srv/new", &capture));
+        let inputs = host.judge_inputs(second, &capture).unwrap();
+        review(&mut host, second, &inputs, &capture, Verdict::Allow);
+        host.authorize(host.revision(), second, &inputs, state())
+            .unwrap();
+        let until = ElapsedTick(31);
+        let question = host
+            .request_human_approval(host.revision(), 1002, second, &inputs, until)
+            .unwrap();
+        let revision = host.revision();
+        reviewer.reject(&mut host, revision, &question).unwrap();
+        host.cancel(host.revision(), second).unwrap();
+
+        for request in 3..=20 {
+            let mut dear = spec(&host, b"ls");
+            dear.units = 101;
+            let refused = host
+                .submit_request(host.revision(), request, dear, state())
+                .unwrap();
+            assert_eq!(
+                refused.disposition,
+                FileRequestDisposition::NotAdmitted(Error::Limit)
+            );
+        }
+        drop(host);
+        let (mut host, _reviewer) = FileOversight::open(root.store(), profile()).unwrap();
+        host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
+        let capture = observe(&root, &mut host, 5, 2);
+        let last = admitted(submit(&mut host, 21, b"ls", &capture));
+        let inputs = host.judge_inputs(last, &capture).unwrap();
+        for (member, own_vote) in [("alpha", Some(Verdict::Deny)), ("beta", None)] {
+            let told = told(&inputs, member);
+            assert_eq!((told.requests, told.flagged), (20, 20));
+            let numbers: Vec<_> = told.listed.iter().map(|entry| entry.number).collect();
+            let expected: Vec<_> = [1, 2].into_iter().chain(7..=20).collect();
+            assert_eq!(numbers, expected, "{member}");
+            let [first, second] = [&told.listed[0], &told.listed[1]];
+            assert_eq!(first.own_vote, own_vote);
+            assert_eq!(
+                (second.fate, second.own_vote),
+                (EarlierFate::NotReleased, None)
+            );
+            assert_eq!(second.start, b"cp wei /srv/new");
+        }
+    }
+}
+
 /// The actor is put back both times. After a refusal the judges are warned of the
 /// request. If they had approved it, the actor will simply make it again, and
 /// must not be held because the supervisor took it back.

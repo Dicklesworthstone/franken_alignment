@@ -16,15 +16,22 @@ mod numerical;
 mod ordinary;
 
 use fa_reference::action::consequence::Consequence;
-use fa_reference::action::consequence::activation::probe::LinearProbe;
+use fa_reference::action::consequence::activation::{
+    probe::LinearProbe,
+    tensor::kv::{decoder::monitoring::restart::KvRestartBudget, model::MAX_MODEL_KV_VALUES},
+};
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use fa_reference::action::consequence::delivery::{
     EndpointOutcome, StopRequest,
     persistent::{
-        Reconciliation, RecoveryReserve,
+        JournalError, Reconciliation, RecoveryReserve,
         observed::{
             FileHumanPermit, FileHumanReviewer, FileOversight, FileOversightProfile,
-            decoder::learned::{FileLearnedConfig, sidecar::FileLearnedSidecarFinish},
+            containment::FileResetRequest,
+            decoder::learned::{
+                FileLearnedConfig, checkpoint::FileLearnedStreamCheckpoint,
+                sidecar::FileLearnedSidecarFinish,
+            },
             driver::{
                 FileDriverEvent, FileSupervisedDriver,
                 native_learned::{
@@ -46,6 +53,7 @@ use fa_reference::action::consequence::delivery::{
     },
     stream::StreamProfile,
 };
+use fa_reference::action::consequence::gate::ReviewBinding;
 use fa_reference::action::consequence::oversight::{
     ReviewWindow,
     actor::{ActorOutcome, Knowledge},
@@ -65,7 +73,7 @@ use fa_reference::action::consequence::oversight::{
 };
 use fa_reference::action::{ActionState, ElapsedTick};
 use fa_reference::{Error, Snapshot};
-use fixture::{Case, Mode, PredictorProof, Submitted};
+use fixture::{Case, Mode, Owner, PredictorProof, Submitted};
 use ordinary::{blocked, command, receipt};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -333,6 +341,208 @@ fn coverage_loss_stop_cancel_or_stale_input_revoke_taken_tickets_before_acquisit
             }
         }
     }
+}
+
+/// The settled prediction belongs to one state of the actor under one authority epoch. If
+/// the actor is taken back to its prompt, or the epoch moves on, the reserved review of the
+/// held message can no longer begin.
+#[test]
+fn a_rewound_actor_or_a_new_epoch_ends_the_waiting_predictive_review() {
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Since {
+        Nothing,
+        Rewound,
+        NewEpoch,
+    }
+    for owned in [false, true] {
+        for mode in [Mode::Fixed, Mode::Reserved] {
+            for since in [Since::Nothing, Since::Rewound, Since::NewEpoch] {
+                let ((mut case, port, grant), saved) =
+                    Case::held_of(owned, mode, Owner::Rewindable);
+                let saved = saved.unwrap();
+                let selected = command(&port, NEXT_ROUND);
+                receipt(&port, selected);
+                let ticket = case.run.take_pending_convene().unwrap().unwrap();
+                match since {
+                    Since::Nothing => {
+                        case.convene(ticket, ElapsedTick(1)).unwrap();
+                        assert_eq!(
+                            receipt(&port, selected).outcome(),
+                            FileConveneOutcome::Opened
+                        );
+                        case.complete(Consequence::Continue, ElapsedTick(1));
+                        let human = case.approve(ElapsedTick(1));
+                        case.publish(&human, ElapsedTick(1));
+                        continue;
+                    }
+                    Since::Rewound => rewind(&mut case, &saved),
+                    Since::NewEpoch => {
+                        let mut host = case.run.supervisor_mut().host_mut().unwrap();
+                        let epoch = host.inspect().control.ledger.epoch;
+                        let revision = host.revision();
+                        host.fence(revision).unwrap();
+                        assert_eq!(host.inspect().control.ledger.epoch, epoch + 1);
+                    }
+                }
+                let image = case.image();
+                let reads = case.source.status();
+                let label = format!("{since:?}, owned: {owned}, {mode:?}");
+                let window = ReviewWindow {
+                    commit_by: ElapsedTick(30),
+                    reveal_by: ElapsedTick(35),
+                };
+                let clock = || panic!("a review of an earlier state reaches no clock");
+                let report = match mode {
+                    Mode::Fixed => {
+                        case.run
+                            .convene_from_policy_file(&mut case.source, ticket, clock)
+                    }
+                    Mode::Reserved => case.run.convene_reserved_from_policy_file(
+                        &mut case.source,
+                        ticket,
+                        window,
+                        clock,
+                    ),
+                };
+                assert!(report.result.is_err(), "{label}");
+                assert!(report.observations.is_empty(), "{label}");
+                assert_eq!(case.source.status(), reads, "{label}");
+                assert_eq!(case.image(), image, "{label}");
+                assert_eq!(grant.remaining_operations(), 3, "{label}");
+                assert_ne!(
+                    receipt(&port, selected).outcome(),
+                    FileConveneOutcome::Opened,
+                    "{label}"
+                );
+                let host = case.run.supervisor().host().unwrap();
+                assert!(host.review_replay(NEXT_ROUND).is_err(), "{label}");
+                let state = host.inspect();
+                assert_eq!(state.executions, 0, "{label}");
+                assert_eq!(state.control.ledger.charged, 0, "{label}");
+                assert_eq!(state.control.ledger.reserved, 0, "{label}");
+            }
+        }
+    }
+}
+
+/// The settled prediction, a second roster and the person all agreed to the message as it
+/// was. Something appears where there had to be nothing after that: the message is sealed.
+/// A key that nobody asked for changes nothing.
+#[test]
+fn a_required_prediction_does_not_replace_the_evidence_at_publication() {
+    for owned in [false, true] {
+        for mode in [Mode::Fixed, Mode::Reserved] {
+            for (appears, stale) in [(99, false), (7, true)] {
+                let ((mut case, port, _grant), _) = Case::held_of(owned, mode, Owner::WithEvidence);
+                let selected = command(&port, NEXT_ROUND);
+                receipt(&port, selected);
+                let ticket = case.run.take_pending_convene().unwrap().unwrap();
+                case.convene(ticket, ElapsedTick(1)).unwrap();
+                assert_eq!(
+                    receipt(&port, selected).outcome(),
+                    FileConveneOutcome::Opened
+                );
+                case.complete(Consequence::Continue, ElapsedTick(1));
+                let human = case.approve(ElapsedTick(1));
+                assert!(matches!(
+                    case.tick(Some(&human), ElapsedTick(1)),
+                    FileDriverEvent::Dispatched {
+                        request: REQUEST,
+                        ..
+                    }
+                ));
+                ordinary::observe_evidence(&mut case.run, case.attempt, &[0, 2, appears]);
+                let checked = case.tick(None, ElapsedTick(1));
+                let settled = case.tick(None, ElapsedTick(1));
+                ordinary::published_or_sealed(checked, settled, stale);
+                let state = case.run.supervisor().host().unwrap().inspect();
+                assert_eq!(state.executions, u64::from(!stale));
+                assert_eq!(state.control.ledger.charged == 0, stale);
+                assert_eq!(state.control.ledger.reserved, 0);
+            }
+        }
+    }
+}
+
+/// With a required prediction, too, the second roster begins only while every way to the
+/// audience still passes the gate.
+#[test]
+fn a_required_prediction_does_not_replace_the_topology_before_a_second_review() {
+    for owned in [false, true] {
+        for mode in [Mode::Fixed, Mode::Reserved] {
+            for bypass in [false, true] {
+                let ((mut case, port, grant), _) = Case::held_of(owned, mode, Owner::WithTopology);
+                let selected = command(&port, NEXT_ROUND);
+                receipt(&port, selected);
+                let ticket = case.run.take_pending_convene().unwrap().unwrap();
+                if bypass {
+                    let path = case.root.0.join("topology.json");
+                    std::fs::write(&path, ordinary::topology(true)).unwrap();
+                }
+                let reads = case.source.status();
+                let begun = case.convene(ticket, ElapsedTick(1));
+                if !bypass {
+                    begun.unwrap();
+                    assert_eq!(
+                        receipt(&port, selected).outcome(),
+                        FileConveneOutcome::Opened
+                    );
+                    case.complete(Consequence::Continue, ElapsedTick(1));
+                    let human = case.approve(ElapsedTick(1));
+                    case.publish(&human, ElapsedTick(1));
+                    continue;
+                }
+                assert_eq!(begun, Err(JournalError::Contract(Error::Incomplete)));
+                assert_eq!(case.source.status(), reads);
+                assert_eq!(grant.remaining_operations(), 3);
+                assert_eq!(
+                    receipt(&port, selected).outcome(),
+                    FileConveneOutcome::Failed
+                );
+                let host = case.run.supervisor().host().unwrap();
+                assert!(host.review_replay(NEXT_ROUND).is_err());
+                assert!(!host.mediation_snapshot().unwrap().available);
+                let state = host.inspect();
+                assert_eq!(state.executions, 0);
+                assert_eq!(state.control.ledger.charged, 0);
+                assert_eq!(state.control.ledger.reserved, 0);
+            }
+        }
+    }
+}
+
+fn rewind(case: &mut Case, saved: &FileLearnedStreamCheckpoint) {
+    let mut host = case.run.supervisor_mut().host_mut().unwrap();
+    let state = host.inspect();
+    let actor_revision = host
+        .learned_generation_inspection()
+        .unwrap()
+        .numerical
+        .actor_revision;
+    let revision = host.revision();
+    let budget = KvRestartBudget {
+        cache_values: MAX_MODEL_KV_VALUES,
+        audit: numerical::config(&ordinary::model()).policy.allowance(),
+    };
+    let request = FileResetRequest {
+        operation: 900,
+        expected_control_sequence: state.control.sequence,
+        expected_actor_revision: actor_revision,
+        expected_authority_epoch: state.control.ledger.epoch,
+        binding: ReviewBinding {
+            round: 900,
+            reducer_generation: 1,
+            evidence_root: [8; 32],
+        },
+        retained_targets: vec![state.target],
+    };
+    host.begin_learned_stream_reset(revision, saved, request, budget, state.control.sequence)
+        .unwrap();
+    let revision = host.revision();
+    let _reset = host
+        .complete_learned_stream_reset(revision, 900)
+        .unwrap()
+        .unwrap();
 }
 
 /// An installed decoder binds no generated output to a crossed forecast, so the

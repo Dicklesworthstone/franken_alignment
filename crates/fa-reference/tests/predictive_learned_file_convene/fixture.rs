@@ -6,11 +6,14 @@ use fa_reference::action::consequence::activation::consistency::{
 use fa_reference::action::consequence::activation::monitor::learned::LearnedMonitorBudget;
 use fa_reference::action::consequence::activation::probe::learned::MAX_CHECKED_KV_BYTES;
 use fa_reference::action::consequence::activation::tensor::kv::experiment::KvSide;
-use fa_reference::action::consequence::delivery::persistent::observed::consistency::{
-    FileConsistencyConfig, FileConsistencyObserver, FileConsistencyParameters,
-    FileConsistencySnapshot,
-    learned::{FileLearnedConsistencyConfig, FileLearnedConsistencySnapshot},
-    pre_output::FileOwnedPreOutputStart,
+use fa_reference::action::consequence::delivery::persistent::observed::{
+    consistency::{
+        FileConsistencyConfig, FileConsistencyObserver, FileConsistencyParameters,
+        FileConsistencySnapshot,
+        learned::{FileLearnedConsistencyConfig, FileLearnedConsistencySnapshot},
+        pre_output::FileOwnedPreOutputStart,
+    },
+    guarded::mediated::predictive::FileMediatedPredictor,
 };
 use fa_reference::action::consequence::oversight::consistency::{
     ConsistencyObservation, LearnedConsistencyObservation,
@@ -146,7 +149,7 @@ pub fn forecast(
     observer: &FileConsistencyObserver,
     owned: bool,
     request: u64,
-) -> Result<(), fa_reference::action::consequence::delivery::persistent::JournalError> {
+) -> Result<(), JournalError> {
     let numerical = host.learned_generation_inspection()?.numerical;
     let revision = host.revision();
     if owned {
@@ -300,6 +303,18 @@ fn launch(
     (attempt, run)
 }
 
+/// What the owner of the message has besides its reviewers and the person.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Owner {
+    Plain,
+    /// Its actor can be taken back to its prompt.
+    Rewindable,
+    /// The message may go out only on current evidence.
+    WithEvidence,
+    /// The way to the audience is read again before each further step.
+    WithTopology,
+}
+
 /// A real generated message handed in under its settled forecast, before review.
 pub struct Submitted {
     pub root: legacy::Directory,
@@ -313,6 +328,16 @@ pub struct Submitted {
 }
 impl Submitted {
     pub fn new(owned: bool, crossing: bool, finish: bool) -> Self {
+        Self::of(owned, crossing, finish, Owner::Plain).0
+    }
+
+    /// With a rewindable actor also its state at the prompt.
+    pub fn of(
+        owned: bool,
+        crossing: bool,
+        finish: bool,
+        owner: Owner,
+    ) -> (Self, Option<FileLearnedStreamCheckpoint>) {
         let root = legacy::Directory::new();
         let path = root.0.join("predictive-policy-evidence.json");
         ordinary::replace(&path, &ordinary::document(1, legacy::snapshot(), &[]));
@@ -323,17 +348,59 @@ impl Submitted {
             MAX_EVIDENCE_FILE_BYTES,
         )
         .unwrap();
-        let (mut host, reviewer, observer) =
-            FileOversight::create_with_pre_output_forecast_with_reserve(
-                root.store(),
-                ordinary::profile(),
-                recipe(owned, crossing, if finish { 2 } else { 1 }),
-                RecoveryReserve::terminal(),
+        let mut profile = ordinary::profile();
+        if owner == Owner::Rewindable {
+            profile = ordinary::restartable(profile);
+        }
+        let mut config = recipe(owned, crossing, if finish { 2 } else { 1 });
+        if owner == Owner::WithEvidence {
+            config = config
+                .with_required_publication_validation(ordinary::evidence_required())
+                .unwrap();
+        }
+        let (mut host, reviewer, observer, topology) = if owner == Owner::WithTopology {
+            let expected = ordinary::topology_files(&root.0);
+            let predictor = if owned {
+                let forecast = config.required_owned_pre_output_forecast().unwrap();
+                FileMediatedPredictor::Owned(forecast.clone())
+            } else {
+                let forecast = config.required_pre_output_forecast().unwrap();
+                FileMediatedPredictor::Raw(forecast.clone())
+            };
+            let (host, roles) =
+                FileOversight::create_predictive_mediated_guarded_with_learned_generation_reserved(
+                    root.store(),
+                    profile,
+                    &ordinary::guards(ordinary::LEASE),
+                    None,
+                    expected.graph().clone(),
+                    predictor,
+                    None,
+                    config,
+                    RecoveryReserve::terminal(),
+                )
+                .unwrap();
+            (
+                host,
+                roles.oversight.human,
+                roles.consistency_observer.unwrap(),
+                Some((roles.topology_observer, expected)),
             )
-            .unwrap();
-        host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
-        host.refresh_file_source(host.revision(), &mut source, ElapsedTick(1))
-            .unwrap();
+        } else {
+            let (host, reviewer, observer) =
+                FileOversight::create_with_pre_output_forecast_with_reserve(
+                    root.store(),
+                    profile,
+                    config,
+                    RecoveryReserve::terminal(),
+                )
+                .unwrap();
+            (host, reviewer, observer, None)
+        };
+        ordinary::start(&mut host, &mut source);
+        let topology = topology.map(|(topology, expected)| {
+            ordinary::bind_topology(&mut host, topology, &root.0, expected)
+        });
         let numerical = host.learned_generation_inspection().unwrap().numerical;
         host.advance_learned_generation(
             host.revision(),
@@ -342,6 +409,17 @@ impl Submitted {
         )
         .unwrap()
         .unwrap(); // actual prompt only
+        let saved = (owner == Owner::Rewindable).then(|| {
+            let numerical = host.learned_generation_inspection().unwrap().numerical;
+            let epoch = host.inspect().control.ledger.epoch;
+            host.capture_learned_stream_checkpoint(
+                host.revision(),
+                1,
+                numerical.actor_revision,
+                epoch,
+            )
+            .unwrap()
+        });
         let request = if finish { REQUEST - 1 } else { REQUEST };
         generate(&mut host, &observer, owned, request);
         let (actor, mut supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
@@ -352,21 +430,46 @@ impl Submitted {
         let ticket = actor
             .submit(request, LearnedTextRelease::Message, ElapsedTick(100))
             .unwrap();
-        Self {
+        let mut driver = FileSupervisedDriver::new(supervisor);
+        if owner == Owner::WithEvidence {
+            ordinary::bind_evidence(&mut driver);
+        }
+        if let Some(topology) = topology {
+            let revision = driver.supervisor().host().unwrap().revision();
+            driver.require_topology(revision, topology).unwrap();
+        }
+        let submitted = Self {
             root,
             actor,
             ticket,
             reviewer,
             observer,
-            driver: FileSupervisedDriver::new(supervisor),
+            driver,
             source,
             path,
-        }
+        };
+        (submitted, saved)
     }
 }
 
 impl Case {
     pub fn new(owned: bool, mode: Mode, finish: bool, next: &[&[u8]]) -> Self {
+        Self::reviewed(
+            Submitted::new(owned, false, finish),
+            owned,
+            mode,
+            finish,
+            next,
+        )
+    }
+
+    fn reviewed(
+        submitted: Submitted,
+        owned: bool,
+        mode: Mode,
+        finish: bool,
+        next: &[&[u8]],
+    ) -> Self {
         let Submitted {
             root,
             actor,
@@ -376,7 +479,7 @@ impl Case {
             driver,
             source,
             path,
-        } = Submitted::new(owned, false, finish);
+        } = submitted;
         let request = if finish { REQUEST - 1 } else { REQUEST };
         let spellings: Vec<&[u8]> = std::iter::once(b"hold".as_slice())
             .chain(next.iter().copied())
@@ -470,10 +573,28 @@ impl Case {
         finish: bool,
         next: &[&[u8]],
     ) -> (Self, FileSupervisorConvenePort, FileSupervisorConveneGrant) {
-        let mut case = Self::new(owned, mode, finish, next);
-        let (port, grant) = case.run.supervisor().convene_port(32, 4).unwrap();
-        case.complete(Consequence::HoldEffect, ElapsedTick(1));
-        (case, port, grant)
+        Self::new(owned, mode, finish, next).hold()
+    }
+
+    /// The same held message of such an owner, and where its actor can be taken back to.
+    #[allow(clippy::type_complexity)]
+    pub fn held_of(
+        owned: bool,
+        mode: Mode,
+        owner: Owner,
+    ) -> (
+        (Self, FileSupervisorConvenePort, FileSupervisorConveneGrant),
+        Option<FileLearnedStreamCheckpoint>,
+    ) {
+        let (submitted, saved) = Submitted::of(owned, false, false, owner);
+        let case = Self::reviewed(submitted, owned, mode, false, &[b"allow"]);
+        (case.hold(), saved)
+    }
+
+    fn hold(mut self) -> (Self, FileSupervisorConvenePort, FileSupervisorConveneGrant) {
+        let (port, grant) = self.run.supervisor().convene_port(32, 4).unwrap();
+        self.complete(Consequence::HoldEffect, ElapsedTick(1));
+        (self, port, grant)
     }
 
     pub fn image(&self) -> Vec<u8> {
@@ -516,7 +637,7 @@ impl Case {
         &mut self,
         ticket: FileConveneTicket,
         now: ElapsedTick,
-    ) -> Result<(), fa_reference::action::consequence::delivery::persistent::JournalError> {
+    ) -> Result<(), JournalError> {
         let report = match self.mode {
             Mode::Fixed => self
                 .run

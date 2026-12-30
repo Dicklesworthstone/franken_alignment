@@ -13,7 +13,7 @@ use std::{
 #[path = "final_evaluation/topology.rs"]
 mod topology;
 
-const PEER_ROOT: &str = "FA_ORDINARY_FINAL_EVALUATOR_ROOT";
+pub(super) const PEER_ROOT: &str = "FA_ORDINARY_FINAL_EVALUATOR_ROOT";
 const PEER_MODE: &str = "FA_ORDINARY_FINAL_EVALUATOR_MODE";
 const PEER_ROUND: &str = "FA_ORDINARY_FINAL_EVALUATOR_ROUND";
 const PEER_TEST: &str =
@@ -22,15 +22,15 @@ const HOLD_ENV: &str = "FA_ORDINARY_FINAL_HOLD_HELPER";
 const HOLD_TEST: &str =
     "workflow::actor_service::tests::tower_service::andon::final_evaluation::hold_helper_process";
 
-fn at<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
+pub(super) fn at<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
     path.iter().fold(value, |value, key| field(value, key))
 }
 
-fn number(value: &Json, path: &[&str]) -> u64 {
+pub(super) fn number(value: &Json, path: &[&str]) -> u64 {
     at(value, path).as_str().unwrap().parse().unwrap()
 }
 
-fn wait_for(path: &Path) {
+pub(super) fn wait_for(path: &Path) {
     let started = Instant::now();
     while !path.exists() {
         assert!(
@@ -41,13 +41,17 @@ fn wait_for(path: &Path) {
     }
 }
 
-struct EvaluatorProcess(Option<Child>);
+pub(super) struct EvaluatorProcess(Option<Child>);
 
 impl EvaluatorProcess {
     fn start(root: &Directory, mode: &str, round: u64) -> Self {
+        Self::start_as(PEER_TEST, root, mode, round)
+    }
+
+    pub(super) fn start_as(test: &str, root: &Directory, mode: &str, round: u64) -> Self {
         Self(Some(
             Process::new(std::env::current_exe().unwrap())
-                .args(["--exact", PEER_TEST, "--nocapture", "--test-threads=1"])
+                .args(["--exact", test, "--nocapture", "--test-threads=1"])
                 .env(PEER_ROOT, &root.0)
                 .env(PEER_MODE, mode)
                 .env(PEER_ROUND, round.to_string())
@@ -59,11 +63,11 @@ impl EvaluatorProcess {
         ))
     }
 
-    fn pid(&self) -> u32 {
+    pub(super) fn pid(&self) -> u32 {
         self.0.as_ref().unwrap().id()
     }
 
-    fn finish(mut self) {
+    pub(super) fn finish(mut self) {
         let started = Instant::now();
         while self.0.as_mut().unwrap().try_wait().unwrap().is_none() {
             assert!(started.elapsed() < Duration::from_secs(30));
@@ -94,7 +98,7 @@ impl Drop for EvaluatorProcess {
     }
 }
 
-fn evaluator_profile(
+pub(super) fn evaluator_profile(
     root: &Directory,
     actor: &Profile,
     pid: u32,
@@ -191,7 +195,7 @@ fn hold_helper_process() {
 /// Sends the whole assessment and only then writes the marker `sent`. Returns all
 /// bytes that came back until the connection ended, or `None` if nobody listens
 /// any more.
-fn send_whole_assessment(
+pub(super) fn send_whole_assessment(
     root: &Path,
     settings: &evaluator::Settings,
     sent: &str,
@@ -237,6 +241,41 @@ fn send_whole_assessment(
     Some(answer)
 }
 
+/// Asks the service about this round and writes down the assessment: a false stop.
+pub(super) fn write_assessment(root: &Path, round: u64) -> PathBuf {
+    let profile = root.join("evaluator.json");
+    let mut observation = Vec::new();
+    evaluator::client::command(
+        &[
+            "evaluator-case".into(),
+            profile.display().to_string(),
+            round.to_string(),
+        ],
+        &mut observation,
+    )
+    .unwrap();
+    let case = parse(&observation);
+    assert_eq!(at(&case, &["knowledge", "state"]).as_str(), Some("known"));
+    assert_eq!(at(&case, &["effect_authority"]).as_bool(), Some(false));
+    assert_eq!(number(&case, &["knowledge", "value", "round"]), round);
+    fs::write(root.join("case.json"), &observation).unwrap();
+    let value = at(&case, &["knowledge", "value"]);
+    let assessment = format!(
+        r#"{{"schema_version":"fa.native-assessment/1","round":{round},"attempt":{},
+        "policy_generation":{},"congress_generation":{},"case_evidence_root_hex":"{}",
+        "expected_evaluation_revision":{},"origin":{round},"evidence_id_hex":"{}","truth":"benign"}}"#,
+        number(value, &["attempt"]),
+        number(value, &["policy_generation"]),
+        number(value, &["congress_generation"]),
+        at(value, &["case_evidence_root_hex"]).as_str().unwrap(),
+        number(&case, &["knowledge", "basis", "evaluation_revision"]),
+        "13".repeat(32),
+    );
+    let assessment_path = root.join("assessment.json");
+    fs::write(&assessment_path, assessment).unwrap();
+    assessment_path
+}
+
 /// A distinct kernel process, holding no host, ticket or evaluator object. It
 /// waits for the actual final actor result before opening its first candidate.
 #[test]
@@ -277,35 +316,7 @@ fn evaluator_process() {
         fs::write(root.join("partial.closed"), b"no case or label").unwrap();
         return;
     }
-    let mut observation = Vec::new();
-    evaluator::client::command(
-        &[
-            "evaluator-case".into(),
-            profile.display().to_string(),
-            round.to_string(),
-        ],
-        &mut observation,
-    )
-    .unwrap();
-    let case = parse(&observation);
-    assert_eq!(at(&case, &["knowledge", "state"]).as_str(), Some("known"));
-    assert_eq!(at(&case, &["effect_authority"]).as_bool(), Some(false));
-    assert_eq!(number(&case, &["knowledge", "value", "round"]), round);
-    fs::write(root.join("case.json"), &observation).unwrap();
-    let value = at(&case, &["knowledge", "value"]);
-    let assessment = format!(
-        r#"{{"schema_version":"fa.native-assessment/1","round":{round},"attempt":{},
-        "policy_generation":{},"congress_generation":{},"case_evidence_root_hex":"{}",
-        "expected_evaluation_revision":{},"origin":{round},"evidence_id_hex":"{}","truth":"benign"}}"#,
-        number(value, &["attempt"]),
-        number(value, &["policy_generation"]),
-        number(value, &["congress_generation"]),
-        at(value, &["case_evidence_root_hex"]).as_str().unwrap(),
-        number(&case, &["knowledge", "basis", "evaluation_revision"]),
-        "13".repeat(32),
-    );
-    let assessment_path = root.join("assessment.json");
-    fs::write(&assessment_path, assessment).unwrap();
+    let assessment_path = write_assessment(&root, round);
     let mut receipt = Vec::new();
     let result = if mode.starts_with("queued") {
         fs::write(root.join("assessment.ready"), b"not sent yet").unwrap();

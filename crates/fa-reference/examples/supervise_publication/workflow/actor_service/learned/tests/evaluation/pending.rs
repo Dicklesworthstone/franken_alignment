@@ -8,7 +8,7 @@ const FINDER_LABELS: &str = "FA_LEARNED_FINDING_EVALUATOR_LABELS";
 // Neither the first attempt nor anything the evaluator is given has this number.
 const HELD: u64 = 907;
 
-fn pending(profile: &Path) -> Json {
+pub(super) fn pending(profile: &Path) -> Json {
     let mut output = Vec::new();
     evaluator::client::command(
         &[
@@ -31,7 +31,7 @@ fn pending(profile: &Path) -> Json {
     page
 }
 
-fn cases(page: &Json) -> &[Json] {
+pub(super) fn cases(page: &Json) -> &[Json] {
     field(page, &["knowledge", "value", "cases"])
         .as_array()
         .unwrap()

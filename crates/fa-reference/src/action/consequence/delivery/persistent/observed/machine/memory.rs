@@ -10,18 +10,20 @@ use crate::Error;
 use crate::action::ActionState;
 use crate::action::consequence::oversight::CommitteeInput;
 use crate::action::consequence::oversight::earlier::{
-    self, EarlierFate, EarlierRequest, EarlierRule,
+    self, EarlierChoice, EarlierFate, EarlierRequest, EarlierRule,
 };
 use crate::action::consequence::oversight::refinement::RunRefinements;
 use crate::round::Verdict;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) struct JudgeMemory {
-    rule: EarlierRule,
+    choice: EarlierChoice,
     /// Every request in the order of the journal.
     past: Vec<Past>,
     /// By attempt, every judge that did not allow it.
     objections: BTreeMap<u64, BTreeMap<String, Verdict>>,
+    /// The attempts that the person rejected.
+    rejected: BTreeSet<u64>,
     /// By attempt, each judge's list, for the requests that are not finished.
     lists: BTreeMap<u64, BTreeMap<String, Vec<u8>>>,
 }
@@ -102,7 +104,10 @@ impl Machine {
         self.watch.as_ref()
     }
 
-    pub(super) fn enable_judge_memory(&mut self, rule: EarlierRule) -> Result<Transition, Error> {
+    pub(super) fn enable_judge_memory(
+        &mut self,
+        choice: EarlierChoice,
+    ) -> Result<Transition, Error> {
         if self.memory.is_some() {
             return Err(Error::Duplicate);
         }
@@ -120,16 +125,17 @@ impl Machine {
             return Err(Error::WrongState);
         }
         self.memory = Some(JudgeMemory {
-            rule,
+            choice,
             past: Vec::new(),
             objections: BTreeMap::new(),
+            rejected: BTreeSet::new(),
             lists: BTreeMap::new(),
         });
         Ok(Transition::Unit)
     }
 
     pub(in super::super) fn judge_memory(&self) -> Option<EarlierRule> {
-        self.memory.as_ref().map(|memory| memory.rule)
+        self.memory.as_ref().map(|memory| memory.choice.rule())
     }
 
     /// Called once for every admitted request, when it is already in `actions`.
@@ -154,16 +160,19 @@ impl Machine {
                         fate(stage(id)?)
                     },
                     proposal: payload(id)?,
+                    refused: memory.rejected.contains(&id) || stage(id)? == ActionState::Denied,
                     objections: memory.objections.get(&id),
                 },
                 Past::Denied(id) => EarlierRequest {
                     fate: EarlierFate::NotAdmitted,
                     proposal: payload(id)?,
+                    refused: false,
                     objections: None,
                 },
                 Past::Refused(request) => EarlierRequest {
                     fate: EarlierFate::NotAdmitted,
                     proposal: self.requests.payload(request)?,
+                    refused: false,
                     objections: None,
                 },
             });
@@ -178,7 +187,12 @@ impl Machine {
             .contracts()
             .members()
             .keys()
-            .map(|member| (member.clone(), earlier::list(member, memory.rule, &record)))
+            .map(|member| {
+                (
+                    member.clone(),
+                    earlier::list(member, memory.choice, &record),
+                )
+            })
             .collect();
         let memory = self.memory.as_mut().expect("checked above");
         memory.lists.retain(|id, _| {
@@ -194,6 +208,12 @@ impl Machine {
     pub(super) fn remember_refused(&mut self, request: u64) {
         if let Some(memory) = &mut self.memory {
             memory.past.push(Past::Refused(request));
+        }
+    }
+
+    pub(super) fn remember_rejection(&mut self, attempt: u64) {
+        if let Some(memory) = &mut self.memory {
+            memory.rejected.insert(attempt);
         }
     }
 

@@ -500,12 +500,12 @@ fn fence_operator(root: &Root, config: &Config, actor: &Profile) -> selected_ope
     selected_operator::Selection::read(&path, 41).unwrap()
 }
 
-/// Sends the whole Fence before it returns. The thread then checks the answer:
-/// nothing was recorded between `before` and the Fence.
+/// Sends the whole Fence before it returns. The thread then waits for the answer. It is
+/// empty if the service closed the connection without one.
 fn send_fence(
     operator: &selected_operator::Selection,
     before: &FileDeliverySnapshot,
-) -> JoinHandle<()> {
+) -> JoinHandle<Vec<u8>> {
     use fa_reference::action::consequence::delivery::persistent::requests::actor::FileFenceBasis;
     use fa_reference::address_resolver::{Address, Noun};
     use fa_reference::tower::{ReadArguments, TowerRequest, Verb, encode_request};
@@ -538,18 +538,27 @@ fn send_fence(
         .set_read_timeout(Some(Duration::from_secs(25)))
         .unwrap();
     socket.write_all(line.as_bytes()).unwrap();
-    let fenced = before.revision + 1;
     thread::spawn(move || {
         let mut reply = Vec::new();
-        io::BufReader::new(socket)
-            .read_until(b'\n', &mut reply)
-            .unwrap();
-        let reply = strict_json::parse(&reply, KNOWLEDGE_JSON_LIMITS).unwrap();
-        assert_eq!(field(&reply, &["result", "kind"]).as_str(), Some("fence"));
-        let known = field(&reply, &["result", "value", "knowledge"]);
-        assert_eq!(field(known, &["state"]).as_str(), Some("known"));
-        assert_eq!(number(known, &["basis", "journal_revision"]), fenced);
+        match io::BufReader::new(socket).read_until(b'\n', &mut reply) {
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
+            Err(error) => panic!("the Fence was neither answered nor closed: {error}"),
+        }
+        reply
     })
+}
+
+/// The answer says that the Fence was recorded, with nothing between it and `before`.
+fn check_fence(reply: &[u8], before: &FileDeliverySnapshot) {
+    let reply = strict_json::parse(reply, KNOWLEDGE_JSON_LIMITS).unwrap();
+    assert_eq!(field(&reply, &["result", "kind"]).as_str(), Some("fence"));
+    let known = field(&reply, &["result", "value", "knowledge"]);
+    assert_eq!(field(known, &["state"]).as_str(), Some("known"));
+    assert_eq!(
+        number(known, &["basis", "journal_revision"]),
+        before.revision + 1
+    );
 }
 
 /// Opens the stored run again, as a later owner would.
@@ -613,7 +622,9 @@ fn run_sequence_profile(hold: bool, approve: bool, mode: &str, candidates: u32, 
         candidates,
         joint,
     );
-    let operator = matches!(mode, "queued-operator" | "queued-fence")
+    let stopping = matches!(mode, "queued-stop" | "queued-stop-fence");
+    let fencing = matches!(mode, "queued-fence" | "queued-stop-fence");
+    let operator = (fencing || mode == "queued-operator")
         .then(|| fence_operator(&root, &config, &entries[0].actor));
     let mut peers = Peers::new(&root, &config, &entries);
     let reviewer = peers.reviewer.clone();
@@ -659,10 +670,10 @@ fn run_sequence_profile(hold: bool, approve: bool, mode: &str, candidates: u32, 
                     // The service asks for the time before each turn and waits for the
                     // answer. What is sent until then is there when the turn starts.
                     let before = reader.snapshot();
-                    if mode == "queued-stop" {
+                    if stopping {
                         stop_peer = Some(request_stop(reviewer.connect_stop_client(1).unwrap()));
                     }
-                    if mode == "queued-fence" {
+                    if fencing {
                         fence = Some(send_fence(operator.as_ref().unwrap(), &before));
                     }
                     fs::write(root.0.join("turn.held"), b"no turn starts now").unwrap();
@@ -751,18 +762,26 @@ fn run_sequence_profile(hold: bool, approve: bool, mode: &str, candidates: u32, 
         let held = held.unwrap();
         let recorded = matches!(mode, "queued" | "queued-operator");
         assert!(held.stop.is_none());
+        // The person's Stop has the number of the request, the operator's Fence its own.
+        let recorded_stop = snapshot.stop.as_ref().map(|stop| stop.request().operation);
         assert_eq!(
-            snapshot.stop.is_some(),
-            matches!(mode, "queued-stop" | "queued-fence")
+            recorded_stop,
+            stopping.then_some(1).or(fencing.then_some(1201))
         );
-        assert_eq!(stop_peer.is_some(), mode == "queued-stop");
+        assert_eq!(stop_peer.is_some(), stopping);
         if let Some(stop) = stop_peer {
             let receipt = stop.join().unwrap();
             assert!(receipt.acknowledged() && receipt.drained());
         }
-        assert_eq!(fence.is_some(), mode == "queued-fence");
+        assert_eq!(fence.is_some(), fencing);
         if let Some(fence) = fence {
-            fence.join().unwrap();
+            let reply = fence.join().unwrap();
+            if !stopping {
+                check_fence(&reply, &held);
+            } else {
+                let reply = String::from_utf8(reply).unwrap();
+                assert!(!reply.contains("\"state\":\"known\""), "{reply}");
+            }
         }
         if recorded {
             // The very turn that was held had taken the assessment.
@@ -847,6 +866,12 @@ fn final_request_deadline_retires_pending_evaluation_without_a_fresh_lifetime() 
 fn a_waiting_stop_is_handled_before_a_complete_assessment_that_waits_too() {
     run_sequence(true, false, "queued", 2);
     run_sequence(true, false, "queued-stop", 2);
+}
+
+/// The same command as in the next test. There nobody stops the run, and it is carried out.
+#[test]
+fn a_waiting_stop_is_handled_before_a_complete_operator_command_that_waits_too() {
+    run_sequence(true, false, "queued-stop-fence", 2);
 }
 
 #[test]

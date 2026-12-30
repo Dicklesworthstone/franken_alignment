@@ -44,9 +44,12 @@ fn stop_request(host: &FileOversight, operation: u64) -> StopRequest {
     }
 }
 fn fullness(host: &FileOversight) -> String {
+    let source = host
+        .file_source_status()
+        .map(|source| (source.capture.retained_events, source.policy.limits.events));
     match host.journal_capacity() {
         Ok(space) => format!(
-            "journal {:?} of {:?}, ordinary space left {:?}; stop {:?}",
+            "journal {:?} of {:?}, ordinary space left {:?}; source observations, used and allowed: {source:?}; stop {:?}",
             space.used(),
             space.limits(),
             space.ordinary_remaining(),

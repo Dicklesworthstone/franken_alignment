@@ -21,7 +21,7 @@ use crate::action::consequence::delivery::credential_broker::{
     CredentialRevocationRequest, CredentialRotationRequest,
 };
 use crate::action::consequence::delivery::stream::StreamProfile;
-use crate::action::consequence::oversight::earlier::EarlierRule;
+use crate::action::consequence::oversight::earlier::EarlierChoice;
 use crate::action::consequence::oversight::escalation::{EscalationReport, ReportRules};
 use crate::action::consequence::oversight::refinement::{
     MAX_RUN_REFINED_BYTES, MAX_RUN_REFINEMENTS, RunRefinements,
@@ -71,7 +71,7 @@ pub(super) enum Event {
     /// The same without an incident, for a request that the judges approved.
     ActorWithdraw(u64, FileResetRequest),
     PublicationGuard,
-    JudgeMemory(EarlierRule),
+    JudgeMemory(EarlierChoice),
     LimitRefinements(RunRefinements),
     RequireReports(ReportRules),
     WatchReviewers(ReviewerDriftPolicy),
@@ -470,9 +470,9 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
             state_codec::write_reset(w, request)?;
         }
         Event::PublicationGuard => w.u8(13)?,
-        Event::JudgeMemory(rule) => {
+        Event::JudgeMemory(choice) => {
             w.u8(34)?;
-            w.u8(rule.tag())?;
+            w.u8(choice.tag())?;
         }
         Event::LimitRefinements(allowance) => {
             w.u8(35)?;
@@ -654,7 +654,7 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
         18 => Event::ActorReset(r.u64()?, state_codec::read_reset(r)?),
         36 => Event::ActorWithdraw(r.u64()?, state_codec::read_reset(r)?),
         13 => Event::PublicationGuard,
-        34 => Event::JudgeMemory(EarlierRule::from_tag(r.u8()?).ok_or(Error::InvalidInput)?),
+        34 => Event::JudgeMemory(EarlierChoice::from_tag(r.u8()?).ok_or(Error::InvalidInput)?),
         35 => Event::LimitRefinements(RunRefinements {
             refinements: r.count(MAX_RUN_REFINEMENTS)?,
             residual_bytes: r.count(MAX_RUN_REFINED_BYTES)?,

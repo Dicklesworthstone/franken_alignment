@@ -1,7 +1,7 @@
 //! Independently selected governor identity and bounded original campaign work.
 use super::super::{BoundSocket, Config, PeerProfile, Profile, operator};
 use super::protocol::MAX_REPORT_BYTES;
-use crate::config::{debug, read_regular};
+use crate::config::{debug, read_regular, resolved};
 use fa_reference::action::consequence::delivery::persistent::observed::guarded::FileCampaignRequirement;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::MAX_POLICY_PROMOTION_REPLAY_EVENTS;
 use fa_reference::action::consequence::oversight::actor_peer::{MAX_PEER_CONNECTIONS, PeerPolicy};
@@ -501,40 +501,6 @@ fn identity(value: Json) -> Result<PeerPolicy, String> {
     };
     fields.end()?;
     PeerPolicy::new(uid, gid, pid).map_err(debug)
-}
-
-// Resolve existing ancestors without creating the authority store. Canonical
-// comparisons also reject collisions hidden behind ancestor-directory aliases.
-fn resolved(path: &Path) -> Result<PathBuf, String> {
-    let mut ancestor = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        std::env::current_dir().map_err(debug)?.join(path)
-    };
-    let mut suffix = Vec::new();
-    loop {
-        match fs::symlink_metadata(&ancestor) {
-            Ok(_) => {
-                let mut canonical = fs::canonicalize(&ancestor).map_err(debug)?;
-                for component in suffix.into_iter().rev() {
-                    canonical.push(component);
-                }
-                return Ok(canonical);
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                suffix.push(
-                    ancestor
-                        .file_name()
-                        .ok_or("missing governor path ancestor")?
-                        .to_os_string(),
-                );
-                if !ancestor.pop() {
-                    return Err("missing governor path ancestor".into());
-                }
-            }
-            Err(error) => return Err(debug(error)),
-        }
-    }
 }
 
 struct Fields(BTreeMap<String, Json>);

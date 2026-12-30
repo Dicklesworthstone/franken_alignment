@@ -1,20 +1,46 @@
 //! Actual learned actor output, a retained sidecar and fixed original native models.
 use super::*;
+use fa_reference::Error;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::DecoderModel;
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    decoder::learned::sidecar::FileLearnedSidecar, guarded::FileGuardSet, source::FileSourcePolicy,
+    decoder::learned::{FileLearnedPublicationProfile, sidecar::FileLearnedSidecar},
+    driver::topology::FileDriverTopology,
+    guarded::FileGuardSet,
+    mediation::{FileMediationObserver, source::TOPOLOGY_REFRESH_READ_BYTES},
+    publication::{
+        PublicationBasis,
+        witnesses::{FilePublicationEvidence, FilePublicationInputs, FileWitnessInput},
+    },
+    source::FileSourcePolicy,
+};
+use fa_reference::action::consequence::delivery::{
+    NonExecutionReason, publication_gate::PublicationLimits,
 };
 use fa_reference::action::consequence::gate::containment::{
     ActorState, RestartGrade, RestartProfile,
     session::policy::{Policy, Predicate},
 };
+use fa_reference::action::consequence::mediation::MAX_CHECK_EDGE_VISITS;
 use fa_reference::action::consequence::oversight::{
     CommitteeContract, HelperContract,
     policy_state::{StateFreshness, StateLimits, StateSource},
 };
 use fa_reference::full_input::InputProfileBinding;
+use fa_reference::perimeter_inventory::topology::LoadedAuthorityTopology;
+use fa_reference::product_frontier::{
+    FrontierStage, ProductFrontiers, ProjectionKey, TrustedClosingMarker,
+};
 use fa_reference::reducer::Caps;
+use fa_reference::witness::{
+    AdapterDomainInput, DomainClosure, DomainProjection, QueryRole, SnapshotEntry, WitnessRequest,
+    refinement::RefinementBudget,
+};
 use std::path::{Path, PathBuf};
+
+const TOPOLOGY_INVENTORY: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/authority_topology_inventory.json"
+));
 
 pub fn profile() -> FileOversightProfile {
     let mut profile = legacy::profile();
@@ -172,6 +198,197 @@ pub fn blocked(port: &FileSupervisorConvenePort, round: u64) {
     assert!(!value.can_convene());
     assert!(value.block_reason().is_some());
     assert!(value.convene_request().is_none());
+}
+
+/// The same owner, whose actor can be taken back to a saved state.
+pub fn restartable(mut profile: FileOversightProfile) -> FileOversightProfile {
+    let actor = &profile.delivery.actor;
+    let mut restartable = actor.profile();
+    restartable.grade = RestartGrade::FunctionalRestart;
+    profile.delivery.actor = ActorState::new(
+        restartable,
+        actor.tokens().to_vec(),
+        actor.cache().to_vec(),
+        actor.sampler().to_vec(),
+        actor.next_position(),
+    )
+    .unwrap();
+    profile
+}
+
+/// Every way from the actor to the audience passes the gate, or, with `bypass`, one does
+/// not.
+pub fn topology(bypass: bool) -> String {
+    const CHECKS: u64 = 8;
+    let extra = if bypass {
+        r#",{"id":3,"from":1,"to":4,"channel":"dispatch","route":"publication","provenance":103}"#
+    } else {
+        ""
+    };
+    let read_bytes = CHECKS * TOPOLOGY_REFRESH_READ_BYTES;
+    format!(
+        r#"{{"schema":"fa.authority-topology/1","generation":1,
+        "inventory_generation":1,"complete_inventory_generation":1,
+        "scope":{{"tenant":1,"principal":2,"run":3,"branch":4,"authority":5,"purpose":"effect"}},
+        "target":{{"adapter":10,"object":11,"contract_version":1,"expected_version":1,"generation":1}},
+        "inventory_scope":{{"tenant":1,"principal":2,"purpose":1}},"family":"file-publication",
+        "nodes":[{{"id":1,"kind":"actor"}},{{"id":2,"kind":"enforcer"}},{{"id":4,"kind":"sink"}}],
+        "edges":[{{"id":1,"from":1,"to":2,"channel":"dispatch","route":"publication","provenance":101}},
+        {{"id":2,"from":2,"to":4,"channel":"dispatch","route":"publication","provenance":102}}{extra}],
+        "enforcers":[{{"node":2,"adapter":10,"contract_version":1,"generation":1,"provenance":102}}],
+        "gates":[2],"check_edge_budget":{MAX_CHECK_EDGE_VISITS},
+        "source_limits":{{"checks":{CHECKS},"read_bytes":{read_bytes}}}}}"#
+    )
+}
+
+/// Write the topology and its inventory into this folder.
+pub fn topology_files(folder: &Path) -> LoadedAuthorityTopology {
+    let text = topology(false);
+    std::fs::write(folder.join("topology.json"), &text).unwrap();
+    std::fs::write(folder.join("inventory.json"), TOPOLOGY_INVENTORY).unwrap();
+    LoadedAuthorityTopology::from_json_bytes(text.as_bytes(), TOPOLOGY_INVENTORY.as_bytes())
+        .unwrap()
+}
+
+/// Have a started owner read these files once. Its driver will read them again.
+pub fn bind_topology(
+    host: &mut FileOversight,
+    observer: FileMediationObserver,
+    folder: &Path,
+    expected: LoadedAuthorityTopology,
+) -> FileDriverTopology {
+    let revision = host.revision();
+    let (topology, inventory) = (folder.join("topology.json"), folder.join("inventory.json"));
+    let mut files = observer
+        .bind_topology_source(host, revision, topology, inventory, expected)
+        .unwrap();
+    let first = files.refresh(host, revision, 1).unwrap();
+    assert!(first.refusal.is_none());
+    FileDriverTopology::new(files)
+}
+
+/// What the message rests on at its publication: these keys and no others.
+pub fn evidence(revision: u64, keys: &[u64]) -> FilePublicationInputs {
+    let key = ProjectionKey {
+        source: 40,
+        branch: profile().delivery.scope.branch,
+        projection: 7,
+        source_epoch: 1,
+    };
+    let marker = TrustedClosingMarker {
+        key,
+        final_sequence: 1,
+        marker_generation: 1,
+    };
+    let mut frontiers = ProductFrontiers::new(1, 4).unwrap();
+    frontiers
+        .accept(key, FrontierStage::Authenticated, 1)
+        .unwrap();
+    frontiers.record_close(marker).unwrap();
+    let entries = keys
+        .iter()
+        .map(|key| SnapshotEntry::new(*key, 1, b"original".to_vec()).unwrap())
+        .collect();
+    let input = FileWitnessInput::new(
+        revision,
+        revision,
+        20,
+        AdapterDomainInput::new(
+            DomainProjection::new(40, 1, key),
+            DomainClosure::Closed(marker),
+        ),
+        entries,
+        &frontiers,
+    )
+    .unwrap();
+    FilePublicationInputs::new(Some(input), None)
+}
+
+pub fn evidence_required() -> FileLearnedPublicationProfile {
+    FileLearnedPublicationProfile {
+        limits: PublicationLimits {
+            bindings: 8,
+            validation: RefinementBudget {
+                steps: 10_000,
+                value_bytes: 1_048_576,
+            },
+        },
+        feed: None,
+    }
+}
+
+/// The message may go out only while key 0 has its value and nothing lies in 6..9.
+pub fn bind_evidence(driver: &mut FileSupervisedDriver) {
+    let mut host = driver.supervisor_mut().host_mut().unwrap();
+    let FileRequestDisposition::Admitted { attempt, .. } =
+        host.request_status(REQUEST).unwrap().disposition
+    else {
+        panic!("only an admitted message rests on evidence");
+    };
+    let requests = vec![
+        WitnessRequest::ExactValue {
+            key: 0,
+            role: QueryRole::Subject,
+        },
+        WitnessRequest::EmptyRange { start: 6, end: 9 },
+    ];
+    let original = evidence(1, &[0, 2]);
+    let bound = FilePublicationEvidence::new(original.clone(), requests).unwrap();
+    let revision = host.revision();
+    host.bind_publication_evidence(revision, attempt, bound)
+        .unwrap();
+    let revision = host.revision();
+    host.record_publication_inputs(revision, attempt, 0, Some(original))
+        .unwrap();
+}
+
+/// These keys exist now, and no others.
+pub fn observe_evidence(run: &mut FileNativeSupervisedDriver, attempt: u64, keys: &[u64]) {
+    let mut host = run.supervisor_mut().host_mut().unwrap();
+    let (revision, known) = (
+        host.revision(),
+        host.publication_input_revision(attempt).unwrap(),
+    );
+    host.record_publication_inputs(revision, attempt, known, Some(evidence(known + 1, keys)))
+        .unwrap();
+}
+
+/// The driver's two steps after the dispatch: with stale evidence the message is sealed and
+/// not sent, otherwise it goes out.
+pub fn published_or_sealed(checked: FileDriverEvent, settled: FileDriverEvent, stale: bool) {
+    let FileDriverEvent::PublicationChecked {
+        publication,
+        source_failure: None,
+        ..
+    } = checked
+    else {
+        panic!("the publication was not checked: {checked:?}");
+    };
+    let (basis, outcome) = if stale {
+        (
+            PublicationBasis::Rejected(Error::Stale),
+            EndpointOutcome::NotExecuted {
+                reason: NonExecutionReason::Sealed,
+            },
+        )
+    } else {
+        (
+            PublicationBasis::Revalidated,
+            EndpointOutcome::Executed {
+                resulting_version: 2,
+            },
+        )
+    };
+    assert_eq!(publication.basis, basis);
+    assert_eq!(publication.outcome, outcome);
+    let FileDriverEvent::Reconciled {
+        request: REQUEST,
+        outcome: Reconciliation::Resolved(settled),
+    } = settled
+    else {
+        panic!("the publication was not settled: {settled:?}");
+    };
+    assert_eq!(settled, outcome);
 }
 
 /// One admitted learned request and the packet for its reviewers, before any of

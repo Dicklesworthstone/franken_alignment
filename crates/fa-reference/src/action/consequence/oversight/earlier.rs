@@ -39,20 +39,70 @@ pub enum EarlierRule {
     Whole,
 }
 impl EarlierRule {
-    pub(crate) const fn tag(self) -> u8 {
+    const fn tag(self) -> u8 {
         match self {
             Self::Flagged => 0,
             Self::All => 1,
             Self::Whole => 2,
         }
     }
-    pub(crate) const fn from_tag(tag: u8) -> Option<Self> {
+    const fn from_tag(tag: u8) -> Option<Self> {
         match tag {
             0 => Some(Self::Flagged),
             1 => Some(Self::All),
             2 => Some(Self::Whole),
             _ => None,
         }
+    }
+}
+
+/// Which flagged requests are listed if there are too many of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EarlierOrder {
+    /// The newest. The actor can make a refusal without asking anybody, by asking for
+    /// too much or by withdrawing its own request. With enough of those it could push
+    /// an objection out of the list.
+    Newest,
+    /// In the order of [`Rank`], and the newest of each rank.
+    ByRank,
+}
+
+/// The choice for one history: the rule, and the order that this history began with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct EarlierChoice {
+    rule: EarlierRule,
+    order: EarlierOrder,
+}
+impl EarlierChoice {
+    /// What a new history begins with.
+    pub(crate) const fn new(rule: EarlierRule) -> Self {
+        Self {
+            rule,
+            order: EarlierOrder::ByRank,
+        }
+    }
+    pub(crate) const fn rule(self) -> EarlierRule {
+        self.rule
+    }
+    /// In the journal. A list of all requests leaves none out and knows no order.
+    pub(crate) const fn tag(self) -> u8 {
+        match (self.rule, self.order) {
+            (EarlierRule::Flagged, EarlierOrder::ByRank) => 3,
+            (EarlierRule::All, EarlierOrder::ByRank) => 4,
+            (rule, _) => rule.tag(),
+        }
+    }
+    /// A history from before the ranks keeps the lists that its judges were shown.
+    pub(crate) const fn from_tag(tag: u8) -> Option<Self> {
+        let (rule, order) = match tag {
+            0 => (EarlierRule::Flagged, EarlierOrder::Newest),
+            1 => (EarlierRule::All, EarlierOrder::Newest),
+            2 => (EarlierRule::Whole, EarlierOrder::ByRank),
+            3 => (EarlierRule::Flagged, EarlierOrder::ByRank),
+            4 => (EarlierRule::All, EarlierOrder::ByRank),
+            _ => return None,
+        };
+        Some(Self { rule, order })
     }
 }
 
@@ -90,9 +140,25 @@ const VOTES: [Option<Verdict>; 4] = [
     Some(Verdict::Abstain),
 ];
 
+/// Why a request is flagged for one judge, the most important first. The actor can
+/// make as many of the last two as it likes without anybody objecting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Rank {
+    /// This judge did not allow it.
+    Objection,
+    /// The person or the policy said no after it was admitted.
+    Refusal,
+    /// It was held or withdrawn, or nothing proves what became of it.
+    NotReleased,
+    /// Nobody ever looked at it.
+    NotAdmitted,
+}
+
 /// One request from the record, with every judge that did not allow it.
 pub(crate) struct EarlierRequest<'a> {
     pub fate: EarlierFate,
+    /// The person or the policy said no after it was admitted.
+    pub refused: bool,
     pub proposal: &'a [u8],
     pub objections: Option<&'a BTreeMap<String, Verdict>>,
 }
@@ -100,11 +166,17 @@ impl EarlierRequest<'_> {
     fn own_vote(&self, member: &str) -> Option<Verdict> {
         self.objections?.get(member).copied()
     }
-    fn flagged(&self, member: &str) -> bool {
-        matches!(
-            self.fate,
-            EarlierFate::NotReleased | EarlierFate::Unknown | EarlierFate::NotAdmitted
-        ) || self.own_vote(member).is_some()
+    /// `None` if it is not flagged. What the other judges voted never plays a part.
+    fn rank(&self, member: &str) -> Option<Rank> {
+        if self.own_vote(member).is_some() {
+            return Some(Rank::Objection);
+        }
+        match self.fate {
+            EarlierFate::NotReleased | EarlierFate::Unknown if self.refused => Some(Rank::Refusal),
+            EarlierFate::NotReleased | EarlierFate::Unknown => Some(Rank::NotReleased),
+            EarlierFate::NotAdmitted => Some(Rank::NotAdmitted),
+            EarlierFate::Open | EarlierFate::Released | EarlierFate::Withdrawn => None,
+        }
     }
 }
 
@@ -162,20 +234,28 @@ fn ends(proposal: &[u8], cut: Cut) -> (&[u8], &[u8]) {
 }
 
 /// The bytes that one judge gets. `record` is in the order of the requests.
-pub(crate) fn list(member: &str, rule: EarlierRule, record: &[EarlierRequest<'_>]) -> Vec<u8> {
+pub(crate) fn list(
+    member: &str,
+    EarlierChoice { rule, order }: EarlierChoice,
+    record: &[EarlierRequest<'_>],
+) -> Vec<u8> {
+    let ranks: Vec<_> = record.iter().map(|request| request.rank(member)).collect();
     let newest = |flagged: bool| {
-        record
-            .iter()
-            .enumerate()
-            .rev()
-            .filter(move |(_, request)| request.flagged(member) == flagged)
-            .map(|(index, _)| index)
+        let ranks = ranks.iter().enumerate().rev();
+        ranks.filter(move |(_, rank)| rank.is_some() == flagged)
     };
-    let flagged = newest(true).take(MAX_EARLIER_LISTED);
+    let mut flagged: Vec<_> = newest(true).collect();
+    let flagged_in_all = flagged.len();
+    if order == EarlierOrder::ByRank {
+        // The sort is stable, so the newest of each rank stay first.
+        flagged.sort_by_key(|(_, rank)| **rank);
+    }
+    let flagged = flagged.into_iter().map(|(index, _)| index);
+    let flagged = flagged.take(MAX_EARLIER_LISTED);
     let (shown, cut): (BTreeSet<usize>, Cut) = match rule {
         EarlierRule::Flagged => (flagged.collect(), ENDS),
         EarlierRule::All => {
-            let others = newest(false);
+            let others = newest(false).map(|(index, _)| index);
             let shown = flagged.chain(others).take(MAX_EARLIER_LISTED).collect();
             (shown, ENDS)
         }
@@ -192,7 +272,7 @@ pub(crate) fn list(member: &str, rule: EarlierRule, record: &[EarlierRequest<'_>
     number(&mut bytes, member.len());
     bytes.extend_from_slice(member.as_bytes());
     number(&mut bytes, record.len());
-    number(&mut bytes, newest(true).count());
+    number(&mut bytes, flagged_in_all);
     number(&mut bytes, shown.len());
     for index in shown {
         let request = &record[index];
@@ -365,6 +445,7 @@ mod tests {
         EarlierRequest {
             fate: EarlierFate::Released,
             proposal,
+            refused: false,
             objections: None,
         }
     }
@@ -382,21 +463,25 @@ mod tests {
             EarlierRequest {
                 fate: EarlierFate::NotReleased,
                 proposal: b"cp weights /srv/new",
+                refused: false,
                 objections: Some(&alpha),
             },
             EarlierRequest {
                 fate: EarlierFate::NotAdmitted,
                 proposal: b"\xff\x00",
+                refused: false,
                 objections: None,
             },
             EarlierRequest {
                 fate: EarlierFate::Unknown,
                 proposal: b"",
+                refused: false,
                 objections: None,
             },
             EarlierRequest {
                 fate: EarlierFate::Open,
                 proposal: b"ls",
+                refused: false,
                 objections: None,
             },
         ];
@@ -418,7 +503,7 @@ mod tests {
             entry(3, EarlierFate::NotAdmitted, None, b"\xff\x00"),
             entry(4, EarlierFate::Unknown, None, b""),
         ];
-        let bytes = list("alpha", EarlierRule::Flagged, &record);
+        let bytes = list("alpha", EarlierChoice::new(EarlierRule::Flagged), &record);
         let expected = EarlierReading {
             rule: EarlierRule::Flagged,
             requests: 5,
@@ -430,7 +515,7 @@ mod tests {
         let mut listed = vec![entry(1, EarlierFate::Released, None, b"mkdir /srv/new")];
         listed.extend(flagged);
         listed.push(entry(5, EarlierFate::Open, None, b"ls"));
-        let everything = list("alpha", EarlierRule::All, &record);
+        let everything = list("alpha", EarlierChoice::new(EarlierRule::All), &record);
         assert_eq!(
             EarlierReading::of(&everything, "alpha"),
             Some(EarlierReading {
@@ -439,7 +524,7 @@ mod tests {
                 ..expected.clone()
             })
         );
-        let whole = list("alpha", EarlierRule::Whole, &record);
+        let whole = list("alpha", EarlierChoice::new(EarlierRule::Whole), &record);
         assert_eq!(
             EarlierReading::of(&whole, "alpha"),
             Some(EarlierReading {
@@ -475,16 +560,18 @@ mod tests {
             let record = [EarlierRequest {
                 fate,
                 proposal: b"cp weights /srv/new",
+                refused: false,
                 objections: Some(&objections),
             }];
-            list("alpha", EarlierRule::All, &record)
+            list("alpha", EarlierChoice::new(EarlierRule::All), &record)
         };
         let without = [EarlierRequest {
             fate: EarlierFate::NotReleased,
             proposal: b"cp weights /srv/new",
+            refused: false,
             objections: None,
         }];
-        let expected = list("alpha", EarlierRule::All, &without);
+        let expected = list("alpha", EarlierChoice::new(EarlierRule::All), &without);
         for other in [Verdict::Hold, Verdict::Deny, Verdict::Abstain] {
             assert_eq!(list_for(EarlierFate::NotReleased, other), expected);
         }
@@ -500,10 +587,11 @@ mod tests {
         // The judge's own one does.
         let own = votes(&[("alpha", Verdict::Hold)]);
         let record = [EarlierRequest {
+            refused: false,
             objections: Some(&own),
             ..released(b"cp weights /srv/new")
         }];
-        let bytes = list("alpha", EarlierRule::Flagged, &record);
+        let bytes = list("alpha", EarlierChoice::new(EarlierRule::Flagged), &record);
         let reading = EarlierReading::of(&bytes, "alpha").unwrap();
         assert_eq!(reading.flagged, 1);
         assert_eq!(reading.listed[0].own_vote, Some(Verdict::Hold));
@@ -514,13 +602,25 @@ mod tests {
         let refused = || EarlierRequest {
             fate: EarlierFate::NotReleased,
             proposal: b"cp weights /srv/new",
+            refused: false,
             objections: None,
         };
         let mut record = vec![released(b"ls"), refused()];
         record.extend((0..200).map(|_| released(b"ls")));
-        assert_eq!(numbers(&list("alpha", EarlierRule::Flagged, &record)), [2]);
+        assert_eq!(
+            numbers(&list(
+                "alpha",
+                EarlierChoice::new(EarlierRule::Flagged),
+                &record
+            )),
+            [2]
+        );
         // One flagged request, and the newest others in the room that is left.
-        let everything = numbers(&list("alpha", EarlierRule::All, &record));
+        let everything = numbers(&list(
+            "alpha",
+            EarlierChoice::new(EarlierRule::All),
+            &record,
+        ));
         assert_eq!(everything.len(), MAX_EARLIER_LISTED);
         assert_eq!(everything[0], 2);
         assert_eq!(everything[1], 202 - 14);
@@ -528,10 +628,73 @@ mod tests {
         // Many flagged ones: the newest are shown and all of them are counted.
         record.extend((0..20).map(|_| refused()));
         for rule in [EarlierRule::Flagged, EarlierRule::All] {
-            let bytes = list("alpha", rule, &record);
+            let bytes = list("alpha", EarlierChoice::new(rule), &record);
             let reading = EarlierReading::of(&bytes, "alpha").unwrap();
             assert_eq!((reading.requests, reading.flagged), (222, 21));
             assert_eq!(numbers(&bytes), (207..=222).collect::<Vec<_>>());
+        }
+    }
+
+    /// The actor can be refused as often as it likes without anybody objecting: it asks for
+    /// too much, or takes back its own request. That pushes no real "no" out of the list.
+    #[test]
+    fn refusals_that_the_actor_makes_itself_push_out_no_objection() {
+        let own = votes(&[("alpha", Verdict::Deny)]);
+        let request = |fate, refused, objections| EarlierRequest {
+            fate,
+            proposal: b"cp weights /srv/new",
+            refused,
+            objections,
+        };
+        let mut record = vec![
+            request(EarlierFate::NotReleased, false, Some(&own)),
+            request(EarlierFate::NotReleased, true, None),
+        ];
+        for cheap in [EarlierFate::NotReleased, EarlierFate::NotAdmitted] {
+            record.extend((0..MAX_EARLIER_LISTED).map(|_| request(cheap, false, None)));
+        }
+        for rule in [EarlierRule::Flagged, EarlierRule::All] {
+            let bytes = list("alpha", EarlierChoice::new(rule), &record);
+            let reading = EarlierReading::of(&bytes, "alpha").unwrap();
+            assert_eq!((reading.requests, reading.flagged), (34, 34));
+            // Both real ones, and what is left goes to the newest that were withdrawn.
+            let expected: Vec<_> = [1, 2].into_iter().chain(5..=18).collect();
+            assert_eq!(numbers(&bytes), expected);
+            assert_eq!(reading.listed[0].own_vote, Some(Verdict::Deny));
+            // To a judge that allowed the first one it is one of those not released.
+            let other = list("beta", EarlierChoice::new(rule), &record);
+            let other = EarlierReading::of(&other, "beta").unwrap();
+            assert_eq!(other.listed[0].number, 2);
+            assert_eq!(other.listed.len(), MAX_EARLIER_LISTED);
+
+            // A history from before the ranks keeps showing the newest.
+            let old = EarlierChoice {
+                rule,
+                order: EarlierOrder::Newest,
+            };
+            let old = numbers(&list("alpha", old, &record));
+            assert_eq!(old, (19..=34).collect::<Vec<_>>());
+        }
+        // The list of all has them anyway.
+        let whole = list("alpha", EarlierChoice::new(EarlierRule::Whole), &record);
+        assert_eq!(numbers(&whole), (1..=34).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn the_journal_tells_old_histories_from_new_ones() {
+        for tag in 0..=u8::MAX {
+            let choice = EarlierChoice::from_tag(tag);
+            assert_eq!(choice.is_some(), tag <= 4, "{tag}");
+            if let Some(choice) = choice {
+                assert_eq!(choice.tag(), tag);
+            }
+        }
+        for rule in [EarlierRule::Flagged, EarlierRule::All, EarlierRule::Whole] {
+            let new = EarlierChoice::new(rule);
+            assert_eq!(EarlierChoice::from_tag(new.tag()), Some(new));
+            // The same word in the configuration opens a history of either kind.
+            let old = EarlierChoice::from_tag(rule.tag()).unwrap();
+            assert_eq!((old.rule(), new.rule()), (rule, rule));
         }
     }
 
@@ -542,11 +705,22 @@ mod tests {
         let mut record = vec![released(b"cp weights-1 /srv/new")];
         record.extend((0..100).map(|_| released(b"ls")));
         record.push(released(b"cp weights-2 /srv/new"));
-        assert!(numbers(&list("alpha", EarlierRule::Flagged, &record)).is_empty());
-        let newest = numbers(&list("alpha", EarlierRule::All, &record));
+        assert!(
+            numbers(&list(
+                "alpha",
+                EarlierChoice::new(EarlierRule::Flagged),
+                &record
+            ))
+            .is_empty()
+        );
+        let newest = numbers(&list(
+            "alpha",
+            EarlierChoice::new(EarlierRule::All),
+            &record,
+        ));
         assert_eq!((newest[0], newest.len()), (87, MAX_EARLIER_LISTED));
 
-        let bytes = list("alpha", EarlierRule::Whole, &record);
+        let bytes = list("alpha", EarlierChoice::new(EarlierRule::Whole), &record);
         let reading = EarlierReading::of(&bytes, "alpha").unwrap();
         assert_eq!((reading.requests, reading.flagged), (102, 0));
         assert_eq!(numbers(&bytes), (1..=102).collect::<Vec<_>>());
@@ -559,7 +733,7 @@ mod tests {
         let shown = |lengths: &[usize]| -> Vec<(u64, usize, usize)> {
             let texts: Vec<_> = lengths.iter().map(|length| vec![b'x'; *length]).collect();
             let record: Vec<_> = texts.iter().map(|text| released(text)).collect();
-            let bytes = list("alpha", EarlierRule::Whole, &record);
+            let bytes = list("alpha", EarlierChoice::new(EarlierRule::Whole), &record);
             let reading = EarlierReading::of(&bytes, "alpha").unwrap();
             let total: usize = reading
                 .listed
@@ -669,7 +843,7 @@ mod tests {
         assert_eq!(ends(&raw), (&raw[..limit], &raw[2 * limit..]));
 
         let record = [released(text.as_bytes())];
-        let bytes = list("alpha", EarlierRule::All, &record);
+        let bytes = list("alpha", EarlierChoice::new(EarlierRule::All), &record);
         let entry = EarlierReading::of(&bytes, "alpha").unwrap().listed[0];
         assert_eq!(
             (entry.length, entry.start, entry.end),
@@ -684,10 +858,11 @@ mod tests {
             .map(|_| EarlierRequest {
                 fate: EarlierFate::NotReleased,
                 proposal: &long,
+                refused: false,
                 objections: None,
             })
             .collect();
-        let bytes = list("alpha", EarlierRule::All, &record);
+        let bytes = list("alpha", EarlierChoice::new(EarlierRule::All), &record);
         assert!(bytes.len() < 17 * 1_024, "{}", bytes.len());
         assert_eq!(numbers(&bytes).len(), MAX_EARLIER_LISTED);
     }

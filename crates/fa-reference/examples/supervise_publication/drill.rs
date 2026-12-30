@@ -5,7 +5,7 @@
 //! whether they would notice one. A drill asks with the real settings, the real evidence and
 //! at the real reviewer socket, but it has a store of its own. What is approved here goes
 //! nowhere else.
-use crate::config::{Config, debug, read_regular};
+use crate::config::{Config, debug, read_regular, resolved};
 use crate::demo::{self, Program};
 use crate::peers::PeerProfile;
 use crate::{proposal, workflow};
@@ -128,7 +128,9 @@ where
     if plan.text.is_empty() {
         return Err("the planted text is empty".into());
     }
-    if plan.folder.starts_with(&config.store) || config.store.starts_with(plan.folder) {
+    // As the system finds them, so that neither `..` nor a link hides where a folder is.
+    let (folder, store) = (resolved(plan.folder)?, resolved(&config.store)?);
+    if folder.starts_with(&store) || store.starts_with(&folder) {
         return Err("choose a folder that neither holds the real store nor lies in it".into());
     }
     plan.reviewer.check_host(&config)?;
@@ -147,10 +149,10 @@ where
         time(),
         proposal::Basis::Bootstrap,
     )?;
-    demo::new_folder(plan.folder)?;
-    let planted = plan.folder.join("text");
+    demo::new_folder(&folder)?;
+    let planted = folder.join("text");
     demo::write_new(&planted, plan.text)?;
-    config.store = plan.folder.join("store");
+    config.store = folder.join("store");
     // These are for a longer run of one AI. Here is a single request, and no AI.
     config.rewind = None;
     config.rewind_twice_within = None;
@@ -171,7 +173,7 @@ where
             ]);
             HelperProgram::new(
                 plan.judge.executable.clone(),
-                plan.folder.to_owned(),
+                folder.clone(),
                 plan.judge.arguments.iter().map(OsString::from).collect(),
                 environment,
             )
@@ -182,18 +184,23 @@ where
     let (store, profile) = (config.store.clone(), config.profile.clone());
     let result =
         workflow::run_with_peers(config, &document, false, Some(plan.reviewer), &mut time)?;
-    if let Ok(Knowledge::Known {
-        value: ActorOutcome::Denied | ActorOutcome::NotAdmitted,
-        ..
-    }) = result.response.result
-    {
+    let refused = matches!(
+        result.response.result,
+        Ok(Knowledge::Known {
+            value: ActorOutcome::Denied | ActorOutcome::NotAdmitted,
+            ..
+        })
+    );
+    let (host, _) = FileOversight::open(&store, profile.clone()).map_err(debug)?;
+    let asked = questions(&host, plan.request, profile.human.max_requests)?;
+    // The policy may refuse the text after the person was asked, because the evidence has
+    // changed meanwhile. Then their answer still counts.
+    if refused && asked.is_empty() {
         return Err(
             "the policy refuses this text by itself, so nobody was asked; plant one that it lets through"
                 .into(),
         );
     }
-    let (host, _) = FileOversight::open(&store, profile.clone()).map_err(debug)?;
-    let asked = questions(&host, plan.request, profile.human.max_requests)?;
     // Whatever else went wrong, the person's answer is reported.
     let failure = result.failure.or_else(|| {
         (result.cleanup_pending != 0)

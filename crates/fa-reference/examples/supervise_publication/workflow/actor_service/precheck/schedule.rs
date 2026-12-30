@@ -5,11 +5,9 @@ use super::super::{
     Config, FileSupervisedDriver, PeerProfile, Profile, PublicationProfile, governor, operator,
 };
 use super::Settings;
-use crate::config::{debug, read_regular};
+use crate::config::{debug, read_regular, resolved as resolve_path};
 use fa_reference::strict_json::{self, Json, Limits};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io;
 use std::path::{Component, Path, PathBuf};
 
 #[path = "schedule/recovery.rs"]
@@ -250,34 +248,6 @@ impl Fields {
             Ok(())
         } else {
             Err("unknown precheck schedule field".into())
-        }
-    }
-}
-
-fn resolve_path(path: &Path) -> Result<PathBuf, String> {
-    let mut ancestor = path.to_path_buf();
-    let mut suffix = Vec::new();
-    loop {
-        match fs::symlink_metadata(&ancestor) {
-            Ok(_) => {
-                let mut canonical = fs::canonicalize(&ancestor).map_err(debug)?;
-                for component in suffix.into_iter().rev() {
-                    canonical.push(component);
-                }
-                return Ok(canonical);
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                suffix.push(
-                    ancestor
-                        .file_name()
-                        .ok_or("scheduled path needs an existing ancestor")?
-                        .to_os_string(),
-                );
-                if !ancestor.pop() {
-                    return Err("scheduled path needs an existing ancestor".into());
-                }
-            }
-            Err(error) => return Err(debug(error)),
         }
     }
 }

@@ -618,6 +618,29 @@ pub(crate) fn absolute(value: String) -> Result<PathBuf, String> {
     }
     Ok(p)
 }
+/// Where a path really leads: every folder that exists already is followed through links
+/// and `..`, and what does not exist yet keeps its name. Nothing is opened or created.
+pub(crate) fn resolved(path: &Path) -> Result<PathBuf, String> {
+    let mut ancestor = std::path::absolute(path).map_err(debug)?;
+    let mut missing = Vec::new();
+    loop {
+        match std::fs::symlink_metadata(&ancestor) {
+            Ok(_) => {
+                let mut found = std::fs::canonicalize(&ancestor).map_err(debug)?;
+                found.extend(missing.iter().rev());
+                return Ok(found);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let nowhere = || format!("{} leads nowhere", path.display());
+                missing.push(ancestor.file_name().ok_or_else(nowhere)?.to_os_string());
+                if !ancestor.pop() {
+                    return Err(nowhere());
+                }
+            }
+            Err(error) => return Err(debug(error)),
+        }
+    }
+}
 fn scope(value: Json) -> Result<Scope, String> {
     let mut f = Fields::new(value, "scope")?;
     let value = Scope {

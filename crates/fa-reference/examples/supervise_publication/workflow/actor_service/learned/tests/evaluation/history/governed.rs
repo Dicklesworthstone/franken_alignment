@@ -329,7 +329,7 @@ fn governed_learned_history_labels_old_policy_cases_without_reviving_live_work()
         let original = &seeded.historical.original;
         let actor = peers::actor_profile(&root, &original.config, 1);
         let reviewer = fixture::peers(&root, &original.config);
-        let mut child = historical_child(&root, false);
+        let mut child = historical_child(&root, "label");
         let (args, accounting) = invocation(&root, &seeded, child.0.id());
         let input = fs::read(&original.anchor).unwrap();
         forget_live_inputs(&root);

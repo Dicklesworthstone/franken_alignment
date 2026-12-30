@@ -8,6 +8,7 @@ use super::{
 use crate::program::quote;
 use fa_reference::Error;
 use fa_reference::action::consequence::delivery::persistent::JournalError;
+use fa_reference::action::consequence::delivery::persistent::observed::driver::evidence::FileSourceReviewError;
 use fa_reference::action::consequence::oversight::escalation::ReportFault;
 use fa_reference::action::consequence::oversight::helper_processes::HelperProgram;
 use std::collections::BTreeMap;
@@ -108,7 +109,15 @@ impl Continuation {
                     if ticket.request() != self.request {
                         return Err("held-review handoff belongs to a different request".into());
                     }
+                    let mut told = false;
                     while super::still_silent(config) {
+                        if !told {
+                            eprintln!(
+                                "Request {}: the program that writes the evidence is silent. The review that the operator asked for waits until it writes again",
+                                self.request
+                            );
+                            told = true;
+                        }
                         deadline.check(time())?;
                         if control.checkpoint(driver, reviewer, deadline, time)? {
                             return Ok(false);
@@ -141,15 +150,29 @@ impl Continuation {
                     // afresh and opens an entirely new frozen round. Identical
                     // complete evidence is valid for an explicit bounded retry
                     // after helper recovery. A failure never retries itself.
-                    driver
-                        .start_file_convened_process_review(
-                            &mut config.source,
-                            ticket,
-                            launch,
-                            &mut *time,
-                        )
-                        .map_err(debug)?;
-                    return Ok(true);
+                    let why = match driver.start_file_convened_process_review(
+                        &mut config.source,
+                        ticket,
+                        launch,
+                        &mut *time,
+                    ) {
+                        Ok(_) => return Ok(true),
+                        // The limit passed between the check above and this reading.
+                        Err(_) if super::fell_silent(config) => {
+                            "the program that writes the evidence fell silent just then"
+                        }
+                        // For example an evaluator's label that came in the same turn.
+                        Err(FileSourceReviewError::Control(JournalError::Contract(
+                            Error::Stale,
+                        ))) => "the history has changed since the operator asked",
+                        Err(error) => return Err(debug(error)),
+                    };
+                    // No review has begun, and the request is held as before. The
+                    // operator's order is used up, but they may give another one.
+                    eprintln!(
+                        "Request {}: the review that the operator asked for did not begin, because {why}",
+                        self.request
+                    );
                 }
             }
             pause(config.timing.poll_ms);

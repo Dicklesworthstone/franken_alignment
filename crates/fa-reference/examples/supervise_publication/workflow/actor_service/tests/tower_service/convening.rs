@@ -18,7 +18,7 @@ use std::fs::OpenOptions;
 const CHILD: &str = "workflow::actor_service::tests::tower_service::convening::held_helper_process";
 const MEMBER: &str = "FA_HELD_HELPER_MEMBER";
 
-fn held_config(root: &Directory) -> Config {
+pub(super) fn held_config(root: &Directory) -> Config {
     let mut config = configured(root);
     config.programs = ["alpha", "beta"]
         .into_iter()
@@ -91,7 +91,7 @@ fn held_helper_process() {
     }
 }
 
-fn runs(path: &Path) -> BTreeMap<u64, usize> {
+pub(super) fn runs(path: &Path) -> BTreeMap<u64, usize> {
     let mut observed = BTreeMap::new();
     for line in fs::read_to_string(path).unwrap_or_default().lines() {
         let (round, _) = line.split_once(':').unwrap();
@@ -104,7 +104,7 @@ fn selected_document(base: &str, selection: &str) -> String {
     base.replacen('{', &format!("{{\"convening\":{selection},"), 1)
 }
 
-fn settings(root: &Directory, config: &Config, operations: usize) -> Settings {
+pub(super) fn settings(root: &Directory, config: &Config, operations: usize) -> Settings {
     let selection = format!(
         r#"{{"queries":1024,"operations":{operations},"authority":"convene_held_review"}}"#,
     );
@@ -116,7 +116,7 @@ fn settings(root: &Directory, config: &Config, operations: usize) -> Settings {
     settings
 }
 
-fn connect_operator(settings: &Settings) -> UnixStream {
+pub(super) fn connect_operator(settings: &Settings) -> UnixStream {
     wait(&settings.socket);
     let socket = crate::test_directory::connect(&settings.socket);
     settings.supervisor.verify(&socket).unwrap();
@@ -149,7 +149,7 @@ fn known<'a>(reply: &'a Json, kind: &str) -> &'a Json {
     field(observed, "value")
 }
 
-fn held_plan(socket: &mut UnixStream, scope: Scope, request: u64, round: u64) -> Json {
+pub(super) fn held_plan(socket: &mut UnixStream, scope: Scope, request: u64, round: u64) -> Json {
     let document = next_document(scope, request, round);
     let started = Instant::now();
     loop {
@@ -166,7 +166,7 @@ fn number(value: &Json) -> u64 {
     value.as_str().unwrap().parse().unwrap()
 }
 
-fn action(scope: Scope, plan: &Json) -> String {
+pub(super) fn action(scope: Scope, plan: &Json) -> String {
     let action = field(known(plan, "convene-next"), "action");
     let arguments = field(action, "arguments");
     let expected = field(arguments, "expected");
@@ -205,7 +205,7 @@ fn action(scope: Scope, plan: &Json) -> String {
     encoded
 }
 
-fn outcome<'a>(reply: &'a Json, expected: &str) -> &'a Json {
+pub(super) fn outcome<'a>(reply: &'a Json, expected: &str) -> &'a Json {
     let value = known(reply, "convene");
     assert_eq!(field(value, "outcome").as_str(), Some(expected));
     assert_eq!(
@@ -577,6 +577,122 @@ fn failed_convened_capture_attempts_automatic_stop_drain_once_across_terminal_re
         assert_eq!(runs(&child_log), BTreeMap::from([(7, 2)]));
         assert!(!reviewer.socket(7).exists());
     }
+}
+
+/// Asks about an order that the service has already taken until it has failed.
+pub(super) fn failed(operator: &mut UnixStream, order: &str) -> Json {
+    let started = Instant::now();
+    loop {
+        assert!(started.elapsed() < Duration::from_secs(10));
+        let reply = raw_exchange(operator, order);
+        if field(known(&reply, "convene"), "outcome").as_str() == Some("failed") {
+            outcome(&reply, "failed");
+            return reply;
+        }
+        pause(5);
+    }
+}
+
+/// The evidence is an hour old while the operator asks for another review, except for one
+/// call of the clock in seven. The service asks for the time between its own look at the
+/// file and the reading for the review. So whenever the look finds a sign of life, the
+/// writer has fallen silent again by the time of the reading.
+#[test]
+fn a_writer_that_falls_silent_as_a_further_review_begins_costs_the_order_and_not_the_run() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    const SILENT: u64 = 1;
+    const HEARD_AGAIN: u64 = 2;
+    let root = Directory::new();
+    let mut config = held_config(&root);
+    config.timing.runtime_ms = 60_000;
+    config.source = config
+        .source
+        .with_max_silence(Duration::from_secs(60))
+        .unwrap();
+    evidence(&root, &config);
+    let (mut actor, reviewer) = profiles(&root, &config);
+    actor.runtime_ms = 60_000;
+    let settings = settings(&root, &config, 2);
+    let scope = config.profile.delivery.scope;
+    let (proposal, poll) = (proposal_document(&config, 7), get_document(&config));
+    let (store, bootstrap) = (config.store.clone(), config.profile.clone());
+    let child_log = root.0.join("held-helper-runs");
+    let stage = Arc::new(AtomicU64::new(0));
+    let peer = std::thread::spawn({
+        let (actor, settings, human_profile) = (actor.clone(), settings.clone(), reviewer.clone());
+        let marker = root.0.join("helpers-restored");
+        let (child_log, stage) = (child_log.clone(), Arc::clone(&stage));
+        move || {
+            let mut actor = connect(&actor);
+            let mut operator = connect_operator(&settings);
+            raw_exchange(&mut actor, &proposal);
+            let first = action(scope, &held_plan(&mut operator, scope, 7, 8));
+            fs::write(&marker, b"helper availability restored").unwrap();
+            stage.store(SILENT, Ordering::SeqCst);
+            outcome(&raw_exchange(&mut operator, &first), "pending");
+            let lost = failed(&mut operator, &first);
+            // No judge has seen anything, and the request is still held.
+            assert_eq!(runs(&child_log), BTreeMap::from([(7, 2)]));
+            assert!(!human_profile.socket(7).exists());
+            stage.store(HEARD_AGAIN, Ordering::SeqCst);
+            let second = action(scope, &held_plan(&mut operator, scope, 7, 9));
+            outcome(&raw_exchange(&mut operator, &second), "pending");
+            let human = human_for(human_profile, 7);
+            assert!(executed(&finish(&mut actor, &proposal, &poll)));
+            human.join().unwrap();
+            outcome(&raw_exchange(&mut operator, &second), "opened");
+            // The first order stays used up.
+            assert_eq!(raw_exchange(&mut operator, &first), lost);
+        }
+    });
+    let source = root.0.join("evidence.json");
+    let sign_of_life = || {
+        let file = fs::File::options().write(true).open(&source).unwrap();
+        file.set_modified(std::time::SystemTime::now()).unwrap();
+    };
+    let (mut calls, mut heard) = (0_u64, false);
+    let result = serve_selected_ingress(
+        config,
+        &actor,
+        &reviewer,
+        None,
+        false,
+        None,
+        None,
+        None,
+        Some(GENERATION),
+        Some(&settings),
+        || {
+            match stage.load(Ordering::SeqCst) {
+                SILENT => {
+                    calls += 1;
+                    if calls.is_multiple_of(7) {
+                        sign_of_life();
+                    } else {
+                        grow_old(&source);
+                    }
+                }
+                HEARD_AGAIN if !heard => {
+                    sign_of_life();
+                    heard = true;
+                }
+                _ => {}
+            }
+            ElapsedTick(1000)
+        },
+    );
+    peer.join().unwrap();
+    assert!(result.is_ok(), "{result:?}");
+    let after = FileOversight::read_publication(&store, &bootstrap).unwrap();
+    let ledger = &after.control.ledger;
+    assert_eq!(after.payload, b"network");
+    assert_eq!(
+        (after.executions, ledger.charged, ledger.reserved),
+        (1, 7, 0)
+    );
+    assert!(after.stop.is_none());
+    assert_eq!(runs(&child_log), BTreeMap::from([(7, 2), (9, 2)]));
 }
 
 /// How the wait for a further review of a held request ends.

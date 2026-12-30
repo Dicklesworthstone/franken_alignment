@@ -3,7 +3,7 @@ use super::journal::Event;
 use super::{FileOversight, JournalError};
 use crate::Error;
 use crate::action::consequence::oversight::CommitteeInput;
-use crate::action::consequence::oversight::earlier::EarlierRule;
+use crate::action::consequence::oversight::earlier::{EarlierChoice, EarlierRule};
 use crate::action::consequence::oversight::evidence_source::EvidenceSnapshot;
 
 impl FileOversight {
@@ -16,7 +16,7 @@ impl FileOversight {
         revision: u64,
         rule: EarlierRule,
     ) -> Result<(), JournalError> {
-        self.transact(revision, Event::JudgeMemory(rule))?;
+        self.transact(revision, Event::JudgeMemory(EarlierChoice::new(rule)))?;
         Ok(())
     }
 

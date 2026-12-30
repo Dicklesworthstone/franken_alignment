@@ -16,6 +16,9 @@ mod final_evaluation;
 #[path = "andon/history.rs"]
 mod history;
 
+#[path = "andon/orders.rs"]
+mod orders;
+
 fn settings() -> Settings {
     Settings::decode(include_bytes!(
         "../../../../../../fixtures/native_andon_operator.json"

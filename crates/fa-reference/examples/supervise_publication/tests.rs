@@ -93,16 +93,25 @@ pub(crate) fn configured(root: &Directory) -> Config {
     c
 }
 pub(crate) fn evidence(root: &Directory, scope: fa_reference::action::Scope) {
+    evidence_that_says(root, scope, 1, b"ok");
+}
+/// The policy of the fixture lets something through only while the evidence says `ok`.
+pub(crate) fn evidence_that_says(
+    root: &Directory,
+    scope: fa_reference::action::Scope,
+    generation: u64,
+    value: &[u8],
+) {
     let data = EvidenceSnapshot::new(
         EvidenceIdentity {
             source: 51,
-            generation: 1,
+            generation,
             scope,
         },
         Snapshot {
             semantic_epoch: 1,
             complete: true,
-            values: BTreeMap::from([(7, b"ok".to_vec())]),
+            values: BTreeMap::from([(7, value.to_vec())]),
         },
         ["alpha", "beta"]
             .into_iter()

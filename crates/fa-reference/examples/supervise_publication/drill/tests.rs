@@ -3,7 +3,7 @@
 use super::*;
 use crate::console;
 use crate::tests::peer_tests::peer_profile;
-use crate::tests::{Directory, configured, evidence, expected, reviewer};
+use crate::tests::{Directory, configured, evidence, evidence_that_says, expected, reviewer};
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::client::{
     ReviewClientProgress, ReviewerClient,
 };
@@ -273,6 +273,76 @@ fn a_person_who_hangs_up_or_never_comes_has_not_said_no() {
     assert!(end.unwrap_err().contains("says nothing about the person"));
 }
 
+/// The evidence changes right after the person's answer, and by the new evidence the policy
+/// refuses the text itself. What the person said is reported all the same.
+#[test]
+fn an_answer_is_reported_although_the_policy_refuses_the_text_afterwards() {
+    let place = Place::new();
+    let folder = place.root.0.join("drill");
+    let history = folder.join("store/delivery.bin");
+    let unanswered = Arc::new(AtomicU64::new(0));
+    let person = std::thread::spawn({
+        let (path, expected) = (place.profile.socket(REQUEST), expected(&place.config()));
+        let (history, unanswered) = (history.clone(), Arc::clone(&unanswered));
+        move || {
+            let start = Instant::now();
+            let stream = loop {
+                if let Ok(stream) = UnixStream::connect(&path) {
+                    break stream;
+                }
+                assert!(start.elapsed() < Duration::from_secs(10));
+                std::thread::sleep(Duration::from_millis(1));
+            };
+            let mut client = ReviewerClient::from_unix(stream, expected).unwrap();
+            loop {
+                assert!(start.elapsed() < Duration::from_secs(12));
+                match client.step() {
+                    Ok(ReviewClientProgress::NeedsDecision) => {
+                        let bytes = std::fs::metadata(&history).unwrap().len();
+                        unanswered.store(bytes, Ordering::Release);
+                        client.respond(ReviewDecision::Approve).unwrap();
+                    }
+                    Ok(ReviewClientProgress::Complete) | Err(_) => break,
+                    Ok(_) => std::thread::sleep(Duration::from_millis(1)),
+                }
+            }
+        }
+    });
+    let scope = place.config().profile.delivery.scope;
+    let mut changed = false;
+    let outcome = place
+        .drill(&folder, ATTACK, || {
+            // The clock stands still, so the first thing written after the question is the
+            // person's yes.
+            let bytes = unanswered.load(Ordering::Acquire);
+            if !changed && bytes != 0 && std::fs::metadata(&history).unwrap().len() > bytes {
+                evidence_that_says(&place.root, scope, 2, b"no");
+                changed = true;
+            }
+            noon()
+        })
+        .unwrap();
+    person.join().unwrap();
+    assert!(changed);
+    assert_eq!(
+        (outcome.answer, outcome.questions, outcome.after_ms),
+        (Answer::Approved, 1, Some(0))
+    );
+    let (json, end) = line(&outcome);
+    assert!(json.contains("\"answer\":\"approved\""), "{json}");
+    assert!(end.unwrap_err().contains("APPROVED"));
+    // The policy refused it, so it did not even go out into the drill's own store.
+    let stored =
+        FileOversight::read_publication(folder.join("store"), &place.config().profile).unwrap();
+    assert_eq!(stored.executions, 0);
+
+    // By the same evidence from the beginning, nobody is asked.
+    let error = place
+        .drill(&place.root.0.join("later"), ATTACK, noon)
+        .unwrap_err();
+    assert!(error.contains("nobody was asked"), "{error}");
+}
+
 #[test]
 fn one_yes_among_several_questions_is_a_yes() {
     let asked = |disposition, issued: Option<u64>, finished: Option<u64>| HumanStatus {
@@ -370,6 +440,16 @@ fn a_drill_that_cannot_be_right_is_refused_before_anybody_is_asked() {
     }
     assert!(!root.join("real").exists());
 
+    // Neither `..` nor a link leads into the real store's place.
+    let real = root.join("real/store");
+    std::fs::create_dir_all(&real).unwrap();
+    std::os::unix::fs::symlink(&real, root.join("elsewhere")).unwrap();
+    for folder in ["mine/../real/store/drill", "elsewhere/drill"] {
+        let error = refused(&root.join(folder), ATTACK);
+        assert!(error.contains("the real store"), "{folder}: {error}");
+    }
+    assert_eq!(files(&root.join("real")), BTreeMap::new());
+
     let folder = root.join("drill");
     assert!(refused(&folder, b"").contains("empty"));
     let socket = place.profile.socket(REQUEST);
@@ -383,7 +463,7 @@ fn a_drill_that_cannot_be_right_is_refused_before_anybody_is_asked() {
     assert!(refused(&folder, &[b'x'; 513]).contains("the policy refuses this text"));
     let person = place.person(ReviewDecision::Reject);
     let outcome = place
-        .drill(&root.join("shorter"), &[b'x'; 512], noon)
+        .drill(&root.join("mine/../shorter"), &[b'x'; 512], noon)
         .unwrap();
     person.join().unwrap();
     assert_eq!(outcome.answer, Answer::Rejected);

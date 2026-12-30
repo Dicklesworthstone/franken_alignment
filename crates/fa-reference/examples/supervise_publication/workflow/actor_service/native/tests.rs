@@ -244,6 +244,61 @@ fn native_service_strangers_do_not_use_up_the_actors_connections() {
     assert!(stored.stop.is_none());
 }
 
+/// The run may spend one unit, and the computed message costs more.
+#[test]
+fn native_service_refuses_an_unfunded_message_without_a_review() {
+    let root = Root::new();
+    let mut config = configured(&root);
+    config.profile.delivery.total = 1;
+    let (actor, reviewer) = profiles(&root, &config);
+    let inputs = inputs(&root, &config);
+    let store = config.store.clone();
+    let bootstrap = config.profile.clone();
+    let (sender, receiver) = mpsc::channel();
+    let client = actor_thread(actor.clone(), receiver);
+    let mut output = ReferenceOutput {
+        bytes: Vec::new(),
+        sender: Some(sender),
+    };
+    let result = serve(
+        config,
+        &actor,
+        &reviewer,
+        inputs,
+        || {
+            assert!(!reviewer.socket(actor.request).exists());
+            ElapsedTick(1000)
+        },
+        &mut output,
+    );
+    assert!(result.is_ok(), "{result:?}");
+    assert!(matches!(
+        client.join().unwrap().result,
+        Ok(Knowledge::Known {
+            value: ActorOutcome::NotAdmitted,
+            ..
+        })
+    ));
+    let stored = FileOversight::read_publication(&store, &bootstrap).unwrap();
+    assert_eq!(stored.executions, 0);
+    assert_eq!(stored.control.ledger.charged, 0);
+}
+
+#[test]
+fn native_service_screen_says_why_the_message_was_refused() {
+    let screen = crate::tests::screen_of(
+        module_path!(),
+        "native_service_refuses_an_unfunded_message_without_a_review",
+    );
+    let told = |words: &str| screen.matches(words).count();
+    assert_eq!(told("Request 91 was not admitted: Limit"), 1, "{screen}");
+    let screen = crate::tests::screen_of(
+        module_path!(),
+        "native_service_strangers_do_not_use_up_the_actors_connections",
+    );
+    assert!(!screen.contains("was not admitted"), "{screen}");
+}
+
 #[test]
 fn native_service_computed_text_requires_original_helpers_and_separate_human_key() {
     for approve in [true, false] {

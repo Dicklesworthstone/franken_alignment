@@ -304,6 +304,11 @@ fn tower_reopened_original_request_is_observation_only_without_source_or_review(
 }
 
 fn raw_exchange(socket: &mut UnixStream, document: &str) -> Json {
+    raw_send(socket, document);
+    raw_answer(socket)
+}
+
+fn raw_send(socket: &mut UnixStream, document: &str) {
     // A test peer, not another production transport: finite blocking socket
     // deadlines keep actual frame interactions easy to inspect independently.
     socket.set_nonblocking(false).unwrap();
@@ -315,6 +320,9 @@ fn raw_exchange(socket: &mut UnixStream, document: &str) -> Json {
         .unwrap();
     socket.write_all(document.as_bytes()).unwrap();
     socket.write_all(b"\n").unwrap();
+}
+
+fn raw_answer(socket: &mut UnixStream) -> Json {
     let mut response = Vec::new();
     let mut byte = [0_u8; 1];
     loop {

@@ -9,7 +9,12 @@ use std::collections::BTreeSet;
 #[test]
 fn resident_messages_and_finish_reacquire_witnesses_and_preserve_the_first_effect_when_the_next_basis_fails()
  {
-    for phantom in [false, true] {
+    // Judges inside the service look at the change feed before every token. All looks
+    // were recorded once, and three reviews of that kind did not fit into the journal.
+    for (phantom, programs) in [(false, false), (false, true), (true, true)] {
+        eprintln!(
+            "the next basis fails: {phantom}; programs review the second request: {programs}"
+        );
         let root = Root::new();
         let config = configured(&root);
         let first = native::write(&root);
@@ -17,13 +22,12 @@ fn resident_messages_and_finish_reacquire_witnesses_and_preserve_the_first_effec
         let mut producer = provision(&root, &config, &first, true, false);
         evidence(&root, &config, 1, true, false);
         let initial = recipe::load(&first, &config, true).unwrap();
-        // Programs review the second request. That dates from the time when every
-        // look at a change feed was recorded, about five events for each token, and
-        // three reviews by judges inside the supervisor did not fit into the journal.
-        // Looks that show nothing new are no longer recorded; nobody has tried three since.
-        let (path, _) = native::next(&root, &config, 2);
-        let second =
-            super::super::resident_sequence::process_second(&root, &config, &path, Some(true));
+        let (path, inside) = native::next(&root, &config, 2);
+        let second = if programs {
+            super::super::resident_sequence::process_second(&root, &config, &path, Some(true))
+        } else {
+            inside
+        };
         let (_, last) = native::next(&root, &config, 3);
         let reader = Reader::new(&config, &initial);
         assert_eq!(initial.generation, second.generation);

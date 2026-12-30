@@ -489,7 +489,7 @@ impl Machine {
             Event::CredentialRotate(request) => return self.rotate_credential(*request),
             Event::CredentialRevoke(request) => return self.revoke_credential(*request),
             Event::PublicationGuard => return self.enable_publication_guard(),
-            Event::JudgeMemory(rule) => return self.enable_judge_memory(*rule),
+            Event::JudgeMemory(choice) => return self.enable_judge_memory(*choice),
             Event::LimitRefinements(allowance) => return self.limit_refinements(*allowance),
             Event::RequireReports(rules) => return self.require_reports(rules),
             Event::WatchReviewers(policy) => return self.watch_reviewers(*policy),
@@ -590,6 +590,7 @@ impl Machine {
                         self.reviewer
                             .reject(&evidence, self.historical_withdrawal_tick())?;
                         self.human_keys.remove(request);
+                        self.remember_rejection(evidence.attempt());
                     }
                     HumanDecision::Revoke => {
                         self.reviewer

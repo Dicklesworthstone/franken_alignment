@@ -12,6 +12,7 @@ use super::super::{
 use super::{FileGuardSet, FileOversightRoles};
 use crate::Error;
 use crate::action::consequence::delivery::credential_broker::BrokerRouteBinding;
+use crate::action::consequence::oversight::earlier::EarlierChoice;
 use crate::perimeter_inventory::LoadedPerimeterInventory;
 use std::path::Path;
 use std::rc::Rc;
@@ -132,7 +133,7 @@ impl PreparedGuardedBootstrap {
             events.push(Event::Source(SourceEvent::Enable(source)));
         }
         if let Some(rule) = guards.judges.memory {
-            events.push(Event::JudgeMemory(rule));
+            events.push(Event::JudgeMemory(EarlierChoice::new(rule)));
         }
         if let Some(allowance) = guards.judges.refinements {
             events.push(Event::LimitRefinements(allowance));
