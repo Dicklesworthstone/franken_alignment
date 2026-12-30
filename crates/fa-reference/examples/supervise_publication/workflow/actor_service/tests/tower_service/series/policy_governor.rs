@@ -90,16 +90,21 @@ fn governor_document(root: &Directory, config: &Config, pid: u32) -> String {
 }
 
 fn operator_settings(root: &Directory, config: &Config) -> operator::Settings {
+    operator_settings_and(root, config, "")
+}
+
+/// With further grants, each followed by a comma.
+fn operator_settings_and(root: &Directory, config: &Config, grants: &str) -> operator::Settings {
     let mut settings = operator::Settings::decode(
         settings_document(root, config, 0, 0)
             .replacen(
                 '{',
                 &format!(
                     concat!(
-                        "{{\"policy_promotion\":{{\"queries\":2,",
+                        "{{{}\"policy_promotion\":{{\"queries\":2,",
                         "\"max_replay_events\":{},\"authority\":\"promote_approved_policy\"}},"
                     ),
-                    MAX_POLICY_PROMOTION_REPLAY_EVENTS
+                    grants, MAX_POLICY_PROMOTION_REPLAY_EVENTS
                 ),
                 1,
             )

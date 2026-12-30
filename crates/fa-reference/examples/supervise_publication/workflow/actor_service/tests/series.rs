@@ -177,6 +177,54 @@ fn two_publications_use_one_authority_one_connection_and_fresh_two_key_reviews()
     assert!(disk.stop.is_none());
 }
 
+/// What the judges are told of earlier requests is on the person's screen as well, even when
+/// there were none. A drill that left it out would look different from the real thing.
+#[test]
+fn a_drill_asks_with_what_the_first_request_of_this_service_asks_with() {
+    use crate::drill::tests::{ATTACK, Place, REQUEST, noon};
+    let mut told = std::collections::BTreeSet::new();
+    let rules = [None, Some("flagged"), Some("all"), Some("whole")];
+    for rule in rules {
+        let place = Place::remembering(rule);
+        let c = place.ordinary();
+        let root = Directory::new();
+        let actor = Profile::decode(actor_json(&root, &c).as_bytes()).unwrap();
+        let version = c.profile.delivery.target.expected_version;
+        let mut submit = command(&c, REQUEST, version, ATTACK, ATTACK.len() as u64);
+        if let Command::Submit { proposal, .. } = &mut submit {
+            // The same deadline as in the drill.
+            proposal.deadline = ElapsedTick(noon().0 + c.timing.runtime_ms);
+        }
+        let person = place.person(ReviewDecision::Approve);
+        let p = actor.clone();
+        let ai = std::thread::spawn(move || {
+            let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
+            let (_, response) = finish(connect(&p), submit, &mut budget);
+            assert!(executed(&response), "{response:?}");
+        });
+        let options = Options {
+            requests: &[REQUEST],
+            open: false,
+            credibility: None,
+        };
+        series::serve(c, &actor, &place.profile, None, options, noon).unwrap();
+        ai.join().unwrap();
+        let (real, drill) = (person.join().unwrap(), place.rejected());
+        assert_eq!(drill.action(), real.action(), "{rule:?}");
+        assert_eq!(drill.views(), real.views(), "{rule:?}");
+        assert_eq!(drill.objections(), real.objections());
+        assert_eq!(
+            (drill.created_at(), drill.expires_at()),
+            (real.created_at(), real.expires_at())
+        );
+        let inputs = real.views().values();
+        let inputs = inputs.map(|view| view.actual_input().submitted_bytes().to_vec());
+        told.insert(inputs.collect::<Vec<_>>());
+    }
+    // Each rule tells the judges something else, so these were four different screens.
+    assert_eq!(told.len(), rules.len());
+}
+
 #[test]
 fn cancellation_during_first_human_wait_does_not_prevent_second_publication() {
     let root = Directory::new();

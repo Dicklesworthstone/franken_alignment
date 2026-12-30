@@ -374,7 +374,9 @@ fn operator_exchange(socket: &mut UnixStream, request: &str) -> Json {
         bytes.push(byte[0]);
         assert!(bytes.len() <= 1_048_576);
         if byte[0] == b'\n' {
-            return json(&bytes);
+            let answer = json(&bytes);
+            assert_eq!(crate::actor_surfaces::free_text(&answer), None);
+            return answer;
         }
     }
 }

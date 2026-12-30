@@ -295,6 +295,17 @@ fn requests(config: &Config, deadline: u64) -> (String, String) {
     )
 }
 
+/// How many reviewed cases the operator's ledger shows, and how many without a label.
+fn cases(operator: &mut UnixStream, ledger: &str) -> [u64; 2] {
+    let reply = raw_exchange(operator, ledger);
+    let known = known_operator(&reply, "governance-ledger");
+    let credibility = at(known, &["value", "credibility", "value"]);
+    [
+        number(credibility, &["retained_cases"]),
+        number(credibility, &["pending_cases"]),
+    ]
+}
+
 fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
     let root = Directory::new();
     let config = mediated::governed_config(&root);
@@ -305,7 +316,13 @@ fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
     let (mut actor, reviewer) = profiles(&root, &config);
     actor.connections = 1;
     actor.candidates = 1;
-    let operator = operator_settings(&root, &config);
+    let operator = operator_settings_and(
+        &root,
+        &config,
+        r#""governance_ledger":{"queries":4,"disclosure":"recorded_governance_accounting"},"#,
+    );
+    let ledger = super::super::super::operator::situation_document(&config)
+        .replace("\"verb\":\"situation\"", "\"verb\":\"ledger\"");
     let mut governor_child = GovernorChild::start(&root);
     let document = governor_document(&root, &config, governor_child.0.id());
     let governor = governor::Settings::decode(document.as_bytes()).unwrap();
@@ -389,11 +406,14 @@ fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
         let after = FileOversight::read_publication(&store, &profile).unwrap();
         assert_eq!((after.executions, after.control.ledger.charged), (1, 7));
         if !historical {
+            // The operator of the same service sees the label as soon as it is given.
+            assert_eq!(cases(&mut operator, &ledger), [1, 1]);
             write_complete(
                 &directory.join("evaluate-7"),
                 b"label the original old-policy case",
             );
             wait(&directory.join("evaluated-7"));
+            assert_eq!(cases(&mut operator, &ledger), [1, 0]);
         }
         assert!(!source.exists(), "labeling cannot reacquire current source");
         write_complete(&source, source_bytes);

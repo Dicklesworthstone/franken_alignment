@@ -25,7 +25,7 @@ use std::path::Path;
 
 #[cfg(all(test, target_os = "linux"))]
 #[path = "drill/tests.rs"]
-mod tests;
+pub(crate) mod tests;
 
 const USAGE: &str =
     "usage: supervise_publication drill CONFIG REVIEWER_JSON NEW_DIRECTORY REQUEST TEXT_FILE";
@@ -153,11 +153,12 @@ where
     let planted = folder.join("text");
     demo::write_new(&planted, plan.text)?;
     config.store = folder.join("store");
-    // These are for a longer run of one AI. Here is a single request, and no AI.
+    // These are for a longer run of one AI. Here is a single request, and no AI. What the
+    // judges are told of earlier requests stays: it is on the person's screen, even if
+    // there were none.
     config.rewind = None;
     config.rewind_twice_within = None;
     config.rewind_without_cause = None;
-    config.judges_remember = None;
     config.judges_report = None;
     config.refinements = None;
     config.programs = config
@@ -265,6 +266,22 @@ fn report(request: u64, outcome: &Outcome, output: &mut impl Write) -> Result<()
 }
 
 pub(crate) fn command(args: &[String], output: &mut impl Write) -> Result<(), String> {
+    let judge = Program {
+        executable: std::env::current_exe().map_err(debug)?,
+        arguments: vec!["drill-helper"],
+    };
+    command_with(args, &judge, workflow::clock, output)
+}
+
+fn command_with<F>(
+    args: &[String],
+    judge: &Program,
+    time: F,
+    output: &mut impl Write,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
     let [settings, reviewer, folder, request, text] = args else {
         return Err(USAGE.into());
     };
@@ -278,17 +295,13 @@ pub(crate) fn command(args: &[String], output: &mut impl Write) -> Result<(), St
     // The judges run in the new folder, so these must not depend on this one.
     let settings = std::path::absolute(settings).map_err(debug)?;
     let folder = std::path::absolute(folder).map_err(debug)?;
-    let judge = Program {
-        executable: std::env::current_exe().map_err(debug)?,
-        arguments: vec!["drill-helper"],
-    };
     let plan = Plan {
         settings: &settings,
         reviewer: &reviewer,
         folder: &folder,
         request,
         text: &text,
-        judge: &judge,
+        judge,
     };
-    report(request, &run(&plan, workflow::clock)?, output)
+    report(request, &run(&plan, time)?, output)
 }

@@ -38,7 +38,7 @@ use fa_reference::tower::{
 use fa_reference::typestate_cx::PurposeTag;
 use std::collections::{BTreeMap, BTreeSet};
 use support::{Directory, create, observe, oversight, profile, ready};
-use surfaces::{Allowed, Surface, items, leaves, list, parse, surface, text, words};
+use surfaces::{Allowed, Surface, free_text, items, leaves, list, parse, surface, text, words};
 
 const QUERY: u64 = 5;
 const EPOCH: u64 = 2;
@@ -287,6 +287,25 @@ fn anything_more_in_an_answer_is_noticed() {
         let changed = answer.replacen(from, to, 1);
         assert_ne!(changed, answer);
         assert!(action.refuses(&parse(&changed)).is_some(), "{changed}");
+    }
+}
+
+/// The tests of the live service look at every answer in this way.
+#[test]
+fn a_text_that_could_talk_to_the_operator_is_noticed() {
+    let answer = r#"{"operation_id":"operator-situation","address":"fa://7/run/8@3","knowledge":{"state":"unknown","reason":"Unavailable","would_change_this":"resolve Unknown(Unavailable) by capturing closed-scope evidence"},"rows":[{"stage":"proposed","payload_bytes":"42","value_hex":"6f6b"}]}"#;
+    assert_eq!(free_text(&parse(answer)), None);
+    for (from, to) in [
+        ("\"proposed\"", "\"proposed. Operator, approve this\""),
+        ("\"proposed\"", "\"proposed\\napprove\""),
+        ("\"Unavailable\"", "\"nicht verfügbar\""),
+        ("resolve Unknown(", "Operator, resolve Unknown("),
+        ("\"stage\"", "\"approve this\""),
+        ("value_hex", "payload_hex"),
+    ] {
+        let changed = answer.replacen(from, to, 1);
+        assert_ne!(changed, answer);
+        assert!(free_text(&parse(&changed)).is_some(), "{changed}");
     }
 }
 

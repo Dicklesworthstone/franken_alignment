@@ -1,5 +1,5 @@
 //! Actual native review/assessment and authenticated sockets on one surviving
-//! owner. These are authored regressions; execution still requires RCH.
+//! owner.
 use super::super::{Config, PeerProfile};
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::Reconciliation;

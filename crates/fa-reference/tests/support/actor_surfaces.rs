@@ -120,6 +120,33 @@ pub fn leaves(value: &Json) -> Vec<(String, &Json)> {
     found
 }
 
+/// The first text in an answer of a live service that the controlled AI could have put
+/// there to talk to the reader. An operator may be an AI as well, so its answers hold only
+/// words of the programs, numbers, addresses, hex, and names and keys that the operator
+/// chose. One field explains how to learn more, in a sentence that the library builds.
+pub fn free_text(answer: &Json) -> Option<String> {
+    const HINTS: [&str; 6] = [
+        "already Known at semantic_generation=",
+        "advance ",
+        "resolve Unknown(",
+        "present capability granting AuthorityKind::",
+        "refresh stale evidence from generation ",
+        "positively observe an object in closed domain ",
+    ];
+    let code = |text: &str| {
+        text.bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_-./:@[]".contains(&byte))
+    };
+    leaves(answer).into_iter().find_map(|(path, value)| {
+        let text = value.as_str().unwrap_or_default();
+        let hint = path.ends_with("would_change_this")
+            && HINTS.iter().any(|start| text.starts_with(start));
+        let proposal = path.ends_with("payload_hex");
+        let fits = code(&path) && !proposal && (code(text) || hint);
+        (!fits).then(|| format!("{path}: {text}"))
+    })
+}
+
 fn word(value: &Json) -> Option<String> {
     match value {
         Json::Null | Json::Array(_) | Json::Object(_) => None,

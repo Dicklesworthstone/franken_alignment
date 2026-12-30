@@ -329,7 +329,9 @@ fn raw_answer(socket: &mut UnixStream) -> Json {
         assert!(response.len() < 16 * 1024);
         socket.read_exact(&mut byte).unwrap();
         if byte[0] == b'\n' {
-            return parse(&response);
+            let answer = parse(&response);
+            assert_eq!(crate::actor_surfaces::free_text(&answer), None);
+            return answer;
         }
         response.push(byte[0]);
     }

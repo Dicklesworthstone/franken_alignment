@@ -80,6 +80,30 @@ fn generate(
     captured
 }
 
+/// The text after message 91, as generation 8.
+fn second_message(
+    host: &mut FileOversight,
+    source: &mut FileEvidenceSource,
+) -> std::rc::Rc<EvidenceSnapshot> {
+    let captured = host
+        .refresh_file_source(host.revision(), source, ElapsedTick(1))
+        .unwrap();
+    let cmd = host
+        .prepare_decoder_text_continuation(91, 8, request(b"ab", 2))
+        .unwrap();
+    host.begin_decoder_text_continuation(host.revision(), 91, cmd)
+        .unwrap();
+    while host.decoder_text_progress(8).unwrap().finish().is_none() {
+        let step = host.decoder_text_progress(8).unwrap().generation_revision();
+        host.advance_decoder_text(host.revision(), 8, step).unwrap();
+    }
+    assert_eq!(
+        host.decoder_text_progress(8).unwrap().bytes().unwrap(),
+        b"A"
+    );
+    captured
+}
+
 /// Dispatch through the ORIGINAL full-input review and independent human key.
 /// Omitting the final publication deliberately creates a real Unknown liability.
 fn release(
@@ -390,22 +414,7 @@ fn native_governor_promotes_real_retained_corpus_and_continues_original_publicat
     let before = bytes(&host);
     assert_eq!(host.promote_policy_campaign(0, &permit).unwrap(), receipt);
     assert_eq!(bytes(&host), before);
-    let captured = host
-        .refresh_file_source(host.revision(), &mut source, ElapsedTick(1))
-        .unwrap();
-    let cmd = host
-        .prepare_decoder_text_continuation(91, 8, request(b"ab", 2))
-        .unwrap();
-    host.begin_decoder_text_continuation(host.revision(), 91, cmd)
-        .unwrap();
-    while host.decoder_text_progress(8).unwrap().finish().is_none() {
-        let step = host.decoder_text_progress(8).unwrap().generation_revision();
-        host.advance_decoder_text(host.revision(), 8, step).unwrap();
-    }
-    assert_eq!(
-        host.decoder_text_progress(8).unwrap().bytes().unwrap(),
-        b"A"
-    );
+    let captured = second_message(&mut host, &mut source);
     release(&mut host, &reviewer, &captured, 92, 8, true);
     assert_eq!(
         host.stream_snapshot()
@@ -418,6 +427,41 @@ fn native_governor_promotes_real_retained_corpus_and_continues_original_publicat
     assert_eq!(host.inspect().executions, 2);
     assert!(host.inspect().control.ledger.charged > ledger.charged);
     assert!(host.decoder_inspection().unwrap().numerical.position > numerical.position);
+}
+
+/// The governor approved the rule by what the AI had written until then. After one more
+/// message that they have not seen, the approval counts no longer.
+#[test]
+fn a_native_message_after_the_approval_makes_it_stale_and_a_fresh_approval_works() {
+    let root = Directory::new();
+    let (mut host, reviewer, governor) = create_governed(&root, selection(1));
+    let mut source = evidence(&root);
+    let captured = generate(&mut host, &mut source, 7);
+    release(&mut host, &reviewer, &captured, 91, 7, true);
+    let review = campaign(&mut host, 701);
+    let revision = host.revision();
+    let approved = governor
+        .approve(&mut host, revision, &review, false)
+        .unwrap();
+    let captured = second_message(&mut host, &mut source);
+    release(&mut host, &reviewer, &captured, 92, 8, true);
+    let before = bytes(&host);
+    assert_eq!(
+        host.promote_policy_campaign(host.revision(), &approved),
+        Err(Error::Stale.into())
+    );
+    assert_eq!(bytes(&host), before);
+    assert_eq!(host.current_policy().unwrap().generation(), 1);
+    // The same rule, compared with both messages.
+    let review = campaign(&mut host, 702);
+    assert_eq!(review.report().cases().len(), 4);
+    let revision = host.revision();
+    let approved = governor
+        .approve(&mut host, revision, &review, false)
+        .unwrap();
+    host.promote_policy_campaign(host.revision(), &approved)
+        .unwrap();
+    assert_eq!(host.current_policy().unwrap().generation(), 2);
 }
 
 #[test]

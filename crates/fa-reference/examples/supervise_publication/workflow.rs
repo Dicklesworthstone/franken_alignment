@@ -180,6 +180,12 @@ where
             .map_err(debug)?;
         host.enable_file_source(host.revision(), config.source_policy)
             .map_err(debug)?;
+        // Only a drill gets here with such a setting. Its judges are told what those of the
+        // real service are told, because the person sees that too.
+        if let Some(rule) = config.judges_remember {
+            host.enable_judge_memory(host.revision(), rule)
+                .map_err(debug)?;
+        }
         (host, reviewer)
     };
     if host.publication_validation_profile().map_err(debug)?

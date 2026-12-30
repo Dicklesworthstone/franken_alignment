@@ -13,7 +13,7 @@ fn credentials() -> PeerCredentials {
     let (stream, _peer) = UnixStream::pair().unwrap();
     PeerCredentials::observe(&stream).unwrap()
 }
-fn profile_json(c: &Config, directory: &std::path::Path, candidates: u32) -> String {
+pub(crate) fn profile_json(c: &Config, directory: &std::path::Path, candidates: u32) -> String {
     let id = credentials();
     let s = c.profile.delivery.scope;
     let directory = directory
