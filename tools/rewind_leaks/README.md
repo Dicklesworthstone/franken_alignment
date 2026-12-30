@@ -27,7 +27,7 @@ The list is host name, file number, file times, mounts, a file in memory and a b
 2. Memory, disk, programs and clock have to go back together, as one machine.
 3. Anything outside the machine that the actor may look at will tell it: another computer's clock, a counter, a web page, a used-up quota. Each such view has to be closed, or answered from a record, or accepted as a leak.
 4. Rewinds at random moments, without an incident, take the meaning out of whatever trace is left. They cost work, so their price has to be measured too.
-5. The outside record must never go back, and it did not: the counter only grew.
+5. The outside record must never go back. This pilot did not test that: its counter was a number in the script that ran the sessions, and no rewind could reach it. [`control_run`](../control_run/README.md) compares the gate's real record before every review and every rewind, and ends the experiment if an earlier entry is missing or changed.
 
 ## Limits
 

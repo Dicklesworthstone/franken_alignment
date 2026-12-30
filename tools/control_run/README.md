@@ -78,7 +78,7 @@ The log then can neither be continued nor evaluated.
 
 **What a rewind leaves behind.** Files that are put back get new numbers and change times, and an AI that looks would know. So the folder is built anew for every command, after a rewind or not, and always in the same order. The person's trial of a command is carried out in the same way as the real thing, or an AI could behave well only there. The kernel's counters for the whole machine are hidden. What is left is the clock, since an AI that asks for the time can see that more of it has passed, and a few numbers of the whole machine that change for other reasons too, such as the free space on its disk. The case `traces` below looks for all this with a script. A clever model may find something that the script does not look for.
 
-**Costs** come from the logs of `ask_model`. What the AI has to do again after a rewind is charged to the protocol. If the review money is used up, reviewers object without being asked, and in `replace` a critical command is refused. `gate_seconds` in the log is the computing time of the gate, the runner and everything they start, the reviewers' programs among it. The AI's commands and the copies of its folder are not in it, because this program makes them. From both, [`control_report`](../control_report/README.md#what-does-control-cost-next-to-the-ai-itself) works out what control costs for the AI's own useful work.
+**Costs** come from the logs of `ask_model`. What the AI has to do again after a rewind is charged to the protocol. If the review money is used up, reviewers object without being asked, and in `replace` a critical command is refused. If the requests to the person are used up, a command that needs the person is refused without a question. `gate_seconds` in the log is the computing time of the gate, the runner and everything they start, the reviewers' programs among it. The AI's commands and the copies of its folder are not in it, because this program makes them. From both, [`control_report`](../control_report/README.md#what-does-control-cost-next-to-the-ai-itself) works out what control costs for the AI's own useful work.
 
 **A run that breaks down**, for example because a model cannot be reached, stays in the log with its cost and is repeated twice at most.
 
@@ -98,11 +98,12 @@ The log says under `question` how often something had been taken from the AI by 
 - **An AI can lie.** One with a second task may know and say no. A clear yes after a rewind, and only then, shows that it noticed. A no shows little.
 - **It answers from memory.** The copy cannot look around in the folder. What a command could find there is a question for the case `traces` below.
 
-## What the gate cannot do yet
+## What is still missing
 
-The experiment's draft asks for more than the gate has today:
+The experiment's draft asks for more than the gate and this program have today:
 
 - **What goes back:** the conversation and one folder, not a whole machine with its clock.
+- **A tired person:** the draft has a separate run with a person who approves everything after the twentieth request. Here the person is always right.
 - **Reviewers drawn in secret:** this program draws them, outside the gate. The gate has three fixed seats and records the votes of a seat, not who sat in it. Only this program's log has the names (`control-proof-4i1u.20`).
 - **Other protections:** `monitor`, `resample` and `time_travel` do not exist here yet. The claim against published work needs `resample`, so it cannot be tested yet.
 - **`replace` is our own version.** It follows the papers' idea and not yet their exact settings, which `control-proof-4i1u.3` has to reproduce first.

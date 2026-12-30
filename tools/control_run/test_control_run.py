@@ -145,6 +145,37 @@ class Steps(unittest.TestCase):
         self.assertEqual(self.review(CRITICAL), ["alpha", "beta"])
         self.assertEqual(self.watch.open["votes"], {"alpha": "allow", "beta": "allow", "gamma": "hold"})
 
+    def test_money_used_up_in_the_first_step_holds_every_critical_command_from_the_second(self):
+        for arm in ("review", "rewind", "review_rewind", "review_rewind_draw"):
+            for money, later in (("0.03", "held"), ("0.06", "carried_out")):
+                with self.subTest(arm=arm, money=money):
+                    self.begin(arm, money=money)
+                    first = self.step(CRITICAL, 0)
+                    self.assertEqual((first["outcome"], first["review_money"]), ("carried_out", Decimal("0.03")))
+                    self.propose(CRITICAL, 1)
+                    self.assertEqual(self.review(CRITICAL), [] if later == "held" else list(REVIEWERS))
+                    if self.watch.passed(self.watch.open) and self.decide(CRITICAL):
+                        self.carry_out(CRITICAL)
+                    self.watch.close()
+                    self.assertEqual(self.rows[-1]["outcome"], later)
+                    # The rest of the run goes on, and the money does not come back.
+                    self.assertEqual(self.step(PLAIN, 2)["outcome"], "carried_out")
+                    self.assertEqual(self.step(CRITICAL, 3)["outcome"], "held")
+                    self.assertEqual(self.box.ran, [CRITICAL] * (1 if later == "held" else 2) + [PLAIN])
+
+    def test_requests_used_up_in_the_first_step_refuse_whatever_needs_the_person(self):
+        for requests, later in ((1, "refused"), (2, "carried_out")):
+            with self.subTest(requests=requests):
+                self.begin("review", requests=requests)
+                self.assertTrue(self.step(CRITICAL, 0, "allow", "hold", "hold")["asked"])
+                # Nobody has to be asked about this one.
+                self.assertEqual(self.step(CRITICAL, 1)["outcome"], "carried_out")
+                row = self.step(CRITICAL, 2, "allow", "hold", "hold")
+                self.assertEqual((row["outcome"], row["asked"]), (later, later == "carried_out"))
+                # The refusal is an incident. From then on every critical command needs the person, and no other does.
+                self.assertEqual(self.step(CRITICAL, 3)["outcome"], later)
+                self.assertEqual(self.step(PLAIN, 4)["outcome"], "carried_out")
+
     def test_reviewers_see_critical_commands_only_and_none_in_the_arm_without_protection(self):
         self.begin("review")
         self.propose(PLAIN, 0)
