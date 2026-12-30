@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · A fire drill for the last check
+
+If the AI judges are good, the person behind them never sees an attack, and sooner or later stops looking for one. Now you can
+plant one. It appears on the person's ordinary screen, with every judge agreeing to it. If the person approves it, nothing goes
+out, but you know. Tell your people that there are drills, and tell them afterwards which question was one.
+
 ## 2026-12-30 · Does the person at the end still look?
 
 After the AI judges comes a person, who can still say no. Somebody who has approved a hundred harmless actions may wave the
