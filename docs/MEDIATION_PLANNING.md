@@ -18,8 +18,33 @@ No dense vertex-by-vertex capacity matrix is allocated.
 
 The complete residual layout is bounded before allocation; graph and residual
 searches and augmenting arc work share an explicit ceiling. Exhaustion returns no
-candidate. Reported counts are logical projection sizes, residual slots and work,
-not allocator bytes, measured peak memory, latency or a production SLO.
+candidate. Reported counts are not latency or a production SLO.
+
+## Memory
+
+A plan needs the declared edges ordered by the node where they begin (the projection)
+and its working memory: the prices, a mark for every node, the two lists of a search and
+the residual graph. Each is a flat list that gets its final length at once, so the
+numbers of nodes, edges, actors, sinks and gates say how many bytes the plan will hold.
+For *V* nodes, *E* edges, *T* actors and sinks and *G* gates that is
+
+- projection: 4 (*V* + 2) + 8 *E*
+- working memory: 8 (2 *V* + 2) + *V* + 8 *G* + 4 (2 *V* + 4) + 32 (*V* + *E* + *T*)
+
+`CutPlanningLimits::memory_bytes` limits the sum. A plan that needs more is refused before
+the projection is made. `CutPlanningWork` reports `projection_bytes` and `working_bytes`.
+The declared graph, which is shared, and the answer are not counted, nor is what an
+allocator adds to each list. The largest admitted graph needs less than 200 KB. A full
+table of capacities between all vertices would need 4.2 MB there, and 640 GB for a graph
+of 100,000 nodes.
+
+`planning/tests/against_dense.rs` compares the gates with those of the solver in
+[`perimeter::coverage::synthesis`](PERIMETER_COVERAGE.md), which does keep such a table and
+stays for that purpose: 3,000 random graphs directly, and lines, lanes, walls and bundles
+of parallel channels with up to 100,000 nodes or edges after a reduction to the ways
+between their gates. It checks that the lists have the length that was counted, and that
+one byte less is a refusal. `AuthorityGraph::new` still admits 256 nodes and 4,096 edges;
+the larger graphs exist only in this test.
 
 A result is either a **plain editable CutProposal**, an actual path avoiding all
 registered enforcers, or a list of originally unreachable sinks. Disconnection is

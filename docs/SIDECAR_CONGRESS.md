@@ -12,7 +12,9 @@ All members receive the same sidecar evidence bytes in this initial profile. The
 
 This adapter interprets a completed original-round `Verdict::Abstain` as an explicit request for more sidecar evidence. It does **not** change the general congress semantics: an abstention still makes that completed round restrictive if it is applied. The planner therefore examines an **unapplied** `ObservedReview`. A substantive all-member round returns `Final`; the caller may then apply that exact review through the ordinary broker.
 
-If any member is missing, the result is `Missing`, not a refinement request. Transport/protocol absence cannot buy evidence or disappear from the denominator. If every present helper is substantive, no refinement occurs. If one or more helpers abstain, the planner may purchase exactly one residual from a priority list frozen when the plan is constructed.
+An abstention buys evidence only while the round demands nothing more than a hold. If a fixed rule denies the action, or if the votes against it are enough to narrow the reach of the AI or to suspend it, the result is `Final` although a judge abstained, and that review is applied. Otherwise one unsure judge could put off what the others demand, and the next round could decide differently. A stored history in which an abstention did put off such a consequence is refused when it is replayed.
+
+If any member is missing, the result is `Missing`, not a refinement request. Transport/protocol absence cannot buy evidence or disappear from the denominator. If every present helper is substantive, no refinement occurs. If one or more helpers abstain and nothing more than a hold is demanded, the planner may purchase exactly one residual from a priority list frozen when the plan is constructed.
 
 Every priority group must already have an exact residual retained by the original `CheckedLearnedKv` source. Missing residuals refuse plan construction. There is no hidden original-state fetch, dynamic raw-window fallback, helper-selected group, or MSE-based reconstruction of missing evidence. An empty/exhausted priority list returns `Unresolved`.
 

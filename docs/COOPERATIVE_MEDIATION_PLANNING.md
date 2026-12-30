@@ -9,8 +9,9 @@ planner and its `FileMediationObserver` consumer (FA-072/FA-073; plan 15.6-15.9,
 18; founding FI-A02/FI-A06/FI-A17). It adds no authority, effect type, journal
 format, dependency, executor or deployment profile.
 
-The synchronous sparse solver is unchanged and remains an independent execution
-oracle. The cursor uses its original projection and residual representation,
+The synchronous sparse solver keeps its own loops and remains an independent
+execution oracle. The cursor uses the same projection and residual representation
+and the same limit of memory ([planning](MEDIATION_PLANNING.md#memory)),
 including every actor root, protected sink and labeled parallel channel. It
 resumes breadth-first searches at the next edge and preserves predecessor paths
 through bottleneck selection and forward/reverse augmentation. Polling does not

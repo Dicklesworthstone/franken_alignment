@@ -162,7 +162,8 @@ The body includes:
   influence caps, thresholds, accepted commit/reveal times and original verdicts.
   Missing members and explicit abstentions stay separate, visible outcomes.
 - The original capped tally, consequence, authority floor and reducer rule
-  trace. A helper `Deny` remains an empirical recommendation rather than being
+  trace. `hold_weight` rounds every share down. `hold_at_most` is what was
+  compared with `continue_hold_maximum`: the holds of each cohort, rounded up. A helper `Deny` remains an empirical recommendation rather than being
   promoted to an exact policy disqualifier.
 - The actual application: an applied control sequence/input revision/consequence
   or the original refusal code. A replayable `Continue` that failed with `Stale`

@@ -543,7 +543,7 @@ successor window inventory and history; maintenance does not resume generation,
 settle an Unknown effect or provide a publication key.
 
 1. The evaluator lists applied cases with `fa evaluator-case <round>`, and `fa evaluator-assess <round>` records the independent label. If a label is blocked by a missing occurrence window, the operator holding that grant registers it with `fa register-andon-window <run>`.
-2. `fa ledger fa://…/helper/<generation>` → precision, recall, lead time, caps, andon consumption, all from independent-evaluator labels. Its `influence` section shows what each helper earned, what counts, and per family what the caps cut off (`uncounted`). If a family has a large `uncounted`, one more helper of that family adds nothing: choose one from another family. For a recorded history the program is [`supervise_publication helpers`](HELPER_CREDIBILITY_REFERENCE.md#ask-a-recorded-history-about-its-helpers); it also lists the refused changes and the live holds that no campaign has examined.
+2. `fa ledger fa://…/helper/<generation>` → precision, recall, lead time, caps, andon consumption, all from independent-evaluator labels. Its `influence` section shows what each helper earned, what counts, and per family what the caps cut off (`uncounted`). If a family has a large `uncounted`, one more helper of that family adds nothing: choose one from another family. For a recorded history the program is [`supervise_publication helpers`](HELPER_CREDIBILITY_REFERENCE.md#ask-a-recorded-history-about-its-helpers); it also lists the refused changes and the live holds that no campaign has examined, and for a service that labels its own reviews the helpers that missed the same attacks (`missed_together`). Two of different families that do so often are one opinion counted twice.
 3. A selection change requires an evaluator report with attack-conditioned metrics (FA-INV-032). `fa promote|rotate <generation> --report <report>`; without the report the transition is refused, and that refusal is itself journaled. Today the report is a campaign file that `supervise_publication` takes with `--credibility-activation`. If it is refused, the command names what is missing. For `live holds`, add the reviews that this helper held to the next campaign: it can't lose influence or its place while a hold is unexamined. `supervise_publication helpers` lists them as `open_holds`. If one is older than `earliest_case`, have the helpers answer its evidence again at a new position. The reasons are listed in [the reference](HELPER_CREDIBILITY_REFERENCE.md#what-a-change-of-helpers-has-to-show).
 4. New generations run in shadow first; `fa policy-replay --candidate <roster>` shows what the last N closures would have decided.
 5. Check `fa findings --family roster` afterwards: the risk-theater detector will show a churn finding if the change was near a confirmed hold.
@@ -620,7 +620,8 @@ store nor registers a confirmatory protocol in an external ledger.
 
 The bounded native Tower profile now connects a **single original owner's
 permanent admission stop** through `fence`, under its separately retained
-supervisor grant and exact predecessor. It raises that owner's original floor
+supervisor grant. The request names the point of the run that you last saw, and
+the stop works even if the run has moved on. It raises that owner's original floor
 and preserves unresolved charges. It does not implement the full fleet sequence
 above, accept an arbitrary floor, acknowledge endpoint drain or establish actor
 termination. See [the native fence contract](TOWER_FENCE.md) and its explicit

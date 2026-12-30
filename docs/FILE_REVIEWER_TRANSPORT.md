@@ -45,6 +45,25 @@ as the evidence and never to the actor. A restart does not lose them: they follo
 from the recorded votes. Two requests are offered for one common decision only if
 the same helpers objected to both in the same way.
 
+An action that a review held can have another review, also on exactly the same
+evidence, and the AI itself can ask for the same thing again as its next attempt.
+The objections of the last review alone would then show an action that is reviewed
+again until it passes as one that nobody opposed. So the request also carries every
+earlier review of the same action that did not let it pass: the attempt, the round,
+the version of the evidence it judged, whether it held the action, held it and
+narrowed the reach of the AI, or denied it by a fixed rule, who voted against and
+how, and who abstained or gave no vote. A round that asked for more evidence is one
+of them. The latest 16 are named, and all are counted. The request also lists the
+earlier requests about this action that the person rejected. A request that was only
+withdrawn is not on that list. Putting the AI back to an earlier state removes
+nothing.
+
+The same action means the same bytes for the same object. The attempt number, the
+expected version of the object, the deadline, the price and the epoch may differ.
+This has limits. If the AI changes one byte, the request says nothing of the earlier
+ones, and only judges that [remember](COMMAND_RUNNER.md) can notice it. An action
+that a fixed rule refuses at the proposal has no review and is not listed.
+
 The host supplies a fresh nonzero 32-byte session nonce and must not reuse it
 for another offer. The nonce is placed AFTER the full evidence packet and binds
 the response to the original request/reviewer/attempt/offer revision. This is an
@@ -66,6 +85,27 @@ vote byte and an empty list are refused. An older client refuses the new form at
 its header instead of showing the request without the objection. The opposite case
 cannot be seen from the bytes: an older host does not report an objection it knows
 of. A client can therefore say "none reported", and not "none".
+
+### The form with earlier stops
+
+If something stopped the action before, the offer is `FAHRVW\0\x04`. It always
+contains the list of read witnesses and the list of objections, even empty ones. After
+the objections and before the session nonce follow:
+
+- a big-endian u64 with the number of all earlier reviews that did not let it pass,
+- a u32 with the number of those that are named, and each of them: u64 attempt, u64
+  round, u64 version of the evidence, one byte (1 for held, 2 for held and narrowed, 3
+  for denied by a fixed rule), its objections in the form above, and a u32 count of
+  names that abstained or gave no vote, each as u32 length and name,
+- a u32 count of rejected requests and the u64 number of each.
+
+Names and requests are in ascending order, reviews in the order in which they ended.
+Every attempt counts the versions of its evidence itself. An offer is refused if the
+two counts of reviews do not fit together, if a round appears twice, if a review of
+this attempt had evidence from after this request or denied it, if a name has no view
+or stands on both lists, if this request itself is among the rejected ones, or if
+there is nothing to report. A program that does not know this form refuses it at its
+header.
 
 ## Authority and acknowledgment
 

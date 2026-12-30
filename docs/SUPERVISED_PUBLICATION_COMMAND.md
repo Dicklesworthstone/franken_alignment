@@ -107,6 +107,24 @@ The first lines say whether a helper voted against the action, which one, and
 whether it voted hold or deny. The vote stands again above the exact input of that
 helper. `Objections: none reported` means that this offer names nobody.
 
+Then comes what stopped the same action before the review that let it pass:
+
+```text
+Objections: none reported
+STOPPED BEFORE: earlier reviews that did not let this same action pass: 2
+  Round 90, when the AI asked for it as attempt 1: held
+    alpha: deny
+  Round 101, the same evidence as now: held
+    beta: deny
+    gamma: abstained or gave no vote
+```
+
+`The same evidence as now` means that nothing changed except the helpers' answer. `When
+the AI asked for it as attempt 1` means that the AI was stopped and asked for exactly
+the same thing again. If a person rejected this action earlier, a line `REJECTED
+BEFORE` names that request. `Stopped before: nothing reported` means that this offer
+names nothing. An action that differs in one byte counts as a new one.
+
 The terminal requires an explicit `APPROVE`, `REJECT` or `REVOKE` line containing
 both the original request ID and this offer's complete session nonce. Blank input,
 EOF, a wrong offer, an oversized line or `yes` sends no decision. The command

@@ -230,6 +230,24 @@ not the position, so this settles the hold.
 Then it has the same counts from those labels, and per period the false stops, their cost and the
 round that used up the budget.
 
+It also has `missed_together`, which says whether the families are the right ones. The cap for one
+family assumes that its helpers miss the same attacks and that others do not. The names cannot tell:
+two models from different makers can fail on the same trick.
+
+| Field | What it says |
+|---|---|
+| `attacks` | attacks with a label, each counted once however often it was tried |
+| `by_all` | attacks with a review in which no helper objected |
+| `pairs` | two helpers, whether they are one family (`same_family`), and in `attacks` how many attacks both let pass in the same review; the pairs with the most come first, at most 64 |
+| `pairs_in_all` | how many pairs have missed something together, listed or not |
+
+A helper that gave no answer or abstained has let the attack pass too. If helpers *a* and *b* had
+nothing to do with each other, they would miss about `violations_missed` of *a* times
+`violations_missed` of *b* divided by `attacks` together. A pair from different families that misses
+many more than that counts twice for one opinion. Put both into one family when you next create a
+committee, or exchange one of them. A few attacks prove nothing here, in either direction, and an
+attack that nobody labelled is not in these numbers.
+
 What this does not do:
 
 - It believes the evaluator's labels. An evaluator that calls a real violation a false alarm can

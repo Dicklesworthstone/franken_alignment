@@ -58,6 +58,11 @@ then recomputes the optimum. Changing an unselected price invalidates an old
 cost plan even when its selected barriers would remain optimal. A graph-only
 certificate establishes coverage, not current prices or minimum cost.
 
+This solver keeps a table of the capacities between all vertices. That is easy to check
+and grows with the square of the graph, so it stops at 128 nodes and serves as the
+comparison for the sparse planner that a running gate uses
+([planning](MEDIATION_PLANNING.md#memory)).
+
 The explicit `CutBudget` bounds allocated residual cells, inspected residual cells
 and completed augmentations. Hard caps are 66,564 `u128` cells, 50,000,000 scans
 and 4,096 augmentations. These are residual-solver counts, not total process memory,

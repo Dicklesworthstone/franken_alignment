@@ -43,17 +43,25 @@ before entering native replay. Warm replay never refunds this conservative
 reservation. The original numerical recipes still enforce their own limits;
 event counts are not CPU, memory, numerical-product or latency measurements.
 
-A new operation binds four independent predecessor coordinates:
+A new operation names the point of the run that its sender last saw:
 
 | Coordinate | Meaning |
 |---|---|
 | `scope` | Exact original tenant, principal, run, branch, authority and Effect purpose |
-| `journal_revision` | Complete acknowledged native journal cut |
+| `journal_revision` | How many events the journal had |
 | `control_sequence` | Original authority ordering |
-| `authority_epoch` | Original authority epoch before its revocation floor advances |
+| `authority_epoch` | Authority epoch at that point |
 
-A stale or foreign predecessor refuses before spending the operation or
-invalidating an unused admission snapshot. Once native work is entered, its
+The stop takes effect at the point where the run is when it arrives. That may be
+a later one. A stop is final and only takes rights away, so it does not become
+wrong because the run moved on. The AI moves the run on itself, with every request
+it makes. A stop that needed the exact present point could be turned away for as
+long as the AI stays busy, and until 2026-12-29 it was.
+
+Three kinds of points are refused as `stale_predecessor`: one of another run or
+scope, one that this run has not reached yet, and one that it never had, such as
+the present revision with an older sequence. Such a refusal does not spend the
+operation or an unused admission snapshot. Once native work is entered, its
 input is latched, the operation and applicable numerical work are spent, and
 that snapshot is withdrawn. Storage failures and interrupted calls never
 restore those allowances or cause a second native application.
@@ -114,6 +122,10 @@ fields, duplicate or extra keys, numeric aliases, mismatched operation keys,
 foreign run addresses and absent registration generations are rejected by the
 bounded closed parser before routing.
 
+The response names both points. `expected` is the one from the request, and
+`before` in the receipt is the one where the stop took effect. If they differ,
+something happened in between, and the receipt lists what was cancelled.
+
 The response keeps exactly the existing sixteen envelope fields and adds
 `result.kind = "fence"` with `fa.publication-fence/1`. Its sealed registration,
 operation identity and expected predecessor cannot be relabeled through public
@@ -168,15 +180,16 @@ is the original authority ledger epoch; `policy_generation` is a different
 coordinate. Preserve the complete original capture, exact registration and
 scope. Do not combine coordinates from separate captures or substitute a clock.
 
-Fence uses compare-and-set semantics against that whole predecessor. If work
-advances the journal between observation and the explicit fence document,
-the operation refuses as stale without spending its native operation.
-The service processes at most one operator frame per cooperative checkpoint;
-continuously advancing generation or review can invalidate a separate prior
-observation on every turn. This profile therefore does not promise bounded-time
-acceptance during continuously advancing work. Stable intake, external-review
-waiting and quiescent-owner windows allow an exact observed cut to be selected.
-The existing independently authenticated Stop protocol remains available.
+One look is enough. Work that advances the journal between that look and the
+fence document does not make the request stale, and neither does a restart: the
+new custodian accepts an older point of the same run.
+
+Two limits remain. The service processes at most one operator frame per
+cooperative checkpoint, so a long step of the run delays the stop. The time is not
+measured. And the whole history plus the stop must fit into `max_replay_events`
+and `numerical_replay_events`. A run can outgrow a value below 4,096, and the stop
+is then refused with `capacity`. The separate stop socket
+([LIVE_STOP_CONTROL.md](LIVE_STOP_CONTROL.md)) has no such allowance.
 
 Send the explicitly prepared request through the existing client:
 
@@ -186,7 +199,8 @@ supervise_publication tower-operator-exchange OPERATOR_PROFILE FENCE_REQUEST_JSO
 
 The client authenticates the supervisor, validates the closed response and
 binds the scope, registration, operation, before/after cuts, raised floor and
-native liability lists before emitting bytes or sending a later explicit
+native liability lists before emitting bytes. The starting point must be the one
+that was sent or a later one. All this is checked before it sends a later explicit
 document. A malformed or unbound reply stops the sequence without a retry.
 Transport success alone is not a Known Stop acknowledgment: inspect the native
 Knowledge or error. The client never follows stale advice, reconnects or

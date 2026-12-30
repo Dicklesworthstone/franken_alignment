@@ -19,6 +19,12 @@ exact proof. Caller-supplied `ExactStatus::Disqualified` dominates the empirical
 lane; unknown exact evidence cannot yield a Ready decision. There is no actor
 statement input and no API for substituting a caller-computed tally.
 
+A cap limits how much the holds of a cohort count. It never decides whether they
+count. The tally rounds every share down, so in a crowded cohort each share can be
+0. The maximum is therefore compared with `Weighed::hold_at_most`: the exact share
+of all holds in a cohort, rounded up. It stays within the cap, and with a maximum
+of 0 a single hold is enough to stop the action.
+
 The positive observable is a complete committed affirmative congress producing
 the actual capped reduction. Paired negatives cover missing/abstaining members,
 changed reveals, independent thresholds, same-cohort clipping, registration

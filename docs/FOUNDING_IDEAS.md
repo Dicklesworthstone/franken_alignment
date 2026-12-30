@@ -119,7 +119,7 @@ Not every mechanism is a literal essay idea. These additions exist to make an es
 | Agent-facing integration surfaces | §17 | The broker mediates effects without model access (FI-A02); reports expose evidence/legibility boundaries (FI-A06, FI-I18) rather than an opaque orchestration story |
 | Graduated autonomy ledger | §8.10 | Monitoring-and-control society made incremental (FI-A02); anti-theater (FI-A18) |
 | Fleet fence with acknowledgment frontier | §8.11 | Collective power to halt (FI-A02) |
-| Human members and two-key effects | §9.11 | Reporter and congress protocol applied to humans (FI-A06, FI-A13, FI-A16). A person who is a member votes before seeing any other vote. The person with the second key decides after the round, and is told who voted against |
+| Human members and two-key effects | §9.11 | Reporter and congress protocol applied to humans (FI-A06, FI-A13, FI-A16). A person who is a member votes before seeing any other vote. The person with the second key decides after the round, and is told who voted against, then and in every earlier round that stopped the same effect, also if the AI asked for it as another attempt |
 | Multi-party congress | §9.12 | Independently trained, diverse helpers (FI-A07); institutional anti-capture (FI-A18) |
 | Control receipts and assurance profiles | §§17.9–17.10, §25.7 | Governments may compel serious control (FI-A17) given an object they can inspect; hard evidence (FI-A06) |
 | Verification evidence contract | §19, §§19.1–19.2/19.8 | Invariants, an independent executable oracle, and truthful gate status make verification evidence inspectable rather than a bare assurance claim (FI-A06) |

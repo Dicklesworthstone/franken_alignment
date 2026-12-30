@@ -147,6 +147,27 @@ recorded, or establishes wall-clock freshness. Existing live policy-state and
 whole-committee gates are not replaced. The packet prefix profile is not a
 production stream adapter, and authored tests are not crash or alignment proofs.
 
+## What stops an action, and until when
+
+| Change after the judges' yes | Stops the action if it comes |
+| --- | --- |
+| What they read is rewritten, rewritten and put back, or removed | before the publication |
+| Something appears that they had seen to be absent | before the publication |
+| Another model or another text for a judge; nobody can say what the state is | before the publication |
+| Other meaning of the same values; new policy, even with the same rules | before the publication |
+| Stop of the service, or its restart | before the publication |
+| The person's yes runs out, or the judges decide about another request | after the person said yes and before the publication |
+| The person takes the yes back | after it was given and before the dispatch |
+| The attempt is cancelled | before the dispatch |
+| Something that no judgment depends on is written | never |
+
+A dispatched action cannot be cancelled and its yes cannot be taken back; both are
+refused. A stop, a policy change or a restart still seals it if it is not published.
+No second change repairs the first: a yes that was lost needs a new review.
+
+`tests/publication_schedules.rs` runs each of these changes at each of six moments on
+the durable service, and all ordered pairs of them at three moments, against this table.
+
 ## Regression coverage
 
 `oversight/publication/tests.rs` and `tests/publication_delivery.rs` cover the

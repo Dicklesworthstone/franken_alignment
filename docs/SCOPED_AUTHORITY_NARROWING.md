@@ -70,9 +70,10 @@ Every human approval binds a control predecessor. Advancing that predecessor
 withdraws the original human requests and keys, including those for retained
 targets; their consumed work is not refunded. An allowed automatic reservation
 does not make an old human key current. Fresh independent human approval is
-required for later dispatch. Pending reviews and driver readiness keep their
-existing predecessor checks as well; this operation does not silently renew
-them. A stopped or suspended owner refuses a fresh narrowing operation.
+required for later dispatch. A pending review that ends in Continue is refused
+as well, and driver readiness keeps its existing predecessor check; this
+operation does not silently renew them. A pending review that demands a stop
+still counts when it ends. A stopped or suspended owner refuses a fresh narrowing operation.
 
 The same bounded control-record allowance accounts for review, retirement and
 narrowing receipts. The original durable owner separately retains at most 128
@@ -327,6 +328,11 @@ and ordinary schedule handoffs. None of those events renews queries, mutations
 or exact-result custody. Retirement drops the grant. Existing kernel peer
 authentication, transport bounds, source intake, checked publication, helper and
 human review, independent Stop and cleanup continue to govern the workflow.
+
+A narrowing carries out the plan that you were shown, so it needs a run that has
+not moved on since. A run that never pauses can turn it away again and again as
+`stale_predecessor`. Then stop the run with [`fence`](TOWER_FENCE.md), which works
+from an older point too.
 
 Use the existing client to send one explicit plan document:
 

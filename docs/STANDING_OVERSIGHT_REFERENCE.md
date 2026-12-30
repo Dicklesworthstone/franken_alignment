@@ -227,6 +227,40 @@ including pre-existing unrelated files. The full gate and remote RCH
 qualification remain open. These are bounded reference semantics; they do not
 establish a native authenticated event feed or production scalability.
 
+## When the messages go wrong
+
+`tests/standing_oversight_campaign.rs` keeps a source of facts apart from the engine. The
+source changes its facts and sends the changes, cut by cut. After every accepted cut the
+engine must have the findings of the batch evaluator, which reads the source. The batch
+evaluator is compared with a count from the definition of each query, which multiplies
+sums instead of joining facts and has to notice five wrong readings.
+
+Between the cuts, things go wrong. After each fault the right message follows and must be
+accepted.
+
+| Fault | What must happen |
+| --- | --- |
+| a cut is lost, comes twice, or is not closed | refused, and nothing of it stays |
+| nobody says that the facts are all there are | refused by the two queries that ask for something missing, accepted by the others |
+| the sender follows another model, codec, monitor, policy or calibration | refused |
+| both change their rules and a message under the old ones comes late | the engine rebuilds itself, the late message is refused |
+| after a crash the engine goes on from an older copy | refused until the missing cuts have come |
+| somebody still uses the result of the cut before | nobody can refuse a copy; `to_frontier_seq` says how old it is |
+| a message says that it is whole, but a deletion or an addition is missing or a weight is wrong | the engine often cannot know; the comparison with the source shows it, and a new engine from all facts of the source repairs it |
+
+The last row is the limit of this design. The engine compares every cut with the batch
+evaluator, but on its own copy of the facts. If the copy is wrong, both agree on the wrong
+answer. Only a comparison with the source finds that.
+
+With `--nocapture` the test prints one `fa.oversight-campaign/1` line for each query, with
+the number of faults made, refused, accepted and followed by a difference, and one
+`fa.oversight-costs/1` line: the time on the clock and on a processor for following one
+cut, for the batch evaluator alone, for starting again from all facts and for a rebuild
+under new rules, and the bytes that the engine and the batch evaluator estimate for
+themselves. Following a cut includes the batch evaluation, so it cannot be cheaper.
+
+The source is a random generator with 160 fact IDs over 12 nodes, not a real feed.
+
 ## Observe a named source and protected sink across cuts
 
 The same `standing_oversight` command accepts `fa.standing-route-replay/1`
