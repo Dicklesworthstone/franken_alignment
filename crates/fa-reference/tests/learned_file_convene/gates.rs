@@ -12,7 +12,12 @@ use fa_reference::action::consequence::activation::{
     CaptureProfile, FrameIdentity, SourceFrame,
     consistency::{BinaryForecast, ErrorBudget, ForecastRegistration},
     identity::{IdentityAnchor, ModelManifest, ModelPassport},
-    tensor::kv::{decoder::monitoring::restart::KvRestartBudget, model::MAX_MODEL_KV_VALUES},
+    monitor::learned::LearnedMonitorBudget,
+    probe::learned::MAX_CHECKED_KV_BYTES,
+    tensor::kv::{
+        decoder::monitoring::restart::KvRestartBudget, experiment::KvSide,
+        model::MAX_MODEL_KV_VALUES,
+    },
 };
 use fa_reference::action::consequence::delivery::{
     credential_broker::{
@@ -21,7 +26,10 @@ use fa_reference::action::consequence::delivery::{
     persistent::{
         JournalError,
         observed::{
-            consistency::{FileConsistencyConfig, FileConsistencyParameters},
+            consistency::{
+                FileConsistencyConfig, FileConsistencyParameters,
+                learned::FileLearnedConsistencyConfig,
+            },
             containment::FileResetRequest,
             credential::{
                 FILE_OVERSIGHT_CREDENTIAL_PROFILE, FileCredentialPermit, FileCredentialPolicy,
@@ -789,13 +797,13 @@ fn a_held_packet_is_not_reviewed_again_once_its_generation_is_being_replaced() {
 }
 
 /// A predictor that watches the messages and never finds anything.
-fn predictor() -> FileConsistencyConfig {
+fn predictor(profile: CaptureProfile) -> FileConsistencyConfig {
     let neutral = BinaryForecast::new(32_768, 32_768).unwrap();
     FileConsistencyConfig::new(FileConsistencyParameters {
         probe_id: 91,
         probe_generation: 1,
-        profile: model().residual_contract(1).unwrap().profile(),
-        weights: vec![1.0, 0.0, 0.0, 0.0],
+        profile,
+        weights: vec![0.0; 4],
         bias: 0.0,
         threshold: 0.0,
         forecast: ForecastRegistration {
@@ -815,18 +823,45 @@ fn predictor() -> FileConsistencyConfig {
     .unwrap()
     .with_stream_messages(stream())
     .unwrap()
-    .with_hosted_residual(1)
-    .unwrap()
+}
+
+/// What such a predictor looks at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Watches {
+    /// The numbers inside the model as they are.
+    Raw,
+    /// The compressed copy that the owner keeps of them.
+    Owned,
 }
 
 #[test]
 fn an_owner_with_a_predictor_that_its_recipe_does_not_name_gets_no_second_roster() {
-    for predicted in [false, true] {
+    for predicted in [None, Some(Watches::Raw), Some(Watches::Owned)] {
         let mut place = Place::fresh();
         let (mut host, roles) = owner(&mut place, profile(), &guards(LEASE), recipe(LEASE));
-        let observer = predicted.then(|| {
-            host.enable_action_consistency(host.revision(), predictor())
+        let revision = host.revision();
+        let observer = predicted.map(|watches| match watches {
+            Watches::Raw => {
+                let raw = predictor(model().residual_contract(1).unwrap().profile());
+                host.enable_action_consistency(revision, raw.with_hosted_residual(1).unwrap())
+                    .unwrap()
+            }
+            Watches::Owned => {
+                let values = model().cache_profile().layers()[&1].values().profile();
+                let owned = FileLearnedConsistencyConfig::new(
+                    predictor(values),
+                    1,
+                    KvSide::Value,
+                    LearnedMonitorBudget::default(),
+                    LearnedMonitorBudget::default(),
+                    MAX_CHECKED_KV_BYTES,
+                )
                 .unwrap()
+                .with_owned_generation()
+                .unwrap();
+                host.enable_learned_action_consistency(revision, owned)
+                    .unwrap()
+            }
         });
         while advance(&mut host) {}
         if let Some(observer) = &observer {
@@ -836,16 +871,29 @@ fn an_owner_with_a_predictor_that_its_recipe_does_not_name_gets_no_second_roster
                 .numerical
                 .actor_revision;
             let revision = host.revision();
-            observer
-                .forecast_hosted_request(&mut host, revision, REQUEST, actor_revision)
-                .unwrap()
-                .unwrap();
+            if predicted == Some(Watches::Owned) {
+                let report = observer
+                    .forecast_owned_learned_request(&mut host, revision, REQUEST, actor_revision)
+                    .unwrap()
+                    .unwrap();
+                assert!(report.prediction().is_ok());
+            } else {
+                observer
+                    .forecast_hosted_request(&mut host, revision, REQUEST, actor_revision)
+                    .unwrap()
+                    .unwrap();
+            }
         }
         let prepared = submit(place, host, roles.human, ElapsedTick(100));
         let (mut case, port, grant) = hold(prepared, false);
-        assert_eq!(case.run.held_successor_round().is_none(), predicted);
-        assert_eq!(case.run.has_fixed_successor(), !predicted);
-        if !predicted {
+        let undeclared = predicted.is_some();
+        assert_eq!(
+            case.run.held_successor_round().is_none(),
+            undeclared,
+            "{predicted:?}"
+        );
+        assert_eq!(case.run.has_fixed_successor(), !undeclared);
+        if !undeclared {
             let (selected, ticket) = taken(&case, &port);
             convene(&mut case, ticket, false, || ElapsedTick(1)).unwrap();
             released(&mut case, &port, selected);

@@ -9,14 +9,44 @@ use fa_reference::action::consequence::delivery::persistent::observed::{
     driver::native_learned::FileNativeSupervisedDriver,
 };
 use fa_reference::action::consequence::delivery::persistent::requests::actor::FileConveneBasis;
+use fa_reference::action::consequence::delivery::stream::ReleaseFrame;
 use fa_reference::tower::ReadArguments;
 
 const FIRST: u64 = 101;
 const SECOND: u64 = 102;
 
-pub(super) fn two_rounds(root: &Root) -> PathBuf {
-    let path = fixture::write(root, b"allow");
+/// What the held request asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asked {
+    Message,
+    /// A message whose generation requires a forecast before the first word.
+    Forecast {
+        owned: bool,
+    },
+    /// The end of the conversation, after one confirmed message.
+    Finish,
+}
+
+/// The fixed rounds of a request.
+fn rounds(request: u64) -> [u64; 2] {
+    [request * 100 + 1, request * 100 + 2]
+}
+
+/// The recipe of the message, or of the finish that follows it.
+fn two_rounds(root: &Root, request: u64) -> PathBuf {
+    let path = if request == 1 {
+        fixture::write(root, b"allow")
+    } else {
+        root.0.join("finish.json")
+    };
+    let [first, second] = rounds(request);
     let document = fixture::recipe(root)
+        .replacen("\"request\":1", &format!("\"request\":{request}"), 1)
+        .replacen(
+            "\"object_id\":1001",
+            &format!("\"object_id\":{}", 1000 + request),
+            1,
+        )
         .replacen("fa.learned-publication/1", "fa.learned-publication/2", 1)
         .replacen("\"rounds\":1", "\"rounds\":2", 1)
         .replacen(
@@ -26,7 +56,7 @@ pub(super) fn two_rounds(root: &Root) -> PathBuf {
         )
         .replacen(
             "\"native_review\":{",
-            "\"native_review\":{\"round_ids\":[101,102],",
+            &format!("\"native_review\":{{\"round_ids\":[{first},{second}],"),
             1,
         )
         .replacen("\"evaluations\":2", "\"evaluations\":4", 1)
@@ -59,18 +89,20 @@ fn remote(selected: &live_operator::Selection) -> live_operator::Selection {
     }
 }
 
-fn request_address(scope: Scope) -> Address {
+fn request_address(scope: Scope, request: u64) -> Address {
     Address::parse(&format!(
-        "fa://{}/attempt/request-{}-{}-{}-{}-1@{GENERATION}",
+        "fa://{}/attempt/request-{}-{}-{}-{}-{request}@{GENERATION}",
         scope.tenant, scope.run, scope.principal, scope.branch, scope.authority
     ))
     .unwrap()
 }
 
-fn next(scope: Scope) -> TowerRequest {
-    let mut request = TowerRequest::new("learned-held-next", request_address(scope), Verb::Next);
-    request.arguments = ReadArguments::ConveneNext { round: SECOND };
-    request
+fn next(scope: Scope, request: u64) -> TowerRequest {
+    let address = request_address(scope, request);
+    let [_, round] = rounds(request);
+    let mut question = TowerRequest::new("learned-held-next", address, Verb::Next);
+    question.arguments = ReadArguments::ConveneNext { round };
+    question
 }
 
 fn number(value: &Json, path: &[&str]) -> u64 {
@@ -92,7 +124,10 @@ fn convene(scope: Scope, plan: &Json) -> TowerRequest {
     let action = field(plan, &["action"]);
     let args = field(action, &["arguments"]);
     let basis = field(args, &["expected"]);
-    assert_eq!(number(basis, &["held_round"]), FIRST);
+    assert_eq!(
+        number(basis, &["held_round"]),
+        rounds(number(basis, &["request"]))[0]
+    );
     let mut request = TowerRequest::new(
         field(action, &["operation_id"]).as_str().unwrap(),
         Address::parse(field(action, &["address"]).as_str().unwrap()).unwrap(),
@@ -147,12 +182,13 @@ fn exchange(socket: &mut UnixStream, request: &TowerRequest) -> Json {
 
 fn queue(
     selected: &live_operator::Selection,
+    held: u64,
     remove_source: Option<PathBuf>,
 ) -> thread::JoinHandle<TowerRequest> {
     let selected = remote(selected);
     thread::spawn(move || {
         let mut socket = connect(&selected);
-        let planned = exchange(&mut socket, &next(selected.settings.scope));
+        let planned = exchange(&mut socket, &next(selected.settings.scope, held));
         let request = convene(selected.settings.scope, &planned);
         if let Some(path) = remove_source {
             fs::remove_file(path).unwrap();
@@ -190,6 +226,7 @@ fn finish_client<T>(service: &mut live_operator::Service, client: thread::JoinHa
 }
 
 struct Held {
+    request: u64,
     config: Config,
     loaded: Loaded,
     reviewer: FileHumanReviewer,
@@ -204,18 +241,44 @@ struct Held {
 }
 
 fn held(root: &Root, polls: usize, selected: bool) -> Held {
-    let mut config = configured(root);
-    let path = two_rounds(root);
+    held_request(root, Asked::Message, polls, selected)
+}
+
+fn held_request(root: &Root, asked: Asked, polls: usize, selected: bool) -> Held {
+    let request = if asked == Asked::Finish { 2 } else { 1 };
+    let mut config = if asked == Asked::Finish {
+        // The message is reviewed, approved and confirmed first. Then its owner ends.
+        let (config, _, _, driver, _, _) = super::super::finish::confirmed(root);
+        assert_eq!(cleanup(driver, 1000, 1), 0);
+        config
+    } else {
+        configured(root)
+    };
+    let path = two_rounds(root, request);
+    if let Asked::Forecast { owned } = asked {
+        super::super::forecast::install(root, &path, owned, 60_000);
+    }
     evidence(root, &config, 1, true, false);
     let mut loaded = recipe::load(&path, &config, true).unwrap();
+    assert_eq!(loaded.rounds, rounds(request));
     loaded.native_limits.polls = polls;
     let peers = fixture::peers(root, &config);
-    let actor = actor_profile(root, &config, 1);
+    let actor = actor_profile(root, &config, request);
     let selection = chosen(root, &actor);
-    selection
-        .check(&config, &loaded, &actor, &peers, None)
-        .unwrap();
-    let (host, reviewer) = recovery::create(&config, &loaded).unwrap();
+    if asked == Asked::Finish {
+        selection.check_resident_successor(&config, &loaded, &actor, &peers, None)
+    } else {
+        selection.check(&config, &loaded, &actor, &peers, None)
+    }
+    .unwrap();
+    let (host, reviewer, observer, _identity) = if asked == Asked::Finish {
+        recovery::open_selected(&config, &loaded)
+    } else {
+        recovery::create_selected(&config, &loaded)
+    }
+    .unwrap();
+    assert_eq!(observer.is_some(), matches!(asked, Asked::Forecast { .. }));
+    let mut forecast = observer.map(|observer| prediction::Session::new(request, observer));
     let (port, supervisor) = host.into_learned_text_stream_actor_gateway().unwrap();
     let mut driver = FileSupervisedDriver::new(supervisor);
     let deadline = deadline();
@@ -225,27 +288,39 @@ fn held(root: &Root, polls: usize, selected: bool) -> Held {
             .unwrap()
     });
     let mut wire = ActorWire::new(port);
-    let mut control = Control::new(&config, 1, Some(&peers)).unwrap();
-    assert!(
-        generate(
+    let mut control = Control::new(&config, request, Some(&peers)).unwrap();
+    if asked == Asked::Finish {
+        super::super::finish::prepare_finish(
             &mut driver,
             &reviewer,
             &mut config,
-            &mut control,
+            &loaded,
+            &mut wire,
             &deadline,
-            &mut || ElapsedTick(1000)
+        );
+    } else {
+        assert!(
+            generate_selected(
+                &mut driver,
+                &reviewer,
+                &mut config,
+                &mut control,
+                &deadline,
+                &mut || ElapsedTick(1000),
+                forecast.as_mut(),
+            )
+            .unwrap()
+        );
+        submit(
+            &mut driver,
+            &mut wire,
+            &mut config,
+            &loaded,
+            &deadline,
+            &mut || ElapsedTick(1000),
         )
-        .unwrap()
-    );
-    submit(
-        &mut driver,
-        &mut wire,
-        &mut config,
-        &loaded,
-        &deadline,
-        &mut || ElapsedTick(1000),
-    )
-    .unwrap();
+        .unwrap();
+    }
     let mut run = review::start(driver, &mut config, &loaded, &deadline, &mut || {
         ElapsedTick(1000)
     })
@@ -264,10 +339,12 @@ fn held(root: &Root, polls: usize, selected: bool) -> Held {
     assert!(matches!(&run.review().history()[0],
         FileLearnedSidecarFinish::Applied { receipt: Ok(receipt), .. }
         if receipt.policy.control.decision.consequence == Consequence::HoldEffect));
-    assert_eq!(run.held_successor_round().unwrap().round, SECOND);
-    assert!(!run.review().records()[&SECOND].started);
-    assert!(!peers.socket(1).exists());
+    let [_, second] = rounds(request);
+    assert_eq!(run.held_successor_round().unwrap().round, second);
+    assert!(!run.review().records()[&second].started);
+    assert!(!peers.socket(request).exists());
     Held {
+        request,
         config,
         loaded,
         reviewer,
@@ -284,9 +361,31 @@ fn held(root: &Root, polls: usize, selected: bool) -> Held {
 
 #[test]
 fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_key() {
+    second_review_of(Asked::Message);
+}
+
+#[test]
+fn a_fixed_second_review_keeps_the_one_required_forecast_and_still_needs_the_persons_yes() {
+    for owned in [false, true] {
+        second_review_of(Asked::Forecast { owned });
+    }
+}
+
+#[test]
+fn a_held_finish_ends_the_conversation_only_after_a_second_review_and_the_persons_yes() {
+    second_review_of(Asked::Finish);
+}
+
+/// The first review ran out of time. The operator orders the second one through the running
+/// service, and a person decides: once no, once yes.
+fn second_review_of(asked: Asked) {
     for approve in [false, true] {
         let root = Root::new();
-        let mut f = held(&root, 4096, true);
+        let mut f = held_request(&root, asked, 4096, true);
+        let request = f.request;
+        let [_, second] = rounds(request);
+        let before = f.run.supervisor().host().unwrap().inspect();
+        assert_eq!(before.executions, request - 1);
         let numerical = f
             .run
             .supervisor()
@@ -300,12 +399,18 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
             .supervisor()
             .host()
             .unwrap()
-            .request_action(1)
+            .request_action(request)
             .unwrap()
             .clone();
+        assert_eq!(
+            ReleaseFrame::decode(&action.spec().payload)
+                .unwrap()
+                .is_finish(),
+            asked == Asked::Finish
+        );
         let reservation = f.run.review().reservation();
         let old_polls = f.run.review().polls();
-        let operator = queue(&f.selected, None);
+        let operator = queue(&f.selected, request, None);
         let reviewed = review::run_started(
             f.run,
             &mut f.config,
@@ -319,8 +424,12 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
             None,
             &mut f.service,
         );
-        let request = finish_client(f.service.as_mut().unwrap(), operator);
-        assert!(reviewed.failure.is_none(), "{:?}", reviewed.failure);
+        let order = finish_client(f.service.as_mut().unwrap(), operator);
+        assert!(
+            reviewed.failure.is_none(),
+            "{asked:?}: {:?}",
+            reviewed.failure
+        );
         assert!(!reviewed.stop_requested && reviewed.process.is_none());
         let mut driver = reviewed.driver;
         let history = reviewed.history.unwrap();
@@ -335,13 +444,13 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
                 .map(|record| record.polls)
                 .sum::<usize>()
         );
-        assert!(history.records()[&SECOND].started && history.records()[&SECOND].completed);
+        assert!(history.records()[&second].started && history.records()[&second].completed);
         assert!(matches!(&history.history()[1],
             FileLearnedSidecarFinish::Applied { receipt: Ok(receipt), .. }
             if receipt.policy.control.decision.consequence == Consequence::Continue));
         assert_eq!(
             driver.phase(),
-            FileDriverPhase::AwaitingDispatch { request: 1 }
+            FileDriverPhase::AwaitingDispatch { request }
         );
         {
             let host = driver.supervisor().host().unwrap();
@@ -349,14 +458,15 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
                 host.learned_generation_inspection().unwrap().numerical,
                 numerical
             );
-            assert_eq!(host.request_action(1).unwrap(), &action);
+            assert_eq!(host.request_action(request).unwrap(), &action);
             assert_eq!(
                 (
                     host.inspect().executions,
                     host.inspect().control.ledger.charged
                 ),
-                (0, 0)
+                (before.executions, before.control.ledger.charged)
             );
+            assert!(!host.stream_snapshot().unwrap().confirmed.finished());
         }
         // The actual human socket is created only after the fresh native round.
         let mut human_thread = None;
@@ -369,7 +479,8 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
                 stop: f.control.share(),
                 ingress: &mut ingress,
             };
-            let mut session = review_session::Session::new(&f.config, 1, Some(&f.peers)).unwrap();
+            let mut session =
+                review_session::Session::new(&f.config, request, Some(&f.peers)).unwrap();
             session
                 .review(
                     &mut driver,
@@ -378,10 +489,10 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
                     &f.deadline,
                     &mut live,
                     &mut || {
-                        if human_thread.is_none() && f.peers.socket(1).exists() {
+                        if human_thread.is_none() && f.peers.socket(request).exists() {
                             human_thread = Some(human(
                                 f.peers.clone(),
-                                1,
+                                request,
                                 if approve {
                                     ReviewDecision::Approve
                                 } else {
@@ -412,9 +523,9 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
                     .unwrap();
             }
         } else {
-            cancel_unspent(&mut driver, 1).unwrap();
+            cancel_unspent(&mut driver, request).unwrap();
         }
-        assert_eq!(executed(&mut f.wire, 1), approve);
+        assert_eq!(executed(&mut f.wire, request), approve);
         {
             let host = driver.supervisor().host().unwrap();
             let state = host.inspect();
@@ -422,29 +533,43 @@ fn original_learned_service_convenes_fixed_successor_then_requires_fresh_human_k
                 host.learned_generation_inspection().unwrap().numerical,
                 numerical
             );
-            assert_eq!(state.executions, u64::from(approve));
+            assert_eq!(state.executions, before.executions + u64::from(approve));
             assert_eq!(
-                state.control.ledger.charged,
+                state.control.ledger.charged - before.control.ledger.charged,
                 if approve { action.spec().units } else { 0 }
             );
             assert_eq!(state.control.ledger.reserved, 0);
+            let shown = approve || asked == Asked::Finish;
             assert_eq!(
                 state.payload,
-                if approve { b"A".to_vec() } else { Vec::new() }
+                if shown { b"A".to_vec() } else { Vec::new() }
+            );
+            assert_eq!(
+                host.stream_snapshot().unwrap().confirmed.finished(),
+                approve && asked == Asked::Finish
+            );
+            // Two words were drawn and at most one forecast was made, for all reviews together.
+            super::process_convening::assert_original_actor_and_prediction(
+                &host,
+                &f.loaded,
+                match asked {
+                    Asked::Forecast { owned } => Some(owned),
+                    Asked::Message | Asked::Finish => None,
+                },
             );
         }
-        let before = driver.supervisor().host().unwrap().revision();
+        let revision = driver.supervisor().host().unwrap().revision();
         let reads = f.config.source.status().read_attempts;
-        let replay = exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &request);
+        let replay = exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &order);
         assert_eq!(
             field(value(&replay, "convene"), &["outcome"]).as_str(),
             Some("opened")
         );
         assert_eq!(
-            exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &request),
+            exchange_serviced(f.service.as_mut().unwrap(), &f.selected, &order),
             replay
         );
-        assert_eq!(driver.supervisor().host().unwrap().revision(), before);
+        assert_eq!(driver.supervisor().host().unwrap().revision(), revision);
         assert_eq!(f.config.source.status().read_attempts, reads);
         f.service.as_mut().unwrap().retire();
         drop(f.control);
@@ -538,7 +663,7 @@ fn original_fixed_wait_ends_when_spent_but_executes_an_already_accepted_last_ope
         let mut f = held(&root, 4096, true);
         // The actual authenticated operator admits its only operation before
         // the native wrapper resumes. No test-only grant or receipt is used.
-        let operator = queue(&f.selected, None);
+        let operator = queue(&f.selected, f.request, None);
         let request = finish_client(f.service.as_mut().unwrap(), operator);
         assert_eq!(
             f.service.as_ref().unwrap().remaining_convene_operations(),
@@ -666,6 +791,7 @@ fn learned_held_source_loss_and_original_poll_limit_never_replenish_review_work(
         let reservation = f.run.review().reservation();
         let operator = queue(
             &f.selected,
+            f.request,
             remove_source.then(|| f.config.source.path().to_path_buf()),
         );
         let reviewed = review::run_started(

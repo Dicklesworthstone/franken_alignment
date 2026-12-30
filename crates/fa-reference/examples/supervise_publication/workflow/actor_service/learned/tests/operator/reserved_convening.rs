@@ -186,32 +186,17 @@ pub(super) fn arguments(
 #[test]
 fn original_learned_command_convenes_fresh_native_review_and_requires_its_human_key() {
     for choice in [ReviewDecision::Approve, ReviewDecision::Reject] {
-        second_native_review(false, None, choice);
+        second_native_review(choice);
     }
 }
 
-#[test]
-fn a_fixed_second_review_keeps_the_one_required_prediction_and_still_needs_the_persons_yes() {
-    for owned in [false, true] {
-        for choice in [ReviewDecision::Approve, ReviewDecision::Reject] {
-            second_native_review(true, Some(owned), choice);
-        }
-    }
-}
-
-/// The first review ends without a result, and the operator asks for the second one. That
-/// is the next round of a fixed list, or one the service has kept room for.
-fn second_native_review(fixed: bool, predictor: Option<bool>, choice: ReviewDecision) {
+/// The first review ends without a result, and the operator asks for the second one, for
+/// which the service has kept room. `convening.rs` has the rounds of a fixed list: their
+/// windows are set before the first one starts, so a clock that runs on would pass them.
+fn second_native_review(choice: ReviewDecision) {
     let root = Root::new();
     let config = configured(&root);
-    let (path, first, second) = if fixed {
-        (super::convening::two_rounds(&root), 101, 102)
-    } else {
-        (recipe_with_successors(&root, b"allow", 1), 1, 501)
-    };
-    if let Some(owned) = predictor {
-        super::super::forecast::install(&root, &path, owned, 60_000);
-    }
+    let path = recipe_with_successors(&root, b"allow", 1);
     evidence(&root, &config, 1, true, false);
     let generation = recipe::load(&path, &config, false).unwrap().generation;
     let peers = fixture::peers(&root, &config);
@@ -234,7 +219,7 @@ fn second_native_review(fixed: bool, predictor: Option<bool>, choice: ReviewDeci
     let changed_file = helper_file.clone();
     let observer = thread::spawn(move || {
         let mut socket = connect(&selected);
-        let plan = held(&mut socket, selected.settings.scope, second);
+        let plan = held(&mut socket, selected.settings.scope, 501);
         held_time.store(true, Ordering::Release);
         // Replacing the on-disk helper after Hold cannot retune any reserved
         // evaluator. Every actual owner was already constructed before Begin.
@@ -288,12 +273,9 @@ fn second_native_review(fixed: bool, predictor: Option<bool>, choice: ReviewDeci
         ),
         approved
     );
-    let rounds = [
-        (first, Consequence::HoldEffect),
-        (second, Consequence::Continue),
-    ];
-    if predictor.is_none() {
-        // Reading does not need the owner, and changes nothing.
+    let rounds = [(1, Consequence::HoldEffect), (501, Consequence::Continue)];
+    // Reading does not need the owner, and changes nothing.
+    {
         let state = FileOversight::read_publication_with_learned_generation(
             &config.store,
             &config.profile,
@@ -344,8 +326,8 @@ fn second_native_review(fixed: bool, predictor: Option<bool>, choice: ReviewDeci
     for (round, expected) in rounds {
         super::process_convening::assert_round(&host, round, expected);
     }
-    // Two tokens were drawn and one prediction was made, however many reviews there were.
-    super::process_convening::assert_original_actor_and_prediction(&host, &loaded, predictor);
+    // Two tokens were drawn, however many reviews there were.
+    super::process_convening::assert_original_actor_and_prediction(&host, &loaded, None);
     assert_eq!(fs::read_dir(root.0.join("peers")).unwrap().count(), 0);
 }
 

@@ -237,7 +237,7 @@ fn reopen(
     )
 }
 
-fn prepare_finish(
+pub(super) fn prepare_finish(
     driver: &mut FileSupervisedDriver,
     reviewer: &FileHumanReviewer,
     config: &mut Config,
