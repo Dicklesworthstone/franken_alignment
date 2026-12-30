@@ -19,7 +19,9 @@ supervise_publication actor-submit ACTOR_PROFILE ORIGINAL_SUBMIT_JSON
 
 The supervisor commands read the private Config. The actor command does not: it
 reads only its connection profile and its own original Submit document. Reviewer
-and stop commands continue to use the separate reviewer profile. Never provision
+and stop commands continue to use the separate reviewer profile: the person with the
+second key [waits for questions](PEER_CHECKED_PUBLICATION_CLI.md#waiting-for-questions) with
+`review-peer REVIEWER_PROFILE REQUEST... --wait`. Never provision
 the private Config, journal directory, producer data or reviewer credentials to
 the actor as a substitute for this role split.
 

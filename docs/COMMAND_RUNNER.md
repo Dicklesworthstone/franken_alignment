@@ -46,13 +46,16 @@ model may use:
 supervise_publication observe CONFIG OBSERVER_PROFILE    # what the judges see of the world
 supervise_publication carry CONFIG RUNNER_PROFILE        # wait for "ready"
 supervise_publication serve-create CONFIG ACTOR_PROFILE REVIEWER_PROFILE --requests 7,8,9
+supervise_publication review-peer REVIEWER_PROFILE 7 8 9 --wait    # as the person with the second key
 supervise_publication work ACTOR_PROFILE WORK_PROFILE    # as the actor
 ```
 
 Start `carry` before the service. It only runs what it sees being published. Every command
 changes the world, so let [`observe`](WORLD_OBSERVER.md) report it: otherwise the judges
 decide on the third command with the picture from before the first. If the report comes while
-they judge the next command, they look again. Before all four, let
+they judge the next command, they look again. No command runs until the person has approved
+it; their program [rings when it needs them](PEER_CHECKED_PUBLICATION_CLI.md#waiting-for-questions).
+Before all five, let
 `supervise_publication perimeter` [check](PERIMETER_CHECK.md) that the actor's account
 can change none of these files.
 
