@@ -1,5 +1,21 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-29 · One stop for a whole series
+
+**Lint is clean, the tests have not run yet.** An ordinary service for several requests (`--requests 7,8,9`) closed its
+stop socket after every request and opened it again under the next number
+(`franken_alignment-control-proof-4i1u.27`, [contract](docs/LIVE_STOP_CONTROL.md)). A stop that arrived in between was
+lost. The operator had to name the request that had its turn, and the AI decides how fast the turns change: a request that
+is refused at once ends its turn at once. `stop-fleet` names one fixed number, so it reached such a service only during that
+request. The learned and the native series never had this fault.
+
+Now the first number stops the run at any time. Every later number works too, from the turn of its request on, and no
+socket is closed before the service ends. All of them share one allowance for strangers. A new test lets an AI send
+requests that are refused at once, as fast as the service takes them. At most two more may be recorded after a stop has
+connected. The test also prints how long each stop took.
+
+A blocked file operation can still delay a stop. There is no hard time limit.
+
 ## 2026-12-29 · Every order of events around an action
 
 **Passed on Linux, except for the long random lives, which are only compiled so far.** `tests/every_order.rs` describes
@@ -40,8 +56,8 @@ on a run that is stopped already, and that is still `stale_predecessor`.
 Limits: how long a busy service takes to read the operator's next message isn't measured. A flood of connections can make
 the operator wait, unless the socket lies in a folder that the AI may not enter. A remote narrowing or cancellation
 still needs the exact present point, because it carries out a plan that the operator was shown. A busy run can turn these
-away. The stop is the answer to that. The separate stop socket never had these problems: when its places are used up, the
-run ends.
+away. The stop is the answer to that. The separate stop socket never had these four problems: when its places are used up,
+the run ends. It had one of its own, which the entry above describes.
 
 ## 2026-12-29 · A no that ends late still counts
 

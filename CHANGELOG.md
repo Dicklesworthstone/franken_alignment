@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 · A stop no longer has to hit a moving target
+
+A service can work through a series of requests. To stop it on its own machine, a person had to name the request that was
+running at that moment. With the next request the old name was gone, and a stop that arrived just then was lost. The AI
+decides how fast this goes: a request that is refused at once makes room for the next one at once. Now the number of the
+first request stops the whole series at any time.
+
 ## 2026-12-29 · Every order in which things can happen
 
 Two reviews overlap. The person says yes and takes it back. The evidence changes, the sender starts again, a message
@@ -17,7 +24,7 @@ request it sends moves the run on. An AI that never paused could turn every such
 
 Now the stop works wherever the run is when it arrives. The answer names both points, the one the operator saw and the
 one where the run was stopped. A stop for another run, or for a point that the run never had, is still refused. The two
-ways to stop the AI on its own machine never had this problem.
+ways to stop the AI on its own machine never asked for such a point.
 
 There were three more ways to the same end. The operator could limit how much history a stop may read. Every request of the
 AI makes the history longer, and past the limit every stop was refused. The service no longer starts with such a limit.

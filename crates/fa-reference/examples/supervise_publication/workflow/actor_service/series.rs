@@ -739,8 +739,8 @@ where
     )
 }
 
-/// Continue the SAME recovered gateway and first request's Stop transport.
-/// Later schedule entries acquire only their originally selected endpoints.
+/// Continue the SAME recovered gateway and first request's Stop transport. It stays
+/// for the whole schedule. Every later entry only adds its own number to it.
 #[cfg(test)]
 pub(super) fn serve_ready_driver<F, R>(
     config: Config,
@@ -984,11 +984,6 @@ where
         );
         let work: Result<(), String> = (|| {
             for (index, &request) in requests.iter().enumerate() {
-                // Drop only the prior idle Stop listener before selecting its
-                // successor. Active execution owns and retires its original control.
-                if index != 0 {
-                    early_control = None;
-                }
                 ingress.select(request);
                 if prechecks.is_some() {
                     // A null row inherits no predecessor disclosure. Clearing
@@ -1016,21 +1011,25 @@ where
                     break;
                 }
                 if !recorded || owner_start == OwnerStart::Reconciled || await_abandonment {
-                    if early_control.is_none() {
+                    // The first number stops the whole run, whichever request has its
+                    // turn. The AI decides how fast the turns change, so an operator
+                    // must not have to know the present one.
+                    if !early_control
+                        .as_ref()
+                        .is_some_and(super::super::control::Control::listens)
+                    {
                         early_control = Some(super::super::control::Control::new(
                             &config,
-                            request,
+                            requests[0],
                             Some(reviewer_profile),
                         )?);
                     }
-                    if early_control
-                        .as_mut()
-                        .expect("selected Stop control")
-                        .checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
-                    {
+                    let control = early_control.as_mut().expect("selected Stop control");
+                    control.also(request, reviewer_profile)?;
+                    if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
                         break;
                     }
-                } else {
+                } else if early_control.is_none() {
                     early_control =
                         Some(super::super::control::Control::new(&config, request, None)?);
                 }

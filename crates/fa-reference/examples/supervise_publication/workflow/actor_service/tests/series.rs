@@ -10,6 +10,8 @@ use fa_reference::action::consequence::delivery::persistent::observed::reviewer:
 };
 use fa_reference::action::consequence::oversight::actor::UnknownReason;
 use fa_reference::action::consequence::oversight::actor_wire::WireError;
+use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
 
 fn command(c: &Config, request: u64, version: u64, payload: &[u8], units: u64) -> Command {
     assert!(
@@ -416,47 +418,229 @@ fn all_schedule_and_future_socket_bindings_are_checked_before_creating_the_store
 
 #[test]
 fn independent_stop_remains_live_while_waiting_for_the_second_actor_request() {
+    // The first number is there all the time, also while the turn changes.
+    for number in [8, 7] {
+        let root = Directory::new();
+        let c = configured(&root);
+        evidence(&root, &c);
+        let (actor, reviewer) = profiles(&root, &c);
+        let first = command(&c, 7, 1, b"first", 7);
+        let p = actor.clone();
+        let stop_profile = reviewer.clone();
+        let peer = std::thread::spawn(move || {
+            let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
+            let (stream, response) = finish(connect(&p), first, &mut budget);
+            assert!(executed(&response));
+            let receipt = stop_client(&stop_profile, number);
+            assert!(receipt.acknowledged());
+            assert!(receipt.drained());
+            drop(stream);
+        });
+        let human = human_for(reviewer.clone(), 7);
+        series::serve(
+            c,
+            &actor,
+            &reviewer,
+            None,
+            Options {
+                requests: &[7, 8],
+                open: false,
+                credibility: None,
+            },
+            || ElapsedTick(1000),
+        )
+        .unwrap();
+        peer.join().unwrap();
+        human.join().unwrap();
+        let c = configured(&root);
+        let disk = FileOversight::read_publication(&c.store, &c.profile).unwrap();
+        assert_eq!(disk.executions, 1);
+        assert_eq!(disk.control.ledger.charged, 7);
+        assert_eq!(disk.stop.unwrap().request().operation, number);
+        assert!(disk.control.suspended);
+        assert_eq!(disk.control.ledger.stages.len(), 1);
+        assert_eq!(disk.control.ledger.reserved, 0);
+        assert!(!reviewer.socket(8).exists());
+        for number in [7, 8] {
+            assert!(!crate::workflow::control::socket_path(&reviewer, number).exists());
+        }
+    }
+}
+
+#[test]
+fn the_first_number_also_stops_a_run_whose_first_request_is_history() {
     let root = Directory::new();
     let c = configured(&root);
     evidence(&root, &c);
     let (actor, reviewer) = profiles(&root, &c);
     let first = command(&c, 7, 1, b"first", 7);
     let p = actor.clone();
-    let stop_profile = reviewer.clone();
     let peer = std::thread::spawn(move || {
         let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
-        let (stream, response) = finish(connect(&p), first, &mut budget);
+        let (_, response) = finish(connect(&p), first, &mut budget);
         assert!(executed(&response));
-        let receipt = stop_client(&stop_profile, 8);
-        assert!(receipt.acknowledged());
-        assert!(receipt.drained());
-        drop(stream);
     });
     let human = human_for(reviewer.clone(), 7);
-    series::serve(
-        c,
-        &actor,
-        &reviewer,
-        None,
-        Options {
-            requests: &[7, 8],
-            open: false,
-            credibility: None,
-        },
-        || ElapsedTick(1000),
-    )
-    .unwrap();
+    let serve = |c: Config, requests: &[u64], open: bool| {
+        series::serve(
+            c,
+            &actor,
+            &reviewer,
+            None,
+            Options {
+                requests,
+                open,
+                credibility: None,
+            },
+            || ElapsedTick(1000),
+        )
+    };
+    serve(c, &[7], false).unwrap();
     peer.join().unwrap();
     human.join().unwrap();
+
+    // The second service only waits for request 8.
+    let stop_profile = reviewer.clone();
+    let person = std::thread::spawn(move || stop_client(&stop_profile, 7));
+    serve(configured(&root), &[7, 8], true).unwrap();
+    let receipt = person.join().unwrap();
+    assert!(receipt.acknowledged());
+    assert!(receipt.drained());
     let c = configured(&root);
     let disk = FileOversight::read_publication(&c.store, &c.profile).unwrap();
+    assert_eq!(disk.stop.unwrap().request().operation, 7);
     assert_eq!(disk.executions, 1);
+    assert_eq!(disk.payload, b"first");
     assert_eq!(disk.control.ledger.charged, 7);
-    assert_eq!(disk.stop.unwrap().request().operation, 8);
-    assert!(disk.control.suspended);
-    assert_eq!(disk.control.ledger.stages.len(), 1);
-    assert_eq!(disk.control.ledger.reserved, 0);
-    assert!(!reviewer.socket(8).exists());
+}
+
+/// Sends one request after the other, as fast as the service takes them. Each costs more
+/// than there is and is refused at once, so the turn changes as fast as it can.
+fn hurry(actor: &Profile, commands: Vec<Command>, answered: &AtomicUsize) {
+    let mut stream = connect(actor);
+    let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
+    for command in commands {
+        loop {
+            let mut exchange = ActorExchange::new(stream, command.clone(), &mut budget).unwrap();
+            let response = loop {
+                match exchange.step(&mut budget) {
+                    Ok(ClientProgress::Response(response)) => break response,
+                    Ok(ClientProgress::Complete) => panic!("missing response"),
+                    Ok(_) => pause(1),
+                    // The run was stopped and its service is gone.
+                    Err(_) => return,
+                }
+            };
+            let Some(next) = exchange.into_stream() else {
+                return;
+            };
+            stream = next;
+            match response.result {
+                Ok(Knowledge::Known {
+                    value: ActorOutcome::NotAdmitted,
+                    ..
+                }) => break,
+                // The service has not turned to this request yet.
+                Err(WireError::Withheld) => pause(1),
+                _ => return,
+            }
+        }
+        answered.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn an_ai_in_a_hurry_does_not_get_past_a_stop() {
+    const LAST: u64 = 7 + 40;
+    let requests: Vec<u64> = (7..LAST).collect();
+    let mut took = Vec::new();
+    for wait_for in [1, 6, 15] {
+        let root = Directory::new();
+        let mut c = configured(&root);
+        c.profile.delivery.total = 6;
+        c.timing.runtime_ms = 60_000;
+        evidence(&root, &c);
+        let (mut actor, mut reviewer) = profiles(&root, &c);
+        actor.runtime_ms = 60_000;
+        reviewer.runtime_ms = 60_000;
+        let commands = requests
+            .iter()
+            .map(|request| command(&c, *request, 1, b"hurry", 7))
+            .collect();
+        let answered = Arc::new(AtomicUsize::new(0));
+        let ai = {
+            let (actor, answered) = (actor.clone(), Arc::clone(&answered));
+            std::thread::spawn(move || hurry(&actor, commands, &answered))
+        };
+        let person = {
+            let (reviewer, answered) = (reviewer.clone(), Arc::clone(&answered));
+            std::thread::spawn(move || {
+                let started = Instant::now();
+                while answered.load(Ordering::SeqCst) < wait_for {
+                    assert!(started.elapsed() < Duration::from_secs(50));
+                    pause(1);
+                }
+                // Nobody has to know which request has its turn now.
+                let asked = Instant::now();
+                let mut client = reviewer.connect_stop_client(7).unwrap();
+                let seen = answered.load(Ordering::SeqCst);
+                loop {
+                    assert!(asked.elapsed() < Duration::from_secs(50));
+                    match client.step().unwrap() {
+                        StopClientProgress::NeedsDecision => client.request_stop().unwrap(),
+                        StopClientProgress::Complete => {
+                            return (client.receipt().unwrap(), seen, asked.elapsed());
+                        }
+                        _ => pause(1),
+                    }
+                }
+            })
+        };
+        let profile = c.profile.clone();
+        let store = c.store.clone();
+        series::serve(
+            c,
+            &actor,
+            &reviewer,
+            None,
+            Options {
+                requests: &requests,
+                open: false,
+                credibility: None,
+            },
+            || ElapsedTick(1000),
+        )
+        .unwrap();
+        let (receipt, seen, elapsed) = person.join().unwrap();
+        ai.join().unwrap();
+        assert!(receipt.acknowledged());
+        assert!(receipt.drained());
+        let disk = FileOversight::read_publication(&store, &profile).unwrap();
+        assert_eq!(disk.stop.unwrap().request().operation, 7);
+        assert_eq!(disk.executions, 0);
+        assert_eq!(disk.control.ledger.charged, 0);
+        assert_eq!(disk.control.ledger.reserved, 0);
+        let (host, _) = FileOversight::open(&store, profile).unwrap();
+        let recorded = host.retained_requests();
+        // One request may have been recorded and not yet answered when the stop had
+        // connected, and one may have been past the service's last look for a stop.
+        assert!(
+            (wait_for..=seen + 2).contains(&recorded),
+            "{recorded} recorded, {seen} answered"
+        );
+        assert!(recorded < requests.len());
+        took.push((seen, recorded, elapsed.as_micros()));
+    }
+    let rows: Vec<_> = took
+        .iter()
+        .map(|(seen, recorded, micros)| {
+            format!(r#"{{"answered":{seen},"recorded":{recorded},"microseconds":{micros}}}"#)
+        })
+        .collect();
+    println!(
+        r#"{{"schema":"fa.stop-in-a-hurry/1","stops":[{}]}}"#,
+        rows.join(",")
+    );
 }
 
 #[test]

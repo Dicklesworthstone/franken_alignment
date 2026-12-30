@@ -13,6 +13,14 @@ delivering its receipt, and before each publication-driver step. `create`,
 Explicit resume and exact retained retries do not create any control endpoint.
 Legacy commands without a peer profile do not gain an unchecked stop listener.
 
+A service for several requests (`--requests 7,8,9`) has one stop transport for the
+whole run. **Its first number stops it at any time**, whichever request has its
+turn, also when the first request was recorded by an earlier service. Each later
+number works too, from the turn of its request on. No socket is closed before the
+service ends, so a stop that connects while the turn changes is still carried out.
+Peer allowance, session and outcome are shared by all numbers. A schedule that
+only repeats recorded requests has no stop socket.
+
 ## Authority and scheduling
 
 The listener uses the existing protected-directory/inode-owned socket lifecycle,

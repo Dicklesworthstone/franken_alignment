@@ -172,7 +172,11 @@ fn wait(path: &Path) {
     }
 }
 fn client(profile: &PeerProfile) -> StopClient<UnixStream> {
-    let path = socket_path(profile, 1);
+    client_at(profile, 1)
+}
+/// The connection waits at the socket of this number until the service looks.
+fn client_at(profile: &PeerProfile, operation: u64) -> StopClient<UnixStream> {
+    let path = socket_path(profile, operation);
     wait(&path);
     let id = credentials();
     let socket = VerifiedReviewerSocket::verify(
@@ -180,7 +184,9 @@ fn client(profile: &PeerProfile) -> StopClient<UnixStream> {
         PeerPolicy::new(id.uid(), id.gid(), Some(id.pid())).unwrap(),
     )
     .unwrap();
-    socket.into_stop_client(profile.expected, 1).unwrap()
+    socket
+        .into_stop_client(profile.expected, operation)
+        .unwrap()
 }
 fn stopping(
     profile: PeerProfile,
@@ -365,6 +371,101 @@ fn no_connection_never_reads_the_journal_or_clock_and_conflicting_path_is_not_re
     fs::write(&path, b"retain unrelated file").unwrap();
     assert!(Control::new(&c, 1, Some(&profile)).is_err());
     assert_eq!(fs::read(path).unwrap(), b"retain unrelated file");
+}
+
+#[test]
+fn a_stop_is_not_lost_when_the_next_request_gets_its_turn() {
+    for number in 1..=3 {
+        let root = Directory::new();
+        let c = configured(&root, false);
+        let profile = profile(&root, &c, false);
+        let (mut host, reviewer) = FileOversight::create(&c.store, c.profile.clone()).unwrap();
+        host.enable_recovery_reserve(host.revision(), RecoveryReserve::terminal())
+            .unwrap();
+        let (_port, mut driver) = host.into_supervised_driver();
+        let before = driver.supervisor().host().unwrap().revision();
+        let mut control = Control::new(&c, 1, Some(&profile)).unwrap();
+        control.also(2, &profile).unwrap();
+        control.also(2, &profile).unwrap();
+        // Nobody can use the number of a request whose turn has not come.
+        assert!(!socket_path(&profile, 3).exists());
+        assert!(profile.connect_stop_client(3).is_err());
+        assert!(control.also(0, &profile).is_err());
+        assert!(
+            !control
+                .checkpoint(&mut driver, &reviewer, &deadline(), &mut || panic!(
+                    "idle clock read"
+                ))
+                .unwrap()
+        );
+        assert_eq!(driver.supervisor().host().unwrap().revision(), before);
+
+        // The service has just looked. Now somebody wants to stop the run, and only
+        // then the third request gets its turn.
+        let early = (number != 3).then(|| client_at(&profile, number));
+        control.also(3, &profile).unwrap();
+        let mut peer = early.unwrap_or_else(|| client_at(&profile, 3));
+        let person = std::thread::spawn(move || {
+            let started = Instant::now();
+            loop {
+                assert!(started.elapsed() < Duration::from_secs(10));
+                match peer.step().unwrap() {
+                    StopClientProgress::NeedsDecision => peer.request_stop().unwrap(),
+                    StopClientProgress::Complete => return peer.receipt().unwrap(),
+                    _ => pause(1),
+                }
+            }
+        });
+        assert!(
+            control
+                .checkpoint(&mut driver, &reviewer, &deadline(), &mut || ElapsedTick(
+                    1000
+                ))
+                .unwrap()
+        );
+        let receipt = person.join().unwrap();
+        assert!(receipt.acknowledged());
+        assert!(receipt.drained());
+        let stopped = driver.supervisor().host().unwrap().inspect().stop.unwrap();
+        assert_eq!(stopped.request().operation, number);
+        drop(control);
+        for number in 1..=3 {
+            assert!(!socket_path(&profile, number).exists());
+        }
+    }
+}
+
+#[test]
+fn strangers_share_one_allowance_over_all_numbers_and_get_no_bytes() {
+    let root = Directory::new();
+    let c = configured(&root, false);
+    // This profile expects another process and allows two attempts.
+    let profile = profile(&root, &c, true);
+    let (mut host, reviewer) = FileOversight::create(&c.store, c.profile.clone()).unwrap();
+    host.enable_recovery_reserve(host.revision(), RecoveryReserve::terminal())
+        .unwrap();
+    let (_port, mut driver) = host.into_supervised_driver();
+    let before = driver.supervisor().host().unwrap().revision();
+    let mut control = Control::new(&c, 1, Some(&profile)).unwrap();
+    control.also(2, &profile).unwrap();
+    let mut look = || {
+        control.checkpoint(&mut driver, &reviewer, &deadline(), &mut || {
+            panic!("a stranger moved the clock")
+        })
+    };
+    let mut strangers = vec![crate::test_directory::connect(socket_path(&profile, 2))];
+    assert_eq!(look(), Ok(false));
+    strangers.push(crate::test_directory::connect(socket_path(&profile, 1)));
+    assert!(look().unwrap_err().contains("quota exhausted"));
+    for mut stranger in strangers {
+        stranger
+            .set_read_timeout(Some(Duration::from_secs(1)))
+            .unwrap();
+        assert_eq!(stranger.read(&mut [0; 1]).unwrap(), 0);
+    }
+    let host = driver.supervisor().host().unwrap();
+    assert_eq!(host.revision(), before);
+    assert!(host.inspect().stop.is_none());
 }
 
 #[test]

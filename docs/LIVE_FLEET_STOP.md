@@ -57,6 +57,7 @@ operation identifier.
 A [resident learned sequence](RESIDENT_LEARNED_PUBLICATION.md) retains the
 **first recipe's request ID** as its Stop operation for the whole invocation.
 Select that original endpoint even while it serves a later message or Finish.
+The same number, the first of `--requests`, stops an ordinary series at any time.
 
 All fields are required and the parser rejects unknown fields. Member IDs and
 operations are nonzero canonical decimal **strings**, including values above

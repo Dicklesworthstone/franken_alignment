@@ -79,6 +79,8 @@ keys and permits are not cloned. Explicit actor cancellation can terminate one
 request without terminating unrelated authority. Independent operator stop is
 available while waiting for every new request and throughout its review and
 publication checkpoints, using the same stop listener through intake/execution.
+The first number of the schedule reaches it during the whole run
+([contract](LIVE_STOP_CONTROL.md)).
 It remains cooperative, not a blocked-I/O preemption or hardware watchdog claim.
 
 Opening a recorded schedule first applies the original recovery fence. Existing

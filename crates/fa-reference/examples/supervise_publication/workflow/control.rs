@@ -67,6 +67,25 @@ impl Control {
         }
     }
 
+    /// A later request of the same run. From now on a stop can use its number too.
+    /// No earlier number is given up, so whoever already waits at one is still heard.
+    /// The transport, its allowance and its one outcome stay the same.
+    #[cfg(target_os = "linux")]
+    pub(super) fn also(&mut self, operation: u64, profile: &PeerProfile) -> Result<(), String> {
+        self.service
+            .as_ref()
+            .ok_or("no authenticated stop service")?
+            .try_borrow_mut()
+            .map_err(|_| "stop transport is already being driven")?
+            .open(operation, profile)
+    }
+
+    /// Whether anybody can reach this control at all. A repeated old request has none.
+    #[cfg(target_os = "linux")]
+    pub(super) fn listens(&self) -> bool {
+        self.service.is_some()
+    }
+
     /// Accept and retain only an authenticated stop peer. A native learned
     /// review uses this to cancel its numerical owner and take its ORIGINAL
     /// terminal handoff before the existing driver applies the stop protocol.
@@ -205,8 +224,11 @@ use std::os::unix::net::UnixStream;
 
 #[cfg(target_os = "linux")]
 struct Service {
-    socket: BoundSocket,
+    // One for each request that had its turn. None is closed before the end: a stop
+    // that waits at an old number while the next request gets its turn would be lost.
+    sockets: Vec<(u64, BoundSocket)>,
     admission: Admission,
+    // The first number, and once a peer is admitted, the one it came with.
     operation: u64,
     runtime: Duration,
     cleanup: Duration,
@@ -221,17 +243,9 @@ struct Service {
 #[cfg(target_os = "linux")]
 impl Service {
     fn new(config: &Config, operation: u64, profile: &PeerProfile) -> Result<Self, String> {
-        if operation == 0 {
-            return Err("stop operation must be nonzero".into());
-        }
-        let admission = Admission::new(Some(profile))?;
-        let path = socket_path(profile, operation);
-        profile.check_directory()?;
-        let socket = BoundSocket::bind(&path, Some(profile.owner()))?;
-        eprintln!("Independent stop endpoint ready: {path:?}");
-        Ok(Self {
-            socket,
-            admission,
+        let mut service = Self {
+            sockets: Vec::new(),
+            admission: Admission::new(Some(profile))?,
             operation,
             runtime: Duration::from_millis(profile.runtime_ms),
             cleanup: Duration::from_millis(config.timing.cleanup_ms),
@@ -241,33 +255,56 @@ impl Service {
             pending: None,
             pending_since: None,
             recovery_application: None,
-        })
+        };
+        service.open(operation, profile)?;
+        Ok(service)
+    }
+    fn open(&mut self, operation: u64, profile: &PeerProfile) -> Result<(), String> {
+        if operation == 0 {
+            return Err("stop operation must be nonzero".into());
+        }
+        if self.sockets.iter().any(|(known, _)| *known == operation) {
+            return Ok(());
+        }
+        let path = socket_path(profile, operation);
+        profile.check_directory()?;
+        let socket = BoundSocket::bind(&path, Some(profile.owner()))?;
+        eprintln!("Independent stop endpoint ready: {path:?}");
+        self.sockets.push((operation, socket));
+        Ok(())
     }
     fn accept_peer(&mut self) -> Result<bool, String> {
         if self.outcome.is_some() || self.pending.is_some() {
             return Ok(true);
         }
-        let stream = match self.socket.listener.accept() {
-            Ok((stream, _)) => stream,
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                ) =>
-            {
-                return Ok(false);
+        for (operation, socket) in &self.sockets {
+            let stream = match socket.listener.accept() {
+                Ok((stream, _)) => stream,
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    continue;
+                }
+                Err(error) => return Err(debug(error)),
+            };
+            match self.admission.admit(stream)? {
+                Some(stream @ ReviewStream::Checked(_)) => self.pending = Some(stream),
+                // A stranger at one number does not hide a stop at another one.
+                None => continue,
+                Some(ReviewStream::Legacy(_)) => {
+                    return Err("unchecked stop connection refused".into());
+                }
             }
-            Err(error) => return Err(debug(error)),
-        };
-        self.pending = match self.admission.admit(stream)? {
-            Some(stream @ ReviewStream::Checked(_)) => Some(stream),
-            None => return Ok(false),
-            Some(ReviewStream::Legacy(_)) => return Err("unchecked stop connection refused".into()),
-        };
-        // Recovery retains this SAME authenticated session through replay. Its
-        // finite allowance starts at kernel admission, never at Ready or retry.
-        self.pending_since = Some(Instant::now());
-        Ok(true)
+            self.operation = *operation;
+            // Recovery retains this SAME authenticated session through replay. Its
+            // finite allowance starts at kernel admission, never at Ready or retry.
+            self.pending_since = Some(Instant::now());
+            return Ok(true);
+        }
+        Ok(false)
     }
     fn checkpoint<F>(
         &mut self,
