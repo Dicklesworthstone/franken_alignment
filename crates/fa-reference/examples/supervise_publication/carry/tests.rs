@@ -594,6 +594,112 @@ fn what_a_command_leaves_running_is_ended_by_the_cleanup_or_reported() {
     });
 }
 
+/// Ends at once and leaves a program behind that has closed its input and output,
+/// so nothing shows the runner that it is still there.
+const LEAVE: &str = "sleep 50 </dev/null >/dev/null 2>&1 & echo $! > left";
+/// Fails unless that program was still there.
+const CLEAN: &str = "kill $(cat left) && rm left && echo cleaned >> effects";
+
+#[test]
+fn what_a_finished_command_left_running_serves_the_next_one_and_ends_with_the_run() {
+    let next = "kill -0 $(cat left) && echo served >> effects";
+    let halted = |stopped: bool| View {
+        stopped,
+        suspended: true,
+        ..view(1, LEAVE)
+    };
+    let case = |commands: u64, last: Result<View, &'static str>| {
+        let place = Place::new();
+        let mut profile = place.profile(commands);
+        profile.cleanup = Some(shell_in(&place.0.join("work"), &["-c", CLEAN]));
+        // A suspended run waits for the end of the runner's time.
+        profile.lifetime = Duration::from_secs(3);
+        let mut steps = place.script(vec![("work", view(0, "initial")), ("work", view(1, LEAVE))]);
+        let mut last = Some(last);
+        let returned = place.0.join("returns/1.json");
+        let (lines, result) = place.watch(&profile, || {
+            if returned.exists() && last.is_some() {
+                assert_eq!(place.effects(), "", "cleaned while a command may follow");
+                return last.take().unwrap().map(Some).map_err(str::to_owned);
+            }
+            steps()
+        });
+        assert_eq!(lines[1], "command 1: exited 0");
+        assert!(!place.0.join("work/left").exists());
+        (place.effects(), lines.last().unwrap().clone(), result)
+    };
+    let cleaned = |last: &str, result| ("cleaned\n".to_owned(), last.to_owned(), result);
+    assert_eq!(
+        case(2, Ok(view(2, next))),
+        ("served\ncleaned\n".into(), "finished".into(), Ok(()))
+    );
+    assert_eq!(case(3, Ok(halted(true))), cleaned("stopped", Ok(())));
+    assert_eq!(case(3, Ok(halted(false))), cleaned("finished", Ok(())));
+    assert_eq!(case(3, Ok(view(1, LEAVE))), cleaned("finished", Ok(())));
+    assert_eq!(
+        case(3, Err("the record cannot be read")),
+        cleaned(
+            "command 1: exited 0",
+            Err("the record cannot be read".into())
+        )
+    );
+}
+
+#[test]
+fn the_next_runner_ends_what_a_lost_one_left_running_when_the_run_was_stopped() {
+    let place = Place::new();
+    let steps = || vec![("work", view(0, "initial")), ("work", view(1, LEAVE))];
+    // This runner has no cleanup, as if it had been lost before it came to that.
+    let (_, result) = place.watch(&place.profile(1), place.script(steps()));
+    assert_eq!(result, Ok(()));
+    assert!(place.0.join("work/left").exists());
+    let mut profile = place.profile(2);
+    profile.cleanup = Some(shell_in(&place.0.join("work"), &["-c", CLEAN]));
+    let stopped = View {
+        stopped: true,
+        ..view(1, LEAVE)
+    };
+    let (lines, result) = place.watch(&profile, place.script(vec![("work", stopped)]));
+    assert_eq!(
+        (lines.last().unwrap().as_str(), result),
+        ("stopped", Ok(()))
+    );
+    assert_eq!(place.effects(), "cleaned\n");
+}
+
+#[test]
+fn what_an_undone_command_left_running_ends_before_the_old_state_comes_back() {
+    let place = Place::new();
+    let mut profile = place.with_surroundings(2);
+    let clean = "kill $(cat work/left) && echo clean >> log";
+    profile.cleanup = Some(shell_in(&place.0, &["-c", clean]));
+    let steps = vec![
+        ("work", view(0, "initial")),
+        ("work", view(1, LEAVE)),
+        ("returns/1.json", rewound(1, LEAVE, 0, 1)),
+        ("returns/rewind-8.json", rewound(2, LEAVE, 0, 1)),
+    ];
+    let (_, result) = place.watch(&profile, place.script(steps));
+    assert_eq!(result, Ok(()));
+    assert_eq!(
+        place.log(),
+        "save 0\nsave 1\nclean\nrestore 0\nsave 2\nclean\n"
+    );
+}
+
+#[test]
+fn a_run_whose_leftovers_cannot_be_ended_is_not_called_finished() {
+    let place = Place::new();
+    let mut profile = place.profile(1);
+    profile.cleanup = Some(shell_in(&place.0.join("work"), &["-c", "exit 1"]));
+    let (lines, result) = place.watch(&profile, place.published(0, &["echo ran >> effects"]));
+    assert_eq!(lines, ["ready", "command 1: exited 0"]);
+    assert!(result.unwrap_err().ends_with("may still run"));
+    // The outcome of the command itself is known and stays.
+    let outcome = place.outcome(1, "echo ran >> effects");
+    assert_eq!(outcome.result.as_deref(), Some("exited"));
+}
+
 #[test]
 fn a_command_that_cannot_be_started_had_no_effect_and_output_is_cut_openly() {
     let place = Place::new();

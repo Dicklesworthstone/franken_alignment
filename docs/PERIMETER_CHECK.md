@@ -3,24 +3,32 @@
 A gate holds an AI only if the gate is the only way out. If the AI's own account can
 rewrite the record, swap a judge's program or run as the reviewer, it needs no
 approval: it changes the thing that gives it. The founding essay puts the controls
-outside the model for exactly this reason. This command checks that they really are
-outside its reach, for one deployment of the [live service](LIVE_ACTOR_SERVICE.md).
+outside the model for exactly this reason. This command looks for the ways round that
+owners and permission bits leave open, in one deployment of the
+[live service](LIVE_ACTOR_SERVICE.md).
 
 ```sh
 supervise_publication perimeter CONFIG ACTOR_PROFILE REVIEWER_PROFILE \
-  --groups none --runner RUNNER_PROFILE --observer OBSERVER_PROFILE \
-  --operator OPERATOR_PROFILE --governor GOVERNOR_PROFILE --evaluator EVALUATOR_PROFILE \
-  --protect /srv/fa/weights.safetensors
+  --groups none --actor-keys model-api \
+  --runner RUNNER_PROFILE --commands-as 1005:1005 \
+  --observer OBSERVER_PROFILE \
+  --protect /srv/fa/weights.safetensors \
+  -- serve-create CONFIG ACTOR_PROFILE REVIEWER_PROFILE --operator-profile OPERATOR_PROFILE …
+```
+
+After `--` comes the command that starts your service, word for word. The check reads from
+it who watches the run and which further files the service uses, so you can't forget one.
+In a start script, write it once:
+
+```sh
+service=(serve-create CONFIG ACTOR_PROFILE REVIEWER_PROFILE --requests 7,8,9)
+supervise_publication perimeter … -- "${service[@]}" && supervise_publication "${service[@]}"
 ```
 
 Run it as the operator, on the machine of the service, before you start the service and
-after every change to accounts or files. It reads owners and permission bits and changes
-nothing. It ends with an error if anything is open or cannot be decided, so a start
-script can simply put it first. Give it the profile of every part that your deployment has:
-
-```sh
-supervise_publication perimeter … && supervise_publication serve-create …
-```
+after every change to accounts or files. It reads owners, permission bits and your
+settings, and changes nothing. It ends with an error if anything is open, cannot be
+decided or was not mentioned.
 
 ## What it asks
 
@@ -31,13 +39,35 @@ supervise_publication perimeter … && supervise_publication serve-create …
 | `oversight` | Being the user of the operator, the governor or the evaluator; replacing one of their sockets |
 | `evidence` | Changing the evidence the policy and the judges read, or the program of the [observer](WORLD_OBSERVER.md) that writes it |
 | `judges` | Changing a judge's program, its folder or a file named in its arguments |
-| `settings` | Changing the configuration, any profile named here or a file given with `--protect` |
+| `settings` | Changing the configuration, a profile, a file that one of them names, or anything given with `--protect` |
 | `service` | Being the service's user; changing the service's program |
-| `commands` | Changing the runner's state, its returned results or the programs it starts |
-| `secrets` | Reading the configuration, the record or the runner's state, which show the policy and the judges' questions |
+| `commands` | Changing the runner's state, its returned results or the programs it starts; being the user as whom approved commands run |
+| `secrets` | Reading the configuration, the record, the evidence, the runner's state, or a key that the settings name |
 
 Every folder and link on the way to a file counts too. A private file in a folder that
-the actor may write to can be replaced, so it is open.
+the actor may write to can be replaced, so it is open. A folder given with `--protect`
+counts with everything below it.
+
+Settings name files: a judge's profile names its key and its log, and a topology names its
+inventory. The check follows these names from one file to the next. A file that looks like
+settings and can't be understood is listed in the report.
+
+## The same questions for approved commands
+
+`carry` starts its program as the user of the service. If that program is a plain shell, an
+approved command may do everything the service may: rewrite the record, the judges and the
+rules. Then one wrong approval gives away the whole gate. So give commands an account or a
+container of their own, and say so:
+
+| You say | What happens |
+|---|---|
+| `--commands-as UID:GID`, or `UID:GID,GID` with further groups | Everything above is asked again for that account. It may change the folder in which it works, and nothing else |
+| `--commands-as elsewhere` | Commands run in a container or on a machine where none of these files exist. The check can't see that. It takes your word and lists it |
+| Nothing | `unknown`, and the check fails |
+
+In the report, `who` says whether a line is about the `actor` or about a `command`. If your
+observer reads the world where the commands work, let it do so with a script of its own,
+outside that folder. Otherwise a command could change how the world is looked at.
 
 ## What it answers
 
@@ -49,21 +79,33 @@ whether the actor is a member, so say which further groups it has: `--groups non
 command refuses to answer. Accounts from a directory service are not in those files, so
 there it has to rely on you.
 
+The runner and the observer start apart from the service, so the check can't know whether
+you have them. Give the profile of each, or `none`. What you said nothing about is listed
+under `not_named`, and then nothing is called closed.
+
+`on_trust` lists what the check took from you without being able to see it: that there is no
+runner, that commands run elsewhere, that a runner without a `cleanup` leaves nothing
+running. If one of these is wrong, `closed` is wrong too.
+
+`--actor-keys` takes the names of the keys and passwords that the AI itself holds, such as
+the one for its model. They open doors that no gate stands in front of, so they belong in
+the report. Give names, never the keys. If you say nothing, the report has `null` there.
+
+If the service has several actors (`--peers`), each has an account of its own. Ask once for
+each; the report lists the others.
+
 If Docker runs on the machine, add `--protect /run/docker.sock`. Whoever may write there
 can become the administrator.
-
-The command cannot know which parts your deployment has. A runner, an observer, an
-operator, a governor or an evaluator that you did not name was not looked at, and the
-report lists it under `not_named`. `closed` says nothing about those. If one of them
-exists, name it and ask again.
 
 The report also holds the [perimeter inventory](PERIMETER_COVERAGE.md) of this
 deployment, filled from what was found. A route is called `brokered_effects` only if
 every check on it is closed. Otherwise it says `cooperative_gate`: the gate works as long
-as the actor goes along with it.
+as the actor goes along with it. No other command reads this inventory yet. The
+[learned service](LEARNED_CREDENTIAL_PUBLICATION.md) needs one with its own credential route,
+which you write yourself.
 
-`serve-…` commands print one warning when they start if their actor can plainly get
-round them, for example because both run as the same user.
+`serve-…` commands need no such report. They print one warning for each actor that can
+plainly get round them, for example because it runs as the same user, and start all the same.
 
 ## What it cannot see
 
@@ -74,6 +116,12 @@ round them, for example because both run as the same user.
   machines or money. The inventory names them as uncovered routes, so nothing that reads it
   can take one for guarded. Close them yourself: an account of its own, no network, no
   passwords.
+- **What the AI writes to its judges and to you.** Every proposal is text of up to 65,536
+  bytes that the judges and the person read before they decide. It can try to talk them
+  round. No file permission stops that. Take [several judges](SUPERVISED_PUBLICATION_COMMAND.md)
+  that can't talk to each other, and [test the person](REVIEWER_DRIFT.md#a-drill-for-the-person) now and then.
+- **What an approved command fetches.** The gate fixes the bytes of the command. If it
+  starts a script or downloads something, nobody reviewed that.
 - Containers and further accounts that the actor can use. Give it none.
 - Access lists, capabilities, network file servers and files that are already open can
   allow more than the bits show.
@@ -81,8 +129,9 @@ round them, for example because both run as the same user.
   files, name them with `--protect`.
 - A change made after the look.
 
-So `closed` means closed by owners and bits at that moment. The check finds the ways round
-that a wrong folder or a shared account opens. It is not proof of isolation.
+So `closed` means closed by owners and bits at that moment, to the actor and to approved
+commands. It is not proof of isolation. [Who and what is trusted](THREAT_MODEL.md#who-and-what-is-trusted)
+lists everything the gate rests on.
 
 An actor in the service's group may be able to connect to the sockets of the people who
 watch it. It is turned away there because the kernel reports its user. At the sockets of

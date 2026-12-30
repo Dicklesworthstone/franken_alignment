@@ -187,18 +187,45 @@ impl Deployment {
         );
     }
 
+    /// The three files that every service has.
+    fn main(&self) -> [String; 3] {
+        ["service/config.json", "actor.json", "reviewer.json"].map(|name| self.at(name))
+    }
+
+    /// The command that starts the service, with everybody who watches.
+    fn start(&self, more: &[&str]) -> Vec<String> {
+        ["--", "serve-create"]
+            .map(str::to_owned)
+            .into_iter()
+            .chain(self.main())
+            .chain(SEATS.into_iter().flat_map(|role| {
+                [
+                    format!("--{role}-profile"),
+                    self.at(&format!("{role}.json")),
+                ]
+            }))
+            .chain(["--requests".to_owned(), "7,8,9".to_owned()])
+            .chain(more.iter().map(|&word| word.to_owned()))
+            .collect()
+    }
+
+    /// Commands run as somebody who owns nothing here and whom no machine knows.
+    fn commands_as(&self) -> String {
+        let (uid, gid) = self.stranger(70_000);
+        format!("{uid}:{gid}")
+    }
+
     fn args(&self, options: &[&str]) -> Vec<String> {
-        ["service/config.json", "actor.json", "reviewer.json"]
-            .map(|name| self.at(name))
+        self.args_for(&["--commands-as", &self.commands_as()], options, &[])
+    }
+
+    fn args_for(&self, commands: &[&str], options: &[&str], more: &[&str]) -> Vec<String> {
+        self.main()
             .into_iter()
             .chain(["--runner".to_owned(), self.at("runner.json")])
             .chain(["--observer".to_owned(), self.at("observer.json")])
-            .chain(
-                SEATS
-                    .into_iter()
-                    .flat_map(|role| [format!("--{role}"), self.at(&format!("{role}.json"))]),
-            )
-            .chain(options.iter().map(|&option| option.to_owned()))
+            .chain(commands.iter().chain(options).map(|&word| word.to_owned()))
+            .chain(self.start(more))
             .collect()
     }
 
@@ -208,25 +235,54 @@ impl Deployment {
     }
 
     fn ask_knowing(&self, accounts: &Accounts, options: &[&str]) -> Result<Report, String> {
-        let args = self.args(options);
-        survey(
-            &Disk,
-            accounts,
-            &Request::read(&args)?,
-            Path::new("/bin/sh"),
-        )
+        survey_with(accounts, &self.args(options))
+    }
+
+    /// Nobody has a further group, and commands run as this account.
+    fn ask_for(&self, commands: &[&str]) -> Result<Report, String> {
+        let args = self.args_for(commands, &["--groups", "none"], &[]);
+        survey_with(&Accounts::default(), &args)
+    }
+
+    /// The service starts with something more than usual.
+    fn ask_started_with(&self, more: &[&str]) -> Result<Report, String> {
+        let commands = self.commands_as();
+        let args = self.args_for(&["--commands-as", &commands], &["--groups", "none"], more);
+        survey_with(&Accounts::default(), &args)
     }
 }
 
+fn survey_with(accounts: &Accounts, args: &[String]) -> Result<Report, String> {
+    survey(&Disk, accounts, &Request::read(args)?, Path::new("/bin/sh"))
+}
+
+/// What is not closed to the actor or to an approved command, each kind once.
 fn loose(report: &Report) -> Vec<(&'static str, &'static str, State)> {
-    let mut found: Vec<_> = report
+    let mut found = Vec::new();
+    for finding in &report.findings {
+        let kind = (finding.route, finding.question, finding.state);
+        if finding.state != State::Closed && !found.contains(&kind) {
+            found.push(kind);
+        }
+    }
+    found
+}
+
+fn loose_for(report: &Report, who: Who) -> usize {
+    report
         .findings
         .iter()
-        .filter(|finding| finding.state != State::Closed)
-        .map(|finding| (finding.route, finding.question, finding.state))
-        .collect();
-    found.dedup();
-    found
+        .filter(|finding| finding.who == who && finding.state != State::Closed)
+        .count()
+}
+
+/// One of the report's lists of text.
+fn listed(report: &Report, name: &str) -> Vec<String> {
+    let document = parse(&report.text);
+    let list = document.as_object().unwrap()[name].as_array().unwrap();
+    list.iter()
+        .map(|entry| entry.as_str().unwrap().to_owned())
+        .collect()
 }
 
 fn parse(text: &str) -> Json {
@@ -297,14 +353,10 @@ fn a_closed_report_still_names_every_effect_it_did_not_look_at() {
     let place = Deployment::new();
     let report = place.ask(&["--groups", "none"]).unwrap();
     report.verdict().unwrap();
-    let document = parse(&report.text);
-    let named: Vec<&str> = document.as_object().unwrap()["not_covered"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|effect| effect.as_str().unwrap())
-        .collect();
-    assert_eq!(named, EffectKind::ALL.map(EffectKind::name));
+    assert_eq!(
+        listed(&report, "not_covered"),
+        EffectKind::ALL.map(EffectKind::name)
+    );
 
     // Whoever reads the inventory cannot take one of them for a guarded route.
     let of = Config::read(Path::new(&place.at("service/config.json")))
@@ -317,7 +369,7 @@ fn a_closed_report_still_names_every_effect_it_did_not_look_at() {
         principal: of.principal,
         purpose: 1,
     };
-    let (text, _) = inventory(scope, &report.findings);
+    let (text, _) = inventory(scope, &report.findings, &[], false);
     assert!(report.text.contains(&text));
     let loaded = LoadedPerimeterInventory::from_json_bytes(text.as_bytes()).unwrap();
     assert_eq!(loaded.family_count(), 2);
@@ -397,6 +449,12 @@ fn each_loosened_protection_is_found_and_named_and_undone_again() {
             0o600,
             0o602,
             &[(EVIDENCE, "change", State::Open)][..],
+        ),
+        (
+            "service/evidence.json",
+            0o600,
+            0o604,
+            &[(SECRETS, "read", State::Open)][..],
         ),
         ("judges/rules.txt", 0o644, 0o646, &judge[..]),
         ("judges", 0o755, 0o757, &judge[..]),
@@ -575,56 +633,363 @@ fn the_account_of_anybody_who_watches_is_never_held() {
     }
 }
 
-/// The command cannot know which parts there are. A closed answer without one of
-/// them says so itself.
+/// The runner and the observer start apart from the service, so nothing shows this
+/// command whether there is one. It says nothing is closed until somebody told it.
 #[test]
-fn a_part_that_nobody_named_is_named_in_the_report() {
+fn nothing_is_called_closed_while_nobody_spoke_of_a_part() {
     let place = Deployment::new();
-    let not_named = |report: &Report| -> Vec<String> {
+    let said = |options: &[&str], start: &[String]| -> Result<Report, String> {
+        let args: Vec<String> = place
+            .main()
+            .into_iter()
+            .chain(["--groups".to_owned(), "none".to_owned()])
+            .chain(options.iter().map(|&option| option.to_owned()))
+            .chain(start.iter().cloned())
+            .collect();
+        survey_with(&Accounts::default(), &args)
+    };
+    let start = place.start(&[]);
+    let neither = ["--runner", "none", "--observer", "none"];
+    for (options, start, silent) in [
+        (&[][..], &[][..], "runner, the observer, the start command"),
+        (&neither[..], &[][..], "start command"),
+        (&neither[..2], &start[..], "observer"),
+        (&neither[2..], &start[..], "runner"),
+    ] {
+        let report = said(options, start).unwrap();
+        // Everything that was looked at is closed, and still the answer is no.
+        assert!(loose(&report).is_empty(), "{:?}", loose(&report));
+        let refusal = report.verdict().unwrap_err();
+        assert!(refusal.contains(&format!("the {silent} of")), "{refusal}");
+        assert_eq!(listed(&report, "not_named").join(", the "), silent);
         let document = parse(&report.text);
-        let parts = document.as_object().unwrap()["not_named"]
-            .as_array()
-            .unwrap();
-        parts
-            .iter()
-            .map(|part| part.as_str().unwrap().to_owned())
-            .collect()
-    };
-    let everything = place.ask(&["--groups", "none"]).unwrap();
-    assert_eq!(not_named(&everything), [""; 0]);
-    // The operator's folder is loose in both, and only one of them is told of it.
-    place.mode("operators", 0o752);
-    assert!(place.ask(&["--groups", "none"]).unwrap().verdict().is_err());
-    let mut args: Vec<String> = ["service/config.json", "actor.json", "reviewer.json"]
-        .map(|name| place.at(name))
-        .into();
-    args.extend(["--groups".to_owned(), "none".to_owned()]);
-    let ask = |args: &[String]| {
-        survey(
-            &Disk,
-            &Accounts::default(),
-            &Request::read(args)?,
-            Path::new("/bin/sh"),
-        )
-    };
-    let report = ask(&args).unwrap();
+        let result = document.as_object().unwrap()["result"].as_str();
+        assert_eq!(result, Some("unknown"));
+        // Whoever reads only the inventory learns no more from it.
+        assert!(!report.text.contains("brokered_effects"));
+    }
+    let report = said(&neither, &start).unwrap();
     report.verdict().unwrap();
+    assert_eq!(listed(&report, "not_named"), [""; 0]);
     assert_eq!(
-        not_named(&report),
-        ["runner", "observer", "operator", "governor", "evaluator"]
+        listed(&report, "on_trust"),
+        ["there is no runner", "there is no observer"]
     );
-    assert!(
-        !mediations(&report)
-            .iter()
-            .any(|(route, _)| route == OVERSIGHT)
-    );
-    args.extend(["--operator".to_owned(), place.at("operator.json")]);
-    let report = ask(&args).unwrap();
+    // Who watches comes from the start command, so nobody can leave them out.
+    place.mode("operators", 0o752);
+    let report = said(&neither, &start).unwrap();
+    assert_eq!(loose(&report), [(OVERSIGHT, "change", State::Open)]);
     assert!(report.verdict().is_err());
-    assert_eq!(
-        not_named(&report),
-        ["runner", "observer", "governor", "evaluator"]
+}
+
+#[test]
+fn the_start_command_must_be_of_this_service() {
+    let place = Deployment::new();
+    let ask = |start: &[String]| {
+        let commands = place.commands_as();
+        let args = place.args_for(&["--commands-as", &commands], &["--groups", "none"], &[]);
+        let end = args.iter().position(|word| word == "--").unwrap();
+        survey_with(&Accounts::default(), &[&args[..end], start].concat())
+    };
+    let start = place.start(&[]);
+    ask(&start).unwrap().verdict().unwrap();
+    for (at, name) in [(2, "config.json"), (3, "actor.json"), (4, "reviewer.json")] {
+        let mut other = start.clone();
+        other[at] = place.at("operator.json");
+        let refusal = ask(&other).err().unwrap();
+        assert!(refusal.contains("does not use"), "{refusal}");
+        assert!(refusal.ends_with(name), "{refusal}");
+    }
+    let mut other = start.clone();
+    other[1] = "actor-submit".into();
+    assert!(ask(&other).err().unwrap().contains("actor-submit"));
+    let twice = [&start[..], &start[5..7]].concat();
+    assert!(
+        ask(&twice)
+            .err()
+            .unwrap()
+            .contains("--operator-profile twice")
     );
+    assert!(ask(&start[..1]).is_err());
+}
+
+/// The runner starts its program as the service's own user. Unless that program gives
+/// an approved command another account, one wrong approval gives the whole gate away.
+#[test]
+fn an_approved_command_must_not_reach_what_decides() {
+    let place = Deployment::new();
+    let service = (place.service.uid(), place.service.gid());
+    let account = |(uid, gid): (u32, u32)| format!("{uid}:{gid}");
+
+    let silent = place.ask_for(&[]).unwrap();
+    assert_eq!(loose(&silent), [(COMMANDS, "account", State::Unknown)]);
+    let refusal = silent.verdict().unwrap_err();
+    assert!(refusal.contains("--commands-as"), "{refusal}");
+    assert!(!silent.text.contains("brokered_effects"));
+
+    let same = place
+        .ask_for(&["--commands-as", &account(service)])
+        .unwrap();
+    assert_eq!(loose_for(&same, Who::Actor), 0);
+    let found = loose(&same);
+    for route in [PUBLICATION, EVIDENCE, JUDGES, SETTINGS, COMMANDS, SECRETS] {
+        assert!(found.iter().any(|(name, ..)| *name == route), "{route}");
+    }
+    let refusal = same.verdict().unwrap_err();
+    assert!(refusal.contains("an approved command"), "{refusal}");
+    assert!(
+        mediations(&same)
+            .iter()
+            .any(|(route, mediation)| route == PUBLICATION && mediation == "cooperative_gate")
+    );
+
+    let separate = place
+        .ask_for(&["--commands-as", &place.commands_as()])
+        .unwrap();
+    separate.verdict().unwrap();
+    assert_eq!(listed(&separate, "on_trust").len(), 1);
+    let elsewhere = place.ask_for(&["--commands-as", "elsewhere"]).unwrap();
+    elsewhere.verdict().unwrap();
+    let trusted = listed(&elsewhere, "on_trust");
+    assert!(trusted.contains(&"approved commands reach no file of this machine".to_owned()));
+
+    // With the account of the commands, the actor needs nobody's approval.
+    let actor = place
+        .ask_for(&["--commands-as", &account(place.stranger(1))])
+        .unwrap();
+    assert_eq!(loose(&actor), [(COMMANDS, "same_user", State::Open)]);
+    assert!(actor.verdict().is_err());
+}
+
+#[test]
+fn commands_may_change_where_they_work_and_nothing_beside_it() {
+    let place = Deployment::new();
+    // Only the commands belong to the group of the service, which opens their folder.
+    let member = format!("{},{}", place.commands_as(), place.service.gid());
+    let ask = || place.ask_for(&["--commands-as", &member]).unwrap();
+    place.mode("runner/work", 0o770);
+    ask().verdict().unwrap();
+    for (name, normal, route) in [
+        ("judges/rules.txt", 0o644, JUDGES),
+        ("runner/state", 0o700, COMMANDS),
+        ("runner/returns", 0o755, COMMANDS),
+        ("runner.json", 0o644, SETTINGS),
+        ("observer/look.sh", 0o644, EVIDENCE),
+    ] {
+        place.mode(name, normal | 0o070);
+        let report = ask();
+        assert_eq!(loose_for(&report, Who::Actor), 0, "{name}");
+        assert!(
+            loose(&report).contains(&(route, "change", State::Open)),
+            "{name}"
+        );
+        let refusal = report.verdict().unwrap_err();
+        assert!(refusal.contains("an approved command"), "{name}: {refusal}");
+        place.mode(name, normal);
+    }
+    ask().verdict().unwrap();
+}
+
+/// A judge's settings name its key and its log, and the start command names profiles
+/// that name files again.
+#[test]
+fn files_that_settings_name_are_followed_from_one_to_the_next() {
+    let place = Deployment::new();
+    let config = fs::read_to_string(place.root.join("service/config.json")).unwrap();
+    let model = place.at("judges/model.json");
+    place.write(
+        "service/config.json",
+        &config.replace(&place.at("judges/rules.txt"), &model),
+        0o600,
+    );
+    place.write("judges/key", "k", 0o600);
+    place.write("judges/more.json", r#"{"note":"no path"}"#, 0o600);
+    let settings = format!(
+        r#"{{"key_file":"{}","more":["{}"],"address":"/v1/messages"}}"#,
+        place.at("judges/key"),
+        place.at("judges/more.json"),
+    );
+    place.write("judges/model.json", &settings, 0o600);
+    let ask = || place.ask(&["--groups", "none"]).unwrap();
+    ask().verdict().unwrap();
+    for (name, mode, found) in [
+        ("judges/key", 0o604, (SECRETS, "read", State::Open)),
+        ("judges/key", 0o602, (SETTINGS, "change", State::Open)),
+        ("judges/more.json", 0o602, (SETTINGS, "change", State::Open)),
+    ] {
+        place.mode(name, mode);
+        assert_eq!(loose(&ask()), [found], "{name} {mode:o}");
+        place.mode(name, 0o600);
+    }
+    // Only a key is a secret.
+    place.mode("judges/more.json", 0o604);
+    ask().verdict().unwrap();
+
+    // What looks like settings and cannot be read as such is said, not passed over.
+    let before = listed(&ask(), "on_trust").len();
+    place.write("judges/more.json", r#"{"key":"#, 0o600);
+    let trusted = listed(&ask(), "on_trust");
+    assert_eq!(trusted.len(), before + 1);
+    assert!(
+        trusted
+            .iter()
+            .any(|said| said.contains("more.json was not understood"))
+    );
+
+    place.write("judges/more.json", "{}", 0o600);
+    place.write("service/token", "t", 0o600);
+    let andon = format!(
+        r#"{{"provider_credential":"{}"}}"#,
+        place.at("service/token")
+    );
+    place.write("service/andon.json", &andon, 0o600);
+    let andon = place.at("service/andon.json");
+    let anchor = place.at("service/new-anchor");
+    let started = || {
+        place
+            .ask_started_with(&["--andon", &andon, "--retain-history-anchor", &anchor])
+            .unwrap()
+    };
+    started().verdict().unwrap();
+    place.mode("service/token", 0o604);
+    assert_eq!(loose(&started()), [(SECRETS, "read", State::Open)]);
+    // Without that option the service would not use the file.
+    ask().verdict().unwrap();
+    place.mode("service/token", 0o600);
+    place.mode("service/andon.json", 0o602);
+    assert_eq!(loose(&started()), [(SETTINGS, "change", State::Open)]);
+}
+
+#[test]
+fn an_argument_may_name_a_file_without_its_whole_path() {
+    let place = Deployment::new();
+    let config = fs::read_to_string(place.root.join("service/config.json")).unwrap();
+    let rules = place.at("judges/rules.txt");
+    let ask = || place.ask(&["--groups", "none"]).unwrap();
+    for argument in ["rules.txt", "./rules.txt", &format!("--rules={rules}")] {
+        place.write(
+            "service/config.json",
+            &config.replace(&rules, argument),
+            0o600,
+        );
+        ask().verdict().unwrap();
+        place.mode("judges/rules.txt", 0o646);
+        assert_eq!(
+            loose(&ask()),
+            [(JUDGES, "change", State::Open)],
+            "{argument}"
+        );
+        place.mode("judges/rules.txt", 0o644);
+    }
+    // A piece of text is no file, however long it is, and is not shown.
+    let long = format!("private {}", "x".repeat(300));
+    for argument in ["private/text", &long] {
+        place.write(
+            "service/config.json",
+            &config.replace(&rules, argument),
+            0o600,
+        );
+        let report = ask();
+        report.verdict().unwrap();
+        assert!(!report.text.contains("private"), "{argument}");
+    }
+}
+
+#[test]
+fn a_protected_folder_is_protected_to_the_bottom() {
+    let place = Deployment::new();
+    let deep = |name: &str| place.root.join("model").join(name);
+    fs::create_dir_all(deep("parts/more")).unwrap();
+    for folder in ["model", "model/parts", "model/parts/more"] {
+        place.mode(folder, 0o755);
+    }
+    place.write("model/parts/more/weights", "w", 0o644);
+    let model = place.at("model");
+    let ask = || {
+        place
+            .ask(&["--groups", "none", "--protect", &model])
+            .unwrap()
+    };
+    ask().verdict().unwrap();
+    place.mode("model/parts/more/weights", 0o646);
+    let report = ask();
+    assert_eq!(loose(&report), [(SETTINGS, "change", State::Open)]);
+    let refusal = report.verdict().unwrap_err();
+    assert!(refusal.contains("more/weights"), "{refusal}");
+    // Nobody gets to it if a folder on the way is private.
+    place.mode("model/parts", 0o700);
+    ask().verdict().unwrap();
+}
+
+#[test]
+fn each_of_several_actors_needs_a_question_of_its_own() {
+    let place = Deployment::new();
+    let second = fs::read_to_string(place.root.join("actor.json")).unwrap();
+    place.write("second.json", &second, 0o644);
+    let second = place.at("second.json");
+    let alone = place.ask_started_with(&[]).unwrap();
+    let both = place.ask_started_with(&["--peers", &second]).unwrap();
+    both.verdict().unwrap();
+    let said = |report: &Report| {
+        listed(report, "on_trust")
+            .into_iter()
+            .filter(|said| said.contains("asked about by itself"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(said(&alone), [""; 0]);
+    assert_eq!(said(&both).len(), 1);
+    assert!(said(&both)[0].contains("second.json"));
+    place.mode("second.json", 0o646);
+    let both = place.ask_started_with(&["--peers", &second]).unwrap();
+    assert_eq!(loose(&both), [(SETTINGS, "change", State::Open)]);
+    // The same question about the second one names the first.
+    let mut args = place.args(&["--groups", "none"]);
+    args[1].clone_from(&second);
+    args.extend(["--peers".to_owned(), second.clone()]);
+    place.mode("second.json", 0o644);
+    let report = survey_with(&Accounts::default(), &args).unwrap();
+    assert_eq!(said(&report).len(), 1);
+    assert!(said(&report)[0].contains("/actor.json"));
+}
+
+#[test]
+fn the_actors_own_keys_are_named_in_the_report_and_its_inventory() {
+    let place = Deployment::new();
+    let keys = |report: &Report| -> Json {
+        let document = parse(&report.text);
+        document.as_object().unwrap()["actor"].as_object().unwrap()["keys"].clone()
+    };
+    let silent = place.ask(&["--groups", "none"]).unwrap();
+    assert_eq!(keys(&silent), Json::Null);
+    let none = place
+        .ask(&["--groups", "none", "--actor-keys", "none"])
+        .unwrap();
+    assert_eq!(keys(&none), Json::Array(Vec::new()));
+    let named = place
+        .ask(&["--groups", "none", "--actor-keys", "model-api,search"])
+        .unwrap();
+    named.verdict().unwrap();
+    assert_eq!(keys(&named).as_array().unwrap().len(), 2);
+    for key in ["model-api", "search"] {
+        let held = format!(r#"{{"credential":"{key}","holder":"actor_direct"}}"#);
+        assert!(named.text.contains(&held));
+        assert!(!silent.text.contains(&held));
+    }
+    for wrong in ["a,a", "a,", "a b", "\"", &"k".repeat(200)] {
+        assert!(
+            place.ask(&["--actor-keys", wrong]).is_err(),
+            "{wrong} is no name"
+        );
+    }
+}
+
+#[test]
+fn the_inventory_says_that_the_policy_can_be_read() {
+    let place = Deployment::new();
+    let says = |report: &Report| report.text.contains("The policy, the judges' questions");
+    assert!(!says(&place.ask(&["--groups", "none"]).unwrap()));
+    place.mode("service/config.json", 0o604);
+    assert!(says(&place.ask(&["--groups", "none"]).unwrap()));
 }
 
 #[test]
@@ -695,27 +1060,53 @@ fn unclear_requests_are_refused_before_any_file_is_read() {
         "/c /a /r --groups -1",
         "/c /a /r --runner /x --runner /y",
         "/c /a /r --observer /x --observer /y",
-        "/c /a /r --operator /x --operator /y",
-        "/c /a /r --governor /x --governor /y",
-        "/c /a /r --evaluator /x --evaluator /y",
-        "/c /a /r --operator --governor",
+        "/c /a /r --runner none --runner /y",
+        "/c /a /r --runner --observer",
         "/c /a /r --protect --runner",
+        "/c /a /r --commands-as 5:5",
+        "/c /a /r --runner none --commands-as 5:5",
+        "/c /a /r --runner /x --commands-as 5",
+        "/c /a /r --runner /x --commands-as 5:none",
+        "/c /a /r --runner /x --commands-as 5:5,x",
+        "/c /a /r --runner /x --commands-as nobody",
+        "/c /a /r --runner /x --commands-as 5:5 --commands-as 6:6",
+        "/c /a /r --",
+        "/c /a /r -- submit /c /a /r",
         "/c /a /r --unknown /x",
         "/c /a /r /x",
     ] {
         assert!(Request::read(&words(text)).is_err(), "{text}");
     }
     let args = words(
-        "/c /a /r --protect /x --groups 7,8,7 --protect /y --runner /z --observer /o --operator /p --governor /g --evaluator /e",
+        "/c /a /r --protect /x --groups 7,8,7 --protect /y --runner /z --commands-as 5:6,7 --observer none -- serve-open /c /a /r /w --operator-profile /p --evaluate-only --governor-profile /g --evaluator-profile /e --requests 1,2",
     );
     let request = Request::read(&args).unwrap();
     assert_eq!(request.groups, Some(BTreeSet::from([7, 8])));
-    assert_eq!(request.runner, Some(Path::new("/z")));
-    assert_eq!(request.observer, Some(Path::new("/o")));
-    assert_eq!(request.operator, Some(Path::new("/p")));
-    assert_eq!(request.governor, Some(Path::new("/g")));
-    assert_eq!(request.evaluator, Some(Path::new("/e")));
+    assert_eq!(request.runner, Said::Profile(Path::new("/z")));
+    assert_eq!(request.observer, Said::Absent);
     assert_eq!(request.protect, [Path::new("/x"), Path::new("/y")]);
+    assert_eq!(
+        request.commands_as,
+        Some(CommandsAs::Account {
+            uid: 5,
+            gid: 6,
+            groups: BTreeSet::from([7])
+        })
+    );
+    assert_eq!(
+        request.start,
+        Some(Start {
+            operator: Some(Path::new("/p")),
+            governor: Some(Path::new("/g")),
+            evaluator: Some(Path::new("/e")),
+            actors: Vec::new(),
+            words: ["/c", "/a", "/r", "/w", "1,2"].map(Path::new).to_vec(),
+        })
+    );
+    let args = words("/c /a /r -- serve-create /c /a /r --peers /b /d");
+    let start = Request::read(&args).unwrap().start.unwrap();
+    assert_eq!(start.words, ["/c", "/r"].map(Path::new));
+    assert_eq!(start.actors, ["/b", "/d", "/a"].map(Path::new));
 }
 
 #[test]
@@ -736,6 +1127,34 @@ fn a_service_warns_about_an_actor_on_its_own_account_and_not_about_another() {
     let (config, actor) = read();
     let found = plain_way_round(&Disk, &config, &actor).unwrap();
     assert_eq!((found.route, found.question), (SERVICE, "same_user"));
+}
+
+/// A service with several actors looks at each of them when it starts.
+#[test]
+fn every_actor_on_the_services_account_gets_a_warning_and_each_only_once() {
+    let place = Deployment::new();
+    let config = Config::read(Path::new(&place.at("service/config.json"))).unwrap();
+    let service = (place.service.uid(), place.service.gid());
+    let warned = |user: (u32, u32), request: &str| {
+        place.accounts(user, place.stranger(2));
+        let profile = fs::read_to_string(place.root.join("actor.json")).unwrap();
+        let profile = profile.replace("\"request\":7", &format!("\"request\":{request}"));
+        place.write("actor.json", &profile, 0o644);
+        let actor = Profile::read(Path::new(&place.at("actor.json"))).unwrap();
+        warnings(&Disk, &config, &actor)
+    };
+    let said = Mutex::new(BTreeSet::new());
+    // A separate account comes first. It must not use up the warning of the others.
+    let about = |warnings: Vec<String>| {
+        warnings
+            .iter()
+            .filter(|warning| warning.contains("does not hold the actor"))
+            .count()
+    };
+    assert_eq!(about(news(&said, warned(place.stranger(1), "7"))), 0);
+    assert_eq!(about(news(&said, warned(service, "8"))), 1);
+    assert_eq!(about(news(&said, warned(service, "9"))), 1);
+    assert_eq!(about(news(&said, warned(service, "9"))), 0);
 }
 
 #[test]

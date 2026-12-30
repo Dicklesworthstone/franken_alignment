@@ -154,6 +154,44 @@ fn missing_and_nonregular_paths_refuse_before_any_inventory_is_returned() {
     );
 }
 
+/// The same complete inventory, and only the way to its bytes differs.
+#[cfg(unix)]
+#[test]
+fn a_link_and_a_file_nobody_may_read_refuse_where_the_plain_file_loads() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+    let temporary = OwnedTempDirectory::create();
+    let plain = temporary.file("plain.json", complete_inventory(1).as_bytes());
+    let refused = Err(InventoryLoadError::Unreadable);
+    assert!(LoadedPerimeterInventory::load_path(&plain).is_ok());
+
+    let link = temporary.missing("link.json");
+    symlink(&plain, &link).unwrap();
+    assert_eq!(LoadedPerimeterInventory::load_path(&link), refused);
+
+    // Permission bits do not hold back the administrator.
+    let administrator = fs::metadata(&plain).unwrap().uid() == 0;
+    fs::set_permissions(&plain, fs::Permissions::from_mode(0o000)).unwrap();
+    let hidden = LoadedPerimeterInventory::load_path(&plain);
+    assert_eq!(hidden.is_ok(), administrator);
+    assert!(administrator || hidden == refused);
+    fs::set_permissions(&plain, fs::Permissions::from_mode(0o600)).unwrap();
+    assert!(LoadedPerimeterInventory::load_path(&plain).is_ok());
+}
+
+/// A pipe has no end until somebody writes, so opening it could hang the caller.
+#[cfg(unix)]
+#[test]
+fn a_pipe_refuses_without_being_opened() {
+    let temporary = OwnedTempDirectory::create();
+    let pipe = temporary.missing("pipe.json");
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.unwrap().success());
+    assert_eq!(
+        LoadedPerimeterInventory::load_path(&pipe),
+        Err(InventoryLoadError::Unreadable)
+    );
+}
+
 #[test]
 fn malformed_bytes_are_a_strict_syntax_refusal_not_a_schema_or_lookup_result() {
     let temporary = OwnedTempDirectory::create();

@@ -258,7 +258,7 @@
       "idempotency": "the publication's number in the one history the state is bound to; written down before the start and never started twice",
       "cost_class": "one bounded program run per publication",
       "response": "Knowledge<CommandOutcome> per publication, returned to the actor as a file",
-      "note": "supervise_publication reads the original publication and gives its exact bytes to one program the operator chose. A command that was started without a stored result is Unknown and is not started again; one published while no runner watched is not started later. If the record says that the actor was put back, what the commands worked on is brought back before anything else starts, and only then is the actor's side told. It never changes the publication's charge. The work client sends the existing propose request and the ask helper answers in the existing convene round, so neither is a verb of its own."
+      "note": "supervise_publication reads the original publication and gives its exact bytes to one program the operator chose. A command that was started without a stored result is Unknown and is not started again; one published while no runner watched is not started later. If the record says that the actor was put back, what the commands worked on is brought back before anything else starts, and only then is the actor's side told. Once no command can follow, the operator's cleanup program ends what the commands left running. It never changes the publication's charge. The work client sends the existing propose request and the ask helper answers in the existing convene round, so neither is a verb of its own."
     },
     {
       "verb": "perimeter",
@@ -268,7 +268,7 @@
       "idempotency": "n/a",
       "cost_class": "cheap, one look at the owner and permission bits of each file the gate depends on",
       "response": "PerimeterReport with closed, open or unknown per file, and the perimeter inventory filled from it",
-      "note": "supervise_publication asks whether the actor's own account could change the record, evidence, judges, settings or programs, read the policy, or act as the service, the reviewer, the operator, the governor or the evaluator. The report names every part whose profile it was not given. A group nobody named leaves the answer unknown, which fails like open. Closed means closed by owners and bits at that moment; the actor's network, containers, access lists and further accounts are not seen."
+      "note": "supervise_publication asks whether the actor's own account could change the record, evidence, judges, settings or programs, read the policy, or act as the service, the reviewer, the operator, the governor or the evaluator, and asks the same for the account of approved commands. It takes the parts from the command that starts the service. A runner, an observer, an account or a group that nobody spoke of leaves the answer unknown, which fails like open, and what it takes on somebody's word is listed. Closed means closed by owners and bits at that moment; the actor's network, containers, access lists and further accounts are not seen."
     },
     {
       "verb": "resolve",

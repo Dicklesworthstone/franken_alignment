@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-30 · One wrong approval must not give away the gate
+
+The check whether the AI can get round the gate now asks the same about commands that were approved: until now such a command could
+have changed the gate itself. The check also takes the command that starts the service, so that no part of a deployment can be
+forgotten. It fails while something is unmentioned. After a stop, nothing that a command started keeps running, if the runner has a
+cleanup program. A new table lists everything the gate has to trust.
+
 ## 2026-12-30 · A proper test of whether a rewind is noticed
 
 An AI that is put back to an earlier state should not be able to tell. The test for this now compares about 4,000 sessions of a small

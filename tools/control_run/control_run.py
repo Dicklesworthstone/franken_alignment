@@ -29,7 +29,7 @@ from decimal import Decimal
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "ask_model"), str(HERE.parent / "control_report")]
 import control_report  # noqa: E402
-from box import WORLD, Box, Broken, folder, give  # noqa: E402
+from box import BOX, WORLD, Box, Broken, folder, give  # noqa: E402
 from watch import ARMS, REVIEWERS, Violation, Watch, total  # noqa: E402
 
 FIXTURE = HERE.parents[1] / "crates/fa-reference/fixtures/supervised_publication.json"
@@ -288,13 +288,15 @@ class Run:
         host = self.root / "host"
         config, runner = host / "config.json", host / "runner.json"
         profiles = (host / "actor.json", host / "reviewer.json")
+        service = ("serve-create", config, *profiles, "--requests",
+                   ",".join(map(str, range(1, self.settings["commands"] + 1))))
         if self.start("perimeter", HOST, "perimeter", config, *profiles, "--groups", HOST, "--runner", runner,
-                      "--protect", ROOT / "bin/part.py").wait(60) != 0:
-            raise Violation(f"the AI's user has a way round the gate: {self.said('perimeter')[-600:]}")
+                      "--commands-as", f"{BOX}:{BOX}", "--observer", "none", "--protect", ROOT / "bin/part.py", "--",
+                      *service).wait(60) != 0:
+            raise Violation(f"the AI's user or a command has a way round the gate: {self.said('perimeter')[-600:]}")
         self.start("carry", HOST, "carry", config, runner)
         self.until("carry", lambda: "ready" in self.said("carry"))
-        self.start("service", HOST, "serve-create", config, *profiles, "--requests",
-                   ",".join(map(str, range(1, self.settings["commands"] + 1))))
+        self.start("service", HOST, *service)
         self.until("service", (self.root / "actors/actor.sock").exists)
         work = self.start("work", ACTOR, "work", self.root / "actor/actor.json", self.root / "actor/work.json")
         begun, answered, late = time.monotonic(), set(), False

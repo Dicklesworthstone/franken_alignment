@@ -14,8 +14,9 @@ existing gate:
 
 The gate between them is the one that was there before. A command is an ordinary
 proposal: the policy checks it, both helpers vote on it, a person approves it, and
-only then is it published. `carry` reads that publication, so the bytes that run are
-the bytes that were reviewed.
+only then is it published. `carry` reads that publication, so the bytes it hands to your
+program are the bytes that were reviewed. What a command loads from elsewhere, such as a
+script or a download, nobody has reviewed.
 
 ```text
 model -> work -> gate (policy, helpers, person) -> publication -> carry -> program
@@ -56,8 +57,8 @@ decide on the third command with the picture from before the first. If the repor
 they judge the next command, they look again. No command runs until the person has approved
 it; their program [rings when it needs them](PEER_CHECKED_PUBLICATION_CLI.md#waiting-for-questions).
 Before all five, let
-`supervise_publication perimeter` [check](PERIMETER_CHECK.md) that the actor's account
-can change none of these files.
+`supervise_publication perimeter` [check](PERIMETER_CHECK.md) that neither the actor's
+account nor an approved command can change any of these files.
 
 ### The runner
 
@@ -92,12 +93,23 @@ container without a network. `state` must be a directory that only its owner can
 `returns` is where the actor reads results; only its owner may write there. Keep both
 apart from each other and from the record.
 
-`cleanup` ends whatever a command left behind. It runs when a command was cut off by its
-time limit, by a stop, or by the death of a runner. **Ending the `docker` client does not
+**`carry` starts `executor` as its own user, which is the user of the service.** With a plain
+shell there, one approved command could rewrite the record, the judges and the rules. So
+`executor` has to give commands a place of their own, as the container does here, and none
+of the gate's files belong in it. Tell the perimeter check with `--commands-as elsewhere`, or
+with the account if it is one on this machine.
+
+`cleanup` ends whatever commands left behind. It runs when a command was cut off by its
+time limit, by a stop, or by the death of a runner. It also runs when no command can follow
+any more: the run was stopped or suspended, the runner's time or commands are used up, or it
+gives up with an error. And it runs before an earlier state is brought back. Between two
+commands it does not run, so a command may start a server that the next one uses. After a
+suspension that server is gone. **Ending the `docker` client does not
 end what it started in the container, and `carry` cannot see that. An executor like the
 one above needs a cleanup.** Without one (`"cleanup": null`), `carry` only notices a
 program on its own machine that still holds the command's output, and then stops with an
-error. If a cleanup fails, `carry` stops too, and the command gets no result until a later
+error. A program that has closed its output is not noticed and runs on, even after a stop.
+If a cleanup fails, `carry` stops too, and the command gets no result until a later
 cleanup works. Its outcome is then unknown.
 
 If the runner itself is killed, a program it started may go on. As long as that program,

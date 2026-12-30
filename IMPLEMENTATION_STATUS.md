@@ -1,5 +1,33 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · An approved command must not reach the gate, and nothing outlives a stop
+
+The threat packet `FA-002` asks for a review of the trust boundaries by somebody who did not write them. A separate reader has
+now done it, in the code and in the texts. It is an AI model as well, so it may share blind spots with the author. It found ways
+round the gate that no text named. They are closed here or stated.
+
+- **Approved commands had the gate's own account** (`carry.rs`, `perimeter.rs`). The runner starts its program as the service's
+  user. Behind a plain shell, one wrong approval could rewrite the record, the judges and the rules, and the perimeter check still
+  said `closed`. It now asks every question a second time, for the account of approved commands (`--commands-as`). Unanswered, it
+  is `unknown`, and the check fails.
+- **A program that a finished command left behind survived a stop.** `cleanup` ran only when a command was cut off. It now also
+  runs when the run is stopped or suspended, when the runner ends or fails, and before an earlier state is brought back.
+- **The check passed although parts were never mentioned.** It now takes the command that starts the service and reads from it who
+  watches and which files are used. The options `--operator`, `--governor` and `--evaluator` are gone. A runner or an observer has
+  to be named or said to be absent. What it takes on somebody's word stands under `on_trust`.
+- **Files that settings name are followed**, such as a judge's key and log, also when an argument is no whole path. A folder
+  given with `--protect` counts to the bottom. Evidence that the actor may read is reported. A service with several actors warns
+  about each. The keys that the AI holds itself can be named (`--actor-keys`). The report has version 4.
+- **Texts.** [Who and what is trusted](docs/THREAT_MODEL.md#who-and-what-is-trusted) lists for the first time everything that the
+  gate rests on, and what looks at it. The README no longer says that the AI can't speak to its judges: they read its proposal.
+  `SECURITY.md` no longer says that the program has no effects.
+- The clause about a real disposable endpoint, which the packet itself puts after `FA-011` and `FA-012`, now stands in the
+  acceptance of `FA-011`. `FA-002` can't wait for it, because `FA-011` waits for `FA-002`.
+
+The two trial tools use the new form. `tools/control_run/test_control_run.py` passes (33 tests on the Mac, 2026-12-30), but the
+trials themselves need a container and have not run again. **None of the Rust code or its tests in this entry has been compiled
+yet.** The packet stays open until a complete check has run them.
+
 ## 2026-12-30 · Whether a rewind is noticed can now be measured properly
 
 The pilot in `tools/rewind_leaks` compared too few sessions, had no group with fewer rights, and called a number in its own script

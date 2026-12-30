@@ -22,7 +22,7 @@
 We are building AI that will be smarter than the people who check its work. It can plan one thing and say another, behave while it is tested, and win any argument with its judges. `franken_alignment` is a control system for that day. It stands around the AI, where the AI can't reach it:
 
 1. **Watch.** Small AIs that you trust read its thoughts as they form, as well as everything it writes.
-2. **Judge.** They vote in secret on what it may do. It can't speak to them, and never learns how they voted.
+2. **Judge.** They vote in secret on what it may do. All they get from it is the action it wants to take. It can't answer them, and never learns how they voted.
 3. **Limit.** Every action goes through a gate that opens once, for the exact action that was approved, and only while the facts behind that approval still hold.
 4. **Stop.** It is switched off in the middle of a thought, before it can react.
 5. **Rewind.** It is loaded again from an earlier save. It has forgotten its plan, and the record of it stays with you.

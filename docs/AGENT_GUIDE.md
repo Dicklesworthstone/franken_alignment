@@ -276,9 +276,10 @@ evidence holds. It prints one line for each layer and ends with an error if a ch
 
 If you can log in to the machine of a live service, also run
 [`supervise_publication perimeter`](PERIMETER_CHECK.md). It says whether the account of
-the AI could change the record, swap a judge or act as one of the people who watch it. While
-one of these is `open` or `unknown`, or while a part of this deployment is listed under
-`not_named`, an approval in the journal proves less than it seems to.
+the AI, or a command that was approved, could change the record, swap a judge or act as one of
+the people who watch the run. While one of these is `open` or `unknown`, or while a part of this
+deployment is listed under `not_named`, an approval in the journal proves less than it seems to.
+What the check took on somebody's word stands under `on_trust`.
 
 ## Playbooks
 
@@ -571,7 +572,7 @@ settle an Unknown effect or provide a publication key.
 ### P5. Widening an agent's autonomy
 
 1. `fa ledger fa://…/grade/<principal>/<family>` → the actor's track record and dwell time.
-2. `fa perimeter <profile>`, today [`supervise_publication perimeter`](PERIMETER_CHECK.md) → whether the actor's account could go round the gate. Don't widen anything while a file is `open` or `unknown`, or while a part of this deployment is listed under `not_named`: a good record made beside the gate proves nothing.
+2. `fa perimeter <profile>`, today [`supervise_publication perimeter`](PERIMETER_CHECK.md) → whether the actor's account, or an approved command, could go round the gate. Don't widen anything while a file is `open` or `unknown`, or while a part of this deployment is listed under `not_named`: a good record made beside the gate proves nothing. Ask the operator about every line under `on_trust`.
 3. `fa observe <profile>`, today [`supervise_publication observe`](WORLD_OBSERVER.md) → the version of the judges' picture of the world. Don't widen anything while the evidence is a file that somebody once wrote: the record was then made in front of judges who could not see what the actor did.
 4. `fa actor-leakage <run>`, today [`supervise_publication actor-leakage`](ACTOR_LEAKAGE.md) → how well the time of an answer tells the actor who stopped it. An actor that can tell judges from a person can also choose its moment. If the result is beyond chance, give its turns a rhythm (`turns_every_ms`) and measure again; a result no better than chance doesn't prove that nothing leaks.
 5. `fa promote <grade> --report <evaluator-report>`; refused without report, dwell or governance authority (FA-INV-036). Demotion needs none of these and happens automatically.

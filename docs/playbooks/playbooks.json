@@ -853,11 +853,11 @@
           "failure_branches": [
             {
               "reason_code": "MissingRequiredObservation",
-              "action": "Keep the current autonomy floor while a file the gate depends on is open or unknown to the actor's account; close it and look again."
+              "action": "Keep the current autonomy floor while a file the gate depends on is open or unknown to the actor's account or to an approved command; close it and look again."
             },
             {
               "reason_code": "MissingRequiredObservation",
-              "action": "Keep the current autonomy floor while the report lists a part of this deployment under not_named; give its profile and look again."
+              "action": "Keep the current autonomy floor while the report lists a part of this deployment under not_named; give its profile, or none if there is none, and look again."
             }
           ]
         },

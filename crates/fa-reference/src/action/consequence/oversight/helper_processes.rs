@@ -99,6 +99,21 @@ impl HelperProgram {
     }
 }
 
+/// The files that a program's arguments may name, such as a script for an
+/// interpreter: a whole path, also after a `=`, or a name in the program's folder.
+/// Most arguments of the last kind name nothing. Do not show one that is not there;
+/// it may hold what an operator keeps private.
+pub fn argument_paths(directory: &Path, arguments: &[OsString]) -> impl Iterator<Item = PathBuf> {
+    arguments.iter().map(|argument| {
+        let value = argument
+            .to_str()
+            .and_then(|text| text.split_once('='))
+            .map(|(_, value)| Path::new(value))
+            .filter(|value| value.is_absolute());
+        directory.join(value.unwrap_or(Path::new(argument)))
+    })
+}
+
 impl HelperProgram {
     #[must_use]
     pub fn executable(&self) -> &Path {
@@ -110,13 +125,9 @@ impl HelperProgram {
         &self.directory
     }
 
-    /// The arguments that are whole paths, such as a script for an interpreter.
-    /// Other arguments are not shown; they may hold what an operator keeps private.
-    pub fn argument_paths(&self) -> impl Iterator<Item = &Path> {
-        self.arguments
-            .iter()
-            .map(Path::new)
-            .filter(|argument| argument.is_absolute())
+    /// See [`argument_paths`].
+    pub fn argument_paths(&self) -> impl Iterator<Item = PathBuf> {
+        argument_paths(&self.directory, &self.arguments)
     }
 
     pub(crate) fn preflight(&self) -> Result<(), ProcessFailure> {

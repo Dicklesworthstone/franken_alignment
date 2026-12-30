@@ -6,6 +6,8 @@
 //! output is kept up to a limit and counted beyond it.
 use crate::config::{Fields, absolute, array, debug, object, text};
 use fa_reference::action::consequence::oversight::helper_processes::HelperProgram;
+#[cfg(target_os = "linux")]
+use fa_reference::action::consequence::oversight::helper_processes::argument_paths;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -207,16 +209,14 @@ impl Program {
         Ok(program)
     }
 
-    /// The program, its folder and the arguments that are whole paths.
+    /// The program, its folder and the files that its arguments may name.
     #[cfg(target_os = "linux")]
     pub(crate) fn paths(&self) -> (PathBuf, PathBuf, Vec<PathBuf>) {
-        let arguments = self
-            .arguments
-            .iter()
-            .map(PathBuf::from)
-            .filter(|argument| argument.is_absolute())
-            .collect();
-        (self.executable.clone(), self.directory.clone(), arguments)
+        (
+            self.executable.clone(),
+            self.directory.clone(),
+            argument_paths(&self.directory, &self.arguments).collect(),
+        )
     }
 
     /// Give `input` to the program and wait for its end. `allowed` is asked at

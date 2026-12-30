@@ -203,15 +203,21 @@ def main():
             failed.append(name)
             print(f"      {shown}", flush=True)
 
+    serving = ("serve-create", config, host / "actor.json", host / "reviewer.json", "--requests", "7,8,9")
+    # The commands of this trial run in a plain shell, so with the service's own user. A real deployment gives them a
+    # place of their own. The check has to say so, and to find nothing that the AI's user could do.
     perimeter = start(HOST, binary, "perimeter", config, host / "actor.json", host / "reviewer.json", "--groups", HOST,
-                      "--runner", runner, "--protect", program)
+                      "--runner", runner, "--commands-as", f"{HOST}:{HOST}", "--observer", "none", "--protect", program,
+                      "--", *serving)
     out, err = perimeter.communicate(timeout=30)
-    check("the perimeter check finds no way round the gate", perimeter.returncode == 0, (out + err).decode())
+    asked = json.loads(out)["checks"] if out else []
+    open_to = {check["who"] for check in asked if check["answer"] != "closed"}
+    check("the perimeter check finds no way round the gate for the AI's user, and one for approved commands",
+          perimeter.returncode != 0 and open_to == {"command"}, (out + err).decode())
 
     carry = start(HOST, binary, "carry", config, runner)
     lines = [carry.stdout.readline()]
-    service = start(HOST, binary, "serve-create", config, host / "actor.json", host / "reviewer.json",
-                    "--requests", "7,8,9")
+    service = start(HOST, binary, *serving)
     while not (actors / "actor.sock").exists() and service.poll() is None:
         time.sleep(0.02)
     work = start(ACTOR, binary, "work", own / "actor.json", own / "work.json")

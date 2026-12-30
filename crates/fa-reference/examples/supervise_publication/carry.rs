@@ -86,7 +86,7 @@ struct Profile {
     state: PathBuf,
     returns: PathBuf,
     executor: Program,
-    /// Ends whatever a command left running, such as a container.
+    /// Ends whatever the commands left running, such as what is in a container.
     cleanup: Option<Program>,
     surroundings: Option<Surroundings>,
     commands: u64,
@@ -158,8 +158,11 @@ impl Profile {
 pub(crate) struct Places {
     pub state: PathBuf,
     pub returns: PathBuf,
-    /// Each program, its folder and the paths among its arguments.
+    /// Each program, its folder and the files its arguments may name. The first
+    /// one carries out the commands, and its folder is where they work.
     pub programs: Vec<(PathBuf, PathBuf, Vec<PathBuf>)>,
+    /// Something ends what a command leaves running.
+    pub cleans_up: bool,
 }
 
 #[cfg(target_os = "linux")]
@@ -176,6 +179,7 @@ pub(crate) fn places(profile: &Path) -> Result<Places, String> {
             )
             .map(Program::paths)
             .collect(),
+        cleans_up: profile.cleanup.is_some(),
         state: profile.state,
         returns: profile.returns,
     })
@@ -566,6 +570,8 @@ struct Runner<'a> {
     bound: bool,
     history: String,
     view: Option<View>,
+    /// A command was started since the last cleanup.
+    left: bool,
     _lock: File,
 }
 
@@ -613,6 +619,7 @@ impl<'a> Runner<'a> {
             bound,
             history,
             view: None,
+            left: false,
             _lock: lock,
         };
         loop {
@@ -621,6 +628,8 @@ impl<'a> Runner<'a> {
             if present(&state.join(format!("{next}.result")))? {
                 runner.give_back_result(next)?;
                 runner.done = next;
+                // Nothing shows whether the earlier runner still cleaned up.
+                runner.left |= present(&command)?;
             } else if present(&command)? {
                 let payload = read_regular(&command, MAX_PAYLOAD_BYTES)?;
                 runner.clean_up(next)?;
@@ -690,6 +699,8 @@ impl<'a> Runner<'a> {
             if !present(&self.profile.state.join(format!("{kept}.saved")))? {
                 return Err(format!("nothing was saved after command {kept}"));
             }
+            // What the undone commands started must not go on beside the old state.
+            self.leave_nothing()?;
             self.succeed(&surroundings.restore, &format!("{kept}\n"))
                 .map_err(|failure| {
                     format!("bringing back the state after command {kept} failed: {failure}")
@@ -796,15 +807,25 @@ impl<'a> Runner<'a> {
         }
     }
 
-    fn clean_up(&self, command: u64) -> Result<(), String> {
-        let Some(cleanup) = &self.profile.cleanup else {
-            return Ok(());
-        };
-        self.succeed(cleanup, "").map_err(|failure| {
-            format!(
-                "cleaning up after command {command} failed: {failure}; what it started may still run"
-            )
-        })
+    fn clean_up(&mut self, command: u64) -> Result<(), String> {
+        if let Some(cleanup) = &self.profile.cleanup {
+            self.succeed(cleanup, "").map_err(|failure| {
+                format!(
+                    "cleaning up after command {command} failed: {failure}; what it started may still run"
+                )
+            })?;
+        }
+        self.left = false;
+        Ok(())
+    }
+
+    /// A finished command may leave a program behind for the next one, and it can
+    /// hide that it did. So nothing may stay once no command follows it.
+    fn leave_nothing(&mut self) -> Result<(), String> {
+        if self.left {
+            self.clean_up(self.done)?;
+        }
+        Ok(())
     }
 
     fn look(
@@ -838,6 +859,7 @@ impl<'a> Runner<'a> {
             0o600,
         )?;
         let input = Stdio::from(self.command_input(command)?);
+        let left = std::mem::replace(&mut self.left, true);
         let finished = profile.executor.run_on(input, &profile.limits, || {
             self.look(changed)?;
             match &self.view {
@@ -851,6 +873,7 @@ impl<'a> Runner<'a> {
         let outcome = match finished {
             Err(error) => {
                 eprintln!("command {command}: {}", error.0);
+                self.left = left;
                 Outcome::without_effect("not_started", CANNOT_START)
             }
             Ok(finished) => {
@@ -900,8 +923,23 @@ impl<'a> Runner<'a> {
         mut changed: impl FnMut() -> Result<Option<View>, String>,
         say: &mut impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
+        let result = self.watch_record(&mut changed, say);
+        // Nobody would end it later. The first failure is the one to report.
+        if result.is_err()
+            && let Err(failure) = self.leave_nothing()
+        {
+            eprintln!("{failure}");
+        }
+        result
+    }
+
+    fn watch_record(
+        &mut self,
+        changed: &mut impl FnMut() -> Result<Option<View>, String>,
+        say: &mut impl FnMut(&str) -> Result<(), String>,
+    ) -> Result<(), String> {
         let started = Instant::now();
-        self.look(&mut changed)?;
+        self.look(changed)?;
         if self.view.is_none() && (self.done != 0 || !self.followed.is_empty()) {
             return Err("the record of the commands carried out so far is missing".into());
         }
@@ -925,7 +963,10 @@ impl<'a> Runner<'a> {
         self.pass_over(published, UNWATCHED, say)?;
         say("ready")?;
         while self.done < self.profile.commands && started.elapsed() < self.profile.lifetime {
-            self.look(&mut changed)?;
+            self.look(changed)?;
+            if self.view.as_ref().is_some_and(View::halted) {
+                self.leave_nothing()?;
+            }
             let (done, followed) = (self.done, self.followed.len());
             let news = |view: &View| view.executions != done || view.rewinds.len() != followed;
             let Some(view) = self.view.clone().filter(news) else {
@@ -946,9 +987,10 @@ impl<'a> Runner<'a> {
             } else if view.undone(view.executions) {
                 self.pass_over(view.executions, REWOUND, say)?;
             } else {
-                self.carry(view.executions, &view.payload, &mut changed, say)?;
+                self.carry(view.executions, &view.payload, changed, say)?;
             }
         }
+        self.leave_nothing()?;
         say("finished")
     }
 }

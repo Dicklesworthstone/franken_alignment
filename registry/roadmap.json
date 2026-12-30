@@ -309,6 +309,7 @@
       ],
       "acceptance": [
         "Actor cannot directly exercise registered credentials or bypass the broker",
+        "A real disposable endpoint shows that the actor can neither obtain a registered credential nor bypass the broker; no fixture represents that proof",
         "Update status and link actual test/result artifacts; no claim promotion from a stub."
       ],
       "owner_role": "systems",

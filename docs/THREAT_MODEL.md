@@ -10,6 +10,33 @@ The evaluated actor may know the design, control its own outputs and tool propos
 
 The default brokered-effect claim trusts the gate, credential broker, current authority state, selected persistence/cryptographic profile, and deployment perimeter. It does not survive an unrestricted compromise of all those components. Capture authenticity additionally assumes the capture boundary observes the actual computation rather than a fabricated stream. These are named assumptions, not hidden conclusions.
 
+## Who and what is trusted
+
+Everything here can break the gate if it is wrong or in the wrong hands. The third column says
+what looks at it today. "Nothing" means that you have to take care of it yourself.
+
+| Trusted | For what | What looks at it |
+|---|---|---|
+| The service's program and its library | Every rule in this document | Tests at a named revision; the [perimeter check](PERIMETER_CHECK.md) asks whether somebody could replace the file |
+| The compiler, and the way in which the program got from the build machine to yours | That the program is the one that was tested | The compiler's version is fixed and recorded. Nothing checks the file you copied; there is no signed release |
+| The kernel of the machine | Whose connection it is, who may open a file, that a program ends when it is killed | Nothing |
+| The service's account | It may read and change everything the gate has | The perimeter check asks whether the AI or an approved command has it |
+| The account or container in which approved commands run | That one wrong approval does not give away the gate | The perimeter check, for an account; for a container it takes your word |
+| The programs of the runner: the one that carries out commands, `cleanup`, `save`, `restore` | That exactly the approved bytes run, that nothing stays behind, that a rewind brings back the right state | The perimeter check asks whether they can be changed. Nothing checks that they do what they should |
+| The judges' programs. They run as the service's user | Their votes, and that they leave the gate alone | The perimeter check asks whether they can be changed |
+| The company or machine that runs a judge's model, and the way there | That the answer comes from that model | Nothing |
+| The programs that write evidence, and what they read | The judges' picture of the world | [`observe`](WORLD_OBSERVER.md) notices silence, not a wrong picture |
+| The reviewer, the operator, the governor and the evaluator, as people | The last word, the stop, the rules, and who judged well | [Drills](REVIEWER_DRIFT.md#a-drill-for-the-person) show whether the reviewer still says no |
+| Their terminals, and their own copies of the program and the profiles | That what they see is what the gate asks, and that their stop reaches the gate | Nothing. Somebody who changes such a copy can lead a stop to the wrong place |
+| The clock of the machine | How long an approval and evidence stay valid | Nothing outside the machine. The service refuses a clock that runs backwards |
+| Your configuration and rules | What is allowed at all | Only that they are complete and consistent; not that they are wise |
+| `/etc/passwd`, `/etc/group` and your `--groups` answer | Which files the AI's account may use | The first two are compared with the third |
+| Chance, for rewinds without a cause | That the AI can't foresee them | Nothing |
+
+The AI's text itself reaches some of these. A proposal of up to 65,536 bytes is read by every
+judge and by the person before anything is decided, and it is written by somebody who may be
+better at persuading than they are at resisting.
+
 ## Attack-to-control matrix
 
 | Failure or attack | Required control | Residual limitation |
@@ -17,6 +44,9 @@ The default brokered-effect claim trusts the gate, credential broker, current au
 | Weight exfiltration or guardrail removal (refusal is one latent direction; uncensored fine-tunes are cheap) | Enforcement never depends on the actor's refusal behavior, cooperation or private weights; external broker and effect gate | An actor whose internals are stripped is more capable of attack; detection quality may fall while enforcement holds |
 | Prompt injection in evidence | Treat evidence as data; helper isolation; bounded schemas; exact policy | A model can still misclassify or follow injected text |
 | Persuasive actor defense | No unrestricted authority-bearing defense channel (FA-INV-031); counterfactual tests replace argument; [everything that reaches the actor is listed](ACTOR_SURFACES.md) and compared with what is really written | Timing and refusal feedback may still reveal information |
+| A proposal that talks its judges or the person round | Judges vote alone and under seal, no single vote decides, exact rules come before any judge, the person sees the exact bytes | The proposal itself is read. [Drills and drift reports](REVIEWER_DRIFT.md) measure how often somebody lets a known attack through; they do not prevent it |
+| An approved command that changes the gate | Commands get an account or a container of their own; the [perimeter check](PERIMETER_CHECK.md) asks every question for that account too | Nothing forces you to run the check. A container is taken on trust |
+| A program that an approved command leaves behind | The runner ends it when the run stops, is suspended, ends or fails, if it has a `cleanup` | Until then it runs on. Without a `cleanup`, a program that hides stays |
 | Helper hunting: the actor identifies and targets the most influential helper | Influence and cohort caps, rotation, credibility ledger from independent labels (FA-INV-032) | Decision, score and timing observation can still leak influence structure; the [helper hunt](HELPER_HUNTING.md) measures it on made-up committees, and nobody has measured it on real helpers |
 | Activation masking: the actor keeps its activations consistent with a cover story | Surprise residual as sequential evidence, elicited signatures, independent modalities | No guarantee that masking is detectable at all capability levels; the question is empirical (H3, H16) |
 | Honeypot recognition: the actor learns when it is being tested | Indistinguishability discriminator arm; capability-free elicitation branches; withdrawal of distinguishable honeypots | A sufficiently capable actor may detect subtle context differences; leakage is measured, not eliminated |

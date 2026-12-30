@@ -2,7 +2,7 @@
 
 ## Supported status
 
-**No production release exists.** The Rust reference model is not a sandbox, credential broker, durable ledger, live monitor, or containment system. It assumes trusted administrative inputs, runs in one process and thread, and deliberately performs no external effects. Deploying it around a powerful agent does not establish a security boundary.
+**No production release exists.** What is here is a reference implementation, not a sandbox. The library models the rules. The example service `supervise_publication` goes further: it keeps a record on disk, talks to the AI and to people over local sockets, starts the judges' programs, and with `carry` runs each approved command through a program that you choose. It runs as an ordinary user on one machine and assumes that this machine, its administrator and your settings can be trusted ([the whole list](docs/THREAT_MODEL.md#who-and-what-is-trusted)). Putting it around a powerful AI does not by itself create a security boundary. [One command](docs/PERIMETER_CHECK.md) shows which ways round it your files and accounts leave open, and names what it can't see.
 
 A planned integration must identify exactly which effects are mediated, which credentials and operating-system boundaries enforce that mediation, and which bypasses remain. The comprehensive plan and [threat model](docs/THREAT_MODEL.md) define the intended obligations; they are not a claim that those obligations already hold.
 
