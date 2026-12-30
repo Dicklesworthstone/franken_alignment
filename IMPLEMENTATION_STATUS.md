@@ -1,5 +1,17 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-29 · Every order of events around an action
+
+**Passed on Linux, except for the long random lives, which are only compiled so far.** `tests/every_order.rs` describes
+the life of an action a second time, in plain rules, and compares them with the real broker, person's gate and endpoint
+after every order of events, up to fixed numbers of each ([limits](docs/CONSEQUENCE_REFERENCE.md);
+`franken_alignment-fa-009-full-rwm3`, FA-009, plan §§8.1 to 8.8, FA-INV-001, FA-INV-003). There are 22,232 points and
+417,435 events. A separate small model gave the same numbers before the first run. For the 2,000 long random lives it
+gives 766,349 events, in which 2,633 messages are sent. Each of 16 wrong rules, such as one that pays back when the
+endpoint is silent, gives a different answer in at least 52 cases.
+
+FA-009 stays open. The packet asks for this comparison with the authoritative ledger of FA-010, which doesn't exist yet.
+
 ## 2026-12-29 · A busy run can no longer turn a remote stop away
 
 **Not yet compiled or tested.** The verb `fence` demanded the exact present point of the run and refused everything else

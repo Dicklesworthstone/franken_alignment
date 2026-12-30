@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-29 · Every order in which things can happen
+
+Two reviews overlap. The person says yes and takes it back. The evidence changes, the sender starts again, a message
+arrives late. Each of these was tested, but not every order of them. Now a test goes through all orders around one
+action, and around two that want the same units or the same place, within fixed limits. At each of 22,232 points it
+tries everything that could happen next. 2,000 long random lives follow, in case the gate remembers something that it
+should not. Nothing was sent without the judges' yes and the person's yes, and nothing that was paid came back without
+proof that it had not gone out.
+
 ## 2026-12-29 · A busy AI could turn a stop away
 
 An operator can stop the AI from another machine. The stop message says at which point of the run the operator last

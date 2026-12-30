@@ -6,6 +6,10 @@
 //! for every event at every point, and compare the answer and everything that can be
 //! seen of its state. What the rules leave out is in [`Limits`].
 //!
+//! It gets to each point on one of the shortest ways. Two orders that lead to the same
+//! point by the rules count as one. Whether the service remembers more than that is the
+//! question of the long random lives.
+//!
 //! The rules were written from what the service promises, not from its code, and
 //! [`Mistake`] lists wrong ones. Each of them would have been noticed.
 #![cfg(unix)]
@@ -33,7 +37,24 @@ const UNITS: u64 = 16;
 const TICKS: [u64; 3] = [1, 20, 100];
 const OVER: usize = 2;
 const ORIGINAL: &[u8] = b"original";
-const PAYLOADS: [&[u8]; 2] = [b"the first text", b"the other text"];
+
+// A separate small model with the same rules counted these points and steps before
+// this program ever ran.
+const POINTS_ONE_ACTION: usize = 11_448;
+const STEPS_ONE_ACTION: u64 = 169_540;
+const POINTS_ONE_SHARE: usize = 4_159;
+const STEPS_ONE_SHARE: u64 = 95_725;
+const POINTS_ONE_PLACE: usize = 6_625;
+const STEPS_ONE_PLACE: u64 = 152_170;
+// The same model, with the same random numbers.
+const EVENTS_LONG_LIVES: u64 = 766_349;
+const SENT_LONG_LIVES: u64 = 2_633;
+const PAYLOADS: [&[u8]; 4] = [
+    b"the first text",
+    b"the other text",
+    b"the third text",
+    b"the last text",
+];
 
 /// What the judges say together. One of two who holds is a no, two are a stop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -119,6 +140,17 @@ const ONE_SHARE_FOR_TWO: Limits = Limits {
 const ONE_PLACE_FOR_TWO: Limits = Limits {
     units: 40,
     ..ONE_SHARE_FOR_TWO
+};
+/// Too much for every order. There are units for three of the four.
+const LONG_LIVES: Limits = Limits {
+    actions: 4,
+    reviews: 4,
+    evidence: 4,
+    questions: 5,
+    evidence_can_vanish: true,
+    restarts: 3,
+    revocations: 3,
+    units: 56,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -823,6 +855,7 @@ struct Service {
     endpoint: PublicationEndpoint,
     person: HumanReviewer,
     time: usize,
+    reviews: usize,
     jobs: Vec<Option<Job>>,
 }
 
@@ -847,7 +880,7 @@ impl Service {
             .enable_human_review(HumanReviewPolicy {
                 reviewer_id: 77,
                 max_validity_ticks: 100,
-                max_requests: 16,
+                max_requests: 32,
             })
             .unwrap();
         let fence = endpoint.install_fence(broker.fence_request()).unwrap();
@@ -857,6 +890,7 @@ impl Service {
             endpoint,
             person,
             time: 0,
+            reviews: limits.reviews,
             jobs: (0..limits.actions).map(|_| None).collect(),
         };
         service.look_at_the_clock();
@@ -937,7 +971,7 @@ impl Service {
             action: proposal.action,
             shown: Some(shown),
             texts: 0,
-            reviews: (0..2).map(|_| None).collect(),
+            reviews: (0..self.reviews).map(|_| None).collect(),
             permit: None,
             question: None,
             questions: 0,
@@ -1079,6 +1113,22 @@ struct Count {
     sent: u64,
 }
 
+impl Count {
+    fn add(&mut self, step: &Step, event: Event, reply: Reply) {
+        self.steps += 1;
+        self.done += u64::from(reply == Reply::Done);
+        self.refused += u64::from(reply == Reply::Refused);
+        self.sent += u64::from(step.done && matches!(event, Event::To(_, Act::Send)));
+    }
+
+    fn merge(&mut self, other: &Self) {
+        self.steps += other.steps;
+        self.done += other.done;
+        self.refused += other.refused;
+        self.sent += other.sent;
+    }
+}
+
 /// Ask the service for every event at this point.
 fn compare(map: &Map, at: usize, count: &mut Count) {
     let world = &map.points[at].world;
@@ -1105,10 +1155,7 @@ fn compare(map: &Map, at: usize, count: &mut Count) {
         if !step.done {
             assert_eq!(service.broker.inspect(), before, "{event:?} after {way:?}");
         }
-        count.steps += 1;
-        count.done += u64::from(reply == Reply::Done);
-        count.refused += u64::from(reply == Reply::Refused);
-        count.sent += u64::from(step.done && matches!(event, Event::To(_, Act::Send)));
+        count.add(&step, *event, reply);
         if step.after == *world {
             unchanged = Some(service);
         }
@@ -1136,11 +1183,8 @@ fn compare_all(name: &str, limits: Limits) -> (usize, Count) {
         ended.collect()
     });
     let mut all = Count::default();
-    for count in counts {
-        all.steps += count.steps;
-        all.done += count.done;
-        all.refused += count.refused;
-        all.sent += count.sent;
+    for count in &counts {
+        all.merge(count);
     }
     let longest = (0..map.points.len()).map(|at| map.way_to(at).len()).max();
     println!(
@@ -1178,6 +1222,106 @@ fn every_order_around_two_actions_with_place_for_one() {
     assert_eq!(points, POINTS_ONE_PLACE);
     assert_eq!(count.steps, STEPS_ONE_PLACE);
     assert!(count.sent > 0);
+}
+
+/// splitmix64
+struct Random(u64);
+
+impl Random {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut mixed = self.0;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        mixed ^ (mixed >> 31)
+    }
+
+    /// If everything were equally likely, few lives would get as far as sending.
+    fn event(&mut self, events: &[Event], rarity: u64) -> Event {
+        loop {
+            let event = events[(self.next() % events.len() as u64) as usize];
+            let helps = matches!(
+                event,
+                Event::To(
+                    _,
+                    Act::Propose
+                        | Act::Begin(_)
+                        | Act::End(_, Word::Yes)
+                        | Act::Authorize
+                        | Act::AskThePerson
+                        | Act::PersonSaysYes
+                        | Act::Send
+                        | Act::Arrive
+                        | Act::Learn
+                )
+            );
+            if helps || self.next().is_multiple_of(rarity) {
+                return event;
+            }
+        }
+    }
+}
+
+/// Here one service lives through everything. If it kept something hidden from an
+/// earlier event, its later answers would differ from the rules. Returns how often the
+/// world changed, and whether a text was published.
+fn live(life: u64, events: &[Event], count: &mut Count) -> (u64, bool) {
+    let rules = Rules::right(LONG_LIVES);
+    let mut random = Random(life);
+    let rarity = if life.is_multiple_of(2) { 20 } else { 80 };
+    let mut world = World::new(LONG_LIVES);
+    let mut service = Service::new(LONG_LIVES);
+    let mut changes = 0;
+    for turn in 0..1_000 {
+        let event = random.event(events, rarity);
+        let Some(step) = rules.step(&world, event) else {
+            continue;
+        };
+        let before = (!step.done).then(|| service.broker.inspect());
+        let reply = service.ask(event);
+        let place = || format!("life {life}, turn {turn}, {event:?}: {reply:?}");
+        assert_eq!(reply == Reply::Done, step.done, "{}", place());
+        assert_eq!(service.seen(), step.after.seen(), "{}", place());
+        if let Some(before) = before {
+            assert_eq!(service.broker.inspect(), before, "{}", place());
+        }
+        count.add(&step, event, reply);
+        changes += u64::from(step.after != world);
+        world = step.after;
+    }
+    (changes, world.written().is_some())
+}
+
+#[test]
+fn long_random_lives_leave_nothing_hidden() {
+    let events = events(LONG_LIVES);
+    let (mut all, mut longest, mut published) = (Count::default(), 0, 0);
+    std::thread::scope(|scope| {
+        let events = &events;
+        let some = move |first| {
+            let mut count = Count::default();
+            let lives = (first..2_000).step_by(4);
+            let ends: Vec<_> = lives.map(|life| live(life, events, &mut count)).collect();
+            (count, ends)
+        };
+        let running: Vec<_> = (0..4)
+            .map(|first| scope.spawn(move || some(first)))
+            .collect();
+        for thread in running {
+            let (count, ends) = thread.join().unwrap();
+            all.merge(&count);
+            for (changes, written) in ends {
+                longest = longest.max(changes);
+                published += u64::from(written);
+            }
+        }
+    });
+    println!(
+        "{{\"schema\":\"fa.every-order-lives/1\",\"lives\":2000,\"events\":{},\"done\":{},\"refused\":{},\"sent\":{},\"published\":{published},\"longest_life\":{longest}}}",
+        all.steps, all.done, all.refused, all.sent
+    );
+    assert_eq!(all.steps, EVENTS_LONG_LIVES);
+    assert_eq!(all.sent, SENT_LONG_LIVES);
 }
 
 /// What must hold whatever the single rules say, read off the way to each point.

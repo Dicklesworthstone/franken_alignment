@@ -233,7 +233,9 @@ fn a_round_serves_only_the_side_on_which_its_task_is() {
     };
     let mine = task(Partition::Training).to_string();
     assert!(rounds(&[round(101, "null")]).contains("no_origin"));
-    assert!(rounds(&[round(102, &mine)]).contains("round 102: Contract(Missing)"));
+    // The history has no finished round of this number.
+    let never = rounds(&[round(102, &mine)]);
+    assert!(never.contains("round 102: Contract(Incomplete)"), "{never}");
     assert!(rounds(&[round(101, &mine), round(101, &mine)]).starts_with("repeated"));
 
     // On its own side the same round may be used for a test.

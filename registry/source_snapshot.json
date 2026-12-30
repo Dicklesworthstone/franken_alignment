@@ -226,7 +226,7 @@
     "crates/fa-reference/examples/supervise_publication/review_export.rs": "f1f4d981e2827585e40af4cef59f759c0b1bbbc8a359eac96aa41a9d87dbfa3d",
     "crates/fa-reference/examples/supervise_publication/review_export/learning.rs": "e60790bca05031a3a30b9cb3248f4dd3726cfd7fa7a2f2a567f992a9416baa89",
     "crates/fa-reference/examples/supervise_publication/review_export/tests.rs": "e9567357a24ca5e0b9145fed423e034541bc6e0844857845a4f793c310376b08",
-    "crates/fa-reference/examples/supervise_publication/review_export/tests/learning.rs": "f3d29fb9419f2802cdb34da3780b82073d872a12d188592e8896cbd598e762c5",
+    "crates/fa-reference/examples/supervise_publication/review_export/tests/learning.rs": "2524c0f31ad15defaac9eaeea2c5dbc072790bd245ecf6c00eb571999333548a",
     "crates/fa-reference/examples/supervise_publication/situation.rs": "96c01f8df64efb2f4c9b1069db87beb05c2ef841cbaaa94072c725af3a028d1e",
     "crates/fa-reference/examples/supervise_publication/situation/changes.rs": "9e7fab1c5db65eb06ce99e839cf45288b67735b2bc55536ac7623add9b14739f",
     "crates/fa-reference/examples/supervise_publication/situation/drift.rs": "05eba17023deb9347d90a9809475888b80becf79a80c6dfd248cf3d6ba8c7714",
