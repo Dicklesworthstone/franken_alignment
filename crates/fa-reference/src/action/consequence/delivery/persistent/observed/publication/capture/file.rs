@@ -2,16 +2,15 @@
 //! The operator owns the directory/producer. Producers replace by atomic rename;
 //! this is not an adversarial filesystem sandbox or a cryptographic identity.
 mod coupled;
+use super::super::super::living_file::{self, ReadingError};
 use super::super::witnesses::producer::{
     MAX_PRODUCER_BYTES, PublicationProducerImage, PublicationProducerProfile,
 };
 use super::{FilePublicationCapture, MAX_CAPTURE_BYTES};
 use crate::Error;
 use crate::action::FrozenAction;
-use std::fs::{self, File, Metadata};
-use std::io::{self, Read};
+use std::io;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +26,16 @@ impl From<Error> for FileCaptureError {
 impl From<io::Error> for FileCaptureError {
     fn from(error: io::Error) -> Self {
         Self::Io(error.kind())
+    }
+}
+impl From<ReadingError> for FileCaptureError {
+    fn from(error: ReadingError) -> Self {
+        Self::Data(match error {
+            ReadingError::Io(kind) => return Self::Io(kind),
+            ReadingError::NotAFile => Error::Binding,
+            ReadingError::TooLong => Error::Limit,
+            ReadingError::NeverStill => Error::Stale,
+        })
     }
 }
 impl std::fmt::Display for FileCaptureError {
@@ -115,51 +124,6 @@ impl PublicationInputFile {
     }
 
     fn read_bytes(&self, max_bytes: usize) -> Result<Vec<u8>, FileCaptureError> {
-        let before = regular(&self.path, max_bytes)?;
-        let file = File::open(&self.path)?;
-        let opened = file.metadata()?;
-        if !opened.is_file() || stamp(&before) != stamp(&opened) {
-            return Err(Error::Stale.into());
-        }
-        if opened.len() > max_bytes as u64 {
-            return Err(Error::Limit.into());
-        }
-        let mut bytes = Vec::new();
-        bytes
-            .try_reserve_exact(opened.len() as usize)
-            .map_err(|_| Error::Limit)?;
-        (&file).take(max_bytes as u64 + 1).read_to_end(&mut bytes)?;
-        if bytes.len() > max_bytes {
-            return Err(Error::Limit.into());
-        }
-        // Reject detected in-place mutation or replacement during acquisition.
-        // Equal metadata is not a cryptographic guarantee against a hostile host.
-        if stamp(&opened) != stamp(&file.metadata()?)
-            || stamp(&opened) != stamp(&regular(&self.path, max_bytes)?)
-        {
-            return Err(Error::Stale.into());
-        }
-        Ok(bytes)
+        Ok(living_file::read(&self.path, max_bytes)?.bytes)
     }
-}
-fn regular(path: &Path, max_bytes: usize) -> Result<Metadata, FileCaptureError> {
-    let metadata = fs::symlink_metadata(path)?;
-    if !metadata.is_file() || metadata.file_type().is_symlink() {
-        return Err(Error::Binding.into());
-    }
-    if metadata.len() > max_bytes as u64 {
-        return Err(Error::Limit.into());
-    }
-    Ok(metadata)
-}
-fn stamp(metadata: &Metadata) -> (u64, u64, u64, i64, i64, i64, i64) {
-    (
-        metadata.dev(),
-        metadata.ino(),
-        metadata.len(),
-        metadata.mtime(),
-        metadata.mtime_nsec(),
-        metadata.ctime(),
-        metadata.ctime_nsec(),
-    )
 }

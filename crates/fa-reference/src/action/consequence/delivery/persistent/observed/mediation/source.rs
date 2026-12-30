@@ -7,21 +7,21 @@ mod recovery;
 pub use publication::{TopologyPublication, TopologyPublicationReport};
 pub use recovery::TopologySourceRecovery;
 
+use super::super::living_file::{self, Reading};
 use super::super::{JournalFailure, JournalIo};
 use super::{FileMediationObserver, FileMediationUpdate, FileOversight, JournalError};
 use crate::Error;
 use crate::action::consequence::delivery::TopologyChange;
 use crate::action::consequence::mediation::CutCheck;
+use crate::action::consequence::oversight::evidence_source::silence::Silence;
 use crate::perimeter_inventory::topology::{
     LoadedAuthorityTopology, MAX_TOPOLOGY_BYTES, TopologySourceLimits,
 };
 use crate::perimeter_inventory::{InventoryLoadError, MAX_INVENTORY_BYTES};
-use std::os::unix::fs::MetadataExt;
 use std::{
-    fmt,
-    fs::{self, File, Metadata},
-    io::{self, Read},
+    fmt, io,
     path::{Component, Path, PathBuf},
+    time::{Duration, Instant, SystemTime},
 };
 
 /// Reserve both full bounded inputs and their one-byte EOF probes BEFORE I/O.
@@ -45,6 +45,9 @@ pub enum TopologySourceRefusal {
     Input(InventoryLoadError),
     /// Includes metadata in unselected families, not merely selected graph edges.
     ChangedInput,
+    /// The files are as expected, but for longer than allowed nobody has written or
+    /// touched one of them. A scan that has died finds no new way round the gate.
+    Silent,
     /// Recovery, prior loss or a native fence requires explicit newer evidence.
     CoverageUnavailable,
     /// The ORIGINAL checker returned a refusal, bypass or unreachable sink.
@@ -80,6 +83,8 @@ pub struct FileTopologySource {
     inventory_path: PathBuf,
     expected: LoadedAuthorityTopology,
     limits: TopologySourceLimits,
+    /// One for the topology, one for the inventory. Both have to give signs of life.
+    silence: Option<[Silence; 2]>,
     work: TopologySourceWork,
     last_operation: u64,
     last_rebind: Option<FileMediationUpdate>,
@@ -136,6 +141,7 @@ impl FileMediationObserver {
             inventory_path,
             expected,
             limits,
+            silence: silence(limits)?,
             work: TopologySourceWork::default(),
             last_operation: 0,
             last_rebind: None,
@@ -285,7 +291,7 @@ impl FileTopologySource {
         host: &mut FileOversight,
         revision: u64,
         operation: u64,
-        mut read: impl FnMut(&Path, usize) -> Result<Vec<u8>, InventoryLoadError>,
+        mut read: impl FnMut(&Path, usize) -> Result<Reading, InventoryLoadError>,
     ) -> Result<TopologyRefresh, JournalError> {
         self.check_call(host, revision, operation)?;
         self.last_operation = operation;
@@ -305,7 +311,7 @@ impl FileTopologySource {
         &mut self,
         host: &mut FileOversight,
         operation: u64,
-        read: &mut impl FnMut(&Path, usize) -> Result<Vec<u8>, InventoryLoadError>,
+        read: &mut impl FnMut(&Path, usize) -> Result<Reading, InventoryLoadError>,
     ) -> Result<TopologyRefresh, JournalError> {
         let admitted = self.work.checks < self.limits.checks
             && self
@@ -326,16 +332,18 @@ impl FileTopologySource {
         // A caught unwind during read/parse cannot expose yesterday's permitting
         // state. Only this exclusive call can remove its own temporary latch.
         quarantine(host);
-        let loaded = (|| {
+        let loaded = (|| -> Result<_, InventoryLoadError> {
             let topology = read(&self.topology_path, MAX_TOPOLOGY_BYTES)?;
             let inventory = read(&self.inventory_path, MAX_INVENTORY_BYTES)?;
-            LoadedAuthorityTopology::from_json_bytes(&topology, &inventory)
+            let loaded =
+                LoadedAuthorityTopology::from_json_bytes(&topology.bytes, &inventory.bytes)?;
+            Ok((loaded, [topology.written, inventory.written]))
         })();
         host.fault = None;
         let refusal = match loaded {
             Err(error) => Some(TopologySourceRefusal::Input(error)),
-            Ok(loaded) if loaded != self.expected => Some(TopologySourceRefusal::ChangedInput),
-            Ok(_) => None,
+            Ok((loaded, _)) if loaded != self.expected => Some(TopologySourceRefusal::ChangedInput),
+            Ok((_, written)) => (!self.is_alive(written)).then_some(TopologySourceRefusal::Silent),
         };
         if let Some(refusal) = refusal {
             return self.withdraw(host, operation, refusal, None);
@@ -371,6 +379,18 @@ impl FileTopologySource {
                 Some(checked),
             )
         }
+    }
+
+    /// Both signs are looked at, also if the first is too old: each has to be remembered
+    /// from the moment it was seen.
+    fn is_alive(&mut self, written: [SystemTime; 2]) -> bool {
+        let (wall, steady) = (SystemTime::now(), Instant::now());
+        self.silence.as_mut().is_none_or(|files| {
+            let [topology, inventory] = files;
+            let topology = topology.is_alive(written[0], wall, steady);
+            let inventory = inventory.is_alive(written[1], wall, steady);
+            topology && inventory
+        })
     }
 
     fn withdraw(
@@ -439,52 +459,15 @@ fn quarantine(host: &mut FileOversight) {
     }
 }
 
-fn same_file(a: &Metadata, b: &Metadata) -> bool {
-    a.is_file()
-        && b.is_file()
-        && a.dev() == b.dev()
-        && a.ino() == b.ino()
-        && a.len() == b.len()
-        && a.mtime() == b.mtime()
-        && a.mtime_nsec() == b.mtime_nsec()
-        && a.ctime() == b.ctime()
-        && a.ctime_nsec() == b.ctime_nsec()
+fn silence(limits: TopologySourceLimits) -> Result<Option<[Silence; 2]>, Error> {
+    limits
+        .max_silence_ms
+        .map(|longest| Silence::at_most(Duration::from_millis(longest)).map(|file| [file; 2]))
+        .transpose()
 }
-fn read_regular(path: &Path, maximum: usize) -> Result<Vec<u8>, InventoryLoadError> {
-    let before = fs::symlink_metadata(path).map_err(|_| InventoryLoadError::Unreadable)?;
-    if !before.is_file() || before.file_type().is_symlink() || before.len() > maximum as u64 {
-        return Err(InventoryLoadError::Unreadable);
-    }
-    let mut file = File::open(path).map_err(|_| InventoryLoadError::Unreadable)?;
-    if !same_file(
-        &before,
-        &file
-            .metadata()
-            .map_err(|_| InventoryLoadError::Unreadable)?,
-    ) {
-        return Err(InventoryLoadError::Unreadable);
-    }
-    let mut bytes = Vec::new();
-    (&mut file)
-        .take(maximum as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| InventoryLoadError::Unreadable)?;
-    if bytes.len() > maximum {
-        return Err(InventoryLoadError::Schema(Error::Limit));
-    }
-    let after = fs::symlink_metadata(path).map_err(|_| InventoryLoadError::Unreadable)?;
-    if after.file_type().is_symlink()
-        || !same_file(&before, &after)
-        || !same_file(
-            &before,
-            &file
-                .metadata()
-                .map_err(|_| InventoryLoadError::Unreadable)?,
-        )
-    {
-        return Err(InventoryLoadError::Unreadable);
-    }
-    Ok(bytes)
+
+fn read_regular(path: &Path, maximum: usize) -> Result<Reading, InventoryLoadError> {
+    living_file::read_once_paid(path, maximum).map_err(|_| InventoryLoadError::Unreadable)
 }
 
 #[cfg(test)]

@@ -423,6 +423,43 @@ fn fixed_packet_bounds_source_selection_symlinks_and_bootstrap_clock_are_checked
     );
 }
 
+/// The more signs of life a producer gives, the more often one of them falls into a
+/// reading. That must not look like a lost source.
+#[test]
+fn a_producer_that_never_stops_beating_is_still_heard() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let root = Directory::new();
+    write(&root, pulse(1, 0, 1));
+    let source = reader(&root);
+    let done = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let mut generation = 1;
+            while !done.load(Ordering::Relaxed) {
+                generation += 1;
+                write(&root, pulse(generation, 0, generation));
+                std::thread::sleep(std::time::Duration::from_micros(200));
+            }
+        });
+        let mut last = 0;
+        let mut wrong = Vec::new();
+        for _ in 0..2_000 {
+            match source.read_heartbeat() {
+                Ok(beat) if beat.generation >= last => last = beat.generation,
+                other => wrong.push(other),
+            }
+        }
+        done.store(true, Ordering::Relaxed);
+        assert!(
+            wrong.is_empty(),
+            "{} wrong, first {:?}",
+            wrong.len(),
+            wrong[0]
+        );
+        assert!(last > 1, "the producer never got a turn");
+    });
+}
+
 #[test]
 fn heartbeat_work_cannot_consume_the_reserved_recovery_tail() {
     let root = Directory::new();

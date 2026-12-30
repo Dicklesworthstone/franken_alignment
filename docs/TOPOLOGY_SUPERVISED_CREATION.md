@@ -30,6 +30,8 @@ reader rejects final-component symlinks and oversized files. The native parser
 retains the complete input objects, including metadata outside the selected
 family. The graph's scope and target must match CONFIG exactly. Trusted parent
 directories and independently provisioned input contents remain required.
+Put `max_silence_ms` into the topology's `source_limits`, or nobody notices when
+[the scan that writes these files has died](LIVE_TOPOLOGY_SOURCE.md#a-scan-that-has-died).
 
 This option requires `--retain-history-anchor`. Both `create` and
 `create-checked` can select topology supervision. Checked composition admits only

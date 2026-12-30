@@ -6,6 +6,9 @@ The judges decide with evidence that another program collects. If that program d
 and the judges went on trusting it: no news looked like good news. Now an operator can ask for signs of life
 (`max_silence_ms`). If they stop, nothing is approved and nothing goes out.
 
+The same now holds for the program that looks for ways round the gate. If it died, its last report went on proving that
+there are none.
+
 ## 2026-12-30 · One broken file no longer keeps the stop from the fleet
 
 The command that stops many AIs at once first reads a small file about each of them. If a single one was missing or

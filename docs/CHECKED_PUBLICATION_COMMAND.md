@@ -51,6 +51,12 @@ its payload. The command accepts no fabricated digest or permission from a file.
 The recipe is an operator assertion about the review's dependencies; it does not
 prove a helper read a database or authenticate that database's contents.
 
+**This profile does not notice a dead producer.** If the program that writes `current` has died, its last
+file stays, and every reading of it succeeds. The later profiles demand a heartbeat from the producer:
+[`/2`](#required-live-change-feed-version-2) with a separate feed, [`/3`](COUPLED_PRODUCER_COMMAND.md) with
+one file for everything. The evidence file of the judges has
+[a setting of its own](FILE_SOURCE_GATE.md#a-producer-that-has-died).
+
 Creation publishes the mandatory native validation profile in the first journal
 image, before any actor proposal. After the actor gateway produces its action,
 the original file is read and bound once BEFORE any helper is launched. It must

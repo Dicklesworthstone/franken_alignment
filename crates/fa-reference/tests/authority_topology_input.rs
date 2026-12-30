@@ -424,6 +424,28 @@ fn collection_and_lifetime_source_limits_refuse_without_enlarging_original_caps(
 }
 
 #[test]
+fn the_document_says_how_long_its_scan_may_be_silent() {
+    let with = |field: &str| {
+        let document = TOPOLOGY.replace("\"checks\": 4096", &format!("\"checks\": 4096{field}"));
+        load(&document, INVENTORY)
+    };
+    assert_eq!(with("").unwrap().source_limits().max_silence_ms, None);
+    let watched = with(", \"max_silence_ms\": 60000").unwrap();
+    assert_eq!(watched.source_limits().max_silence_ms, Some(60000));
+    // Another limit is another document. A scan cannot give itself more time.
+    assert_ne!(watched, with(", \"max_silence_ms\": 60001").unwrap());
+    assert_ne!(watched, with("").unwrap());
+    for wrong in [
+        ", \"max_silence_ms\": 0",
+        ", \"max_silence_ms\": null",
+        ", \"max_silence_ms\": \"60000\"",
+        ", \"max_silence\": 60000",
+    ] {
+        assert!(with(wrong).is_err(), "{wrong}");
+    }
+}
+
+#[test]
 fn nonbrokered_inventory_is_valid_data_but_not_a_mediation_certificate() {
     let cooperative = INVENTORY.replace("brokered_effects", "cooperative_gate");
     assert_eq!(

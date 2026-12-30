@@ -28,6 +28,7 @@ use crate::reducer::Caps;
 use crate::round::{Verdict, commitment};
 use std::{
     collections::BTreeMap,
+    fs,
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -594,6 +595,87 @@ fn old_files_cannot_resurrect_coverage_but_explicit_newer_binding_allows_fresh_p
             resulting_version: 2
         }
     );
+}
+
+/// As if nobody had written the file for an hour.
+fn grow_old(path: &std::path::Path) {
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(hour_ago)
+        .unwrap();
+}
+fn watched(generation: u64) -> String {
+    text(generation).replace("\"checks\":32", "\"checks\":32,\"max_silence_ms\":60000")
+}
+
+#[test]
+fn a_dead_scan_withdraws_approved_work_and_the_same_files_written_again_do_not() {
+    // Each of the two files needs a sign of life of its own.
+    for (file, alive) in [
+        ("topology.json", false),
+        ("inventory.json", false),
+        ("topology.json", true),
+        ("inventory.json", true),
+    ] {
+        let root = Directory::new();
+        let (mut host, human, mut source) = fixture(&root, &watched(1));
+        certified(&refresh(&mut source, &mut host, 1));
+        let ready = prepare(&mut host, &human, 1);
+        let path = root.0.join(file);
+        let same = fs::read(&path).unwrap();
+        grow_old(&path);
+        if alive {
+            fs::write(&path, &same).unwrap();
+            certified(&refresh(&mut source, &mut host, 2));
+            dispatch(&mut host, &ready);
+            assert_eq!(host.inspect().control.ledger.charged, 16);
+            continue;
+        }
+        let result = refresh(&mut source, &mut host, 2);
+        assert_eq!(result.refusal, Some(TopologySourceRefusal::Silent));
+        assert!(result.checked.is_none());
+        assert_eq!(result.withdrawal.as_ref().unwrap().cancelled, vec![1]);
+        assert!(
+            host.dispatch(
+                host.revision(),
+                &ready.automatic,
+                &ready.human,
+                &ready.action,
+                &ready.inputs,
+                snapshot()
+            )
+            .is_err()
+        );
+        assert_eq!(host.inspect().executions, 0);
+        assert_eq!(host.inspect().control.ledger.available, 100);
+        assert!(!canonical(&host).available);
+        // The scan comes back. As after every loss, only newer files count from now on.
+        fs::write(&path, &same).unwrap();
+        assert_eq!(
+            refresh(&mut source, &mut host, 3).refusal,
+            Some(TopologySourceRefusal::CoverageUnavailable)
+        );
+        let newer = watched(2);
+        fs::write(root.0.join("topology.json"), &newer).unwrap();
+        let revision = host.revision();
+        source
+            .rebind(&mut host, revision, 4, loaded(&newer))
+            .unwrap();
+        certified(&refresh(&mut source, &mut host, 5));
+    }
+}
+
+#[test]
+fn without_the_setting_the_last_files_of_a_dead_scan_count_for_ever() {
+    let root = Directory::new();
+    let (mut host, _, mut source) = fixture(&root, &text(1));
+    grow_old(&root.0.join("topology.json"));
+    grow_old(&root.0.join("inventory.json"));
+    assert_eq!(source.limits().max_silence_ms, None);
+    certified(&refresh(&mut source, &mut host, 1));
 }
 
 #[test]

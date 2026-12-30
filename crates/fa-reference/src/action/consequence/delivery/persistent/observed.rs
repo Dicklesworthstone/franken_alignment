@@ -18,6 +18,7 @@ pub mod helpers;
 mod human;
 pub mod identity;
 mod journal;
+mod living_file;
 mod machine;
 pub mod mediation;
 mod memory;

@@ -204,6 +204,25 @@ fn selection(root: &Root, bypass: bool) -> Selection {
     fs::write(root.path("topology-profile.json"), &text).unwrap();
     Selection::decode(text.as_bytes()).unwrap()
 }
+/// As if nobody had written the file for an hour.
+fn grow_old(path: &Path) {
+    let hour_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(hour_ago)
+        .unwrap();
+}
+/// From now on the scan has to give a sign of life every minute.
+fn watch_the_scan(root: &Root) {
+    let path = root.path("topology.json");
+    let watched = fs::read_to_string(&path)
+        .unwrap()
+        .replace("\"checks\":32", "\"checks\":32,\"max_silence_ms\":60000");
+    assert!(watched.contains("max_silence_ms"));
+    fs::write(path, watched).unwrap();
+}
 fn publication_text(root: &Root) -> String {
     format!(
         r#"{{"schema":"fa.supervised-witnesses/1","source":91,"original":"{}","current":"{}","limits":{{"bindings":8,"steps":10000,"value_bytes":1048576}},"requests":{RECIPE}}}"#,
@@ -497,12 +516,16 @@ fn live_final_gate_checks_both_topology_and_witnesses_after_human_approved_dispa
         "missing-witness",
         "missing-topology",
         "both-missing",
+        "dead-topology",
+        "living-scan",
     ] {
         let root = Root::new();
         let config = configuration(&root);
         let (actor_profile, reviewer) = profiles(&root, &config);
         let (publication, action) = prepare(&root, &config, ElapsedTick(100000));
         let selected = selection(&root, false);
+        watch_the_scan(&root);
+        let goes_out = matches!(mode, "unrelated" | "living-scan");
         let store = config.store.clone();
         let bootstrap = config.profile.clone();
         let peer = actor(actor_profile.clone(), root.path("submit.json"));
@@ -537,6 +560,12 @@ fn live_final_gate_checks_both_topology_and_witnesses_after_human_approved_dispa
                             fs::remove_file(root.path("current.bin")).unwrap();
                             fs::remove_file(root.path("inventory.json")).unwrap();
                         }
+                        "dead-topology" => grow_old(&root.path("topology.json")),
+                        "living-scan" => {
+                            let same = fs::read(root.path("topology.json")).unwrap();
+                            grow_old(&root.path("topology.json"));
+                            fs::write(root.path("topology.json"), same).unwrap();
+                        }
                         _ => unreachable!(),
                     }
                     changed = true;
@@ -547,23 +576,19 @@ fn live_final_gate_checks_both_topology_and_witnesses_after_human_approved_dispa
         human.join().unwrap();
         let response = peer.join().unwrap();
         assert!(changed, "{mode}: {result:?}");
-        if mode == "unrelated" {
+        if goes_out {
             assert!(result.is_ok(), "{result:?}");
         } else if mode.contains("topology") || mode == "both-missing" {
             // The operator hears of it; the actor below learns only the outcome.
             let error = result.unwrap_err();
             assert!(error.contains("the last wiring check failed"), "{error}");
         }
-        assert_eq!(
-            executed(&response),
-            mode == "unrelated",
-            "{mode}: {response:?}"
-        );
+        assert_eq!(executed(&response), goes_out, "{mode}: {response:?}");
         let state = FileOversight::read_publication(&store, &bootstrap).unwrap();
-        assert_eq!(state.executions, u64::from(mode == "unrelated"));
+        assert_eq!(state.executions, u64::from(goes_out));
         assert_eq!(
             state.payload,
-            if mode == "unrelated" {
+            if goes_out {
                 b"network".to_vec()
             } else {
                 b"initial".to_vec()

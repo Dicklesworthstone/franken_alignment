@@ -95,6 +95,7 @@ impl super::super::FileMediationObserver {
             inventory_path,
             expected,
             limits,
+            silence: super::silence(limits)?,
             work: super::TopologySourceWork::default(),
             last_operation,
             last_rebind: None,

@@ -5,7 +5,7 @@
 //! Scope, generation and exact input bytes are checked; authentication is not.
 
 mod policy_stream;
-mod silence;
+pub(in crate::action::consequence) mod silence;
 pub use policy_stream::{PolicyFileSource, PolicyFileStatus};
 
 use super::earlier::EarlierReading;
@@ -489,7 +489,7 @@ impl FileEvidenceSource {
             None => false,
             Some(silence) => {
                 let given = meta.modified().map_err(|e| EvidenceError::Io(e.kind()))?;
-                !silence.is_broken(given, SystemTime::now(), Instant::now())
+                !silence.is_alive(given, SystemTime::now(), Instant::now())
             }
         };
         let next = EvidenceSnapshot::decode(&bytes)?;

@@ -2,6 +2,7 @@
 //! The producer/path and shared elapsed clock remain operator trust boundaries.
 mod bootstrap;
 pub mod feed;
+use super::super::super::living_file;
 use super::super::super::{FileOversight, JournalError, JournalFailure, JournalIo};
 use super::super::witness_gate::freshness::{read_heartbeat, write_heartbeat};
 use super::FileCaptureError;
@@ -11,10 +12,8 @@ use crate::action::consequence::delivery::persistent::codec::shared::{Reader, Wr
 use crate::action::consequence::delivery::publication_gate::changes::freshness::{
     PublicationFreshnessStatus, PublicationHeartbeat,
 };
-use std::fs::{self, File, Metadata};
-use std::io::{self, Read};
+use std::io;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 const DOMAIN: &[u8; 8] = b"FAPHBT01";
@@ -75,23 +74,9 @@ impl PublicationHeartbeatFile {
         self.source
     }
     pub fn read_heartbeat(&self) -> Result<PublicationHeartbeat, FileCaptureError> {
-        let before = regular(&self.path)?;
-        let file = File::open(&self.path)?;
-        let opened = file.metadata()?;
-        if !opened.is_file() || stamp(&before) != stamp(&opened) {
-            return Err(Error::Stale.into());
-        }
-        let mut bytes = Vec::with_capacity(PUBLICATION_HEARTBEAT_BYTES + 1);
-        (&file)
-            .take(PUBLICATION_HEARTBEAT_BYTES as u64 + 1)
-            .read_to_end(&mut bytes)?;
-        if bytes.len() > PUBLICATION_HEARTBEAT_BYTES {
-            return Err(Error::Limit.into());
-        }
-        if stamp(&opened) != stamp(&file.metadata()?)
-            || stamp(&opened) != stamp(&regular(&self.path)?)
-        {
-            return Err(Error::Stale.into());
+        let bytes = living_file::read(&self.path, PUBLICATION_HEARTBEAT_BYTES)?.bytes;
+        if bytes.len() < PUBLICATION_HEARTBEAT_BYTES {
+            return Err(Error::Incomplete.into());
         }
         let heartbeat = PublicationHeartbeat::from_bytes(&bytes)?;
         if heartbeat.source != self.source {
@@ -99,30 +84,6 @@ impl PublicationHeartbeatFile {
         }
         Ok(heartbeat)
     }
-}
-fn regular(path: &Path) -> Result<Metadata, FileCaptureError> {
-    let metadata = fs::symlink_metadata(path)?;
-    if !metadata.is_file() || metadata.file_type().is_symlink() {
-        return Err(Error::Binding.into());
-    }
-    if metadata.len() > PUBLICATION_HEARTBEAT_BYTES as u64 {
-        return Err(Error::Limit.into());
-    }
-    if metadata.len() < PUBLICATION_HEARTBEAT_BYTES as u64 {
-        return Err(Error::Incomplete.into());
-    }
-    Ok(metadata)
-}
-fn stamp(m: &Metadata) -> (u64, u64, u64, i64, i64, i64, i64) {
-    (
-        m.dev(),
-        m.ino(),
-        m.len(),
-        m.mtime(),
-        m.mtime_nsec(),
-        m.ctime(),
-        m.ctime_nsec(),
-    )
 }
 
 impl FileOversight {

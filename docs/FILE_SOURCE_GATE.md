@@ -58,6 +58,8 @@ both on one machine. The setting belongs to the config of a running service; it 
 the journal, and reopening with another config changes it. The rule is checked when the evidence
 is read, so a silence between two reads costs nothing and is found at the next one.
 
+The [scan of the ways round the gate](LIVE_TOPOLOGY_SOURCE.md#a-scan-that-has-died) has the same rule.
+
 ## Durable floors and failure
 
 Producer generation and semantic epoch cannot move backward, including after all

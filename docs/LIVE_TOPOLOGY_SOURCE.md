@@ -28,6 +28,34 @@ fixed lifetime dimension also withdraws coverage without another read. Work is
 logical source admission, not physical I/O, wall time or process memory. The
 checker's own work and journal reconstruction are additional native costs.
 
+## A scan that has died
+
+The two files say that nothing gets round the gate. If the program that writes them dies, they stay
+as they are, every comparison succeeds, and a new way round is never found. So the topology
+document can demand signs of life from its scan:
+
+```json
+"source_limits": {"checks": 4096, "read_bytes": 16777216, "max_silence_ms": 60000}
+```
+
+Each of the two files then has to be written again (with the same bytes) or touched at least that
+often. Write a new file beside it and rename it; a file that is rewritten in place can be seen
+empty. If a sign of life falls into a reading, the file is read again, up to 16 times and never
+for more bytes than one reading may take. This is no new generation, so nothing that was approved
+is lost.
+
+After more silence the coverage is withdrawn with the reason `Silent`, on the wire `silent`, and all
+rules for a lost source apply: approvals are revoked, a dispatched publication is sealed, and
+coverage comes back only with newer generations and an explicit rebind. So choose several times the
+interval of the scan. The age is measured as for [the evidence file](FILE_SOURCE_GATE.md#a-producer-that-has-died),
+with the same limits: whoever may write to the folder can give the sign, and a scan that is alive
+and wrong is not found.
+
+The setting is part of the compared document. A scan that changes it later has changed the input,
+and coverage is withdrawn. A rebind cannot change it either. The commands of the service take
+their expectation from the first reading of these files, so look at the setting before the start.
+Without it, nobody notices a dead scan.
+
 ## Loss, interruption and replacement
 
 An unwind guard quarantines the original owner across input acquisition,

@@ -542,6 +542,7 @@ fn refusal(value: &TopologySourceRefusal) -> &'static str {
         TopologySourceRefusal::CheckNotAcknowledged => "check_not_acknowledged",
         TopologySourceRefusal::Input(_) => "input_invalid",
         TopologySourceRefusal::ChangedInput => "changed_input",
+        TopologySourceRefusal::Silent => "silent",
         TopologySourceRefusal::CoverageUnavailable => "coverage_unavailable",
         TopologySourceRefusal::NotCertified => "not_certified",
     }

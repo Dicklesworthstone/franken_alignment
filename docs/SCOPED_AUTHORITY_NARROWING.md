@@ -92,6 +92,12 @@ no source evidence, fresh clock observation, helper judgment or human approval.
 It does not reset the actor, replace policy, resend an effect or alter a pending
 stream.
 
+**An AI that keeps acting can make a narrowing miss.** Each of its actions moves the control
+sequence, and a request for an earlier point refuses. This is on purpose. A narrowing replaces the
+list of targets that somebody has read, and must not replace one that nobody has seen. A stop has
+no such condition: a [remote stop](TOWER_FENCE.md) also takes effect from an earlier point.
+So whoever has to act at once should stop the run, and narrow the next one.
+
 An exact healthy retry returns the original native receipt. A changed request
 under the same operation conflicts. Reopening through an applicable existing
 recovery path preserves that durable namespace and receipt; retrying the

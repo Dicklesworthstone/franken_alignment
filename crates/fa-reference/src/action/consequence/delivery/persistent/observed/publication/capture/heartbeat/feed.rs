@@ -2,6 +2,7 @@
 //! A producer-owned file contains BOTH the records and their closed heartbeat.
 //! It is not an authenticated source, a permission or a missing-tail substitute.
 pub(in crate::action::consequence::delivery::persistent::observed) mod ingest;
+use super::super::super::super::living_file;
 use super::super::super::witness_gate::changes::{read_change, write_change};
 use super::super::super::witness_gate::freshness::{read_heartbeat, write_heartbeat};
 use super::super::super::witnesses::producer::{
@@ -12,8 +13,6 @@ use crate::Error;
 use crate::action::consequence::delivery::persistent::codec::shared::{Reader, Writer};
 use crate::action::consequence::delivery::publication_gate::changes::PublicationChange;
 pub use ingest::PublicationFeedReport;
-use std::fs::{self, File};
-use std::io::Read;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
@@ -160,26 +159,7 @@ impl PublicationFeedFile {
         } else {
             MAX_FEED_BYTES
         };
-        let before = regular(&self.path, max_bytes)?;
-        let file = File::open(&self.path)?;
-        let opened = file.metadata()?;
-        if !opened.is_file() || super::stamp(&before) != super::stamp(&opened) {
-            return Err(Error::Stale.into());
-        }
-        let mut bytes = Vec::new();
-        // Reserve the whole bounded read plus its overflow sentinel before I/O.
-        bytes
-            .try_reserve_exact(max_bytes + 1)
-            .map_err(|_| Error::Limit)?;
-        (&file).take(max_bytes as u64 + 1).read_to_end(&mut bytes)?;
-        if bytes.len() > max_bytes {
-            return Err(Error::Limit.into());
-        }
-        if super::stamp(&opened) != super::stamp(&file.metadata()?)
-            || super::stamp(&opened) != super::stamp(&regular(&self.path, max_bytes)?)
-        {
-            return Err(Error::Stale.into());
-        }
+        let bytes = living_file::read(&self.path, max_bytes)?.bytes;
         let batch = match self.producer {
             None => PublicationFeedBatch::from_bytes(&bytes)?,
             Some(profile) => {
@@ -195,14 +175,4 @@ impl PublicationFeedFile {
         }
         Ok(batch)
     }
-}
-fn regular(path: &Path, max_bytes: usize) -> Result<fs::Metadata, FileCaptureError> {
-    let metadata = fs::symlink_metadata(path)?;
-    if !metadata.is_file() || metadata.file_type().is_symlink() {
-        return Err(Error::Binding.into());
-    }
-    if metadata.len() > max_bytes as u64 {
-        return Err(Error::Limit.into());
-    }
-    Ok(metadata)
 }

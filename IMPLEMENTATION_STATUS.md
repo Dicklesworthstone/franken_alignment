@@ -1,5 +1,20 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · A dead scan no longer goes on proving that nothing gets round the gate
+
+**Written, not yet tested.** The service takes the ways out and their gates from two files, and reads them again before every
+decision and every publication. If the scan that writes them died, its last files stayed, and every comparison succeeded for
+ever. A new way round the gate would never have been found (`franken_alignment-control-proof-4i1u.31`,
+[contract](docs/LIVE_TOPOLOGY_SOURCE.md#a-scan-that-has-died), FA-072, FA-073).
+
+Now the document can say how long its scan may be silent (`source_limits.max_silence_ms`). Both files need a sign of life.
+After too much silence the coverage is withdrawn, as after every other failed reading, and comes back only with newer files
+and an explicit rebind. The setting is optional. Without it, a dead scan goes unnoticed as before.
+
+A program that often gives signs of life sometimes does so while its file is being read. The topology, witness, heartbeat
+and change-feed readers took that for a lost source and withdrew everything. They now share one reader that discards such a
+reading and tries again (`observed/living_file.rs`).
+
 ## 2026-12-30 · A dead evidence producer no longer looks like a quiet world
 
 **Written, not yet tested.** The service reads its evidence file again before every decision, and each reading starts a new

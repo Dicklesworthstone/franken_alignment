@@ -25,6 +25,9 @@ pub const MAX_TOPOLOGY_SOURCE_READ_BYTES: u64 = 1024 * 1024 * 1024;
 pub struct TopologySourceLimits {
     pub checks: u64,
     pub read_bytes: u64,
+    /// How long the scan may give no sign of life. `None`: nobody would notice if it
+    /// had died, and its last files would count for ever.
+    pub max_silence_ms: Option<u64>,
 }
 
 /// Complete loaded inventory metadata is retained alongside the selected graph.
@@ -97,10 +100,19 @@ impl LoadedAuthorityTopology {
             return Err(schema(Error::Limit));
         }
         let source = object(required(root, "source_limits")?)?;
-        exact_fields(source, &["checks", "read_bytes"])?;
+        let watched = source.contains_key("max_silence_ms");
+        exact_fields(
+            source,
+            if watched {
+                &["checks", "max_silence_ms", "read_bytes"]
+            } else {
+                &["checks", "read_bytes"]
+            },
+        )?;
         let source_limits = TopologySourceLimits {
             checks: nonzero(required(source, "checks")?)?,
             read_bytes: nonzero(required(source, "read_bytes")?)?,
+            max_silence_ms: source.get("max_silence_ms").map(nonzero).transpose()?,
         };
         if source_limits.checks > MAX_TOPOLOGY_SOURCE_CHECKS
             || source_limits.read_bytes > MAX_TOPOLOGY_SOURCE_READ_BYTES

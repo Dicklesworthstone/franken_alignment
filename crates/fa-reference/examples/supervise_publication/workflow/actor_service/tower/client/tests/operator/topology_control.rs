@@ -261,7 +261,7 @@ fn constructed_receipt(
                 ("verified", Json::Null, Json::Null)
             }
             "coverage_unavailable" => ("not_checked", text("coverage_unavailable"), Json::Null),
-            "changed_input" | "input_invalid" => {
+            "changed_input" | "input_invalid" | "silent" => {
                 checks += 1;
                 revision += 1;
                 floor += 1;
@@ -379,6 +379,11 @@ fn client_retains_original_topology_stages_refusals_and_exact_action_selection()
             (
                 "completed",
                 Some("changed_input"),
+                matches!(action, FileTopologyAction::Rebind { .. }),
+            ),
+            (
+                "completed",
+                Some("silent"),
                 matches!(action, FileTopologyAction::Rebind { .. }),
             ),
             (

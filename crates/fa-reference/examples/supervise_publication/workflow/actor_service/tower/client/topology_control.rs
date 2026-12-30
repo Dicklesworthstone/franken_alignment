@@ -563,8 +563,10 @@ fn refresh_report(
             (0, 0)
         }
         "not_checked"
-            if matches!(refusal.as_str(), Some("input_invalid" | "changed_input"))
-                && !withdrawal.is_null()
+            if matches!(
+                refusal.as_str(),
+                Some("input_invalid" | "changed_input" | "silent")
+            ) && !withdrawal.is_null()
                 && checks == 1 =>
         {
             (1, 1)
