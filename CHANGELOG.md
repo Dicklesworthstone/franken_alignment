@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · The package policy says what is read
+
+The policy for packages now names every file whose code reads from disk, 51 of them, and the check compares the list with the code.
+It also names the two tools for the formal checks, which had been missing. Two refusals that nobody had tested have tests. None of
+it has been compiled yet.
+
 ## 2026-12-30 · One wrong approval must not give away the gate
 
 The check whether the AI can get round the gate now asks the same about commands that were approved: until now such a command could

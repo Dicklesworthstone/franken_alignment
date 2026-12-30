@@ -7,10 +7,19 @@ use crate::source_snapshot;
 
 const LINUX: &str = "x86_64-unknown-linux-gnu";
 
-/// A policy with one package and these three lists.
+/// A policy with one package and these three lists. It lets nothing read.
 fn policy(changes: &[&str], sockets: &[&str], programs: &[&str]) -> Json {
+    policy_with_readers(changes, sockets, programs, &[])
+}
+
+fn policy_with_readers(
+    changes: &[&str],
+    sockets: &[&str],
+    programs: &[&str],
+    readers: &[&str],
+) -> Json {
     let text = format!(
-        r#"{{"admission":{{"local_packages":[{{"runtime_closure":{{"changes_files":{changes:?},"opens_sockets":{sockets:?},"starts_programs":{programs:?}}}}}]}}}}"#
+        r#"{{"admission":{{"local_packages":[{{"runtime_closure":{{"changes_files":{changes:?},"opens_sockets":{sockets:?},"starts_programs":{programs:?},"reads_files":{readers:?}}}}}]}}}}"#
     );
     parse(text.as_bytes(), Limits::default()).unwrap()
 }
@@ -43,7 +52,7 @@ fn alone(source: &str) -> Vec<Reach> {
 
 #[test]
 fn every_way_to_write_it_is_found_and_similar_words_are_not() {
-    use Reach::{ChangesFiles, OpensSockets, StartsPrograms};
+    use Reach::{ChangesFiles, OpensSockets, ReadsFiles, StartsPrograms};
     for (source, expected) in [
         (
             "fn f() { std::process::Command::new(p); }",
@@ -75,22 +84,41 @@ fn every_way_to_write_it_is_found_and_similar_words_are_not() {
         ("fn f() { fs::write(p, b); }", vec![ChangesFiles]),
         ("fn f() { std::fs::remove_dir_all(p); }", vec![ChangesFiles]),
         ("use std::fs::{self, rename};", vec![ChangesFiles]),
-        ("use std::fs as files;", vec![ChangesFiles]),
+        // Under another name, or with a choice made elsewhere, it may be both.
+        ("use std::fs as files;", vec![ChangesFiles, ReadsFiles]),
+        ("use std::fs::*;", vec![ChangesFiles, ReadsFiles]),
+        ("use std::fs::File as F;", vec![ChangesFiles, ReadsFiles]),
         ("use std::os::unix::fs::symlink;", vec![ChangesFiles]),
         ("fn f() { File::create(p); }", vec![ChangesFiles]),
-        ("fn f() { File::options(); }", vec![ChangesFiles]),
-        ("fn f() { OpenOptions::new(); }", vec![ChangesFiles]),
+        (
+            "fn f() { File::options(); }",
+            vec![ChangesFiles, ReadsFiles],
+        ),
+        (
+            "fn f() { OpenOptions::new(); }",
+            vec![ChangesFiles, ReadsFiles],
+        ),
         (
             "fn f(file: &File) { file.set_permissions(m); }",
             vec![ChangesFiles],
         ),
+        ("fn f() { fs::read(p); }", vec![ReadsFiles]),
+        ("fn f() { File::open(p); }", vec![ReadsFiles]),
+        ("use std::fs::{self, read_to_string};", vec![ReadsFiles]),
         (
-            "fn f() { fs::read(p); fs::symlink_metadata(p); File::open(p); <File as Read>::read(f) }",
+            "fn f(folder: &Path) { folder.read_dir(); }",
+            vec![ReadsFiles],
+        ),
+        ("fn f(link: &Path) { link.read_link(); }", vec![ReadsFiles]),
+        // Its owner and its size say nothing about what is in it, and whoever is handed
+        // an open file did not choose it.
+        (
+            "fn f() { fs::symlink_metadata(p); p.exists(); <File as Read>::read(f); f.read(b) }",
             vec![],
         ),
         (
             "fn f() { fs::copy(a, b); UnixStream::connect(p); Command::new(p); }",
-            vec![ChangesFiles, OpensSockets, StartsPrograms],
+            vec![ChangesFiles, OpensSockets, StartsPrograms, ReadsFiles],
         ),
         // Words in comments and texts do nothing.
         (
@@ -235,7 +263,7 @@ fn modules_are_found_where_the_compiler_looks_for_them() {
         assert_eq!(
             tree(&policy(&[], &[], &[reached]), &files),
             Ok(format!(
-                "{} Rust files, all of them compiled and none with internet; outside tests changes_files 0, opens_sockets 0, starts_programs 1",
+                "{} Rust files, all of them compiled and none with internet; outside tests changes_files 0, opens_sockets 0, starts_programs 1, reads_files 0",
                 files.len()
             )),
             "{label}"
@@ -280,6 +308,13 @@ fn a_list_must_name_every_file_and_no_other() {
         refusal
             .ends_with("src/lib.rs is on the list `opens_sockets`, but the code does not show it")
     );
+
+    // The same file may not read as well without being named for that too.
+    let files = [("src/lib.rs", "fn f() { fs::write(p, fs::read(q)); }")];
+    let both = policy_with_readers(&["src/lib.rs"], &[], &[], &["src/lib.rs"]);
+    assert!(tree(&both, &files).is_ok());
+    let refusal = tree(&policy(&["src/lib.rs"], &[], &[]), &files).unwrap_err();
+    assert!(refusal.ends_with("src/lib.rs belongs on the list `reads_files`"));
 }
 
 #[test]
@@ -349,13 +384,15 @@ fn the_real_code_matches_the_real_policy_and_one_change_does_not() {
     assert_eq!(programs, 23, "{roots:?}");
     let summary = verdict(LIBRARY, "").expect("the policy names what the code reaches");
     assert!(
-        summary.ends_with("changes_files 27, opens_sockets 13, starts_programs 6"),
+        summary.ends_with("changes_files 27, opens_sockets 13, starts_programs 6, reads_files 51"),
         "{summary}"
     );
 
     let start = "\nfn f() { std::process::Command::new(\"sh\"); }";
     let refusal = verdict(LIBRARY, start).unwrap_err();
     assert!(refusal.ends_with(&format!("{LIBRARY} belongs on the list `starts_programs`")));
+    let refusal = verdict(LIBRARY, "\nfn f() { std::fs::read(\"key\"); }").unwrap_err();
+    assert!(refusal.ends_with(&format!("{LIBRARY} belongs on the list `reads_files`")));
     let hidden = format!("\n#[cfg(test)]\nmod more_tests {{{start} }}");
     assert!(verdict(LIBRARY, &hidden).is_ok());
 

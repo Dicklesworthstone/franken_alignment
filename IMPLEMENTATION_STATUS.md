@@ -1,5 +1,23 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · The package policy says what is read and which tools run
+
+A separate reader held `l7wn.1`, `0bzr`, `FA-053` and `FA-054` against the evidence of `48e318b0`. None of them could close.
+What was missing in `l7wn.1`:
+
+- **File reads were not classified**, although the task names model inputs. The policy now has a fourth list per package,
+  `reads_files`, with 51 files. `os_reach.rs` compares it with the code in both directions, as it does with the other three.
+  The list was worked out by a second program, written separately in Python. It reproduces the three older lists exactly.
+- **Two tools were missing.** The policy named `cargo`, `rustc`, `sha256sum` and `shasum`. `xtask` also starts `lake` and `java`
+  for the formal checks. Both are listed and required now.
+- **Two untested refusals have tests**: a source folder that lies too deep, next to the deepest allowed one, and a feature that a
+  manifest asks for on one platform only. Cargo reports such a feature for every platform, so it is refused on all of them.
+- **Two false statements are corrected**: `fa-journal` was admitted on 2026-10-17, not on 2026-09-07, and `fa-reference` is no
+  longer a "test-only logical oracle". Plan §19.8 says that its text describes September.
+
+**None of this has been compiled yet.** `FA-053` itself stays open whatever these tests show: its contract starts from an audit of
+Asupersync, and no foundation has an inventory. The roadmap now calls it `in_progress`, as the tracker does.
+
 ## 2026-12-30 · An approved command must not reach the gate, and nothing outlives a stop
 
 The threat packet `FA-002` asks for a review of the trust boundaries by somebody who did not write them. A separate reader has

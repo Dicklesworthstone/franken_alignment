@@ -297,6 +297,7 @@ fn check_runtime(
             "changes_files",
             "opens_sockets",
             "starts_programs",
+            "reads_files",
             "trust_boundary",
         ],
     )?;
@@ -315,7 +316,7 @@ fn check_runtime(
             exact_string_set(
                 runtime,
                 "operator_tools",
-                &["cargo", "rustc", "sha256sum", "shasum"],
+                &["cargo", "java", "lake", "rustc", "sha256sum", "shasum"],
                 path,
             )?;
             exact_string_set(
@@ -740,6 +741,21 @@ mod tests {
             .expect("runtime closure exists");
         object_mut(runtime).insert("operator_tools".to_string(), Json::Array(Vec::new()));
         assert_refusal(&empty_xtask_tools, "operator_tools");
+
+        // The tools of the formal checks count as much as Cargo.
+        for tool in ["cargo", "java", "lake"] {
+            let mut unnamed = policy();
+            let runtime = row_mut(&mut unnamed, 1)
+                .get_mut("runtime_closure")
+                .expect("runtime closure exists");
+            let Some(Json::Array(tools)) = object_mut(runtime).get_mut("operator_tools") else {
+                panic!("tools must be an array")
+            };
+            let before = tools.len();
+            tools.retain(|name| name.as_str() != Some(tool));
+            assert_eq!(tools.len(), before - 1, "{tool}");
+            assert_refusal(&unnamed, "operator_tools");
+        }
     }
 
     #[test]

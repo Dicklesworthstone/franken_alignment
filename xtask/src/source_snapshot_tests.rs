@@ -546,6 +546,29 @@ fn more_than_8192_empty_source_directories_hits_the_global_traversal_limit() {
 }
 
 #[test]
+fn a_folder_that_lies_too_deep_refuses_and_the_one_above_it_does_not() {
+    let sandbox = Sandbox::new();
+    let manifest = sandbox.manifest_bytes();
+    // `xtask/src` and thirteen more: a file in the last one has a path of sixteen parts.
+    let deepest = format!("xtask/src{}", "/a".repeat(13));
+    fs::create_dir_all(sandbox.root.join(&deepest)).expect("create the deepest allowed folder");
+    let report = verify_sandbox(&sandbox, &manifest);
+    assert!(report.is_verified(), "{:?}", report.findings);
+
+    let too_deep = format!("{deepest}/a");
+    fs::create_dir(sandbox.root.join(&too_deep)).expect("create one folder more");
+    // Nobody would see this file, because the walk ends above it.
+    fs::write(
+        sandbox.root.join(&too_deep).join("hidden.rs"),
+        "fn f() {}\n",
+    )
+    .expect("written");
+    let report = verify_sandbox(&sandbox, &manifest);
+    assert_refusal(&report, "path_depth_exceeded", &too_deep);
+    assert!(!report.is_verified());
+}
+
+#[test]
 fn malformed_digest_is_rejected_before_source_tree_can_be_verified() {
     let sandbox = Sandbox::new();
     let manifest = String::from_utf8(sandbox.manifest_bytes()).expect("manifest is JSON UTF-8");

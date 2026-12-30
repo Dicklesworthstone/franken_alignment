@@ -206,13 +206,21 @@ fn an_extra_feature_that_leaves_the_lockfile_alone_is_refused_in_a_graph_from_ca
     let manifest = "crates/fa-reference/Cargo.toml";
     let text = fs::read_to_string(root.join(manifest)).expect("manifest");
     let approved = "default-features = false";
-    let [as_approved, alloc, zeroize] = [
-        "",
-        r#", features = ["alloc"]"#,
-        r#", features = ["zeroize"]"#,
+    let with = |more: &str| change(&text, "sha2 = ", approved, &format!("{approved}{more}"));
+    // The approved line stays as it is, and a section for one platform asks for more.
+    let only_on = |system: &str| {
+        format!(
+            "{text}\n[target.'cfg(target_os = \"{system}\")'.dependencies]\nsha2 = {{ version = \"=0.11.3\", {approved}, features = [\"alloc\"] }}\n"
+        )
+    };
+    let [as_approved, alloc, on_linux, on_macs, zeroize] = [
+        with(""),
+        with(r#", features = ["alloc"]"#),
+        only_on("linux"),
+        only_on("macos"),
+        with(r#", features = ["zeroize"]"#),
     ]
-    .map(|more| {
-        let changed = change(&text, "sha2 = ", approved, &format!("{approved}{more}"));
+    .map(|changed| {
         fs::write(folder.join(manifest), changed).expect("written");
         crate::collect_metadata(&folder, LINUX)
     });
@@ -223,14 +231,18 @@ fn an_extra_feature_that_leaves_the_lockfile_alone_is_refused_in_a_graph_from_ca
     let as_approved = as_approved.expect("real Cargo metadata");
     let report = check(&as_approved, &policy, LINUX).expect("readable");
     assert!(report.is_admitted(), "{:?}", report.findings);
-    let alloc = String::from_utf8(alloc.expect("Cargo sees nothing wrong")).expect("UTF-8");
-    assert_refused(
-        &alloc,
-        &policy,
-        LINUX,
-        Phase::Features,
-        "feature_set_mismatch",
-    );
+    // Cargo reports a feature for every platform, wherever it was asked for. So one for
+    // Macs alone is refused on Linux as well.
+    for graph in [alloc, on_linux, on_macs] {
+        let graph = String::from_utf8(graph.expect("Cargo sees nothing wrong")).expect("UTF-8");
+        assert_refused(
+            &graph,
+            &policy,
+            LINUX,
+            Phase::Features,
+            "feature_set_mismatch",
+        );
+    }
     // This one needs another package. Cargo refuses it itself, because the lockfile is locked.
     assert_says(zeroize, "failed");
     assert_eq!(lock, fs::read(root.join("Cargo.lock")).expect("lockfile"));

@@ -1,7 +1,7 @@
 //! What the code of the three local packages can reach outside itself.
 //!
 //! `registry/dependency_policy.json` lists the files that start programs, open
-//! sockets or change files. This check compares the lists with the code, so that
+//! sockets, change files or read them. This check compares the lists with the code, so that
 //! no new way out goes unnoticed. It begins at the targets that Cargo reports and
 //! follows `mod` and `include!`, without what only tests compile. The internet is
 //! refused everywhere, in tests too.
@@ -37,11 +37,18 @@ pub(crate) enum Reach {
     ChangesFiles,
     OpensSockets,
     StartsPrograms,
+    /// The contents of a file, a folder or a link. Asking who owns a file, or whether
+    /// it exists, is not on the list.
+    ReadsFiles,
 }
 
 impl Reach {
-    pub(crate) const ALL: [Self; 3] =
-        [Self::ChangesFiles, Self::OpensSockets, Self::StartsPrograms];
+    pub(crate) const ALL: [Self; 4] = [
+        Self::ChangesFiles,
+        Self::OpensSockets,
+        Self::StartsPrograms,
+        Self::ReadsFiles,
+    ];
 
     /// The name of its list in the policy.
     pub(crate) const fn field(self) -> &'static str {
@@ -49,6 +56,7 @@ impl Reach {
             Self::ChangesFiles => "changes_files",
             Self::OpensSockets => "opens_sockets",
             Self::StartsPrograms => "starts_programs",
+            Self::ReadsFiles => "reads_files",
         }
     }
 
@@ -101,6 +109,18 @@ impl Reach {
             Self::StartsPrograms => {
                 names(code, "process", |name| name == "Command")
                     || names(code, "Command", |name| name == "new")
+            }
+            Self::ReadsFiles => {
+                code.iter()
+                    .any(|token| matches!(token, Word("OpenOptions" | "read_dir" | "read_link")))
+                    || renamed(code, "File")
+                    || renamed(code, "fs")
+                    || names(code, "File", |name| {
+                        name.starts_with("open") || name == "options"
+                    })
+                    || names(code, "fs", |name| {
+                        name.starts_with("read") || name == "copy"
+                    })
             }
         }
     }

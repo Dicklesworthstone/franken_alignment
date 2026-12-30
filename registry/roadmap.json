@@ -1704,7 +1704,7 @@
       "id": "FA-053",
       "gate": "G0",
       "title": "Freeze transitive dependency policy",
-      "status": "blocked",
+      "status": "in_progress",
       "depends_on": [],
       "invariants": [
         "FA-INV-029"
@@ -1718,7 +1718,8 @@
         "artifacts/execution/2026-09-07-epoch4-receipt.json",
         "artifacts/execution/2026-09-07-epoch4-attempt1.log",
         "artifacts/execution/2026-09-07-epoch5-receipt.json",
-        "artifacts/execution/2026-09-07-epoch5-attempt1.log"
+        "artifacts/execution/2026-09-07-epoch5-attempt1.log",
+        "artifacts/execution/2026-12-30-official-check-receipt.json"
       ]
     },
     {
