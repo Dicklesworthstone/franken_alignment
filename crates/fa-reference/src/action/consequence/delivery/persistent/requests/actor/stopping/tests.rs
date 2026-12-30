@@ -345,6 +345,124 @@ fn each_predecessor_coordinate_is_checked_before_work_or_snapshot_consumption() 
 }
 
 #[test]
+fn a_busy_run_cannot_turn_a_stop_away() {
+    let root = Root::new();
+    let (mut host, reviewer) = reserved(&root);
+    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot())
+        .unwrap();
+    dispatch_existing(&mut host, &reviewer, 701);
+    let (actor, mut supervisor) = host.into_actor_gateway();
+    let (port, grant) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
+    let seen = request(&supervisor, 801);
+
+    // The operator has looked and is typing. The AI goes on asking.
+    for external_request in 702..712 {
+        let revision = supervisor.host().unwrap().revision();
+        supervisor.set_snapshot(revision, Some(snapshot())).unwrap();
+        actor.submit(external_request, &proposal(b"ok")).unwrap();
+    }
+    let present = basis(&supervisor.host().unwrap());
+    assert!(present.journal_revision >= seen.expected().journal_revision + 10);
+
+    let stopped = receipt(port.fence(seen));
+    assert_eq!(stopped.before(), present);
+    assert_ne!(stopped.before(), seen.expected());
+    // Everything it asked for in the meantime is cancelled. What was already
+    // sent stays charged, because nobody knows yet whether it happened.
+    assert_eq!(
+        stopped.stop().cancelled(),
+        (2..=11).collect::<Vec<u64>>().as_slice()
+    );
+    assert_eq!(stopped.progress().unresolved, vec![1]);
+    assert_eq!(stopped.progress().charged_units, 8);
+    let after = supervisor.host().unwrap().inspect();
+    assert_eq!(after.control.ledger.stages[&1], ActionState::Unknown);
+    assert_eq!(after.executions, 0);
+    assert_eq!(
+        actor.submit(712, &proposal(b"ok")).unwrap_err(),
+        ActorError::Unavailable
+    );
+
+    // The same message once more tells the same story and stops nothing twice.
+    let files = root.files();
+    assert_eq!(receipt(port.fence(seen)), stopped);
+    assert_eq!(
+        port.fence(FileFenceRequest::new(801, present).unwrap()),
+        Err(FileFenceError::IdempotencyConflict)
+    );
+    assert_eq!(grant.remaining_operations(), 0);
+    assert_eq!(root.files(), files);
+    assert_eq!(supervisor.host().unwrap().inspect(), after);
+}
+
+#[test]
+fn a_stop_must_name_a_point_that_the_run_really_had() {
+    let root = Root::new();
+    let (mut host, reviewer) = reserved(&root);
+    let first = basis(&host);
+    host.submit_request(host.revision(), 701, spec(b"ok"), snapshot())
+        .unwrap();
+    dispatch_existing(&mut host, &reviewer, 701);
+    let (_, supervisor) = host.into_actor_gateway();
+    let (port, grant) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
+    let present = basis(&supervisor.host().unwrap());
+    assert!(first.journal_revision < present.journal_revision);
+    assert!(first.control_sequence < present.control_sequence);
+
+    let mut other_run = first;
+    other_run.scope.run += 1;
+    let mut later_sequence = first;
+    later_sequence.control_sequence = present.control_sequence + 1;
+    let mut later_epoch = first;
+    later_epoch.authority_epoch = present.authority_epoch + 1;
+    let mut later_revision = first;
+    later_revision.journal_revision = present.journal_revision + 1;
+    // The present revision has one sequence only, and this is not it.
+    let mut never = present;
+    never.control_sequence = first.control_sequence;
+    let before = supervisor.host().unwrap().inspect();
+    let files = root.files();
+    for expected in [
+        other_run,
+        later_sequence,
+        later_epoch,
+        later_revision,
+        never,
+    ] {
+        assert!(!expected.reached_by(&present));
+        assert_eq!(
+            port.fence(FileFenceRequest::new(802, expected).unwrap()),
+            Err(FileFenceError::StalePredecessor),
+            "{expected:?}"
+        );
+    }
+    assert_eq!(grant.remaining_operations(), 1);
+    assert_eq!(supervisor.host().unwrap().inspect(), before);
+    assert_eq!(root.files(), files);
+
+    // Untouched, the same old point stops the run.
+    let stopped = receipt(port.fence(FileFenceRequest::new(802, first).unwrap()));
+    assert_eq!(stopped.before(), present);
+}
+
+#[test]
+fn a_stop_that_was_decided_before_a_restart_stops_the_run_after_it() {
+    let root = Root::new();
+    let (host, _) = reserved(&root);
+    let seen = basis(&host);
+    drop(host);
+    let (host, _) = FileOversight::open(root.store(), profile()).unwrap();
+    let (_, supervisor) = host.into_actor_gateway();
+    let present = basis(&supervisor.host().unwrap());
+    // The restart withdrew every permission and started a new epoch.
+    assert!(seen.authority_epoch < present.authority_epoch);
+    let (port, _grant) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
+    let stopped = receipt(port.fence(FileFenceRequest::new(803, seen).unwrap()));
+    assert_eq!(stopped.before(), present);
+    assert!(supervisor.host().unwrap().inspect().stop.is_some());
+}
+
+#[test]
 fn reserve_and_full_original_event_allowance_are_required_without_replay() {
     let missing = Root::new();
     let host = owner(&missing);

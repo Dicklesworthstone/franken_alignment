@@ -71,6 +71,8 @@ pub struct OversightBroker {
     issuer: Rc<()>,
     inputs: BTreeMap<u64, InputSlot>,
     started_rounds: BTreeSet<u64>,
+    /// The reviews that did not let their action pass.
+    stopped: human::StopRecord,
     captured_bytes: usize,
     credibility: Option<reliability::EvaluationState>,
     human: Option<human::HumanGate>,
@@ -145,6 +147,7 @@ impl OversightBroker {
             issuer: Rc::new(()),
             inputs: BTreeMap::new(),
             started_rounds: BTreeSet::new(),
+            stopped: human::StopRecord::default(),
             captured_bytes: 0,
             credibility: None,
             human: None,
@@ -327,6 +330,7 @@ impl OversightBroker {
         }
         // Prepare evidence accounting before mutating the owning authority.
         let evaluated = self.prepare_evaluation(&review)?;
+        let stopped = (!permitting).then(|| review.stopped());
         let policy = self.delivery.apply_review(review.policy, snapshot)?;
         let slot = self
             .inputs
@@ -334,6 +338,9 @@ impl OversightBroker {
             .expect("retained input slot");
         slot.approved = permitting.then_some(review.revision);
         slot.objections = review.objections;
+        if let Some(stopped) = stopped {
+            self.stopped.add(stopped);
+        }
         if let Some((applied, prepared)) = evaluated {
             self.credibility
                 .as_mut()

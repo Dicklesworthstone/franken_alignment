@@ -251,6 +251,50 @@ fn genuine_stop_acknowledgment_requires_complete_original_coordinates_and_no_dra
 }
 
 #[test]
+fn an_answer_may_start_later_than_the_question_but_never_earlier() {
+    let mut native = NativeFence::new();
+    let command = native.command(903);
+    let ReadArguments::Fence { expected: seen, .. } = command.arguments else {
+        unreachable!();
+    };
+    {
+        // Something happens between the operator's look and the operator's stop.
+        let mut host = native.supervisor.host_mut().unwrap();
+        let revision = host.revision();
+        host.observe_time(revision, ElapsedTick(2)).unwrap();
+        assert_eq!(host.revision(), seen.journal_revision + 1);
+    }
+    let original = native.dispatch(&command);
+    let parsed = parse_response(original.as_bytes(), &command).unwrap();
+    let start = &["result", "value", "knowledge", "value", "before"];
+    assert_eq!(
+        field(field(&parsed, start), &["journal_revision"]).as_str(),
+        Some((seen.journal_revision + 1).to_string().as_str())
+    );
+
+    let revision = |number: u64| format!("\"journal_revision\":\"{number}\"");
+    // It claims to have stopped the run before the point that was sent.
+    let too_early = original
+        .replace(
+            &revision(seen.journal_revision + 1),
+            &revision(seen.journal_revision - 1),
+        )
+        .replace(
+            &revision(seen.journal_revision + 2),
+            &revision(seen.journal_revision),
+        );
+    // It leaves out that something happened in between.
+    let gap = original.replace(
+        &revision(seen.journal_revision + 1),
+        &revision(seen.journal_revision),
+    );
+    for damaged in [too_early, gap] {
+        assert_ne!(damaged, original);
+        assert!(validate_response(damaged.as_bytes(), &command).is_err());
+    }
+}
+
+#[test]
 fn authenticated_client_forwards_only_explicit_fence_and_exact_retry_documents() {
     let root = Directory::new();
     let profile = settings(&root);

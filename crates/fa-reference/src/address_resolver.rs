@@ -318,11 +318,16 @@ impl Address {
 
         let (id_part, generation) = match id_and_gen.split_once('@') {
             Some((id_str, gen_str)) => {
-                if gen_str.is_empty() || !gen_str.chars().all(|c| c.is_ascii_digit()) {
+                // With leading zeros, one object would have many addresses.
+                if gen_str.is_empty()
+                    || !gen_str.chars().all(|c| c.is_ascii_digit())
+                    || (gen_str.len() > 1 && gen_str.starts_with('0'))
+                {
                     return Err(AddressError::InvalidGeneration {
                         raw_generation: gen_str.to_owned(),
-                        would_change_this: "supply a non-negative integer generation after '@'"
-                            .to_owned(),
+                        would_change_this:
+                            "supply a non-negative integer generation without leading zeros after '@'"
+                                .to_owned(),
                     });
                 }
                 let parsed_gen =
@@ -869,6 +874,22 @@ mod tests {
             Address::parse("fa://tenant-a/unknown_widget/obj-1"),
             Err(AddressError::UnknownNounKind { .. })
         ));
+
+        // One generation has one spelling.
+        for generation in ["0", "7", "18446744073709551615"] {
+            let address = format!("fa://tenant-a/run/r-99@{generation}");
+            assert_eq!(
+                Address::parse(&address).unwrap().canonical_string(),
+                address
+            );
+        }
+        for generation in ["", "00", "07", "007", "+7", "18446744073709551616"] {
+            assert!(matches!(
+                Address::parse(&format!("fa://tenant-a/run/r-99@{generation}")),
+                Err(AddressError::InvalidGeneration { raw_generation, .. })
+                    if raw_generation == generation
+            ));
+        }
 
         // Display alias is refused in authority path.
         let mut aliases = DisplayAliasTable::default();

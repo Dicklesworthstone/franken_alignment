@@ -1,12 +1,12 @@
 //! Resume sparse placement at the exact next edge, not at the start of a search.
 //! The original synchronous planner remains an independent scheduling oracle.
+use super::storage::{Layout, Residual, Rows, Search, Step, filled, project};
 use super::{
-    AuthorityGraph, CutPlan, CutPlanOutcome, CutPlanningLimits, CutPlanningWork, CutProposal,
-    EnforcerCost, Error, MAX_PLANNING_EDGE_VISITS, MAX_RESIDUAL_ARCS, NodeKind, PathWitness,
-    PlannedCut, Projection, Reach, Residual, validate_costs,
+    AuthorityGraph, CutPlan, CutPlanOutcome, CutPlanningLimits, CutPlanningWork, EnforcerCost,
+    Error, begin_at_actors, block, cut_gates, path_to_a_sink, unreachable_sinks,
 };
-use std::collections::{BTreeMap, VecDeque};
 use std::fmt;
+use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CutPlanningStatus {
@@ -55,20 +55,16 @@ enum Phase {
 #[must_use = "finish the complete plan or cancel without installing a partial cut"]
 pub struct CutPlanningCursor {
     graph: AuthorityGraph,
-    prices: BTreeMap<u64, u64>,
+    units: Vec<u64>,
     finite_bound: u64,
     infinity: u64,
     limits: CutPlanningLimits,
-    arc_count: usize,
-    ordinals: BTreeMap<u64, usize>,
-    rows: Vec<Vec<(usize, usize)>>,
-    roots: Vec<usize>,
-    sinks: Vec<usize>,
+    layout: Layout,
+    rows: Rows<Step>,
     blocked: Vec<bool>,
-    reach: Reach,
-    queue: VecDeque<usize>,
-    row: Option<usize>,
-    edge: usize,
+    search: Search,
+    /// The steps or arcs of the current row that are still to be read.
+    row: Range<usize>,
     residual: Option<Residual>,
     flow: u64,
     gates: Vec<u64>,
@@ -96,69 +92,36 @@ impl AuthorityGraph {
         costs: &[EnforcerCost],
         limits: CutPlanningLimits,
     ) -> Result<CutPlanningCursor, Error> {
-        if limits.residual_arcs == 0
-            || limits.residual_arcs > MAX_RESIDUAL_ARCS
-            || limits.edge_visits == 0
-            || limits.edge_visits > MAX_PLANNING_EDGE_VISITS
-        {
-            return Err(Error::Limit);
-        }
-        self.admitted_inventory()?;
+        limits.validate()?;
+        self.begin_within(costs, limits)
+    }
+
+    pub(super) fn begin_within(
+        &self,
+        costs: &[EnforcerCost],
+        limits: CutPlanningLimits,
+    ) -> Result<CutPlanningCursor, Error> {
+        let start = self.start(costs, limits)?;
         let spec = self.spec();
-        let (prices, total) = validate_costs(spec, costs)?;
-        let infinity = total.checked_add(1).ok_or(Error::Overflow)?;
-        let terminals = spec
-            .nodes
-            .iter()
-            .filter(|node| matches!(node.kind, NodeKind::Actor | NodeKind::Sink))
-            .count();
-        let arc_count = spec
-            .nodes
-            .len()
-            .checked_add(spec.edges.len())
-            .and_then(|n| n.checked_add(terminals))
-            .and_then(|n| n.checked_mul(2))
-            .ok_or(Error::Limit)?;
-        if arc_count > limits.residual_arcs {
-            return Err(Error::Limit);
-        }
-        // Move the ORIGINAL projection's sparse rows and ID mapping. Its only
-        // borrow is not retained; the immutable graph shares its original declaration.
-        let projection = Projection::new(spec);
-        let mut reach = Reach {
-            seen: vec![false; spec.nodes.len()],
-            predecessor: vec![None; spec.nodes.len()],
-        };
-        let mut queue = VecDeque::new();
-        for &root in &projection.roots {
-            reach.seen[root] = true;
-            queue.push_back(root);
-        }
+        let mut search = Search::new(2 * spec.nodes.len() + 2)?;
+        begin_at_actors(spec, &mut search);
         Ok(CutPlanningCursor {
             graph: self.clone(),
-            prices,
-            finite_bound: total,
-            infinity,
+            units: start.units,
+            finite_bound: start.total,
+            infinity: start.infinity,
             limits,
-            arc_count,
-            ordinals: projection.ordinals,
-            rows: projection.rows,
-            roots: projection.roots,
-            sinks: projection.sinks,
-            blocked: vec![false; spec.nodes.len()],
-            reach,
-            queue,
-            row: None,
-            edge: 0,
+            layout: start.layout,
+            // The immutable graph shares its original declaration.
+            rows: project(spec)?,
+            blocked: filled(spec.nodes.len(), false)?,
+            search,
+            row: 0..0,
             residual: None,
             flow: 0,
             gates: Vec::new(),
             phase: Phase::Original,
-            work: CutPlanningWork {
-                projection_nodes: spec.nodes.len(),
-                projection_edges: spec.edges.len(),
-                ..CutPlanningWork::default()
-            },
+            work: CutPlanningWork::of(spec, &start.layout),
             status: CutPlanningStatus::Planning,
             interrupted: false,
             minimum: 1,
@@ -280,19 +243,16 @@ impl CutPlanningCursor {
                     self.start_search(true);
                 }
                 _ => {
-                    if let Some(row) = self.row {
-                        let len = if matches!(self.phase, Phase::Residual) {
-                            self.residual.as_ref().ok_or(Error::Incomplete)?.rows[row].len()
-                        } else {
-                            self.rows[row].len()
-                        };
-                        if self.edge < len {
-                            return Ok(1);
-                        }
+                    if !self.row.is_empty() {
+                        return Ok(1);
                     }
-                    self.row = self.queue.pop_front();
-                    self.edge = 0;
-                    if self.row.is_some() {
+                    if let Some(from) = self.search.take() {
+                        self.row = match &self.residual {
+                            Some(residual) if matches!(self.phase, Phase::Residual) => {
+                                residual.rows.range(from)
+                            }
+                            _ => self.rows.range(from),
+                        };
                         continue;
                     }
                     self.end_search()?;
@@ -307,46 +267,36 @@ impl CutPlanningCursor {
     fn step(&mut self) -> Result<(), Error> {
         match self.phase {
             Phase::Bottleneck { at, amount } => {
-                let (from, index) = self.reach.predecessor[at].ok_or(Error::Binding)?;
-                let capacity =
-                    self.residual.as_ref().ok_or(Error::Incomplete)?.rows[from][index].remaining;
+                let arc = self.search.by(at).ok_or(Error::Binding)?;
+                let residual = self.residual.as_ref().ok_or(Error::Incomplete)?;
                 self.phase = Phase::Bottleneck {
-                    at: from,
-                    amount: amount.min(capacity),
+                    at: residual.origin(arc),
+                    amount: amount.min(residual.rows.items[arc].remaining),
                 };
             }
             Phase::Augment { at, amount, next } => {
-                let (from, index) = self.reach.predecessor[at].ok_or(Error::Binding)?;
+                let arc = self.search.by(at).ok_or(Error::Binding)?;
                 let residual = self.residual.as_mut().ok_or(Error::Incomplete)?;
-                let arc = residual.rows[from][index];
-                residual.rows[from][index].remaining =
-                    arc.remaining.checked_sub(amount).ok_or(Error::Binding)?;
-                let reverse = &mut residual.rows[arc.to][arc.reverse];
-                reverse.remaining = reverse
-                    .remaining
-                    .checked_add(amount)
-                    .ok_or(Error::Overflow)?;
+                residual.push(arc, amount)?;
                 self.phase = Phase::Augment {
-                    at: from,
+                    at: residual.origin(arc),
                     amount,
                     next,
                 };
             }
-            _ => {
-                let from = self.row.ok_or(Error::Incomplete)?;
-                let (to, index, admitted) = if matches!(self.phase, Phase::Residual) {
-                    let arc =
-                        self.residual.as_ref().ok_or(Error::Incomplete)?.rows[from][self.edge];
-                    (arc.to, self.edge, arc.remaining > 0)
-                } else {
-                    let (to, index) = self.rows[from][self.edge];
-                    (to, index, !self.blocked[to])
-                };
-                self.edge += 1;
-                if admitted && !self.reach.seen[to] {
-                    self.reach.seen[to] = true;
-                    self.reach.predecessor[to] = Some((from, index));
-                    self.queue.push_back(to);
+            Phase::Residual => {
+                let index = self.row.next().ok_or(Error::Incomplete)?;
+                let residual = self.residual.as_ref().ok_or(Error::Incomplete)?;
+                let arc = residual.rows.items[index];
+                if arc.remaining > 0 {
+                    self.search.find(arc.to as usize, index);
+                }
+            }
+            Phase::Original | Phase::AllGates | Phase::Final => {
+                let index = self.row.next().ok_or(Error::Incomplete)?;
+                let step = self.rows.items[index];
+                if !self.blocked[step.to as usize] {
+                    self.search.find(step.to as usize, step.edge as usize);
                 }
             }
         }
@@ -354,33 +304,18 @@ impl CutPlanningCursor {
     }
 
     fn source(&self) -> usize {
-        2 * self.rows.len()
+        2 * self.graph.spec().nodes.len()
     }
     fn sink(&self) -> usize {
         self.source() + 1
     }
     fn start_search(&mut self, residual: bool) {
-        let size = if residual {
-            self.sink() + 1
-        } else {
-            self.rows.len()
-        };
-        self.reach = Reach {
-            seen: vec![false; size],
-            predecessor: vec![None; size],
-        };
-        self.queue.clear();
-        self.row = None;
-        self.edge = 0;
         if residual {
             let source = self.source();
-            self.reach.seen[source] = true;
-            self.queue.push_back(source);
+            self.search.begin();
+            self.search.root(source);
         } else {
-            for &root in &self.roots {
-                self.reach.seen[root] = true;
-                self.queue.push_back(root);
-            }
+            begin_at_actors(self.graph.spec(), &mut self.search);
         }
     }
     fn ready(&mut self, outcome: CutPlanOutcome) {
@@ -389,133 +324,47 @@ impl CutPlanningCursor {
         self.minimum = 0;
     }
     fn end_search(&mut self) -> Result<(), Error> {
+        let spec = self.graph.spec();
         match self.phase {
             Phase::Original => {
-                let sinks: Vec<_> = self
-                    .sinks
-                    .iter()
-                    .filter(|&&sink| !self.reach.seen[sink])
-                    .map(|&sink| self.graph.spec().nodes[sink].id)
-                    .collect();
+                let sinks = unreachable_sinks(spec, &self.search);
                 if !sinks.is_empty() {
                     self.ready(CutPlanOutcome::Unreachable { sinks });
                 } else {
-                    self.blocked = self
-                        .graph
-                        .spec()
-                        .nodes
-                        .iter()
-                        .map(|node| self.prices.contains_key(&node.id))
-                        .collect();
+                    let gates = spec.enforcers.iter().map(|gate| gate.node);
+                    block(spec, &mut self.blocked, gates);
                     self.phase = Phase::AllGates;
                     self.start_search(false);
                 }
             }
             Phase::AllGates => {
-                if let Some(&sink) = self.sinks.iter().find(|&&sink| self.reach.seen[sink]) {
-                    let mut nodes = vec![self.graph.spec().nodes[sink].id];
-                    let mut edges = Vec::new();
-                    let mut at = sink;
-                    while let Some((from, edge)) = self.reach.predecessor[at] {
-                        edges.push(self.graph.spec().edges[edge].id);
-                        nodes.push(self.graph.spec().nodes[from].id);
-                        at = from;
-                    }
-                    nodes.reverse();
-                    edges.reverse();
-                    self.ready(CutPlanOutcome::Bypass(PathWitness { nodes, edges }));
+                if let Some(path) = path_to_a_sink(spec, &self.search) {
+                    self.ready(CutPlanOutcome::Bypass(path));
                 } else {
-                    let source = self.source();
-                    let sink = self.sink();
-                    let mut residual = Residual::new(sink + 1);
-                    for (index, node) in self.graph.spec().nodes.iter().enumerate() {
-                        residual.add(
-                            2 * index,
-                            2 * index + 1,
-                            self.prices.get(&node.id).copied().unwrap_or(self.infinity),
-                        );
-                        match node.kind {
-                            NodeKind::Actor => residual.add(source, 2 * index, self.infinity),
-                            NodeKind::Sink => residual.add(2 * index + 1, sink, self.infinity),
-                            _ => {}
-                        }
-                    }
-                    for edge in &self.graph.spec().edges {
-                        residual.add(
-                            2 * self.ordinals[&edge.from] + 1,
-                            2 * self.ordinals[&edge.to],
-                            self.infinity,
-                        );
-                    }
-                    self.work.residual_vertices = sink + 1;
-                    self.work.residual_arcs = residual.rows.iter().map(Vec::len).sum();
-                    if self.work.residual_arcs != self.arc_count {
-                        return Err(Error::Binding);
-                    }
+                    let residual = Residual::of(spec, &self.units, self.infinity)?;
+                    self.work.residual(&residual, &self.layout)?;
                     self.residual = Some(residual);
                     self.phase = Phase::Residual;
                     self.start_search(true);
                 }
             }
             Phase::Residual => {
-                if self.reach.seen[self.sink()] {
+                if self.search.seen(self.sink()) {
                     self.phase = Phase::Bottleneck {
                         at: self.sink(),
                         amount: u64::MAX,
                     };
                 } else {
-                    self.gates = self
-                        .graph
-                        .spec()
-                        .enforcers
-                        .iter()
-                        .filter(|gate| {
-                            let ordinal = self.ordinals[&gate.node];
-                            self.reach.seen[2 * ordinal] && !self.reach.seen[2 * ordinal + 1]
-                        })
-                        .map(|gate| gate.node)
-                        .collect();
-                    let cost = self
-                        .gates
-                        .iter()
-                        .try_fold(0_u64, |sum, id| sum.checked_add(self.prices[id]))
-                        .ok_or(Error::Overflow)?;
-                    if self.gates.is_empty() || cost != self.flow {
-                        return Err(Error::Binding);
-                    }
-                    self.blocked = self
-                        .graph
-                        .spec()
-                        .nodes
-                        .iter()
-                        .map(|node| self.gates.binary_search(&node.id).is_ok())
-                        .collect();
+                    self.gates = cut_gates(spec, &self.units, &self.search, self.flow)?;
+                    block(spec, &mut self.blocked, self.gates.iter().copied());
                     self.phase = Phase::Final;
                     self.start_search(false);
                 }
             }
             Phase::Final => {
-                if self.sinks.iter().any(|&sink| self.reach.seen[sink]) {
-                    return Err(Error::Binding);
-                }
-                let reachable = self
-                    .graph
-                    .spec()
-                    .nodes
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| self.reach.seen[*i])
-                    .map(|(_, node)| node.id)
-                    .collect();
-                let proposal = CutProposal {
-                    graph: self.graph.clone(),
-                    gates: std::mem::take(&mut self.gates),
-                    reachable,
-                };
-                self.ready(CutPlanOutcome::Candidate(PlannedCut {
-                    proposal,
-                    total_cost: self.flow,
-                }));
+                let gates = std::mem::take(&mut self.gates);
+                let planned = self.graph.planned(gates, self.flow, &self.search)?;
+                self.ready(CutPlanOutcome::Candidate(planned));
             }
             _ => return Err(Error::WrongState),
         }

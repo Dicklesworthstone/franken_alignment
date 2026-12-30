@@ -171,14 +171,14 @@ fn objections_keep_every_name_and_vote_and_refuse_whatever_is_not_an_objection()
 
 #[test]
 fn every_offer_version_obeys_the_same_frame_ceiling_and_unknown_versions_refuse() {
-    for version in [OFFER, WITNESSED_OFFER, OBJECTED_OFFER] {
+    for version in [OFFER, WITNESSED_OFFER, OBJECTED_OFFER, STOPPED_OFFER] {
         let mut header = [0; OFFER_HEADER_BYTES];
         header[..8].copy_from_slice(version);
         header[8..].copy_from_slice(&(MAX_REVIEW_BYTES as u64).to_be_bytes());
         assert_eq!(offer_frame_len(&header), Ok(MAX_REVIEW_BYTES));
         header[8..].copy_from_slice(&((MAX_REVIEW_BYTES + 1) as u64).to_be_bytes());
         assert_eq!(offer_frame_len(&header), Err(Error::Limit));
-        header[7] = 4;
+        header[7] = 5;
         assert_eq!(offer_frame_len(&header), Err(Error::InvalidInput));
     }
 }

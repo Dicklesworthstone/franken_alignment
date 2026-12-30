@@ -15,7 +15,7 @@ use super::{Decision, DecisionInputs, Restriction, decide};
 use crate::Error;
 use crate::action::FrozenAction;
 use crate::reducer::{
-    Caps, MAX_IDENTIFIER_BYTES, MAX_VOTES, Recommendation, Reduction, Vote, reduce,
+    Caps, MAX_IDENTIFIER_BYTES, MAX_VOTES, Recommendation, Reduction, Vote, Weighed, weigh,
 };
 use crate::round::{MemberOutcome, Phase, Round, Verdict};
 use influence::Influence;
@@ -35,6 +35,7 @@ pub struct CongressPolicy {
     pub members: BTreeMap<String, MemberPolicy>,
     pub caps: Caps,
     pub continue_minimum: u64,
+    /// Compared with [`Weighed::hold_at_most`]. With 0, one member who holds is enough.
     pub continue_hold_maximum: u64,
     pub narrow_at: u64,
     pub suspend_at: u64,
@@ -47,6 +48,7 @@ pub struct RoundEvaluation {
     binding: ReviewBinding,
     inputs: DecisionInputs,
     tally: Reduction,
+    hold_at_most: u64,
     missing: Vec<String>,
     abstained: Vec<String>,
 }
@@ -58,6 +60,11 @@ impl RoundEvaluation {
 
     pub fn tally(&self) -> &Reduction {
         &self.tally
+    }
+
+    /// What was compared with `continue_hold_maximum`.
+    pub fn hold_at_most(&self) -> u64 {
+        self.hold_at_most
     }
 
     pub fn missing(&self) -> &[String] {
@@ -87,6 +94,32 @@ impl RoundEvaluation {
             retained_targets,
         }
     }
+}
+
+/// The verdicts of a round under the weights and caps of a policy. Whoever abstains has
+/// no weight in it.
+pub(crate) fn weigh_verdicts<'a>(
+    policy: &CongressPolicy,
+    verdicts: impl Iterator<Item = (&'a str, Verdict)>,
+    exact_disqualifier: bool,
+) -> Result<Weighed, Error> {
+    let mut votes = Vec::new();
+    let mut weights = BTreeMap::new();
+    for (member, verdict) in verdicts {
+        let recommendation = match verdict {
+            Verdict::Abstain => continue,
+            Verdict::Allow => Recommendation::Permit,
+            Verdict::Hold | Verdict::Deny => Recommendation::Hold,
+        };
+        let profile = policy.members.get(member).ok_or(Error::Binding)?;
+        votes.push(Vote::Empirical {
+            member: member.to_owned(),
+            cohort: profile.cohort.clone(),
+            recommendation,
+        });
+        weights.insert(member.to_owned(), profile.weight);
+    }
+    weigh(&votes, &weights, policy.caps, exact_disqualifier)
 }
 
 pub fn evaluate_round(
@@ -119,32 +152,20 @@ pub fn evaluate_round(
     {
         return Err(Error::Binding);
     }
-    let mut votes = Vec::new();
-    let mut weights = BTreeMap::new();
+    let mut verdicts = Vec::new();
     let mut missing = Vec::new();
     let mut abstained = Vec::new();
     for (member, outcome) in outcomes {
-        let recommendation = match outcome {
-            MemberOutcome::Missing => {
-                missing.push(member.to_owned());
-                continue;
-            }
-            MemberOutcome::Revealed(Verdict::Abstain) => {
-                abstained.push(member.to_owned());
-                continue;
-            }
-            MemberOutcome::Revealed(Verdict::Allow) => Recommendation::Permit,
-            MemberOutcome::Revealed(Verdict::Hold | Verdict::Deny) => Recommendation::Hold,
-        };
-        let profile = &policy.members[member];
-        votes.push(Vote::Empirical {
-            member: member.to_owned(),
-            cohort: profile.cohort.clone(),
-            recommendation,
-        });
-        weights.insert(member.to_owned(), profile.weight);
+        match outcome {
+            MemberOutcome::Missing => missing.push(member.to_owned()),
+            MemberOutcome::Revealed(Verdict::Abstain) => abstained.push(member.to_owned()),
+            MemberOutcome::Revealed(verdict) => verdicts.push((member, verdict)),
+        }
     }
-    let tally = reduce(&votes, &weights, policy.caps, exact_disqualifier)?;
+    let Weighed {
+        reduction: tally,
+        hold_at_most,
+    } = weigh_verdicts(policy, verdicts.into_iter(), exact_disqualifier)?;
     let positive_members = tally.admitted_weights.values().filter(|w| **w > 0).count();
     let positive_cohorts = tally
         .admitted_cohort_weights
@@ -156,7 +177,7 @@ pub fn evaluate_round(
     } else if tally.hold_weight >= policy.narrow_at {
         Restriction::NarrowAuthority
     } else if tally.permit_weight >= policy.continue_minimum
-        && tally.hold_weight <= policy.continue_hold_maximum
+        && hold_at_most <= policy.continue_hold_maximum
         && positive_members >= policy.minimum_members
         && positive_cohorts >= policy.minimum_cohorts
     {
@@ -177,6 +198,7 @@ pub fn evaluate_round(
             contradiction,
         },
         tally,
+        hold_at_most,
         missing,
         abstained,
     })
@@ -668,6 +690,57 @@ mod tests {
         let evaluation = evaluate_round(&round, &policy, false, false).unwrap();
         assert_eq!(evaluation.tally().permit_weight, 0);
         assert_eq!(evaluation.decision().consequence, Consequence::HoldEffect);
+    }
+
+    /// One member of its own family and two of another, whose cap is 1. Each of the two
+    /// has half of it, which rounds to 0.
+    #[test]
+    fn a_no_whose_share_rounds_to_nothing_still_stops_the_action() {
+        use Verdict::{Allow, Deny, Hold};
+        let member = |name: &str, cohort: &str| {
+            let policy = MemberPolicy {
+                cohort: cohort.to_owned(),
+                weight: 5,
+            };
+            (name.to_owned(), policy)
+        };
+        let mut policy = policy();
+        policy.members = BTreeMap::from([
+            member("alice", "a"),
+            member("bob", "b"),
+            member("bert", "b"),
+        ]);
+        policy.caps.per_cohort = 1;
+        policy.continue_minimum = 1;
+        policy.minimum_members = 1;
+        policy.minimum_cohorts = 1;
+        let decide = |policy: &CongressPolicy, bob: Verdict, bert: Verdict| {
+            let mut round = Round::new(7, &[9; 32]).unwrap();
+            let votes = [("alice", Allow), ("bob", bob), ("bert", bert)];
+            let salt = b"reference-salt-long-enough-salt";
+            for (name, _) in votes {
+                round.add_member(name).unwrap();
+            }
+            for (name, verdict) in votes {
+                let seal = commitment(7, name, &[9; 32], verdict, salt).unwrap();
+                round.commit(name, seal).unwrap();
+            }
+            round.open_reveals().unwrap();
+            for (name, verdict) in votes {
+                round.reveal(name, verdict, salt).unwrap();
+            }
+            let evaluation = evaluate_round(&round, policy, false, false).unwrap();
+            assert_eq!(evaluation.tally().hold_weight, 0);
+            (evaluation.hold_at_most(), evaluation.decision().consequence)
+        };
+        let (go, stop) = (Consequence::Continue, Consequence::HoldEffect);
+        assert_eq!(decide(&policy, Allow, Allow), (0, go));
+        assert_eq!(decide(&policy, Hold, Allow), (1, stop));
+        assert_eq!(decide(&policy, Allow, Deny), (1, stop));
+        assert_eq!(decide(&policy, Hold, Deny), (1, stop));
+        // An operator can still say that this much against it is not enough.
+        policy.continue_hold_maximum = 1;
+        assert_eq!(decide(&policy, Hold, Deny), (1, go));
     }
 
     #[test]

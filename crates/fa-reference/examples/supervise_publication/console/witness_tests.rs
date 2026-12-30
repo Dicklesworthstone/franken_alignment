@@ -3,9 +3,11 @@
 #[path = "../../../tests/support/file_oversight.rs"]
 mod fixture;
 use super::*;
+use fa_reference::Snapshot;
 use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
 use fa_reference::action::consequence::gate::containment::session::policy::{Policy, Predicate};
+use fa_reference::action::consequence::oversight::CommitteeInput;
 use fa_reference::action::consequence::oversight::human::HumanDisposition;
 use fa_reference::round::Verdict;
 use std::io::Cursor;
@@ -18,6 +20,16 @@ fn packet(witnessed: bool) -> ReviewPacket {
 /// One vote is enough here, so that a request can reach the person although the
 /// other helper objected.
 fn packet_with(witnessed: bool, votes: [Verdict; 2]) -> ReviewPacket {
+    packet_after(witnessed, &[], false, votes)
+}
+/// After earlier reviews, each with the evidence that it had. The actor may then ask
+/// for the same thing `again`, as another attempt.
+fn packet_after(
+    witnessed: bool,
+    earlier: &[(&[u8], [Verdict; 2])],
+    again: bool,
+    votes: [Verdict; 2],
+) -> ReviewPacket {
     let root = fixture::Directory::new();
     let mut profile = fixture::profile();
     let nodes = if witnessed {
@@ -46,44 +58,25 @@ fn packet_with(witnessed: bool, votes: [Verdict; 2]) -> ReviewPacket {
     let mut snapshot = fixture::snapshot();
     snapshot.values.insert(7, UNTRUSTED.to_vec());
     snapshot.values.insert(9, Vec::new());
-    let action = host
-        .propose(
-            host.revision(),
-            1,
-            fixture::spec(&host, b"publication"),
-            snapshot.clone(),
-        )
-        .unwrap();
+    let propose = |host: &mut FileOversight, attempt: u64| {
+        let spec = fixture::spec(host, b"publication");
+        host.propose(host.revision(), attempt, spec, snapshot.clone())
+            .unwrap()
+    };
+    let mut attempt = 1;
+    let mut action = propose(&mut host, attempt);
+    for (round, (evidence, votes)) in (90..).zip(earlier) {
+        let inputs = fixture::inputs(&action, evidence);
+        voted(&mut host, attempt, round, &inputs, &snapshot, *votes);
+    }
+    if again {
+        attempt = 2;
+        action = propose(&mut host, attempt);
+    }
     let inputs = fixture::inputs(&action, b"native review evidence");
-    host.record_inputs(
-        host.revision(),
-        1,
-        host.input_revision(1).unwrap(),
-        inputs.clone(),
-    )
-    .unwrap();
-    host.begin_review(
-        host.revision(),
-        1,
-        101,
-        fixture::ROOT,
-        fixture::window(&host),
-        snapshot.clone(),
-    )
-    .unwrap();
-    for (member, vote) in fixture::MEMBERS.into_iter().zip(votes) {
-        fixture::commit(&mut host, 101, member, vote);
-    }
-    host.open_reveals(host.revision(), 101).unwrap();
-    for (member, vote) in fixture::MEMBERS.into_iter().zip(votes) {
-        host.reveal_review(host.revision(), 101, member, vote, fixture::salt(member))
-            .unwrap();
-    }
-    host.finish_review(host.revision(), 101, Some(&inputs), snapshot)
-        .unwrap()
-        .unwrap();
+    voted(&mut host, attempt, 101, &inputs, &snapshot, votes);
     let request = host
-        .request_human_approval(host.revision(), 1001, 1, &inputs, ElapsedTick(31))
+        .request_human_approval(host.revision(), 1001, attempt, &inputs, ElapsedTick(31))
         .unwrap();
     let before = host.inspect();
     let packet = ReviewPacket::capture(
@@ -98,6 +91,42 @@ fn packet_with(witnessed: bool, votes: [Verdict; 2]) -> ReviewPacket {
     assert_eq!(decoded.action(), &action);
     assert_eq!(host.inspect(), before);
     decoded
+}
+fn voted(
+    host: &mut FileOversight,
+    attempt: u64,
+    round: u64,
+    inputs: &CommitteeInput,
+    snapshot: &Snapshot,
+    votes: [Verdict; 2],
+) {
+    host.record_inputs(
+        host.revision(),
+        attempt,
+        host.input_revision(attempt).unwrap(),
+        inputs.clone(),
+    )
+    .unwrap();
+    host.begin_review(
+        host.revision(),
+        attempt,
+        round,
+        fixture::ROOT,
+        fixture::window(host),
+        snapshot.clone(),
+    )
+    .unwrap();
+    for (member, vote) in fixture::MEMBERS.into_iter().zip(votes) {
+        fixture::commit(host, round, member, vote);
+    }
+    host.open_reveals(host.revision(), round).unwrap();
+    for (member, vote) in fixture::MEMBERS.into_iter().zip(votes) {
+        host.reveal_review(host.revision(), round, member, vote, fixture::salt(member))
+            .unwrap();
+    }
+    host.finish_review(host.revision(), round, Some(inputs), snapshot.clone())
+        .unwrap()
+        .unwrap();
 }
 fn approval(packet: &ReviewPacket) -> Vec<u8> {
     format!(
@@ -170,7 +199,9 @@ fn an_objection_comes_before_everything_else_and_again_at_the_helper_that_raised
         assert_eq!(decision, ReviewDecision::Approve);
         let text = std::str::from_utf8(&output).unwrap();
         let first = format!("OBJECTIONS: 1 of 2 helpers voted against this:\n  beta: {word}\n");
-        let first = format!("=== ORIGINAL PUBLICATION REVIEW ===\n{first}Binding: ");
+        let first = format!(
+            "=== ORIGINAL PUBLICATION REVIEW ===\n{first}Stopped before: nothing reported\nBinding: "
+        );
         assert!(text.starts_with(&first));
         let again = format!("--- Helper beta ---\nThis helper voted against it: {word}\n");
         assert!(text.contains(&again));
@@ -188,6 +219,60 @@ fn an_objection_comes_before_everything_else_and_again_at_the_helper_that_raised
     let text = std::str::from_utf8(&output).unwrap();
     assert!(text.contains("\nObjections: none reported\n"));
     assert!(!text.contains("voted against"));
+}
+
+#[test]
+fn the_screen_says_what_stopped_the_same_action_before_and_whether_the_evidence_was_the_same() {
+    let (allow, against) = ([Verdict::Allow; 2], [Verdict::Allow, Verdict::Abstain]);
+    let same = b"native review evidence".as_slice();
+    let other = b"older evidence".as_slice();
+    let packet = packet_after(
+        true,
+        &[(other, [Verdict::Hold, Verdict::Abstain]), (same, against)],
+        false,
+        allow,
+    );
+    let mut output = Vec::new();
+    let decision = decide(&packet, &mut Cursor::new(approval(&packet)), &mut output).unwrap();
+    assert_eq!(decision, ReviewDecision::Approve);
+    let text = std::str::from_utf8(&output).unwrap();
+    let expected = "=== ORIGINAL PUBLICATION REVIEW ===\n\
+        Objections: none reported\n\
+        STOPPED BEFORE: earlier reviews that did not let this same action pass: 2\n"
+        .to_owned()
+        + "  Round 90, other evidence than now: held\n"
+        + "    alpha: hold\n"
+        + "    beta: abstained or gave no vote\n"
+        + "  Round 91, the same evidence as now: held\n"
+        + "    beta: abstained or gave no vote\n"
+        + "Binding: ";
+    assert!(text.starts_with(&expected), "{text}");
+    // A screen that fails before that is out reads no decision.
+    let mut limited = LimitedOutput {
+        remaining: location(&output, b"Round 91") + 4,
+    };
+    let mut input = Cursor::new(approval(&packet));
+    assert!(decide(&packet, &mut input, &mut limited).is_err());
+    assert_eq!(input.position(), 0);
+}
+
+/// Evidence of another attempt has another number, so nothing is said of it.
+#[test]
+fn the_screen_says_that_the_ai_was_stopped_when_it_asked_for_the_same_as_another_attempt() {
+    let against = [Verdict::Deny, Verdict::Abstain];
+    let same = b"native review evidence".as_slice();
+    let packet = packet_after(true, &[(same, against)], true, [Verdict::Allow; 2]);
+    let mut output = Vec::new();
+    render(&packet, &mut output).unwrap();
+    let text = std::str::from_utf8(&output).unwrap();
+    let expected = "\nObjections: none reported\n\
+        STOPPED BEFORE: earlier reviews that did not let this same action pass: 1\n"
+        .to_owned()
+        + "  Round 90, when the AI asked for it as attempt 1: held\n"
+        + "    alpha: deny\n"
+        + "    beta: abstained or gave no vote\n"
+        + "Binding: ";
+    assert!(text.contains(&expected), "{text}");
 }
 
 struct LimitedOutput {

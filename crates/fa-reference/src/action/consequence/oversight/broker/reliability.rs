@@ -16,7 +16,7 @@ use crate::round::review::andon::{AndonBudget, AndonLedger};
 use super::super::credibility::{
     Assessment, CasePage, CredibilityLedger, CredibilityPromotion, CredibilityReport,
     EvaluationCase, EvaluationProtocol, EvaluationTicket, GroundTruth, IndependentEvaluator,
-    PendingCase, PendingEvaluationPage, QualificationFailure, SealedAssessment,
+    PendingCase, PendingEvaluationPage, QualificationFailure, SealedAssessment, SharedMisses,
 };
 use super::super::joint_credibility::{
     self, JointPromotionPolicy, JointPromotionReport, ReplayBasis,
@@ -376,6 +376,19 @@ impl OversightBroker {
             .ok_or(Error::Incomplete)?
             .report(self.delivery.controller().policy().generation()))
     }
+    /// Which judges miss the same attacks, by the labels of the reviews under the rules
+    /// in force and with the families of the committee in force.
+    pub fn shared_misses(&self) -> Result<SharedMisses, Error> {
+        let controller = self.delivery.controller();
+        self.credibility
+            .as_ref()
+            .ok_or(Error::Incomplete)?
+            .ledger
+            .shared_misses(
+                controller.congress_policy(),
+                controller.policy().generation(),
+            )
+    }
     pub fn credibility_promotions(&self) -> Result<&[CredibilityPromotion], Error> {
         Ok(self
             .credibility
@@ -387,6 +400,7 @@ impl OversightBroker {
 
     /// The original planner has just recorded more evidence because of this review.
     pub(super) fn review_refined(&mut self, review: &ObservedReview) {
+        self.stopped.add(review.stopped());
         if let Some(state) = &mut self.credibility {
             let round = review.policy.replay_archive().anchor.round;
             state

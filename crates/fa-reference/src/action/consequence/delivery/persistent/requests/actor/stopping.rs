@@ -18,13 +18,30 @@ use std::rc::{Rc, Weak};
 /// Event counts are not a CPU, numerical-products or elapsed-time estimate.
 pub const MAX_FENCE_REPLAY_EVENTS: usize = MAX_JOURNAL_EVENTS;
 
-/// Exact native predecessor. A copied observation supplies no mutation grant.
+/// One point of one run. A copied observation supplies no mutation grant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileFenceBasis {
     pub scope: Scope,
     pub journal_revision: u64,
     pub control_sequence: u64,
     pub authority_epoch: u64,
+}
+
+impl FileFenceBasis {
+    /// Whether the same run can have stood here before it came to `present`.
+    ///
+    /// A stop is final and only takes rights away, so it stays right when the
+    /// run has moved on since its sender looked. The AI moves the run on itself,
+    /// with every request it makes: a stop that needed the exact present point
+    /// could be turned away for as long as the AI stays busy. No number of a run
+    /// ever goes back, and one journal revision has one sequence and one epoch.
+    pub fn reached_by(&self, present: &Self) -> bool {
+        self == present
+            || (self.scope == present.scope
+                && self.journal_revision < present.journal_revision
+                && self.control_sequence <= present.control_sequence
+                && self.authority_epoch <= present.authority_epoch)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,7 +61,7 @@ impl fmt::Display for FileFenceError {
 }
 impl std::error::Error for FileFenceError {}
 
-/// One caller-selected operation, bound to the complete observed predecessor.
+/// One caller-selected operation, and the complete point its sender last saw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileFenceRequest {
     operation: u64,
@@ -94,6 +111,8 @@ pub struct FileFenceReceipt {
 }
 
 impl FileFenceReceipt {
+    /// Where the run stood when the stop took effect. The run may have moved on
+    /// since the sender looked; `FileFenceRequest::expected` keeps that point.
     pub fn before(&self) -> FileFenceBasis {
         self.before
     }

@@ -322,6 +322,33 @@ fn stale_predecessor_and_unselected_actor_mutation_spend_no_fence_work() {
 }
 
 #[test]
+fn a_stop_that_was_prepared_before_the_ai_asked_again_still_stops_the_run() {
+    let mut fixture = fixture(MAX_FENCE_REPLAY_EVENTS);
+    fixture.submit(7);
+    let mut service = fixture.start();
+    let prepared = command(&fixture, 1002);
+    fixture.submit(8);
+    let before = fixture.driver.supervisor().host().unwrap().inspect();
+    let ReadArguments::Fence { expected: seen, .. } = &prepared.arguments else {
+        unreachable!();
+    };
+    assert!(seen.journal_revision < before.revision);
+    let response = fixture.query(&mut service, prepared);
+    known(&response, "fence");
+    let after = fixture.driver.supervisor().host().unwrap().inspect();
+    assert_eq!(after.revision, before.revision + 1);
+    assert!(after.stop.is_some());
+    for attempt in [1, 2] {
+        assert_eq!(
+            after.control.ledger.stages[&attempt],
+            ActionState::Cancelled
+        );
+    }
+    assert_eq!(remaining(&service), 0);
+    assert!(fixture.port.submit(9, &fixture.proposal()).is_err());
+}
+
+#[test]
 fn missing_reserve_insufficient_replay_and_old_profiles_never_stop_the_owner() {
     let mut missing = Fixture::new(1, 0);
     select(&mut missing, MAX_FENCE_REPLAY_EVENTS);

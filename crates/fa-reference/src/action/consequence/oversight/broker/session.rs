@@ -7,7 +7,7 @@ use super::super::replay::{
     OBSERVED_ARCHIVE_VERSION, ObservedDecisionArchive, ObservedReviewAnchor,
 };
 use super::CommitteeInput;
-use super::human::Objections;
+use super::human::{Objections, StoppedReview};
 use crate::Error;
 use crate::action::ElapsedTick;
 use crate::action::consequence::Decision;
@@ -330,6 +330,26 @@ impl ObservedReview {
             reveals_opened_at: self.reveals_opened_at,
             reveal_times: self.reveal_times.clone(),
             completed_at: self.completed_at,
+        }
+    }
+
+    /// What the person is told of this review if a later one lets the action pass.
+    pub(super) fn stopped(&self) -> StoppedReview {
+        let against = |vote: &Verdict| matches!(vote, Verdict::Hold | Verdict::Deny);
+        let mut objections = self.objections.clone();
+        objections.retain(|_, vote| against(vote));
+        StoppedReview {
+            attempt: self.attempt,
+            round: self.policy.round(),
+            input_revision: self.revision,
+            consequence: self.policy.decision().consequence,
+            objections,
+            silent: self
+                .missing()
+                .iter()
+                .chain(self.abstained())
+                .cloned()
+                .collect(),
         }
     }
 

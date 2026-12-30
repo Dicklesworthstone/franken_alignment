@@ -6,7 +6,7 @@ use super::{
     FileSituationReplayStatus, JournalError,
 };
 use crate::Error;
-use crate::action::consequence::oversight::credibility::CredibilityReport;
+use crate::action::consequence::oversight::credibility::{CredibilityReport, SharedMisses};
 use crate::round::review::andon::WindowAccounting;
 use std::collections::BTreeMap;
 
@@ -15,6 +15,8 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LiveLabels {
     pub report: CredibilityReport,
+    /// Whether the families are the ones that fail together.
+    pub shared_misses: SharedMisses,
     pub weight_changes: usize,
     /// The accounted false stops, if the service has an andon budget per period.
     pub false_stops: Option<BTreeMap<u64, WindowAccounting>>,
@@ -51,6 +53,7 @@ impl FileSituationReplay {
             Err(error) => return Err(error.into()),
             Ok(report) => Some(LiveLabels {
                 report,
+                shared_misses: broker.shared_misses()?,
                 weight_changes: broker.credibility_promotions()?.len(),
                 false_stops: match broker.andon_ledger() {
                     Err(Error::Incomplete) => None,

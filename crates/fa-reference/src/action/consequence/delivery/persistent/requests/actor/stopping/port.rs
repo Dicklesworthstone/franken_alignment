@@ -74,9 +74,12 @@ impl FileSupervisorFencePort {
         Weak::ptr_eq(&self.owner, &actor.owner) && self.scope == actor.scope
     }
 
-    /// Permanently close this original controller's admission. A complete
-    /// predecessor is required, and the native transition owns all cancellation,
-    /// revocation and retained liabilities. No endpoint drain is performed.
+    /// Permanently close this original controller's admission. The sender names
+    /// the complete point of this run that it last saw. The stop takes effect at
+    /// the present point, however far the run has moved on. A point that the run
+    /// has not reached, or never had, is refused. The native transition owns all
+    /// cancellation, revocation and retained liabilities. No endpoint drain is
+    /// performed.
     ///
     /// Exact retries under the same healthy owner and live grant return their
     /// historical result without another event, snapshot loss or reservation.
@@ -118,7 +121,7 @@ impl FileSupervisorFencePort {
         }
 
         let before = capture(&owner.host, self.scope)?;
-        if input.expected != before {
+        if !input.expected.reached_by(&before) {
             return Err(FileFenceError::StalePredecessor);
         }
         // Only the original live grant can return its cached acknowledgment.

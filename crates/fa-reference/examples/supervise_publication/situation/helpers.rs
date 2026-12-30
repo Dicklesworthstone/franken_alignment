@@ -95,6 +95,27 @@ fn live(live: &LiveLabels) -> String {
             )
         })
         .collect();
+    let shared = &live.shared_misses;
+    let pairs: Vec<_> = shared
+        .pairs
+        .iter()
+        .map(|pair| {
+            format!(
+                r#"{{"helpers":[{},{}],"same_family":{},"attacks":"{}"}}"#,
+                quote(&pair.first),
+                quote(&pair.second),
+                pair.same_family,
+                pair.missed_together,
+            )
+        })
+        .collect();
+    let together = format!(
+        r#"{{"attacks":"{}","by_all":"{}","pairs":[{}],"pairs_in_all":"{}"}}"#,
+        shared.attacks,
+        shared.missed_by_all,
+        pairs.join(","),
+        shared.pairs_in_all,
+    );
     let periods = live.false_stops.as_ref().map_or_else(
         || "null".to_owned(),
         |windows| {
@@ -125,7 +146,8 @@ fn live(live: &LiveLabels) -> String {
     format!(
         concat!(
             r#"{{"evaluation_revision":"{}","reviews":"{}","without_label":"{}","censored":"{}","#,
-            r#""false_stops":"{}","incident_open":{},"weight_changes":"{}","helpers":[{}],"periods":{}}}"#
+            r#""false_stops":"{}","incident_open":{},"weight_changes":"{}","helpers":[{}],"#,
+            r#""missed_together":{},"periods":{}}}"#
         ),
         report.revision,
         report.scoped_cases,
@@ -135,6 +157,7 @@ fn live(live: &LiveLabels) -> String {
         report.calibration_incident_open,
         live.weight_changes,
         helpers.join(","),
+        together,
         periods,
     )
 }

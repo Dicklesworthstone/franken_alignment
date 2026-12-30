@@ -8,7 +8,7 @@ use super::{
 };
 use crate::Error;
 use crate::action::consequence::activation::probe::learned::KvGroup;
-use crate::action::consequence::congress::CongressPolicy;
+use crate::action::consequence::congress::{CongressPolicy, weigh_verdicts};
 use crate::action::consequence::delivery::persistent::MAX_JOURNAL_EVENTS;
 use crate::action::consequence::delivery::persistent::observed::FileOversight;
 use crate::action::consequence::delivery::persistent::observed::replay::{
@@ -112,6 +112,12 @@ impl FileReviewExplanation {
     }
     pub fn tally(&self) -> &Reduction {
         &self.replay.review().archive().policy.tally
+    }
+    /// What the vote compared with `continue_hold_maximum`. The archive keeps the tally
+    /// and the verdicts, so this comes from the verdicts, by the function that decided.
+    pub fn hold_at_most(&self) -> Result<u64, Error> {
+        let verdicts = self.reveals().map(|(member, verdict, _)| (member, verdict));
+        weigh_verdicts(self.congress(), verdicts, false).map(|weighed| weighed.hold_at_most)
     }
     pub fn missing(&self) -> &[String] {
         &self.replay.review().archive().policy.missing
@@ -288,6 +294,12 @@ impl FileRefinementExplanation {
     }
     pub fn tally(&self) -> &Reduction {
         &self.replay.review().archive().policy.tally
+    }
+    /// What the vote compared with `continue_hold_maximum`. The archive keeps the tally
+    /// and the verdicts, so this comes from the verdicts, by the function that decided.
+    pub fn hold_at_most(&self) -> Result<u64, Error> {
+        let verdicts = self.reveals().map(|(member, verdict, _)| (member, verdict));
+        weigh_verdicts(self.congress(), verdicts, false).map(|weighed| weighed.hold_at_most)
     }
     pub fn missing(&self) -> &[String] {
         &self.replay.review().archive().policy.missing

@@ -206,17 +206,25 @@ impl DecisionArchive {
 
     /// Bind a replayed judgment to the reported control transition. This checks
     /// identity, order and consequence, not refunds or undisclosed other actions.
+    /// A review that lets the action go ahead has exactly the next position. One that
+    /// demands a stop may have a later one, because it counts although something else
+    /// happened first; what that was is not in this archive.
     pub fn verify_control_binding(
         &self,
         expected: &ReviewAnchor,
         receipt: &ControlReceipt,
     ) -> Result<ReplayedDecision, Error> {
         let replayed = self.verify(expected)?;
-        let sequence = expected
+        let next = expected
             .expected_control_sequence
             .checked_add(1)
             .ok_or(Error::Overflow)?;
-        if receipt.sequence != sequence
+        let in_order = if replayed.decision.consequence == Consequence::Continue {
+            receipt.sequence == next
+        } else {
+            receipt.sequence >= next
+        };
+        if !in_order
             || receipt.attempt != expected.attempt
             || receipt.action != expected.action
             || receipt.binding.round != expected.round

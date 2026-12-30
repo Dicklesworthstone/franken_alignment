@@ -8,6 +8,7 @@ pub mod receiver;
 use super::{CommitteeContract, CommitteeInput, ObservedReview, action_frame};
 use crate::Error;
 use crate::action::FrozenAction;
+use crate::action::consequence::Consequence;
 use crate::action::consequence::activation::probe::learned::{CheckedLearnedKv, KvGroup};
 use crate::evidence_view::{
     AuthorizationProjection, EvidencePartView, EvidenceViewManifest, OriginalIdentity,
@@ -107,7 +108,8 @@ impl SidecarCommitteeRound {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SidecarRefinementOutcome {
-    /// Every worker supplied a substantive verdict. The caller may apply THIS
+    /// Every worker supplied a substantive verdict, or the votes of the others or a
+    /// fixed rule already demand more than a hold. The caller may apply THIS
     /// review through the original broker; this type does not apply it itself.
     Final,
     /// Missing transport/protocol evidence is not a request for more sidecar data.
@@ -220,6 +222,11 @@ impl SidecarCongressPlan {
             });
         }
         if review.abstained().is_empty() {
+            return Ok(SidecarRefinementOutcome::Final);
+        }
+        // Whoever is unsure may ask for more evidence while the action is only held. A
+        // denial, a narrowing or a suspension stands without that vote and does not wait.
+        if review.decision().consequence != Consequence::HoldEffect {
             return Ok(SidecarRefinementOutcome::Final);
         }
         let members = review.abstained().to_vec();

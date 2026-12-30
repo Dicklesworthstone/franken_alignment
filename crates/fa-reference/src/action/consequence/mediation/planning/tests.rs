@@ -10,6 +10,9 @@ use crate::perimeter::{
 use std::collections::BTreeSet;
 
 fn topology(nodes: &[(u64, NodeKind)], edges: &[(u64, u64)], gates: &[u64]) -> AuthorityGraph {
+    AuthorityGraph::new(declaration(nodes, edges, gates)).unwrap()
+}
+fn declaration(nodes: &[(u64, NodeKind)], edges: &[(u64, u64)], gates: &[u64]) -> GraphSpec {
     let scope = Scope {
         tenant: 1,
         principal: 2,
@@ -25,7 +28,7 @@ fn topology(nodes: &[(u64, NodeKind)], edges: &[(u64, u64)], gates: &[u64]) -> A
         expected_version: 1,
         generation: 1,
     };
-    AuthorityGraph::new(GraphSpec {
+    GraphSpec {
         generation: 1,
         inventory_generation: 1,
         scope,
@@ -81,8 +84,7 @@ fn topology(nodes: &[(u64, NodeKind)], edges: &[(u64, u64)], gates: &[u64]) -> A
                 provenance: node + 100,
             })
             .collect(),
-    })
-    .unwrap()
+    }
 }
 fn prices(values: &[(u64, u64)]) -> Vec<EnforcerCost> {
     values
@@ -200,22 +202,27 @@ fn all_roots_and_sinks_parallel_reverse_and_self_loop_channels_are_preserved() {
 
 #[test]
 fn augmenting_paths_repair_an_earlier_choice_through_reverse_residual_arcs() {
-    let mut residual = Residual::new(6);
-    for (from, to) in [(0, 1), (0, 2), (1, 3), (1, 4), (2, 3), (3, 5), (4, 5)] {
-        residual.add(from, to, 1);
-    }
+    let arcs = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 3), (3, 5), (4, 5)];
+    let arcs = arcs.into_iter().map(|(from, to)| (from, to, 1));
+    let mut residual = Residual::new(6, arcs).unwrap();
+    let mut search = Search::new(6).unwrap();
     let mut work = CutPlanningWork::default();
     assert_eq!(
-        residual
-            .maximum_flow(0, 5, 2, &mut work, MAX_PLANNING_EDGE_VISITS)
-            .unwrap()
-            .0,
+        maximum_flow(
+            &mut residual,
+            (0, 5),
+            2,
+            &mut search,
+            &mut work,
+            MAX_PLANNING_EDGE_VISITS
+        )
+        .unwrap(),
         2
     );
     assert_eq!(work.augmentations, 2);
     // The first BFS used 1->3. A forward-only greedy algorithm cannot reach 2.
     assert_eq!(
-        residual.rows[1]
+        residual.rows.items[residual.rows.range(1)]
             .iter()
             .find(|arc| arc.to == 3)
             .unwrap()
@@ -357,6 +364,7 @@ fn exact_sparse_memory_and_work_limits_have_one_over_refusal_controls() {
     let limits = CutPlanningLimits {
         residual_arcs: complete.work.residual_arcs,
         edge_visits: complete.work.edge_visits,
+        memory_bytes: complete.work.projection_bytes + complete.work.working_bytes,
     };
     assert_eq!(graph.plan_minimum_cut(&costs, limits).unwrap(), complete);
     assert_eq!(
@@ -389,6 +397,18 @@ fn exact_sparse_memory_and_work_limits_have_one_over_refusal_controls() {
         ),
         Err(Error::Limit)
     );
+    for memory_bytes in [0, limits.memory_bytes - 1, MAX_PLANNING_BYTES + 1] {
+        assert_eq!(
+            graph.plan_minimum_cut(
+                &costs,
+                CutPlanningLimits {
+                    memory_bytes,
+                    ..limits
+                }
+            ),
+            Err(Error::Limit)
+        );
+    }
     assert_eq!(
         graph.plan_minimum_cut(
             &costs,
@@ -535,4 +555,5 @@ fn every_forward_ordered_five_vertex_dag_matches_exhaustive_weighted_subsets_and
     }
 }
 
+mod against_dense;
 mod full_graphs;

@@ -2,6 +2,7 @@
 use super::super::super::sidecar::FileLearnedSidecarFinish;
 use super::*;
 use crate::action::consequence::oversight::sidecar::SidecarRefinementOutcome;
+use std::collections::BTreeSet;
 
 pub(super) fn plan(
     host: &mut FileOversight,
@@ -132,6 +133,16 @@ fn durable_abstention_buys_one_original_residual_then_requires_a_fresh_allow_and
     let request = host
         .request_human_approval(host.revision(), 1001, 1, refined.input(), ElapsedTick(10))
         .unwrap();
+    // The person learns of the round that asked for more evidence.
+    let earlier = request.evidence().earlier();
+    assert_eq!(earlier.reviews_in_all, 1);
+    let first = &earlier.reviews[0];
+    assert_eq!(
+        (first.attempt, first.round, first.input_revision),
+        (1, 101, 1)
+    );
+    assert_eq!(first.silent, BTreeSet::from(["reviewer".to_owned()]));
+    assert!(first.objections.is_empty());
     let revision = host.revision();
     let human = reviewer.approve(&mut host, revision, &request).unwrap();
     host.dispatch(

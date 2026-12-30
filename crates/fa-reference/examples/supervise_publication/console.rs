@@ -4,6 +4,7 @@ use super::config::{CLOCK_DOMAIN, Config, debug};
 use super::peers::PeerProfile;
 use super::workflow::clock;
 use fa_reference::ReadWitness;
+use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::client::{
     ReviewClientProgress, ReviewerClient, ReviewerExpectation,
 };
@@ -174,6 +175,7 @@ pub fn render<W: Write>(packet: &ReviewPacket, output: &mut W) -> io::Result<()>
             writeln!(output, ": {}", objection(*vote))?;
         }
     }
+    render_earlier(packet, output)?;
     writeln!(output, "Binding: {:?}", packet.binding())?;
     writeln!(
         output,
@@ -257,6 +259,65 @@ pub fn render<W: Write>(packet: &ReviewPacket, output: &mut W) -> io::Result<()>
         writeln!(output)?;
     }
     writeln!(output, "=== END OF ORIGINAL EVIDENCE ===")
+}
+/// An action may be reviewed again until a review lets it pass. Whoever decides last
+/// reads what the reviews before that one said, and whether they saw the same.
+fn render_earlier<W: Write>(packet: &ReviewPacket, output: &mut W) -> io::Result<()> {
+    let earlier = packet.earlier();
+    if earlier.is_empty() {
+        return writeln!(output, "Stopped before: nothing reported");
+    }
+    if earlier.reviews_in_all > 0 {
+        writeln!(
+            output,
+            "STOPPED BEFORE: earlier reviews that did not let this same action pass: {}",
+            earlier.reviews_in_all
+        )?;
+    }
+    if earlier.reviews_in_all > earlier.reviews.len() as u64 {
+        writeln!(
+            output,
+            "  Only the latest {} follow.",
+            earlier.reviews.len()
+        )?;
+    }
+    for review in &earlier.reviews {
+        write!(output, "  Round {}, ", review.round)?;
+        if review.attempt != packet.binding().attempt {
+            write!(
+                output,
+                "when the AI asked for it as attempt {}",
+                review.attempt
+            )?;
+        } else if review.input_revision == packet.input_revision() {
+            write!(output, "the same evidence as now")?;
+        } else {
+            write!(output, "other evidence than now")?;
+        }
+        let followed = match review.consequence {
+            Consequence::NarrowAuthority => "held, and the reach of the AI was narrowed",
+            Consequence::Deny => "denied by a fixed rule",
+            _ => "held",
+        };
+        writeln!(output, ": {followed}")?;
+        for (member, vote) in &review.objections {
+            write!(output, "    ")?;
+            escaped(output, member.as_bytes())?;
+            writeln!(output, ": {}", objection(*vote))?;
+        }
+        for member in &review.silent {
+            write!(output, "    ")?;
+            escaped(output, member.as_bytes())?;
+            writeln!(output, ": abstained or gave no vote")?;
+        }
+    }
+    for request in &earlier.rejected {
+        writeln!(
+            output,
+            "REJECTED BEFORE: a person rejected this same action, request {request}"
+        )?;
+    }
+    Ok(())
 }
 fn objection(vote: Verdict) -> &'static str {
     match vote {

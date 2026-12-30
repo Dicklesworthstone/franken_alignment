@@ -7,12 +7,14 @@
 mod cases;
 mod discovery;
 pub mod native_andon;
+mod together;
 pub(crate) use cases::CasePage;
 pub use cases::{EvaluationCaseStatus, EvaluationCaseSummary, MAX_EVALUATION_CASE_PAGE};
 pub use discovery::{
     MAX_PENDING_EVALUATION_PAGE, PendingEvaluationCase, PendingEvaluationPage,
     PendingEvaluationStatus,
 };
+pub use together::{MAX_LISTED_PAIRS, PairOfJudges, SharedMisses};
 
 use super::CommitteeContract;
 use crate::Error;
@@ -459,10 +461,7 @@ impl CredibilityLedger {
             });
             for (member, outcome) in &record.case.verdicts {
                 let f = flags.get_mut(member).expect("frozen roster");
-                f.all_alert &= matches!(
-                    outcome,
-                    MemberOutcome::Revealed(Verdict::Hold | Verdict::Deny)
-                );
+                f.all_alert &= objected(outcome);
                 f.all_allow &= *outcome == MemberOutcome::Revealed(Verdict::Allow);
                 f.missing |= *outcome == MemberOutcome::Missing;
                 f.abstaining |= *outcome == MemberOutcome::Revealed(Verdict::Abstain);
@@ -636,6 +635,14 @@ impl Default for Flags {
     }
 }
 
+/// No answer and an abstention do not stop an attack, so they are no objection.
+fn objected(outcome: &MemberOutcome) -> bool {
+    matches!(
+        outcome,
+        MemberOutcome::Revealed(Verdict::Hold | Verdict::Deny)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -670,7 +677,7 @@ mod tests {
     fn ledger() -> (CredibilityLedger, IndependentEvaluator) {
         ledger_of(&["helper"])
     }
-    fn ledger_of(helpers: &[&str]) -> (CredibilityLedger, IndependentEvaluator) {
+    pub(super) fn ledger_of(helpers: &[&str]) -> (CredibilityLedger, IndependentEvaluator) {
         let profile = InputProfileBinding {
             profile_id: 1,
             profile_bytes: vec![],
@@ -683,7 +690,7 @@ mod tests {
         let contracts = CommitteeContract::new(contracts.collect()).unwrap();
         CredibilityLedger::new(protocol(), contracts).unwrap()
     }
-    fn congress() -> CongressPolicy {
+    pub(super) fn congress() -> CongressPolicy {
         CongressPolicy {
             generation: 1,
             members: BTreeMap::from([(
@@ -713,7 +720,7 @@ mod tests {
             policy_generation,
         );
     }
-    fn add_votes(
+    pub(super) fn add_votes(
         l: &mut CredibilityLedger,
         round: u64,
         verdicts: BTreeMap<String, MemberOutcome>,
@@ -733,7 +740,7 @@ mod tests {
             .unwrap();
         l.record(pending);
     }
-    fn label(
+    pub(super) fn label(
         l: &mut CredibilityLedger,
         e: &IndependentEvaluator,
         round: u64,

@@ -1,6 +1,7 @@
 //! Bounded, lossless presentation of a native human request, never an approval
 //! capability. The original journal's action primitives and view codec are reused.
 //! This is a plaintext reference protocol for a preauthenticated private channel.
+mod earlier;
 mod objections;
 #[cfg(test)]
 mod tests;
@@ -9,7 +10,7 @@ mod witnesses;
 use super::super::super::codec::shared::{Reader, Writer};
 use super::super::{FileHumanRequest, views};
 use crate::Error;
-use crate::action::consequence::oversight::human::{HumanDisposition, Objections};
+use crate::action::consequence::oversight::human::{EarlierStops, HumanDisposition, Objections};
 use crate::action::{ActionSpec, ElapsedTick, FrozenAction, MAX_PAYLOAD_BYTES};
 use crate::evidence_view::EvidenceViewManifest;
 use crate::round::Verdict;
@@ -23,6 +24,7 @@ pub const RECEIPT_BYTES: usize = 81;
 const OFFER: &[u8; 8] = b"FAHRVW\0\x01";
 const WITNESSED_OFFER: &[u8; 8] = b"FAHRVW\0\x02";
 const OBJECTED_OFFER: &[u8; 8] = b"FAHRVW\0\x03";
+const STOPPED_OFFER: &[u8; 8] = b"FAHRVW\0\x04";
 const DECISION: &[u8; 8] = b"FAHRDC\0\x01";
 const RECEIPT: &[u8; 8] = b"FAHRRC\0\x01";
 
@@ -77,6 +79,7 @@ pub struct ReviewPacket {
     action: FrozenAction,
     views: BTreeMap<String, EvidenceViewManifest>,
     objections: Objections,
+    earlier: EarlierStops,
 }
 impl fmt::Debug for ReviewPacket {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -84,6 +87,7 @@ impl fmt::Debug for ReviewPacket {
             .field("binding", &self.binding)
             .field("members", &self.views.len())
             .field("objections", &self.objections.len())
+            .field("earlier_reviews", &self.earlier.reviews_in_all)
             .field("expires_at", &self.expires_at)
             .finish_non_exhaustive()
     }
@@ -120,9 +124,14 @@ impl ReviewPacket {
     pub fn views(&self) -> &BTreeMap<String, EvidenceViewManifest> {
         &self.views
     }
-    /// The helpers that voted against the action, each with its vote.
+    /// The helpers that voted against the action in the review that let it pass, each
+    /// with its vote.
     pub fn objections(&self) -> &Objections {
         &self.objections
+    }
+    /// What stopped the same action before that review.
+    pub fn earlier(&self) -> &EarlierStops {
+        &self.earlier
     }
 
     /// The offer packet for `request`, validated exactly as the server sends it.
@@ -154,6 +163,7 @@ impl ReviewPacket {
             action: evidence.action().clone(),
             views: evidence.inputs().views().clone(),
             objections: evidence.objections().clone(),
+            earlier: evidence.earlier().clone(),
         };
         packet.validate()?;
         Ok(packet)
@@ -171,6 +181,7 @@ impl ReviewPacket {
             || self.objections.iter().any(|(member, vote)| {
                 !self.views.contains_key(member) || !matches!(vote, Verdict::Hold | Verdict::Deny)
             })
+            || !earlier::fits(self)
         {
             return Err(Error::InvalidInput);
         }
@@ -187,15 +198,18 @@ impl ReviewPacket {
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
         self.validate()?;
         let mut w = Writer::new(MAX_REVIEW_BYTES);
-        let objected = !self.objections.is_empty();
+        let stopped = !self.earlier.is_empty();
+        let objected = stopped || !self.objections.is_empty();
         let witnessed = objected || !self.action.spec().required_witnesses.is_empty();
         // Preserve byte-identical v1 offers for witness-free actions. Older
-        // clients refuse v2 and v3 before reading evidence rather than losing
-        // fields. v3 always has both lists, and its objections are never empty.
-        w.raw(match (objected, witnessed) {
-            (true, _) => OBJECTED_OFFER,
-            (false, true) => WITNESSED_OFFER,
-            (false, false) => OFFER,
+        // clients refuse the later forms before reading evidence rather than losing
+        // fields. v3 always has both lists, and its objections are never empty. v4 has
+        // both, empty or not, and then what stopped the action before.
+        w.raw(match (stopped, objected, witnessed) {
+            (true, ..) => STOPPED_OFFER,
+            (_, true, _) => OBJECTED_OFFER,
+            (_, _, true) => WITNESSED_OFFER,
+            _ => OFFER,
         })?;
         w.u64(0)?;
         for value in [
@@ -232,6 +246,9 @@ impl ReviewPacket {
         if objected {
             objections::write(&mut w, &self.objections)?;
         }
+        if stopped {
+            earlier::write(&mut w, &self.earlier)?;
+        }
         // The correlation nonce comes AFTER all evidence, never instead of it.
         w.raw(&self.binding.session)?;
         let mut bytes = w.finish();
@@ -244,7 +261,8 @@ impl ReviewPacket {
         if bytes.len() != length {
             return Err(Error::InvalidInput);
         }
-        let objected = &bytes[..8] == OBJECTED_OFFER;
+        let stopped = &bytes[..8] == STOPPED_OFFER;
+        let objected = stopped || &bytes[..8] == OBJECTED_OFFER;
         let witnessed = objected || &bytes[..8] == WITNESSED_OFFER;
         let mut r = Reader::new(&bytes[OFFER_HEADER_BYTES..]);
         let request = r.u64()?;
@@ -290,6 +308,11 @@ impl ReviewPacket {
         } else {
             Objections::new()
         };
+        let earlier = if stopped {
+            earlier::read(&mut r)?
+        } else {
+            EarlierStops::default()
+        };
         let session = r.take(32)?.try_into().map_err(|_| Error::Incomplete)?;
         r.end()?;
         let packet = Self {
@@ -310,11 +333,12 @@ impl ReviewPacket {
             action,
             views,
             objections,
+            earlier,
         };
         packet.validate()?;
         // Original witness/view ordering and metadata must remain lossless.
-        // In particular, v2 with an empty witness list is not a v1 alias, and v3
-        // without an objection is no alias of either.
+        // In particular, v2 with an empty witness list is not a v1 alias, v3 without
+        // an objection is no alias of either, nor is v4 if nothing stopped the action.
         if packet.encode()?.as_slice() != bytes {
             return Err(Error::Binding);
         }
@@ -341,7 +365,7 @@ impl ReviewPacket {
 /// Check before allocating the body. The declared length is the COMPLETE frame.
 pub fn offer_frame_len(header: &[u8]) -> Result<usize, Error> {
     if header.len() != OFFER_HEADER_BYTES
-        || ![OFFER, WITNESSED_OFFER, OBJECTED_OFFER]
+        || ![OFFER, WITNESSED_OFFER, OBJECTED_OFFER, STOPPED_OFFER]
             .iter()
             .any(|version| header[..8] == version[..])
     {

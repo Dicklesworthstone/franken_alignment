@@ -117,6 +117,7 @@ fn maximum_vertex_edge_and_enforcer_profile_produces_a_usable_cut_with_exact_bou
     let exact = CutPlanningLimits {
         residual_arcs: plan.work.residual_arcs,
         edge_visits: plan.work.edge_visits,
+        memory_bytes: plan.work.projection_bytes + plan.work.working_bytes,
     };
     assert_eq!(graph.plan_minimum_cut(&costs, exact).unwrap(), plan);
     assert_eq!(
@@ -134,6 +135,16 @@ fn maximum_vertex_edge_and_enforcer_profile_produces_a_usable_cut_with_exact_bou
             &costs,
             CutPlanningLimits {
                 residual_arcs: exact.residual_arcs - 1,
+                ..exact
+            }
+        ),
+        Err(Error::Limit)
+    );
+    assert_eq!(
+        graph.plan_minimum_cut(
+            &costs,
+            CutPlanningLimits {
+                memory_bytes: exact.memory_bytes - 1,
                 ..exact
             }
         ),

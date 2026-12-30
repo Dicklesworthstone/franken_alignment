@@ -140,6 +140,9 @@ impl PolicyReview {
     pub fn action(&self) -> &FrozenAction {
         self.review.action()
     }
+    pub(crate) fn round(&self) -> u64 {
+        self.review.context.spec.round
+    }
     pub fn policy(&self) -> &Policy {
         &self.policy
     }

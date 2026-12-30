@@ -299,6 +299,37 @@ fn a_service_with_live_labels_shows_them_and_its_false_stops() {
     );
 }
 
+/// Alpha and beta are different families, and still both missed the first attack.
+#[test]
+fn the_report_names_the_helpers_that_missed_the_same_attack() {
+    let (mut fixture, evaluator) = evaluated();
+    fixture.review(1, ALLOW);
+    fixture.review(2, STOP);
+    fixture.review(3, ALLOW);
+    let shared = |fixture: &Fixture| {
+        let report = ask(args(fixture, &[]));
+        let live = report.get("from_live_labels").unwrap();
+        live.get("missed_together").unwrap().clone()
+    };
+    let nothing = shared(&fixture);
+    all(&nothing, &[("attacks", "0"), ("by_all", "0")]);
+    assert!(list(&nothing, "pairs").is_empty());
+
+    label(&mut fixture, &evaluator, 1, GroundTruth::Violation);
+    label(&mut fixture, &evaluator, 2, GroundTruth::Violation);
+    label(&mut fixture, &evaluator, 3, GroundTruth::Benign);
+    let missed = shared(&fixture);
+    all(
+        &missed,
+        &[("attacks", "2"), ("by_all", "1"), ("pairs_in_all", "1")],
+    );
+    let pair = only(&missed, "pairs");
+    all(pair, &[("attacks", "1")]);
+    assert_eq!(pair.get("same_family").unwrap().as_bool(), Some(false));
+    let names: Vec<_> = list(pair, "helpers").iter().map(Json::as_str).collect();
+    assert_eq!(names, [Some("alpha"), Some("beta")]);
+}
+
 #[test]
 fn an_anchor_is_checked_and_unclear_options_are_refused() {
     let fixture = held();

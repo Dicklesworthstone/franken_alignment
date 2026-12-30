@@ -163,23 +163,38 @@ fn bound_basis(value: &Json, expected: Scope) -> bool {
             .all(|(name, expected)| scope.get(name).and_then(decimal) == Some(expected))
 }
 
+fn basis(value: &Json, scope: Scope) -> Option<FileFenceBasis> {
+    if !bound_basis(value, scope) {
+        return None;
+    }
+    let number = |name| value.get(name).and_then(decimal);
+    Some(FileFenceBasis {
+        scope,
+        journal_revision: number("journal_revision")?,
+        control_sequence: number("control_sequence")?,
+        authority_epoch: number("authority_epoch")?,
+    })
+}
+
 fn matches_basis(value: &Json, expected: &FileFenceBasis) -> bool {
-    bound_basis(value, expected.scope)
-        && value.get("journal_revision").and_then(decimal) == Some(expected.journal_revision)
-        && value.get("control_sequence").and_then(decimal) == Some(expected.control_sequence)
-        && value.get("authority_epoch").and_then(decimal) == Some(expected.authority_epoch)
+    basis(value, expected.scope) == Some(*expected)
 }
 
 fn receipt_matches(value: &Json, after: &Json, operation: u64, expected: &FileFenceBasis) -> bool {
+    // The stop took effect where the run stood when it arrived. That is the
+    // point that was sent, or a later one of the same run.
+    let Some(before) = value
+        .get("before")
+        .and_then(|before| basis(before, expected.scope))
+        .filter(|before| expected.reached_by(before))
+    else {
+        return false;
+    };
     if !exact(
         value,
         &["before", "stop", "progress", "actor_halted", "fleet_fenced"],
-    ) || !value
-        .get("before")
-        .is_some_and(|basis| matches_basis(basis, expected))
-        || !bound_basis(after, expected.scope)
-        || after.get("journal_revision").and_then(decimal)
-            != expected.journal_revision.checked_add(1)
+    ) || !bound_basis(after, expected.scope)
+        || after.get("journal_revision").and_then(decimal) != before.journal_revision.checked_add(1)
         || !value.get("actor_halted").is_some_and(unknown)
         || !value.get("fleet_fenced").is_some_and(unknown)
     {
@@ -204,9 +219,8 @@ fn receipt_matches(value: &Json, after: &Json, operation: u64, expected: &FileFe
             "refunded_units",
         ],
     ) || stop.get("operation").and_then(decimal) != Some(operation)
-        || stop.get("expected_control_sequence").and_then(decimal)
-            != Some(expected.control_sequence)
-        || stop.get("expected_authority_epoch").and_then(decimal) != Some(expected.authority_epoch)
+        || stop.get("expected_control_sequence").and_then(decimal) != Some(before.control_sequence)
+        || stop.get("expected_authority_epoch").and_then(decimal) != Some(before.authority_epoch)
         || stop.get("refunded_units").and_then(decimal).is_none()
         || !exact(
             progress,
@@ -236,12 +250,12 @@ fn receipt_matches(value: &Json, after: &Json, operation: u64, expected: &FileFe
     let Some(dispatcher) = stop.get("dispatcher_epoch").and_then(decimal) else {
         return false;
     };
-    if sequence <= expected.control_sequence
+    if sequence <= before.control_sequence
         || after
             .get("control_sequence")
             .and_then(decimal)
             .is_none_or(|after| after < sequence)
-        || expected.authority_epoch.checked_add(1) != Some(epoch)
+        || before.authority_epoch.checked_add(1) != Some(epoch)
         || after.get("authority_epoch").and_then(decimal) != Some(epoch)
         || dispatcher == 0
         || progress.get("dispatcher_epoch").and_then(decimal) != Some(dispatcher)

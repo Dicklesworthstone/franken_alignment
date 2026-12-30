@@ -15,6 +15,10 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
+mod earlier;
+pub(super) use earlier::StopRecord;
+pub use earlier::{EarlierStops, MAX_LISTED_STOPS, StoppedReview};
+
 pub const MAX_HUMAN_REQUESTS: usize = 256;
 pub const MAX_HUMAN_INPUT_BYTES: usize = 8 * 1_048_576;
 
@@ -53,6 +57,7 @@ struct Binding {
     input_revision: u64,
     inputs: Rc<CommitteeInput>,
     objections: Objections,
+    earlier: EarlierStops,
     created_at: ElapsedTick,
     expires_at: ElapsedTick,
 }
@@ -80,9 +85,15 @@ impl HumanRequest {
     pub fn inputs(&self) -> &CommitteeInput {
         &self.binding.inputs
     }
-    /// Who voted against the action. Empty if every helper allowed it.
+    /// Who voted against the action in the review that let it pass. Empty if every
+    /// helper allowed it then.
     pub fn objections(&self) -> &Objections {
         &self.binding.objections
+    }
+    /// The reviews that stopped the same action before, and the requests about it that
+    /// the person rejected. It does not matter as which attempt the actor asked then.
+    pub fn earlier(&self) -> &EarlierStops {
+        &self.binding.earlier
     }
     pub fn control_sequence(&self) -> u64 {
         self.binding.sequence
@@ -155,6 +166,16 @@ struct HumanState {
     entries: BTreeMap<u64, Entry>,
     contexts: BTreeSet<(u64, u64, u64, u64)>,
     retained_bytes: usize,
+}
+
+/// Whether two actions do the same to the same object. The version that they expect,
+/// their deadline, their price and the epoch may differ: asking again changes those.
+fn same_action(one: &FrozenAction, other: &FrozenAction) -> bool {
+    let object = |action: &FrozenAction| {
+        let target = action.spec().target;
+        target.map(|target| (target.adapter, target.object))
+    };
+    object(one) == object(other) && one.spec().payload == other.spec().payload
 }
 
 impl HumanState {
@@ -378,6 +399,15 @@ impl OversightBroker {
             return Err(Error::Limit);
         }
         state.observe(now)?;
+        let known = self.inputs.iter();
+        let same = known.filter(|(_, known)| same_action(&known.action, &slot.action));
+        let attempts: BTreeSet<u64> = same.map(|(id, _)| *id).collect();
+        let mut earlier = self.stopped.about(&attempts);
+        let rejected = state.entries.values().map(|entry| entry.status);
+        let rejected = rejected.filter(|status| {
+            attempts.contains(&status.attempt) && status.disposition == HumanDisposition::Rejected
+        });
+        earlier.rejected = rejected.map(|status| status.request).collect();
         let binding = Rc::new(Binding {
             issuer: Rc::clone(&self.issuer),
             request,
@@ -389,6 +419,7 @@ impl OversightBroker {
             input_revision: slot.revision,
             inputs,
             objections: slot.objections.clone(),
+            earlier,
             created_at: now,
             expires_at,
         });
@@ -600,8 +631,9 @@ impl HumanReviewWorkQueue {
 
     /// Present the oldest unqueued request (request-id order) together with as
     /// many equivalent pending requests as fit. Equivalence includes the FULL
-    /// frozen action, private witnesses, helper inputs, objections, policy/control/
-    /// input generations and expiry. Only attempt/request identity may differ.
+    /// frozen action, private witnesses, helper inputs, objections, whatever stopped
+    /// the action before, policy/control/input generations and expiry. Only
+    /// attempt/request identity may differ.
     /// Oversized groups are split, never silently broadened or undercharged.
     /// None means no eligible pending work; Limit means explicit backpressure.
     pub fn next_work(&mut self, now: ElapsedTick) -> Result<Option<HumanReviewWork>, Error> {
@@ -642,6 +674,7 @@ impl HumanReviewWorkQueue {
                 || left.expires_at != right.expires_at
                 || left.inputs.as_ref() != right.inputs.as_ref()
                 || left.objections != right.objections
+                || left.earlier != right.earlier
             {
                 continue;
             }
@@ -844,8 +877,8 @@ mod aggregation_tests {
         ActualHelperInput, ByteSpan, InputProfileBinding, PartKind, SubmittedPart,
     };
 
-    fn inputs(units: u64, payload: &[u8]) -> Rc<CommitteeInput> {
-        let action = FrozenAction::freeze(ActionSpec {
+    fn action(units: u64, payload: &[u8]) -> FrozenAction {
+        FrozenAction::freeze(ActionSpec {
             version: VERSION,
             scope: Scope {
                 tenant: 1,
@@ -868,7 +901,11 @@ mod aggregation_tests {
             deadline: ElapsedTick(100),
             units,
         })
-        .unwrap();
+        .unwrap()
+    }
+
+    fn inputs(units: u64, payload: &[u8]) -> Rc<CommitteeInput> {
+        let action = action(units, payload);
         let helper = HelperContract::new(
             InputProfileBinding {
                 profile_id: 1,
@@ -958,7 +995,8 @@ mod aggregation_tests {
     }
 
     fn add(queue: &HumanReviewWorkQueue, id: u64, inputs: Rc<CommitteeInput>, revision: u64) {
-        add_with(queue, id, inputs, revision, Objections::new());
+        let (objections, earlier) = Default::default();
+        add_with(queue, id, inputs, revision, objections, earlier);
     }
 
     fn add_with(
@@ -967,6 +1005,7 @@ mod aggregation_tests {
         inputs: Rc<CommitteeInput>,
         revision: u64,
         objections: Objections,
+        earlier: EarlierStops,
     ) {
         let mut state = queue.reviewer.state.borrow_mut();
         let binding = Rc::new(Binding {
@@ -980,6 +1019,7 @@ mod aggregation_tests {
             input_revision: revision,
             inputs,
             objections,
+            earlier,
             created_at: ElapsedTick(1),
             expires_at: ElapsedTick(90),
         });
@@ -1045,14 +1085,104 @@ mod aggregation_tests {
         ] {
             let objections = vote.map(|vote| ("alice".to_owned(), vote));
             let objections = objections.into_iter().collect();
-            add_with(&queue, id, Rc::clone(&evidence), 1, objections);
+            let earlier = EarlierStops::default();
+            add_with(&queue, id, Rc::clone(&evidence), 1, objections, earlier);
         }
+        assert_eq!(groups(&mut queue), vec![vec![1, 3], vec![2, 5], vec![4]]);
+    }
+
+    fn groups(queue: &mut HumanReviewWorkQueue) -> Vec<Vec<u64>> {
         let mut groups = Vec::new();
         while let Some(work) = queue.next_work(ElapsedTick(2)).unwrap() {
-            let ids: Vec<_> = work.requests().iter().map(HumanRequest::id).collect();
-            groups.push(ids);
+            groups.push(work.requests().iter().map(HumanRequest::id).collect());
         }
-        assert_eq!(groups, vec![vec![1, 3], vec![2, 5], vec![4]]);
+        groups
+    }
+
+    fn stopped(attempt: u64, round: u64) -> StoppedReview {
+        StoppedReview {
+            attempt,
+            round,
+            input_revision: 1,
+            consequence: Consequence::HoldEffect,
+            objections: Objections::from([("alice".to_owned(), Verdict::Deny)]),
+            silent: BTreeSet::new(),
+        }
+    }
+
+    #[test]
+    fn an_action_that_something_stopped_before_is_never_decided_with_one_that_nothing_did() {
+        let mut queue = queue(budget());
+        let evidence = inputs(10, b"publish");
+        let mut record = StopRecord::default();
+        record.add(stopped(1, 7));
+        let held = record.about(&BTreeSet::from([1]));
+        let rejected = EarlierStops {
+            rejected: BTreeSet::from([9]),
+            ..EarlierStops::default()
+        };
+        let nothing = EarlierStops::default();
+        for (id, earlier) in [
+            (1, &nothing),
+            (2, &held),
+            (3, &nothing),
+            (4, &rejected),
+            (5, &held),
+        ] {
+            let (objections, earlier) = (Objections::new(), earlier.clone());
+            add_with(&queue, id, Rc::clone(&evidence), 1, objections, earlier);
+        }
+        assert_eq!(groups(&mut queue), vec![vec![1, 3], vec![2, 5], vec![4]]);
+    }
+
+    #[test]
+    fn the_latest_earlier_reviews_are_listed_and_all_of_them_are_counted_once() {
+        let mut record = StopRecord::default();
+        let same = BTreeSet::from([1, 2]);
+        assert!(record.about(&same).is_empty());
+        let limit = MAX_LISTED_STOPS as u64;
+        for round in 1..=limit + 3 {
+            // Two attempts at the same action take turns. The third is another action.
+            let review = stopped(1 + round % 2, round);
+            record.add(review.clone());
+            // The same review again adds nothing.
+            record.add(review);
+            record.add(stopped(3, 100 + round));
+            let earlier = record.about(&same);
+            assert_eq!(earlier.reviews_in_all, round);
+            assert!(!earlier.is_empty());
+            let listed: Vec<_> = earlier.reviews.iter().map(|known| known.round).collect();
+            let first = round.saturating_sub(limit) + 1;
+            assert_eq!(listed, (first..=round).collect::<Vec<_>>());
+        }
+        let alone = record.about(&BTreeSet::from([1]));
+        assert_eq!(alone.reviews_in_all, (limit + 3) / 2);
+        assert!(alone.reviews.iter().all(|known| known.attempt == 1));
+    }
+
+    #[test]
+    fn asking_again_changes_the_conditions_of_an_action_and_not_the_action() {
+        let first = action(10, b"publish");
+        let still_the_same = |change: fn(&mut ActionSpec)| {
+            let mut spec = first.spec().clone();
+            change(&mut spec);
+            let other = FrozenAction::freeze(spec).unwrap();
+            assert_ne!(other, first);
+            same_action(&first, &other)
+        };
+        let conditions: [fn(&mut ActionSpec); 4] = [
+            |spec| spec.units = 11,
+            |spec| spec.policy_epoch = 1,
+            |spec| spec.deadline = ElapsedTick(101),
+            |spec| spec.target.as_mut().unwrap().expected_version = 2,
+        ];
+        assert!(conditions.into_iter().all(still_the_same));
+        let effects: [fn(&mut ActionSpec); 3] = [
+            |spec| spec.payload.push(b'!'),
+            |spec| spec.target.as_mut().unwrap().object = 2,
+            |spec| spec.target.as_mut().unwrap().adapter = 2,
+        ];
+        assert!(!effects.into_iter().any(still_the_same));
     }
 
     #[test]

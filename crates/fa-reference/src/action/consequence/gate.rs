@@ -203,14 +203,22 @@ impl ConsequenceAuthority {
         self.authority.dispatch(permit, final_action, snapshot)
     }
 
-    /// One ordered, atomic reference transition. An old round cannot be replayed
-    /// under a newer predecessor. A hold preserves any already-reserved units;
-    /// it never downgrades an Authorized attempt into an unreserved one.
+    /// One ordered, atomic reference transition. A review that would let the action
+    /// go ahead counts only at the very predecessor at which it began. A review that
+    /// demands a stop counts whenever it arrives, at the predecessor of that moment:
+    /// what happened in the meantime can make a yes out of date, never a no. So it
+    /// does not matter which of two overlapping reviews ends first. A hold preserves
+    /// any already-reserved units; it never downgrades an Authorized attempt into an
+    /// unreserved one.
     pub fn apply_review(&mut self, request: ReviewRequest) -> Result<ControlReceipt, Error> {
         if self.suspended {
             return Err(Error::WrongState);
         }
-        if request.expected_control_sequence != self.sequence {
+        let decision = decide(request.inputs);
+        let permits = decision.consequence == Consequence::Continue;
+        if request.expected_control_sequence > self.sequence
+            || (permits && request.expected_control_sequence != self.sequence)
+        {
             return Err(Error::Stale);
         }
         if request.binding.round == 0
@@ -232,7 +240,6 @@ impl ConsequenceAuthority {
             return Err(Error::Binding);
         }
         let before = attempt.stage;
-        let decision = decide(request.inputs);
         let run_level = matches!(
             decision.consequence,
             Consequence::NarrowAuthority | Consequence::SuspendRun
@@ -240,9 +247,7 @@ impl ConsequenceAuthority {
         if !undispatched(before) && !run_level {
             return Err(Error::WrongState);
         }
-        if decision.consequence == Consequence::Continue
-            && !matches!(before, ActionState::Reviewing | ActionState::Authorized)
-        {
+        if permits && !matches!(before, ActionState::Reviewing | ActionState::Authorized) {
             return Err(Error::WrongState);
         }
         if (decision.consequence == Consequence::NarrowAuthority)
@@ -749,6 +754,134 @@ mod tests {
         assert_eq!(gate.apply_review(old), Err(Error::Duplicate));
         assert_eq!(gate.inspect(), before);
         assert_eq!(gate.receipts().len(), 1);
+    }
+
+    /// A review with a round of its own. A narrowing keeps the target of `action`.
+    fn overlapping(
+        gate: &ConsequenceAuthority,
+        action: &FrozenAction,
+        round: u64,
+        result: Restriction,
+    ) -> ReviewRequest {
+        let mut review = request(gate, 1, action, result);
+        review.binding.round = round;
+        if result == Restriction::NarrowAuthority {
+            let kept = [action.spec().target.unwrap()];
+            review.retained_targets = Some(TargetCeiling::new(&kept).unwrap());
+        }
+        review
+    }
+
+    #[test]
+    fn a_no_counts_whichever_of_two_overlapping_reviews_ends_first() {
+        use Restriction::{Continue, Deny, HoldEffect, NarrowAuthority, SuspendRun};
+        let action = action(1, 4);
+        for first in Restriction::ALL {
+            for second in Restriction::ALL {
+                let mut gate = authority();
+                begin(&mut gate, 1, &action);
+                let reviews = [
+                    overlapping(&gate, &action, 11, first),
+                    overlapping(&gate, &action, 12, second),
+                ];
+                let [early, late] = reviews;
+                gate.apply_review(early).unwrap();
+                let expected = match (first, second) {
+                    // Nothing can be added to a suspension.
+                    (SuspendRun, _) => Err(Error::WrongState),
+                    (_, Continue) => Err(Error::Stale),
+                    // The action has already ended, and nothing more was demanded.
+                    (Deny, HoldEffect | Deny) => Err(Error::WrongState),
+                    _ => Ok(2),
+                };
+                let before = gate.inspect();
+                let applied = gate.apply_review(late).map(|receipt| receipt.sequence);
+                assert_eq!(applied, expected, "{first:?}, then {second:?}");
+                if applied.is_err() {
+                    assert_eq!(gate.inspect(), before);
+                }
+                let after = gate.inspect();
+                let both = [first, second];
+                assert_eq!(after.suspended, both.contains(&SuspendRun));
+                assert_eq!(
+                    after.ceiling.is_some(),
+                    first == NarrowAuthority || (second == NarrowAuthority && first != SuspendRun)
+                );
+                assert_eq!(
+                    gate.authorize(1, &judgment(&action), &snapshot()).is_ok(),
+                    both == [Continue; 2],
+                    "{first:?}, then {second:?}"
+                );
+                conserved(&gate);
+            }
+        }
+    }
+
+    #[test]
+    fn a_late_no_takes_back_a_permit_that_was_not_used_yet() {
+        let action = action(1, 4);
+        for late in [Restriction::Continue, Restriction::HoldEffect] {
+            let mut gate = authority();
+            begin(&mut gate, 1, &action);
+            let yes = overlapping(&gate, &action, 11, Restriction::Continue);
+            let other = overlapping(&gate, &action, 12, late);
+            gate.apply_review(yes).unwrap();
+            let permit = gate.authorize(1, &judgment(&action), &snapshot()).unwrap();
+            let reserved = gate.inspect().ledger.available;
+            let applied = gate.apply_review(other);
+            // A hold gives no units back: the action may still be allowed again.
+            assert_eq!(gate.inspect().ledger.available, reserved);
+            let sent = gate.dispatch(&permit, &action, &snapshot());
+            if late == Restriction::Continue {
+                assert_eq!(applied, Err(Error::Stale));
+                sent.unwrap();
+            } else {
+                assert_eq!(applied.unwrap().after, ActionState::Authorized);
+                sent.unwrap_err();
+                let again = overlapping(&gate, &action, 13, Restriction::Continue);
+                gate.apply_review(again).unwrap();
+                gate.dispatch(&permit, &action, &snapshot()).unwrap();
+            }
+            conserved(&gate);
+        }
+    }
+
+    #[test]
+    fn a_late_narrowing_gives_nothing_back_that_was_taken_in_the_meantime() {
+        let action = action(1, 4);
+        let kept = action.spec().target.unwrap();
+        let other = ResolvedTarget {
+            object: kept.object + 1,
+            ..kept
+        };
+        let mut gate = authority();
+        begin(&mut gate, 1, &action);
+        let mut late = overlapping(&gate, &action, 11, Restriction::NarrowAuthority);
+        late.retained_targets = Some(TargetCeiling::new(&[kept, other]).unwrap());
+        let before = gate.inspect();
+        let narrow = TargetCeiling::new(&[kept]).unwrap();
+        gate.narrow_targets(before.sequence, before.ledger.epoch, narrow.clone())
+            .unwrap();
+        let receipt = gate.apply_review(late).unwrap();
+        assert_eq!(receipt.sequence, before.sequence + 2);
+        assert_eq!(receipt.ceiling, Some(narrow.clone()));
+        assert_eq!(gate.inspect().ceiling, Some(narrow));
+    }
+
+    #[test]
+    fn a_review_cannot_come_from_the_future_whatever_it_says() {
+        let action = action(1, 4);
+        for result in Restriction::ALL {
+            let mut gate = authority();
+            begin(&mut gate, 1, &action);
+            let mut review = overlapping(&gate, &action, 11, result);
+            review.expected_control_sequence += 1;
+            let before = gate.inspect();
+            assert_eq!(gate.apply_review(review.clone()), Err(Error::Stale));
+            assert_eq!(gate.inspect(), before);
+            review.expected_control_sequence -= 1;
+            gate.apply_review(review).unwrap();
+        }
     }
 
     #[test]
