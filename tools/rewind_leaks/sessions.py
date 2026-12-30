@@ -151,14 +151,24 @@ class Record:
 
 
 def share():
-    """How much of a processor a busy program gets on this computer right now: the middle of five short tries."""
+    """How much of a processor a busy program gets on this computer right now: the middle of three tries of 50 ms."""
     got = []
-    for _ in range(5):
+    for _ in range(3):
         wall, own = time.perf_counter(), time.thread_time()
-        while time.perf_counter() - wall < 0.01:
+        while time.perf_counter() - wall < 0.05:
             pass
         got.append((time.thread_time() - own) / (time.perf_counter() - wall))
-    return round(min(1.0, sorted(got)[2]), 3)
+    return round(min(1.0, sorted(got)[1]), 3)
+
+
+def quiet(tries=8, pause=0.5, look=share):
+    """One lucky moment is not enough: every one of these tries has to find a processor that is nearly free."""
+    for k in range(tries):
+        if look() < QUIET:
+            return False
+        if k + 1 < tries:
+            time.sleep(pause)
+    return True
 
 
 def number(value):
@@ -227,7 +237,7 @@ def main():
             m.command("savevm boot")
             print(f"booted in {time.time() - t0:.1f} s; {len(blocks)} blocks, {sum(len(g) for _, g in blocks)} sessions", flush=True)
             for number, (task, groups) in enumerate(blocks):
-                while not busy and share() < QUIET:
+                while not busy and not quiet():
                     time.sleep(5)
                 for r in block(m, record, rng, number, task, groups):
                     f.write(json.dumps(dict(plan=name, run=f"{name} {seed}", share=share()) | r) + "\n")

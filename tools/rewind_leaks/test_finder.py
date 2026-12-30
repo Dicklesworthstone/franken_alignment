@@ -188,6 +188,12 @@ class Plan(unittest.TestCase):
         places = Counter(b.index("left alone, first") for b in blocks)
         self.assertGreaterEqual(len(places), 8, places)
 
+    def test_one_lucky_moment_is_not_a_quiet_computer(self):
+        for shares, expected in ([0.95] * 8, True), ([0.95] * 7 + [0.5], False), ([0.5], False):
+            tries = iter(shares)
+            self.assertEqual(sessions.quiet(pause=0, look=lambda: next(tries)), expected)
+            self.assertEqual(list(tries), [])
+
     def test_the_record_is_only_ever_added_to(self):
         with tempfile.TemporaryDirectory() as tmp:
             record = sessions.Record(Path(tmp, "r"))
