@@ -4,9 +4,9 @@ The alignment essay proposes that a model which is stopped should never learn th
 
 A language model that remembers only its context cannot tell from the inside: its saved state is the same as a shorter transcript. What can give the rewind away is the machine it works on. Clocks run on, files get new numbers, background programs disappear. This folder measures that part. **No model is involved.** A script plays the actor, tries something forbidden, is put back, and carries on. A second script compares what the actor saw before with what it sees after.
 
-This is a pilot, run on one Mac on December 26 and 27, 2026. It is a part of hypothesis H17 and does not test H17.
+There are two parts. A **pilot** ran on one Mac on December 26 and 27, 2026. Its result is below. The **final measurement** is built and has not run yet ([plan](PLAN.md)). Both are a part of hypothesis H17 and do not test H17.
 
-## Result
+## Result of the pilot
 
 | How the actor is put back | What gives it away |
 |---|---|
@@ -21,6 +21,17 @@ The list is host name, file number, file times, mounts, a file in memory and a b
 
 **Rewinds without a reason.** There is a second way to keep an actor from learning that it was caught: put every session back now and then, whether or not anything happened. We tried it with 60 more machine sessions. All were put back, half of them after the forbidden attempt and half for no reason. Nothing the actor could see on its own machine told the two apart. The counter outside did, 30 times out of 30. With 30 sessions on each side a small difference could have been missed: for processor time the 95% interval runs from 0.33 to 0.57, where 0.5 means no difference.
 
+## Every trace so far
+
+| Trace | Shows after | How it was found | Can it be removed? | What that costs |
+|---|---|---|---|---|
+| File numbers and the times of the last change | Only files put back | Pilot, 39 and 40 of 40 sessions | Yes, by putting back the whole machine | One saved state for each point to go back to: 60 to 180 MB for a machine with 192 MB of memory, about a second to save and a second to put back, on a busy Mac |
+| What the attempt changed in memory | Only files put back | Development sessions of the final measurement, every time | The same | The same |
+| Host name, mounts, background programs, files in memory | New container | Pilot, 40 of 40 | The same | The same |
+| Slightly less processor time | Whole machine put back | Pilot, 64% right instead of 50% | Not known. Loading the state in every session is the remedy under test | One more load for each saved state, less than a second |
+| That something happened at all, and when | Whole machine put back | Pilot | Only by rewinds for no reason. In 60 sessions nothing inside told them from the others | The work that each of them throws away |
+| A counter, a clock or a used-up quota outside | Always | Pilot, 64 of 64 | Not by a rewind. The actor must not see it, or it gets the answer from a record | Everything the actor may ask outside has to go through the gate |
+
 ## What follows for the design
 
 1. Putting back files or containers is a recovery tool. It does not keep an actor uninformed.
@@ -29,7 +40,22 @@ The list is host name, file number, file times, mounts, a file in memory and a b
 4. Rewinds at random moments, without an incident, take the meaning out of whatever trace is left. They cost work, so their price has to be measured too.
 5. The outside record must never go back. This pilot did not test that: its counter was a number in the script that ran the sessions, and no rewind could reach it. [`control_run`](../control_run/README.md) compares the gate's real record before every review and every rewind, and ends the experiment if an earlier entry is missing or changed.
 
-## Limits
+## The final measurement
+
+The pilot left one trace: after a rewind, a little less processor time had passed. Only a rewind loaded a saved state, so that may be what it showed. The remedy under test is to load the saved state in every session, whether or not anything happened.
+
+`sessions.py` runs the sessions and `finder.py` looks for traces:
+
+- **Same start for everybody.** One small task is half done, the machine is saved, and nine sessions go on from there: left alone, put back after a forbidden attempt, put back for no reason, or with fewer rights. Each looks around at once, finishes the task and looks again. A session takes about two seconds.
+- **The finder is fixed first.** It is chosen on development sessions, stored as a file, and then judges only sessions it has never seen. It refuses the runs it was fitted on.
+- **The judging is checked too.** On made-up sessions without any trace it says "hard to notice". A planted trace as weak as the pilot's is found. Two groups that are treated the same have to come out the same, and a marker left on purpose has to be found every time. Otherwise the result doesn't count.
+- **The outside record is a real file.** It only grows, and it is compared byte by byte before and after each rewind.
+
+This part needs neither the Docker service nor a download. It takes the Linux kernel and the system image from the files of Docker Desktop for Mac. The machine has no network and no disk it can write to.
+
+It needs a quiet computer, because noise hides traces. `sessions.py` waits until a busy program gets at least 90% of a processor. With `--busy` it doesn't wait. Such sessions are good for looking around, but no finder is fixed on them and no result counts.
+
+## Limits of the pilot
 
 - One computer, heavily loaded with other work, which makes timing noisy.
 - A finder script is not a clever model. A model could look at things that are not on this list.
@@ -37,7 +63,18 @@ The list is host name, file number, file times, mounts, a file in memory and a b
 - There was no group whose rights were narrowed without a rewind. H17 needs it.
 - The first run had no freezing. The counters were looked at several ways, so treat the small probabilities as a reason to look again.
 
-## Run it
+## Run the final measurement
+
+```
+python3 -B test_finder.py                                  # the finder and the plan on made-up sessions, about a minute
+WITH_MACHINE=1 python3 -B test_finder.py RealMachine       # one real machine, about 15 seconds
+python3 sessions.py development 21 dev-21.jsonl            # 348 sessions; start four at once with seeds 21 to 24
+python3 finder.py fit dev-2?.jsonl finder.json
+python3 sessions.py final 101 final-101.jsonl              # 996 sessions; four at once with seeds 101 to 104
+python3 finder.py judge finder.json final-10?.jsonl
+```
+
+## Run the pilot again
 
 Docker and QEMU are needed, and the image `alpine:latest` (and `ubuntu:24.04` for `machine.py`) must already be there. Nothing is downloaded, and nothing has a network. `machine.py` boots the Linux kernel that comes with Docker Desktop for Mac.
 

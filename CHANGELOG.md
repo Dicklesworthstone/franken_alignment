@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · A proper test of whether a rewind is noticed
+
+An AI that is put back to an earlier state should not be able to tell. The test for this now compares about 4,000 sessions of a small
+virtual machine and looks for traces with a program that is fixed beforehand. It checks itself too: a marker left on purpose
+has to be found every time. The measurement still needs a few quiet hours on the computer and has not run yet.
+
 ## 2026-12-30 · A drill looks like the real thing
 
 If the judges are told about earlier requests, the person sees that too. A drill left it out, so an attentive person could tell it
