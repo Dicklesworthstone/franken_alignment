@@ -52,8 +52,8 @@ use super::CLOCK_DOMAIN;
 use super::{
     ActionState, ActorWire, BoundSocket, Config, Deadline, Duration, ElapsedTick, ExecuteServices,
     FileOversight, FileRequestDisposition, FileSupervisedDriver, Instant, PeerProfile,
-    PublicationProfile, RecoveryReserve, cleanup, debug, execute_serviced, io, pause, plus,
-    resume_existing, stop_and_explain,
+    PublicationProfile, RecoveryReserve, cleanup, debug, execute_in_run, execute_serviced, io,
+    pause, plus, resume_existing, stop_and_explain,
 };
 use fa_reference::Error;
 use fa_reference::action::consequence::delivery::persistent::JournalError;
@@ -955,19 +955,6 @@ where
             ) {
                 return Ok(());
             }
-            let expires = driver
-                .supervisor()
-                .host()
-                .map_err(debug)?
-                .request_action(actor.request)
-                .map_err(debug)?
-                .spec()
-                .deadline;
-            let active = Deadline {
-                logical: expires.min(deadline.logical),
-                started: deadline.started,
-                wall: deadline.wall,
-            };
             let mut pump = |driver: &mut FileSupervisedDriver| {
                 // LiveControl has already serviced independent Stop before this
                 // cooperative ingress checkpoint. Read-side faults retire only it.
@@ -993,12 +980,12 @@ where
                     }
                 ))
             };
-            execute_serviced(
+            execute_in_run(
                 &mut driver,
                 &reviewer,
                 &mut config,
                 actor.request,
-                &active,
+                &deadline,
                 ExecuteServices {
                     withdraw: None,
                     peers: Some(reviewer_profile),

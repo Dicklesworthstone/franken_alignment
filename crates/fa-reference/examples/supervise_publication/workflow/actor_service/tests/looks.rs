@@ -56,7 +56,7 @@ fn sign_of_life(root: &Path) {
     fs::rename(next, file).unwrap();
 }
 
-fn prepared(root: &Directory, c: &Config, changes: u64) -> PathBuf {
+pub(super) fn prepared(root: &Directory, c: &Config, changes: u64) -> PathBuf {
     evidence(root, c);
     let folder = root.0.join("next");
     fs::create_dir(&folder).unwrap();
@@ -66,12 +66,12 @@ fn prepared(root: &Directory, c: &Config, changes: u64) -> PathBuf {
     }
     folder
 }
-fn left(folder: &Path) -> usize {
+pub(super) fn left(folder: &Path) -> usize {
     fs::read_dir(folder).unwrap().count()
 }
 
 /// The judge alpha changes the world before each of its answers, and may say no.
-fn alpha(root: &Directory, c: &mut Config, folder: &Path, refuses: bool) {
+pub(super) fn alpha(root: &Directory, c: &mut Config, folder: &Path, refuses: bool) {
     let mut environment = BTreeMap::from([
         (
             OsString::from("FA_EXAMPLE_HELPER_MEMBER"),
@@ -159,7 +159,7 @@ fn serve(
 ) -> Result<(), String> {
     serve_with(c, actor, reviewer, requests, || ElapsedTick(1000))
 }
-fn serve_with(
+pub(super) fn serve_with(
     c: Config,
     actor: &Profile,
     reviewer: &PeerProfile,
@@ -179,7 +179,7 @@ fn serve_with(
         time,
     )
 }
-fn asks(actor: &Profile, commands: Vec<Command>) -> JoinHandle<Vec<WireResponse>> {
+pub(super) fn asks(actor: &Profile, commands: Vec<Command>) -> JoinHandle<Vec<WireResponse>> {
     let actor = actor.clone();
     std::thread::spawn(move || {
         let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
@@ -193,7 +193,7 @@ fn asks(actor: &Profile, commands: Vec<Command>) -> JoinHandle<Vec<WireResponse>
         responses
     })
 }
-fn cancelled(response: &WireResponse) -> bool {
+pub(super) fn cancelled(response: &WireResponse) -> bool {
     matches!(
         response.result,
         Ok(Knowledge::Known {

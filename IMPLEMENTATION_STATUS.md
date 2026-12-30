@@ -1,5 +1,19 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · A request that expires no longer ends the run
+
+**Written, not yet tested.** The AI gives every request its own time. If the person did not answer within it, or an operator
+asked for another review too late, the service took that for its own failure and stopped the whole run for good. By giving a
+request less time than one review takes, the AI could even end its run whenever it liked
+(`franken_alignment-control-proof-4i1u.35`, [guide](docs/SEQUENTIAL_ACTOR_SERVICE.md), FA-017).
+
+Now such a request is cancelled, nothing of it goes out, no units stay reserved, and the next one gets its turn. An answer
+that comes later is not taken. The end of the run's own time still ends the run, and so does an expired request that has been
+sent and whose result is unknown. If the service puts the AI back after a refusal, it also does so here and counts an incident.
+
+The official check at `610f82a4` passed up to the examples and there found three tests that still expected a stranger to use up
+one of a role's connection attempts. Since `26032707` a stranger uses up none. The tests now check that.
+
 ## 2026-12-30 · The service waits for a silent observer
 
 **Written, not yet tested.** When the program that writes the evidence was silent for longer than `source.max_silence_ms`,

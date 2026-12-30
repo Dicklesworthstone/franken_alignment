@@ -76,8 +76,15 @@ The checked mode additionally runs the original producer/witness guard on each
 request's first publication. If the evidence changes before the dispatch, the same
 request gets a new round and a new human decision,
 [at most four rounds in all](WORLD_OBSERVER.md#when-the-world-changes-during-a-review);
-then it is cancelled and the schedule goes on. Only bounded immutable executable configurations
-are cloned to launch the next fresh cohort; children, sockets, inputs, votes,
+then it is cancelled and the schedule goes on.
+
+Every request carries its own `deadline`, which the actor chooses. If it passes before
+anything of the request went out, for example because nobody answered at the reviewer's
+socket, the request is cancelled and the schedule goes on. The same happens at once if the
+time left is too short for a review. A later answer is not taken. Only the end of the
+service's own time, `runtime_ms`, ends the run.
+
+Only bounded immutable executable configurations are cloned to launch the next fresh cohort; children, sockets, inputs, votes,
 keys and permits are not cloned. Explicit actor cancellation can terminate one
 request without terminating unrelated authority. Independent operator stop is
 available while waiting for every new request and throughout its review and

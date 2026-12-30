@@ -9,6 +9,11 @@ and keep the picture up to date. If the program dies, nothing goes out until it 
 The world may also change while a request is being judged. That used to stop the AI's whole run. Now the judges look again
 and the person is asked again, because what they said was about the old world. After four looks the request is dropped.
 
+## 2026-12-30 · A person who is away no longer ends the AI's run
+
+An AI's request is only good for a certain time. If nobody decided on it in time, the whole run was over, for good. Now only
+that request is dropped, nothing of it goes out, and the AI may ask for something else.
+
 ## 2026-12-30 · A dead observer no longer looks like a quiet world
 
 The judges decide with evidence that another program collects. If that program died, its last file stayed where it was,

@@ -251,8 +251,9 @@ builds a fresh bounded review window within the unchanged lifetime, captures
 fresh evidence and launches the original helper protocol once. If a later
 scheduled request prefers a round ID used by that successor, the bounded
 original allocator chooses a free ID; external request identity is unchanged.
-Operator retirement withdraws unconsumed work, and deadline or capture/launch
-failure follows the original failure cleanup. Terminal replies cannot repeat
+Operator retirement withdraws unconsumed work. If the request's own deadline passes, or
+leaves too little time for another round, the request is cancelled and the service goes on.
+The end of the service's time and a capture/launch failure follow the original failure cleanup. Terminal replies cannot repeat
 an already attempted automatic Stop/drain. A failed authenticated Stop
 application keeps its original reply custody; a protocol-only failure still
 requires the original automatic failure Stop.

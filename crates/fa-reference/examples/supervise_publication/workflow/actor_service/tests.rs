@@ -590,6 +590,9 @@ mod sequential;
 #[path = "tests/looks.rs"]
 mod looks;
 
+#[path = "tests/expiries.rs"]
+mod expiries;
+
 #[path = "tests/precheck_service.rs"]
 mod precheck_service;
 

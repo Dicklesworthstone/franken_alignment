@@ -347,7 +347,7 @@ fn rejected_kernel_identity_cannot_spend_or_observe_policy_replay() {
     bytes.push(b'\n');
     socket.write_all(&bytes).unwrap();
     service.checkpoint();
-    assert_eq!(service.candidates, 1);
+    assert_eq!((service.candidates, service.turned_away), (0, 1));
     assert_eq!(service.frames, 0);
     assert_eq!(remaining(&service), 2);
     assert_eq!(

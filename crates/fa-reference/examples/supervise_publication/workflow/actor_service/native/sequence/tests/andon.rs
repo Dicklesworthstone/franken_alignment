@@ -420,9 +420,10 @@ pub(super) fn retained(path: &Path, reader: &Reader) {
 
 #[test]
 fn resident_native_evaluation_keeps_original_cases_and_candidate_limits_across_finish() {
-    // Two rejected peers + two case/label pairs consume six original candidates.
+    // One wrong audience and two case/label pairs use up five original candidates. The
+    // actor at the evaluator's door uses up none.
     // A larger original allowance permits Finish's pair; a handoff cannot add it.
-    for candidates in [6, 8] {
+    for candidates in [5, 7] {
         let root = Root::new();
         let (config, entries, reviewer) = selected(&root, true);
         let reader = Reader::new(&config, &entries[0]);
@@ -482,7 +483,7 @@ fn resident_native_evaluation_keeps_original_cases_and_candidate_limits_across_f
                         "a different evaluator audience must not receive a case"
                     );
                 }
-                if index < 2 || candidates == 8 {
+                if index < 2 || candidates == 7 {
                     assert_eq!(
                         fs::metadata(peer.selected.socket_path()).unwrap().ino(),
                         original_inode.unwrap(),
@@ -510,7 +511,7 @@ fn resident_native_evaluation_keeps_original_cases_and_candidate_limits_across_f
                         "a third entry cannot replenish the exhausted original evaluator"
                     );
                 }
-                let labeled = index < 2 || candidates == 8;
+                let labeled = index < 2 || candidates == 7;
                 let after = exchange(
                     &mut socket,
                     &request(&actor, &format!("after-{index}"), Verb::Ledger),

@@ -1182,19 +1182,6 @@ where
                             ..
                         }
                     ) {
-                        let expires = driver
-                            .supervisor()
-                            .host()
-                            .map_err(debug)?
-                            .request_action(request)
-                            .map_err(debug)?
-                            .spec()
-                            .deadline;
-                        let active = Deadline {
-                            logical: expires.min(deadline.logical),
-                            started: deadline.started,
-                            wall: deadline.wall,
-                        };
                         config.programs = programs.clone();
                         let odds = config.rewind_without_cause;
                         let within = config.rewind_twice_within;
@@ -1236,12 +1223,12 @@ where
                                 }
                             ))
                         };
-                        execute_serviced(
+                        execute_in_run(
                             &mut driver,
                             &reviewer,
                             &mut config,
                             request,
-                            &active,
+                            &deadline,
                             ExecuteServices {
                                 withdraw: Some(&mut withdraw),
                                 peers: Some(reviewer_profile),

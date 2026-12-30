@@ -579,20 +579,40 @@ fn failed_convened_capture_attempts_automatic_stop_drain_once_across_terminal_re
     }
 }
 
+/// How the wait for a further review of a held request ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ending {
+    Stopped,
+    RunOver,
+    RequestOver,
+    /// The operator asks for another round when there is no longer time for one.
+    TooLateForAnotherRound,
+}
+
 #[test]
 fn held_wait_preserves_independent_stop_and_original_deadline_without_a_successor() {
     use std::sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
     };
-    for expired in [false, true] {
+    for ending in [
+        Ending::Stopped,
+        Ending::RunOver,
+        Ending::RequestOver,
+        Ending::TooLateForAnotherRound,
+    ] {
         let root = Directory::new();
         let config = held_config(&root);
         evidence(&root, &config);
         let (actor, reviewer) = profiles(&root, &config);
         let settings = settings(&root, &config, 1);
         let selected_scope = config.profile.delivery.scope;
-        let proposal = proposal_document(&config, 7);
+        // The run ends at 16000. A round takes 10000.
+        let proposal = match ending {
+            Ending::Stopped | Ending::RunOver => proposal_document(&config, 7),
+            Ending::RequestOver | Ending::TooLateForAnotherRound => proposal_document(&config, 7)
+                .replace("\"deadline\":\"100000\"", "\"deadline\":\"12000\""),
+        };
         let poll = get_document(&config);
         let store = config.store.clone();
         let bootstrap = config.profile.clone();
@@ -614,10 +634,18 @@ fn held_wait_preserves_independent_stop_and_original_deadline_without_a_successo
                     .is_some()
             );
             fs::remove_file(source).unwrap();
-            if expired {
-                peer_clock.store(1000 + actor_peer.runtime_ms, Ordering::SeqCst);
-            } else {
-                stop_request(&stop_profile, 7);
+            match ending {
+                Ending::Stopped => stop_request(&stop_profile, 7),
+                Ending::RunOver => {
+                    peer_clock.store(1000 + actor_peer.runtime_ms, Ordering::SeqCst);
+                }
+                Ending::RequestOver => peer_clock.store(12_000, Ordering::SeqCst),
+                Ending::TooLateForAnotherRound => {
+                    peer_clock.store(11_500, Ordering::SeqCst);
+                    let mut command = action(selected_scope, &plan).into_bytes();
+                    command.push(b'\n');
+                    std::io::Write::write_all(&mut operator, &command).unwrap();
+                }
             }
             assert!(!executed(&finish(&mut actor, &proposal, &poll)));
         });
@@ -635,9 +663,21 @@ fn held_wait_preserves_independent_stop_and_original_deadline_without_a_successo
             || ElapsedTick(clock.load(Ordering::SeqCst)),
         );
         peer.join().unwrap();
-        assert_eq!(result.is_err(), expired, "{result:?}");
+        assert_eq!(result.is_err(), ending == Ending::RunOver, "{result:?}");
         let after = FileOversight::read_publication(&store, &bootstrap).unwrap();
-        assert!(after.stop.is_some());
+        // The end of a request is not the end of the run.
+        let run_ended = matches!(ending, Ending::Stopped | Ending::RunOver);
+        assert_eq!(after.stop.is_some(), run_ended, "{ending:?}");
+        assert!(
+            run_ended
+                || after
+                    .control
+                    .ledger
+                    .stages
+                    .values()
+                    .all(|stage| *stage == ActionState::Cancelled),
+            "{ending:?}"
+        );
         assert_eq!(
             (
                 after.executions,

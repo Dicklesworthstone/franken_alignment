@@ -122,10 +122,11 @@ impl Continuation {
                         reveal_by: plus(now, config.timing.reveal_ms)?,
                     };
                     if window.reveal_by >= deadline.logical {
-                        return Err(
-                            "insufficient original action lifetime for the requested successor review"
-                                .into(),
+                        eprintln!(
+                            "Request {}: the time left is too short for the review the operator asked for",
+                            self.request
                         );
+                        return Ok(false);
                     }
                     let launch = FileReviewLaunch {
                         request: self.request,

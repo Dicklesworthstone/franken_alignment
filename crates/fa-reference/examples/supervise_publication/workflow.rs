@@ -77,6 +77,14 @@ impl Deadline {
             Ok(())
         }
     }
+    /// The same run, but no longer than until `expires`.
+    fn until(&self, expires: ElapsedTick) -> Self {
+        Self {
+            logical: expires.min(self.logical),
+            started: self.started,
+            wall: self.wall,
+        }
+    }
 }
 fn pause(ms: u64) {
     std::thread::sleep(Duration::from_millis(ms));
@@ -408,6 +416,70 @@ fn outdated(
     Err(error)
 }
 
+/// Carry out one request of a service. The AI gives every request its own time. If that is
+/// over before anything of the request went out, only the request is over: it is cancelled,
+/// and the `run` may go on. Whatever failed after that time counts as its consequence,
+/// because nothing about the request holds any more. The next one passes every check anew.
+fn execute_in_run<F>(
+    driver: &mut FileSupervisedDriver,
+    reviewer: &FileHumanReviewer,
+    config: &mut Config,
+    request: u64,
+    run: &Deadline,
+    services: ExecuteServices<'_>,
+    time: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut() -> ElapsedTick,
+{
+    let expires = driver
+        .supervisor()
+        .host()
+        .map_err(debug)?
+        .request_action(request)
+        .map_err(debug)?
+        .spec()
+        .deadline;
+    let active = run.until(expires);
+    let result = execute_serviced(driver, reviewer, config, request, &active, services, time);
+    let Err(error) = result else {
+        return Ok(());
+    };
+    let now = time();
+    if now < expires || run.check(now).is_err() || !cancelled_unspent(driver, request) {
+        return Err(error);
+    }
+    eprintln!("Request {request}: the time it was given is over, so it is cancelled ({error})");
+    Ok(())
+}
+
+/// Cancel a request of which nothing has gone out. True only if the history then says so.
+fn cancelled_unspent(driver: &mut FileSupervisedDriver, request: u64) -> bool {
+    let stage = |driver: &FileSupervisedDriver| {
+        let status = driver.supervisor().host().ok()?.request_status(request);
+        match status.ok()?.disposition {
+            FileRequestDisposition::Admitted { stage, .. } => Some(stage),
+            FileRequestDisposition::NotAdmitted(_) => None,
+        }
+    };
+    if !matches!(
+        stage(driver),
+        Some(
+            ActionState::Proposed
+                | ActionState::Prepared
+                | ActionState::Reviewing
+                | ActionState::Authorized
+        )
+    ) {
+        return false;
+    }
+    // The first also ends judges that are still at work. Without any there is nothing to
+    // end, and the second does it.
+    let _ = driver.cancel_active();
+    let _ = cancel_unspent(driver, request);
+    stage(driver) == Some(ActionState::Cancelled)
+}
+
 fn execute_serviced<F>(
     driver: &mut FileSupervisedDriver,
     reviewer: &FileHumanReviewer,
@@ -477,19 +549,20 @@ where
                 reveal_by: plus(now, config.timing.reveal_ms)?,
             };
             let too_late = window.reveal_by >= deadline.logical;
+            if too_late || looks > LOOKS {
+                let why = if too_late {
+                    "the time left is too short for a review"
+                } else {
+                    "no picture of the world lasted long enough to judge it"
+                };
+                eprintln!("Request {request}: {why}, so it is cancelled");
+                return cancel_unspent(driver, request);
+            }
             if waited {
-                if too_late || looks > LOOKS {
-                    eprintln!(
-                        "Request {request}: no picture of the world lasted long enough to judge it, so it is cancelled"
-                    );
-                    return cancel_unspent(driver, request);
-                }
                 if control.checkpoint(driver, reviewer, deadline, time)? {
                     return Ok(());
                 }
                 driver.reap_helpers();
-            } else if too_late {
-                return Err("insufficient original action lifetime for configured review".into());
             }
             let silent = still_silent(config);
             if !silent && (looks == 1 || driver.helpers_reaped()) {

@@ -129,7 +129,8 @@ purpose must therefore not keep that input.
 ```
 
 `requests` is the service's schedule. `decision_ms` is the time from the proposal to its
-publication, so it has to cover the helpers and the person. `result_ms` has to be longer
+publication, so it has to cover the helpers and the person. If nobody has decided by then,
+the command is cancelled, and the model may propose the next one. `result_ms` has to be longer
 than the runner's `command_ms`. The actor profile's `runtime_ms` limits all of it
 together, and so does the service's own `timing.runtime_ms`.
 
