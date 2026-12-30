@@ -252,6 +252,7 @@ fn exact_lifetime_succeeds_and_every_smaller_ceiling_stays_exhausted_across_poll
     let exact = CutPlanningLimits {
         residual_arcs: expected.work.residual_arcs,
         edge_visits: expected.work.edge_visits,
+        memory_bytes: expected.work.projection_bytes + expected.work.working_bytes,
     };
     assert_eq!(
         finish(graph.begin_minimum_cut(&costs, exact).unwrap(), 2).unwrap(),
@@ -281,6 +282,16 @@ fn exact_lifetime_succeeds_and_every_smaller_ceiling_stays_exhausted_across_poll
             &costs,
             CutPlanningLimits {
                 residual_arcs: exact.residual_arcs - 1,
+                ..exact
+            }
+        ),
+        Err(Error::Limit)
+    ));
+    assert!(matches!(
+        graph.begin_minimum_cut(
+            &costs,
+            CutPlanningLimits {
+                memory_bytes: exact.memory_bytes - 1,
                 ..exact
             }
         ),

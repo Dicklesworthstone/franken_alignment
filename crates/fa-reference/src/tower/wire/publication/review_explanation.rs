@@ -127,6 +127,9 @@ fn known(
                 CongressView {
                     policy: value.congress(),
                     tally: value.tally(),
+                    hold_at_most: value
+                        .hold_at_most()
+                        .map_err(|_| TowerEncodingError::InvalidKnowledge)?,
                     commits: value.commits(),
                     commit_times: value.commit_times(),
                     reveals: value.reveals(),
@@ -204,6 +207,7 @@ fn basis_json(basis: FileReviewExplanationBasis) -> String {
 struct CongressView<'a, R> {
     policy: &'a CongressPolicy,
     tally: &'a Reduction,
+    hold_at_most: u64,
     commits: &'a [CommitRecord],
     commit_times: &'a [ElapsedTick],
     reveals: R,
@@ -300,6 +304,7 @@ fn congress<'a>(
         ),
         ("permit_weight", number(tally.permit_weight)),
         ("hold_weight", number(tally.hold_weight)),
+        ("hold_at_most", number(value.hold_at_most)),
         (
             "tally_kind",
             quote(match tally.outcome {

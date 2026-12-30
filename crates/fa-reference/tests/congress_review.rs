@@ -118,6 +118,46 @@ fn exact_unknown_and_disqualification_dominate_a_complete_majority() {
     );
 }
 
+/// Two members share a cap of 1, so each of them has one half, which rounds to 0.
+#[test]
+fn a_no_whose_share_rounds_to_nothing_is_still_a_no() {
+    let decide = |bob: Verdict, max_hold_weight: u64| {
+        let mut requirements = requirements();
+        requirements.caps.per_cohort = 1;
+        requirements.min_permit_weight = 1;
+        requirements.min_permit_cohorts = 1;
+        requirements.max_hold_weight = max_hold_weight;
+        let members = vec![
+            member("alice", "a", 8),
+            member("bert", "b", 8),
+            member("bob", "b", 8),
+        ];
+        let policy = ReviewPolicy::new(members, requirements).unwrap();
+        let mut review = CongressReview::new(policy, 7, b"frozen-view").unwrap();
+        let votes = [("alice", Verdict::Allow), ("bert", bob), ("bob", bob)];
+        for (id, verdict) in votes {
+            let seal = commitment(7, id, b"frozen-view", verdict, b"a salt for tests").unwrap();
+            review.commit(id, seal).unwrap();
+        }
+        review.open_reveals().unwrap();
+        for (id, verdict) in votes {
+            review.reveal(id, verdict, b"a salt for tests").unwrap();
+        }
+        review.evaluate(ExactStatus::Clear).unwrap()
+    };
+    let ready = |decision| match decision {
+        ReviewDecision::Ready(tally) => (tally.permit_weight, tally.hold_weight),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(ready(decide(Verdict::Allow, 0)), (1, 0));
+    assert_eq!(
+        decide(Verdict::Hold, 0),
+        ReviewDecision::Hold(HoldReason::ExcessHoldWeight)
+    );
+    // Allowed on purpose: this much against it does not stop the action.
+    assert_eq!(ready(decide(Verdict::Hold, 1)), (1, 0));
+}
+
 #[test]
 fn thresholds_and_cohort_diversity_are_independent_requirements() {
     let insufficient = complete(requirements(), Verdict::Allow, Verdict::Hold);

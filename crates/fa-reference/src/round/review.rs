@@ -22,6 +22,7 @@ pub struct Member {
 pub struct Requirements {
     pub caps: Caps,
     pub min_permit_weight: u64,
+    /// Compared with [`reducer::Weighed::hold_at_most`]. With 0, one member who holds is enough.
     pub max_hold_weight: u64,
     pub min_permit_cohorts: usize,
 }
@@ -209,11 +210,12 @@ impl CongressReview {
         }
         let votes = self.policy.votes(|member| recommendations[member]);
         let requirements = self.policy.requirements;
-        let reduction = reducer::reduce(&votes, &self.policy.weights(), requirements.caps, false)?;
+        let weighed = reducer::weigh(&votes, &self.policy.weights(), requirements.caps, false)?;
+        let reduction = weighed.reduction;
         if reduction.permit_weight < requirements.min_permit_weight {
             return Ok(ReviewDecision::Hold(HoldReason::InsufficientPermitWeight));
         }
-        if reduction.hold_weight > requirements.max_hold_weight {
+        if weighed.hold_at_most > requirements.max_hold_weight {
             return Ok(ReviewDecision::Hold(HoldReason::ExcessHoldWeight));
         }
         let permit_cohorts: BTreeSet<_> = self

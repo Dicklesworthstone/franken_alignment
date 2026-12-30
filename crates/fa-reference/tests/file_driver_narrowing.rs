@@ -430,6 +430,26 @@ fn incomplete_socket_review_is_not_rebased_or_silently_convened_again() {
     );
 }
 
+/// The test above shows that the yes of such a review is refused.
+#[test]
+fn a_socket_review_that_says_no_after_a_narrowing_stops_the_run() {
+    let mut rig = Rig::new();
+    rig.submit(REQUEST);
+    rig.start(REQUEST, 190);
+    retain(&mut rig, 501);
+    let receipt = match rig.review_event(Verdict::Hold, false) {
+        FileDriverEvent::ReviewApplied { receipt, .. } => receipt,
+        event => panic!("the no was dropped: {event:?}"),
+    };
+    let control = &receipt.policy.control;
+    assert_eq!(control.decision.consequence, Consequence::SuspendRun);
+    assert_eq!(rig.driver.phase(), FileDriverPhase::Idle);
+    let state = rig.driver.supervisor().host().unwrap().inspect();
+    assert!(state.control.suspended);
+    assert_eq!(state.control.sequence, control.sequence);
+    assert_eq!(state.executions, 0);
+}
+
 #[test]
 fn cancelled_fenced_or_policy_replaced_jobs_cannot_reuse_a_narrowing_result() {
     for mode in 0..3 {

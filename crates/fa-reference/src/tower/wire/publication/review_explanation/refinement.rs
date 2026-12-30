@@ -108,6 +108,9 @@ fn known(
                 CongressView {
                     policy: value.congress(),
                     tally: value.tally(),
+                    hold_at_most: value
+                        .hold_at_most()
+                        .map_err(|_| TowerEncodingError::InvalidKnowledge)?,
                     commits: value.commits(),
                     commit_times: value.commit_times(),
                     reveals: value.reveals(),

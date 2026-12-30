@@ -213,6 +213,7 @@ fn projection(response: &PublicationResponse) -> Json {
     assert_eq!(field(congress, &["commit_count"]).as_str(), Some("2"));
     assert_eq!(field(congress, &["reveal_count"]).as_str(), Some("2"));
     assert_eq!(field(congress, &["permit_weight"]).as_str(), Some("0"));
+    assert_eq!(field(congress, &["hold_at_most"]).as_str(), Some("0"));
     assert_eq!(native.abstained(), &["alpha".to_owned(), "beta".to_owned()]);
     assert!(native.missing().is_empty());
     for member in field(congress, &["members"]).as_array().unwrap() {

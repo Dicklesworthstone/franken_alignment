@@ -272,7 +272,10 @@ fn window() -> ReviewWindow {
     }
 }
 fn ballot(h: &mut Host, id: u64, round: u64, verdict: Verdict) {
-    h.begin_review(h.revision(), id, round, [9; 32], window(), snapshot())
+    ballot_in(h, id, round, verdict, snapshot());
+}
+fn ballot_in(h: &mut Host, id: u64, round: u64, verdict: Verdict, world: Snapshot) {
+    h.begin_review(h.revision(), id, round, [9; 32], window(), world)
         .unwrap();
     h.commit_review(
         h.revision(),

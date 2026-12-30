@@ -56,6 +56,16 @@ pub struct Reduction {
     pub admitted_cohort_weights: BTreeMap<String, u64>,
 }
 
+/// A tally for a decision that can let an action go ahead.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Weighed {
+    pub reduction: Reduction,
+    /// The most that the members who hold can weigh: the exact share of each cohort,
+    /// rounded up. It never exceeds what the caps give to their cohorts. With caps
+    /// above 0 it is 0 only if nobody with any weight holds.
+    pub hold_at_most: u64,
+}
+
 /// Whether the output is an empirical tally or an exact disqualification.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -71,13 +81,28 @@ pub enum Outcome {
 /// not a universal plan theorem. `exact_disqualifier` dominates every empirical
 /// tally. Actor statements are rejected instead of entering the empirical lane.
 /// This function deliberately does not select an aggregate Permit/Hold policy
-/// from the two tallies.
+/// from the two tallies. Whoever does must use [`weigh`]: the discarded remainders can
+/// be all that is left of an objection.
 pub fn reduce(
     votes: &[Vote],
     weights: &BTreeMap<String, u64>,
     caps: Caps,
     exact_disqualifier: bool,
 ) -> Result<Reduction, Error> {
+    weigh(votes, weights, caps, exact_disqualifier).map(|weighed| weighed.reduction)
+}
+
+/// [`reduce`], and what the holds can weigh at most.
+///
+/// A cap limits how much the holds of a cohort count. It must not decide whether they
+/// count. Six equal members of a cohort whose cap is 5 all have a share below 1, so
+/// `hold_weight` is 0 even if all of them hold, and no maximum could stop the action.
+pub fn weigh(
+    votes: &[Vote],
+    weights: &BTreeMap<String, u64>,
+    caps: Caps,
+    exact_disqualifier: bool,
+) -> Result<Weighed, Error> {
     if votes.len() > MAX_VOTES || weights.len() > MAX_VOTES {
         return Err(Error::Limit);
     }
@@ -131,6 +156,7 @@ pub fn reduce(
 
     let mut permit_weight = 0_u64;
     let mut hold_weight = 0_u64;
+    let mut hold_at_most = 0_u64;
     let mut admitted_weights = BTreeMap::new();
     let mut admitted_cohort_weights = BTreeMap::new();
     for (cohort, members) in cohorts {
@@ -139,12 +165,18 @@ pub fn reduce(
         })?;
         let proportional = cohort_sum > u128::from(caps.per_cohort);
         let mut admitted_cohort_weight = 0_u64;
+        // What rounding took from the holds of this cohort, in parts of `cohort_sum`.
+        let mut discarded = 0_u128;
         for (member, recommendation, member_weight) in members {
-            let admitted = if proportional {
+            let (admitted, rest) = if proportional {
                 let numerator = u128::from(member_weight) * u128::from(caps.per_cohort);
-                u64::try_from(numerator / cohort_sum).map_err(|_| Error::Overflow)?
+                let admitted = u64::try_from(numerator / cohort_sum);
+                (
+                    admitted.map_err(|_| Error::Overflow)?,
+                    numerator % cohort_sum,
+                )
             } else {
-                member_weight
+                (member_weight, 0)
             };
             admitted_cohort_weight = admitted_cohort_weight
                 .checked_add(admitted)
@@ -156,8 +188,15 @@ pub fn reduce(
                 }
                 Recommendation::Hold => {
                     hold_weight = hold_weight.checked_add(admitted).ok_or(Error::Overflow)?;
+                    hold_at_most = hold_at_most.saturating_add(admitted);
+                    discarded += rest;
                 }
             }
+        }
+        if discarded > 0 {
+            // Every remainder is below the sum, so this is at most the number of votes.
+            let lost = u64::try_from(discarded.div_ceil(cohort_sum));
+            hold_at_most = hold_at_most.saturating_add(lost.map_err(|_| Error::Overflow)?);
         }
         admitted_cohort_weights.insert(cohort.to_owned(), admitted_cohort_weight);
     }
@@ -168,12 +207,15 @@ pub fn reduce(
         Outcome::Empirical
     };
 
-    Ok(Reduction {
-        outcome,
-        permit_weight,
-        hold_weight,
-        admitted_weights,
-        admitted_cohort_weights,
+    Ok(Weighed {
+        reduction: Reduction {
+            outcome,
+            permit_weight,
+            hold_weight,
+            admitted_weights,
+            admitted_cohort_weights,
+        },
+        hold_at_most,
     })
 }
 
@@ -194,6 +236,41 @@ mod tests {
             .iter()
             .map(|(member, weight)| ((*member).to_owned(), *weight))
             .collect()
+    }
+
+    #[test]
+    fn a_cap_limits_the_holds_of_a_cohort_and_never_hides_them() {
+        let six = ["a1", "a2", "a3", "a4", "a5", "a6"];
+        let both = |holding: usize, per_cohort: u64| {
+            let votes: Vec<_> = six
+                .iter()
+                .enumerate()
+                .map(|(place, member)| {
+                    let recommendation = if place < holding {
+                        Recommendation::Hold
+                    } else {
+                        Recommendation::Permit
+                    };
+                    empirical(member, "a", recommendation)
+                })
+                .collect();
+            let caps = Caps {
+                per_member: 3,
+                per_cohort,
+            };
+            let weighed = weigh(&votes, &weights(&six.map(|name| (name, 9))), caps, false);
+            let weighed = weighed.unwrap();
+            (weighed.reduction.hold_weight, weighed.hold_at_most)
+        };
+        // Everybody has 5/6. The tally rounds it to nothing.
+        let shares: Vec<_> = (0..=6).map(|holding| both(holding, 5)).collect();
+        assert_eq!(
+            shares,
+            [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 5)]
+        );
+        // Nothing to round: one each, and three each below the cap.
+        assert_eq!(both(4, 6), (4, 4));
+        assert_eq!(both(4, 18), (12, 12));
     }
 
     #[test]

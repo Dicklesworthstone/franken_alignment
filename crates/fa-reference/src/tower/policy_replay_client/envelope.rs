@@ -89,8 +89,7 @@ pub(super) fn check<'a>(
         let current =
             Address::parse(selected).map_err(|_| PolicyReplayClientError::InvalidResponse)?;
         ensure(
-            current.canonical_string() == selected
-                && current.without_generation() == request.address.without_generation()
+            current.without_generation() == request.address.without_generation()
                 && current.generation.is_some_and(|generation| generation != 0),
         )?;
     }

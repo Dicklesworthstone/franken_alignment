@@ -4,6 +4,7 @@ mod host;
 #[path = "support/learned_kv.rs"]
 mod kv;
 use fa_reference::Error;
+use fa_reference::Snapshot;
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::activation::probe::learned::{
     CheckedKvBudget, CheckedLearnedKv, KvGroup, KvRow, ResidualRetention,
@@ -28,7 +29,17 @@ use std::collections::BTreeMap;
 
 const ROOT: [u8; 32] = [9; 32];
 fn setup() -> (OversightBroker, PublicationEndpoint, CommitteeContract) {
-    let p = host::profile();
+    setup_with(8, 10)
+}
+/// Every judge has 5 votes. How many against narrow the reach of the actor, and how
+/// many suspend it?
+fn setup_with(
+    narrow_at: u64,
+    suspend_at: u64,
+) -> (OversightBroker, PublicationEndpoint, CommitteeContract) {
+    let mut p = host::profile();
+    p.delivery.congress.narrow_at = narrow_at;
+    p.delivery.congress.suspend_at = suspend_at;
     let d = p.delivery;
     let committee = p.committee;
     let ceiling = TargetCeiling::new(&d.narrowed_targets).unwrap();
@@ -110,14 +121,15 @@ fn plan(
     )
     .unwrap()
 }
-fn finish(session: &mut ObservedSession, verdict: Verdict, now: ElapsedTick) -> ObservedReview {
-    for member in host::MEMBERS {
+fn finish(session: &mut ObservedSession, verdicts: [Verdict; 2]) -> ObservedReview {
+    let now = ElapsedTick(1);
+    for (member, verdict) in host::MEMBERS.into_iter().zip(verdicts) {
         let salt = host::salt(member);
         let commitment = session.commitment(member, verdict, &salt).unwrap();
         session.commit(member, commitment, now).unwrap();
     }
     session.open_reveals(now).unwrap();
-    for member in host::MEMBERS {
+    for (member, verdict) in host::MEMBERS.into_iter().zip(verdicts) {
         session
             .reveal(member, verdict, &host::salt(member), now)
             .unwrap();
@@ -125,6 +137,15 @@ fn finish(session: &mut ObservedSession, verdict: Verdict, now: ElapsedTick) -> 
     session.finish(now).unwrap()
 }
 fn review(broker: &mut OversightBroker, id: u64, round: u64, verdict: Verdict) -> ObservedReview {
+    review_in(broker, id, round, [verdict; 2], &host::snapshot())
+}
+fn review_in(
+    broker: &mut OversightBroker,
+    id: u64,
+    round: u64,
+    verdicts: [Verdict; 2],
+    world: &Snapshot,
+) -> ObservedReview {
     let mut session = broker
         .begin_review(
             id,
@@ -134,10 +155,10 @@ fn review(broker: &mut OversightBroker, id: u64, round: u64, verdict: Verdict) -
                 commit_by: ElapsedTick(5),
                 reveal_by: ElapsedTick(10),
             },
-            &host::snapshot(),
+            world,
         )
         .unwrap();
-    finish(&mut session, verdict, ElapsedTick(1))
+    finish(&mut session, verdicts)
 }
 fn missing_review(broker: &mut OversightBroker, id: u64, round: u64) -> ObservedReview {
     let mut session = broker
@@ -243,6 +264,53 @@ fn abstention_purchases_exact_residual_then_a_new_round_can_authorize_and_execut
     broker.accept_receipt(endpoint_receipt).unwrap();
     assert_eq!(endpoint.execution_count(), 1);
     assert_eq!(endpoint.payload(), b"sidecar output");
+}
+
+/// If an abstention could put off a denial, a narrowing or a suspension, one judge
+/// could undo what the others and the fixed rules demand.
+#[test]
+fn a_judge_who_is_unsure_does_not_put_off_what_the_others_or_a_fixed_rule_demand() {
+    let mut forbidden = host::snapshot();
+    forbidden.values.insert(7, b"no".to_vec());
+    let deny = [Verdict::Deny, Verdict::Abstain];
+    let unsure = [Verdict::Abstain; 2];
+    for (narrow_at, suspend_at, votes, world, expected) in [
+        (8, 10, deny, host::snapshot(), Consequence::HoldEffect),
+        (4, 10, deny, host::snapshot(), Consequence::NarrowAuthority),
+        (4, 5, deny, host::snapshot(), Consequence::SuspendRun),
+        (8, 10, unsure, host::snapshot(), Consequence::HoldEffect),
+        (8, 10, unsure, forbidden, Consequence::Deny),
+    ] {
+        let (mut broker, _endpoint, committee) = setup_with(narrow_at, suspend_at);
+        let proposal = broker
+            .propose(1, action(&broker, b"demanded"), &host::snapshot())
+            .unwrap();
+        let source = checked(ResidualRetention::All);
+        let mut planner = plan(source, vec![group()], SidecarCongressBudget::default());
+        let coarse = planner.initial(&proposal.action, &committee).unwrap();
+        broker.record_inputs(1, 0, coarse.input().clone()).unwrap();
+        let decided = review_in(&mut broker, 1, 101, votes, &world);
+        assert_eq!(decided.decision().consequence, expected);
+        assert!(!decided.abstained().is_empty());
+        let before = planner.work();
+        let outcome = planner
+            .refine_after(&decided, &proposal.action, &committee)
+            .unwrap();
+        if expected == Consequence::HoldEffect {
+            // Nothing more than a hold is demanded, and more evidence may help.
+            assert!(matches!(outcome, SidecarRefinementOutcome::Refined { .. }));
+            assert_eq!(planner.work().rounds, before.rounds + 1);
+            continue;
+        }
+        assert_eq!(outcome, SidecarRefinementOutcome::Final);
+        assert_eq!(planner.work(), before);
+        let receipt = broker
+            .apply_review(decided, Some(coarse.input()), &world)
+            .unwrap();
+        assert_eq!(receipt.policy.control.decision.consequence, expected);
+        let suspended = expected == Consequence::SuspendRun;
+        assert_eq!(broker.inspect().suspended, suspended);
+    }
 }
 
 #[test]

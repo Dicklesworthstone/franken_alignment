@@ -343,6 +343,64 @@ fn containment_reset_invalidates_a_completed_pre_reset_review() {
     gate.dispatch(&permit, &fresh, &snapshot()).unwrap();
 }
 
+/// The checkpoint takes the actor back. It does not take back what the judges found.
+#[test]
+fn a_suspension_voted_before_a_reset_still_stops_the_run_after_it() {
+    for suspend in [true, false] {
+        let profile = RestartProfile {
+            id: 1,
+            generation: 1,
+            host_generation: 1,
+            model_generation: 1,
+            tokenizer_generation: 1,
+            state_schema_generation: 1,
+            grade: RestartGrade::FunctionalRestart,
+        };
+        let actor = ActorState::new(profile, vec![1], vec![2], vec![3], 1).unwrap();
+        let mut gate = ContainmentAuthority::new(scope(), 20, 16, actor, 3).unwrap();
+        gate.observe_time(ElapsedTick(1)).unwrap();
+        let checkpoint = gate.capture_checkpoint(1, 0).unwrap();
+        gate.propose(1, action(0, 10)).unwrap();
+        gate.prepare(1).unwrap();
+        gate.begin_review(1).unwrap();
+        let mut spec = spec(1, 10);
+        if !suspend {
+            // The same votes are only enough to hold the action.
+            spec.policy.narrow_at = 5;
+            spec.policy.suspend_at = 6;
+        }
+        let session = ReviewSession::begin_containment(&gate, spec).unwrap();
+        let review = complete(session, Verdict::Hold);
+        gate.reset(ResetRequest {
+            checkpoint,
+            expected_control_sequence: 0,
+            expected_actor_revision: 0,
+            binding: ReviewBinding {
+                round: 99,
+                evidence_root: [8; 32],
+                reducer_generation: 1,
+            },
+            retained_targets: TargetCeiling::new(&[target(10)]).unwrap(),
+        })
+        .unwrap();
+        let applied = review.apply_to_containment(&mut gate);
+        let after = gate.inspect();
+        assert_eq!(after.ledger.stages[&1], ActionState::Cancelled);
+        assert_eq!(after.suspended, suspend);
+        let next = gate.propose(2, action(1, 10));
+        if suspend {
+            let receipt = applied.unwrap();
+            assert_eq!(receipt.decision.consequence, Consequence::SuspendRun);
+            assert_eq!(receipt.sequence, after.sequence);
+            assert_eq!(next, Err(Error::WrongState));
+        } else {
+            // There is no action left that could be held.
+            assert_eq!(applied, Err(Error::WrongState));
+            next.unwrap();
+        }
+    }
+}
+
 #[test]
 fn frozen_narrowing_cancels_outside_work_but_preserves_a_fresh_allowed_path() {
     let (mut gate, first) = setup();

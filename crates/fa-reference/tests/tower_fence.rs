@@ -280,6 +280,44 @@ fn caller_purpose_registration_scope_and_full_predecessor_gate_native_mutation()
 }
 
 #[test]
+fn a_stop_takes_effect_where_the_run_is_now_and_the_answer_names_both_points() {
+    let root = Directory::new();
+    let (actor, mut supervisor, _, proposal) = create(&root);
+    let seen = basis(&supervisor);
+    observe(&mut supervisor);
+    actor.submit(703, &proposal).unwrap();
+    let asked = support::attempt(&supervisor.host().unwrap(), 703);
+    let present = basis(&supervisor);
+    assert!(seen.journal_revision < present.journal_revision);
+    let (mut tower, grant) = granted(actor, &supervisor);
+
+    // One step further than the run ever came: refused, and nothing is spent.
+    let mut future = present;
+    future.journal_revision += 1;
+    let refused = tower.dispatch(&access(true, true), command(future));
+    assert_eq!(native(&refused), &Err(FileFenceError::StalePredecessor));
+    assert_eq!(grant.remaining_operations(), 1);
+
+    let encoded = encode_request(&command(seen)).unwrap();
+    let response = tower.exchange(&access(true, true), encoded.as_bytes());
+    let result = receipt(&response);
+    assert_eq!(result.before(), present);
+    assert_eq!(result.stop().cancelled(), &[asked]);
+    assert!(supervisor.host().unwrap().inspect().stop.is_some());
+    let parsed = document(&response);
+    let body = field(field(&parsed, "result"), "value");
+    let revision = |basis: &Json| field(basis, "journal_revision").as_str().map(str::to_owned);
+    assert_eq!(
+        revision(field(body, "expected")),
+        Some(seen.journal_revision.to_string())
+    );
+    assert_eq!(
+        revision(field(field(field(body, "knowledge"), "value"), "before")),
+        Some(present.journal_revision.to_string())
+    );
+}
+
+#[test]
 fn equal_numeric_scope_does_not_replace_the_original_grant_and_custody_is_revocable() {
     let root = Directory::new();
     let (actor, supervisor, _, _) = create(&root);

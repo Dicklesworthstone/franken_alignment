@@ -93,7 +93,7 @@ pub fn request_from_words(words: &[String]) -> Result<TowerRequest, TowerArgvErr
         .split_first()
         .filter(|(word, _)| !word.starts_with("--"))
         .ok_or(TowerArgvError::MissingAddress(verb))?;
-    if !Address::parse(address).is_ok_and(|parsed| parsed.canonical_string() == *address) {
+    if Address::parse(address).is_err() {
         return Err(TowerArgvError::InvalidAddress(address.clone()));
     }
 

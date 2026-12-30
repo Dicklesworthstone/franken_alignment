@@ -48,9 +48,10 @@ use crate::action::consequence::delivery::persistent::requests::actor::{
 };
 use crate::action::consequence::oversight::actor_wire::WireResponse;
 use crate::action::consequence::oversight::credibility::{
-    Assessment, CredibilityReport, MemberMetrics,
+    Assessment, CredibilityReport, MemberMetrics, PairOfJudges, SharedMisses,
 };
 use crate::action::consequence::oversight::escalation::{EscalationReport, Objection, Quotation};
+use crate::action::consequence::oversight::human::{EarlierStops, HumanRequest, StoppedReview};
 use crate::action::consequence::oversight::learning::export::LearningExport;
 use crate::action::consequence::oversight::learning::{LearningSet, LearningVote};
 use crate::action::consequence::oversight::{CommitteeContract, CommitteeInput, HelperContract};
@@ -117,7 +118,8 @@ audience!(Operators:
     CommitteeContract, HelperContract, CommitteeInput,
     EscalationReport, Quotation, Objection,
     LearningSet, LearningVote, LearningExport,
-    Assessment, MemberMetrics, CredibilityReport,
+    Assessment, MemberMetrics, CredibilityReport, PairOfJudges, SharedMisses,
+    HumanRequest, StoppedReview, EarlierStops,
     FileReviewExplanation,
 );
 

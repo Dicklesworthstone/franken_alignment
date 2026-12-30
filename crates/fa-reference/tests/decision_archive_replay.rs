@@ -442,6 +442,40 @@ fn changed_control_receipt_identity_cannot_attach_to_a_valid_replay() {
     }
 }
 
+/// Two reviews begin at the same position, and the one that says no ends last.
+#[test]
+fn a_late_no_replays_at_the_position_that_it_really_got() {
+    let mut controller = controller();
+    controller.propose(1, spec(0), &snapshot()).unwrap();
+    let begin = |round| {
+        controller
+            .begin_review(1, round, [3; 32], &snapshot())
+            .unwrap()
+    };
+    let (yes, no) = (begin(17), begin(18));
+    let anchors = [yes.replay_anchor(), no.replay_anchor()];
+    assert_eq!(
+        anchors[0].expected_control_sequence,
+        anchors[1].expected_control_sequence
+    );
+    let yes = finish(yes, [Some(Verdict::Allow); 2]);
+    let no = finish(no, [Some(Verdict::Allow), Some(Verdict::Hold)]);
+    let yes = controller.apply_review_archived(yes, &snapshot()).unwrap();
+    let no = controller.apply_review_archived(no, &snapshot()).unwrap();
+    assert_eq!(yes.receipt.control.sequence, 1);
+    assert_eq!(no.receipt.control.sequence, 2);
+    yes.verify(&anchors[0]).unwrap();
+    let replayed = no.verify(&anchors[1]).unwrap();
+    assert_eq!(replayed.decision().consequence, Consequence::HoldEffect);
+
+    let mut changed = yes;
+    changed.receipt.control.sequence = 2;
+    assert_eq!(changed.verify(&anchors[0]), Err(Error::Binding));
+    let mut changed = no;
+    changed.receipt.control.sequence = anchors[1].expected_control_sequence;
+    assert_eq!(changed.verify(&anchors[1]), Err(Error::Binding));
+}
+
 #[test]
 fn incomplete_conflicting_and_oversized_observation_bases_refuse() {
     let (_, valid) = archive();

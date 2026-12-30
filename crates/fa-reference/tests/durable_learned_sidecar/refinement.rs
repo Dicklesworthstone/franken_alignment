@@ -1,5 +1,6 @@
 //! Original sidecar outcomes remain readable without recovering live authority.
 use super::*;
+use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::activation::probe::learned::{KvGroup, KvRow};
 use fa_reference::action::consequence::activation::tensor::kv::experiment::KvSide;
 use fa_reference::action::consequence::delivery::persistent::observed::decoder::learned::sidecar::{
@@ -276,9 +277,15 @@ fn unavailable_refinement_and_missing_workers_are_retained_as_distinct_original_
     }
 }
 
-#[test]
-fn original_policy_application_refusal_is_not_erased_or_promoted_during_recovery() {
-    let root = Directory::new();
+fn world(value: &[u8]) -> Snapshot {
+    Snapshot {
+        semantic_epoch: 1,
+        complete: true,
+        values: BTreeMap::from([(7, value.to_vec())]),
+    }
+}
+/// An action that a fixed rule allows only as long as key 7 says "ok".
+fn ruled(root: &Directory) -> (Host, FileOversightProfile, FileLearnedSidecar) {
     let mut p = profile();
     p.delivery.policy = Policy::new(
         1,
@@ -299,11 +306,6 @@ fn original_policy_application_refusal_is_not_erased_or_promoted_during_recovery
     h.observe_time(h.revision(), ElapsedTick(1)).unwrap();
     step(&mut h);
     step(&mut h);
-    let good = Snapshot {
-        semantic_epoch: 1,
-        complete: true,
-        values: BTreeMap::from([(7, b"ok".to_vec())]),
-    };
     h.propose(
         h.revision(),
         1,
@@ -317,42 +319,58 @@ fn original_policy_application_refusal_is_not_erased_or_promoted_during_recovery
             deadline: ElapsedTick(100),
             units: 16,
         },
-        good.clone(),
+        world(b"ok"),
     )
     .unwrap();
-    let mut plan = planned(&mut h, SidecarCongressBudget::default());
-    h.begin_review(h.revision(), 1, 101, [9; 32], window(), good)
-        .unwrap();
-    h.commit_review(
-        h.revision(),
-        101,
-        "reviewer",
-        commitment(
-            101,
-            "reviewer",
-            &[9; 32],
-            Verdict::Allow,
-            b"a salt for tests",
-        )
-        .unwrap(),
-    )
-    .unwrap();
-    h.open_reveals(h.revision(), 101).unwrap();
-    h.reveal_review(
-        h.revision(),
-        101,
-        "reviewer",
-        Verdict::Allow,
-        b"a salt for tests".to_vec(),
-    )
-    .unwrap();
-    let changed = Snapshot {
-        semantic_epoch: 1,
-        complete: true,
-        values: BTreeMap::from([(7, b"revoked".to_vec())]),
-    };
+    let plan = planned(&mut h, SidecarCongressBudget::default());
+    (h, p, plan)
+}
+
+/// The judge is unsure both times. More evidence cannot change what the rule says, so
+/// the denial is written down at once and is still there after a restart.
+#[test]
+fn a_denial_by_a_fixed_rule_is_applied_although_the_judge_asks_for_more_evidence() {
+    for denied in [true, false] {
+        let root = Directory::new();
+        let (mut h, p, mut plan) = ruled(&root);
+        let now = world(if denied { b"revoked" } else { b"ok" });
+        ballot_in(&mut h, 1, 101, Verdict::Abstain, now.clone());
+        let result = h
+            .finish_learned_sidecar_review(h.revision(), &mut plan, 101, now)
+            .unwrap();
+        if denied {
+            let Finish::Applied {
+                outcome: Some(SidecarRefinementOutcome::Final),
+                receipt: Ok(receipt),
+                ..
+            } = &result
+            else {
+                panic!("the denial was put off");
+            };
+            assert_eq!(
+                receipt.policy.control.decision.consequence,
+                Consequence::Deny
+            );
+        } else {
+            assert!(matches!(result, Finish::Refined { .. }));
+        }
+        let record = h.learned_sidecar_outcome(101).unwrap();
+        same_result(&record.result, &result);
+        drop(h);
+        let (h, _) = Host::open_with_learned_generation(root.store(), p, &config(true)).unwrap();
+        same(&h.learned_sidecar_outcome(101).unwrap(), &record);
+        let decision = h.inspect().control.decisions.get(&1).copied();
+        assert_eq!(decision, denied.then_some(Consequence::Deny));
+    }
+}
+
+#[test]
+fn original_policy_application_refusal_is_not_erased_or_promoted_during_recovery() {
+    let root = Directory::new();
+    let (mut h, p, mut plan) = ruled(&root);
+    ballot_in(&mut h, 1, 101, Verdict::Allow, world(b"ok"));
     let result = h
-        .finish_learned_sidecar_review(h.revision(), &mut plan, 101, changed)
+        .finish_learned_sidecar_review(h.revision(), &mut plan, 101, world(b"revoked"))
         .unwrap();
     assert!(matches!(
         result,

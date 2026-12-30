@@ -115,11 +115,6 @@ pub fn decode_request(document: &[u8]) -> DecodeResult<TowerRequest> {
         return Err(TowerDecodingError::Capacity);
     }
     let address = Address::parse(address_text).map_err(|_| TowerDecodingError::MalformedRequest)?;
-    // Address::parse also accepts leading zeros in a generation. The wire's
-    // identity is the canonical address, not an alternate spelling of it.
-    if address.canonical_string() != address_text {
-        return Err(TowerDecodingError::MalformedRequest);
-    }
     let verb = text(root, "verb")?
         .parse::<Verb>()
         .map_err(|_| TowerDecodingError::UnknownVerb)?;

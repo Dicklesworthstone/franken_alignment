@@ -101,6 +101,7 @@ pub(super) fn projection(response: &PublicationResponse) {
         field(congress, &["permit_weight"]).as_str(),
         Some(native.tally().permit_weight.to_string().as_str())
     );
+    assert_eq!(field(congress, &["hold_at_most"]).as_str(), Some("0"));
     for member in field(congress, &["members"]).as_array().unwrap() {
         assert_eq!(field(member, &["outcome"]).as_str(), Some("allow"));
         assert!(member.get("salt").is_none());

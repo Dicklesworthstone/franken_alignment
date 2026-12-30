@@ -63,8 +63,8 @@ pub(super) fn validate_expected(basis: FileFenceBasis) -> DecodeResult<()> {
     {
         return Err(TowerDecodingError::MalformedRequest);
     }
-    // Zero is a legitimate initial sequence. Only the original owner's exact
-    // comparison establishes a current authority cut.
+    // Zero is a legitimate initial sequence. Only the original owner can tell
+    // whether its run ever stood at this point.
     Ok(())
 }
 

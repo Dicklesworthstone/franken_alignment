@@ -69,7 +69,8 @@ fn known(
     let progress = receipt.progress();
     let request = stop.request();
     validate_basis(after, linked.registration())?;
-    if before != linked.attempted().expected()
+    // The attempted point is encoded beside this receipt, so a reader sees both.
+    if !linked.attempted().expected().reached_by(&before)
         || after != basis
         || after.scope != before.scope
         || receipt.operation() != linked.attempted().operation()
