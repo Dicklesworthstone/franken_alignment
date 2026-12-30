@@ -13,7 +13,13 @@ use fa_reference::action::consequence::oversight::actor_wire::WireError;
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 
-fn command(c: &Config, request: u64, version: u64, payload: &[u8], units: u64) -> Command {
+pub(super) fn command(
+    c: &Config,
+    request: u64,
+    version: u64,
+    payload: &[u8],
+    units: u64,
+) -> Command {
     assert!(
         payload.len() as u64 <= units,
         "fund the entire actual actor frame payload"
@@ -31,7 +37,7 @@ fn command(c: &Config, request: u64, version: u64, payload: &[u8], units: u64) -
         },
     }
 }
-fn human_for(profile: PeerProfile, request: u64) -> std::thread::JoinHandle<()> {
+pub(super) fn human_for(profile: PeerProfile, request: u64) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         let mut client = profile
             .connect_client_waiting(request, Duration::from_secs(10))
@@ -49,7 +55,7 @@ fn human_for(profile: PeerProfile, request: u64) -> std::thread::JoinHandle<()> 
         }
     })
 }
-fn finish(
+pub(super) fn finish(
     stream: UnixStream,
     command: Command,
     budget: &mut ClientIoBudget,
@@ -73,7 +79,7 @@ fn finish(
     }
     (stream, response)
 }
-fn executed(response: &WireResponse) -> bool {
+pub(super) fn executed(response: &WireResponse) -> bool {
     matches!(
         response.result,
         Ok(Knowledge::Known {

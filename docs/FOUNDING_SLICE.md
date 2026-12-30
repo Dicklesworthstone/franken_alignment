@@ -60,7 +60,8 @@ RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test foun
 
 With `--nocapture` every step is one line of JSON (`fa.founding-rounds/1`), with the units and incidents after it. The
 last line has, for each round, what every judge was shown (as a digest), the decision and the exact bytes from which
-it can be made again.
+it can be made again. [The records of a run](../artifacts/execution/2026-12-30-founding-rounds.jsonl) name the
+revision, the command and the machine in their first line.
 
 ## What it does not show
 

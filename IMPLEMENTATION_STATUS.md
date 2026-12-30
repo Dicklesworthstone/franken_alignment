@@ -1,5 +1,18 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · A changed world no longer ends the run
+
+**Written, not yet tested.** Evidence that changed while the judges voted cancelled the request. Evidence that changed after
+they had agreed stopped the whole run for good. With `observe` and `carry` together that is the normal case: an approved
+command changes the world, and the report arrives during the next review (`franken_alignment-control-proof-4i1u.33`,
+[guide](docs/WORLD_OBSERVER.md#when-the-world-changes-during-a-review), FA-017).
+
+Now the judges look again, at most four times for one request, and a person who had approved is asked again. No vote, key or
+reservation carries over. A "no" about the old version stays a no, and an unchanged review cannot be repeated. Missing
+evidence still ends the run. The library's part is `FileSupervisedDriver::release_outdated_review`.
+
+The service for a learned policy does not look again yet.
+
 ## 2026-12-30 · The judges get an up-to-date picture of the world
 
 **Written, not yet tested.** Judges and rules decide on an evidence file, but nothing in the product wrote it. The operator
@@ -323,8 +336,9 @@ them. Nothing tells anybody about an incident by itself: someone has to ask.
 
 ## 2026-12-28 · The two essays as one story
 
-**Compiled, not yet tested.** `crates/fa-reference/tests/founding_rounds.rs` runs the founding ideas together on the
-durable host: report, sealed votes, exact rule, capped weights, a branch without rights, narrowing, a rewind, and the
+**Passed on Linux on 2026-12-30** at revision `26032707` ([every step as a
+record](artifacts/execution/2026-12-30-founding-rounds.jsonl)). The complete official check is still open.
+`crates/fa-reference/tests/founding_rounds.rs` runs the founding ideas together on the durable host: report, sealed votes, exact rule, capped weights, a branch without rights, narrowing, a rewind, and the
 same decisions from the stored bytes (`franken_alignment-e2e-founding-vertical-slice-dmd.2` to `.5`).
 [The guide](docs/FOUNDING_SLICE.md) has the steps and ten attempts that must fail. The votes and the evidence are
 scripted, so it measures no judge. A reset stays the supervisor's own command, because no vote can produce one.
@@ -372,8 +386,8 @@ ask for a further review, and not yet together with a topology, governor, Andon,
 profile. One service test runs it with real judge programs, and its near-twin leaves out the reasons. This part is
 compiled and **not yet tested** either. The 30 Python tests of `tools/ask_model` passed on 2026-12-28. No real model
 has given reasons through it yet. A campaign of fourteen attempts to abuse reports, votes and exports, each with an
-honest twin (`tests/report_campaign.rs`, `franken_alignment-escalation-reports-66x.5`), is compiled and
-**not yet tested**. In reviews without a report, the root under the votes is still a label for the evidence (source,
+honest twin (`tests/report_campaign.rs`, `franken_alignment-escalation-reports-66x.5`), passed on Linux on
+2026-12-30 at revision `26032707` ([record](artifacts/execution/2026-12-30-report-campaign.jsonl)). In reviews without a report, the root under the votes is still a label for the evidence (source,
 generation, tenant and authority) and no digest of it. The host holds the exact inputs beside it.
 
 ## 2026-12-28 · Crashes and old leaders while a fleet is being stopped

@@ -76,6 +76,38 @@ impl FileSupervisedDriver {
         result
     }
 
+    /// Let go of a finished review whose evidence has changed or gone since, so that the
+    /// judges can look at the world as it is now. Their votes and the person's key go with
+    /// it, because they were about the old one. An unchanged review stays, so nobody can
+    /// have the same question judged until the answer fits. So does one that has already
+    /// reserved its units: only [`Self::cancel_active`] gives those back.
+    pub fn release_outdated_review(&mut self, request: u64) -> Result<(), JournalError> {
+        {
+            let host = self.supervisor.host()?;
+            if host.storage_failure().is_some() {
+                return Err(JournalError::Unavailable);
+            }
+            let job = self.job.as_ref().ok_or(Error::Missing)?;
+            job.check_owner(&host)?;
+            if job.request != request {
+                return Err(Error::Binding.into());
+            }
+            let judged = job.inputs.as_ref().ok_or(Error::WrongState)?;
+            if job.phase != Phase::Ready
+                || stage(&host, request)? != ActionState::Reviewing
+                || host.machine.broker.current_inputs(job.attempt)? == Some(judged)
+            {
+                return Err(Error::WrongState.into());
+            }
+        }
+        if let Some(job) = &mut self.job {
+            job.close();
+        }
+        self.reap_helpers();
+        self.job = None;
+        Ok(())
+    }
+
     /// Existing obligations are independent of the currently active review.
     /// Commit the trusted clock and native sweep in ONE canonical replacement.
     /// Both original event slots must fit before either advances. A failed sweep

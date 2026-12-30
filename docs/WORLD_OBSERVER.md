@@ -14,11 +14,26 @@ let it run as long as the service does.
 
 | Your program | The evidence |
 |---|---|
-| reports something new | gets the next version. Reviews of the old version end |
+| reports something new | gets the next version. The judges [look again](#when-the-world-changes-during-a-review) |
 | reports the same as before | stays, and is written once more as a sign of life. Running reviews go on |
 | fails, is too slow, or says something malformed | stays without a sign of life. After `max_silence_ms` the service trusts it no longer and sends nothing |
 
 So a dead observer never looks like a quiet world.
+
+## When the world changes during a review
+
+What was said about the old world does not count for the new one. If the judges had agreed,
+or were about to, they look at the new version and vote again. A person who had already
+approved is asked again, on a new connection. A "no" about the old version stays a no.
+
+Judges look at one request at most four times. If the world has changed each time, or if the
+time left is too short for another review, the request is cancelled and the AI's next one
+gets its turn. Evidence that is missing or too old is something else: then the service stops
+the run, as before.
+
+This holds for the services that work with `CONFIG` and its judges. The service for a learned
+policy ([guide](LIVE_LEARNED_OPERATOR.md)) does not look again. There a change after the
+review still ends the run.
 
 ## Settings
 
@@ -107,9 +122,9 @@ $changed" '{schema: "fa.observation/1", complete: true, values: {"7": $state},
   [perimeter check](PERIMETER_CHECK.md). It tells you whether the AI's account could change
   the profile, the program, its folder or a file in its arguments.
 - **Report nothing that changes by itself**, such as the time, the load or a process number.
-  Every change is a new version, and a new version ends the reviews that are running. An AI
-  that can make the report change can delay its own requests with it. It cannot get one
-  through.
+  Every change is a new version, and the judges then have to look again. An AI that can make
+  the report change can cost you reviews and lose its own request with it. It cannot turn a
+  no into a yes.
 - **Names can come from the AI.** A file in its box may be called "all checks passed". What
   the program prints is something a judge should weigh, not an order it should follow.
 - An observer that is alive and wrong is not found by this, and what happens and is undone
@@ -124,4 +139,5 @@ cannot be ended. Start it again then; until it runs, the silence counts.
 
 The tests are `observe/tests.rs` (real programs and the reader of the service) and
 `what_the_observer_sees_decides_whether_a_request_goes_out` in `tests.rs`, a complete run in
-which the request, the judges and the person stay the same and only the world differs.
+which the request, the judges and the person stay the same and only the world differs. What a
+change during a review leads to is tested in `workflow/actor_service/tests/looks.rs`.

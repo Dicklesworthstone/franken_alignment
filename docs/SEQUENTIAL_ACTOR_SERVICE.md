@@ -73,7 +73,10 @@ reply grace. Conflicting retries retain the original byte-equality refusal.
 Every publication runs the original concrete source acquisition, fresh isolated
 helper round, independent human approval, dispatch and receipt reconciliation.
 The checked mode additionally runs the original producer/witness guard on each
-request's first publication. Only bounded immutable executable configurations
+request's first publication. If the evidence changes before the dispatch, the same
+request gets a new round and a new human decision,
+[at most four rounds in all](WORLD_OBSERVER.md#when-the-world-changes-during-a-review);
+then it is cancelled and the schedule goes on. Only bounded immutable executable configurations
 are cloned to launch the next fresh cohort; children, sockets, inputs, votes,
 keys and permits are not cloned. Explicit actor cancellation can terminate one
 request without terminating unrelated authority. Independent operator stop is

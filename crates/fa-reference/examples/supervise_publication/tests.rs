@@ -40,6 +40,11 @@ const TEMPLATE: &[u8] = include_bytes!("../../fixtures/supervised_publication.js
 const CHILD: &str = "tests::synthetic_helper_process";
 const MEMBER_ENV: &str = "FA_EXAMPLE_HELPER_MEMBER";
 const THINKING_ENV: &str = "FA_EXAMPLE_HELPER_THINKS_MS";
+/// A folder of prepared evidence files. The judge puts the first of them in the place of
+/// `evidence.json` before it answers, so the world changes while the judges vote.
+pub(crate) const CHANGES_ENV: &str = "FA_EXAMPLE_HELPER_CHANGES";
+/// Set: the judge says no.
+pub(crate) const REFUSES_ENV: &str = "FA_EXAMPLE_HELPER_REFUSES";
 static NEXT: AtomicU64 = AtomicU64::new(0);
 struct Directory(PathBuf);
 impl Directory {
@@ -159,11 +164,16 @@ fn synthetic_helper_process() {
             if let Ok(milliseconds) = std::env::var(THINKING_ENV) {
                 std::thread::sleep(Duration::from_millis(milliseconds.parse().unwrap()));
             }
+            if let Ok(folder) = std::env::var(CHANGES_ENV) {
+                change_the_world(std::path::Path::new(&folder));
+            }
+            let verdict = if std::env::var_os(REFUSES_ENV).is_some() {
+                Verdict::Hold
+            } else {
+                Verdict::Allow
+            };
             client
-                .respond(
-                    Verdict::Allow,
-                    format!("the test salt of {member}").as_bytes(),
-                )
+                .respond(verdict, format!("the test salt of {member}").as_bytes())
                 .unwrap();
         }
         if client.phase() == ClientPhase::ReplySent {
@@ -173,6 +183,16 @@ fn synthetic_helper_process() {
     }
 }
 
+/// The first prepared file takes the place of the evidence. No file left: no change.
+pub(crate) fn change_the_world(folder: &std::path::Path) {
+    let next = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .min();
+    if let Some(next) = next {
+        std::fs::rename(next, folder.with_file_name("evidence.json")).unwrap();
+    }
+}
 pub(crate) fn reviewer(
     path: PathBuf,
     expected: ReviewerExpectation,

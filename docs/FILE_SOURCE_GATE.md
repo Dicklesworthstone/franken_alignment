@@ -35,6 +35,12 @@ builder's output for the retained source. Manually supplying a different context
 with otherwise valid policy keys cannot bypass the source binding. Original
 full-input/congress and human two-key checks remain mandatory.
 
+A finished review whose evidence has changed or gone can be let go of with
+`FileSupervisedDriver::release_outdated_review`. Votes and human key are lost with it, and a
+new review of the same request can start. The method refuses a review whose evidence is still
+the same, so nobody can have the same question judged until the answer fits. It also refuses
+one that has already reserved its units: that request can only be cancelled.
+
 ## A producer that has died
 
 (If you need a producer, [`observe`](WORLD_OBSERVER.md) is one: it runs a program of yours and gives the signs of life.)

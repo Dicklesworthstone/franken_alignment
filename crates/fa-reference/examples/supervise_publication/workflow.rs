@@ -38,6 +38,7 @@ use fa_reference::action::consequence::oversight::ReviewWindow;
 use fa_reference::action::consequence::oversight::actor_wire::{
     ActorWire, Command, WireResponse, decode_command, encode_command,
 };
+use fa_reference::action::consequence::oversight::evidence_source::EvidenceIdentity;
 use fa_reference::action::consequence::oversight::helper_workers::HelperLimits;
 use fa_reference::action::{ActionState, ElapsedTick};
 use socket::BoundSocket;
@@ -345,6 +346,53 @@ impl LiveControl<'_> {
     }
 }
 
+/// How often the judges look at one request. Every further look needs a world that has
+/// changed since the last one, and it starts from nothing.
+const LOOKS: u32 = 4;
+
+/// Whether there is a picture of the world that is newer than the judged one. Evidence
+/// that is gone is not a newer picture.
+fn has_changed(config: &Config, judged: EvidenceIdentity) -> bool {
+    let present = config.source.current();
+    present.is_some_and(|present| present.identity() != judged)
+}
+
+/// After an error at a review that the judges had finished. True: the world has changed
+/// since they looked. The old review has been let go of, and they may look again. False:
+/// it changed at the very moment of the release, and the request has been cancelled.
+/// Any other error stays an error.
+fn outdated(
+    driver: &mut FileSupervisedDriver,
+    config: &Config,
+    request: u64,
+    judged: EvidenceIdentity,
+    error: String,
+) -> Result<bool, String> {
+    if !has_changed(config, judged) {
+        return Err(error);
+    }
+    if driver.release_outdated_review(request).is_ok() {
+        return Ok(true);
+    }
+    let status = driver
+        .supervisor()
+        .host()
+        .map_err(debug)?
+        .request_status(request)
+        .map_err(debug)?;
+    let reserved = matches!(
+        status.disposition,
+        FileRequestDisposition::Admitted {
+            stage: ActionState::Authorized,
+            ..
+        }
+    );
+    if reserved && driver.cancel_active().is_ok() {
+        return Ok(false);
+    }
+    Err(error)
+}
+
 fn execute_serviced<F>(
     driver: &mut FileSupervisedDriver,
     reviewer: &FileHumanReviewer,
@@ -361,7 +409,7 @@ where
         peers,
         publication,
         ingress,
-        withdraw,
+        mut withdraw,
         stop,
     } = services;
     let status = driver
@@ -398,153 +446,226 @@ where
         }
         None => None,
     };
-    let now = time();
-    deadline.check(now)?;
-    let window = ReviewWindow {
-        commit_by: plus(now, config.timing.commit_ms)?,
-        reveal_by: plus(now, config.timing.reveal_ms)?,
-    };
-    if window.reveal_by >= deadline.logical {
-        return Err("insufficient original action lifetime for configured review".into());
-    }
-    let input_revision = driver
-        .supervisor()
-        .host()
-        .map_err(debug)?
-        .input_revision(attempt)
-        .map_err(debug)?;
-    // Successor rounds may use keys that a later scheduled request would have
-    // preferred. Allocation observes the original bounded round history; it
-    // does not open a round or replenish any selected allowance.
-    let round = driver
-        .supervisor()
-        .next_review_round(request)
-        .map_err(debug)?;
-    let held_review = held_review::Continuation::new(driver, request, attempt, &config.programs)?;
-    let launch = FileReviewLaunch {
-        request,
-        round,
-        window,
-        expected_input_revision: input_revision,
-        workers: std::mem::take(&mut config.programs),
-        limits: HelperLimits::default(),
-    };
-    if control.checkpoint(driver, reviewer, deadline, time)? {
-        return Ok(());
-    }
-    driver
-        .start_file_process_review(&mut config.source, launch, &mut *time)
-        .map_err(debug)?;
-    loop {
-        deadline.check(time())?;
+    let programs = std::mem::take(&mut config.programs);
+    let held_review = held_review::Continuation::new(driver, request, attempt, &programs)?;
+    let mut reviews = None;
+    let mut looks = 0;
+    'look: loop {
+        looks += 1;
+        while looks > 1 && !driver.helpers_reaped() {
+            deadline.check(time())?;
+            if control.checkpoint(driver, reviewer, deadline, time)? {
+                return Ok(());
+            }
+            driver.reap_helpers();
+            pause(config.timing.poll_ms);
+        }
+        let now = time();
+        deadline.check(now)?;
+        let window = ReviewWindow {
+            commit_by: plus(now, config.timing.commit_ms)?,
+            reveal_by: plus(now, config.timing.reveal_ms)?,
+        };
+        let too_late = window.reveal_by >= deadline.logical;
+        if looks > 1 {
+            if too_late || looks > LOOKS {
+                eprintln!(
+                    "Request {request}: the world kept changing while it was judged, so it is cancelled"
+                );
+                return cancel_unspent(driver, request);
+            }
+            eprintln!(
+                "Request {request}: the world has changed since the judges looked, so they look again"
+            );
+        } else if too_late {
+            return Err("insufficient original action lifetime for configured review".into());
+        }
+        let input_revision = driver
+            .supervisor()
+            .host()
+            .map_err(debug)?
+            .input_revision(attempt)
+            .map_err(debug)?;
+        // Successor rounds may use keys that a later scheduled request would have
+        // preferred. Allocation observes the original bounded round history; it
+        // does not open a round or replenish any selected allowance.
+        let round = driver
+            .supervisor()
+            .next_review_round(request)
+            .map_err(debug)?;
+        let launch = FileReviewLaunch {
+            request,
+            round,
+            window,
+            expected_input_revision: input_revision,
+            workers: programs.clone(),
+            limits: HelperLimits::default(),
+        };
         if control.checkpoint(driver, reviewer, deadline, time)? {
             return Ok(());
         }
-        let report = driver.step_from_file(&mut config.source, &mut *time, None);
-        let event = report.result.map_err(debug)?;
-        match event {
-            FileDriverEvent::Workers { .. } => pause(config.timing.poll_ms),
-            FileDriverEvent::ReviewApplied { .. }
-                if matches!(driver.phase(), FileDriverPhase::AwaitingDispatch { .. }) =>
-            {
-                break;
+        let mut judged = driver
+            .start_file_process_review(&mut config.source, launch, &mut *time)
+            .map_err(debug)?;
+        loop {
+            deadline.check(time())?;
+            if control.checkpoint(driver, reviewer, deadline, time)? {
+                return Ok(());
             }
-            FileDriverEvent::ReviewApplied { receipt, .. }
-                if receipt.policy.control.decision.consequence == Consequence::HoldEffect =>
-            {
-                if let Some(held_review) = &held_review {
-                    if held_review.wait(driver, reviewer, config, deadline, &mut control, time)? {
-                        continue;
-                    }
+            let report = driver.step_from_file(&mut config.source, &mut *time, None);
+            let event = report.result.map_err(debug)?;
+            match event {
+                FileDriverEvent::Workers { .. } => pause(config.timing.poll_ms),
+                FileDriverEvent::ReviewApplied { .. }
+                    if matches!(driver.phase(), FileDriverPhase::AwaitingDispatch { .. }) =>
+                {
+                    break;
                 }
-                cancel_unspent(driver, request)?;
-                return Ok(());
-            }
-            FileDriverEvent::ReviewApplied { .. }
-            | FileDriverEvent::ReviewRejected { .. }
-            | FileDriverEvent::Stopped { .. } => {
-                cancel_unspent(driver, request)?;
-                return Ok(());
-            }
-            FileDriverEvent::WorkersFailed { failure, .. } => return Err(debug(failure)),
-            _ => {
-                return Err(format!(
-                    "unexpected original driver review event: {event:?}"
-                ));
+                FileDriverEvent::ReviewApplied { receipt, .. }
+                    if receipt.policy.control.decision.consequence == Consequence::HoldEffect =>
+                {
+                    if let Some(held_review) = &held_review {
+                        if held_review.wait(
+                            driver,
+                            reviewer,
+                            config,
+                            deadline,
+                            &mut control,
+                            time,
+                        )? {
+                            // The operator's further round has read the evidence again.
+                            if let Some(present) = config.source.current() {
+                                judged = present.identity();
+                            }
+                            continue;
+                        }
+                    }
+                    cancel_unspent(driver, request)?;
+                    return Ok(());
+                }
+                // They would have let it through, but the world is no longer the one they
+                // judged. A "no" has been applied by now and never gets here.
+                FileDriverEvent::ReviewRejected {
+                    error: fa_reference::Error::Stale,
+                    ..
+                } if has_changed(config, judged) => continue 'look,
+                FileDriverEvent::ReviewApplied { .. }
+                | FileDriverEvent::ReviewRejected { .. }
+                | FileDriverEvent::Stopped { .. } => {
+                    cancel_unspent(driver, request)?;
+                    return Ok(());
+                }
+                FileDriverEvent::WorkersFailed { failure, .. } => return Err(debug(failure)),
+                _ => {
+                    return Err(format!(
+                        "unexpected original driver review event: {event:?}"
+                    ));
+                }
             }
         }
-    }
-    if control.checkpoint(driver, reviewer, deadline, time)? {
-        return Ok(());
-    }
-    // Only here does taking a request back look to the actor like a refusal by the
-    // judges: they are done, the person was not asked, and nothing was carried out.
-    if let Some(withdraw) = withdraw
-        && withdraw(driver)?
-    {
-        return Ok(());
-    }
-    let mut reviews = review_session::Session::new(config, request, peers)?;
-    let mut approval = reviews.review(driver, reviewer, config, deadline, &mut control, time)?;
-    if approval.is_none() {
-        cancel_unspent(driver, request)?;
-        return Ok(());
-    }
-    let mut released = Ok(true);
-    loop {
-        deadline.check(time())?;
         if control.checkpoint(driver, reviewer, deadline, time)? {
             return Ok(());
         }
-        if reviews.continue_after_narrowing(driver)? {
-            // Retire the withdrawn human key before accepting a new independent
-            // decision. The original listener, candidate allowance and deadline
-            // remain owned by this same reviewer session.
-            drop(approval.take());
-            approval = reviews.review(driver, reviewer, config, deadline, &mut control, time)?;
-            if approval.is_none() {
-                cancel_unspent(driver, request)?;
+        // Only here does taking a request back look to the actor like a refusal by the
+        // judges: they are done, the person was not asked, and nothing was carried out.
+        // Asked at the first look only, or more looks would mean more chances of it.
+        if let Some(withdraw) = withdraw.take()
+            && withdraw(driver)?
+        {
+            return Ok(());
+        }
+        // One endpoint and one allowance of connections, however often the judges look.
+        if reviews.is_none() {
+            reviews = Some(review_session::Session::new(config, request, peers)?);
+        }
+        let reviews = reviews.as_mut().expect("opened above");
+        let mut approval =
+            match reviews.review(driver, reviewer, config, deadline, &mut control, time) {
+                Ok(approval) => approval,
+                Err(error) => {
+                    if outdated(driver, config, request, judged, error)? {
+                        continue 'look;
+                    }
+                    return Ok(());
+                }
+            };
+        if approval.is_none() {
+            cancel_unspent(driver, request)?;
+            return Ok(());
+        }
+        let mut released = Ok(true);
+        loop {
+            deadline.check(time())?;
+            if control.checkpoint(driver, reviewer, deadline, time)? {
                 return Ok(());
             }
-            continue;
-        }
-        let event = match &mut publication {
-            Some(profile) => {
-                profile.step_or_wait(driver, &mut config.source, time, approval.as_ref())?
+            if reviews.continue_after_narrowing(driver)? {
+                // Retire the withdrawn human key before accepting a new independent
+                // decision. The original listener, candidate allowance and deadline
+                // remain owned by this same reviewer session.
+                drop(approval.take());
+                approval =
+                    match reviews.review(driver, reviewer, config, deadline, &mut control, time) {
+                        Ok(approval) => approval,
+                        Err(error) => {
+                            if outdated(driver, config, request, judged, error)? {
+                                continue 'look;
+                            }
+                            return Ok(());
+                        }
+                    };
+                if approval.is_none() {
+                    cancel_unspent(driver, request)?;
+                    return Ok(());
+                }
+                continue;
             }
-            None => Some(
-                driver
+            let stepped = match &mut publication {
+                Some(profile) => {
+                    profile.step_or_wait(driver, &mut config.source, time, approval.as_ref())
+                }
+                None => driver
                     .step_from_file(&mut config.source, &mut *time, approval.as_ref())
                     .result
-                    .map_err(debug)?,
-            ),
-        };
-        let Some(event) = event else {
-            // Retry only acknowledged producer lag. Yield to the SAME deadline
-            // and independent stop checkpoint above before acquiring again.
-            pause(config.timing.poll_ms);
-            continue;
-        };
-        match event {
-            FileDriverEvent::Dispatched { .. } => {}
-            FileDriverEvent::PublicationChecked {
-                publication,
-                source_failure,
-                ..
-            } => {
-                released = check_release(driver, request, publication);
-                if let (Ok(false), Some(failure)) = (&released, source_failure) {
-                    eprintln!("Its evidence could not be read: {failure:?}");
+                    .map(Some)
+                    .map_err(debug),
+            };
+            let event = match stepped {
+                Ok(event) => event,
+                Err(error) => {
+                    if outdated(driver, config, request, judged, error)? {
+                        continue 'look;
+                    }
+                    return Ok(());
                 }
-            }
-            FileDriverEvent::PublicationUnknown { error, .. } => return Err(debug(error)),
-            // The endpoint's receipt is recorded first, whatever it says.
-            FileDriverEvent::Reconciled { .. } => return released.map(|_| ()),
-            FileDriverEvent::Stopped { .. } => return Ok(()),
-            _ => {
-                return Err(format!(
-                    "unexpected original driver publication event: {event:?}"
-                ));
+            };
+            let Some(event) = event else {
+                // Retry only acknowledged producer lag. Yield to the SAME deadline
+                // and independent stop checkpoint above before acquiring again.
+                pause(config.timing.poll_ms);
+                continue;
+            };
+            match event {
+                FileDriverEvent::Dispatched { .. } => {}
+                FileDriverEvent::PublicationChecked {
+                    publication,
+                    source_failure,
+                    ..
+                } => {
+                    released = check_release(driver, request, publication);
+                    if let (Ok(false), Some(failure)) = (&released, source_failure) {
+                        eprintln!("Its evidence could not be read: {failure:?}");
+                    }
+                }
+                FileDriverEvent::PublicationUnknown { error, .. } => return Err(debug(error)),
+                // The endpoint's receipt is recorded first, whatever it says.
+                FileDriverEvent::Reconciled { .. } => return released.map(|_| ()),
+                FileDriverEvent::Stopped { .. } => return Ok(()),
+                _ => {
+                    return Err(format!(
+                        "unexpected original driver publication event: {event:?}"
+                    ));
+                }
             }
         }
     }

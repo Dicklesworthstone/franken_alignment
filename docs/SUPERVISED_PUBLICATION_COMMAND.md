@@ -155,7 +155,9 @@ A receipt lost after that operation commits is reported as receipt loss, not a
 rejection or permission to regenerate the key. The following dispatch rereads the
 source on both sides of authorization; first publication reads again. Changed
 context, stale policy, expiry and unavailable evidence still fail the original
-checks. Select a source lease suitable for the human review interval: an expired
+checks. Evidence that has changed since the votes means a new review and a new question to
+the person, [at most four times](WORLD_OBSERVER.md#when-the-world-changes-during-a-review).
+Select a source lease suitable for the human review interval: an expired
 lease is refused, never silently widened by the console.
 
 The final actor response on stdout is encoded by the unchanged `ActorWire` and

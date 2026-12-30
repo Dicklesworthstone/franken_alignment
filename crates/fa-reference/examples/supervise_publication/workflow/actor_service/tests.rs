@@ -163,10 +163,13 @@ fn profiles(root: &Directory, c: &Config) -> (Profile, PeerProfile) {
     )
 }
 fn evidence(root: &Directory, c: &Config) {
-    let value = EvidenceSnapshot::new(
+    fs::write(root.0.join("evidence.json"), picture(c, 1).encode()).unwrap();
+}
+fn picture(c: &Config, generation: u64) -> EvidenceSnapshot {
+    EvidenceSnapshot::new(
         EvidenceIdentity {
             source: 51,
-            generation: 1,
+            generation,
             scope: c.profile.delivery.scope,
         },
         Snapshot {
@@ -184,8 +187,7 @@ fn evidence(root: &Directory, c: &Config) {
             })
             .collect(),
     )
-    .unwrap();
-    fs::write(root.0.join("evidence.json"), value.encode()).unwrap();
+    .unwrap()
 }
 fn proposal(c: &Config) -> Command {
     Command::Submit {
@@ -584,6 +586,9 @@ fn failed_actor_output_does_not_retransmit_an_executed_request() {
 
 #[path = "tests/series.rs"]
 mod sequential;
+
+#[path = "tests/looks.rs"]
+mod looks;
 
 #[path = "tests/precheck_service.rs"]
 mod precheck_service;

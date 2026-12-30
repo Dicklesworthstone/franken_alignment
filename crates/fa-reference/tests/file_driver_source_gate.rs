@@ -3,6 +3,7 @@
 #[path = "support/file_driver_source.rs"]
 mod fixture;
 use fa_reference::Error;
+use fa_reference::action::consequence::delivery::persistent::observed::FileHumanPermit;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::{
     FileDriverEvent, FileDriverPhase,
 };
@@ -16,6 +17,7 @@ use fa_reference::action::consequence::oversight::human::HumanDisposition;
 use fa_reference::action::consequence::oversight::policy_state::StateLimits;
 use fa_reference::action::consequence::oversight::supervised::DriverEvidence;
 use fa_reference::action::{ActionState, ElapsedTick};
+use fa_reference::round::Verdict;
 use fixture::*;
 use std::fs;
 use std::io::ErrorKind;
@@ -469,4 +471,125 @@ fn a_producer_that_dies_after_the_dispatch_stops_the_first_publication() {
             if alive { 84 } else { 100 }
         );
     }
+}
+
+fn key(file: &mut fixture::FileRig, request: u64) -> FileHumanPermit {
+    let report = file.rig.driver.request_human_approval_from_file(
+        &mut file.source,
+        request,
+        ElapsedTick(31),
+        || ElapsedTick(1),
+    );
+    let request = report.result.unwrap();
+    let mut host = file.rig.driver.supervisor_mut().host_mut().unwrap();
+    let revision = host.revision();
+    file.rig
+        .reviewer
+        .approve(&mut host, revision, &request)
+        .unwrap()
+}
+
+#[test]
+fn a_changed_world_needs_new_votes_and_a_new_key_and_an_unchanged_one_gets_neither() {
+    let mut file = configured(1, 10, StateLimits::default());
+    reviewed(&mut file);
+    let old = key(&mut file, 1001);
+    // The same world: the same question can't be judged again until the answer fits.
+    assert!(matches!(
+        file.rig.driver.release_outdated_review(1),
+        Err(JournalError::Contract(Error::WrongState))
+    ));
+
+    replace(&file.path, &document(2));
+    let step = file
+        .rig
+        .driver
+        .step_from_file(&mut file.source, || ElapsedTick(1), Some(&old));
+    assert!(matches!(
+        step.result,
+        Err(JournalError::Contract(Error::Stale))
+    ));
+    assert!(matches!(
+        file.rig.driver.release_outdated_review(2),
+        Err(JournalError::Contract(Error::Binding))
+    ));
+    file.rig.driver.release_outdated_review(1).unwrap();
+    assert_eq!(file.rig.driver.phase(), FileDriverPhase::Idle);
+    assert!(matches!(
+        file.rig.driver.release_outdated_review(1),
+        Err(JournalError::Contract(Error::Missing))
+    ));
+
+    let second = launch(&mut file, 102);
+    let judged = file
+        .rig
+        .driver
+        .start_file_review(&mut file.source, second, || ElapsedTick(1))
+        .unwrap();
+    assert_eq!(judged, document(2).identity());
+    assert!(matches!(
+        finish(&mut file, 1, Verdict::Allow).result,
+        Ok(FileDriverEvent::ReviewApplied { .. })
+    ));
+    // The person approved the old world. That key opens nothing in the new one.
+    let refused = file
+        .rig
+        .driver
+        .step_from_file(&mut file.source, || ElapsedTick(1), Some(&old));
+    assert!(refused.result.is_err());
+    let state = file.rig.driver.supervisor().host().unwrap().inspect();
+    assert_eq!((state.executions, state.control.ledger.charged), (0, 0));
+
+    let new = key(&mut file, 1002);
+    assert!(matches!(
+        file.rig
+            .driver
+            .step_from_file(&mut file.source, || ElapsedTick(1), Some(&new))
+            .result,
+        Ok(FileDriverEvent::Dispatched { .. })
+    ));
+    assert!(matches!(
+        file.rig
+            .driver
+            .step_from_file(&mut file.source, || ElapsedTick(1), None)
+            .result,
+        Ok(FileDriverEvent::PublicationChecked { .. })
+    ));
+    let state = file.rig.driver.supervisor().host().unwrap().inspect();
+    assert_eq!((state.executions, state.control.ledger.charged), (1, 16));
+}
+
+#[test]
+fn a_review_that_has_reserved_its_units_is_cancelled_and_not_released() {
+    let mut file = configured(1, 10, StateLimits::default());
+    reviewed(&mut file);
+    let key = human(&mut file, 1);
+    let path = file.path.clone();
+    let mut calls = 0;
+    let report = file.rig.driver.step_from_file(
+        &mut file.source,
+        || {
+            calls += 1;
+            // The start of the second reading, after the automatic authorization.
+            if calls == 4 {
+                replace(&path, &document(2));
+            }
+            ElapsedTick(1)
+        },
+        Some(&key),
+    );
+    assert!(report.result.is_err());
+    assert_eq!(report.source_updates[1], Ok(document(2).identity()));
+    let ledger = |file: &fixture::FileRig| {
+        let host = file.rig.driver.supervisor().host().unwrap();
+        let ledger = host.inspect().control.ledger;
+        (ledger.stages[&1], ledger.reserved, ledger.charged)
+    };
+    assert_eq!(ledger(&file), (ActionState::Authorized, 16, 0));
+    assert!(matches!(
+        file.rig.driver.release_outdated_review(1),
+        Err(JournalError::Contract(Error::WrongState))
+    ));
+    file.rig.driver.cancel_active().unwrap();
+    assert_eq!(ledger(&file), (ActionState::Cancelled, 0, 0));
 }

@@ -43,12 +43,16 @@ each task**, and give the service a schedule with one request for each command t
 model may use:
 
 ```sh
-supervise_publication carry CONFIG RUNNER_PROFILE        # first, wait for "ready"
+supervise_publication observe CONFIG OBSERVER_PROFILE    # what the judges see of the world
+supervise_publication carry CONFIG RUNNER_PROFILE        # wait for "ready"
 supervise_publication serve-create CONFIG ACTOR_PROFILE REVIEWER_PROFILE --requests 7,8,9
 supervise_publication work ACTOR_PROFILE WORK_PROFILE    # as the actor
 ```
 
-Start `carry` first. It only runs what it sees being published. Before all three, let
+Start `carry` before the service. It only runs what it sees being published. Every command
+changes the world, so let [`observe`](WORLD_OBSERVER.md) report it: otherwise the judges
+decide on the third command with the picture from before the first. If the report comes while
+they judge the next command, they look again. Before all four, let
 `supervise_publication perimeter` [check](PERIMETER_CHECK.md) that the actor's account
 can change none of these files.
 

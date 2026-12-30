@@ -111,7 +111,8 @@ the program that judges and takes the reasons from the program's answer.
 ## Fourteen ways to abuse it
 
 `crates/fa-reference/tests/report_campaign.rs` tries these on a durable host. Each attempt has to end at one named
-place with one named answer, and an honest twin that differs in one point has to go through.
+place with one named answer, and an honest twin that differs in one point has to go through
+([record of a run](../artifacts/execution/2026-12-30-report-campaign.jsonl)).
 
 | Attempt | Where it ends |
 |---|---|
