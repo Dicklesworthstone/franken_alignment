@@ -1,7 +1,8 @@
 //! One stop request per independently configured live member through the original
 //! authenticated protocol. This is not a distributed fence or durable frontier.
-//! Unix connect and file intake are synchronous; only CONNECTED peers are polled
-//! fairly. A blocked kernel connect cannot be preempted by this operator.
+//! The kernel can hold a connection to a hung member back for as long as it likes.
+//! Every attempt has its own thread, so this costs only that member its time.
+//! Reading the operator's own files stays synchronous.
 use std::io::Write;
 
 #[cfg(not(target_os = "linux"))]
@@ -13,6 +14,8 @@ pub fn command(_args: &[String], _out: &mut impl Write) -> Result<(), String> {
 #[path = "stop_fleet/profile.rs"]
 mod profile;
 #[cfg(target_os = "linux")]
+use super::StopAttempt;
+#[cfg(target_os = "linux")]
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::control::{
     StopClient, StopClientProgress, StopControlReceipt, StopStatus,
 };
@@ -20,6 +23,8 @@ use fa_reference::action::consequence::delivery::persistent::observed::reviewer:
 use profile::{Member, Plan};
 #[cfg(target_os = "linux")]
 use std::io::Read;
+#[cfg(target_os = "linux")]
+use std::sync::mpsc::{Receiver, TryRecvError};
 #[cfg(target_os = "linux")]
 use std::time::{Duration, Instant};
 
@@ -30,27 +35,30 @@ pub fn command(args: &[String], out: &mut impl Write) -> Result<(), String> {
         args,
         out,
         &mut || started.elapsed(),
+        &mut |member: &Member| member.peer.begin_stop_client(member.operation),
         &mut std::thread::sleep,
     )
 }
 
 #[cfg(target_os = "linux")]
-fn command_with<T: FnMut() -> Duration, P: FnMut(Duration)>(
+fn command_with<S, T, C, P>(
     args: &[String],
     out: &mut impl Write,
     elapsed: &mut T,
+    connect: &mut C,
     pause: &mut P,
-) -> Result<(), String> {
+) -> Result<(), String>
+where
+    S: Read + Write,
+    T: FnMut() -> Duration,
+    C: FnMut(&Member) -> StopAttempt<S>,
+    P: FnMut(Duration),
+{
     if args.len() != 2 || args[0] != "stop-fleet" {
         return Err("usage: supervise_publication stop-fleet FLEET_JSON".into());
     }
     let plan = Plan::read(std::path::Path::new(&args[1]), elapsed)?;
-    let report = drive(
-        &plan,
-        elapsed,
-        &mut |member: &Member| member.peer.connect_stop_client(member.operation),
-        pause,
-    )?;
+    let report = drive(&plan, elapsed, connect, pause)?;
     let complete = report.drained()
         && !report.expired
         && report.members.iter().all(|member| !member.deadline_reached);
@@ -94,6 +102,11 @@ enum Outcome {
     Native(StopControlReceipt),
 }
 #[cfg(target_os = "linux")]
+const NO_CONNECTION: Outcome = Outcome::Unconfirmed {
+    reason: Reason::Connection,
+    may_have_been_sent: false,
+};
+#[cfg(target_os = "linux")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct MemberReport {
     id: u64,
@@ -125,8 +138,16 @@ impl Report {
 }
 #[cfg(target_os = "linux")]
 struct Pending<S> {
+    // The one attempt to connect, as long as the member has not taken it.
+    attempt: Option<Receiver<Result<StopClient<S>, String>>>,
     client: Option<StopClient<S>>,
     started: Duration,
+}
+#[cfg(target_os = "linux")]
+impl<S> Pending<S> {
+    fn open(&self) -> bool {
+        self.attempt.is_some() || self.client.is_some()
+    }
 }
 #[cfg(target_os = "linux")]
 fn refuse<S: Read + Write>(pending: &mut Pending<S>, member: &mut MemberReport, reason: Reason) {
@@ -140,6 +161,8 @@ fn refuse<S: Read + Write>(pending: &mut Pending<S>, member: &mut MemberReport, 
     };
     member.deadline_reached |= reason == Reason::Deadline;
     // A deadline, malformed response or failed send never reconnects a member.
+    // An attempt that is still running finds nobody left and closes its connection.
+    pending.attempt = None;
     pending.client = None;
 }
 
@@ -147,6 +170,7 @@ fn refuse<S: Read + Write>(pending: &mut Pending<S>, member: &mut MemberReport, 
 /// No native stop can be inferred from admission, connection or transmission.
 /// Each connected peer gets at most one original step per round; failed peers
 /// stay terminal while other members retain their ORIGINAL budgets and deadlines.
+/// A member that has not taken its connection yet holds up nobody else.
 #[cfg(target_os = "linux")]
 fn drive<S, T, C, P>(
     plan: &Plan,
@@ -157,7 +181,7 @@ fn drive<S, T, C, P>(
 where
     S: Read + Write,
     T: FnMut() -> Duration,
-    C: FnMut(&Member) -> Result<StopClient<S>, String>,
+    C: FnMut(&Member) -> StopAttempt<S>,
     P: FnMut(Duration),
 {
     let mut members = Vec::new();
@@ -179,6 +203,7 @@ where
             outcome: Outcome::NotAttempted,
         });
         pending.push(Pending {
+            attempt: None,
             client: None,
             started: Duration::ZERO,
         });
@@ -198,18 +223,14 @@ where
             report.expired = true;
             break;
         }
-        // The synchronous connect is attempted ONCE. Its time is charged to this
-        // member too; successful return cannot reset the global elapsed budget.
+        // There is ONE attempt to connect. Its time is charged to this member too;
+        // a late connection cannot reset the global elapsed budget.
         result.connection_attempted = true;
         active.started = now;
         match connect(member) {
-            Ok(client) => active.client = Some(client),
-            Err(_) => {
-                result.outcome = Outcome::Unconfirmed {
-                    reason: Reason::Connection,
-                    may_have_been_sent: false,
-                };
-            }
+            StopAttempt::Done(Ok(client)) => active.client = Some(client),
+            StopAttempt::Done(Err(_)) => result.outcome = NO_CONNECTION,
+            StopAttempt::Running(attempt) => active.attempt = Some(attempt),
         }
         let now = elapsed();
         if now >= plan.runtime {
@@ -217,12 +238,12 @@ where
             break;
         }
         if now.saturating_sub(active.started) >= Duration::from_millis(member.peer.runtime_ms)
-            && active.client.is_some()
+            && active.open()
         {
             refuse(active, result, Reason::Deadline);
         }
     }
-    while pending.iter().any(|slot| slot.client.is_some()) && !report.expired {
+    while pending.iter().any(Pending::open) && !report.expired {
         let mut progressed = false;
         for ((member, result), active) in plan
             .members
@@ -230,7 +251,7 @@ where
             .zip(&mut report.members)
             .zip(&mut pending)
         {
-            if active.client.is_none() {
+            if !active.open() {
                 continue;
             }
             let now = elapsed();
@@ -241,6 +262,18 @@ where
             if now.saturating_sub(active.started) >= Duration::from_millis(member.peer.runtime_ms) {
                 refuse(active, result, Reason::Deadline);
                 continue;
+            }
+            if let Some(attempt) = &active.attempt {
+                match attempt.try_recv() {
+                    Err(TryRecvError::Empty) => continue,
+                    Ok(Ok(client)) => active.client = Some(client),
+                    Ok(Err(_)) | Err(TryRecvError::Disconnected) => result.outcome = NO_CONNECTION,
+                }
+                active.attempt = None;
+                progressed = true;
+                if active.client.is_none() {
+                    continue;
+                }
             }
             if result.steps >= plan.steps_per_peer {
                 refuse(active, result, Reason::StepLimit);
@@ -295,7 +328,7 @@ where
                 break;
             }
         }
-        if !progressed && !report.expired && pending.iter().any(|slot| slot.client.is_some()) {
+        if !progressed && !report.expired && pending.iter().any(Pending::open) {
             let now = elapsed();
             if now >= plan.runtime {
                 report.expired = true;
@@ -303,7 +336,7 @@ where
             }
             let mut delay = plan.poll.min(plan.runtime.saturating_sub(now));
             for (member, active) in plan.members.iter().zip(&pending) {
-                if active.client.is_some() {
+                if active.open() {
                     delay = delay.min(Duration::from_millis(member.peer.poll_ms));
                     delay = delay.min(
                         Duration::from_millis(member.peer.runtime_ms)
@@ -318,7 +351,7 @@ where
     }
     if report.expired {
         for (result, active) in report.members.iter_mut().zip(&mut pending) {
-            if active.client.is_some() {
+            if active.open() {
                 refuse(active, result, Reason::Deadline);
             } else if !result.connection_attempted {
                 result.deadline_reached = true;

@@ -1,5 +1,19 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-29 · One hung member no longer keeps the stop from the fleet
+
+**Lint is clean, the tests have not run yet.** `stop-fleet` connected to every member, one after the other, and sent the
+first stop only after the last connection (`franken_alignment-control-proof-4i1u.28`,
+[contract](docs/LIVE_FLEET_STOP.md)). The kernel holds a connection back while the queue of the socket is full, and nothing
+can interrupt that. A supervisor that hangs is enough, together with somebody who keeps knocking at its stop socket, and an
+AI can do that. Then no member at all was stopped, and the command never ended. `stop-peer` could hang in the same way.
+
+Now every attempt to connect has a thread of its own. A member that takes no connection only uses up its own time, all
+others are stopped at once, and both commands end at their deadline with a complete result. There is still one attempt for
+each member, and nothing is sent after a deadline. The new tests fill the queue of a real socket.
+
+The operator's own files are still read one after the other. Keep them on a disk of the operator's machine.
+
 ## 2026-12-29 · One stop for a whole series
 
 **Lint is clean, the tests have not run yet.** An ordinary service for several requests (`--requests 7,8,9`) closed its

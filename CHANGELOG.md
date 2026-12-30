@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 · One hung member no longer keeps the stop from the fleet
+
+A person can stop many AIs with one command. The command first connected to all of them, one by one, and only then sent the
+first stop. If a single one did not answer, because its service hung or because its AI kept the line busy, the command
+waited for ever and not one of the others was stopped. Now it waits for nobody. All others are stopped at once, and the
+result names the one that gave no answer.
+
 ## 2026-12-29 · A stop no longer has to hit a moving target
 
 A service can work through a series of requests. To stop it on its own machine, a person had to name the request that was

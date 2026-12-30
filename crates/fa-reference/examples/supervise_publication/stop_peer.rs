@@ -13,11 +13,12 @@ pub fn request(
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use super::super::{PeerProfile, debug};
+    use super::super::{PeerProfile, StopAttempt, debug};
     use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::control::{
         StopClient, StopClientProgress, StopControlReceipt, StopStatus,
     };
     use std::io::{Read, Write};
+    use std::os::unix::net::UnixStream;
     use std::time::{Duration, Instant};
 
     #[derive(Debug)]
@@ -45,14 +46,31 @@ mod linux {
             operation,
             out,
             &mut || started.elapsed(),
-            || profile.connect_stop_client(operation),
+            || {
+                let left = Duration::from_millis(profile.runtime_ms);
+                connected(profile, operation, left.saturating_sub(started.elapsed()))
+            },
             &mut std::thread::sleep,
         )
     }
 
+    /// Waits for the one attempt no longer than there is time.
+    pub(super) fn connected(
+        profile: &PeerProfile,
+        operation: u64,
+        left: Duration,
+    ) -> Result<StopClient<UnixStream>, String> {
+        match profile.begin_stop_client(operation) {
+            StopAttempt::Done(result) => result,
+            StopAttempt::Running(attempt) => attempt
+                .recv_timeout(left)
+                .unwrap_or_else(|_| Err("the supervisor took no connection in time".into())),
+        }
+    }
+
     /// One original elapsed budget includes directory checks, connection and
-    /// credential verification. Synchronous OS calls cannot be preempted, but
-    /// their return cannot renew the budget or authorize a late request.
+    /// credential verification. A late connection cannot renew the budget or
+    /// authorize a late request.
     pub(super) fn request_with<S: Read + Write>(
         profile: &PeerProfile,
         operation: u64,
@@ -83,7 +101,21 @@ mod linux {
                 out,
             );
         }
-        let mut client = connect()?;
+        let mut client = match connect() {
+            Ok(client) => client,
+            // Nobody took the connection in the whole time. That is a result too.
+            Err(detail) if elapsed() >= runtime => {
+                return finish(
+                    operation,
+                    Err(Failure {
+                        detail: format!("stop receipt deadline reached: {detail}"),
+                        may_have_been_sent: false,
+                    }),
+                    out,
+                );
+            }
+            Err(error) => return Err(error),
+        };
         let outcome = drive_with(&mut client, runtime, profile.poll_ms, elapsed, pause);
         finish(operation, outcome, out)
     }

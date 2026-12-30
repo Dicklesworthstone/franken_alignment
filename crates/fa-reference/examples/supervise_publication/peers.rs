@@ -12,6 +12,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::reviewer:
 #[cfg(target_os = "linux")]
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::{
     PeerPolicy, ReviewerPeerAdmission, ReviewerPeerError, VerifiedReviewerSocket,
+    control::StopClient,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileHumanRequest, FileHumanReviewer, FileOversight,
@@ -23,6 +24,10 @@ use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Component, Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+#[cfg(target_os = "linux")]
+use std::time::Duration;
 
 const MAX_PROFILE_BYTES: usize = 16 * 1024;
 
@@ -50,6 +55,12 @@ pub struct PeerProfile {
     supervisor: Identity,
     reviewer: Identity,
     candidates: u32,
+}
+/// How far the one attempt to reach a stop socket has come.
+#[cfg(target_os = "linux")]
+pub(crate) enum StopAttempt<S> {
+    Done(Result<StopClient<S>, String>),
+    Running(Receiver<Result<StopClient<S>, String>>),
 }
 impl PeerProfile {
     /// Compare independent role admissions without disclosing any live handle.
@@ -223,9 +234,7 @@ impl PeerProfile {
     /// socket before reading an offer. UnixStream::connect is synchronous;
     /// nonblocking protocol I/O begins only after credential verification.
     #[cfg(target_os = "linux")]
-    pub fn connect_stop_client(&self, operation: u64)
-        -> Result<fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::control::StopClient<UnixStream>, String>
-{
+    pub fn connect_stop_client(&self, operation: u64) -> Result<StopClient<UnixStream>, String> {
         if operation == 0 {
             return Err("stop operation must be nonzero".into());
         }
@@ -237,6 +246,34 @@ impl PeerProfile {
         verified
             .into_stop_client(self.expected, operation)
             .map_err(debug)
+    }
+
+    /// The kernel holds a connection back while the queue of a hung service is full,
+    /// and nothing in this process can interrupt that. So the one attempt has a thread
+    /// of its own, and whoever asked for it can go on. An attempt that outlives its
+    /// deadline closes whatever connection it still gets. It never sends anything.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn begin_stop_client(&self, operation: u64) -> StopAttempt<UnixStream> {
+        let (tell, hear) = mpsc::channel();
+        let profile = self.clone();
+        let attempt = std::thread::Builder::new()
+            .name("stop-connect".into())
+            .spawn(move || {
+                // After the deadline nobody listens, and the connection closes here.
+                let _ = tell.send(profile.connect_stop_client(operation));
+            });
+        if attempt.is_err() {
+            // An attempt that can hang is better than none.
+            return StopAttempt::Done(self.connect_stop_client(operation));
+        }
+        // It normally takes no time, and then nobody waits for the next round.
+        match hear.recv_timeout(Duration::from_millis(5)) {
+            Ok(result) => StopAttempt::Done(result),
+            Err(RecvTimeoutError::Timeout) => StopAttempt::Running(hear),
+            Err(RecvTimeoutError::Disconnected) => {
+                StopAttempt::Done(Err("the attempt to connect ended without a result".into()))
+            }
+        }
     }
 
     /// The user and group that every socket in the protected directory belongs to.

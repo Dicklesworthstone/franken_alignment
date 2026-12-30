@@ -29,6 +29,25 @@ pub(crate) fn private(path: &Path) {
         .unwrap_or_else(|error| panic!("create private folder {}: {error}", path.display()));
 }
 
+/// Knock at a socket until its queue is full, and leave each time. Whoever comes
+/// next has to wait. Returns how many are in the queue.
+#[cfg(target_os = "linux")]
+pub(crate) fn fill_queue(path: &Path) -> usize {
+    let places = std::fs::read_to_string("/proc/sys/net/core/somaxconn").unwrap();
+    let knocks = places.trim().parse::<usize>().unwrap() + 1;
+    let path = path.to_owned();
+    let (tell, hear) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for _ in 0..knocks {
+            drop(UnixStream::connect(&path).unwrap());
+        }
+        tell.send(()).unwrap();
+    });
+    hear.recv_timeout(Duration::from_secs(30))
+        .expect("the queue has fewer places than the kernel says");
+    knocks
+}
+
 /// Connect to an endpoint that a service in this test opens, however long that
 /// takes. A service's own socket accepts connections as soon as its name is
 /// there; one that a test binds itself can be refused for a moment.

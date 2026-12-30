@@ -104,12 +104,18 @@ still running. A successfully parsed native receipt reports exactly the
 original owner's stop and drain disposition. A source/transport failure cannot
 manufacture either acknowledgement or a refund.
 
-Unix `connect` and filesystem intake are synchronous. A stalled kernel
-connection or file operation cannot be preempted by this operator. The
-round-based fairness guarantee applies to **connected nonblocking clients**;
-this implementation does not establish a hard wall-clock bound under hostile
-filesystem or socket-backlog behavior. It introduces no second executor to
-hide that limitation.
+**No member can keep the stop from the others.** The kernel holds a connection
+back while the queue of a socket is full, for example when a supervisor hangs
+and somebody keeps knocking at its stop socket. Nothing can interrupt that. So
+every attempt to connect has a short-lived thread of its own, and it only uses up
+the time of its own member. A member that has taken no connection by its deadline
+is `unconfirmed` with the reason `deadline` and 0 `steps`. Nothing was sent to it,
+and nothing is sent later: an attempt that still succeeds closes its connection.
+If the system cannot start a thread, that one attempt runs without one and can
+hold up the command.
+
+The manifest and the peer profiles are read one after the other, before any
+connection. Keep them on a disk of the operator's machine.
 
 ## Read every member's result
 
@@ -152,11 +158,13 @@ with bounded manifest admission in
 The existing `stop-peer` command and this fleet command use the same
 `PeerProfile::connect_stop_client` authentication path.
 
-The ten tests exercise real file-backed live drivers, authenticated named
+The eleven tests exercise real file-backed live drivers, authenticated named
 sockets and the original reserved stop/drain path, alongside protocol faults,
-lost receipts, partial drain, full-roster admission, deadline/step limits and
-output failure. All ten passed on Linux at revision `e994c346` on 2026-12-28, in a
-run of all examples in which one test elsewhere failed. They run on one machine,
+lost receipts, partial drain, full-roster admission, deadline/step limits,
+output failure and a member whose queue is full. Ten of them passed on Linux at
+revision `e994c346` on 2026-12-28, in a run of all examples in which one test
+elsewhere failed. The one with the full queue is new and has not run yet, and the
+command has changed since then. They run on one machine,
 and nothing here has been qualified for production. The full FA-120 distributed
 fence, leases and durable frontier acceptance conditions remain open.
 

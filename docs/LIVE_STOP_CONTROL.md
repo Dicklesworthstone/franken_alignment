@@ -106,8 +106,9 @@ and peer authentication. Reading the command's reviewer profile precedes this
 budget. The client checks elapsed time after connection and before and after
 each native protocol step; time spent connecting cannot grant a fresh exchange
 budget. An exhausted budget prevents a new stop request, and polling waits are
-clipped to the remaining allowance. Like the host, the client cannot preempt a
-blocking OS call.
+clipped to the remaining allowance. If the service takes no connection in that
+time, because it hangs and its queue is full, the command still ends at its
+deadline, with an `unconfirmed` result. Nothing was sent then.
 
 A valid native receipt that arrives after the budget remains factual evidence:
 the command renders its original acknowledgment and liabilities, then returns a

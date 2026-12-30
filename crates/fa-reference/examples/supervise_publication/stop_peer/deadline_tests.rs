@@ -1,7 +1,7 @@
 //! One original elapsed budget through authenticated sockets and the original
 //! durable stop owner. The virtual scheduler chooses interleavings; native
 //! receipt bytes and durable acknowledgment come from StopControlConnection.
-use super::linux::request_with;
+use super::linux::{connected, request_with};
 use crate::peers::PeerProfile;
 use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::delivery::persistent::observed::{
@@ -20,7 +20,7 @@ use std::io;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[path = "../../../tests/support/file_oversight.rs"]
 mod fixture;
@@ -273,6 +273,61 @@ fn connection_consuming_original_deadline_never_sends_a_stop_request() {
             .stop
             .is_none()
     );
+}
+
+/// A real queue that the kernel finds full, and real time.
+#[test]
+fn a_service_that_takes_no_connection_cannot_hold_the_command_past_its_deadline() {
+    for comes_back in [false, true] {
+        let mut f = Native::new();
+        f.peer.runtime_ms = if comes_back { 50_000 } else { 200 };
+        let path = crate::workflow::control::socket_path(&f.peer, OPERATION);
+        let waiting = crate::test_directory::fill_queue(&path);
+        let back = Cell::new(false);
+        let started = Instant::now();
+        let mut out = Vec::new();
+        let result = request_with(
+            &f.peer,
+            OPERATION,
+            &mut out,
+            &mut || {
+                if back.get() {
+                    f.poll();
+                }
+                started.elapsed()
+            },
+            || {
+                let left = Duration::from_millis(f.peer.runtime_ms);
+                if !comes_back {
+                    return connected(&f.peer, OPERATION, left);
+                }
+                std::thread::scope(|scope| {
+                    let client = scope.spawn(|| connected(&f.peer.clone(), OPERATION, left));
+                    // The service turns away those who came before. The command waits behind them.
+                    for _ in 0..waiting {
+                        drop(f.listener.accept().unwrap());
+                    }
+                    back.set(true);
+                    client.join().unwrap()
+                })
+            },
+            &mut std::thread::sleep,
+        );
+        let json = parsed(&out);
+        if comes_back {
+            result.unwrap();
+            f.assert_stopped(&json);
+        } else {
+            assert!(result.unwrap_err().contains("deadline reached"));
+            assert_eq!(json.get("status").unwrap().as_str(), Some("unconfirmed"));
+            assert_eq!(
+                json.get("request_may_have_been_sent").unwrap().as_bool(),
+                Some(false)
+            );
+            assert_eq!(f.applied.get(), 0);
+            assert_eq!(f.image(), f.before);
+        }
+    }
 }
 
 #[test]

@@ -56,6 +56,8 @@ pub(super) enum Behavior {
     Silent,
     Malformed,
     LostReceipt,
+    /// Its queue is full, and it takes no connection.
+    Hung(usize),
 }
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Seed {
@@ -167,7 +169,25 @@ impl Server {
             Err(JournalError::Busy)
         ));
     }
+    /// From now on the kernel holds back everybody who wants to connect.
+    pub fn hang(&mut self) {
+        let path = self.listener.local_addr().unwrap();
+        let waiting = crate::test_directory::fill_queue(path.as_pathname().unwrap());
+        self.behavior = Behavior::Hung(waiting);
+    }
+    /// Turns away those who came before, and then does its work as always.
+    pub fn come_back(&mut self) {
+        if let Behavior::Hung(waiting) = self.behavior {
+            for _ in 0..waiting {
+                drop(self.listener.accept().unwrap());
+            }
+            self.behavior = Behavior::Normal;
+        }
+    }
     fn poll(&mut self) {
+        if matches!(self.behavior, Behavior::Hung(_)) {
+            return;
+        }
         if self.accepted == 0 {
             let stream = match self.listener.accept() {
                 Ok((stream, _)) => stream,
@@ -187,7 +207,7 @@ impl Server {
                     self.silent = Some(stream);
                     return;
                 }
-                Behavior::Normal | Behavior::LostReceipt => {}
+                Behavior::Normal | Behavior::LostReceipt | Behavior::Hung(_) => {}
             }
             // The independently provisioned client identity is fixed before
             // the listener accepts. Incoming credentials cannot choose policy.
@@ -268,6 +288,11 @@ fn seed_effect(
     }
 }
 
+/// These fixtures count their own time, so a connection must not take real time.
+pub(super) fn at_once(member: &Member) -> StopAttempt<UnixStream> {
+    StopAttempt::Done(member.peer.connect_stop_client(member.operation))
+}
+
 pub(super) struct Fixture {
     pub servers: RefCell<Vec<Server>>,
     pub root: Root,
@@ -328,17 +353,18 @@ impl Fixture {
         Plan::read(&self.manifest(), &mut || Duration::ZERO).unwrap()
     }
     pub fn drive(&self, plan: &Plan) -> Report {
-        drive(
-            plan,
-            &mut || self.elapsed(),
-            &mut |member: &Member| member.peer.connect_stop_client(member.operation),
-            &mut |delay| self.pause(delay),
-        )
+        drive(plan, &mut || self.elapsed(), &mut at_once, &mut |delay| {
+            self.pause(delay)
+        })
         .unwrap()
     }
     pub fn command(&self, out: &mut impl Write) -> Result<(), String> {
-        command_with(&self.args(), out, &mut || self.elapsed(), &mut |delay| {
-            self.pause(delay)
-        })
+        command_with(
+            &self.args(),
+            out,
+            &mut || self.elapsed(),
+            &mut at_once,
+            &mut |delay| self.pause(delay),
+        )
     }
 }

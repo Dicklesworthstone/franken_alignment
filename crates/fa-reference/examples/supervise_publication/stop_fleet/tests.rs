@@ -140,6 +140,72 @@ fn connected_silent_or_malformed_member_cannot_starve_a_later_live_domain() {
     }
 }
 
+/// Real connections, real time and a queue that the kernel itself finds full.
+#[test]
+fn a_member_that_takes_no_connection_keeps_the_stop_from_nobody_else() {
+    for (hung, comes_back) in [(0, false), (1, false), (2, false), (0, true)] {
+        let f = Fixture::new(&[
+            (Behavior::Normal, Seed::Reserved),
+            (Behavior::Normal, Seed::Reserved),
+            (Behavior::Normal, Seed::Reserved),
+        ]);
+        f.servers.borrow_mut()[hung].hang();
+        let mut plan = f.plan();
+        plan.runtime = Duration::from_secs(60);
+        for (index, member) in plan.members.iter_mut().enumerate() {
+            let waits_in_vain = index == hung && !comes_back;
+            member.peer.runtime_ms = if waits_in_vain { 300 } else { 50_000 };
+        }
+        let started = Instant::now();
+        let mut attempts = 0;
+        let report = drive(
+            &plan,
+            &mut || {
+                f.elapsed();
+                let mut servers = f.servers.borrow_mut();
+                let stopped = servers.iter().filter(|server| server.applied == 1).count();
+                if comes_back && stopped == 2 {
+                    // Both others are stopped, although this one still hangs.
+                    servers[hung].come_back();
+                }
+                started.elapsed()
+            },
+            &mut |member: &Member| {
+                attempts += 1;
+                member.peer.begin_stop_client(member.operation)
+            },
+            &mut std::thread::sleep,
+        )
+        .unwrap();
+        assert_eq!(attempts, 3);
+        assert!(!report.expired);
+        assert_eq!(report.acknowledged(), comes_back);
+        assert_eq!(report.drained(), comes_back);
+        let servers = f.servers.borrow();
+        for (index, (server, member)) in servers.iter().zip(&report.members).enumerate() {
+            assert!(member.connection_attempted);
+            if index == hung && !comes_back {
+                assert_eq!(
+                    member.outcome,
+                    Outcome::Unconfirmed {
+                        reason: Reason::Deadline,
+                        may_have_been_sent: false,
+                    }
+                );
+                assert!(member.deadline_reached);
+                assert_eq!(member.steps, 0);
+                assert_eq!(server.applied, 0);
+                assert_eq!(server.image(), server.before);
+            } else {
+                assert!(receipt(&report, index).drained());
+                assert_eq!(server.accepted, 1);
+                assert_eq!(server.applied, 1);
+            }
+            server.assert_locked();
+        }
+    }
+}
+
 #[test]
 fn lost_native_receipt_stays_unconfirmed_without_reconnect_or_unknown_refund() {
     let f = Fixture::new(&[
@@ -385,11 +451,11 @@ fn global_connect_and_offer_deadlines_keep_the_complete_roster_without_sending_l
                 }
             },
             &mut |member: &Member| {
-                let client = member.peer.connect_stop_client(member.operation)?;
+                let attempt = at_once(member);
                 if after_connect {
                     f.ticks.set(1000);
                 }
-                Ok::<_, String>(client)
+                attempt
             },
             &mut |delay| f.pause(delay),
         )
@@ -445,6 +511,7 @@ fn a_final_native_receipt_crossing_the_deadline_remains_factual_but_is_not_timel
                 now
             }
         },
+        &mut at_once,
         &mut |delay| f.pause(delay),
     );
     assert!(result.is_err());
