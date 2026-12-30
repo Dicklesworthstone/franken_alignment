@@ -262,7 +262,13 @@ impl Session {
         } else {
             driver.request_human_approval_from_file(source, key, expires, time)
         };
-        let request = report.result.map_err(debug)?;
+        let request = report.result.map_err(|error| match error {
+            JournalError::Contract(Error::Limit) => format!(
+                "the reviewer cannot be asked again: a limit is reached, and human.max_requests allows {} questions in one run",
+                config.profile.human.max_requests
+            ),
+            error => debug(error),
+        })?;
         Ok((request.evidence().id(), request.evidence().expires_at()))
     }
 }

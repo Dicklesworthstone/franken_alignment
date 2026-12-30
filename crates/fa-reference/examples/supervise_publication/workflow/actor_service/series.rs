@@ -982,6 +982,13 @@ where
             "Sequential actor endpoint ready: {:?}; requests={requests:?}",
             actor.socket
         );
+        let questions = config.profile.human.max_requests;
+        if questions < requests.len() {
+            eprintln!(
+                "The reviewer can be asked {questions} times in this run, for {} requests. The run ends when that is used up (human.max_requests)",
+                requests.len()
+            );
+        }
         let work: Result<(), String> = (|| {
             for (index, &request) in requests.iter().enumerate() {
                 ingress.select(request);
