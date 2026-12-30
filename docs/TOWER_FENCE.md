@@ -60,7 +60,9 @@ long as the AI stays busy, and until 2026-12-29 it was.
 
 Three kinds of points are refused as `stale_predecessor`: one of another run or
 scope, one that this run has not reached yet, and one that it never had, such as
-the present revision with an older sequence. Such a refusal does not spend the
+the present revision with an older sequence. A run that is stopped already has
+nothing left to stop: an older point of it is `stale_predecessor` too, and its
+present point is `unsupported`. Such a refusal does not spend the
 operation or an unused admission snapshot. Once native work is entered, its
 input is latched, the operation and applicable numerical work are spent, and
 that snapshot is withdrawn. Storage failures and interrupted calls never
@@ -150,8 +152,11 @@ The Linux publication workflow can select this capability in its existing
 
 This is a profile member, not a complete profile. Profile limits use JSON
 integers; request identities still use decimal strings. Both limits must be
-positive and no greater than 4,096, and the numerical allowance cannot exceed
-the replay ceiling. Ordinary histories may omit `numerical_replay_events`.
+at least the service's `journal_events` and no greater than 4,096, and the
+numerical allowance cannot exceed the replay ceiling. With less, the AI could
+ask until its journal is longer than the allowance, and every stop would then be
+refused with `capacity`. So the service refuses to start.
+Ordinary histories may omit `numerical_replay_events`.
 Learned services require it explicitly and reject missing numerical selection
 before their first clock/source read, authority-store creation or listener.
 Existing profiles with omitted or null `fence` gain no stop capability.
@@ -184,12 +189,19 @@ One look is enough. Work that advances the journal between that look and the
 fence document does not make the request stale, and neither does a restart: the
 new custodian accepts an older point of the same run.
 
-Two limits remain. The service processes at most one operator frame per
+The operator's service lasts as long as the service of the AI, in a series as long as
+the whole series. With `fence`, a `runtime_ms` of the operator profile that ends
+earlier is refused before anything starts.
+
+The AI can connect to the operator's socket if it shares a group with the service.
+It is turned away and uses up none of the operator's connections, however often it
+tries. The service reports the first attempt at once and their number at the end.
+A flood of attempts can still make the operator wait for a turn. Put the socket into
+a folder that the AI may not enter, and it can't even try.
+
+One limit remains. The service processes at most one operator frame per
 cooperative checkpoint, so a long step of the run delays the stop. The time is not
-measured. And the whole history plus the stop must fit into `max_replay_events`
-and `numerical_replay_events`. A run can outgrow a value below 4,096, and the stop
-is then refused with `capacity`. The separate stop socket
-([LIVE_STOP_CONTROL.md](LIVE_STOP_CONTROL.md)) has no such allowance.
+measured.
 
 Send the explicitly prepared request through the existing client:
 

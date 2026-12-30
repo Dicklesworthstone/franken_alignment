@@ -76,7 +76,10 @@ round them, for example because both run as the same user.
 So `closed` means closed by owners and bits at that moment. The check finds the ways round
 that a wrong folder or a shared account opens. It is not proof of isolation.
 
-An actor in the service's group may be able to connect to the reviewer's socket. It is
-turned away there because the kernel reports its user, but each attempt uses up one of the
-profile's `candidate_limit` connections. Put the socket folder inside one that only the
-reviewer's group may enter if that matters to you.
+An actor in the service's group may be able to connect to the sockets of the people who
+watch it. It is turned away there because the kernel reports its user. At the sockets of
+the operator, the governor and the evaluator that costs nothing: only their own
+connections count against `candidate_limit`. So the actor cannot close the way by which
+it is stopped from another machine, gets new rules or is judged afterwards. The
+reviewer's and the stop socket count every attempt. When they have none left, the run
+ends. Put all these sockets into a folder that the actor may not enter.

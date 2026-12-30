@@ -3,9 +3,7 @@
 use super::*;
 use crate::workflow::actor_service::tower::client::operator_command;
 use fa_reference::action::ActionState;
-use fa_reference::action::consequence::delivery::persistent::requests::actor::{
-    FileFenceBasis, MAX_FENCE_REPLAY_EVENTS,
-};
+use fa_reference::action::consequence::delivery::persistent::requests::actor::FileFenceBasis;
 use fa_reference::tower::ReadArguments;
 
 fn fence_selection(
@@ -132,13 +130,20 @@ fn learned_operator_fence_cancels_original_work_without_source_reads_or_new_gene
         .numerical;
     assert_eq!(numerical.sampled_draws, 2);
     let events = usize::try_from(original.revision).unwrap() + 1;
-    assert!(events > 1 && events <= MAX_FENCE_REPLAY_EVENTS);
+    let longest = config.profile.delivery.limits.events;
+    assert!(events > 1 && events < longest);
     let journal = config.store.join("delivery.bin");
     let original_bytes = fs::read(&journal).unwrap();
     let source_work = config.source.status();
     fs::write(root.0.join("evidence.json"), b"unavailable current source").unwrap();
 
-    let (profile_path, selected) = fence_selection(&root, &actor, events);
+    // Enough for the journal as it is now is too little: the AI can make it longer.
+    let (_, short) = fence_selection(&root, &actor, events);
+    let refused = short
+        .check(&config, &loaded, &actor, &peers, None)
+        .unwrap_err();
+    assert!(refused.contains("the whole journal"), "{refused}");
+    let (profile_path, selected) = fence_selection(&root, &actor, longest);
     selected
         .check(&config, &loaded, &actor, &peers, None)
         .unwrap();
@@ -214,8 +219,8 @@ fn learned_operator_fence_cancels_original_work_without_source_reads_or_new_gene
     assert_eq!(config.source.status(), source_work);
     let stopped_bytes = fs::read(&journal).unwrap();
 
-    // This reconnect keeps the same custodian after its full-cut allowance was
-    // spent. Exact retry cannot run numerical replay, publish or append Stop.
+    // This reconnect keeps the same custodian after its one operation was spent.
+    // Exact retry cannot run numerical replay, publish or append Stop.
     assert_eq!(
         exchange(
             &root,

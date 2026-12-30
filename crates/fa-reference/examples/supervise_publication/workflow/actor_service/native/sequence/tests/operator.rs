@@ -439,6 +439,109 @@ fn resident_native_operator_fault_is_not_fence_and_later_fence_preserves_the_pre
 }
 
 #[test]
+fn a_later_request_can_be_stopped_after_the_time_of_the_first_is_over() {
+    const FIRST_MS: u64 = 8_000;
+    let root = Root::new();
+    let (config, mut entries, mut reviewer) = selected(&root, false);
+    assert!(config.timing.runtime_ms > FIRST_MS);
+    entries[0].actor.runtime_ms = FIRST_MS;
+    for entry in &mut entries {
+        entry.actor.reply_ms = 500;
+    }
+    reviewer.runtime_ms = config.timing.runtime_ms;
+    let reader = Reader::new(&config, &entries[0]);
+    let chosen = selection(&root, &entries[0].actor, 1, true);
+    let settings = chosen.settings.clone();
+    let actor = entries[0].actor.clone();
+    let (offered, offers) = mpsc::channel();
+    let (release, decisions) = mpsc::channel();
+    let human = held_reviews(reviewer.clone(), REQUESTS.to_vec(), offered, decisions);
+    let observer = thread::spawn(move || {
+        let mut socket = connect(&settings);
+        let connected = Instant::now();
+        offers.recv_timeout(Duration::from_secs(20)).unwrap();
+        release.send(Some(ReviewDecision::Approve)).unwrap();
+        let (request_id, _) = offers.recv_timeout(Duration::from_secs(20)).unwrap();
+        assert_eq!(request_id, REQUESTS[1]);
+        while connected.elapsed() <= Duration::from_millis(FIRST_MS) {
+            pause(20);
+        }
+        let situation = exchange(
+            &mut socket,
+            &request(&actor, "after-the-first", Verb::Situation),
+            settings.response_bytes,
+        );
+        known(&situation);
+        let command = fence(&actor, &situation);
+        let stopped = exchange(&mut socket, &command, settings.response_bytes);
+        assert_eq!(field(&stopped, &["result", "kind"]).as_str(), Some("fence"));
+        // The second answer comes after the run has cleaned up.
+        assert_eq!(
+            exchange(&mut socket, &command, settings.response_bytes),
+            stopped
+        );
+        release.send(None).unwrap();
+    });
+    let mut output = Output::new(&entries);
+    let actor_profiles = output.profiles.clone();
+    let result = run_with_operator(
+        config,
+        entries,
+        &reviewer,
+        None,
+        (None, Some(&chosen)),
+        || ElapsedTick(1000),
+        &mut output,
+    );
+    observer.join().unwrap();
+    assert_eq!(human.join().unwrap().len(), 2);
+    let replies = output.join();
+    assert!(executed(&replies[0]) && !executed(&replies[1]));
+    assert!(
+        result
+            .unwrap_err()
+            .contains("1 of 3 confirmed Executed releases")
+    );
+    let after = reader.publication();
+    assert_eq!(after.executions, 1);
+    assert!(after.stop.is_some());
+    assert!(!chosen.settings.socket.exists());
+    closed(&actor_profiles, &reviewer);
+}
+
+#[test]
+fn a_series_that_outlives_its_remote_stop_does_not_start() {
+    let root = Root::new();
+    let (config, mut entries, reviewer) = selected(&root, false);
+    let series_ms = config.timing.runtime_ms;
+    for entry in &mut entries {
+        entry.actor.runtime_ms = series_ms - 1;
+    }
+    let mut chosen = selection(&root, &entries[0].actor, 1, true);
+    chosen.settings.runtime_ms = series_ms - 1;
+    // Long enough for each request, not for all of them.
+    for entry in &entries {
+        chosen.check(&config, &entry.actor, &reviewer).unwrap();
+    }
+    let store = config.store.clone();
+    let mut output = Vec::new();
+    let refused = run_with_operator(
+        config,
+        entries,
+        &reviewer,
+        None,
+        (None, Some(&chosen)),
+        || panic!("time was read before the check"),
+        &mut output,
+    )
+    .unwrap_err();
+    assert!(refused.contains("as long as the service"), "{refused}");
+    assert!(output.is_empty());
+    assert!(!store.exists());
+    assert!(!chosen.settings.socket.exists());
+}
+
+#[test]
 fn resident_native_actor_transport_failure_preserves_independent_operator_reply_grace() {
     use fa_reference::action::consequence::oversight::actor_peer::PeerPolicy;
 

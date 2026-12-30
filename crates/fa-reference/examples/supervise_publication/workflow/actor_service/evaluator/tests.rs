@@ -499,32 +499,104 @@ fn incomplete_frame_can_yield_to_stop_without_time_or_label() {
 }
 
 #[test]
-fn truncated_frame_and_wrong_peer_spend_original_candidate_quota_across_reconnects() {
-    for wrong_peer in [false, true] {
+fn truncated_frames_spend_the_original_candidate_quota_across_reconnects() {
+    let mut fixture = Fixture::new();
+    fixture.review(1);
+    fixture.settings.candidates = 2;
+    let request = fixture.request(1);
+    let mut service = fixture.start();
+    let before = fixture.image();
+    for expected in [1, 2] {
+        let reply = fixture.exchange(
+            &mut service,
+            &request.wire[..request.wire.len() - 1],
+            &mut || panic!("invalid frame acquired time"),
+        );
+        assert!(reply.is_empty());
+        assert_eq!(service.candidates, expected);
+    }
+    service.checkpoint_with_clock(fixture.driver.supervisor_mut(), &mut || {
+        panic!("exhausted evaluator acquired time")
+    });
+    assert!(service.retired);
+    assert_eq!(fixture.image(), before);
+    assert!(!fixture.settings.socket.exists());
+}
+
+#[test]
+fn strangers_do_not_use_up_the_evaluators_places() {
+    let mut fixture = Fixture::new();
+    fixture.review(1);
+    fixture.settings.candidates = 1;
+    let request = fixture.request(1);
+    let evaluator = fixture.settings.evaluator;
+    fixture.settings.evaluator.pid = Some(std::process::id() + 3);
+    let mut service = fixture.start();
+    let before = fixture.image();
+    for strangers in 1..=40 {
+        let reply = fixture.exchange(&mut service, &request.wire, &mut || {
+            panic!("a stranger acquired time")
+        });
+        assert!(reply.is_empty());
+        assert_eq!((service.candidates, service.turned_away), (0, strangers));
+    }
+    assert!(!service.retired);
+    assert_eq!(fixture.image(), before);
+
+    // The same bytes from the evaluator count, and use up its only place.
+    service.settings.evaluator = evaluator;
+    let reply = fixture.exchange(&mut service, &request.wire, &mut || Ok(ElapsedTick(20)));
+    assert_eq!(
+        protocol::validate(&request, &reply).unwrap(),
+        Outcome::Applied
+    );
+    assert_eq!((service.candidates, service.turned_away), (1, 40));
+    service.checkpoint_with_clock(fixture.driver.supervisor_mut(), &mut || {
+        panic!("exhausted evaluator acquired time")
+    });
+    assert!(service.retired);
+}
+
+#[test]
+fn waiting_does_not_use_up_the_evaluators_calls() {
+    for (left, enough) in [(40, true), (2, false)] {
         let mut fixture = Fixture::new();
         fixture.review(1);
-        fixture.settings.candidates = 2;
-        if wrong_peer {
-            fixture.settings.evaluator.pid = Some(std::process::id() + 3);
-        }
         let request = fixture.request(1);
         let mut service = fixture.start();
         let before = fixture.image();
-        for expected in [1, 2] {
-            let reply = fixture.exchange(
-                &mut service,
-                &request.wire[..request.wire.len() - 1],
-                &mut || panic!("invalid peer/frame acquired time"),
+        service.io_calls = MAX_IO_CALLS - left;
+        let mut wait = |service: &mut Service| {
+            for _ in 0..100 {
+                service.checkpoint_with_clock(fixture.driver.supervisor_mut(), &mut || {
+                    panic!("waiting acquired time")
+                });
+            }
+        };
+        wait(&mut service);
+        assert_eq!(service.io_calls, MAX_IO_CALLS - left);
+        // The evaluator connects and thinks about it.
+        let mut socket = crate::test_directory::connect(&fixture.settings.socket);
+        wait(&mut service);
+        assert_eq!(service.candidates, 1);
+        assert_eq!(service.io_calls, MAX_IO_CALLS - left + 1);
+        assert!(!service.retired);
+
+        socket.write_all(&request.wire).unwrap();
+        socket.shutdown(Shutdown::Write).unwrap();
+        service.checkpoint_with_clock(fixture.driver.supervisor_mut(), &mut || Ok(ElapsedTick(20)));
+        assert_eq!(service.retired, !enough);
+        assert_eq!(fixture.image() == before, !enough);
+        if enough {
+            let limit = Some(Duration::from_secs(10));
+            socket.set_read_timeout(limit).unwrap();
+            let mut reply = Vec::new();
+            socket.read_to_end(&mut reply).unwrap();
+            assert_eq!(
+                protocol::validate(&request, &reply).unwrap(),
+                Outcome::Applied
             );
-            assert!(reply.is_empty());
-            assert_eq!(service.candidates, expected);
         }
-        service.checkpoint_with_clock(fixture.driver.supervisor_mut(), &mut || {
-            panic!("exhausted evaluator acquired time")
-        });
-        assert!(service.retired);
-        assert_eq!(fixture.image(), before);
-        assert!(!fixture.settings.socket.exists());
     }
 }
 

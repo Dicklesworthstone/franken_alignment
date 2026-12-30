@@ -263,6 +263,11 @@ reports its remaining reservations. Plain histories do not spend this numerical
 allowance. Completed-review and receipt-reconciliation work have independent
 grants and cannot fund admission reconstruction.
 
+`candidate_limit` counts the operator's own connections. Another process that
+connects is turned away before a byte is read, up to 32 of them in one turn, and
+uses up nothing. The service says so the first time it happens and gives their
+number, `turned_away`, when it ends.
+
 The optional `governance_ledger` object requires exactly `queries` (1–1,024)
 and `disclosure: "recorded_governance_accounting"`. It enables `ledger` with
 null arguments on the original run address. The report exposes actual helper
@@ -1092,11 +1097,10 @@ own native custodian and never borrows inspection, reconciliation or explanation
 allowances. It remains one operation across every reconnect and handoff.
 
 Use `tower-operator-exchange OPERATOR_PROFILE FENCE_REQUEST_JSON` with the exact
-current registration, operation/idempotency key and complete original journal,
-control, scope and authority-epoch predecessor. Stale observation refuses
-without spending the operation. The exact predecessor can race with ongoing
-generation/review, so this operation does not promise acceptance within a fixed
-time under continuous journal advancement.
+current registration, operation/idempotency key and a complete point of the run:
+journal, control, scope and authority epoch. An earlier point is enough, so ongoing
+generation or review cannot turn the stop away. A point that the run never had is
+refused without spending the operation.
 
 The Known result preserves the original local Stop, cancellation/refund and
 outstanding charged liabilities. It does not acknowledge endpoint drain, remote
@@ -1112,15 +1116,17 @@ noncloneable custodians. One Tower session and its continuation state survive
 healthy reconnects. Reconnection, repeated operation labels, review transitions
 and reply grace cannot replenish query, mutation, candidate,
 connection or exchange work.
-The operator's elapsed lifetime is bounded by its profile, actor lifetime and
-the remaining wall lifetime of the original supervisor deadline.
+The operator's elapsed lifetime is bounded by its profile and the remaining wall
+lifetime of the original supervisor deadline. In a series that is the deadline of
+the whole series. With `fence`, the profile's `runtime_ms` must reach that far, or
+the service does not start.
 
 The host pumps at most one complete operator frame per cooperative checkpoint.
 Independent Stop runs first at active intake and execution checkpoints. Selected
 operator work remains available during helper/human review and terminal reply
 grace. Resolution requires its separate mutation grant and an eligible original
-request. Fence requires its own one-operation grant and exact original
-predecessor. After an acknowledged Stop, the workflow invokes its original
+request. Fence requires its own one-operation grant and a point that the run
+really had. After an acknowledged Stop, the workflow invokes its original
 driver cleanup before further source, generation or helper work; the separately
 retained operator can finish its bounded historical reply grace. An actor
 transport failure cannot revoke that independent reply opportunity.

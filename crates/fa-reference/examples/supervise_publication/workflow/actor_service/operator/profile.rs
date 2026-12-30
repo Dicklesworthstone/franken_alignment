@@ -38,6 +38,7 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Settings {
@@ -561,6 +562,20 @@ impl FenceSettings {
                 "fence requires explicit original-admission-stop authority and bounded replay"
                     .into(),
             );
+        }
+        Ok(())
+    }
+
+    /// The AI makes the journal longer with every request, and a stop has to replay
+    /// all of it. If the allowance were smaller than the longest journal, the AI could
+    /// ask until no stop gets through any more.
+    pub(super) fn check_journal(&self, longest: usize) -> Result<(), String> {
+        let too_small = |allowance: usize| allowance < longest;
+        if too_small(self.max_replay_events) || self.numerical_replay_events.is_some_and(too_small)
+        {
+            return Err(format!(
+                "fence must cover the whole journal, which can have {longest} events"
+            ));
         }
         Ok(())
     }
@@ -1393,6 +1408,18 @@ impl Settings {
         self.check_directory()
     }
 
+    /// The AI goes on for as long as its service runs. If the operator's service
+    /// ended earlier, nobody could stop the AI from another machine after that.
+    pub(crate) fn check_lasts(&self, service: Duration) -> Result<(), String> {
+        if self.fence.is_some() && Duration::from_millis(self.runtime_ms) < service {
+            return Err(format!(
+                "with fence, the operator's runtime_ms must last as long as the service, which can run for {} ms",
+                service.as_millis()
+            ));
+        }
+        Ok(())
+    }
+
     /// Preflight before source, time or persistent setup. Existing files,
     /// sockets and symlinks are never replaced to make the sidecar start.
     pub(crate) fn check_host(
@@ -1489,6 +1516,12 @@ impl Settings {
         {
             return Err("operator audience or socket conflicts with the original service".into());
         }
+        if let Some(selected) = &self.fence {
+            selected.check_journal(config.profile.delivery.limits.events)?;
+        }
+        self.check_lasts(Duration::from_millis(
+            actor.runtime_ms.min(config.timing.runtime_ms),
+        ))?;
         self.check_unbound()
     }
 

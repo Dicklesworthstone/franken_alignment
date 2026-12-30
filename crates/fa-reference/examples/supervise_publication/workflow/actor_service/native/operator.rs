@@ -9,6 +9,7 @@ use super::{
 use crate::workflow::actor_service::operator::OperatorOption;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 const USAGE: &str = "native text operator selection requires paired --operator-profile PATH --tower-generation NONZERO alongside --native-text RECIPE; only native create/open, checked forms and explicit open continuation/finish are supported";
 
@@ -331,6 +332,11 @@ impl Selection {
             );
         }
         Ok(())
+    }
+
+    /// Like the check of the profile, for a series that outlives its first request.
+    pub(super) fn check_lasts(&self, series: Duration) -> Result<(), String> {
+        self.settings.check_lasts(series)
     }
 
     pub(super) fn start(

@@ -12,18 +12,36 @@ endpoint is silent, gives a different answer in at least 52 cases.
 
 FA-009 stays open. The packet asks for this comparison with the authoritative ledger of FA-010, which doesn't exist yet.
 
-## 2026-12-29 · A busy run can no longer turn a remote stop away
+## 2026-12-29 · The AI can no longer keep a remote stop out
 
-**Not yet compiled or tested.** The verb `fence` demanded the exact present point of the run and refused everything else
-as `stale_predecessor`. Every request of the AI moves that point. Now an earlier point of the same run is enough
-([contract](docs/TOWER_FENCE.md)). The older tests of the verb are unchanged, because they all try points that lie in
-the future. New tests let the AI go on asking between the operator's look and the stop: at the port, through the tower's
-JSON, and in the service over real sockets. The client refuses an answer that starts before the point it sent.
+**Lint is clean, the tests are not complete.** Four ways were found in which a stop from another machine (`fence`,
+[contract](docs/TOWER_FENCE.md)) did not get through while the AI went on. All four are closed in the code:
 
-How long a busy service takes to read the operator's next message isn't measured. A run can outgrow a replay allowance
-below 4,096 events, and then the stop is refused with `capacity`. The separate stop socket has neither the allowance nor
-the check. A remote narrowing or cancellation still needs the exact present point, because it carries out a plan that the
-operator was shown. A busy run can turn these away. The stop is the answer to that.
+- The verb demanded the exact present point of the run. Every request of the AI moves that point. Now an earlier point of
+  the same run is enough. The client refuses an answer that starts before the point it sent.
+- The stop has to replay the whole journal, and the operator could allow it less than that. The AI could ask until the
+  journal was too long. The service now refuses to start if `max_replay_events` or `numerical_replay_events` is smaller
+  than its `journal_events`.
+- Every connection to the operator's socket used up one of its places, also those that were turned away. The AI shares a
+  group with the service and could connect until the socket closed. Now only the operator's own connections count.
+- In a native series the operator's service ended with the time of the first request. It now lasts as long as the series,
+  and with `fence` a shorter `runtime_ms` is refused before anything starts.
+
+The sockets of the governor (new rules) and of the evaluator (labels) had the third fault as well. They also counted
+every look at an empty socket as a call, so at a poll interval of 5 ms they closed after about five and a half quiet
+minutes (`franken_alignment-control-proof-4i1u.26`). And in a native series they ended with the first request. Now all
+three services wait for their process in the same function, `BoundSocket::next_from`, waiting costs nothing, and all three
+stay for the whole series. The tests of this part have not run yet.
+
+The tests of the verb passed for the first change, except three whose expectations or whose code had to be corrected; the
+corrected ones and the tests of the other three changes have not run yet. The older tests that try an older point do so
+on a run that is stopped already, and that is still `stale_predecessor`.
+
+Limits: how long a busy service takes to read the operator's next message isn't measured. A flood of connections can make
+the operator wait, unless the socket lies in a folder that the AI may not enter. A remote narrowing or cancellation
+still needs the exact present point, because it carries out a plan that the operator was shown. A busy run can turn these
+away. The stop is the answer to that. The separate stop socket never had these problems: when its places are used up, the
+run ends.
 
 ## 2026-12-29 · A no that ends late still counts
 

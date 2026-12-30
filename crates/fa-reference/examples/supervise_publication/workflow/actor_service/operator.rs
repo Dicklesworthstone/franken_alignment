@@ -10,9 +10,7 @@ mod stream_reset;
 mod topology_control;
 pub(crate) use profile::Settings;
 
-use super::{
-    BoundSocket, Deadline, Duration, FileSupervisedDriver, Instant, Port, Profile, debug, io,
-};
+use super::{BoundSocket, Deadline, Duration, FileSupervisedDriver, Instant, Port, Profile, debug};
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;
 use fa_reference::action::consequence::delivery::persistent::observed::governance::campaigns::FilePolicyPromotionPermit;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{
@@ -28,7 +26,7 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileSupervisorReviewExplanationGrant, FileSupervisorStreamResetGrant,
     FileSupervisorTopologyGrant,
 };
-use fa_reference::action::consequence::oversight::actor_peer::PeerRefusal;
+use fa_reference::action::consequence::oversight::actor_peer::PeerPolicy;
 use fa_reference::action::consequence::oversight::actor_transport::DriveBudget;
 use fa_reference::action::consequence::oversight::actor_wire::{
     ChannelLimits, ChannelState, CloseReason,
@@ -46,6 +44,7 @@ pub(super) type OperatorOption = (Vec<String>, Option<(std::path::PathBuf, u64)>
 
 struct Active {
     socket: BoundSocket,
+    operator: PeerPolicy,
     session: PublicationPeerSession,
     inspection: Option<FileSupervisorInspectionGrant>,
     journal_tail: Option<FileSupervisorJournalTailGrant>,
@@ -86,6 +85,8 @@ pub(super) struct Service {
     started: Instant,
     wall: Duration,
     candidates: u64,
+    /// Connections of others. They are not among the candidates.
+    turned_away: u64,
     candidate_limit: u64,
     frames: usize,
     retirement: Option<Retirement>,
@@ -333,11 +334,12 @@ impl Service {
             return Err("operator Tower registration generation must be nonzero".into());
         }
         let started = Instant::now();
-        let wall = Duration::from_millis(settings.runtime_ms.min(actor.runtime_ms))
-            .min(deadline.wall.saturating_sub(deadline.started.elapsed()));
+        let left = deadline.wall.saturating_sub(deadline.started.elapsed());
+        let wall = Duration::from_millis(settings.runtime_ms).min(left);
         if wall.is_zero() {
             return Err("operator listener exceeded the original service lifetime".into());
         }
+        settings.check_lasts(left)?;
         let mount = Address::new(
             settings.scope.tenant.to_string(),
             Noun::Run,
@@ -607,6 +609,12 @@ impl Service {
             None
         };
         let fence = if let Some(selected) = &settings.fence {
+            let journal = driver
+                .supervisor()
+                .host()
+                .and_then(|host| host.journal_capacity())
+                .map_err(debug)?;
+            selected.check_journal(journal.limits().events)?;
             let (port, custodian) = match selected.numerical_replay_events {
                 Some(events) => driver
                     .supervisor()
@@ -716,6 +724,7 @@ impl Service {
         let mut service = Self {
             active: Some(Active {
                 socket,
+                operator: settings.operator,
                 session,
                 inspection,
                 journal_tail,
@@ -743,6 +752,7 @@ impl Service {
             started,
             wall,
             candidates: 0,
+            turned_away: 0,
             candidate_limit: settings.candidate_limit,
             frames: 0,
             retirement: None,
@@ -894,34 +904,21 @@ impl Service {
                 self.retire_with(Retirement::ExchangeLimit);
                 return;
             }
-            let socket = match active.socket.listener.accept() {
-                Ok((socket, _)) => socket,
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                    ) =>
-                {
-                    return;
-                }
+            let next = active
+                .socket
+                .next_from(active.operator, "operator", &mut self.turned_away);
+            let socket = match next {
+                Ok(Some(socket)) => socket,
+                Ok(None) => return,
                 Err(_) => {
                     self.retire_with(Retirement::TransportFailure);
                     return;
                 }
             };
             self.candidates += 1;
-            match active.session.attach(socket) {
-                Ok(_) => {}
-                Err(PeerRefusal::CredentialsRejected) => {
-                    if self.candidates == self.candidate_limit {
-                        self.retire_with(Retirement::CandidateLimit);
-                    }
-                    return;
-                }
-                Err(_) => {
-                    self.retire_with(Retirement::TransportFailure);
-                    return;
-                }
+            if active.session.attach(socket).is_err() {
+                self.retire_with(Retirement::TransportFailure);
+                return;
             }
         }
         let report = match active.session.drive(DriveBudget {
@@ -968,8 +965,9 @@ impl Service {
         active.session.revoke();
         self.retirement = Some(reason);
         eprintln!(
-            "Tower operator ingress retired: {reason:?}; candidates={}; frames={}; inspection_queries={:?}; journal_tail_queries={:?}; governance_ledger_queries={:?}; cost_queries={:?}; mediation_verification_queries={:?}; request_history_queries={:?}; explanation_queries={:?}; explanation_numerical_replay_events={:?}; hold_diagnosis_queries={:?}; resolution_work={:?}; cancellation_work={:?}; abandonment_work={:?}; narrowing_work={:?}; convening_work={:?}; fence_work={:?}; review_explanation_queries={:?}; numerical_replay_events={:?}; policy_replay_queries={:?}; credibility_promotion_work={:?}; andon_window_work={:?}; stream_reset_work={:?}",
+            "Tower operator ingress retired: {reason:?}; candidates={}; turned_away={}; frames={}; inspection_queries={:?}; journal_tail_queries={:?}; governance_ledger_queries={:?}; cost_queries={:?}; mediation_verification_queries={:?}; request_history_queries={:?}; explanation_queries={:?}; explanation_numerical_replay_events={:?}; hold_diagnosis_queries={:?}; resolution_work={:?}; cancellation_work={:?}; abandonment_work={:?}; narrowing_work={:?}; convening_work={:?}; fence_work={:?}; review_explanation_queries={:?}; numerical_replay_events={:?}; policy_replay_queries={:?}; credibility_promotion_work={:?}; andon_window_work={:?}; stream_reset_work={:?}",
             self.candidates,
+            self.turned_away,
             self.frames,
             active
                 .inspection

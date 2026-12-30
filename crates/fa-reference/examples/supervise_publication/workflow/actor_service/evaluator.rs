@@ -65,6 +65,8 @@ pub(super) struct Service {
     wall: Duration,
     logical: ElapsedTick,
     candidates: u32,
+    /// Connections of others. They are not among the candidates.
+    turned_away: u64,
     io_calls: usize,
     transferred: usize,
     max_bytes: usize,
@@ -99,7 +101,7 @@ impl Service {
             }
         }
         let started = Instant::now();
-        let wall = Duration::from_millis(settings.runtime_ms.min(actor.runtime_ms))
+        let wall = Duration::from_millis(settings.runtime_ms)
             .min(deadline.wall.saturating_sub(deadline.started.elapsed()));
         if wall.is_zero() {
             return Err("evaluator setup exceeded the original invocation lifetime".into());
@@ -121,6 +123,7 @@ impl Service {
             wall,
             logical: deadline.logical,
             candidates: 0,
+            turned_away: 0,
             io_calls: 0,
             transferred: 0,
             max_bytes,
@@ -177,42 +180,26 @@ impl Service {
         }
         let mut calls = 0;
         if self.connection.is_none() {
-            if self.finishing
-                || self.candidates == self.settings.candidates
-                || !self.call(&mut calls)
-            {
+            if self.finishing || self.candidates == self.settings.candidates {
                 self.retire();
                 return;
             }
-            let accepted = self
-                .socket
-                .as_ref()
-                .expect("live evaluator listener")
-                .listener
-                .accept();
-            let socket = match accepted {
-                Ok((socket, _)) => socket,
-                Err(error) if transient(&error) => return,
+            let next = self.settings.evaluator.policy().and_then(|evaluator| {
+                self.socket
+                    .as_ref()
+                    .expect("live evaluator listener")
+                    .next_from(evaluator, "evaluator", &mut self.turned_away)
+                    .map_err(debug)
+            });
+            let socket = match next {
+                Ok(Some(socket)) => socket,
+                Ok(None) => return,
                 Err(_) => {
                     self.retire();
                     return;
                 }
             };
             self.candidates += 1;
-            if !self.call(&mut calls) {
-                self.retire();
-                return;
-            }
-            // A rejected process spends one candidate but discloses/reads no bytes.
-            if self
-                .settings
-                .evaluator
-                .policy()
-                .and_then(|policy| policy.verify_or_end(&socket).map_err(debug))
-                .is_err()
-            {
-                return;
-            }
             if !self.call(&mut calls) || socket.set_nonblocking(true).is_err() {
                 self.retire();
                 return;
@@ -255,6 +242,7 @@ impl Service {
                         }
                     }
                     Err(error) if transient(&error) => {
+                        self.waited();
                         self.connection = Some(connection);
                         return;
                     }
@@ -306,6 +294,7 @@ impl Service {
                     connection.input.extend_from_slice(&buffer[..count]);
                 }
                 Err(error) if transient(&error) => {
+                    self.waited();
                     self.connection = Some(connection);
                     return;
                 }
@@ -419,6 +408,12 @@ impl Service {
         *calls += 1;
         self.io_calls += 1;
         true
+    }
+
+    /// The last call found nothing to do. Waiting must not use up the calls: at one
+    /// turn every few milliseconds, the service would end after some quiet minutes.
+    fn waited(&mut self) {
+        self.io_calls -= 1;
     }
 
     /// End native intake before terminal grace. Only an already acknowledged

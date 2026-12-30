@@ -8,6 +8,10 @@ impl FileActorSupervisor<FileOversight> {
     /// The owner must already have its original terminal recovery reserve.
     /// Provisioning runs no native replay, reads no live source and samples no
     /// clock. Numerical history remains unsupported under this event-only grant.
+    ///
+    /// The actor makes the history longer with every request. Below the event limit
+    /// of the journal it can do so until this stop is refused with `Capacity`, so a
+    /// service must not grant less than `JournalCapacity::limits`.
     pub fn fence_port(
         &self,
         max_replay_events: usize,
@@ -121,12 +125,15 @@ impl FileSupervisorFencePort {
         }
 
         let before = capture(&owner.host, self.scope)?;
-        if !input.expected.reached_by(&before) {
+        let stopped = owner.host.inspect().stop.is_some();
+        // Nothing has to get through to a run that is stopped already. Whoever
+        // names an older point of it has not seen that, and looks again.
+        if !input.expected.reached_by(&before) || (stopped && input.expected != before) {
             return Err(FileFenceError::StalePredecessor);
         }
         // Only the original live grant can return its cached acknowledgment.
         // A new operation never records an idempotent duplicate native Stop.
-        if owner.host.inspect().stop.is_some() {
+        if stopped {
             return Err(FileFenceError::Unsupported);
         }
         let events = usize::try_from(before.journal_revision)

@@ -355,7 +355,8 @@ fn a_busy_run_cannot_turn_a_stop_away() {
     let (port, grant) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
     let seen = request(&supervisor, 801);
 
-    // The operator has looked and is typing. The AI goes on asking.
+    // The operator has looked and is typing. The AI goes on asking. This run has
+    // room for eight actions, and the requests that are refused move it on as well.
     for external_request in 702..712 {
         let revision = supervisor.host().unwrap().revision();
         supervisor.set_snapshot(revision, Some(snapshot())).unwrap();
@@ -371,7 +372,7 @@ fn a_busy_run_cannot_turn_a_stop_away() {
     // sent stays charged, because nobody knows yet whether it happened.
     assert_eq!(
         stopped.stop().cancelled(),
-        (2..=11).collect::<Vec<u64>>().as_slice()
+        (2..=8).collect::<Vec<u64>>().as_slice()
     );
     assert_eq!(stopped.progress().unresolved, vec![1]);
     assert_eq!(stopped.progress().charged_units, 8);

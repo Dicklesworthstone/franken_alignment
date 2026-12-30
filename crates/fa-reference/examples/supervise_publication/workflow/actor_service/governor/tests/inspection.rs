@@ -68,6 +68,7 @@ impl Native {
             started: Instant::now(),
             wall: Duration::from_secs(15),
             candidates: 0,
+            turned_away: 0,
             connections: 0,
             exchanges: 0,
             read: 0,

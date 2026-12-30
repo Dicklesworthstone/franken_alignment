@@ -588,6 +588,70 @@ fn resident_native_evaluation_keeps_original_cases_and_candidate_limits_across_f
 }
 
 #[test]
+fn a_label_can_come_after_the_time_of_the_first_request_is_over() {
+    const FIRST_MS: u64 = 8_000;
+    let root = Root::new();
+    let (config, mut entries, mut reviewer) = selected(&root, true);
+    assert!(config.timing.runtime_ms > FIRST_MS);
+    entries[0].actor.runtime_ms = FIRST_MS;
+    for entry in &mut entries {
+        entry.actor.reply_ms = 500;
+    }
+    reviewer.runtime_ms = config.timing.runtime_ms;
+    let reader = Reader::new(&config, &entries[0]);
+    // One look at the case and one label. Then the evaluator has finished.
+    let mut peer = EvaluatorProcess::start(&root, &entries[0].actor, 2);
+    let evaluator = peer.selected.clone();
+    let (history, anchor) = history(&root, &config, &entries, &reviewer, None);
+    let (offered, offers) = mpsc::channel();
+    let (release, decisions) = mpsc::channel();
+    let human = held_reviews(reviewer.clone(), REQUESTS.to_vec(), offered, decisions);
+    let independent = thread::spawn(move || {
+        let socket = peer.selected.socket_path().to_owned();
+        peer.wait_for(&socket);
+        let opened = Instant::now();
+        for request_id in REQUESTS {
+            let (offered, _) = offers.recv_timeout(Duration::from_secs(20)).unwrap();
+            assert_eq!(offered, request_id);
+            if request_id == REQUESTS[1] {
+                while opened.elapsed() <= Duration::from_millis(FIRST_MS) {
+                    pause(20);
+                }
+                let (accepted, receipt) = peer.operation("label", request_id);
+                assert!(accepted, "{}", String::from_utf8_lossy(&receipt));
+                assert_eq!(
+                    field(&parse(&receipt), &["status"]).as_str(),
+                    Some("applied")
+                );
+            }
+            release.send(Some(ReviewDecision::Approve)).unwrap();
+        }
+        peer.finish();
+    });
+    let mut output = Output::new(&entries);
+    let profiles = output.profiles.clone();
+    let result = run_with_andon(
+        config,
+        entries,
+        &reviewer,
+        None,
+        None,
+        &history,
+        &settings(),
+        &evaluator,
+        crate::workflow::clock,
+        &mut output,
+    );
+    independent.join().unwrap();
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(human.join().unwrap().len(), 3);
+    assert!(output.join().iter().all(executed));
+    retained(&anchor, &reader);
+    assert!(!evaluator.socket_path().exists());
+    closed(&profiles, &reviewer);
+}
+
+#[test]
 fn native_evaluation_stop_and_original_deadline_preserve_the_confirmed_prefix() {
     for expire in [false, true] {
         let root = Root::new();

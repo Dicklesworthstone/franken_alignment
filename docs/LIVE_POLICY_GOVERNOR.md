@@ -1038,7 +1038,9 @@ promotes a policy, reconnects or resends a request.
 
 The original session retains candidate, authenticated connection, exchange and
 elapsed allowances across reconnects. Additional fixed ceilings bound total
-read/write bytes, socket calls, per-turn work and retained cache bytes. A turn
+read/write bytes, socket calls, per-turn work and retained cache bytes. Only the
+governor's own connections count, and waiting spends no calls. Another process that
+connects is sent away before a byte is read, up to 32 of them in one turn. A turn
 handles at most one complete request. There are at most eight selected campaign
 attempts, at most 32 cache entries and one acknowledged approval. A report is at
 most 1 MiB; custodian requests are at most 2 MiB.

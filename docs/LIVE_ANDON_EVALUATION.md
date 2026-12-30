@@ -1282,8 +1282,10 @@ final history retention; the retained anchor includes acknowledged late labels.
 One evaluator service spans the whole finite request schedule. Reconnecting or
 moving to the next request does not issue another role or replenish candidate,
 I/O, byte or time allowances. A complete request requires EOF; a prefix or quiet
-socket cannot attach a label. Malformed and credential-refused candidates spend
-their original allowance. Each nonblocking turn has bounded calls and bytes and
+socket cannot attach a label. Malformed candidates spend their original
+allowance. A process other than the evaluator is sent away before a byte is read,
+up to 32 of them in one turn, and spends nothing; the first one is reported.
+Waiting spends no calls. Each nonblocking turn has bounded calls and bytes and
 runs after the original independent Stop checkpoint. The owner deadline remains
 an outer limit. Terminal reply grace can drain an already entered response but
 cannot accept another assessment.

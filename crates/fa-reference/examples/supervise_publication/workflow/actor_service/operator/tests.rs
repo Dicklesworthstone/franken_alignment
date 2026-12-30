@@ -60,7 +60,7 @@ use fa_reference::strict_json::{self, Json};
 use fa_reference::tower::{ReadArguments, TowerRequest, Verb, encode_request};
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
@@ -712,7 +712,7 @@ fn explicit_reconnect_continues_the_original_capture_and_never_renews_query_work
 }
 
 #[test]
-fn rejected_kernel_peer_spends_only_candidate_allowance_and_receives_no_response() {
+fn rejected_kernel_peer_is_counted_but_uses_no_place_and_receives_no_response() {
     let fixture = Fixture::new(2, 0);
     let mut rejected = fixture.settings.clone();
     let pid = rejected.operator.pid().unwrap();
@@ -739,7 +739,7 @@ fn rejected_kernel_peer_spends_only_candidate_allowance_and_receives_no_response
     let mut socket = crate::test_directory::connect(&rejected.socket);
     socket.write_all(b"malformed untrusted bytes\n").unwrap();
     service.checkpoint();
-    assert_eq!(service.candidates, 1);
+    assert_eq!((service.candidates, service.turned_away), (0, 1));
     assert_eq!(service.frames, 0);
     let active = service.active.as_ref().unwrap();
     assert_eq!(active.inspection.as_ref().unwrap().remaining_queries(), 2);

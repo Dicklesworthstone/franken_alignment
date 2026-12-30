@@ -152,6 +152,11 @@ fn fence_profile_is_explicit_closed_and_learned_work_is_separately_budgeted() {
         settings.fence.as_ref().unwrap().max_replay_events,
         MAX_FENCE_REPLAY_EVENTS
     );
+    let mut fence = settings.fence.clone().unwrap();
+    fence.check_journal(MAX_FENCE_REPLAY_EVENTS).unwrap();
+    fence.numerical_replay_events = Some(8);
+    fence.check_journal(8).unwrap();
+    assert!(fence.check_journal(9).is_err());
     assert!(settings.check_learned_operator().is_err());
     let numerical = selected.replacen('{', "{\"numerical_replay_events\":1,", 1);
     Settings::decode(with_fence(&original, &numerical).as_bytes())
@@ -348,8 +353,62 @@ fn a_stop_that_was_prepared_before_the_ai_asked_again_still_stops_the_run() {
     assert!(fixture.port.submit(9, &fixture.proposal()).is_err());
 }
 
+const DOOR: &str = "FA_TEST_OPERATORS_DOOR";
+
+/// Another process, as the AI is one. The kernel lets it connect.
 #[test]
-fn missing_reserve_insufficient_replay_and_old_profiles_never_stop_the_owner() {
+fn stranger_process() {
+    let Some(door) = std::env::var_os(DOOR) else {
+        return;
+    };
+    let mut knocks: Vec<_> = (0..KNOCKS)
+        .map(|_| crate::test_directory::connect(&door))
+        .collect();
+    for socket in &mut knocks {
+        let limit = Some(Duration::from_secs(10));
+        socket.set_read_timeout(limit).unwrap();
+        assert_eq!(socket.read(&mut [0]).unwrap(), 0);
+    }
+}
+/// Three times as many as the operator has places.
+const KNOCKS: u64 = 48;
+
+#[test]
+fn strangers_at_the_door_do_not_use_up_the_operators_places() {
+    let mut fixture = fixture(MAX_FENCE_REPLAY_EVENTS);
+    assert_eq!(fixture.settings.candidate_limit * 3, KNOCKS);
+    fixture.submit(7);
+    let mut service = fixture.start();
+    let before = fixture.files();
+    let (_, here) = module_path!().split_once("::").unwrap();
+    let mut stranger = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", &format!("{here}::stranger_process")])
+        .env(DOOR, &fixture.settings.socket)
+        .spawn()
+        .unwrap();
+    let began = Instant::now();
+    while stranger.try_wait().unwrap().is_none() && began.elapsed().as_secs() < 12 {
+        service.checkpoint();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(stranger.wait().unwrap().success());
+    assert_eq!((service.candidates, service.turned_away), (0, KNOCKS));
+    assert_eq!(service.retirement, None);
+    assert_eq!(service.frames, 0);
+    assert_eq!(fixture.files(), before);
+
+    known(
+        &fixture.query(&mut service, command(&fixture, 1301)),
+        "fence",
+    );
+    let after = fixture.driver.supervisor().host().unwrap().inspect();
+    assert!(after.stop.is_some());
+    assert_eq!(after.control.ledger.stages[&1], ActionState::Cancelled);
+    assert_eq!(service.candidates, 1);
+}
+
+#[test]
+fn a_service_whose_stop_could_be_out_of_reach_does_not_start() {
     let mut missing = Fixture::new(1, 0);
     select(&mut missing, MAX_FENCE_REPLAY_EVENTS);
     let before = missing.files();
@@ -368,27 +427,71 @@ fn missing_reserve_insufficient_replay_and_old_profiles_never_stop_the_owner() {
     assert_eq!(missing.files(), before);
     assert_eq!(missing.config.source.status().read_attempts, 0);
 
-    let limited = fixture(1);
-    let mut service = limited.start();
-    let before = limited.files();
-    let response = limited.query(&mut service, command(&limited, 1101));
-    assert_eq!(
-        field(&response, &["result", "value", "error", "code"]).as_str(),
-        Some("capacity")
-    );
-    assert_eq!(remaining(&service), 1);
-    assert_eq!(limited.files(), before);
-    assert!(
-        limited
-            .driver
-            .supervisor()
-            .host()
-            .unwrap()
-            .inspect()
-            .stop
-            .is_none()
-    );
+    // The AI could make the journal longer than that, and then no stop gets through.
+    let longest = native::profile().delivery.limits.events;
+    for events in [1, longest - 1] {
+        let limited = fixture(events);
+        let before = limited.files();
+        let checked =
+            limited
+                .settings
+                .check_host(&limited.config, &limited.actor, &limited.reviewer, &[]);
+        let started = Service::start(
+            &limited.settings,
+            &limited.actor,
+            limited.port.clone(),
+            &limited.driver,
+            REGISTRATION,
+            &deadline(),
+        );
+        for refused in [checked.err(), started.err()] {
+            assert!(refused.unwrap().contains("the whole journal"));
+        }
+        assert!(!limited.settings.socket.exists());
+        assert_eq!(limited.files(), before);
+    }
+    // With one event more it starts, and the stop works.
+    let enough = fixture(longest);
+    let mut service = enough.start();
+    known(&enough.query(&mut service, command(&enough, 1101)), "fence");
 
+    // The operator's service would end while the AI still runs.
+    let mut short = fixture(longest);
+    let service_ms = short.actor.runtime_ms;
+    assert!(service_ms <= short.config.timing.runtime_ms);
+    let check = |short: &Fixture| {
+        short
+            .settings
+            .check_host(&short.config, &short.actor, &short.reviewer, &[])
+    };
+    check(&short).unwrap();
+    let before = short.files();
+    for operator_ms in [service_ms / 2, service_ms - 1] {
+        short.settings.runtime_ms = operator_ms;
+        assert!(
+            check(&short)
+                .unwrap_err()
+                .contains("as long as the service")
+        );
+    }
+    short.settings.runtime_ms = service_ms / 2;
+    let started = Service::start(
+        &short.settings,
+        &short.actor,
+        short.port.clone(),
+        &short.driver,
+        REGISTRATION,
+        &deadline(),
+    );
+    assert!(started.err().unwrap().contains("as long as the service"));
+    assert!(!short.settings.socket.exists());
+    assert_eq!(short.files(), before);
+    // An operator who only looks may leave early.
+    short.settings.fence = None;
+    check(&short).unwrap();
+    drop(short.start());
+
+    // Whoever asks for no remote stop gets none.
     let old = Fixture::new(1, 0);
     let mut service = old.start();
     let before = old.files();

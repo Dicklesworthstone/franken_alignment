@@ -718,7 +718,7 @@
       "id": "initial-reviewed-workspace",
       "schema": "fa.source_snapshot/1",
       "manifest_path": "registry/source_snapshot.json",
-      "sha256": "9c48c61d9db8f90841e1b0c26b3bef6dce22829bde6b1477becc2b6c42af1382",
+      "sha256": "250d927f7c8b8cdc6ccc936f581c322f42602e8117d789eac878bea16ce242d6",
       "source_url": "https://github.com/Dicklesworthstone/franken_alignment.git",
       "identity_scope": "reviewed_snapshot_bytes"
     },

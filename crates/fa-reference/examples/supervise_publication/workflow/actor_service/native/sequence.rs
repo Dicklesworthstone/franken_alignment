@@ -717,6 +717,9 @@ where
         for entry in &entries {
             selected.check(&config, &entry.actor, reviewer_profile)?;
         }
+        if entries.len() > 1 {
+            selected.check_lasts(Duration::from_millis(config.timing.runtime_ms))?;
+        }
     }
     // The independently selected endpoints share one invocation's namespace.
     // Check their cross-role aliases before any clock, listener or live owner.
@@ -920,8 +923,16 @@ where
         retention.observe_driver(&driver);
         attached?;
     }
+    // Operator, governor and evaluator stay for the whole series. With the deadline of
+    // the first request, nobody could stop the later ones from another machine, change
+    // the rules for them or label them.
+    let service_deadline = if entries.len() == 1 {
+        &first_deadline
+    } else {
+        &global
+    };
     let mut operator = match selected_operator
-        .map(|selected| selected.start(&first.actor, port.clone(), &driver, &first_deadline))
+        .map(|selected| selected.start(&first.actor, port.clone(), &driver, service_deadline))
         .transpose()
     {
         Ok(operator) => operator,
@@ -935,7 +946,7 @@ where
             settings,
             &first.actor,
             role,
-            &first_deadline,
+            service_deadline,
         )
         .and_then(|governor| {
             operator
@@ -957,7 +968,7 @@ where
             &first.actor,
             role,
             &driver,
-            &global,
+            service_deadline,
         ) {
             Ok(service) => service,
             Err(error) => {

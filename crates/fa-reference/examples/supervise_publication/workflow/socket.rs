@@ -1,9 +1,15 @@
 //! The one way in which a service of this command opens a socket.
 use super::{debug, nonce};
+use fa_reference::action::consequence::oversight::actor_peer::PeerPolicy;
 use std::fs;
+use std::io;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
-use std::os::unix::net::{SocketAddr, UnixListener};
+use std::os::unix::net::{SocketAddr, UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+
+/// How many strangers one turn sends away. With one at a time, a crowd of them could
+/// keep the expected process waiting.
+const STRANGERS_PER_TURN: usize = 32;
 
 pub(crate) struct BoundSocket {
     pub(super) listener: UnixListener,
@@ -49,6 +55,43 @@ impl BoundSocket {
         fs::remove_file(hidden).map_err(debug)?;
         Ok(socket)
     }
+
+    /// The next connection of the one process that a service waits for. The AI may be
+    /// able to connect as well. It is sent away before anything is read, and it must
+    /// not use up what the expected process needs. So the caller counts only what this
+    /// returns. `None` says that nobody else is waiting, or not for this turn.
+    pub(super) fn next_from(
+        &self,
+        expected: PeerPolicy,
+        name: &str,
+        turned_away: &mut u64,
+    ) -> io::Result<Option<UnixStream>> {
+        for _ in 0..STRANGERS_PER_TURN {
+            match self.listener.accept() {
+                Ok((socket, _)) if expected.verify_or_end(&socket).is_ok() => {
+                    return Ok(Some(socket));
+                }
+                Ok(_) => {
+                    *turned_away += 1;
+                    if *turned_away == 1 {
+                        eprintln!("Somebody who is not the {name} tried to connect to its socket");
+                    }
+                }
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock
+                            | io::ErrorKind::Interrupted
+                            | io::ErrorKind::ConnectionAborted
+                    ) =>
+                {
+                    return Ok(None);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(None)
+    }
 }
 
 impl Drop for BoundSocket {
@@ -66,8 +109,9 @@ impl Drop for BoundSocket {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fa_reference::action::consequence::oversight::actor_peer::PeerCredentials;
+    use std::io::{Read, Write};
     use std::os::unix::fs::symlink;
-    use std::os::unix::net::UnixStream;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
@@ -167,6 +211,45 @@ mod tests {
         }
         assert!(BoundSocket::bind(&root.0.join("x".repeat(100)), None).is_err());
         assert!(root.names().is_empty());
+    }
+
+    #[test]
+    fn strangers_are_sent_away_and_the_expected_process_gets_in() {
+        let root = Directory::new();
+        let path = root.0.join("one.sock");
+        let socket = BoundSocket::bind(&path, None).unwrap();
+        let connect = || {
+            let stream = crate::test_directory::connect(&path);
+            let limit = Some(Duration::from_secs(10));
+            stream.set_read_timeout(limit).unwrap();
+            stream
+        };
+        let (pair, _other) = UnixStream::pair().unwrap();
+        let me = PeerCredentials::observe(&pair).unwrap();
+        let process = |pid| PeerPolicy::new(me.uid(), me.gid(), Some(pid)).unwrap();
+        let mut turned_away = 0;
+        let mut next = |expected| {
+            let next = socket.next_from(expected, "friend", &mut turned_away);
+            (next.unwrap(), turned_away)
+        };
+
+        let mut crowd: Vec<_> = (0..40).map(|_| connect()).collect();
+        for away in [32, 40, 40] {
+            let (inside, counted) = next(process(me.pid() + 1));
+            assert!(inside.is_none());
+            assert_eq!(counted, away);
+        }
+        for stranger in &mut crowd {
+            assert_eq!(stranger.read(&mut [0]).unwrap(), 0);
+        }
+
+        // The same process is the expected one now.
+        let mut friend = connect();
+        let (inside, counted) = next(process(me.pid()));
+        inside.unwrap().write_all(b"!").unwrap();
+        assert_eq!(friend.read(&mut [0]).unwrap(), 1);
+        assert_eq!(counted, 40);
+        assert!(next(process(me.pid())).0.is_none());
     }
 
     #[test]

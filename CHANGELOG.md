@@ -19,6 +19,20 @@ Now the stop works wherever the run is when it arrives. The answer names both po
 one where the run was stopped. A stop for another run, or for a point that the run never had, is still refused. The two
 ways to stop the AI on its own machine never had this problem.
 
+There were three more ways to the same end. The operator could limit how much history a stop may read. Every request of the
+AI makes the history longer, and past the limit every stop was refused. The service no longer starts with such a limit.
+
+The operator's door had a fixed number of places. The AI has to share a group with the service, so it could knock at
+that door too. It was turned away, but each time it used up a place, and after the last one the door closed. Now only the
+operator uses up places.
+
+And the door could close by itself while the AI was still at work. In a series of requests it closed when the time of the
+first one was over. Now it stays open for as long as the AI can run, and a setting that says otherwise is refused.
+
+Two others wait at doors of their own: the one who may change the rules, and the one who says afterwards whether the
+judges were right. The AI could close these doors in the same way. They also closed by themselves when nobody came for a
+few minutes, or when the first request of a series was over. All of this is repaired.
+
 ## 2026-12-29 · A no that comes late
 
 Judges need time. While they voted, something else could happen: a second review of the same action ended first, or an

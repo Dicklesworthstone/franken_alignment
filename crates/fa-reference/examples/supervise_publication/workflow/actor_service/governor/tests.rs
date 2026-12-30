@@ -543,13 +543,96 @@ fn rejected_kernel_identity_reads_no_frame_and_enters_no_campaign() {
     let mut socket = fixture.connect();
     socket.write_all(&frame(request)).unwrap();
     fixture.turn();
-    assert_eq!(fixture.service.candidates, 1);
+    let service = &fixture.service;
+    assert_eq!((service.candidates, service.turned_away), (0, 1));
     assert_eq!(fixture.service.connections, 0);
     assert_eq!(fixture.service.read, 0);
     assert_eq!(fixture.service.exchanges, 0);
     assert_eq!(fixture.service.campaigns_entered, 0);
     assert_eq!(fixture.image(), saved);
     assert!(fixture.operator.promotion_available());
+}
+
+fn assert_known(reply: &[u8]) {
+    let reply = parsed(reply);
+    let state = reply.get("knowledge").unwrap().get("state").unwrap();
+    assert_eq!(state.as_str(), Some("known"));
+}
+
+#[test]
+fn strangers_do_not_use_up_the_governors_places() {
+    let mut fixture = Fixture::new();
+    let governor = fixture.service.settings.governor;
+    fixture.service.settings.governor = different(governor, 99);
+    fixture.service.settings.candidate_limit = 1;
+    let request = fixture.review_request(801);
+    let crowd: Vec<_> = (0..40).map(|_| fixture.connect()).collect();
+    for away in [32, 40] {
+        fixture.turn();
+        let service = &fixture.service;
+        assert_eq!((service.candidates, service.turned_away), (0, away));
+        assert!(!service.retired);
+    }
+    drop(crowd);
+
+    // The governor itself still gets in, and its own places are limited as before.
+    fixture.service.settings.governor = governor;
+    let mut socket = fixture.connect();
+    assert_known(&fixture.exchange(&mut socket, &request));
+    drop(socket);
+    fixture.turn();
+    assert!(!fixture.service.retired);
+    fixture.turn();
+    let service = &fixture.service;
+    assert_eq!((service.candidates, service.turned_away), (1, 40));
+    assert!(service.retired);
+}
+
+#[test]
+fn the_governor_stays_for_the_whole_series_unless_its_own_profile_says_less() {
+    let mut fixture = Fixture::new();
+    let mut settings = fixture.service.settings.clone();
+    // That is the time of the first request.
+    fixture.actor.runtime_ms = 1_000;
+    for (own_ms, least, most) in [(15_000, 10, 15), (1_000, 0, 1)] {
+        let role = fixture.service.role.take().unwrap();
+        fixture.service.retire();
+        settings.runtime_ms = own_ms;
+        fixture.service = Service::start(&settings, &fixture.actor, role, &deadline()).unwrap();
+        let wall = fixture.service.wall;
+        assert!(wall > Duration::from_secs(least), "{wall:?}");
+        assert!(wall <= Duration::from_secs(most), "{wall:?}");
+    }
+}
+
+#[test]
+fn waiting_does_not_use_up_the_governors_calls() {
+    for (left, enough) in [(40, true), (2, false)] {
+        let mut fixture = Fixture::new();
+        fixture.service.io_calls = MAX_IO_CALLS - left;
+        for _ in 0..100 {
+            fixture.turn();
+        }
+        assert_eq!(fixture.service.io_calls, MAX_IO_CALLS - left);
+        // The governor connects and thinks about it.
+        let mut socket = fixture.connect();
+        for _ in 0..100 {
+            fixture.turn();
+        }
+        assert_eq!(fixture.service.connections, 1);
+        assert_eq!(fixture.service.io_calls, MAX_IO_CALLS - left + 1);
+        assert!(!fixture.service.retired);
+
+        let request = fixture.review_request(801);
+        if enough {
+            assert_known(&fixture.exchange(&mut socket, &request));
+        } else {
+            socket.write_all(&frame(request)).unwrap();
+            fixture.turn();
+            assert_eq!(fixture.service.campaigns_entered, 0);
+        }
+        assert_eq!(fixture.service.retired, !enough);
+    }
 }
 
 #[test]
