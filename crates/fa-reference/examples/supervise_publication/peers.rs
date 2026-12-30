@@ -21,7 +21,7 @@ use fa_reference::action::{Purpose, Scope};
 use fa_reference::strict_json::{self, Json, Limits};
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Component, Path, PathBuf};
 #[cfg(target_os = "linux")]
@@ -43,6 +43,10 @@ impl Identity {
         PeerPolicy::new(self.uid, self.gid, self.pid).map_err(debug)
     }
 }
+
+/// One socket, told apart from every other one that had the same name before. A file
+/// system may give a new file the number of a removed one, so its time belongs to it.
+pub(crate) type SocketId = (u64, u64, i64, i64);
 
 /// Public to the independent reviewer but never supplied by an actor or offer.
 /// Logical audience and kernel identities are separate, independently checked.
@@ -279,6 +283,45 @@ impl PeerProfile {
     /// The user and group that every socket in the protected directory belongs to.
     pub fn owner(&self) -> (u32, u32) {
         (self.supervisor.uid, self.supervisor.gid)
+    }
+
+    /// The socket at which the gate asks about this request, if there is one now.
+    pub(crate) fn open_socket(&self, request: u64) -> Result<Option<SocketId>, String> {
+        supported()?;
+        self.check_directory()?;
+        let path = self.socket(request);
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.file_type().is_socket() => Ok(Some((
+                meta.dev(),
+                meta.ino(),
+                meta.ctime(),
+                meta.ctime_nsec(),
+            ))),
+            Ok(_) => Err(format!("{path:?} is not a socket")),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(debug(error)),
+        }
+    }
+
+    /// Connect once. `None` if nobody listens there any more. Whoever does listen must
+    /// still be the right one.
+    pub(crate) fn connect_client_if_open(
+        &self,
+        request: u64,
+    ) -> Result<Option<ReviewerClient<UnixStream>>, String> {
+        let mut gone = false;
+        let client = self.connect_client_using(request, |path| {
+            UnixStream::connect(path).inspect_err(|error| {
+                gone = matches!(
+                    error.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+                );
+            })
+        });
+        match client {
+            Err(_) if gone => Ok(None),
+            client => client.map(Some),
+        }
     }
 
     pub fn connect_client(&self, request: u64) -> Result<ReviewerClient<UnixStream>, String> {

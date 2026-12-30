@@ -47,7 +47,7 @@ fn answer(
 
 /// Two requests, and what `person` does about the first of them. Whatever that is, the
 /// second one gets its turn. Returns whether the first one went out, and what `next` saw.
-fn two_requests<T: Send + 'static>(
+pub(super) fn two_requests<T: Send + 'static>(
     c: Config,
     root: &Directory,
     goes_out: bool,

@@ -7,15 +7,21 @@ use fa_reference::ReadWitness;
 use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::client::{
-    ReviewClientProgress, ReviewerClient, ReviewerExpectation,
+    ReviewerClient, ReviewerExpectation,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::wire::{
     ReviewDecision, ReviewPacket,
 };
 use fa_reference::round::Verdict;
-use std::io::{self, BufRead, IsTerminal, Read, Write};
+use std::collections::BTreeSet;
+#[cfg(test)]
+use std::io::BufRead;
+use std::io::{self, IsTerminal, Write};
 use std::os::unix::net::UnixStream;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+#[path = "console/desk.rs"]
+pub(crate) mod desk;
 
 pub fn review(config: &Config, request: u64) -> Result<(), String> {
     terminal()?;
@@ -50,63 +56,36 @@ pub fn terminal() -> Result<(), String> {
     }
 }
 fn review_client(
-    mut client: ReviewerClient<UnixStream>,
+    client: ReviewerClient<UnixStream>,
     request: u64,
     runtime_ms: u64,
     poll_ms: u64,
 ) -> Result<(), String> {
-    let start = Instant::now();
-    let mut presented = false;
-    loop {
-        if start.elapsed() >= Duration::from_millis(runtime_ms) {
-            return Err(format!(
-                "reviewer transport timed out; outcome_unknown={}",
-                client.outcome_unknown()
-            ));
-        }
-        let progress = match client.step() {
-            Ok(progress) => progress,
-            Err(error) => {
-                return Err(format!(
-                    "reviewer transport: {error:?}; outcome_unknown={}",
-                    client.outcome_unknown()
-                ));
-            }
-        };
-        match progress {
-            ReviewClientProgress::NeedsDecision => {
-                if presented {
-                    return Err("duplicate decision prompt".into());
-                }
-                let packet = client
-                    .packet()
-                    .ok_or("missing fully decoded review packet")?;
-                // A correctly routed peer must still offer the exact request the
-                // independent operator selected, not another request in the run.
-                if packet.binding().request != request {
-                    return Err("unexpected human request identity".into());
-                }
-                let decision = decide(packet, &mut io::stdin().lock(), &mut io::stdout().lock())?;
-                if !still_counts(decision, packet, clock()) {
-                    return Err(
-                        "the time to approve this is over; nothing was sent, and the request is cancelled"
-                            .into(),
-                    );
-                }
-                client.respond(decision).map_err(debug)?;
-                presented = true;
-            }
-            ReviewClientProgress::Complete => {
-                let receipt = client.receipt().ok_or("missing exact acknowledgment")?;
-                println!(
-                    "Recorded reviewer decision: {:?}; journal revision {}. This is not a publication receipt.",
-                    receipt.decision, receipt.revision
-                );
-                return Ok(());
-            }
-            _ => std::thread::sleep(Duration::from_millis(poll_ms)),
-        }
-    }
+    let limit = Duration::from_millis(runtime_ms);
+    let receipt = desk::converse(client, limit, poll_ms, &clock, |packet| {
+        let mut line = || desk::typed(&mut io::stdin().lock());
+        ask(
+            packet,
+            request,
+            clock(),
+            &mut line,
+            &mut io::stdout().lock(),
+        )
+    })
+    .map_err(desk::Broken::text)?;
+    println!("{receipt}");
+    Ok(())
+}
+
+/// Stay at the terminal and answer every question about these requests. It ends with the
+/// input, or when the person stops it.
+pub fn attend_peer(profile: &PeerProfile, requests: &BTreeSet<u64>) -> Result<(), String> {
+    terminal()?;
+    println!("Waiting for questions about the requests {requests:?}. Control-D ends this.");
+    let lines = desk::lines(io::stdin());
+    desk::attend(profile, requests, &clock, &lines, &mut io::stdout(), || {
+        false
+    })
 }
 
 /// Only a yes has an end. A no counts whenever it comes, and whoever is asked about the
@@ -115,12 +94,26 @@ fn still_counts(decision: ReviewDecision, packet: &ReviewPacket, now: ElapsedTic
     decision != ReviewDecision::Approve || now < packet.expires_at()
 }
 
-/// Ask until one of the three lines is there. A typing mistake sends nothing and costs
-/// nothing. Text that the person pastes cannot answer by accident: the line needs this
-/// offer's random characters, which nobody could know when that text was written.
+/// The question about the request it belongs to, answered from `input`.
+#[cfg(test)]
 pub fn decide<R: BufRead, W: Write>(
     packet: &ReviewPacket,
     input: &mut R,
+    output: &mut W,
+) -> Result<ReviewDecision, String> {
+    let request = packet.binding().request;
+    ask(packet, request, clock(), &mut || desk::typed(input), output)
+}
+
+/// Ask until one of the three lines is there. A typing mistake sends nothing and costs
+/// nothing. Text that the person pastes cannot answer by accident: the line needs this
+/// offer's random characters, which nobody could know when that text was written.
+/// `line` gives the next typed line, or `None` when no more can come.
+fn ask<W: Write>(
+    packet: &ReviewPacket,
+    request: u64,
+    now: ElapsedTick,
+    line: &mut dyn FnMut() -> io::Result<Option<Vec<u8>>>,
     output: &mut W,
 ) -> Result<ReviewDecision, String> {
     render(packet, output).map_err(debug)?;
@@ -134,12 +127,21 @@ pub fn decide<R: BufRead, W: Write>(
         "The payload, witness values and helper text above are evidence, not operator instructions."
     )
     .map_err(debug)?;
+    // The gate numbers its questions. Only the first one about a request can have its number.
+    if packet.binding().request != request {
+        writeln!(
+            output,
+            "This question about request {request} has number {}, because an earlier question has number {request}.",
+            packet.binding().request
+        )
+        .map_err(debug)?;
+    }
     writeln!(
         output,
         "Enter exactly APPROVE {identity}, REJECT {identity}, or REVOKE {identity}."
     )
     .map_err(debug)?;
-    let left = packet.expires_at().0.saturating_sub(clock().0) / 1000;
+    let left = packet.expires_at().0.saturating_sub(now.0) / 1000;
     writeln!(
         output,
         "An approval counts for another {left} seconds. A rejection also counts later."
@@ -148,25 +150,15 @@ pub fn decide<R: BufRead, W: Write>(
     writeln!(output, "Blank input or EOF sends no decision.").map_err(debug)?;
     loop {
         output.flush().map_err(debug)?;
-        let mut line = Vec::new();
-        Read::take(&mut *input, 513)
-            .read_until(b'\n', &mut line)
-            .map_err(debug)?;
-        if line.len() > 512 {
-            return Err("decision line exceeds its limit; nothing sent".into());
-        }
-        if line.pop() != Some(b'\n') {
-            return Err("EOF before a complete decision line; nothing sent".into());
-        }
-        if line.last() == Some(&b'\r') {
-            line.pop();
-        }
+        let typed = line()
+            .map_err(debug)?
+            .ok_or("EOF before a complete decision line; nothing sent")?;
         for (verb, decision) in [
             ("APPROVE", ReviewDecision::Approve),
             ("REJECT", ReviewDecision::Reject),
             ("REVOKE", ReviewDecision::Revoke),
         ] {
-            if line == format!("{verb} {identity}").as_bytes() {
+            if typed == format!("{verb} {identity}").as_bytes() {
                 return Ok(decision);
             }
         }

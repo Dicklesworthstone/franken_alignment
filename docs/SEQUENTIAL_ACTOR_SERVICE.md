@@ -84,6 +84,7 @@ socket, the request is cancelled and the schedule goes on. The same happens at o
 time left is too short for a review. A later answer is not taken. Only the end of the
 service's own time, `runtime_ms`, ends the run. A reviewer who loses the connection may
 [connect again](SUPERVISED_PUBLICATION_COMMAND.md#invocation) and finds the same question.
+One program can [wait for all questions of a run](PEER_CHECKED_PUBLICATION_CLI.md#waiting-for-questions).
 `human.max_requests` is the number of questions for the whole run. If the evidence can change
 during a review, one request may need up to four of them. When they are used up the run ends.
 

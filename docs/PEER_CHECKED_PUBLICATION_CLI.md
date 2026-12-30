@@ -7,6 +7,7 @@ The existing `supervise_publication` command now supports Linux peer verificatio
 ```text
 supervise_publication create CONFIG_JSON SUBMIT_JSON --reviewer-profile REVIEWER_JSON
 supervise_publication review-peer REVIEWER_JSON REQUEST_ID
+supervise_publication review-peer REVIEWER_JSON REQUEST_ID... --wait
 ```
 
 The first command still uses the original durable actor/source/helper/human/publication pipeline. The second needs ONLY the reviewer profile, not CONFIG_JSON. In particular, the reviewer does not need access to helper executable paths, environment credentials, the source file or the protected journal. The original `review CONFIG_JSON REQUEST_ID` and unflagged `create` remain explicit legacy namespace-isolated paths; they report that peer credentials are unchecked. An invalid requested peer profile NEVER selects those compatibility paths.
@@ -14,6 +15,22 @@ The first command still uses the original durable actor/source/helper/human/publ
 The peer profile is independently provisioned operator data. It is not downloaded from the peer, decoded from the offer or chosen by an actor. Its logical reviewer ID, complete scope and clock domain must match the supervisor's configuration before creating a store, reading an observation or launching a helper. `review-peer` parses no supervisor configuration. Both clients still require an interactive terminal and an exact, explicit original nonce-bound decision; no unattended approval flag exists.
 
 `crates/fa-reference/fixtures/reviewer_peer_profile.json` shows the complete schema. Its numeric accounts and directory are illustrative operator choices, not detected account identities. All fields are mandatory. Missing PID is rejected; explicit `null` selects UID/GID-only matching, while a positive PID narrows it. The original PeerPolicy validates UID/GID/PID values. Duplicate/unknown fields, zero audience identifiers, invalid timing, unsupported clocks, invalid paths and excessive candidate budgets refuse. Peer-profile files have a 16 KiB bound, with the existing strict JSON parser enforcing depth/item/string bounds. Non-Linux platforms reject requested peer mode rather than silently ignoring it.
+
+## Waiting for questions
+
+`review-peer REVIEWER_JSON REQUEST_ID` fails if the gate has no question about this request yet. For a whole run, name all its requests and add `--wait`:
+
+```text
+$ supervise_publication review-peer reviewer.json 7 8 9 --wait
+Waiting for questions about the requests {7, 8, 9}. Control-D ends this.
+Request 7: the gate has a question. Press Enter to read it.
+```
+
+The terminal's bell rings with every such line. The question itself is fetched when you press Enter, because an approval only counts for `human.max_validity_ms` from the moment the gate has shown it. Until then the request can still reach its own deadline. After your answer the program goes on waiting.
+
+If the world changes after your answer, the judges look again and the gate asks you again. Two seconds after an answer the program therefore says whether the request is still open. Press Enter then to wait for the next question. If you don't, no other request is hidden: the program goes on watching all of them.
+
+`Request 7: nobody is asking.` means that a service left its socket behind, for example after a crash. The program says so once. It ends with an error if the socket directory has other rights than it should, or if somebody else than the configured supervisor answers. It does not notice that a run is over; end it with Control-D.
 
 ## Separate-account socket access
 

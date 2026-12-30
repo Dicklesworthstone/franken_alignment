@@ -696,7 +696,9 @@ entry's deadline includes startup and any initial replay. A later short TTL
 retains a wall-time bound even if the logical clock stops advancing.
 
 For each request, use the original `review-peer REVIEWER_PROFILE REQUEST`
-client when its fresh review socket is announced. It displays the original
+client when its fresh review socket is announced, or
+[let one program wait](PEER_CHECKED_PUBLICATION_CLI.md#waiting-for-questions) for all of
+them. It displays the original
 offer and requires the exact explicit decision and session nonce. Selecting a
 sequence does not preapprove any human decision or submit any actor request.
 

@@ -13,6 +13,9 @@ The task: find the note that `where` names and say what it says. The scripted AI
 import json
 import os
 import pathlib
+import pty
+import re
+import select
 import subprocess
 import sys
 import threading
@@ -52,6 +55,35 @@ def become(user):
 def start(user, *command):
     return subprocess.Popen([str(part) for part in command], user=user, group=user, extra_groups=GROUPS[user], env={},
                             cwd="/", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def sit(command, user, over):
+    """A person who stays at one terminal, takes every question, approves it, and leaves with Control-D when it is
+    `over`. Returns what they saw and how their program ended."""
+    child, terminal = pty.fork()
+    if child == 0:
+        become(user)
+        os.execve(command[0], command, {})
+    asked = re.compile(rb"Press Enter|Enter exactly (APPROVE [0-9]+ [0-9a-f]{64})")
+    seen, read, left, begun = b"", 0, False, time.monotonic()
+    while time.monotonic() - begun < 95:
+        if not left and over():
+            os.write(terminal, b"\x04")
+            left = True
+        if not select.select([terminal], [], [], 0.2)[0]:
+            continue
+        try:
+            part = os.read(terminal, 65536)
+        except OSError:
+            break
+        if not part:
+            break
+        seen += part
+        while found := asked.search(seen, read):
+            read = found.end()
+            os.write(terminal, (found[1] or b"") + b"\n")
+    os.close(terminal)
+    return seen.decode(errors="replace"), os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
 
 
 def folder(path, owner, group, mode):
@@ -193,23 +225,18 @@ def main():
                box / "key", person / "reviewer.json"]
     probe = lambda user, *paths: start(user, os.path.realpath(sys.executable), "-I", "-c", PROBE,
                                        *paths).communicate(timeout=20)[0].decode().split()
-    offered, begun = [], time.monotonic()
+    seen, left, begun = "", None, time.monotonic()
     while service.poll() is None and time.monotonic() - begun < 90:
         for path in offers.glob("review-*.sock"):
-            number = "".join(c for c in path.name if c.isdigit())
-            if number in offered:
-                continue
-            if not offered:
-                seen = probe(ACTOR, *private, path, returns / "new")
-                check("the AI's user can open no private file nor the reviewer's socket, and write no result",
-                      seen == ["closed"] * (len(private) + 2), seen)
-                seen = probe(HOST, *private[:-1])
-                check("the operator can open those same files", seen == ["open"] * 6, seen)
-            print(f"      request {number} was put to the person after {time.monotonic() - begun:.1f} s", flush=True)
-            # The socket has a name a moment before it takes connections; a person would simply try again.
-            if trial.approve([str(binary), "review-peer", str(person / "reviewer.json"), number],
-                             lambda: become(PERSON)):
-                offered.append(number)
+            opened = probe(ACTOR, *private, path, returns / "new")
+            check("the AI's user can open no private file nor the reviewer's socket, and write no result",
+                  opened == ["closed"] * (len(private) + 2), opened)
+            opened = probe(HOST, *private[:-1])
+            check("the operator can open those same files", opened == ["open"] * 6, opened)
+            print(f"      the person sits down after {time.monotonic() - begun:.1f} s", flush=True)
+            seen, left = sit([str(binary), "review-peer", str(person / "reviewer.json"), "7", "8", "9", "--wait"],
+                             PERSON, lambda: service.poll() is not None)
+            break
         time.sleep(0.02)
     for reader in readers:
         reader.join(20)
@@ -230,7 +257,11 @@ def main():
     ran = {path.name: path.read_text() for path in state.glob("*.command")}
     check("only the two permitted commands ran, each once, as published",
           ran == {"1.command": FIRST, "2.command": LAST}, ran)
-    check("the person was asked about those two alone", offered == ["7", "9"], offered)
+    offered = re.findall(r"Request ([0-9]+): the gate has a question", seen)
+    check("the person was asked about those two alone", offered == ["7", "9"], seen)
+    check("one program at one terminal was enough for both answers, and Control-D ended it",
+          seen.count("Recorded reviewer decision: Approve") == 2 and "The input has ended" in seen and left == 0,
+          (left, seen))
     check("the runner saw both end well", b"".join(lines).decode() + said["carry"][0]
           == "ready\ncommand 1: exited 0\ncommand 2: exited 0\nfinished\n", said["carry"])
     for name, home, user in (("alpha", host / "alpha", HOST), ("beta", host / "beta", HOST), ("actor", own, ACTOR)):

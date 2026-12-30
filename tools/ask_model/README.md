@@ -96,6 +96,7 @@ It checks that
 - the AI finishes a task whose second command needs the output of the first;
 - a command that also asks for a key is held and never reaches the runner, while the same command without the key goes through;
 - the person is asked about the two permitted commands only, and each runs once;
+- one program at one terminal is enough for the person during the whole run;
 - the AI's system user can open neither the operator's files nor the reviewer's socket, and cannot write a result of its own;
 - the logs of the AI and both judges add up to what the scripted server charged, with a repeated call, an answer that missed its form and a call without a known end.
 

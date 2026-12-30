@@ -17,6 +17,9 @@ that request is dropped, nothing of it goes out, and the AI may ask for somethin
 The person who approves types a long line. One wrong character, or a closed window, used to end the run as well. Now the
 program asks again, and after a lost connection the same question is still there. A "no" now counts even if it comes late.
 
+The person's program can now also stay open for a whole run and ring when it needs an answer. Before, it had to be started for
+every single request. It also could not show a question that was asked a second time, so nobody was able to approve it.
+
 ## 2026-12-30 · A dead observer no longer looks like a quiet world
 
 The judges decide with evidence that another program collects. If that program died, its last file stayed where it was,

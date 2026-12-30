@@ -596,6 +596,9 @@ mod answers;
 #[path = "tests/expiries.rs"]
 mod expiries;
 
+#[path = "tests/desk.rs"]
+mod desk;
+
 #[path = "tests/precheck_service.rs"]
 mod precheck_service;
 

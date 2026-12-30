@@ -113,8 +113,8 @@ round is substituted. Otherwise it announces a private endpoint on operator stde
 `STORE/review-REQUEST_ID.sock`.
 
 In a separate operator terminal, run `review` with the independently supplied
-configuration and selected request ID. It checks the configured reviewer, scope,
-clock domain and selected request before displaying the complete original offer.
+configuration and selected request ID. It checks the configured reviewer, scope and
+clock domain before displaying the complete original offer.
 Payload and actual input bytes are reversibly escaped, including controls,
 non-ASCII bytes and backslashes. The full original manifests, ordered parts,
 profiles, omissions and provenance are also shown. Nothing is summarized or
@@ -142,13 +142,17 @@ the same thing again. If a person rejected this action earlier, a line `REJECTED
 BEFORE` names that request. `Stopped before: nothing reported` means that this offer
 names nothing. An action that differs in one byte counts as a new one.
 
+The gate numbers its questions. The first one about a request normally has the number of
+the request. If that number is taken, because the gate asks a second time or needed it for
+another question, it takes the next free one, and the prompt says so.
+
 The terminal requires an explicit `APPROVE`, `REJECT` or `REVOKE` line containing
-both the original request ID and this offer's complete session nonce. Blank input,
+both the number of the question and this offer's complete session nonce. Blank input,
 EOF, a wrong offer, an oversized line or `yes` sends no decision. After a typing mistake
 the command says so and asks again. It requires interactive input/output terminals and
 has no `--approve` option. The original client still enforces legal decisions for the
-offered disposition. Human typing itself is blocking; the host independently enforces its
-action and workflow deadlines.
+offered disposition. The time for typing is not limited here; the host independently
+enforces its action and workflow deadlines.
 
 If the connection breaks before an answer, or the terminal is closed, the question stays
 open. Start `review` again: it shows the same question with a new session nonce. Such

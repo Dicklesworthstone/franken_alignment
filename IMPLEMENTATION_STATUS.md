@@ -1,5 +1,18 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · The person can answer every question of a run, and wait for it
+
+**Written, not yet tested.** A question that the gate asked a second time could not be answered. The gate numbers its questions,
+and the second one about request 7 gets the next free number, 8. The person's program refused every question whose number was
+not that of the request. After that, request 8 could not be approved either, because its number was taken. The tests did not
+notice, because they answer without this program (`franken_alignment-control-proof-4i1u.37`,
+[guide](docs/PEER_CHECKED_PUBLICATION_CLI.md#waiting-for-questions), FA-017).
+
+Now the program takes every question at the socket of the request and says when the numbers differ. `review-peer PROFILE 7 8 9
+--wait` stays open for a whole run, rings when the gate has a question, and fetches it when the person presses Enter. Before,
+somebody had to start the program again for every request, and it failed if the judges were still at work. Typing no longer
+counts against the time limit for the connection. The new tests answer with the program's own code.
+
 ## 2026-12-30 · A typing mistake by the person no longer ends the run
 
 **Written, not yet tested.** The person approves by typing a line with 64 random characters. After a mistake in it the program
