@@ -27,6 +27,18 @@ Control in stopped and broken runs counts in full. Without useful work there is 
 The rehearsal cases `whole` and `outage` of `try_control_run.py` ran with the program built from `b574da3e`. The live service
 itself still knows no prices and writes no such record.
 
+## 2026-12-30 · Two build machines can be compared, compiler by compiler
+
+**Written, not yet tested, and no two machines have been compared yet.** A release needs the same compiler on every build
+machine (plan §2.2, FA-055). So far the official check read one version text on one machine. That text stays right when a file
+behind it is replaced or a machine adds a flag of its own. `xtask toolchain-record` now writes down the versions, the SHA-256
+of every compiler file, all settings that can change a build, and what rustc makes of a small program.
+`xtask toolchain-agree` compares such records and names every difference
+([guide](docs/LOCAL_RELEASE.md#do-two-build-machines-have-the-same-compiler)).
+
+It refuses mixed nightlies, a nightly other than the qualified one, two records of one machine, and records with gaps. The
+linker and the system libraries are not compared.
+
 ## 2026-12-30 · The person can answer every question of a run, and wait for it
 
 **Its own tests have not run yet. The complete loop has:** `tools/ask_model/try_whole_loop.py`, with scripted models, the real

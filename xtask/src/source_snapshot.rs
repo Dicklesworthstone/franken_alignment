@@ -991,6 +991,49 @@ pub fn operator_file_digest(root: &Path, relative: &str) -> Result<String, Strin
     ))
 }
 
+/// The digest of bytes that are in no file, from the same operator tool.
+pub fn operator_bytes_digest(bytes: &[u8]) -> Result<String, String> {
+    use std::io::Write as _;
+    use std::process::Stdio;
+    let mut absent = Vec::new();
+    for tool in Tool::candidates_for_host() {
+        let name = tool.rendered();
+        let mut child = match Command::new(&tool.program)
+            .args(&tool.args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+        {
+            Ok(child) => child,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                absent.push(format!("`{name}`: {error}"));
+                continue;
+            }
+            Err(error) => return Err(format!("cannot start `{name}`: {error}")),
+        };
+        // The tool answers only after its input has ended, so neither side can wait for the other.
+        let written = child
+            .stdin
+            .take()
+            .expect("the input was requested above")
+            .write_all(bytes);
+        let output = child
+            .wait_with_output()
+            .map_err(|error| format!("`{name}`: {error}"))?;
+        written.map_err(|error| format!("`{name}` did not read its input: {error}"))?;
+        if !output.status.success() {
+            return Err(format!("`{name}` exited {}", output.status));
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        return match text.trim_end().split_once("  ") {
+            Some((digest, "-")) if is_sha256_hex(digest) => Ok(digest.to_string()),
+            _ => Err(format!("`{name}` answered `{}`", text.trim_end())),
+        };
+    }
+    Err(format!("no SHA-256 tool: {}", absent.join("; ")))
+}
+
 /// Record the comparison of one computed digest against the manifest.
 fn compare(
     manifest: &Manifest,

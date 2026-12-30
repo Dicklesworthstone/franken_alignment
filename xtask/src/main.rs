@@ -41,6 +41,7 @@ mod source_snapshot_tests;
 mod system_map;
 #[cfg(test)]
 mod system_map_tests;
+mod toolchain_agreement;
 mod toolchain_identity;
 mod tracker_readiness;
 mod verify_command;
@@ -448,7 +449,8 @@ fn rust_sources<'a>(
         .collect()
 }
 
-fn check_toolchain(root: &Path) -> Result<(), String> {
+/// The commit and the host of the compiler that was qualified for this gate.
+fn qualified_toolchain(root: &Path) -> Result<(String, String), String> {
     let policy_bytes = fs::read(root.join("registry/dependency_policy.json"))
         .map_err(|error| format!("Cannot read toolchain qualification: {error}"))?;
     let policy = json::parse(&policy_bytes, json::Limits::default())
@@ -464,6 +466,117 @@ fn check_toolchain(root: &Path) -> Result<(), String> {
         .get("host")
         .and_then(json::Json::as_str)
         .ok_or("Missing qualified operator host")?;
+    Ok((expected_commit.to_string(), expected_host.to_string()))
+}
+
+/// What `toolchain_agreement` learns from the machine it runs on. Only the record itself may go to
+/// standard output, so every remark goes to standard error.
+struct ThisMachine<'a> {
+    root: &'a Path,
+}
+
+impl toolchain_agreement::Machine for ThisMachine<'_> {
+    fn output(&self, program: &str, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+        let shown = format!("{program} {}", arguments.join(" "));
+        eprintln!("EXECUTE {shown}");
+        let mut child = Command::new(program)
+            .args(arguments)
+            .current_dir(self.root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .map_err(|error| format!("Cannot execute {shown}: {error}"))?;
+        let written = child
+            .stdin
+            .take()
+            .expect("the input was requested above")
+            .write_all(input);
+        let output = child
+            .wait_with_output()
+            .map_err(|error| format!("Cannot collect {shown}: {error}"))?;
+        if !output.status.success() {
+            return Err(format!("{shown} failed: {}", output.status));
+        }
+        written.map_err(|error| format!("{shown} did not read its input: {error}"))?;
+        Ok(output.stdout)
+    }
+
+    fn read(&self, path: &Path) -> Result<Vec<u8>, String> {
+        const LIMIT: u64 = 4 * 1024 * 1024;
+        let mut bytes = Vec::new();
+        fs::File::open(path)
+            .and_then(|file| file.take(LIMIT + 1).read_to_end(&mut bytes))
+            .map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
+        if bytes.len() as u64 > LIMIT {
+            return Err(format!("{} exceeds {LIMIT} bytes", path.display()));
+        }
+        Ok(bytes)
+    }
+
+    fn file_digest(&self, folder: &Path, relative: &str) -> Result<String, String> {
+        source_snapshot::operator_file_digest(folder, relative)
+    }
+
+    fn digest(&self, bytes: &[u8]) -> Result<String, String> {
+        source_snapshot::operator_bytes_digest(bytes)
+    }
+
+    fn environment(&self) -> Vec<(String, String)> {
+        // A value that is no text is written with its bytes escaped, so it still counts as a difference.
+        let text = |value: std::ffi::OsString| {
+            value
+                .into_string()
+                .unwrap_or_else(|value| format!("{value:?}"))
+        };
+        env::vars_os()
+            .map(|(name, value)| (text(name), text(value)))
+            .collect()
+    }
+}
+
+fn record_toolchain(root: &Path) -> Result<(), String> {
+    let (commit, host) = qualified_toolchain(root)?;
+    let record = toolchain_agreement::record(&ThisMachine { root }, &commit, &host)?;
+    println!("{}", record.render());
+    Ok(())
+}
+
+fn compare_toolchains(root: &Path, logs: &[String]) -> Result<(), String> {
+    use toolchain_agreement::Machine as _;
+    let (commit, host) = qualified_toolchain(root)?;
+    let records = logs
+        .iter()
+        .map(|log| {
+            ThisMachine { root }
+                .read(Path::new(log))
+                .and_then(|bytes| toolchain_agreement::Record::find(&bytes))
+                .map(|record| (log.clone(), record))
+                .map_err(|error| format!("{log}: {error}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    match toolchain_agreement::agree(&records, &commit, &host) {
+        Ok(values) => {
+            println!(
+                "PASS same_toolchain: {} machines agree in all {values} values with rustc {commit} for {host}; says nothing about linkers, system libraries or who made the files",
+                records.len()
+            );
+            Ok(())
+        }
+        Err(problems) => {
+            for problem in &problems {
+                eprintln!("REFUSE toolchain: {problem}");
+            }
+            Err(format!(
+                "The machines do not have the same qualified compiler: {} findings",
+                problems.len()
+            ))
+        }
+    }
+}
+
+fn check_toolchain(root: &Path) -> Result<(), String> {
+    let (expected_commit, expected_host) = qualified_toolchain(root)?;
     println!("EXECUTE rustc -Vv");
     let output = Command::new("rustc")
         .arg("-Vv")
@@ -480,7 +593,7 @@ fn check_toolchain(root: &Path) -> Result<(), String> {
     std::io::stdout()
         .write_all(&output.stdout)
         .map_err(|error| format!("Cannot retain rustc identity output: {error}"))?;
-    toolchain_identity::check_verbose_version(&output.stdout, expected_commit, expected_host)?;
+    toolchain_identity::check_verbose_version(&output.stdout, &expected_commit, &expected_host)?;
     println!(
         "PASS qualified_rustc_identity: {expected_commit} on {expected_host}; compiler-reported identity only"
     );
@@ -975,10 +1088,12 @@ fn execute() -> Result<(), String> {
         [command] if command == "readiness-report" => check_readiness_report(&root),
         [command] if command == "experiments-check" => check_experiments(&root),
         [command] if command == "formal-check" => check_formal(&root),
+        [command] if command == "toolchain-record" => record_toolchain(&root),
+        [command, logs @ ..] if command == "toolchain-agree" => compare_toolchains(&root, logs),
         [command] if command == "release-check" => {
             Err("Release blocked: no qualified production broker, frozen release toolchain, foundation closure, target matrix or signed proof closure exists yet.".into())
         }
-        _ => Err("Usage: cargo xtask check | registry-check | concordance-check | system-map-check | prose-check | experiments-check | formal-check | readiness-report | inventory | release-check | verify rights-journal --context PATH --journal PATH --anchor PATH".into()),
+        _ => Err("Usage: cargo xtask check | registry-check | concordance-check | system-map-check | prose-check | experiments-check | formal-check | readiness-report | inventory | toolchain-record | toolchain-agree LOG LOG... | release-check | verify rights-journal --context PATH --journal PATH --anchor PATH".into()),
     }
 }
 

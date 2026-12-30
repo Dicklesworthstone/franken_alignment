@@ -15,6 +15,12 @@ dollar of useful work. A way that lets nothing useful through gets no number, so
 
 The experiment has only run with scripted models so far. It says nothing yet about a real one.
 
+## 2026-12-30 · Build machines are compared before they are trusted
+
+A program is only as good as the compiler that made it. Two machines can show the same version and still build different code,
+because a file was replaced or somebody set an extra flag. A new command writes down exactly what each machine has, and another
+one names every difference.
+
 ## 2026-12-30 · The judges see the world as it is now
 
 The judges of an AI's request also look at the world around it: what runs, what has changed. So far an operator wrote that

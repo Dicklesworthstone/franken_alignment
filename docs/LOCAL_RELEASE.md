@@ -17,7 +17,37 @@ RCH_REQUIRE_REMOTE=1 rch exec --base HEAD --clean-overlay --no-overlay -- \
   cargo +nightly-2026-09-08 run --locked -p xtask -- check
 ```
 
-The formatting command is an explicit preparation mutation because rustfmt was unavailable when this source was generated; it was applied and committed on 2026-09-06 (18 formatting diffs, no semantic change). Review/commit any formatting changes before freezing the release source. The current driver first checks the initial lockfile inventory, then source hygiene and the qualified compiler identity before source-snapshot, full dependency-admission, registry and concordance validation. The initial inventory presently refuses the additional local `fa-journal` package; it must remain enforced until full admission is implemented and reviewed. See [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) for current source-bound results; the dated receipts above are historical. Concordance logs each bound input and emits `CONCORDANCE_JSON`; missing/dangling references stop the gate. The gate then uses `fmt --check`, `check`, `clippy` and `test`, and never fixes source while claiming it was unchanged. The owned std-only JSON reader is already qualified, so there is no serde wait or SKIP path. DSR must execute the same gate against a frozen, clean source snapshot. The source inventory command alone does not run tests.
+The formatting command is an explicit preparation mutation because rustfmt was unavailable when this source was generated; it was applied and committed on 2026-09-06 (18 formatting diffs, no semantic change). Review/commit any formatting changes before freezing the release source. The current driver first checks the initial lockfile inventory, then source hygiene and the qualified compiler identity before source-snapshot, full dependency-admission, registry and concordance validation. The lockfile must be exactly the approved one, with three local packages and nine from outside. See [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) for current source-bound results; the dated receipts above are historical. Concordance logs each bound input and emits `CONCORDANCE_JSON`; missing/dangling references stop the gate. The gate then uses `fmt --check`, `check`, `clippy` and `test`, and never fixes source while claiming it was unchanged. The owned std-only JSON reader is already qualified, so there is no serde wait or SKIP path. DSR must execute the same gate against a frozen, clean source snapshot. The source inventory command alone does not run tests.
+
+## Do two build machines have the same compiler?
+
+The version text does not tell. A `cargo` that was replaced by a script still prints the right version, and a flag in one
+machine's own Cargo settings changes the code without a trace in this repository. So each machine writes down what it has:
+
+```bash
+# On every build machine, from the frozen commit, with the log kept outside the source folder:
+cargo +nightly-2026-09-08 run --locked -p xtask -- toolchain-record > machine-1.log
+# Then anywhere, with the logs of two or more machines:
+cargo +nightly-2026-09-08 run --locked -p xtask -- toolchain-agree machine-1.log machine-2.log
+```
+
+The record is one line of JSON (`fa.toolchain_identity/1`). It holds the versions of rustc, Cargo, rustfmt and Clippy, the
+SHA-256 of every file of these components and of the standard library, every Cargo setting and environment variable that can
+change what is built, and the SHA-256 of the assembly that rustc makes of one small program. A log of a whole build may be
+given as well, if it holds exactly one record.
+
+`toolchain-agree` names every difference and refuses:
+
+- a compiler other than the one in `registry/dependency_policy.json` (`operator_qualification`), even if all machines have it;
+- parts of different nightlies on one machine;
+- two records of the same machine, because one machine cannot confirm itself;
+- a record that lacks a part, even if every machine lacks it.
+
+It does not look at the linker or the system libraries, and it does not know whether the Rust project made the files. It
+also cannot see a program that stands in front of the toolchain, such as a wrapper named `cargo` earlier in `PATH`. Only
+Linux machines can be compared, since only there does the command know how to tell two machines apart. The record contains a
+SHA-256 made from the machine's number, not the number itself. It can contain values of flags and paths from that machine's
+Cargo settings, so read it before you publish it.
 
 ## Register the local quality gate
 

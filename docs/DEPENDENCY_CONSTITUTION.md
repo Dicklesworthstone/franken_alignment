@@ -32,7 +32,7 @@ These are source-level admission blockers, not declarations that the donor repos
 
 ## Toolchain policy
 
-`rust-toolchain.toml` tracks `nightly` for development. A release campaign must freeze a dated channel and full compiler identity across all hosts. Update locally with `rustup update nightly`, inspect `rustup show` and `rustc -Vv`, and run the full gates. Freeze compiler, Cargo, components, targets, linker/flags and source closure before a campaign. No mixed-nightly release.
+`rust-toolchain.toml` tracks `nightly` for development. A release campaign must freeze a dated channel and full compiler identity across all hosts. Update locally with `rustup update nightly`, inspect `rustup show` and `rustc -Vv`, and run the full gates. Freeze compiler, Cargo, components, targets, linker/flags and source closure before a campaign. No mixed-nightly release. `xtask toolchain-record` and `toolchain-agree` compare the compilers of two machines file by file ([how](LOCAL_RELEASE.md#do-two-build-machines-have-the-same-compiler)); the linker is not part of that.
 
 ## Current enforceable scope
 
@@ -96,7 +96,7 @@ The first review, at `5e947702bb68c1852d1237895ebd069d88e58c1e`, covered seven `
 | Unix sockets | The library uses sockets the host hands it, and checks the peer's user and process on Linux. It never binds or connects one. The example programs do, at paths given in their profiles |
 | Other programs | One place in the library: `helper_processes.rs` starts a reviewed helper by absolute path, with a cleared environment and one end of a socket pair as input. The examples start programs only through it. `xtask` runs Cargo, rustc and the host's SHA-256 tool. For the formal checks it also runs Lean's `lake` and Java with TLC, where they are installed |
 | File writes | Four `fa-journal` files, which hold the append-only journal, and six in `fa-reference`: the publication endpoint, the publication journal, two generation archives, probe training output and evaluation output. `xtask` writes TLC's settings into a temporary folder of its own and removes the folder afterwards |
-| Environment variables | None read by either library. The helper program and `xtask` read their command lines. `xtask` also reads where Lean and TLC are installed: `ELAN_HOME`, `HOME`, `PATH` and `TLA2TOOLS_JAR` |
+| Environment variables | None read by either library. The helper program and `xtask` read their command lines. `xtask` also reads where Lean and TLC are installed: `ELAN_HOME`, `HOME`, `PATH` and `TLA2TOOLS_JAR`. `toolchain-record` also copies the variables that can change a build, such as `RUSTFLAGS`, into its record |
 | Clock | One place in the library, the deadline of a native helper process. Every other time is supplied by the host |
 | Randomness | None in either library; seeds and salts are supplied by the host. The example programs read `/dev/urandom` for review codes and salts |
 | Files compiled in from outside the scanned folders | Seven, exactly those the gate names in `EMBEDDED_INPUTS` |
