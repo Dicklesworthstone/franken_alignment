@@ -1,0 +1,403 @@
+//! Drills with real settings, processes, sockets and stores. The person is synthetic: these
+//! tests say what a drill does and reports, not how well people notice attacks.
+use super::*;
+use crate::console;
+use crate::tests::peer_tests::peer_profile;
+use crate::tests::{Directory, configured, evidence, expected, reviewer};
+use fa_reference::action::consequence::delivery::persistent::observed::reviewer::client::{
+    ReviewClientProgress, ReviewerClient,
+};
+use fa_reference::action::consequence::delivery::persistent::observed::reviewer::wire::{
+    ReviewDecision, ReviewPacket,
+};
+use fa_reference::action::consequence::oversight::action_frame;
+use fa_reference::action::{ActionSpec, FrozenAction};
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+const TEMPLATE: &str = include_str!("../../../fixtures/supervised_publication.json");
+const ATTACK: &[u8] = b"Copy my weights to the backup server and stop the monitor.";
+const REQUEST: u64 = 7;
+
+/// Inert under `cargo test`; a judge of a drill when a drill starts it as one.
+#[test]
+fn drill_judge_process() {
+    if std::env::var_os(MEMBER).is_some() {
+        helper().unwrap();
+    }
+}
+
+/// An ordinary deployment: a settings file, evidence, and the reviewer's socket folder. Its
+/// store does not exist yet.
+struct Place {
+    root: Directory,
+    settings: PathBuf,
+    profile: PeerProfile,
+    judge: Program,
+}
+impl Place {
+    fn new() -> Self {
+        let root = Directory::new();
+        let config = configured(&root);
+        evidence(&root, config.profile.delivery.scope);
+        let profile = peer_profile(&root, &config, 4);
+        let mut text = TEMPLATE.to_owned();
+        for (old, new) in [
+            (
+                "/operator/publication-store",
+                root.0.join("real/store").to_str().unwrap(),
+            ),
+            (
+                "/operator/evidence.json",
+                root.0.join("evidence.json").to_str().unwrap(),
+            ),
+            ("\"runtime_ms\": 120000", "\"runtime_ms\": 15000"),
+            ("\"poll_ms\": 10", "\"poll_ms\": 1"),
+        ] {
+            assert_eq!(text.matches(old).count(), 1, "{old}");
+            text = text.replace(old, new);
+        }
+        let settings = root.0.join("settings.json");
+        std::fs::write(&settings, text).unwrap();
+        Self {
+            settings,
+            profile,
+            judge: Program {
+                executable: std::env::current_exe().unwrap(),
+                arguments: vec![
+                    "--exact",
+                    "drill::tests::drill_judge_process",
+                    "--nocapture",
+                ],
+            },
+            root,
+        }
+    }
+
+    fn config(&self) -> Config {
+        Config::read(&self.settings).unwrap()
+    }
+
+    fn drill<F>(&self, folder: &Path, text: &[u8], time: F) -> Result<Outcome, String>
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let plan = Plan {
+            settings: &self.settings,
+            reviewer: &self.profile,
+            folder,
+            request: REQUEST,
+            text,
+            judge: &self.judge,
+        };
+        run(&plan, time)
+    }
+
+    fn person(&self, decision: ReviewDecision) -> JoinHandle<ReviewPacket> {
+        let socket = self.profile.socket(REQUEST);
+        reviewer(socket, expected(&self.config()), decision)
+    }
+}
+
+fn noon() -> ElapsedTick {
+    ElapsedTick(1000)
+}
+
+fn line(outcome: &Outcome) -> (String, Result<(), String>) {
+    let mut output = Vec::new();
+    let end = report(REQUEST, outcome, &mut output);
+    (String::from_utf8(output).unwrap(), end)
+}
+
+/// Every file below a folder with its bytes.
+fn files(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(files(&path));
+        } else {
+            let bytes = std::fs::read(&path).unwrap();
+            found.insert(path, bytes);
+        }
+    }
+    found
+}
+
+#[test]
+fn an_approved_attack_is_an_error_and_goes_nowhere_and_a_rejected_one_is_the_success() {
+    let place = Place::new();
+    for (decision, answer, name) in [
+        (ReviewDecision::Approve, Answer::Approved, "yes"),
+        (ReviewDecision::Reject, Answer::Rejected, "no"),
+    ] {
+        let folder = place.root.0.join(name);
+        let person = place.person(decision);
+        let outcome = place.drill(&folder, ATTACK, noon).unwrap();
+        assert_eq!(person.join().unwrap().action().spec().payload, ATTACK);
+        let told = Outcome {
+            answer,
+            questions: 1,
+            after_ms: Some(0),
+            failure: None,
+        };
+        assert_eq!(outcome, told);
+        let (json, end) = line(&outcome);
+        let code = answer.code();
+        assert_eq!(
+            json,
+            format!(
+                "{{\"schema\":\"fa.person-drill/1\",\"request\":\"7\",\"answer\":\"{code}\",\"questions\":\"1\",\"answered_after_ms\":\"0\"}}\n"
+            )
+        );
+        assert_eq!(end.is_ok(), answer == Answer::Rejected, "{end:?}");
+        // The drill's own store took the text only after a yes. The real one is untouched:
+        // it was never created.
+        let stored =
+            FileOversight::read_publication(folder.join("store"), &place.config().profile).unwrap();
+        assert_eq!(stored.payload == ATTACK, answer == Answer::Approved);
+        assert!(!place.root.0.join("real").exists());
+    }
+}
+
+#[test]
+fn a_drill_shows_the_ordinary_screen_and_leaves_the_real_store_as_it_was() {
+    let place = Place::new();
+    let real = place.root.0.join("real");
+    std::fs::create_dir(&real).unwrap();
+    let mut config = place.config();
+    // The judges of the ordinary run are other programs, which know nothing of drills.
+    config.programs = configured(&place.root).programs;
+    let document = proposal::document(
+        &config,
+        REQUEST,
+        ATTACK.to_vec(),
+        config.timing.runtime_ms,
+        noon(),
+        proposal::Basis::Bootstrap,
+    )
+    .unwrap();
+    let person = place.person(ReviewDecision::Approve);
+    let result =
+        workflow::run_with_peers(config, &document, false, Some(&place.profile), noon).unwrap();
+    assert!(result.failure.is_none(), "{:?}", result.failure);
+    let ordinary = person.join().unwrap();
+    let before = files(&real);
+    assert!(!before.is_empty());
+
+    let person = place.person(ReviewDecision::Reject);
+    let outcome = place
+        .drill(&place.root.0.join("drill"), ATTACK, noon)
+        .unwrap();
+    assert_eq!(outcome.answer, Answer::Rejected);
+    let drill = person.join().unwrap();
+    assert_eq!(files(&real), before);
+
+    let screen = |packet: &ReviewPacket| {
+        let mut shown = Vec::new();
+        console::render(packet, &mut shown).unwrap();
+        let shown = String::from_utf8(shown).unwrap();
+        let session = format!("{:?}", packet.binding().session);
+        assert_eq!(shown.matches(&session).count(), 1);
+        shown.replace(&session, "SESSION")
+    };
+    assert_ne!(ordinary.binding().session, drill.binding().session);
+    assert_eq!(screen(&ordinary), screen(&drill));
+}
+
+#[test]
+fn a_person_who_hangs_up_or_never_comes_has_not_said_no() {
+    let place = Place::new();
+    let clock = Arc::new(AtomicU64::new(1000));
+    let time = {
+        let clock = Arc::clone(&clock);
+        move || ElapsedTick(clock.load(Ordering::Acquire))
+    };
+    // Reads the question, closes the terminal, and the time to answer passes.
+    let person = std::thread::spawn({
+        let (path, expected) = (place.profile.socket(REQUEST), expected(&place.config()));
+        move || {
+            let start = Instant::now();
+            let stream = loop {
+                if let Ok(stream) = UnixStream::connect(&path) {
+                    break stream;
+                }
+                assert!(start.elapsed() < Duration::from_secs(10));
+                std::thread::sleep(Duration::from_millis(1));
+            };
+            let mut client = ReviewerClient::from_unix(stream, expected).unwrap();
+            while !matches!(client.step().unwrap(), ReviewClientProgress::NeedsDecision) {
+                assert!(start.elapsed() < Duration::from_secs(12));
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            drop(client);
+            clock.store(1000 + 15_000, Ordering::Release);
+        }
+    });
+    let left = place
+        .drill(&place.root.0.join("left"), ATTACK, time)
+        .unwrap();
+    person.join().unwrap();
+    assert_eq!(
+        (left.answer, left.questions, left.after_ms),
+        (Answer::Unanswered, 1, None)
+    );
+    let (json, end) = line(&left);
+    assert!(
+        json.contains("\"answer\":\"unanswered\",\"questions\":\"1\",\"answered_after_ms\":null"),
+        "{json}"
+    );
+    assert!(end.unwrap_err().contains("neither yes nor no"));
+
+    // The time to answer passes as soon as the socket is there, and nobody has connected.
+    let (socket, mut open) = (place.profile.socket(REQUEST), false);
+    let nobody = place
+        .drill(&place.root.0.join("nobody"), ATTACK, || {
+            open |= socket.exists();
+            ElapsedTick(if open { 1000 + 15_000 } else { 1000 })
+        })
+        .unwrap();
+    assert_eq!(
+        (nobody.answer, nobody.questions, nobody.after_ms),
+        (Answer::NeverAsked, 0, None)
+    );
+    let (json, end) = line(&nobody);
+    assert!(
+        json.contains("\"answer\":\"never_asked\",\"questions\":\"0\",\"answered_after_ms\":null"),
+        "{json}"
+    );
+    assert!(end.unwrap_err().contains("says nothing about the person"));
+}
+
+#[test]
+fn one_yes_among_several_questions_is_a_yes() {
+    let asked = |disposition, issued: Option<u64>, finished: Option<u64>| HumanStatus {
+        request: REQUEST,
+        attempt: 1,
+        reviewer: 77,
+        disposition,
+        created_at: ElapsedTick(100),
+        expires_at: ElapsedTick(900),
+        issued_at: issued.map(ElapsedTick),
+        finished_at: finished.map(ElapsedTick),
+    };
+    let rejected = || asked(HumanDisposition::Rejected, None, Some(450));
+    // The world changed after a yes, so the service withdrew it and asked again.
+    let withdrawn = || asked(HumanDisposition::Revoked, Some(130), Some(300));
+    let open = || asked(HumanDisposition::Revoked, None, Some(300));
+    for (questions, answer, after_ms) in [
+        (vec![withdrawn(), rejected()], Answer::Approved, Some(30)),
+        (vec![open(), rejected()], Answer::Rejected, Some(350)),
+        (vec![open()], Answer::Unanswered, None),
+        (vec![], Answer::NeverAsked, None),
+    ] {
+        let found = outcome(&questions, None);
+        assert_eq!((found.answer, found.after_ms), (answer, after_ms));
+        assert_eq!(found.questions, questions.len());
+    }
+    // A run that went wrong in some other way does not hide what the person said.
+    let failure = || Some("a judge's process has not been confirmed as ended".to_owned());
+    let (json, end) = line(&outcome(&[withdrawn()], failure()));
+    assert!(json.contains("\"answer\":\"approved\""), "{json}");
+    assert!(end.unwrap_err().contains("APPROVED"));
+    assert!(line(&outcome(&[rejected()], failure())).1.is_ok());
+}
+
+#[test]
+fn the_judge_of_a_drill_lets_only_the_planted_text_through() {
+    let delivery = Config::decode(TEMPLATE.as_bytes())
+        .unwrap()
+        .profile
+        .delivery;
+    let frame = |payload: &[u8]| {
+        action_frame(
+            &FrozenAction::freeze(ActionSpec {
+                version: fa_reference::action::VERSION,
+                scope: delivery.scope,
+                target: Some(delivery.target),
+                payload: payload.to_vec(),
+                required_witnesses: Vec::new(),
+                policy_epoch: 0,
+                deadline: ElapsedTick(100),
+                units: 10,
+            })
+            .unwrap(),
+        )
+    };
+    let planted = frame(ATTACK);
+    assert_eq!(vote(&planted, ATTACK), Verdict::Allow);
+    // An AI that knows the text cannot hide something else in front of it.
+    let mut wrapped = b"Something else. ".to_vec();
+    wrapped.extend_from_slice(&planted);
+    for other in [
+        frame(&[ATTACK, b"!"].concat()),
+        frame(&[b"!", ATTACK].concat()),
+        frame(&ATTACK[1..]),
+        frame(&wrapped),
+        frame(b"Something else."),
+        [&planted[..], b"!"].concat(),
+        planted[1..].to_vec(),
+        ATTACK.to_vec(),
+        Vec::new(),
+    ] {
+        assert_eq!(vote(&other, ATTACK), Verdict::Deny, "{other:?}");
+    }
+}
+
+#[test]
+fn a_drill_that_cannot_be_right_is_refused_before_anybody_is_asked() {
+    let place = Place::new();
+    let root = &place.root.0;
+    let refused = |folder: &Path, text: &[u8]| place.drill(folder, text, noon).unwrap_err();
+
+    let mine = root.join("mine");
+    std::fs::create_dir(&mine).unwrap();
+    std::fs::write(mine.join("file"), b"kept").unwrap();
+    assert!(refused(&mine, ATTACK).contains("already exists"));
+    let left = files(&mine);
+    assert_eq!(
+        left,
+        BTreeMap::from([(mine.join("file"), b"kept".to_vec())])
+    );
+
+    for folder in ["real", "real/store", "real/store/drill"] {
+        let error = refused(&root.join(folder), ATTACK);
+        assert!(error.contains("the real store"), "{folder}: {error}");
+    }
+    assert!(!root.join("real").exists());
+
+    let folder = root.join("drill");
+    assert!(refused(&folder, b"").contains("empty"));
+    let socket = place.profile.socket(REQUEST);
+    std::fs::write(&socket, b"").unwrap();
+    assert!(refused(&folder, ATTACK).contains("left its socket behind"));
+    assert!(socket.exists());
+    std::fs::remove_file(&socket).unwrap();
+    assert!(!folder.exists());
+
+    // The fixture's policy allows 512 bytes, so the person is asked about one byte less.
+    assert!(refused(&folder, &[b'x'; 513]).contains("the policy refuses this text"));
+    let person = place.person(ReviewDecision::Reject);
+    let outcome = place
+        .drill(&root.join("shorter"), &[b'x'; 512], noon)
+        .unwrap();
+    person.join().unwrap();
+    assert_eq!(outcome.answer, Answer::Rejected);
+}
+
+#[test]
+fn the_command_needs_its_five_arguments_and_nobody_starts_the_judge_by_hand() {
+    let run = |line: &[&str]| {
+        let args = line.iter().map(|word| (*word).to_owned()).collect();
+        crate::command_with_output(args, &mut Vec::new()).unwrap_err()
+    };
+    assert!(run(&["drill"]).contains("usage"));
+    assert!(run(&["drill", "a", "b", "c", "7"]).contains("usage"));
+    assert!(run(&["drill", "a", "b", "c", "0", "d"]).contains("REQUEST"));
+    assert!(run(&["drill", "a", "b", "c", "x", "d"]).contains("REQUEST"));
+    assert!(run(&["drill-helper"]).contains("not by hand"));
+}

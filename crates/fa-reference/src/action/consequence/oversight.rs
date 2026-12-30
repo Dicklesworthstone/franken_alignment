@@ -46,4 +46,5 @@ pub use broker::{
 };
 pub use packet::{
     CommitteeContract, CommitteeInput, HelperContract, MAX_COMMITTEE_BYTES, action_frame,
+    action_payload,
 };

@@ -177,8 +177,8 @@ pub fn action_frame(action: &FrozenAction) -> Vec<u8> {
 }
 
 /// The payload of a frame that [`action_frame`] built. Such a frame ends with
-/// the payload's length and its bytes.
-pub(super) fn action_payload(frame: &[u8]) -> Option<&[u8]> {
+/// the payload's length and its bytes. Anything else has no payload.
+pub fn action_payload(frame: &[u8]) -> Option<&[u8]> {
     // The version, the purpose and the fourteen numbers above.
     const HEAD: usize = ACTION_DOMAIN.len() + size_of::<u32>() + 1 + 14 * size_of::<u64>();
     let (head, payload) = frame.split_at_checked(HEAD)?;

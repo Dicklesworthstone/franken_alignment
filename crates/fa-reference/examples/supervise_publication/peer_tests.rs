@@ -46,7 +46,7 @@ fn profile_json(c: &Config, directory: &std::path::Path, candidates: u32) -> Str
         candidates
     )
 }
-fn peer_profile(root: &Directory, c: &Config, candidates: u32) -> PeerProfile {
+pub(crate) fn peer_profile(root: &Directory, c: &Config, candidates: u32) -> PeerProfile {
     let directory = root.0.join("reviewers");
     fs::DirBuilder::new()
         .mode(0o750)

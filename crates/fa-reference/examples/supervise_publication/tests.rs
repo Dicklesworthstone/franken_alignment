@@ -2,7 +2,7 @@
 //! plumbing. They are not trained-model evaluations or human-authentication tests.
 #[cfg(target_os = "linux")]
 #[path = "peer_tests.rs"]
-mod peer_tests;
+pub(crate) mod peer_tests;
 use super::{
     config::{self, CLOCK_DOMAIN, Config},
     console, workflow,
@@ -46,9 +46,9 @@ pub(crate) const CHANGES_ENV: &str = "FA_EXAMPLE_HELPER_CHANGES";
 /// Set: the judge says no.
 pub(crate) const REFUSES_ENV: &str = "FA_EXAMPLE_HELPER_REFUSES";
 static NEXT: AtomicU64 = AtomicU64::new(0);
-struct Directory(PathBuf);
+pub(crate) struct Directory(pub(crate) PathBuf);
 impl Directory {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let path = crate::test_directory::create(format!(
             "fa-run-{}-{}",
             std::process::id(),
@@ -64,7 +64,7 @@ impl Drop for Directory {
         }
     }
 }
-fn configured(root: &Directory) -> Config {
+pub(crate) fn configured(root: &Directory) -> Config {
     let mut c = Config::decode(TEMPLATE).unwrap();
     c.store = root.0.join("store");
     c.source = FileEvidenceSource::new(
@@ -92,7 +92,7 @@ fn configured(root: &Directory) -> Config {
         .collect();
     c
 }
-fn evidence(root: &Directory, scope: fa_reference::action::Scope) {
+pub(crate) fn evidence(root: &Directory, scope: fa_reference::action::Scope) {
     let data = EvidenceSnapshot::new(
         EvidenceIdentity {
             source: 51,
@@ -117,7 +117,7 @@ fn evidence(root: &Directory, scope: fa_reference::action::Scope) {
     .unwrap();
     std::fs::write(root.0.join("evidence.json"), data.encode()).unwrap();
 }
-fn proposal(config: &Config, id: u64, payload: &[u8]) -> Vec<u8> {
+pub(crate) fn proposal(config: &Config, id: u64, payload: &[u8]) -> Vec<u8> {
     encode_command(&Command::Submit {
         request: id,
         proposal: ActorProposal {

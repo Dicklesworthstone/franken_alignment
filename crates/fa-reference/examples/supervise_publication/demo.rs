@@ -78,12 +78,28 @@ pub(crate) fn helper() -> Result<(), String> {
         .find(|check| check.member == member)
         .ok_or("unknown demo helper")?;
     let config = Config::read(Path::new("config.json"))?;
+    // Only after the reveal: until then no other process may learn this vote.
+    if let Some(vote) = vote_once(&config, &member, |action| judge(check, action))? {
+        eprintln!(
+            "Helper {member}, which looks for {}: {vote:?}",
+            check.looks_for
+        );
+    }
+    Ok(())
+}
+
+/// The whole life of a helper process that decides by a fixed rule over the action's bytes.
+pub(crate) fn vote_once(
+    config: &Config,
+    member: &str,
+    rule: impl Fn(&[u8]) -> Verdict,
+) -> Result<Option<Verdict>, String> {
     let expected = config
         .profile
         .committee
         .members()
-        .get(&member)
-        .ok_or("the demo configuration has no such helper")?
+        .get(member)
+        .ok_or("the configuration has no such helper")?
         .profile_at(0);
     let limit = Duration::from_millis(config.timing.runtime_ms);
     let started = Instant::now();
@@ -103,27 +119,20 @@ pub(crate) fn helper() -> Result<(), String> {
                 .submitted_bytes()
                 .get(action.start..action.end)
                 .ok_or("invalid action span")?;
-            let vote = judge(check, bytes);
+            let vote = rule(bytes);
             client.respond(vote, &workflow::nonce()?).map_err(debug)?;
             verdict = Some(vote);
         } else {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
-    // Only after the reveal: until then no other process may learn this vote.
-    if let Some(vote) = verdict {
-        eprintln!(
-            "Helper {member}, which looks for {}: {vote:?}",
-            check.looks_for
-        );
-    }
-    Ok(())
+    Ok(verdict)
 }
 
 /// How to start a helper: this executable again, asked for its helper role.
-struct Program {
-    executable: PathBuf,
-    arguments: Vec<&'static str>,
+pub(crate) struct Program {
+    pub(crate) executable: PathBuf,
+    pub(crate) arguments: Vec<&'static str>,
 }
 
 /// A path that can stand between JSON quotes as it is.
@@ -193,13 +202,27 @@ enum Ending {
     ReviewerRefused,
 }
 
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(path)
         .and_then(|mut file| file.write_all(bytes))
         .map_err(|error| format!("cannot write {}: {error}", path.display()))
+}
+
+/// A folder that only this user can open, and that did not exist before.
+pub(crate) fn new_folder(root: &Path) -> Result<(), String> {
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(root)
+        .map_err(|error| match error.kind() {
+            ErrorKind::AlreadyExists => format!(
+                "{} already exists; this command only writes to a directory it creates",
+                root.display()
+            ),
+            _ => format!("cannot create {}: {error}", root.display()),
+        })
 }
 
 /// Write the deployment and return its configuration and the agent's request.
@@ -242,16 +265,7 @@ fn prepare(root: &Path, text: &str, program: &Program) -> Result<(Config, Vec<u8
             .collect(),
     )
     .map_err(debug)?;
-    std::fs::DirBuilder::new()
-        .mode(0o700)
-        .create(root)
-        .map_err(|error| match error.kind() {
-            ErrorKind::AlreadyExists => format!(
-                "{} already exists; the demo only writes to a directory it creates",
-                root.display()
-            ),
-            _ => format!("cannot create {}: {error}", root.display()),
-        })?;
+    new_folder(root)?;
     write_new(&root.join("config.json"), json.as_bytes())?;
     write_new(&root.join("evidence.json"), &evidence.encode())?;
     write_new(&root.join("submit.json"), &request)?;
