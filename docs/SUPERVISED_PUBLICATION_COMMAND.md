@@ -40,7 +40,7 @@ must fit inside it.
 ## Operator configuration
 
 The complete schema example is `fixtures/supervised_publication.json`. All fields
-are required, unknown and duplicate keys refuse, and native constructors validate
+except `source.max_silence_ms` are required, unknown and duplicate keys refuse, and native constructors validate
 the complete original policy, congress, helper contracts, human profile and source
 configuration before the command creates a store or starts a program. Policies
 support the original target/payload/unit predicates, exact/absent/range reads,

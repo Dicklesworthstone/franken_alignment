@@ -356,7 +356,7 @@ Every response carries its epistemic status, its address and generation, the con
 
 | Approach | Pre-execution Gate | Activation Access | Cache Soundness | Multi-Observer Protocol | Authority Formalism | Dependency Profile |
 |---|---|---|---|---|---|---|
-| **`franken_alignment`** | **Strict, one-shot permits; conserved rights** | **Decision-sensitive compression & linear probe bounds** | **Epistemic MVCC with negative range witnesses** | **Salted commit–reveal congresses** | **Topological authority graphs & min-cuts** | **Safe Rust 2024, closed universe, zero external crates** |
+| **`franken_alignment`** | **Strict, one-shot permits; conserved rights** | **Decision-sensitive compression & linear probe bounds** | **Epistemic MVCC with negative range witnesses** | **Salted commit–reveal congresses** | **Topological authority graphs & min-cuts** | **Safe Rust 2024, closed universe; nine approved packages, all for SHA-256** |
 | **Prompt Guardrails** (e.g. Llama Guard) | Advisory text filter; easily bypassed by jailbreaks | None (black-box text only) | None (stateless) | Single prompt call | None (heuristic prompt scoring) | Heavy Python stack, PyTorch, HuggingFace |
 | **SDK-Level Gateways** (e.g. NeMo) | Client-side middleware; cooperative only | None | In-memory key-value cache | Single rule engine | Hard-coded regex / rail files | Python / external microservices |
 | **Multi-Agent Debate** | Unstructured conversational output | None | Coarse conversation history | Group-chat turn taking (vulnerable to herding) | Natural language consensus | Uncontrolled API endpoints |
@@ -405,7 +405,50 @@ fa-reference = { git = "https://github.com/Dicklesworthstone/franken_alignment" 
 
 ## Configuration
 
-Deployments configure capability ceilings, observation budgets, and helper congress parameters via TOML policies:
+### What the programs read today
+
+One JSON file describes a whole deployment: which helpers judge, how their votes count, what the
+person must confirm and how old the evidence may be. The quickest way to a working one is the
+demo. It writes a complete `config.json` into the directory you name:
+
+```bash
+cargo run --locked -p fa-reference --example supervise_publication -- demo /tmp/fa-demo "Hello."
+```
+
+These parts of it are the ones to think about first:
+
+```json
+"congress": {
+  "generation": 1,
+  "per_member_cap": 5,
+  "per_cohort_cap": 5,
+  "continue_minimum": 8,
+  "continue_hold_maximum": 0,
+  "narrow_at": 8,
+  "suspend_at": 10,
+  "minimum_members": 2,
+  "minimum_cohorts": 2
+},
+"human": { "reviewer_id": 77, "max_validity_ms": 60000, "max_requests": 16 }
+```
+
+| Setting | What it decides |
+|---|---|
+| `per_member_cap`, `per_cohort_cap` | The most that one helper, or one family of helpers, can count for |
+| `continue_minimum` | How much weight must say yes. Here two helpers weigh 5 each, so both must agree |
+| `continue_hold_maximum` | How much weight may say no while the action still goes ahead. Here none |
+| `narrow_at`, `suspend_at` | From how much weight against it the AI loses rights, or is stopped |
+| `human.max_validity_ms` | How long your own yes counts, from the moment you were first asked |
+| `source.max_age_ms`, `source.max_silence_ms` | How old a look at the world may be, and how long the program that watches it may be silent |
+
+Every field except `max_silence_ms` is required, and an unknown one is refused.
+[The guide](docs/SUPERVISED_PUBLICATION_COMMAND.md#operator-configuration) explains the rest, and
+[`supervised_publication.json`](crates/fa-reference/fixtures/supervised_publication.json) is a full example.
+
+### The settings of the finished system
+
+No program reads this file yet. It shows what the finished system lets you set: capability
+ceilings, observation budgets and the helper congress, in one TOML policy:
 
 ```toml
 # fa-policy.toml
