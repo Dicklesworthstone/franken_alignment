@@ -47,6 +47,8 @@ pub enum Verb {
     EvaluatorAssess,
     Findings,
     ReviewerDrift,
+    ActorLeakage,
+    ExportLearning,
     PolicyReplay,
     Promote,
     Rotate,
@@ -57,7 +59,7 @@ pub enum Verb {
 }
 
 impl Verb {
-    pub const ALL: [Self; 45] = [
+    pub const ALL: [Self; 47] = [
         Self::Get,
         Self::Related,
         Self::Capabilities,
@@ -96,6 +98,8 @@ impl Verb {
         Self::EvaluatorAssess,
         Self::Findings,
         Self::ReviewerDrift,
+        Self::ActorLeakage,
+        Self::ExportLearning,
         Self::PolicyReplay,
         Self::Promote,
         Self::Rotate,
@@ -145,6 +149,8 @@ impl Verb {
             Self::EvaluatorAssess => "evaluator-assess",
             Self::Findings => "findings",
             Self::ReviewerDrift => "reviewer-drift",
+            Self::ActorLeakage => "actor-leakage",
+            Self::ExportLearning => "export-learning",
             Self::PolicyReplay => "policy-replay",
             Self::Promote => "promote",
             Self::Rotate => "rotate",
@@ -174,7 +180,9 @@ impl Verb {
             | Self::Ledger
             | Self::EvaluatorCase
             | Self::Findings
-            | Self::ReviewerDrift => VerbClass::Read,
+            | Self::ReviewerDrift
+            | Self::ActorLeakage
+            | Self::ExportLearning => VerbClass::Read,
             Self::Precheck
             | Self::Branch
             | Self::Intervene

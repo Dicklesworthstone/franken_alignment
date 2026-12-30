@@ -2388,7 +2388,7 @@
     "crates/fa-reference/src/tower/request/tests.rs": "29c01f24c990c612172042676a656d8b0775cd50f1faa8cf9612061bd045040a",
     "crates/fa-reference/src/tower/request/topology_control.rs": "ae9d9ecdc220bb881b96350c06163e248ff99bf5e26e10603fa3c59074e7eff0",
     "crates/fa-reference/src/tower/router.rs": "61134153376a76d6aa4fc0e13e49086fa6854f65071a1bb3ac6d96c7fceaf1de",
-    "crates/fa-reference/src/tower/vocabulary.rs": "f6c85c97c5e63a0ed815f0255080d041201070984f535b9167b85025f860daa6",
+    "crates/fa-reference/src/tower/vocabulary.rs": "2f37b0843b97dc9d396cec5bb6bb5a7e5e687be1054ed66920f065fa7a16743e",
     "crates/fa-reference/src/tower/wire.rs": "667444b5c2296542c2149a0ed152b82227a36356cbfb3abfc7bbc4505f12833c",
     "crates/fa-reference/src/tower/wire/publication.rs": "a2e8ef6f727a0f37ff3ad8b0037f671336998befb909950e72a16a59b6fe915f",
     "crates/fa-reference/src/tower/wire/publication/abandonment.rs": "67104c7ce7b194fdcedb6800aa9364d88978092e20ca350fc659563dc7b9fa82",
