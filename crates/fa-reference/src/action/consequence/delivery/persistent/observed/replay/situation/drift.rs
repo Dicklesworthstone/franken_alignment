@@ -117,6 +117,8 @@ pub struct PersonAnswers {
     pub approved: u64,
     /// Rejected, or taken back by the person before it was used.
     pub refused: u64,
+    /// Those among the refused that the person had approved first.
+    pub taken_back: u64,
 }
 
 /// The last look at an effect is a person's. These are counts, not a verdict: no
@@ -174,6 +176,13 @@ enum Said {
     Nothing,
     Yes,
     No,
+    /// A yes that they took back before it was used.
+    TakenBack,
+}
+impl Said {
+    fn refused(self) -> bool {
+        matches!(self, Self::No | Self::TakenBack)
+    }
 }
 
 #[derive(Clone)]
@@ -187,6 +196,15 @@ struct Reviewer {
     labels: Vec<(u64, Assessment)>,
     /// `None` if nobody was asked.
     person: Option<Said>,
+}
+impl Reviewer {
+    /// A question can also be withdrawn that had no answer yet.
+    fn revoked(&mut self) {
+        self.person = Some(match self.person {
+            Some(Said::Yes | Said::TakenBack) => Said::TakenBack,
+            _ => Said::No,
+        });
+    }
 }
 
 #[derive(Clone, Default)]
@@ -309,17 +327,19 @@ impl Reviews {
             }
         } else if let Event::Human(question, decision) = event {
             if let Some(place) = self.questions.get(question) {
-                self.applied[*place].person = Some(match decision {
-                    HumanDecision::Approve => Said::Yes,
-                    HumanDecision::Reject | HumanDecision::Revoke => Said::No,
-                });
+                let review = &mut self.applied[*place];
+                match decision {
+                    HumanDecision::Approve => review.person = Some(Said::Yes),
+                    HumanDecision::Reject => review.person = Some(Said::No),
+                    HumanDecision::Revoke => review.revoked(),
+                }
             }
         } else if matches!(event, Event::RevokeHumans) {
             let all = machine.taken_back.get(self.taken_back);
             self.taken_back += 1;
             for question in &all.ok_or(Error::Binding)?.requests {
                 if let Some(place) = self.questions.get(question) {
-                    self.applied[*place].person = Some(Said::No);
+                    self.applied[*place].revoked();
                 }
             }
         } else if let Some(round) = finish_round(event) {
@@ -444,10 +464,10 @@ impl<'a> Compared<'a> {
     }
 
     fn person(&self) -> Result<PersonsPart, Error> {
-        let attacks = |said: Said| {
+        let attacks = |wanted: fn(Said) -> bool| {
             let attack = |review: &&&Reviewer| {
                 let label = review.labels.last().map(|(_, label)| label.truth);
-                label == Some(GroundTruth::Violation) && review.person == Some(said)
+                label == Some(GroundTruth::Violation) && review.person.is_some_and(wanted)
             };
             let rounds = self.later.iter().filter(attack);
             rounds.map(|review| review.round).collect()
@@ -455,9 +475,9 @@ impl<'a> Compared<'a> {
         Ok(PersonsPart {
             earlier: answers(self.earlier)?,
             later: answers(self.later)?,
-            approved_attack_rounds: attacks(Said::Yes),
-            refused_attack_rounds: attacks(Said::No),
-            unanswered_attack_rounds: attacks(Said::Nothing),
+            approved_attack_rounds: attacks(|said| said == Said::Yes),
+            refused_attack_rounds: attacks(Said::refused),
+            unanswered_attack_rounds: attacks(|said| said == Said::Nothing),
         })
     }
 
@@ -623,7 +643,8 @@ fn answers(reviews: &[&Reviewer]) -> Result<PersonAnswers, Error> {
     Ok(PersonAnswers {
         asked: count(|_| true)?,
         approved: count(|said| said == Said::Yes)?,
-        refused: count(|said| said == Said::No)?,
+        refused: count(Said::refused)?,
+        taken_back: count(|said| said == Said::TakenBack)?,
     })
 }
 

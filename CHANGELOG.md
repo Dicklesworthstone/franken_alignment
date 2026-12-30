@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · A second pair of eyes on finished work
+
+Two independent readers checked 22 finished tasks against what had been promised, and found something missing in nine. The
+most important: if the source of evidence went quiet while the judges were voting, the AI lost its request. Now the judges wait
+and look again. The report on the reviewers also shows when a person said yes and then took it back.
+
 ## 2026-12-30 · The history no longer says everything three times
 
 Before the AI's action goes out, the gate writes down what every judge saw. It wrote the same text down again when the vote

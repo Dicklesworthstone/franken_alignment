@@ -35,7 +35,9 @@ gets its turn.
 If the evidence is older than `max_silence_ms`, nothing is judged, asked or sent. The service
 says so, writes nothing into its history, and waits. A stop still works. When the observer is
 heard again, the judges look, even if the evidence is the same as before: votes and approvals
-from before the silence are lost. A request whose time runs out meanwhile is cancelled.
+from before the silence are lost. A judge's "no" from before it still counts. A request whose
+time runs out meanwhile is cancelled. So is one that had already reserved its units, which
+happens in the last moment before sending: it gets them back, and the AI can ask again.
 
 This is about a request that the service has already taken in. A new one is not taken in
 during the silence. The AI hears `unavailable`, without a reason, and can ask again.

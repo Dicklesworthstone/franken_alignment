@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · Nine finished tasks had gaps, and two of the gaps were in the program
+
+Two independent readers held 22 tasks that counted as finished against their acceptance conditions, at the fully checked
+revision `48e318b0`. Eleven were shown completely. Nine had gaps although every test was green, and for two (`.36`, `.37`) the
+readers could not tell. This entry covers those eleven (`control-proof-4i1u.13`, `.25`, `.29`, `.30`, `.31`, `.34` to `.37`, `u0ir`, `theater-detector-iew.5`).
+
+Two were gaps in what the program does:
+
+- An evidence writer that fell silent while the judges were voting cost the AI its request. The service now waits and lets the
+  judges look again, as it already did when the silence began earlier. A "no" from before the silence still counts. A request
+  that had already reserved its units is still cancelled; it gets them back, and the AI can ask again.
+- The report on the reviewers counted an approval that the person took back like a plain "no". It now has a number of its own,
+  `taken_back`, beside `refused`.
+
+The report of a fleet stop also keeps its first form, `fa.live-fleet-stop-result/1`, as long as no AI was left out. The other
+gaps were cases that nobody had tested, or that the guides did not say. In `docs/RELATED_WORK.md` the rows
+that lacked it now name the table or section of each number, the founding idea, and what the paper does not show. One
+number was corrected: resampling on SHADE-Arena reaches
+80% safety at no cost in usefulness, and the 89% stands so only in the abstract.
+
+- Clippy with `-D warnings` passed remotely on the library, the example and the two changed integration tests (log `gap-lint`).
+- **The new tests have been submitted and have not run yet.** The tasks stay open until they have.
+
 ## 2026-12-30 · Each judge's input is stored once for each action
 
 The history of a run stored the complete input of every judge three times for each action that went out: when the review
@@ -13,7 +36,8 @@ isn't the recorded one is refused as stale, and one without a record as incomple
 
 - Histories written before open and mean the same. A program from before this change refuses the new form.
 - Clippy with `-D warnings` passed remotely on the library, the cost test and the example (log `named-lint`).
-- **The tests have been submitted and have not run yet**, and neither has the measurement after the change.
+- The whole library suite passed remotely with this change: 3,241 tests, none failed (log `short-lib`).
+- **The cost test and the measurement after the change have been submitted and have not run yet.**
 
 Tests: `publication/completion_tests/naming.rs` (old and new form give the same machine; a vote and an effect are refused on
 another revision), `replay/tests/cursor.rs`, and `tests/file_oversight_costs.rs`, whose limit is the same for every action size.

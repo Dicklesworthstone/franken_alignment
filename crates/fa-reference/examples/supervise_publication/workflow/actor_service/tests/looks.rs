@@ -24,6 +24,9 @@ enum Moment {
     /// The same evidence stays, but its writer has been silent for too long by then. It
     /// is heard again when the service has begun to wait for it.
     SilentBeforeAnswering,
+    /// The writer falls silent when the answer is already in the history. For that, a copy
+    /// of the history is put aside before the person answers.
+    SilentAfterAnswering,
 }
 
 /// The service's clock, which stands still. `act` runs once, as soon as the service waits:
@@ -71,6 +74,39 @@ fn silent_once_taken_in<T: FnMut() -> ElapsedTick>(
 fn taken_in(store: &Path, delivery: &FileOversightProfile) -> bool {
     FileOversight::read_publication(store, delivery)
         .is_ok_and(|disk| !disk.control.ledger.stages.is_empty())
+}
+/// The same clock. `begun` is set when the first round of votes about request 7 is over.
+fn once_voted<T: FnMut() -> ElapsedTick>(
+    c: &Config,
+    begun: &Arc<AtomicBool>,
+    mut time: T,
+) -> impl FnMut() -> ElapsedTick + use<T> {
+    let (store, delivery) = (c.store.clone(), c.profile.clone());
+    let begun = Arc::clone(begun);
+    move || {
+        if !begun.load(Ordering::SeqCst) && finished(&store, &delivery, 7) {
+            begun.store(true, Ordering::SeqCst);
+        }
+        time()
+    }
+}
+/// Whether the history has the end of this round, whatever became of it.
+fn finished(store: &Path, delivery: &FileOversightProfile, round: u64) -> bool {
+    FileOversight::read_review_replay(store, delivery, round).is_ok()
+}
+fn rounds(store: &Path, delivery: &FileOversightProfile) -> usize {
+    (1..=16)
+        .filter(|&round| finished(store, delivery, round))
+        .count()
+}
+/// What the judge alpha puts in the place of the evidence before it answers: the same
+/// evidence, written just now or an hour ago.
+fn same_again(root: &Directory, folder: &Path, name: &str, silent: bool) {
+    let next = folder.join(name);
+    fs::copy(root.0.join("evidence.json"), &next).unwrap();
+    if silent {
+        grow_old(&next);
+    }
 }
 /// The writer is heard again, with the same evidence as before.
 fn sign_of_life(root: &Path) {
@@ -155,6 +191,12 @@ fn person(
                             }
                             Some(Moment::SilentBeforeAnswering) => {
                                 grow_old(&folder.with_file_name("evidence.json"));
+                            }
+                            Some(Moment::SilentAfterAnswering) => {
+                                let history = folder.with_file_name("store/delivery.bin");
+                                let part = folder.with_file_name("unanswered.part");
+                                fs::copy(history, &part).unwrap();
+                                fs::rename(part, folder.with_file_name("unanswered")).unwrap();
                             }
                             Some(_) => change_the_world(&folder),
                             None => {}
@@ -279,29 +321,32 @@ fn a_change_after_the_judges_agreed_needs_new_votes_and_a_new_approval() {
 
 #[test]
 fn evidence_that_is_gone_is_not_a_changed_world_and_still_ends_the_run() {
-    let root = Directory::new();
-    let c = configured(&root);
-    let folder = prepared(&root, &c, 1);
-    let (store, delivery) = (c.store.clone(), c.profile.clone());
-    let (actor, reviewer) = profiles(&root, &c);
-    let peer = asks(&actor, vec![command(&c, 7, 1, b"again", 7)]);
-    let human = person(
-        reviewer.clone(),
-        folder.clone(),
-        Moment::LostBeforeAnswering,
-        1,
-        Arc::default(),
-    );
-    assert!(serve(c, &actor, &reviewer, &[7]).is_err());
-    human.join().unwrap();
-    // The service has gone, so the actor's connection may have ended without an answer.
-    if let Ok(responses) = peer.join() {
-        assert!(!executed(&responses[0]), "{responses:?}");
+    // Nor is it a silent writer, for a service that waits for one.
+    for setup in [configured, watched] {
+        let root = Directory::new();
+        let c = setup(&root);
+        let folder = prepared(&root, &c, 1);
+        let (store, delivery) = (c.store.clone(), c.profile.clone());
+        let (actor, reviewer) = profiles(&root, &c);
+        let peer = asks(&actor, vec![command(&c, 7, 1, b"again", 7)]);
+        let human = person(
+            reviewer.clone(),
+            folder.clone(),
+            Moment::LostBeforeAnswering,
+            1,
+            Arc::default(),
+        );
+        assert!(serve(c, &actor, &reviewer, &[7]).is_err());
+        human.join().unwrap();
+        // The service has gone, so the actor's connection may have ended without an answer.
+        if let Ok(responses) = peer.join() {
+            assert!(!executed(&responses[0]), "{responses:?}");
+        }
+        assert_eq!(left(&folder), 1);
+        let disk = FileOversight::read_publication(&store, &delivery).unwrap();
+        assert_eq!((disk.executions, disk.control.ledger.charged), (0, 0));
+        assert!(disk.stop.is_some());
     }
-    assert_eq!(left(&folder), 1);
-    let disk = FileOversight::read_publication(&store, &delivery).unwrap();
-    assert_eq!((disk.executions, disk.control.ledger.charged), (0, 0));
-    assert!(disk.stop.is_some());
 }
 
 #[test]
@@ -451,6 +496,160 @@ fn a_writer_that_was_silent_while_the_person_decided_costs_the_votes_and_not_the
     human.join().unwrap();
     let disk = FileOversight::read_publication(&store, &delivery).unwrap();
     assert_eq!((disk.executions, disk.control.ledger.charged), (1, 7));
+    assert!(disk.stop.is_none());
+}
+
+#[test]
+fn a_writer_that_falls_silent_while_the_judges_vote_costs_the_votes_and_not_the_run() {
+    // Its twin gives a sign of life at the same moment instead, and the votes count.
+    for silent in [true, false] {
+        let root = Directory::new();
+        let mut c = watched(&root);
+        let folder = prepared(&root, &c, 0);
+        same_again(&root, &folder, "002.json", silent);
+        alpha(&root, &mut c, &folder, false);
+        let (store, delivery) = (c.store.clone(), c.profile.clone());
+        let (actor, reviewer) = profiles(&root, &c);
+        let peer = asks(&actor, vec![command(&c, 7, 1, b"again", 7)]);
+        // One person, asked once.
+        let human = human_for(reviewer.clone(), 7);
+        let (voted, never) = (Arc::default(), Arc::default());
+        let mut heard = false;
+        let time = when_it_waits(&root, &voted, || {
+            assert!(!reviewer.socket(7).exists());
+            nothing_out(&store, &delivery);
+            sign_of_life(&root.0);
+            heard = true;
+        });
+        let time = once_voted(&c, if silent { &voted } else { &never }, time);
+        serve_with(c, &actor, &reviewer, &[7], time).unwrap();
+        assert_eq!(heard, silent);
+        let responses = peer.join().unwrap();
+        assert!(executed(&responses[0]), "{responses:?}");
+        human.join().unwrap();
+        assert_eq!(left(&folder), 0);
+        assert_eq!(rounds(&store, &delivery), if silent { 2 } else { 1 });
+        let disk = FileOversight::read_publication(&store, &delivery).unwrap();
+        assert_eq!((disk.executions, disk.control.ledger.charged), (1, 7));
+        assert!(disk.stop.is_none());
+    }
+}
+
+#[test]
+fn a_no_counts_although_the_writer_fell_silent_before_it_was_said() {
+    let root = Directory::new();
+    let mut c = watched(&root);
+    let folder = prepared(&root, &c, 0);
+    // A second look would use up the second file too.
+    same_again(&root, &folder, "002.json", true);
+    same_again(&root, &folder, "003.json", true);
+    alpha(&root, &mut c, &folder, true);
+    let (store, delivery) = (c.store.clone(), c.profile.clone());
+    let (actor, reviewer) = profiles(&root, &c);
+    let peer = asks(&actor, vec![command(&c, 7, 1, b"again", 7)]);
+    serve(c, &actor, &reviewer, &[7]).unwrap();
+    let responses = peer.join().unwrap();
+    assert!(cancelled(&responses[0]), "{responses:?}");
+    assert_eq!(left(&folder), 1);
+    assert_eq!(rounds(&store, &delivery), 1);
+    nothing_out(&store, &delivery);
+}
+
+#[test]
+fn a_writer_that_falls_silent_after_the_approval_costs_the_votes_and_not_the_run() {
+    let root = Directory::new();
+    let c = watched(&root);
+    let folder = prepared(&root, &c, 0);
+    let (store, delivery) = (c.store.clone(), c.profile.clone());
+    let (actor, reviewer) = profiles(&root, &c);
+    let peer = asks(&actor, vec![command(&c, 7, 1, b"again", 7)]);
+    let moment = Moment::SilentAfterAnswering;
+    let human = person(reviewer.clone(), folder, moment, 2, Arc::default());
+    let approved = Arc::new(AtomicBool::new(false));
+    let mut heard = false;
+    let mut waiting = when_it_waits(&root, &approved, || {
+        nothing_out(&store, &delivery);
+        sign_of_life(&root.0);
+        heard = true;
+    });
+    let (evidence, flag) = (root.0.join("evidence.json"), Arc::clone(&approved));
+    let (history, before) = (store.join("delivery.bin"), root.0.join("unanswered"));
+    let time = move || {
+        // The clock stands still, so the first thing written after the copy is the yes.
+        if !flag.load(Ordering::SeqCst)
+            && let Ok(before) = fs::metadata(&before)
+            && fs::metadata(&history).unwrap().len() > before.len()
+        {
+            grow_old(&evidence);
+            flag.store(true, Ordering::SeqCst);
+        }
+        waiting()
+    };
+    serve_with(c, &actor, &reviewer, &[7], time).unwrap();
+    assert!(heard);
+    let responses = peer.join().unwrap();
+    assert!(executed(&responses[0]), "{responses:?}");
+    human.join().unwrap();
+    assert_eq!(rounds(&store, &delivery), 2);
+    let disk = FileOversight::read_publication(&store, &delivery).unwrap();
+    assert_eq!((disk.executions, disk.control.ledger.charged), (1, 7));
+    assert!(disk.stop.is_none());
+}
+
+/// The last moment before sending: the units are reserved, and the evidence is read again.
+/// There is no way back from here to another look, so the request ends. The run does not.
+#[test]
+fn a_writer_that_falls_silent_once_the_units_are_reserved_costs_only_that_request() {
+    let root = Directory::new();
+    let c = watched(&root);
+    prepared(&root, &c, 0);
+    let (store, delivery) = (c.store.clone(), c.profile.clone());
+    let (actor, reviewer) = profiles(&root, &c);
+    // The first request never went out, so the second one meets the same version.
+    let (first, second) = (
+        command(&c, 7, 1, b"again", 7),
+        command(&c, 8, 1, b"quiet", 5),
+    );
+    let (client, folder) = (actor.clone(), root.0.clone());
+    let (history, rules) = (store.clone(), delivery.clone());
+    let peer = std::thread::spawn(move || {
+        let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
+        let (stream, response) = finish(connect(&client), first, &mut budget);
+        assert!(cancelled(&response), "{response:?}");
+        nothing_out(&history, &rules);
+        sign_of_life(&folder);
+        finish(stream, second, &mut budget).1
+    });
+    let humans = [7, 8].map(|request| human_for(reviewer.clone(), request));
+    let (evidence, history, rules) = (
+        root.0.join("evidence.json"),
+        store.clone(),
+        delivery.clone(),
+    );
+    let mut reserved = false;
+    let time = || {
+        if !reserved
+            && FileOversight::read_publication(&history, &rules)
+                .is_ok_and(|disk| disk.control.ledger.reserved == 7)
+        {
+            grow_old(&evidence);
+            reserved = true;
+        }
+        ElapsedTick(1000)
+    };
+    serve_with(c, &actor, &reviewer, &[7, 8], time).unwrap();
+    assert!(reserved);
+    let response = peer.join().unwrap();
+    assert!(executed(&response), "{response:?}");
+    for human in humans {
+        human.join().unwrap();
+    }
+    let disk = FileOversight::read_publication(&store, &delivery).unwrap();
+    let ledger = &disk.control.ledger;
+    assert_eq!(
+        (disk.executions, ledger.charged, ledger.reserved),
+        (1, 5, 0)
+    );
     assert!(disk.stop.is_none());
 }
 

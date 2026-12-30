@@ -92,6 +92,45 @@ fn actual_command_stops_locked_live_domains_and_preserves_real_effect_accounting
     }
 }
 
+fn form(json: &Json) -> &str {
+    json.get("schema_version").unwrap().as_str().unwrap()
+}
+
+/// Written out from the first form of the report, before members could be left out.
+#[test]
+fn with_only_good_profiles_the_report_keeps_its_first_form() {
+    let f = Fixture::new(&[
+        (Behavior::Normal, Seed::Reserved),
+        (Behavior::Normal, Seed::Published),
+    ]);
+    let mut out = Vec::new();
+    f.command(&mut out).unwrap();
+    let json = parsed(&out);
+    let mut members = Vec::new();
+    for (index, server) in f.servers.borrow().iter().enumerate() {
+        let host = server.driver.supervisor().host().unwrap();
+        let native = host.inspect().stop.unwrap();
+        let id = index + 1;
+        // Only the number of steps depends on the course of the exchange.
+        let steps = records(&json)[index].get("steps").unwrap().as_u64();
+        members.push(format!(
+            "{{\"id\":\"{id}\",\"operation\":\"{}\",\"scope\":{{\"tenant\":\"1\",\"principal\":\"2\",\"run\":\"{id}\",\"branch\":\"4\",\"authority\":\"{}\"}},\"reviewer_id\":\"77\",\"clock_domain\":\"{}\",\"connection_attempted\":true,\"deadline_reached\":false,\"steps\":{},\"status\":\"stopped_drained\",\"reason\":\"none\",\"request_may_have_been_sent\":true,\"acknowledged\":true,\"drained\":true,\"control_sequence\":\"{}\",\"revocation_floor\":\"{}\",\"dispatcher_epoch\":\"{}\"}}",
+            server.operation,
+            100 + id,
+            crate::config::CLOCK_DOMAIN,
+            steps.unwrap(),
+            native.control_sequence(),
+            native.revocation_floor(),
+            native.dispatcher_epoch(),
+        ));
+    }
+    let expected = format!(
+        "{{\"schema_version\":\"fa.live-fleet-stop-result/1\",\"acknowledged\":true,\"drained\":true,\"deadline_reached\":false,\"members\":[{}]}}\n",
+        members.join(",")
+    );
+    assert_eq!(String::from_utf8(out).unwrap(), expected);
+}
+
 #[test]
 fn connected_silent_or_malformed_member_cannot_starve_a_later_live_domain() {
     for behavior in [Behavior::Silent, Behavior::Malformed] {
@@ -411,6 +450,7 @@ fn one_broken_profile_costs_only_its_own_member_and_nobody_else_keeps_running() 
             let error = f.command(&mut out).unwrap_err();
             assert!(error.contains(&format!("member {id} (")), "{error}");
             let json = parsed(&out);
+            assert_eq!(form(&json), "fa.live-fleet-stop-result/2");
             assert_eq!(json.get("acknowledged").unwrap().as_bool(), Some(false));
             assert_eq!(json.get("drained").unwrap().as_bool(), Some(false));
             assert_eq!(records(&json).len(), 3);

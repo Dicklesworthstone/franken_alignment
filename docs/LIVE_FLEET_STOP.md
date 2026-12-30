@@ -127,7 +127,9 @@ connection. Keep them on a disk of the operator's machine.
 
 ## Read every member's result
 
-The command emits one `fa.live-fleet-stop-result/2` JSON object containing every
+The command emits one JSON object, `fa.live-fleet-stop-result/1`, or `/2` if at least one
+member was left out because of its profile. Without such a member nothing about the first
+form has changed. The object contains every
 member of the fleet file in the order of their IDs, even when later members could not be reached. It
 includes aggregate `acknowledged` and `drained` flags, plus
 `deadline_reached` for the overall deadline.

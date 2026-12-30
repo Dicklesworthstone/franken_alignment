@@ -207,6 +207,7 @@ fn the_report_names_the_attacks_that_the_person_approved() {
         assert!(words(person, "unanswered_attack_rounds").is_empty());
         let later = person.get("later").unwrap();
         assert_eq!(text(later, "asked"), "1");
+        assert_eq!(text(later, "taken_back"), "0");
         assert_eq!(text(later, "approved"), if approve { "1" } else { "0" });
         assert_eq!(text(later, "refused"), if approve { "0" } else { "1" });
         assert_eq!(text(person.get("earlier").unwrap(), "asked"), "0");

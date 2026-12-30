@@ -375,9 +375,12 @@ where
 
 #[cfg(target_os = "linux")]
 fn write_report(report: &Report, out: &mut impl Write) -> std::io::Result<()> {
+    // Only a member that was left out needs the second form, with an audience that is
+    // `null`. Every other report stays readable for a program that knows the first one.
+    let form = if report.left_out.is_empty() { 1 } else { 2 };
     write!(
         out,
-        "{{\"schema_version\":\"fa.live-fleet-stop-result/2\",\"acknowledged\":{},\"drained\":{},\"deadline_reached\":{},\"members\":[",
+        "{{\"schema_version\":\"fa.live-fleet-stop-result/{form}\",\"acknowledged\":{},\"drained\":{},\"deadline_reached\":{},\"members\":[",
         report.acknowledged(),
         report.drained(),
         report.expired

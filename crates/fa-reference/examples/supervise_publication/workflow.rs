@@ -650,11 +650,14 @@ where
                     return Ok(());
                 }
                 // They would have let it through, but the world is no longer the one they
-                // judged. A "no" has been applied by now and never gets here.
-                FileDriverEvent::ReviewRejected {
-                    error: fa_reference::Error::Stale,
-                    ..
-                } if no_longer_holds(config, judged) => continue 'look,
+                // judged, or nobody has seen it for too long. A "no" needs no evidence. It
+                // has been applied by now and never gets here.
+                FileDriverEvent::ReviewRejected { error, .. }
+                    if (error == fa_reference::Error::Stale && no_longer_holds(config, judged))
+                        || (error == fa_reference::Error::Incomplete && fell_silent(config)) =>
+                {
+                    continue 'look;
+                }
                 FileDriverEvent::ReviewApplied { .. }
                 | FileDriverEvent::ReviewRejected { .. }
                 | FileDriverEvent::Stopped { .. } => {

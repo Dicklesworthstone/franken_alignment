@@ -225,6 +225,65 @@ impl Write for Screen {
     }
 }
 
+/// A yes counts only for a limited time after the gate has shown its question. So nobody
+/// fetches it for a person who may not even be there.
+#[test]
+fn a_question_is_not_fetched_before_the_person_presses_enter() {
+    let root = Directory::new();
+    let c = configured(&root);
+    let (_, mut reviewer) = profiles(&root, &c);
+    // This gate listens and says nothing, so the conversation ends after this time.
+    reviewer.runtime_ms = 50;
+    let gate = bound(&reviewer, 7);
+    gate.set_nonblocking(true).unwrap();
+    let (mut keyboard, input) = UnixStream::pair().unwrap();
+    let screen = Screen::default();
+    let mut output = screen.clone();
+    let started = Instant::now();
+    let mut waited = 0;
+    let enough = || {
+        assert!(started.elapsed() < Duration::from_secs(10));
+        waited += screen.count("Press Enter to read it.");
+        if waited <= 50 {
+            let nobody = gate.accept().unwrap_err();
+            assert_eq!(nobody.kind(), io::ErrorKind::WouldBlock);
+        }
+        if waited == 50 {
+            keyboard.write_all(b"\n").unwrap();
+        }
+        screen.count("timed out") == 1
+    };
+    let about = BTreeSet::from([7]);
+    attend(&reviewer, &about, &now, &lines(input), &mut output, enough).unwrap();
+    assert!(gate.accept().is_ok());
+}
+
+#[test]
+fn a_gate_that_is_another_process_than_expected_ends_the_wait() {
+    let root = Directory::new();
+    let c = configured(&root);
+    let own = credentials().pid();
+    for (gate, expected) in [(own, true), (own + 1, false)] {
+        let mut reviewer = person_of(&root, &c, gate);
+        reviewer.runtime_ms = 50;
+        let listening = bound(&reviewer, 7);
+        let mut screen = Screen::default();
+        let about = BTreeSet::from([7]);
+        let enter = lines(Cursor::new(b"\n"));
+        let ended = attend(&reviewer, &about, &now, &enter, &mut screen, || false);
+        assert_eq!(screen.count("Press Enter to read it."), 1);
+        // The right one is talked to, and has no question here.
+        assert_eq!(screen.count("timed out"), usize::from(expected));
+        if expected {
+            assert_eq!(ended, Ok(()));
+        } else {
+            assert!(ended.unwrap_err().contains("Credentials"));
+        }
+        drop(listening);
+        fs::remove_file(reviewer.socket(7)).unwrap();
+    }
+}
+
 #[test]
 fn it_ends_with_the_input_and_refuses_a_folder_that_others_can_write_to() {
     let root = Directory::new();

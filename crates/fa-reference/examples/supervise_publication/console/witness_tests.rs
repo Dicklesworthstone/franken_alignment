@@ -30,8 +30,27 @@ fn packet_after(
     again: bool,
     votes: [Verdict; 2],
 ) -> ReviewPacket {
+    let again = if again { Again::Asked } else { Again::No };
+    packet_until(ElapsedTick(31), witnessed, earlier, again, votes)
+}
+#[derive(PartialEq)]
+enum Again {
+    No,
+    Asked,
+    /// The judges let the first attempt pass, and a person rejected it (question 1000).
+    AfterRejection,
+}
+/// The same, with a yes that counts until `expires`.
+fn packet_until(
+    expires: ElapsedTick,
+    witnessed: bool,
+    earlier: &[(&[u8], [Verdict; 2])],
+    again: Again,
+    votes: [Verdict; 2],
+) -> ReviewPacket {
     let root = fixture::Directory::new();
     let mut profile = fixture::profile();
+    profile.human.max_validity_ticks = expires.0;
     let nodes = if witnessed {
         vec![
             Predicate::ExactValue {
@@ -53,13 +72,14 @@ fn packet_after(
     profile.delivery.congress.continue_minimum = 5;
     profile.delivery.congress.continue_hold_maximum = 5;
     let clock_domain = profile.delivery.clock_domain;
-    let (mut host, _) = FileOversight::create(root.store(), profile).unwrap();
+    let (mut host, person) = FileOversight::create(root.store(), profile).unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
     let mut snapshot = fixture::snapshot();
     snapshot.values.insert(7, UNTRUSTED.to_vec());
     snapshot.values.insert(9, Vec::new());
     let propose = |host: &mut FileOversight, attempt: u64| {
-        let spec = fixture::spec(host, b"publication");
+        let mut spec = fixture::spec(host, b"publication");
+        spec.deadline = spec.deadline.max(expires);
         host.propose(host.revision(), attempt, spec, snapshot.clone())
             .unwrap()
     };
@@ -69,14 +89,23 @@ fn packet_after(
         let inputs = fixture::inputs(&action, evidence);
         voted(&mut host, attempt, round, &inputs, &snapshot, *votes);
     }
-    if again {
+    if again == Again::AfterRejection {
+        let inputs = fixture::inputs(&action, b"native review evidence");
+        voted(&mut host, attempt, 200, &inputs, &snapshot, votes);
+        let question = host
+            .request_human_approval(host.revision(), 1000, attempt, &inputs, expires)
+            .unwrap();
+        let revision = host.revision();
+        person.reject(&mut host, revision, &question).unwrap();
+    }
+    if again != Again::No {
         attempt = 2;
         action = propose(&mut host, attempt);
     }
     let inputs = fixture::inputs(&action, b"native review evidence");
-    voted(&mut host, attempt, 101, &inputs, &snapshot, votes);
+    voted(&mut host, attempt, 201, &inputs, &snapshot, votes);
     let request = host
-        .request_human_approval(host.revision(), 1001, attempt, &inputs, ElapsedTick(31))
+        .request_human_approval(host.revision(), 1001, attempt, &inputs, expires)
         .unwrap();
     let before = host.inspect();
     let packet = ReviewPacket::capture(
@@ -273,6 +302,70 @@ fn the_screen_says_that_the_ai_was_stopped_when_it_asked_for_the_same_as_another
         + "    beta: abstained or gave no vote\n"
         + "Binding: ";
     assert!(text.contains(&expected), "{text}");
+}
+
+/// A judge that sees the same evidence and still said no is the strongest thing on this
+/// screen, so it is not lost behind a judge that only gave no vote.
+#[test]
+fn the_screen_says_who_said_no_to_the_same_evidence_and_that_the_list_is_not_whole() {
+    let same = b"native review evidence".as_slice();
+    let (first, last) = (
+        (same, [Verdict::Deny, Verdict::Abstain]),
+        (same, [Verdict::Abstain, Verdict::Hold]),
+    );
+    for earlier in [16, 17] {
+        let mut reviews = vec![first; earlier - 1];
+        reviews.push(last);
+        let packet = packet_after(true, &reviews, false, [Verdict::Allow; 2]);
+        let mut output = Vec::new();
+        render(&packet, &mut output).unwrap();
+        let text = std::str::from_utf8(&output).unwrap();
+        assert!(text.contains(&format!("this same action pass: {earlier}\n")));
+        let left_out = text.contains("\n  Only the latest 16 follow.\n");
+        assert_eq!(left_out, earlier == 17, "{text}");
+        assert_eq!(text.matches("\n  Round ").count(), 16);
+        assert_eq!(text.contains("\n  Round 90, "), earlier == 16);
+        let newest = format!(
+            "\n  Round {}, the same evidence as now: held\n    beta: hold\n    alpha: abstained or gave no vote\n",
+            89 + earlier
+        );
+        assert!(text.contains(&newest), "{text}");
+    }
+}
+
+#[test]
+fn the_screen_says_that_a_person_has_rejected_the_same_action_before() {
+    let line = "\nREJECTED BEFORE: a person rejected this same action, request 1000\n";
+    for (again, rejected) in [(Again::AfterRejection, true), (Again::Asked, false)] {
+        let packet = packet_until(ElapsedTick(31), true, &[], again, [Verdict::Allow; 2]);
+        let mut output = Vec::new();
+        render(&packet, &mut output).unwrap();
+        let text = std::str::from_utf8(&output).unwrap();
+        assert_eq!(text.contains(line), rejected, "{text}");
+        assert_eq!(text.contains("Stopped before: nothing reported"), !rejected);
+    }
+}
+
+#[test]
+fn the_screen_says_for_how_long_a_yes_counts_and_that_a_no_counts_later_too() {
+    let packet = packet_until(
+        ElapsedTick(90_000),
+        true,
+        &[],
+        Again::No,
+        [Verdict::Allow; 2],
+    );
+    for (now, seconds) in [(1, 89), (60_000, 30), (89_001, 0), (90_001, 0)] {
+        let mut output = Vec::new();
+        let mut nobody = || Ok(None);
+        let answer = ask(&packet, 1001, ElapsedTick(now), &mut nobody, &mut output);
+        assert!(answer.is_err());
+        let text = String::from_utf8(output).unwrap();
+        let line = format!(
+            "\nAn approval counts for another {seconds} seconds. A rejection also counts later.\n"
+        );
+        assert!(text.contains(&line), "{now}: {text}");
+    }
 }
 
 struct LimitedOutput {

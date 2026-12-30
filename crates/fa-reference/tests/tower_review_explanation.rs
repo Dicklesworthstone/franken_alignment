@@ -11,6 +11,7 @@ mod support;
 mod wire;
 
 use fa_reference::Error;
+use fa_reference::action::consequence::congress::MemberPolicy;
 use fa_reference::action::consequence::delivery::EndpointOutcome;
 use fa_reference::action::consequence::delivery::persistent::Reconciliation;
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversight;

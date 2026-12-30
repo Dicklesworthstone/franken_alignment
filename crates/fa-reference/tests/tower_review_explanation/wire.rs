@@ -117,6 +117,85 @@ pub(super) fn projection(response: &PublicationResponse) {
     }
 }
 
+/// Bob and Bert are one family with a cap of 1, so each has half of it, which rounds to
+/// 0. The rounded weight of the noes says nothing; the number that decided says 1.
+#[test]
+fn the_explanation_shows_the_number_that_decided_and_not_the_rounded_one() {
+    for (bob, at_most, consequence) in [
+        (Verdict::Hold, "1", Consequence::HoldEffect),
+        (Verdict::Allow, "0", Consequence::Continue),
+    ] {
+        let root = Directory::new();
+        let names = ["alice", "bert", "bob"];
+        let mut rules = profile();
+        rules.committee = oversight::committee_of(&names);
+        let congress = &mut rules.delivery.congress;
+        congress.members = names
+            .iter()
+            .map(|name| {
+                let family = if *name == "alice" { "one" } else { "two" };
+                let member = MemberPolicy {
+                    cohort: family.to_owned(),
+                    weight: 5,
+                };
+                ((*name).to_owned(), member)
+            })
+            .collect();
+        congress.caps.per_cohort = 1;
+        congress.continue_minimum = 1;
+        congress.minimum_members = 1;
+        congress.minimum_cohorts = 1;
+        let contracts = rules.committee.clone();
+        let (mut host, _reviewer) = FileOversight::create(root.store(), rules).unwrap();
+        host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+        let wish = support::proposal(&oversight::spec(&host, PRIVATE_PAYLOAD));
+        let (actor, mut supervisor) = host.into_actor_gateway();
+        observe(&mut supervisor);
+        actor.submit(REQUEST, &wish).unwrap();
+        {
+            let mut host = supervisor.host_mut().unwrap();
+            let id = support::attempt(&host, REQUEST);
+            let action = host.request_action(REQUEST).unwrap().clone();
+            let inputs = oversight::inputs_for(&contracts, &action, b"PRIVATE-SOURCE-BYTES");
+            let revision = host.revision();
+            let input_revision = host.input_revision(id).unwrap();
+            host.record_inputs(revision, id, input_revision, inputs.clone())
+                .unwrap();
+            let (revision, window) = (host.revision(), oversight::window(&host));
+            host.begin_review(revision, id, ROUND, oversight::ROOT, window, snapshot())
+                .unwrap();
+            let verdict = |name: &str| if name == "bob" { bob } else { Verdict::Allow };
+            for name in names {
+                oversight::commit(&mut host, ROUND, name, verdict(name));
+            }
+            let revision = host.revision();
+            host.open_reveals(revision, ROUND).unwrap();
+            for name in names {
+                let revision = host.revision();
+                let salt = oversight::salt(name);
+                host.reveal_review(revision, ROUND, name, verdict(name), salt)
+                    .unwrap();
+            }
+            let revision = host.revision();
+            host.finish_review(revision, ROUND, Some(&inputs), snapshot())
+                .unwrap()
+                .unwrap();
+        }
+        let (port, _grant) = supervisor.review_explanation_port(1).unwrap();
+        let mut facade = tower(actor);
+        facade.set_review_explanation(Some(port)).unwrap();
+        let response = explain(&mut facade, REQUEST, ROUND);
+        assert_eq!(known(&response).decision().consequence, consequence);
+        let wire = document(&response);
+        let congress = field(
+            &wire,
+            &["result", "value", "knowledge", "value", "congress"],
+        );
+        assert_eq!(field(congress, &["hold_weight"]).as_str(), Some("0"));
+        assert_eq!(field(congress, &["hold_at_most"]).as_str(), Some(at_most));
+    }
+}
+
 #[test]
 fn sealed_known_unknown_withheld_and_exhausted_results_cannot_be_rebound() {
     let root = Directory::new();

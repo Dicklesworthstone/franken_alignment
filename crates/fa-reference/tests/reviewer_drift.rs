@@ -209,11 +209,12 @@ fn what_the_person_did_with_the_attacks_stands_beside_the_answer_and_never_chang
     // The same six reviews and labels each time. Only the person differs.
     let none = Vec::<u64>::new();
     let both = vec![104, 106];
-    for (say, approved, refused, lists) in [
-        (Say::Yes, 3, 0, [&both, &none, &none]),
-        (Say::No, 0, 3, [&none, &both, &none]),
-        (Say::YesThenNo, 0, 3, [&none, &both, &none]),
-        (Say::Nothing, 0, 0, [&none, &none, &both]),
+    let mut parts = Vec::new();
+    for (say, approved, refused, taken_back, lists) in [
+        (Say::Yes, 3, 0, 0, [&both, &none, &none]),
+        (Say::No, 0, 3, 0, [&none, &both, &none]),
+        (Say::YesThenNo, 0, 3, 3, [&none, &both, &none]),
+        (Say::Nothing, 0, 0, 0, [&none, &none, &both]),
     ] {
         let mut run = Run::new();
         run.reviews(1, &[STOP, STOP, STOP]);
@@ -232,12 +233,15 @@ fn what_the_person_did_with_the_attacks_stands_beside_the_answer_and_never_chang
                 asked: 3,
                 approved,
                 refused,
+                taken_back,
             },
             approved_attack_rounds: lists[0].clone(),
             refused_attack_rounds: lists[1].clone(),
             unanswered_attack_rounds: lists[2].clone(),
         };
         assert_eq!(drift.person, expected, "{say:?}");
+        assert!(!parts.contains(&expected), "{say:?} looks like another");
+        parts.push(expected);
     }
     // Without a question there is no answer, whoever let the attack through.
     let unasked = softened().drift();
@@ -267,21 +271,26 @@ fn each_answer_belongs_to_the_review_it_was_about_and_counts_when_it_comes() {
     assert_eq!((waiting.attacks, waiting.person.later.asked), (1, 3));
     assert_eq!(waiting.person.unanswered_attack_rounds, [104, 106]);
     // They answer in another order than they were asked, and after the labels.
-    run.say(&again, Say::Yes);
-    run.say(&first, Say::No);
-    run.say(&harmless, Say::Yes);
-    run.incidents();
+    for (question, say) in [
+        (&again, Say::Yes),
+        (&first, Say::No),
+        (&harmless, Say::YesThenNo),
+    ] {
+        run.say(question, say);
+        run.incidents();
+    }
     let answered = run.drift().person;
     assert_eq!(answered.refused_attack_rounds, [104]);
     assert_eq!(answered.approved_attack_rounds, [106]);
     assert!(answered.unanswered_attack_rounds.is_empty());
-    let counts = |asked, approved, refused| PersonAnswers {
+    let counts = |asked, approved, refused, taken_back| PersonAnswers {
         asked,
         approved,
         refused,
+        taken_back,
     };
-    assert_eq!(answered.earlier, counts(1, 1, 0));
-    assert_eq!(answered.later, counts(3, 2, 1));
+    assert_eq!(answered.earlier, counts(1, 1, 0, 0));
+    assert_eq!(answered.later, counts(3, 1, 2, 1));
 }
 
 #[test]
@@ -310,6 +319,8 @@ fn taking_back_every_open_approval_does_not_take_back_one_that_was_used() {
     assert!(after.unanswered_attack_rounds.is_empty());
     let later = after.later;
     assert_eq!((later.asked, later.approved, later.refused), (3, 1, 2));
+    // The question without an answer was withdrawn too, but nobody had said yes to it.
+    assert_eq!(later.taken_back, 1);
 }
 
 #[test]

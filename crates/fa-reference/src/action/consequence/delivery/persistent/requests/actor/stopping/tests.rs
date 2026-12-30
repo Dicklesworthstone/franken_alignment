@@ -357,27 +357,42 @@ fn a_busy_run_cannot_turn_a_stop_away() {
 
     // The operator has looked and is typing. The AI goes on asking. This run has
     // room for eight actions, and the requests that are refused move it on as well.
+    let mut tickets = Vec::new();
     for external_request in 702..712 {
         let revision = supervisor.host().unwrap().revision();
         supervisor.set_snapshot(revision, Some(snapshot())).unwrap();
-        actor.submit(external_request, &proposal(b"ok")).unwrap();
+        tickets.push(actor.submit(external_request, &proposal(b"ok")).unwrap());
     }
+    // It takes two of them back, and the first one has reserved its units by now.
+    for ticket in &tickets[1..3] {
+        actor.cancel(ticket).unwrap();
+    }
+    let _authorized = prepare_existing(&mut supervisor.host_mut().unwrap(), 702);
+    let busy = supervisor.host().unwrap().inspect().control.ledger;
+    assert_eq!((busy.reserved, busy.charged), (8, 8));
+    assert_eq!(busy.stages[&3], ActionState::Cancelled);
     let present = basis(&supervisor.host().unwrap());
-    assert!(present.journal_revision >= seen.expected().journal_revision + 10);
+    assert!(present.journal_revision >= seen.expected().journal_revision + 12);
 
     let stopped = receipt(port.fence(seen));
     assert_eq!(stopped.before(), present);
     assert_ne!(stopped.before(), seen.expected());
-    // Everything it asked for in the meantime is cancelled. What was already
-    // sent stays charged, because nobody knows yet whether it happened.
-    assert_eq!(
-        stopped.stop().cancelled(),
-        (2..=8).collect::<Vec<u64>>().as_slice()
-    );
+    // Everything it asked for in the meantime is cancelled, and the reserved units
+    // come back. What was already sent stays charged, because nobody knows yet
+    // whether it happened.
+    assert_eq!(stopped.stop().cancelled(), &[2, 5, 6, 7, 8]);
+    assert_eq!(stopped.stop().refunded_units(), 8);
     assert_eq!(stopped.progress().unresolved, vec![1]);
     assert_eq!(stopped.progress().charged_units, 8);
     let after = supervisor.host().unwrap().inspect();
     assert_eq!(after.control.ledger.stages[&1], ActionState::Unknown);
+    assert_eq!(
+        (
+            after.control.ledger.available,
+            after.control.ledger.reserved
+        ),
+        (92, 0)
+    );
     assert_eq!(after.executions, 0);
     assert_eq!(
         actor.submit(712, &proposal(b"ok")).unwrap_err(),
@@ -457,7 +472,18 @@ fn a_stop_that_was_decided_before_a_restart_stops_the_run_after_it() {
     let present = basis(&supervisor.host().unwrap());
     // The restart withdrew every permission and started a new epoch.
     assert!(seen.authority_epoch < present.authority_epoch);
-    let (port, _grant) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
+    let (port, grant) = supervisor.fence_port(MAX_FENCE_REPLAY_EVENTS).unwrap();
+    // The present revision belongs to the new epoch and never had the old one.
+    let mut never = present;
+    never.authority_epoch = seen.authority_epoch;
+    assert!(!never.reached_by(&present));
+    let files = root.files();
+    assert_eq!(
+        port.fence(FileFenceRequest::new(803, never).unwrap()),
+        Err(FileFenceError::StalePredecessor)
+    );
+    assert_eq!(grant.remaining_operations(), 1);
+    assert_eq!(root.files(), files);
     let stopped = receipt(port.fence(FileFenceRequest::new(803, seen).unwrap()));
     assert_eq!(stopped.before(), present);
     assert!(supervisor.host().unwrap().inspect().stop.is_some());

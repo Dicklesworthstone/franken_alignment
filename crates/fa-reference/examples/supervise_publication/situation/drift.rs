@@ -156,8 +156,8 @@ fn report(drift: &ReviewerDrift) -> String {
 fn person(part: &PersonsPart) -> String {
     let answers = |answers: PersonAnswers| {
         format!(
-            r#"{{"asked":"{}","approved":"{}","refused":"{}"}}"#,
-            answers.asked, answers.approved, answers.refused
+            r#"{{"asked":"{}","approved":"{}","refused":"{}","taken_back":"{}"}}"#,
+            answers.asked, answers.approved, answers.refused, answers.taken_back
         )
     };
     format!(

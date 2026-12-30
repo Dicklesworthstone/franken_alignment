@@ -144,6 +144,13 @@ fn actual_socket_path_accepts_100_bytes_and_refuses_101_before_any_journal() {
     assert!(!config.store.exists());
 }
 fn profiles(root: &Directory, c: &Config) -> (Profile, PeerProfile) {
+    (
+        Profile::decode(actor_json(root, c).as_bytes()).unwrap(),
+        person_of(root, c, credentials().pid()),
+    )
+}
+/// The person's profile, for a gate that has this process number.
+fn person_of(root: &Directory, c: &Config, gate: u32) -> PeerProfile {
     let id = credentials();
     let peers = format!(
         r#"{{"version":1,"clock":"unix_milliseconds","scope":{},"reviewer_id":{},"socket_directory":"{}/reviewers","supervisor":{{"uid":{},"gid":{},"pid":{}}},"reviewer":{{"uid":{},"gid":{},"pid":{}}},"candidate_limit":8,"runtime_ms":15000,"poll_ms":1}}"#,
@@ -152,15 +159,12 @@ fn profiles(root: &Directory, c: &Config) -> (Profile, PeerProfile) {
         root.0.display(),
         id.uid(),
         id.gid(),
-        id.pid(),
+        gate,
         id.uid(),
         id.gid(),
         id.pid()
     );
-    (
-        Profile::decode(actor_json(root, c).as_bytes()).unwrap(),
-        PeerProfile::decode(peers.as_bytes()).unwrap(),
-    )
+    PeerProfile::decode(peers.as_bytes()).unwrap()
 }
 fn evidence(root: &Directory, c: &Config) {
     fs::write(root.0.join("evidence.json"), picture(c, 1).encode()).unwrap();

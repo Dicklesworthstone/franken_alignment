@@ -690,6 +690,87 @@ fn held_wait_preserves_independent_stop_and_original_deadline_without_a_successo
     }
 }
 
+/// The judges have stopped the first request, and the operator is late with another round
+/// or never asks for one. That costs this request, and the next one gets its turn.
+#[test]
+fn a_held_request_whose_time_is_over_does_not_cost_the_next_one_its_turn() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    for ending in [Ending::RequestOver, Ending::TooLateForAnotherRound] {
+        let root = Directory::new();
+        let mut config = held_config(&root);
+        config.timing.runtime_ms = 60_000;
+        evidence(&root, &config);
+        let (mut actor, reviewer) = profiles(&root, &config);
+        actor.runtime_ms = 60_000;
+        let settings = settings(&root, &config, 1);
+        let scope = config.profile.delivery.scope;
+        let first = proposal_document(&config, 7)
+            .replace("\"deadline\":\"100000\"", "\"deadline\":\"12000\"");
+        let first_poll = get_document(&config);
+        // The first one never went out, so this one meets the same version.
+        let second = super::series::document(&config, 8, 1, "7365636f6e64");
+        let second_poll = poll(&config, 8);
+        let (store, bootstrap) = (config.store.clone(), config.profile.clone());
+        let marker = root.0.join("helpers-restored");
+        let child_log = root.0.join("held-helper-runs");
+        let (actor_peer, operator_peer) = (actor.clone(), settings.clone());
+        let human_profile = reviewer.clone();
+        let clock = Arc::new(AtomicU64::new(1000));
+        let peer_clock = Arc::clone(&clock);
+        let peer = std::thread::spawn(move || {
+            let mut actor = connect(&actor_peer);
+            let mut operator = connect_operator(&operator_peer);
+            raw_exchange(&mut actor, &first);
+            let plan = held_plan(&mut operator, scope, 7, 8);
+            // A round takes 10000.
+            if ending == Ending::RequestOver {
+                peer_clock.store(12_000, Ordering::SeqCst);
+            } else {
+                peer_clock.store(11_500, Ordering::SeqCst);
+                let command = action(scope, &plan) + "\n";
+                operator.write_all(command.as_bytes()).unwrap();
+            }
+            assert!(!executed(&finish(&mut actor, &first, &first_poll)));
+            // From here on the judges agree.
+            fs::write(&marker, b"helper availability restored").unwrap();
+            let human = human_for(human_profile, 8);
+            assert!(executed(&finish(&mut actor, &second, &second_poll)));
+            human.join().unwrap();
+        });
+        let result = service::serve_tower(
+            config,
+            &actor,
+            &reviewer,
+            None,
+            Options {
+                requests: &[7, 8],
+                open: false,
+                credibility: None,
+            },
+            GENERATION,
+            Some(&settings),
+            || ElapsedTick(clock.load(Ordering::SeqCst)),
+        );
+        peer.join().unwrap();
+        assert!(result.is_ok(), "{ending:?}: {result:?}");
+        let after = FileOversight::read_publication(&store, &bootstrap).unwrap();
+        let ledger = &after.control.ledger;
+        assert_eq!(after.payload, b"second", "{ending:?}");
+        assert_eq!(
+            (after.executions, ledger.charged, ledger.reserved),
+            (1, 7, 0)
+        );
+        assert_eq!(
+            ledger.stages.values().copied().collect::<Vec<_>>(),
+            [ActionState::Cancelled, ActionState::Confirmed]
+        );
+        assert!(after.stop.is_none());
+        // One round for each of them.
+        assert_eq!(runs(&child_log).into_values().collect::<Vec<_>>(), [2, 2]);
+    }
+}
+
 /// Real judge programs behind the shipped `ask`, and a store that needs a report
 /// before the next review of a request that was stopped.
 fn reporting(root: &Directory, alpha: &str) -> Config {

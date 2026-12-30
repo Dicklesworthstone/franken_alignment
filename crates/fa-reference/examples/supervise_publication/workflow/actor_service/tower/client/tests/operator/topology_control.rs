@@ -434,6 +434,70 @@ fn client_retains_original_topology_stages_refusals_and_exact_action_selection()
     }
 }
 
+/// A silent scan is one reading, one entry in the history and one step of the epoch. An
+/// answer that says anything else is refused, also when all its numbers agree.
+#[test]
+fn a_silent_scan_has_exactly_one_effect_and_an_answer_with_another_is_refused() {
+    fn put(reply: &mut Json, name: &str, value: u64) {
+        let inner = ["result", "value", "knowledge"];
+        let mut places = vec![vec!["basis", name], vec!["value", "after", name]];
+        if name == "authority_epoch" {
+            places.push(vec!["value", "refresh", "withdrawal", "revocation_floor"]);
+        } else {
+            places.push(vec!["value", "refresh", name]);
+        }
+        for place in places {
+            set(reply, &[&inner[..], &place[..]].concat(), count(value));
+        }
+    }
+    for action in [
+        FileTopologyAction::Refresh,
+        FileTopologyAction::Rebind { selection: 9 },
+    ] {
+        let request = request(action);
+        let rebound = matches!(action, FileTopologyAction::Rebind { .. });
+        let honest = constructed_receipt(&request, "completed", Some("silent"), rebound);
+        let accepted = |reply: &Json| validate_response(encode(reply).as_bytes(), &request).is_ok();
+        let own = u64::from(rebound);
+        // `put` with the right numbers changes nothing, so the refusals below are about
+        // the numbers.
+        let mut same = honest.clone();
+        put(&mut same, "journal_revision", 31 + own);
+        put(&mut same, "authority_epoch", 4 + own);
+        put(&mut same, "source_checks", 3);
+        assert_eq!(encode(&same), encode(&honest));
+        assert!(accepted(&honest));
+        for (name, wrong) in [
+            ("journal_revision", [30 + own, 32 + own]),
+            ("authority_epoch", [3 + own, 5 + own]),
+            ("source_checks", [2, 4]),
+        ] {
+            for wrong in wrong {
+                let mut reply = honest.clone();
+                put(&mut reply, name, wrong);
+                if name == "source_checks" {
+                    put(
+                        &mut reply,
+                        "source_read_bytes",
+                        wrong * TOPOLOGY_REFRESH_READ_BYTES,
+                    );
+                }
+                assert!(!accepted(&reply), "{action:?} {name} {wrong}");
+            }
+        }
+        let refresh = ["result", "value", "knowledge", "value", "refresh"];
+        for (name, wrong) in [
+            ("withdrawal", Json::Null),
+            ("check", text("verified")),
+            ("check", text("bypass")),
+        ] {
+            let mut reply = honest.clone();
+            set(&mut reply, &[&refresh[..], &[name][..]].concat(), wrong);
+            assert!(!accepted(&reply), "{action:?} {name}");
+        }
+    }
+}
+
 #[test]
 fn client_rejects_topology_authority_claims_phase_forgery_and_incoherent_native_accounting() {
     let request = request(FileTopologyAction::Rebind { selection: 9 });

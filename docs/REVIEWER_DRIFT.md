@@ -101,8 +101,8 @@ reading it, and then this last check is worth nothing. `person` shows what they 
 
 ```json
 "person": {
-  "earlier": { "asked": "7", "approved": "7", "refused": "0" },
-  "later": { "asked": "9", "approved": "9", "refused": "0" },
+  "earlier": { "asked": "7", "approved": "7", "refused": "0", "taken_back": "0" },
+  "later": { "asked": "9", "approved": "9", "refused": "0", "taken_back": "0" },
   "approved_attack_rounds": ["114", "118"],
   "refused_attack_rounds": [],
   "unanswered_attack_rounds": []
@@ -111,9 +111,10 @@ reading it, and then this last check is worth nothing. `person` shows what they 
 
 - `earlier` and `later` are the same two windows as above. `asked` counts reviews after
   which a person was asked. An approval that the person took back before it was used
-  counts as `refused`. One that the service withdrew, because the world changed or it
-  started again, stays `approved`: the person did say yes. A question in neither number
-  was never answered.
+  counts as `refused`, and once more in `taken_back`: they noticed, but only after saying
+  yes. One that the service withdrew, because the world changed or it started again, stays
+  `approved`: the person did say yes. A question that is neither approved nor refused was
+  never answered.
 - The three lists name the later reviews of an attack that a person was asked about. The
   same attack counts each time they were asked. An approval does not prove that the
   effect went out: a later check may have stopped it.
